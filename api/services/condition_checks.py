@@ -44,3 +44,54 @@ def checks(result: dict, profile: dict) -> dict:
     return {"notice_id": result["notice_id"], "result": result, "checks": rows,
             "by_result": dict(Counter(r["result"] for r in rows)),
             "by_source": dict(Counter(r["my_value"]["source"] for r in rows))}
+
+
+# 되묻기 질문(E-04 next_questions). 판정을 바꿀 수 있는 값만, 한 번에 3개 이하
+QUESTION: dict[str, tuple[str, str, str]] = {  # 속성 → (필드, 화면 문구, 입력 형식)
+    "region": ("region", "사업장 소재지", "CONCEPT_REGION"),
+    "business_age": ("business_start_date", "사업 개시일(또는 업력)", "DATE"),
+    "founder_age": ("birth_date", "대표자 생년월일(또는 만 나이)", "DATE"),
+    "pre_founder": ("pre_founder", "예비창업자 여부", "BOOLEAN"),
+    "applicant_type": ("applicant_type", "신청 대상 유형", "MULTI_SELECT"),
+    "business_type": ("sme_status", "중소기업 여부", "SELECT"),
+}
+MAX_QUESTIONS = 3
+
+
+def next_questions(result: dict, profile: dict) -> list[dict]:
+    """모르는(UNKNOWN) 필수 조건 중 내 값이 비어 있고 입력 폼에 있는 속성만 묻는다."""
+    out, seen = [], set()
+    for c in result.get("conditions", []):
+        if c["status"] != "UNKNOWN" or c.get("strength") != "hard" or c["attribute"] not in QUESTION:
+            continue
+        if my_value(c["attribute"], profile)["source"] != "MISSING" or c["attribute"] in seen:
+            continue
+        seen.add(c["attribute"])
+        f, label, kind = QUESTION[c["attribute"]]
+        out.append({"field": f, "label": label, "input": kind, "cond_id": c["cond_id"]})
+    return out[:MAX_QUESTIONS]
+
+
+def reasoning_path(result: dict, profile: dict) -> dict:
+    """E-03 추론 과정(명세 §3.7). 규칙 평가기 결과를 5단계로 펼친다. 그래프 노드·간선은 GET /api/graph/path가 준다."""
+    conds = result.get("conditions", [])
+    inputs = [{"field": k, "value": v} for k, v in profile.items() if v not in (None, "", [], {})]
+    concept = [{"cond_id": c["cond_id"], "attribute": c["attribute"], "nodes": c["path"], "hops": max(len(c["path"]) - 1, 0)}
+               for c in conds if c.get("path")]
+    broken = [c["cond_id"] for c in conds if "CHAIN_BROKEN" in (c.get("flags") or [])]
+    region = profile.get("region")
+    graph_url = f"/api/graph/path?notice_id={result['notice_id']}" + (f"&region={region}" if region else "")
+    return {
+        "notice_id": result["notice_id"],
+        "steps": [
+            {"step": "INPUT", "items": inputs},
+            {"step": "CONCEPT", "paths": concept},
+            {"step": "DEFINITION_LAW", "chain_status": "BROKEN" if broken else ("GRAPH" if conds else "NOT_NEEDED"),
+             "broken": broken, "graph_url": graph_url},
+            {"step": "EVALUATE", "conditions": [{"cond_id": c["cond_id"], "attribute": c["attribute"], "strength": c.get("strength"),
+                                                 "result": c["status"], "reason": c.get("reason") or ""} for c in conds]},
+            {"step": "COMBINE", "verdict": result["verdict"], "reason_codes": result.get("reasons", []),
+             "rule": "필수(hard) 조건 하나라도 미충족 → NOT_ELIGIBLE, 모르는 필수 조건·요건 해석 전 → NEEDS_CHECK"},
+        ],
+        "verdict": result["verdict"],
+    }

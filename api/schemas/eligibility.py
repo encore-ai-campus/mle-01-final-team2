@@ -77,3 +77,7 @@ class EligibilityResponse(BaseModel):
     results: list[NoticeVerdict]
     input_layer: str = Field(description="판정에 쓴 데이터 층(cleaned / parsed)")
     meta: ResponseMeta | None = Field(default=None, description="명세 §2.1 공통 meta(수집 시각·버전·면책 문구)")
+    evaluation_id: str | None = Field(default=None, description="판정 ID(명세 §5.0). 공고ID 없이 프로필·데이터 버전으로 정해지는 결정적 ID")
+    searched: dict | None = Field(default=None, description="찾아본 범위(명세 E-01): 판정한 공고 수·출처·마감 포함 여부")
+    reason_codes: list[str] = Field(default=[], description="후보 0건이면 NO_MATCH(EX-01)")
+    relax_hints: list[dict] = Field(default=[], description="후보 0건일 때 풀면 후보가 생기는 조건: {field, label, candidates}")

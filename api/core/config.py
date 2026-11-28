@@ -27,8 +27,12 @@ class Settings(BaseSettings):
     cors_origins: list[str] = Field(default=["http://localhost:3000"], validation_alias="APP_CORS_ORIGINS")
     # 로컬 개발용 가짜 로그인(api/dependencies/auth.py). APP_ENV=local일 때만 효과가 있다
     dev_auth: bool = Field(default=False, validation_alias="APP_DEV_AUTH")
-    # 수집 지연 한도(시간). 넘으면 S-01 meta.stale=true. 수집 주기 미정이라 기본 0(끔)
-    stale_hours: float = Field(default=0, validation_alias="APP_STALE_HOURS")
+    # 수집 지연 한도(시간). 넘으면 S-01 meta.stale=true, 챗봇 STALE_DATA 안내. 0이면 끔.
+    # 48시간: 사용자 결정(2026-11-28, 팀 검토 전) X-3. 챗봇(agent/graph.py STALE_HOURS)과 같은 값
+    stale_hours: float = Field(default=48, validation_alias="APP_STALE_HOURS")
+    # 지시 주입 반복 제한(api/core/ratelimit.py). 임시 기본값(2026-11-29, 팀 검토 전): 10분에 3번. limit 0이면 끔
+    injection_limit: int = Field(default=3, validation_alias="APP_INJECTION_LIMIT")
+    injection_window_min: float = Field(default=10, validation_alias="APP_INJECTION_WINDOW_MIN")
 
     # Neo4j Aura(기존 .env 이름)
     neo4j_uri: str | None = _env("NEO4J_URI")

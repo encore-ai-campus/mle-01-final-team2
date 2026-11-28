@@ -14,6 +14,9 @@ META = ("title", "source", "detail_url", "fetched_at", "deadline")
 UNPARSED_SECTIONS = (("eligibility_api", "신청 자격(공고 요약)"), ("att_eligibility", "첨부 공고문 · 신청 자격"),
                      ("att_exclusion", "첨부 공고문 · 신청 제외 대상"))
 MAX_UNPARSED = 3
+RELAX_LABEL = {"region": "지역", "business_age_years": "업력", "business_start_date": "사업 개시일", "founder_age": "대표자 나이",
+               "birth_date": "생년월일", "pre_founder": "예비창업자", "applicant_type": "신청 대상", "sme_status": "중소기업 여부",
+               "sme_facts": "중소기업 상세"}
 UNPARSED_CHARS = 600
 
 
@@ -75,10 +78,39 @@ class EngineEligibilityService:
     def judge(self, req: EligibilityRequest) -> EligibilityResponse:
         from tools.graphrag.evaluator import Profile
 
+        search = self.retriever.search if self.retriever is not None else None
         res = self._engine.query(Profile(**req.profile.model_dump()), req.question, req.top, req.include_closed, req.source,
-                                 search=self.retriever.search if self.retriever is not None else None)
-        return EligibilityResponse(evaluated=res["evaluated"], candidates=res["candidates"], counts=res["counts"],
-                                   results=[self._row(r) for r in res["results"]], input_layer=self._engine.input_layer)
+                                 search=search)
+        out = EligibilityResponse(evaluated=res["evaluated"], candidates=res["candidates"], counts=res["counts"],
+                                  results=[self._row(r) for r in res["results"]], input_layer=self._engine.input_layer,
+                                  searched={"notices": res["evaluated"], "source": req.source or "ALL",
+                                            "include_closed": req.include_closed, "with_question": bool(req.question.strip())})
+        if not res["results"]:
+            out = out.model_copy(update={"reason_codes": ["NO_MATCH"], "relax_hints": self.relax_hints(req, search)})
+        return out
+
+    def relax_hints(self, req: EligibilityRequest, search=None) -> list[dict]:
+        """후보가 0건일 때(EX-01, 명세 E-01): 조건을 하나씩 풀어 다시 판정하고, 후보가 생기는 것만 알려 준다.
+        조건 값은 돌려주지 않고 필드 이름과 후보 수만 준다."""
+        from tools.graphrag.evaluator import Profile
+
+        base = req.profile.model_dump()
+        tries: list[tuple[str, str, dict, str, bool, str | None]] = []
+        if req.question.strip():
+            tries.append(("question", "검색어 비우기", base, "", req.include_closed, req.source))
+        if req.source:
+            tries.append(("source", "출처 전체로", base, req.question, req.include_closed, None))
+        if not req.include_closed:
+            tries.append(("include_closed", "마감 공고 포함", base, req.question, True, req.source))
+        for f, v in base.items():
+            if v not in (None, "", [], {}):
+                tries.append((f, f"{RELAX_LABEL.get(f, f)} 비우기", {**base, f: None}, req.question, req.include_closed, req.source))
+        hints = []
+        for field_name, label, prof, q, closed, src in tries:
+            r = self._engine.query(Profile(**prof), q, 1, closed, src, search=search)
+            if r["results"]:
+                hints.append({"field": field_name, "label": label, "candidates": r["candidates"]})
+        return hints
 
     def judge_notice(self, notice_id: str, profile: ApplicantProfile) -> EligibilityResponse:
         """사용자가 공고를 지목하면 검색 없이 그 공고만 판정한다(§7, 마감 여부와 관계없이)."""

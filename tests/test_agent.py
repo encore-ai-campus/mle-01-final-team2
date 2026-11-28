@@ -181,8 +181,16 @@ class TestAgent(unittest.TestCase):
         p = self.judge.calls[0]["profile"]
         self.assertEqual((p["founder_age"], p["pre_founder"], p["region"]), (34, True, None))
 
-    def test_forbidden_sentence_is_never_shown(self):
+    def test_forbidden_sentence_is_regenerated_once(self):
         ev = run(self.graph([notice()]), question="[[mock:forbidden]] 알려줘", profile={"founder_age": 30})
+        text = "".join(e["text"] for e in ev if e["type"] == "token")
+        self.assertNotIn("받을 수 있습니다", text)
+        self.assertNotIn("선정됩니다", text)
+        self.assertIn("OUTPUT_REGENERATED", [e.get("code") for e in ev if e["type"] == "banner"])
+        self.assertNotEqual(ev[-1]["reason_code"], "OUTPUT_BLOCKED")  # 다시 만든 설명이 가드를 통과했다
+
+    def test_forbidden_again_falls_back_to_template(self):
+        ev = run(self.graph([notice()]), question="[[mock:forbidden_always]] 알려줘", profile={"founder_age": 30})
         text = "".join(e["text"] for e in ev if e["type"] == "token")
         self.assertNotIn("받을 수 있습니다", text)
         self.assertNotIn("선정됩니다", text)

@@ -401,6 +401,7 @@
 - E-05(가정 값)로 만든 ID는 `hypothetical=true`다. 화면의 "현재 판정"으로 바꾸지 않고 비교 패널에만 쓴다. 신청 문서 생성(D-01)에는 쓸 수 없다(`409`).
 - 이전 ID는 TTL(예: 30분, API-2) 동안 조회할 수 있고, 지나면 `410 Gone` + `EVALUATION_EXPIRED`.
 - 조건 값은 이 캐시에만 두고 로그·트레이스에 남기지 않는다. 저장 동의와 무관하다.
+- **구현(사용자 결정 2026-11-28, 팀 검토 전, X-5):** 저장 없는 결정적 ID. `ev_` + sha256(프로필 + 규칙·데이터·스키마 버전) 앞 24자라 같은 조건·같은 데이터면 같은 ID다. 프로필은 API 프로세스 메모리에 30분만 두고(`api/services/evaluations.py`), 지나면 410. E-01·E-02(POST)가 발급하고 E-02 GET·E-03·E-04·N-03이 받는다. 공고 ID는 ID에 넣지 않는다(목록과 상세가 같은 ID).
 
 ### E-01 `POST /api/eligibility`
 
@@ -431,7 +432,7 @@
 }
 ```
 
-- 후보 0건이면 `outcome=held`, `reason_codes=["NO_MATCH"]`, `data.searched`(찾아본 범위)와 `data.relax_hints`(어느 조건을 풀면 후보가 생기는지)를 준다(EX-01).
+- 후보 0건이면 `outcome=held`, `reason_codes=["NO_MATCH"]`, `data.searched`(찾아본 범위)와 `data.relax_hints`(어느 조건을 풀면 후보가 생기는지)를 준다(EX-01). 구현: 검색어·출처·마감 포함·입력한 조건을 하나씩 풀어 다시 판정하고 후보가 생기는 것만 `{field, label, candidates}`로 준다(값은 돌려주지 않음).
 - 기간이 지난 공고는 기본 제외, 날짜 없는 공고는 `period_status=OPEN_NO_DATE_DEADLINE`로 표시한다.
 - `evaluation_id`의 규칙은 §5.0을 따른다.
 
@@ -477,27 +478,35 @@
 
 ### H-01 `POST /api/chat` (SSE)
 
+이벤트·요청 이름은 구현(`api/schemas/chat.py`, `agent/graph.py`, `agent/orchestrator.py`)과 기초 설계 §8을 따른다. 사용자 결정(2026-11-28, 팀 검토 전) X-4: 코드 이름을 유지하고 명세를 맞췄다. 예전 초안의 `meta/results/evidence/notice`는 아래 `route/verdict/citation/banner`에 해당한다.
+
 요청:
 ```json
-{ "conversation_id": null, "message": "수원 장안구 소기업인데 지금 신청할 수 있는 공고 있어?", "profile_id": null, "profile": null, "context_notice_id": null }
+{ "question": "수원 장안구 소기업인데 지금 신청할 수 있는 공고 있어?", "profile": { "region": "REGION:4111100000" },
+  "notice_id": null, "top": 5, "include_closed": false, "ask_count": 0, "agent": "auto" }
 ```
 
-응답: `text/event-stream`. 이벤트 순서:
+`conversation_id`·`profile_id`는 대화 저장(H-02)·조건 저장(P-01)이 붙을 때 더한다. `agent`는 `auto`(오케스트레이터가 고름) / `eligibility` / `notice_qa` / `definition`.
+
+응답: `text/event-stream`. 이벤트:
 
 | 이벤트 | 데이터 | 설명 |
 |---|---|---|
-| `meta` | `{conversation_id, message_id, route}` | `route`: `ELIGIBILITY` / `SEARCH` / `EVIDENCE` / `APPLICATION` (Router 분기) |
-| `ask` | `{questions:[…], ask_count}` | 되묻기. 사용자가 답하면 같은 대화로 다시 `POST` |
-| `results` | `{items:[{notice, result}], evaluation_id}` | 규칙 평가기 판정(버튼 E-01과 같은 파이프라인) |
-| `token` | `{text}` | 설명 문장 스트리밍(모델). 판정을 바꾸지 못함 |
-| `evidence` | `{citations:[{notice_id, section, span, text}]}` | 답변에 쓴 원문 |
-| `notice` | `{reason_code, message}` | 고정 템플릿 안내(차단·보류·장애) |
-| `done` | `{outcome, display_status, reason_codes, usage, timing, trace_id}` | 끝. `usage`·`timing`은 §10.1 |
-| `error` | `{reason_code}` | 스트림 중 장애. 이미 보낸 `results`는 유효(규칙 판정 유지) |
+| `route` | `{plan, method, intent}` | 계획(Router). `method`: `rule` / `llm` / `forced` / `replan` |
+| `agent` | `{name, status: start/end, step, outcome, reason_code}` | 하위 에이전트 시작·끝 |
+| `ask` | `{questions, ask_count}` | 되묻기. 사용자가 답하면 `ask_count`를 올려 다시 `POST` |
+| `verdict` | `{notice_id, verdict, conditions, …}` | 규칙 평가기 판정(버튼 E-01과 같은 파이프라인). 설명 토큰보다 먼저 나간다 |
+| `requirement` · `path` | 요건·근거 경로 | 추론 과정 표시용 |
+| `retrieval` · `citation` · `definition` | 검색 구역, 답에 쓴 원문 id, 용어 정의 | 공고 질의·용어 정의 에이전트 |
+| `token` | `{text, source?}` | 설명 문장(출력 가드를 통과한 문장 단위). `source=template`이면 고정 문구 |
+| `banner` | `{code, text}` | 고정 안내(차단·보류·장애·`STALE_DATA`·`OUTPUT_REGENERATED`·`OUTPUT_BLOCKED`) |
+| `usage` | `{prompt_tokens, completion_tokens}` | 모델 토큰 사용량(재생성 포함 합계) |
+| `done` | `{outcome, reason_code, tools_used, agents, provider, prompt_version, disclaimer, timing}` | 끝. `timing`은 §10.1 |
+| `error` | `{code, message}` | 스트림 중 장애. 이미 보낸 `verdict`는 유효 |
 
-- 입력 가드(`PII_BLOCKED`, `INJECTION_BLOCKED`, `OUT_OF_SCOPE`, `LEGAL_ADVICE`)에 걸리면 `notice` + `done(outcome=refused)`만 보내고 끝낸다.
-- 출력 가드(`OUTPUT_BLOCKED`)에 걸리면 1회 재생성, 다시 걸리면 안전 템플릿으로 바꾼다. 차단된 초안은 보내지 않는다. 그래서 `token`은 출력 가드를 통과한 문장 단위로 보낸다(완전한 글자 단위 스트리밍과 맞바꿈, §10).
-- 모델 장애 시 `results`와 `notice(SERVICE_DEGRADED)`만 보내는 규칙 판정만 모드.
+- 입력 가드(`PII_BLOCKED`, `INJECTION_BLOCKED`, `OUT_OF_SCOPE`, `LEGAL_ADVICE`)에 걸리면 고정 문구 + `done(outcome=refused)`만 보낸다. 지시 주입을 10분에 3번 넘게 반복하면 `429 RATE_LIMITED`(임시 기본값, `APP_INJECTION_LIMIT`·`APP_INJECTION_WINDOW_MIN`).
+- 출력 가드(`OUTPUT_BLOCKED`)에 걸리면 이미 보낸 문장에 이어서 제약을 강화해 1회 재생성(`banner: OUTPUT_REGENERATED`), 다시 걸리면 안전 템플릿으로 바꾼다. 차단된 문장은 보내지 않는다.
+- 모델 장애 시 `verdict`와 `banner(SERVICE_DEGRADED)`만 보내는 규칙 판정만 모드.
 
 ### H-02 대화 이력 (P1)
 
@@ -648,7 +657,7 @@
 | 판정 정확도(골드셋 일치) | 평가 스크립트 | 판정 API 결과를 그대로 비교 |
 | 결과 조회 | 운영 현황 화면 | `O-01`, `O-02` |
 
-**챗봇 `done` 이벤트의 측정 값**
+**챗봇 `done` 이벤트의 측정 값** (구현: `timing.stages_ms`는 이벤트로 본 구간 `plan`·`agent:<이름>`·`finalize`. 아래 단계 이름은 Langfuse 연결 뒤 트레이스에서)
 
 ```json
 { "usage": { "model": "qwen-qlora-awq", "input_tokens": 1830, "output_tokens": 412, "llm_calls": 2 },
@@ -688,7 +697,7 @@ RAGAS의 점수 계산도 판정용 LLM을 부른다. 외부 API를 쓸지, 우�
 | # | 결정 | 선택지 | 제안 |
 |---|---|---|---|
 | API-1 | 버전 경로 | `/api` / `/api/v1` | `/api/v1` (스키마 변경에 대비) |
-| API-2 | 판정 결과 보관 | 매번 재계산 / `evaluation_id` 단기 캐시 | 단기 캐시(예: 30분). 조건 값은 캐시에만, 로그에 남기지 않음 |
+| API-2 | 판정 결과 보관 | 매번 재계산 / `evaluation_id` 단기 캐시 | 단기 캐시(예: 30분). 조건 값은 캐시에만, 로그에 남기지 않음. **사용자 결정(2026-11-28, 팀 검토 전): 결정적 ID + 30분 메모리 캐시(§5.0)** |
 | API-3 | SSE 출력 단위 | 글자 단위 / 문장 단위(출력 가드 후) | 문장 단위. 차단된 문장이 화면에 나갔다가 지워지는 일을 막음 |
 | API-4 | 판정 저장소 분담 | 전부 Neo4j / 후보 필터는 Supabase, 경로는 Neo4j | 분담(비교 실험 근거) |
 | API-5 | 면허 코드표 | 나라장터 업종 코드 그대로 / 별도 개념 사전 | 업종 코드 그대로(`LICENSE:{코드}`) + 이름 사전 |

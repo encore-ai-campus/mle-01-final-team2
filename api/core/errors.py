@@ -22,12 +22,19 @@ def not_implemented(spec_id: str, todo: str) -> HTTPException:
 BLOCK_CODES = ("PII_BLOCKED", "INJECTION_BLOCKED")
 
 
-def guard_text(text: str | None) -> None:
-    if not text:
-        return
+def guard_text(text: str | None, who: str | None = None) -> None:
+    """who: 반복 제한 키(로그인 ID). 주입으로 여러 번 막힌 사용자는 내용과 관계없이 429(api/core/ratelimit.py)."""
     from agent.guards import input_guard
     from agent.templates import TEXT
 
+    from .ratelimit import get_limiter
+
+    if who:
+        get_limiter().check(who)
+    if not text:
+        return
     code = input_guard(text)
+    if code == "INJECTION_BLOCKED" and who:
+        get_limiter().record(who)
     if code in BLOCK_CODES:
         raise api_error(422, code, TEXT[code])

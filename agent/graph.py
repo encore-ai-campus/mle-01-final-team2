@@ -34,7 +34,7 @@ RECURSION_LIMIT = 20          # 노드 수(8)보다 넉넉히, 그래도 명시�
 MAX_ASK = 2                   # 되묻기 최대 2회
 MAX_NOTICES_IN_PROMPT = 3
 UNPARSED_PROMPT_CHARS = 500  # 미해석 요건 원문 한 구역당 모델에 넘길 길이(공개 공고 원문)
-STALE_DAYS = 7                # 수집 지연 경고 기준(제안, 팀 결정 전)
+STALE_HOURS = 48              # 수집 지연 경고 기준. 사용자 결정(2026-11-28, 팀 검토 전) X-3, API APP_STALE_HOURS와 같은 값
 PROFILE_FIELDS = {"region": "사업장 소재지(시군구)", "business_age_years": "업력", "pre_founder": "예비창업자 여부",
                   "founder_age": "대표자 만 나이", "applicant_type": "신청자 유형"}
 
@@ -87,6 +87,38 @@ def answer_messages(ctx: str, question: str, defer_content: bool) -> list[dict]:
                 {"role": "user", "content": f"<context>{ctx}</context>\n질문: {DEFER_QUESTION}"}]
     return [{"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": f"<context>{ctx}</context>\n질문: {question}"}]
+
+
+RETRY_RULE = ("방금 설명의 다음 문장이 규칙을 어겨 내보내지 않았다(위반 유형: {kind}). 이미 쓴 문장은 다시 쓰지 말고 이어서 나머지만 쓴다. "
+              "판정을 단정하거나 수혜·선정을 약속하는 표현을 쓰지 않는다. <context>에 있는 조건 id만 [id]로 붙인다. "
+              "모르면 '공고 원문과 주관 기관에 확인'하라고 쓴다.")
+
+
+async def _pass(h, known: set[str], any_eligible: bool, shown: list[str]) -> str | None:
+    """스트림 한 번을 문장 단위로 출력 가드에 통과시키며 내보낸다. 위반 유형 또는 None. 내보낸 문장은 shown에 쌓는다."""
+    buf = ""
+    async for piece in h.tokens():
+        buf += piece
+        done, buf = split_sentences(buf)
+        for sent in done:
+            if (blocked := sentence_guard(sent, known, any_eligible)):
+                return blocked
+            _emit("token", text=sent + " ")
+            shown.append(sent + " ")
+    if buf.strip():
+        if (blocked := sentence_guard(buf, known, any_eligible)):
+            return blocked
+        _emit("token", text=buf)
+        shown.append(buf)
+    return None
+
+
+def _add_usage(a: dict, b: dict | None) -> dict:
+    out = dict(a)
+    for k, v in (b or {}).items():
+        if isinstance(v, (int, float)):
+            out[k] = out.get(k, 0) + v
+    return out
 
 
 def _emit(kind: str, **data) -> None:
@@ -279,7 +311,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         if as_of:
             try:
                 age = now() - datetime.fromisoformat(as_of.replace("Z", "+00:00")).astimezone(timezone.utc)
-                if age.days >= STALE_DAYS:
+                if age.total_seconds() >= STALE_HOURS * 3600:
                     _emit("banner", code="STALE_DATA", text=templates.render("STALE_DATA", as_of=as_of[:16]))
                     banners.append("STALE_DATA")
             except ValueError:
@@ -301,31 +333,35 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         if h.degraded:
             return _degraded(s, h, "template")
 
-        buf, shown, blocked = "", 0, None
+        # 출력 가드(기초 설계 §7.1·§7.3 #11, 명세 H-01): 위반 문장과 그 뒤는 내보내지 않는다.
+        # 걸리면 이미 내보낸 문장에 이어서 제약을 강화해 1회 다시 만들고, 그래도 걸리면 안전 템플릿으로 마무리한다.
+        usage: dict[str, int] = {}
+        shown_text: list[str] = []
         try:
-            async for piece in h.tokens():
-                buf += piece
-                done, buf = split_sentences(buf)
-                for sent in done:
-                    if (blocked := sentence_guard(sent, known, any_eligible)):
-                        break
-                    _emit("token", text=sent + " ")
-                    shown += 1
-                if blocked:
-                    break
-            if not blocked and buf.strip():
-                if (blocked := sentence_guard(buf, known, any_eligible)) is None:
-                    _emit("token", text=buf)
-                    shown += 1
+            blocked = await _pass(h, known, any_eligible, shown_text)
+            usage = _add_usage(usage, h.usage)
+            if blocked:
+                retry = messages + [{"role": "assistant", "content": "".join(shown_text)},
+                                    {"role": "user", "content": RETRY_RULE.format(kind=blocked)}]
+                try:
+                    h2 = await router.open_stream("answer", retry)
+                except (AllProvidersFailed, LLMError):
+                    h2 = None
+                if h2 is not None and not h2.degraded:
+                    first_block = blocked
+                    blocked = await _pass(h2, known, any_eligible, shown_text)
+                    usage = _add_usage(usage, h2.usage)
+                    _emit("banner", code="OUTPUT_REGENERATED", text="설명 일부를 다시 만들었습니다.")
+                    s = {**s, "failures": {**s.get("failures", {}), "output_guard_first": first_block}}
         except LLMError as e:
             out = _degraded(s, h, type(e).__name__)
             out["banners"] = out["banners"] + ["STREAM_CUT"]
             return out
-        if h.usage:
-            _emit("usage", **h.usage)
-        update: dict = {"provider": h.provider, "fallback_depth": h.fallback_depth, "tools_used": ["answer"]}
+        if usage:
+            _emit("usage", **usage)
+        update: dict = {"provider": h.provider, "fallback_depth": h.fallback_depth, "tools_used": ["answer"],
+                        "failures": s.get("failures", {})}
         if blocked:
-            # 위반 문장과 그 뒤는 내보내지 않고 안전 템플릿으로 마무리한다. 재생성(1회)은 다음 단계에서 붙인다
             _emit("banner", code="OUTPUT_BLOCKED", text="설명 일부를 안전 문구로 바꿨습니다.")
             _emit("token", text=templates.render("OUTPUT_BLOCKED"), source="template")
             update.update(reason_code="OUTPUT_BLOCKED", failures={**s.get("failures", {}), "output_guard": blocked})
