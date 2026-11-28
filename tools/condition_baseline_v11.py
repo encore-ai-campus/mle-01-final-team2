@@ -108,16 +108,19 @@ def portable_component_errors(errors: list[str], gold: Path) -> list[str]:
     """정답 manifest의 component_inputs 경로가 Windows 구분자(\\)로 적혀 있어 Linux(CI)에서 못 찾는 경우만 다시 본다.
     구분자를 /로 바꾼 파일이 있고 해시가 맞으면 그 오류를 뺀다. 평가기(지문 보존 파일)는 고치지 않는다."""
     try:
-        entries = json.loads((gold / "manifest.json").read_text(encoding="utf-8")).get("component_inputs", {}).values()
+        manifest = json.loads((gold / "manifest.json").read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return errors
+    checks = [(e, f"COMPONENT_HASH_MISMATCH:{ev.ROOT / e.get('path', '')}") for e in manifest.get("component_inputs", {}).values()]
+    checks += [(manifest.get(k) or {}, f"INPUT_HASH_MISMATCH:{k}") for k in ("normalized_snapshot", "condition_input_v1")]
     ok = set()
-    for e in entries:
-        if "\\" not in e["path"]:
+    for e, err in checks:
+        path = e.get("path", "")
+        if "\\" not in path:
             continue
-        fixed = ROOT / e["path"].replace("\\", "/")
-        if fixed.exists() and ev.digest(fixed) == e["sha256"]:
-            ok.add(f"COMPONENT_HASH_MISMATCH:{ev.ROOT / e['path']}")
+        fixed = ROOT / path.replace("\\", "/")
+        if fixed.exists() and ev.digest(fixed) == e.get("sha256"):
+            ok.add(err)
     return [x for x in errors if x not in ok]
 
 

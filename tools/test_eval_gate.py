@@ -71,6 +71,9 @@ class PortablePathTests(unittest.TestCase):
             for sha, kept in ((ev.digest(real), []), ("0" * 64, [err])):
                 (gold / "manifest.json").write_text(json.dumps({"component_inputs": {"x": {"path": rel, "sha256": sha}}}), encoding="utf-8")
                 self.assertEqual(b.portable_component_errors([err, "OTHER"], gold), kept + ["OTHER"])
+                (gold / "manifest.json").write_text(json.dumps({"condition_input_v1": {"path": rel, "sha256": sha}}), encoding="utf-8")
+                ierr = "INPUT_HASH_MISMATCH:condition_input_v1"
+                self.assertEqual(b.portable_component_errors([ierr], gold), [ierr] if kept else [])
 
 
 if __name__ == "__main__":
