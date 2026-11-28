@@ -56,3 +56,12 @@ jobs:
       - name: 서버·에이전트·조건 시험(로컬 데이터 없이 도는 것)
         run: |
           python -m unittest tests.test_api tests.test_api_skeleton tests.test_agent tests.test_orchestration tests.test_requirement_review_queue tests.test_review_api tests.test_auth tests.test_deploy_check tests.test_meta tests.test_admin_status tests.test_condition_checks tests.test_condition_evaluation tests.test_condition_extractor tests.test_g2b_normalization tests.test_normalize_support_data
+
+  supabase-sql:
+    # 시스템 표 SQL(supabase/migrations)을 로컬 Postgres에서 두 번 실행하고 RLS 점검을 돌린다. 실제 Supabase에는 닿지 않는다.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: 마이그레이션·RLS 점검
+        run: bash supabase/tests/run_local.sh
