@@ -1,7 +1,8 @@
 -- 지원각 시스템 DB(Supabase Postgres). 다시 실행해도 된다.
 -- 사용자 결정(2026-11-28, 팀 검토 전) X-6. 근거: 기초 설계 v3.8 §8 "Supabase 스키마(초안)", API 명세서 v0.1 §3·§7·§8·§9·§10.1
 -- (제안) = 문서에 없는 컬럼. "변경:" = 설계 초안과 다르게 잡은 곳(이유는 docs/REVIEW_팀검토_주말임시결정과_남은결정_v0.1.md X-6).
--- 적용: 앱이 쓰는 Supabase 프로젝트(동료 계정)의 SQL Editor에 붙여 실행하거나 `supabase db push`.
+-- 적용: 앱이 쓰는 Supabase 프로젝트의 SQL Editor에 붙여 실행하거나 `supabase db push`.
+-- 로컬 시험: `bash supabase/tests/run_local.sh`(docker, pgvector Postgres에 auth 흉내를 두고 두 번 실행 + RLS 점검 29개).
 -- 식별 정보(사업자등록번호·주민번호·연락처) 컬럼은 만들지 않는다.
 
 create extension if not exists vector;    -- notice_chunks(아래, 차원 확정 뒤)

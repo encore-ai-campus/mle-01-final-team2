@@ -229,7 +229,7 @@
 | X-3 | 수집 지연 경고 기준 | API `APP_STALE_HOURS` 기본 0(끔), 챗봇 `STALE_DAYS=7`(`agent/graph.py`)로 둘이 다르다(M-2와 같은 질문) | 한 값으로 통일. 하루 1회 수집이면 48시간 | 사용자 결정(2026-11-28, 팀 검토 전): 48시간. `APP_STALE_HOURS` 기본 48, 챗봇 `STALE_HOURS=48` |
 | X-4 | 챗봇 SSE 이벤트·요청 이름 | 명세 H-01: `meta/results/token/evidence/notice/done`, 요청 `message·conversation_id·context_notice_id`. 코드: `route/verdict/token/citation/banner/done`, 요청 `question·notice_id`(기초 설계 §8과 대체로 같음) | 코드 이름 유지, 명세를 코드에 맞춘다. 명세에만 있는 `done.timing` 등 빠진 필드는 코드에 더한다 | 사용자 결정(2026-11-28, 팀 검토 전): 코드 이름 유지, API 명세 H-01을 고침. `done.timing` 추가 |
 | X-5 | `evaluation_id` 규칙(API-2) | 없음. 검증표 GET·추론 경로 E-03·되묻기 E-04·근거 위치 N-03이 막혀 있다 | 저장하지 않는 결정적 ID: `공고ID + 프로필 해시 + 데이터 버전`. 같은 입력이면 같은 ID, 서버는 다시 계산한다 | 사용자 결정(2026-11-28, 팀 검토 전): 결정적 ID + 30분 메모리 캐시로 구현(E-02 GET·E-03·E-04·N-03) |
-| X-6 | 시스템 표 생성(Supabase) | 검수 큐·벡터·감사 로그가 로컬 파일·앱 로그. 동의·내 조건·대화·신청 문서 표도 없다 | 표 정의(SQL)를 저장소에 먼저 두고 적용은 동료 계정 세션(2026-11-30)에서 | 사용자 결정(2026-11-28, 팀 검토 전): 지금 적용. 단 앱 프로젝트가 동료 계정이라 이 PC의 Supabase 연결로는 닿지 않아 `supabase/migrations/20261129000000_system_tables.sql`만 두었다. 적용은 2026-11-30 동료 계정 SQL Editor에서 |
+| X-6 | 시스템 표 생성(Supabase) | 검수 큐·벡터·감사 로그가 로컬 파일·앱 로그. 동의·내 조건·대화·신청 문서 표도 없다 | 표 정의(SQL)를 저장소에 먼저 두고 적용은 동료 계정 세션(2026-11-30)에서 | 사용자 결정(2026-11-28, 팀 검토 전): 지금 적용. 단 앱 프로젝트가 동료 계정이라 이 PC의 Supabase 연결로는 닿지 않아 `supabase/migrations/20261129000000_system_tables.sql`만 두었다. 적용은 2026-11-30 Supabase를 사용자 계정으로 옮긴 뒤. 로컬 Postgres 시험(두 번 실행·RLS 점검 29개)은 통과(`supabase/tests/run_local.sh`) |
 
 배포와 평가 자동화(사용자 결정 2026-11-28, 팀 검토 전):
 - 배포는 2026-11-29 AWS(CPU 서버, Docker)로 한다. 이미지 빌드·자동 배포(CD)는 그때 만든다.

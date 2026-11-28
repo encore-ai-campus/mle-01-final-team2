@@ -73,7 +73,7 @@ M-2(수집 지연 한도)와 API-2(판정 결과 보관)는 따로 정하지 않
 | X-3 | 수집 지연 경고는 API·챗봇 모두 48시간 | `api/core/config.py`(`APP_STALE_HOURS` 기본 48), `agent/graph.py`(`STALE_HOURS=48`) | 두 값을 함께 바꾼다. 지금 데이터가 2026-11-24 수집이라 경고가 뜬다 | |
 | X-4 | 챗봇 이벤트(`route/verdict/token/citation/banner/done`)·요청(`question·notice_id`) 이름은 코드 유지, API 명세 H-01을 코드에 맞춤. `done.timing` 추가 | `docs/design/API_명세서_v0.1.md` H-01, `agent/orchestrator.py` | 명세 이름으로 코드와 화면을 함께 바꾼다 | |
 | X-5 | `evaluation_id` = `ev_` + sha256(프로필 + 데이터 버전)[:24]. DB에 저장하지 않고 메모리 캐시 30분, 지나면 410 `EVALUATION_EXPIRED`. E-02 GET·E-03·E-04·N-03 구현 | `api/services/evaluations.py`, `api/routers/eligibility.py`, `api/routers/notices.py` | Supabase 표에 판정을 저장하는 방식으로 바꾼다(`TTL_SECONDS`만 바꿀 수도 있음) | |
-| X-6 | 시스템 표 정의 SQL을 저장소에 둠. **아직 적용 안 함**: 앱 Supabase 프로젝트가 동료 계정이라 이 PC 연결로는 닿지 않는다. SQL은 실행 시험도 하지 않았다 | `supabase/migrations/20261129000000_system_tables.sql`. 2026-11-30 동료 계정 SQL Editor에서 적용 | 적용 전이면 파일만 고친다 | |
+| X-6 | 시스템 표 정의 SQL을 저장소에 둠. **아직 적용 안 함**: 앱 Supabase 프로젝트가 동료 계정이라 이 PC 연결로는 닿지 않는다. 로컬 Postgres에서 두 번 실행·RLS 점검 29개는 통과했다(`supabase/tests/run_local.sh`, 2026-11-29). 실제 Supabase에서는 아직 안 돌렸다 | `supabase/migrations/20261129000000_system_tables.sql`. 2026-11-30 Supabase를 사용자 계정으로 옮긴 뒤 적용 | 적용 전이면 파일만 고친다 | |
 
 X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 - `user_conditions`: 사용자당 여러 조건(API P-01을 따름, 설계 §8은 1행)
@@ -105,12 +105,12 @@ X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 | Q-6 | 검수 요건 Aura 적재 | 안 함(서비스는 파일) | 같은 파일 | |
 | Q-7 | "원문에 조건 없음" + 전체 확인 공고의 ELIGIBLE | 허용(Q-3과 함께) | 평가기 | |
 | L-1 | 관리자 지정 | 환경변수 허용 목록(`ADMIN_EMAILS`, `ADMIN_USER_IDS`). X-6 SQL에 `profiles.role`도 있음 | `api/dependencies/auth.py` | |
-| L-2 | 로그인 방법 | Google + 이메일 링크. Google은 2026-11-30 동료 계정에서 켠다 | Supabase 설정 | |
+| L-2 | 로그인 방법 | Google + 이메일 링크. Google은 2026-11-30 Supabase를 사용자 계정으로 옮기며 켠다 | Supabase 설정 | |
 | L-3 | 거절한 관리자 접근 기록 | 앱 로그(`jiwongak.audit`), `audit_logs` 표가 생기면 거기로 | `api/dependencies/auth.py` | |
 
 ## 4. 아직 남은 사람 작업
 
-- 2026-11-30: 동료 Supabase 계정에서 X-6 SQL 적용(먼저 빈 프로젝트나 브랜치에서 시험), Google 로그인 켜기
+- 2026-11-30: Supabase·Aura를 사용자 계정으로 옮기고 X-6 SQL 적용, Google 로그인 켜기, AWS 배포
 - Drive 기획보고서 NFR-N02, 기초 설계 §7.1·§8 문구 수정(X-1·X-2)
 - 팀 회의에서 이 문서의 "팀 결정" 칸 채우기. 바꾸는 항목은 해당 PR을 따로 연다
 
@@ -118,4 +118,5 @@ X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 
 | 날짜 | 내용 |
 |---|---|
+| 2026-11-29 | X-6 SQL 로컬 시험 통과, 11-30 계정 이전 일정 반영 |
 | 2026-11-29 | 처음 작성: U-1~U-10, X-1~X-6, D-1, 임시 기본값 모음 |
