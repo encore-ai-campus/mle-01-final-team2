@@ -247,8 +247,56 @@ async def run_orchestrated(graph, request: dict) -> AsyncIterator[dict]:
                         "notice_id": request.get("notice_id"), "agent": request.get("agent") or "auto",
                         "top": request.get("top", 5), "include_closed": request.get("include_closed", False),
                         "ask_count": request.get("ask_count", 0), "runs": [], "tools_used": [], "failures": {}}
+    clock = _Timing()
     async for ev in graph.astream(state, stream_mode="custom", config={"recursion_limit": RECURSION_LIMIT}):
+        clock.see(ev)
+        if ev.get("type") == "done":
+            ev = {**ev, "timing": clock.result()}
         yield ev
+
+
+class _Timing:
+    """done 이벤트의 timing(명세 §10.1): 전체·첫 토큰까지·단계별 ms. 단계는 이벤트로 본 구간이다.
+
+    plan = 시작 → 첫 하위 에이전트 시작(입력 가드·계획), agent:<이름> = 하위 에이전트 시작~끝(검색·평가·설명·출력 가드 포함),
+    finalize = 마지막 에이전트 끝 → done. 조건 값은 담지 않는다.
+    """
+
+    def __init__(self) -> None:
+        import time
+
+        self._now = time.perf_counter
+        self.t0 = self._now()
+        self.first_token: float | None = None
+        self.mark = self.t0
+        self.started: dict[str, float] = {}
+        self.stages: dict[str, int] = {}
+
+    def _ms(self, a: float, b: float) -> int:
+        return round((b - a) * 1000)
+
+    def see(self, ev: dict) -> None:
+        now, kind = self._now(), ev.get("type")
+        if kind == "token" and self.first_token is None:
+            self.first_token = now
+        elif kind == "agent" and ev.get("status") == "start":
+            if not self.started:
+                self.stages["plan"] = self._ms(self.t0, now)
+            self.started[ev.get("name", "?")] = now
+        elif kind == "agent" and ev.get("status") == "end":
+            name = ev.get("name", "?")
+            key = f"agent:{name}"
+            self.stages[key] = self.stages.get(key, 0) + self._ms(self.started.pop(name, now), now)
+            self.mark = now
+        elif kind == "done":
+            self.stages["finalize"] = self._ms(self.mark if self.mark > self.t0 else self.t0, now)
+            self.end = now
+
+    def result(self) -> dict:
+        end = getattr(self, "end", self._now())
+        return {"total_ms": self._ms(self.t0, end),
+                "first_token_ms": None if self.first_token is None else self._ms(self.t0, self.first_token),
+                "stages_ms": self.stages}
 
 
 def make_runners(eligibility_graph, qa_graph=None, def_graph=None) -> dict[str, Runner]:

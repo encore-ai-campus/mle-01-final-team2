@@ -6,6 +6,7 @@ RunPod vLLM이 준비되기 전에 API·에이전트를 같은 코드로 개발�
 - response_format(json_schema)이나 'JSON 객체 하나만 출력' 지시가 있으면 스키마의 필수 필드를 채운 JSON을 낸다.
 - 장애 흉내: 환경변수 MOCK_FAIL=1이면 항상 503, MOCK_TOKEN_DELAY_MS로 조각 사이 지연.
   시험용 표식: 마지막 user 메시지에 [[mock:error]]가 있으면 503, [[mock:forbidden]]이면 금지 표현이 섞인 답.
+  [[mock:forbidden_always]]가 어느 user 메시지에든 있으면 다시 만들라고 해도 금지 표현을 낸다(출력 가드 재생성 시험).
 
 실행: uvicorn deploy.mock_vllm.app:app --port 8001   (저장소 루트에서)
 """
@@ -100,7 +101,8 @@ def _reply(body: dict) -> str:
                 return json.dumps(_fill(json.loads(m["content"].split("\n", 1)[1])), ensure_ascii=False)
             except (ValueError, IndexError, KeyError):
                 return "{}"
-    if "[[mock:forbidden]]" in last_user:
+    if "[[mock:forbidden]]" in last_user or any("[[mock:forbidden_always]]" in (m.get("content") or "") for m in messages
+                                                 if m.get("role") == "user"):
         return "이 공고는 조건이 맞습니다. 지원금을 받을 수 있습니다. 반드시 선정됩니다."
     ctx = _context(messages)
     if ctx is not None:

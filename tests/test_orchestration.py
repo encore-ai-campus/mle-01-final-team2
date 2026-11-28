@@ -150,6 +150,9 @@ class TestOrchestrator(unittest.TestCase):
         self.assertEqual(kinds.count("done"), 1)
         self.assertEqual(ev[-1]["agents"], ["eligibility", "notice_qa"])
         self.assertEqual(ev[-1]["outcome"], "answered")
+        tm = ev[-1]["timing"]  # 명세 §10.1: 전체·첫 토큰·단계별 ms
+        self.assertGreaterEqual(tm["total_ms"], tm["first_token_ms"])
+        self.assertEqual(set(tm["stages_ms"]), {"plan", "agent:eligibility", "agent:notice_qa", "finalize"})
 
     def test_eligibility_explanation_defers_content_question(self):
         from agent.graph import DEFER_QUESTION, answer_messages

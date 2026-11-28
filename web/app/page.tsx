@@ -23,7 +23,16 @@ type Result = {
   deadline: string | null;
   fetched_at: string | null;
 };
-type Resp = { evaluated: number; candidates: number; counts: Record<string, number>; results: Result[]; meta?: { stale?: boolean } };
+type Hint = { field: string; label: string; candidates: number };
+type Resp = {
+  evaluated: number;
+  candidates: number;
+  counts: Record<string, number>;
+  results: Result[];
+  meta?: { stale?: boolean };
+  searched?: { notices: number; source: string; include_closed: boolean; with_question: boolean };
+  relax_hints?: Hint[];
+};
 type Tab = "ALL" | "ELIGIBLE" | "NEEDS_CHECK" | "NOT_ELIGIBLE";
 
 const TABS: { key: Tab; label: string }[] = [
@@ -184,7 +193,25 @@ export default function FindPage() {
         </section>
       )}
 
-      {resp && resp.results.length === 0 && <StatusScreen code="NO_MATCH" />}
+      {resp && resp.results.length === 0 && (
+        <StatusScreen
+          code="NO_MATCH"
+          detail={`찾아본 범위: 공고 ${resp.searched?.notices.toLocaleString() ?? resp.evaluated.toLocaleString()}건 · 출처 ${resp.searched?.source === "ALL" ? "전체" : (SOURCE[resp.searched?.source ?? ""] ?? "전체")} · 마감 공고 ${resp.searched?.include_closed ? "포함" : "제외"}`}
+          action={
+            resp.relax_hints?.length ? (
+              <ul className="why">
+                {resp.relax_hints.map((h) => (
+                  <li key={h.field}>
+                    {h.label}: 후보 {h.candidates.toLocaleString()}건
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="muted">조건 하나를 풀어도 후보가 생기지 않습니다. 검색어를 바꿔 보세요.</div>
+            )
+          }
+        />
+      )}
 
       <div className="notice-list">
         {shown.map((r) => {

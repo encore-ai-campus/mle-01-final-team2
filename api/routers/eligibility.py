@@ -1,40 +1,89 @@
-"""판정 API(명세 §5).
+"""판정 API(명세 §5). 모두 규칙 평가기만 쓴다(모델 없음).
 
-- E-01 `POST /api/eligibility`: 조건 폼 입력 → 규칙 판정(모델 없이, 설명 제외). 구현됨
-- E-02 `POST /api/eligibility/{notice_id}`(본문 = E-01의 profile): 한 공고의 조건별 검증표. 명세 §5 E-02가 허용한
-  evaluation_id 없는 방식이다. 구현됨
-- E-02 GET(evaluation_id)·E-03·E-04: 뼈대(501). `evaluation_id` 규칙(명세 §5.0)을 먼저 정해야 한다(API-2: 단기 캐시 제안)
+- E-01 `POST /api/eligibility`: 조건 폼 입력 → 판정 목록 + `evaluation_id`. 후보 0건이면 NO_MATCH와 searched·relax_hints
+- E-02 `POST /api/eligibility/{notice_id}`(본문 = profile) / `GET ...?evaluation_id=`: 조건별 검증표(§3.6)
+- E-03 `GET /api/eligibility/{notice_id}/path?evaluation_id=`: 추론 과정 5단계(§3.7). 그래프 서브그래프는 `GET /api/graph/path`
+- E-04 `POST /api/eligibility/clarify`: 되묻기 답을 더해 다시 판정(최대 2회)
+`evaluation_id`는 저장 없는 결정적 ID + 30분 메모리 캐시(api/services/evaluations.py, 사용자 결정 X-5).
 """
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from ..core.errors import api_error, guard_text, not_implemented
+from ..core.errors import api_error, guard_text
 from ..dependencies import get_eligibility_service, get_response_meta
 from ..dependencies.auth import CurrentUser, get_current_user
 from ..schemas.common import ResponseMeta
 from ..schemas.eligibility import ApplicantProfile, EligibilityRequest, EligibilityResponse
 from ..services.eligibility import EligibilityService, NoticeNotFound
+from ..services.evaluations import Evaluation, data_version, get_cache
 
 router = APIRouter(prefix="/api", tags=["eligibility"])
+MAX_CLARIFY = 2  # 되묻기 최대 2회(명세 E-04)
 
 
 @router.post("/eligibility", response_model=EligibilityResponse)
 def eligibility(req: EligibilityRequest, service: EligibilityService = Depends(get_eligibility_service),
                 user: CurrentUser = Depends(get_current_user), meta: ResponseMeta = Depends(get_response_meta)) -> EligibilityResponse:
-    guard_text(req.question)
-    return service.judge(req).model_copy(update={"meta": meta})
+    guard_text(req.question, user.user_id)
+    ev = get_cache().put(req.profile.model_dump(mode="json"), data_version(meta))
+    return service.judge(req).model_copy(update={"meta": meta, "evaluation_id": ev.evaluation_id})
 
 
-@router.post("/eligibility/clarify")
-def eligibility_clarify(user: CurrentUser = Depends(get_current_user)) -> dict:
-    """E-04 되묻기 답변 반영 재판정. 이전 evaluation_id + 답한 값 → 같은 공고들을 다시 판정."""
-    raise not_implemented("E-04", "evaluation_id와 되묻기 답을 받아 프로필을 보충하고 다시 판정한다")
+class ClarifyRequest(BaseModel):
+    evaluation_id: str = Field(max_length=80)
+    notice_id: str = Field(max_length=80)
+    answers: dict = Field(default={}, description="ApplicantProfile 필드 이름 → 값. 이번 판정에만 쓰고 저장하지 않는다")
 
 
 class NoticeCheckRequest(BaseModel):
     profile: ApplicantProfile
+
+
+def _expired(eid: str | None):
+    return api_error(410, "EVALUATION_EXPIRED", "판정 기록이 만료되었습니다. 조건과 함께 다시 판정해 주세요.", evaluation_id=eid)
+
+
+def _evaluation(eid: str | None) -> Evaluation:
+    ev = get_cache().get(eid)
+    if ev is None:
+        raise _expired(eid)
+    return ev
+
+
+def _judge(service: EligibilityService, notice_id: str, profile: dict) -> dict:
+    try:
+        return service.judge_notice(notice_id, ApplicantProfile(**profile)).results[0].model_dump()
+    except NoticeNotFound:
+        raise api_error(404, "NOT_FOUND", "공고를 찾을 수 없습니다.", notice_id=notice_id) from None
+
+
+@router.post("/eligibility/clarify")
+def eligibility_clarify(req: ClarifyRequest, service: EligibilityService = Depends(get_eligibility_service),
+                        user: CurrentUser = Depends(get_current_user), meta: ResponseMeta = Depends(get_response_meta)) -> dict:
+    """E-04 되묻기 답을 프로필에 더해 그 공고를 다시 판정한다. 새 evaluation_id(부모·바뀐 필드 포함). 최대 2회."""
+    from ..services.condition_checks import next_questions
+
+    parent = _evaluation(req.evaluation_id)
+    allowed = set(ApplicantProfile.model_fields)
+    bad = sorted(set(req.answers) - allowed)
+    if bad:
+        raise api_error(422, "INVALID_FIELD", "알 수 없는 조건 이름입니다.", fields=bad)
+    if parent.ask_count >= MAX_CLARIFY:
+        raise api_error(409, "CLARIFY_LIMIT", "되묻기는 두 번까지입니다. 공고 원문과 주관 기관에 확인해 주세요.",
+                        reason_codes=["INSUFFICIENT_PROFILE"])
+    merged = ApplicantProfile(**{**parent.profile, **req.answers}).model_dump(mode="json")  # 형식 검사
+    changed = sorted(k for k in req.answers if merged.get(k) != parent.profile.get(k))
+    before = _judge(service, req.notice_id, parent.profile)
+    child = get_cache().put(merged, data_version(meta), parent=parent, changed_fields=changed)
+    after = _judge(service, req.notice_id, merged)
+    remaining = next_questions(after, merged)
+    qs = remaining if child.ask_count < MAX_CLARIFY else []
+    reasons = ["INSUFFICIENT_PROFILE"] if remaining and not qs else []  # 2회 뒤에도 모르는 값이 남음(EX-02)
+    return {"evaluation_id": child.evaluation_id, "parent_evaluation_id": parent.evaluation_id, "changed_fields": changed,
+            "before": before, "after": after, "next_questions": qs, "ask_count": child.ask_count, "reason_codes": reasons,
+            "meta": meta.model_dump()}
 
 
 @router.post("/eligibility/{notice_id}")
@@ -43,23 +92,32 @@ def eligibility_checks(notice_id: str, req: NoticeCheckRequest, service: Eligibi
     """E-02 한 공고의 조건별 검증표(명세 §3.6). 조건마다 내 값·값 출처(입력·도출·미입력)·결과·근거. 마감 여부와 관계없이 판정한다."""
     from ..services.condition_checks import checks
 
-    try:
-        res = service.judge_notice(notice_id, req.profile)
-    except NoticeNotFound:
-        raise api_error(404, "NOT_FOUND", "공고를 찾을 수 없습니다.", notice_id=notice_id) from None
-    out = checks(res.results[0].model_dump(), req.profile.model_dump(mode="json"))
-    return {**out, "meta": meta.model_dump()}
+    profile = req.profile.model_dump(mode="json")
+    ev = get_cache().put(profile, data_version(meta))
+    out = checks(_judge(service, notice_id, profile), profile)
+    return {**out, "evaluation_id": ev.evaluation_id, "meta": meta.model_dump()}
 
 
 @router.get("/eligibility/{notice_id}")
-def eligibility_detail(notice_id: str, evaluation_id: str | None = Query(default=None, max_length=80),
-                       user: CurrentUser = Depends(get_current_user)) -> dict:
-    """E-02 한 공고의 조건별 검증표(명세 §3.6 ConditionCheck). E-01 결과의 conditions를 화면용으로 펼친다."""
-    raise not_implemented("E-02", "evaluation_id의 공고 1건 판정을 조건별 검증표로 돌려준다")
+def eligibility_detail(notice_id: str, evaluation_id: str = Query(max_length=80),
+                       service: EligibilityService = Depends(get_eligibility_service),
+                       user: CurrentUser = Depends(get_current_user), meta: ResponseMeta = Depends(get_response_meta)) -> dict:
+    """E-02 GET: evaluation_id의 조건으로 한 공고의 조건별 검증표. 만료면 410(그때는 POST로)."""
+    from ..services.condition_checks import checks
+
+    ev = _evaluation(evaluation_id)
+    return {**checks(_judge(service, notice_id, ev.profile), ev.profile), "evaluation_id": ev.evaluation_id,
+            "meta": meta.model_dump()}
 
 
 @router.get("/eligibility/{notice_id}/path")
-def eligibility_path(notice_id: str, evaluation_id: str | None = Query(default=None, max_length=80),
-                     user: CurrentUser = Depends(get_current_user)) -> dict:
-    """E-03 추론 과정(명세 §3.7 ReasoningPath). 그래프 경로는 `GET /api/graph/path`가 이미 있어 그것을 감싸면 된다."""
-    raise not_implemented("E-03", "evaluation_id 기준으로 /api/graph/path 서브그래프와 판정 단계를 묶어 돌려준다")
+def eligibility_path(notice_id: str, evaluation_id: str = Query(max_length=80),
+                     service: EligibilityService = Depends(get_eligibility_service),
+                     user: CurrentUser = Depends(get_current_user), meta: ResponseMeta = Depends(get_response_meta)) -> dict:
+    """E-03 추론 과정(명세 §3.7): INPUT → CONCEPT → DEFINITION_LAW → EVALUATE → COMBINE. 같은 입력이면 같은 결과.
+    시각화용 노드·간선은 `GET /api/graph/path?notice_id=&region=`(Neo4j)가 준다(graph_url)."""
+    from ..services.condition_checks import reasoning_path
+
+    ev = _evaluation(evaluation_id)
+    out = reasoning_path(_judge(service, notice_id, ev.profile), ev.profile)
+    return {**out, "evaluation_id": ev.evaluation_id, "meta": meta.model_dump()}

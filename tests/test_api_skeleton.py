@@ -9,12 +9,11 @@ HAS_DEPS = all(importlib.util.find_spec(m) for m in ("fastapi", "httpx", "pydant
 
 # (메서드, 경로, 명세 ID, 관리자 전용)
 STUBS = [
-    ("GET", "/api/notices/N:1/spans", "N-03", False),
-    ("GET", "/api/eligibility/N:1", "E-02", False),
-    ("GET", "/api/eligibility/N:1/path", "E-03", False),
-    ("POST", "/api/eligibility/clarify", "E-04", False),
     ("POST", "/api/admin/reprocess", "M-03", True),
 ]
+# 구현을 마쳤지만 로그인은 필요한 판정 API(evaluation_id)
+LOGIN_ONLY = [("GET", "/api/notices/N:1/spans?evaluation_id=ev_x"), ("GET", "/api/eligibility/N:1?evaluation_id=ev_x"),
+              ("GET", "/api/eligibility/N:1/path?evaluation_id=ev_x"), ("POST", "/api/eligibility/clarify")]
 
 
 @unittest.skipUnless(HAS_DEPS, "fastapi·httpx·pydantic-settings가 설치되지 않았다(uv sync)")
@@ -44,6 +43,9 @@ class TestApiSkeleton(unittest.TestCase):
         for method, path, _, _ in STUBS:
             with self.subTest(path=path):
                 self.assertEqual(c.request(method, path).status_code, 401)
+        for method, path in LOGIN_ONLY:
+            with self.subTest(path=path):
+                self.assertEqual(c.request(method, path, json={} if method == "POST" else None).status_code, 401)
         for method, path in (("POST", "/api/chat"), ("POST", "/api/eligibility"), ("GET", "/api/graph/path?notice_id=N:1"),
                              ("GET", "/api/concepts"), ("GET", "/api/notices"), ("GET", "/api/me")):
             with self.subTest(path=path):  # 명세상 로그인이 필요한 사용자 API
