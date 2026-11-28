@@ -1,0 +1,83 @@
+{
+  "collected_at": "2026-11-29T01:09:16+09:00",
+  "finished_at": "2026-11-29T01:09:36+09:00",
+  "endpoint": "https://www.bizinfo.go.kr/uss/rss/bizinfoApi.do",
+  "query_conditions": {
+    "dataType": "json",
+    "pageUnit": 100,
+    "pageIndex": "1..13"
+  },
+  "totCnt_reported": 1296,
+  "rows_retrieved": 1296,
+  "unique_pblancId": 1296,
+  "duplicate_rows": 0,
+  "complete": true,
+  "pages": [
+    {
+      "file": "page_001.json",
+      "items": 100,
+      "sha256": "a1b6cfc55b7c2104c137a451657c6f63ab3bdfa012cf48be13adbb504ecc3935"
+    },
+    {
+      "file": "page_002.json",
+      "items": 100,
+      "sha256": "25d661cbb4845cdfe114148d70feef4c811fc16ce78c4d185c4fff8fac4157e9"
+    },
+    {
+      "file": "page_003.json",
+      "items": 100,
+      "sha256": "f59a96e49fe940dab693e00c55fe0e80861af078a25d517fd7f17340ea59a973"
+    },
+    {
+      "file": "page_004.json",
+      "items": 100,
+      "sha256": "ee4e892bec0beef534c83a23a7116b47c4fcf7c75fa55a11ca470bbd4da5fd7b"
+    },
+    {
+      "file": "page_005.json",
+      "items": 100,
+      "sha256": "afe9b87ac2a14b4cb412cde32141752a2a60fca29c4033cadcb5b78524f8e430"
+    },
+    {
+      "file": "page_006.json",
+      "items": 100,
+      "sha256": "de25c4a22f7d8a8b474b7a757ec1282672ae87ecd864aa79e8efedf07c0035ef"
+    },
+    {
+      "file": "page_007.json",
+      "items": 100,
+      "sha256": "a1b074b3057c90d8b545c0a41959ad03d50e1aabfb6d643c0b155da86589e2b6"
+    },
+    {
+      "file": "page_008.json",
+      "items": 100,
+      "sha256": "a6f6501b2bf4c3a6761380e258d9266cdabf49750c2418e0cc83b32ba3e55a7a"
+    },
+    {
+      "file": "page_009.json",
+      "items": 100,
+      "sha256": "5c5ba3c22cc3535029e1caab4650925398ba61fa5ace172050c985ebfd180667"
+    },
+    {
+      "file": "page_010.json",
+      "items": 100,
+      "sha256": "f61d30d63d378585d6cfbac55168c85fed0c69680ec4fde01ae786ea195b1957"
+    },
+    {
+      "file": "page_011.json",
+      "items": 100,
+      "sha256": "2cd92ab4298bc6f9f7941dd0a99b04daf9f2c393199e4959586d877238e4059d"
+    },
+    {
+      "file": "page_012.json",
+      "items": 100,
+      "sha256": "c1c212c443872fc407405734885dbca2ca7acf4b01802afc4c046f9c4857bdb9"
+    },
+    {
+      "file": "page_013.json",
+      "items": 96,
+      "sha256": "5b674e41fd3b684a4c4c84adc2a12ad30b3f32abbe79bddc41241712de09c597"
+    }
+  ],
+  "scope_note": "공식 API는 마감되지 않은 공고 범위만 제공. 인증키·다운로드 토큰은 저장하지 않음(downloadToken=[REDACTED])."
+}

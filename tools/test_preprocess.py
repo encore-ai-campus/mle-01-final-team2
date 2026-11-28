@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from preprocess_notices import chunk, clean_text, iso_date, norm_for_fidelity, norm_title_key, signals, split_org  # noqa: E402
+from preprocess_notices import carry_closed, chunk, clean_text, iso_date, norm_for_fidelity, norm_title_key, signals, split_org  # noqa: E402
 
 
 class CleanTests(unittest.TestCase):
@@ -65,6 +65,30 @@ class ChunkTests(unittest.TestCase):
         self.assertGreater(len(cs), 1)
         self.assertEqual(len({c["chunk_id"] for c in cs}), len(cs))
         self.assertTrue(all(len(c["text"]) <= 920 for c in cs))
+
+
+class CarryClosedTests(unittest.TestCase):
+    def test_missing_bizinfo_notices_are_kept_as_closed_with_chunks(self):
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            prev = Path(d)
+            rows = [{"notice_id": "B:1", "source_system": "BIZINFO", "is_open": True, "period_status": "OPEN_NO_DATE_DEADLINE", "title": "가\u2028나"},
+                    {"notice_id": "B:2", "source_system": "BIZINFO", "is_open": True, "period_status": "OPEN_WITH_DEADLINE"},
+                    {"notice_id": "K:1", "source_system": "KSTARTUP", "is_open": False}]
+            (prev / "notices.jsonl").write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n", encoding="utf-8")
+            chunks = [{"chunk_id": "B:1#t:0", "notice_id": "B:1", "is_open": True}, {"chunk_id": "B:2#t:0", "notice_id": "B:2", "is_open": True}]
+            (prev / "chunks.jsonl").write_text("\n".join(json.dumps(c) for c in chunks) + "\n", encoding="utf-8")
+            carried, cchunks, info = carry_closed(prev, [{"notice_id": "B:2"}], [])
+        self.assertEqual([r["notice_id"] for r in carried], ["B:1"])  # 이번에 있는 B:2, K-Startup은 잇지 않는다
+        self.assertEqual((carried[0]["is_open"], carried[0]["period_status"], carried[0]["closed_reason"]), (False, "CLOSED", "NOT_IN_CURRENT_API"))
+        self.assertEqual(carried[0]["title"], "가\u2028나")  # 줄 구분 문자가 든 본문도 한 줄로 읽는다
+        self.assertEqual([(c["chunk_id"], c["is_open"]) for c in cchunks], [("B:1#t:0", False)])
+        self.assertEqual(info, {"from": prev.name, "notices": 1, "chunks": 1})
+
+    def test_no_previous_snapshot(self):
+        self.assertEqual(carry_closed(None, [], [])[2], {"from": None, "notices": 0})
 
 
 if __name__ == "__main__":

@@ -18,6 +18,8 @@
     python tools/extract_attachment_text.py
     python tools/extract_attachment_text.py --files data/bizinfo/files/20261124_094715
     python tools/extract_attachment_text.py --ocr            # 이미지·스캔 PDF까지 OCR
+    python tools/extract_attachment_text.py --files data/bizinfo/files/20261124_101546 --ocr --incremental
+                                                             # 보고서에 없는 파일만 읽어 기존 보고서에 더한다(재수집 뒤)
 """
 from __future__ import annotations
 
@@ -444,6 +446,7 @@ def main() -> None:
     ap.add_argument("--ocr-psm", type=int, default=3, help="Tesseract 페이지 분할 모드(기본 3)")
     ap.add_argument("--ocr-max-pages", type=int, default=30, help="PDF 한 파일에서 OCR할 최대 쪽수")
     ap.add_argument("--workers", type=int, default=1, help="병렬 프로세스 수(많은 파일·OCR일 때)")
+    ap.add_argument("--incremental", action="store_true", help="기존 extraction_report.json에 없는 파일만 읽고 보고서에 더한다")
     args = ap.parse_args()
     if args.workers > 1:
         os.environ["OMP_THREAD_LIMIT"] = "1"  # 프로세스마다 Tesseract가 스레드를 또 만들지 않게 한다(자식 프로세스가 상속)
@@ -465,6 +468,11 @@ def main() -> None:
 
     items = []
     files = [p for p in sorted(src.iterdir()) if p.is_file() and p.name != "manifest.json"]
+    if args.incremental and (out / "extraction_report.json").exists():
+        items = json.loads((out / "extraction_report.json").read_text(encoding="utf-8"))["items"]
+        known = {r["file"] for r in items}
+        files = [p for p in files if p.name not in known]
+        print(f"증분: 기존 {len(items)}개는 그대로 두고 새 파일 {len(files)}개만 읽는다", flush=True)
     jobs = [(str(p), args.ocr, tess, args.ocr_psm, args.ocr_max_pages) for p in files]
     if args.workers > 1:
         from concurrent.futures import ProcessPoolExecutor
@@ -487,11 +495,12 @@ def main() -> None:
         pool.shutdown()
 
     st = collections.Counter(r["status"] for r in items)
+    ocr_on = bool(args.ocr) or (args.incremental and any(r["status"] == "OK_OCR" for r in items))
     labels = collections.Counter(s["label"] for r in items for s in r["sections"])
     report = {"extracted_at": datetime.now(KST).isoformat(timespec="seconds"), "source_dir": str(src.name), "files": len(items),
               "status": dict(st),
               "by_format": {f"{k[0]}:{k[1]}": v for k, v in collections.Counter((r["format"], r["status"]) for r in items).items()},
-              "ocr_enabled": bool(args.ocr), "ocr_files": sum(1 for r in items if r["status"] == "OK_OCR"),
+              "ocr_enabled": ocr_on, "ocr_files": sum(1 for r in items if r["status"] == "OK_OCR"),
               "section_candidates": dict(labels),
               "files_with_eligibility_candidate": sum(1 for r in items if any(s["label"] == "ELIGIBILITY" for s in r["sections"])),
               "files_with_exclusion_candidate": sum(1 for r in items if any(s["label"] == "EXCLUSION" for s in r["sections"])),

@@ -8,8 +8,11 @@
 - 공공기관 연락처는 가리지 않는다(팀 결정). `[REDACTED…]` 같은 대체 문자열을 만들지 않는다.
 - K-Startup은 동료 정리본이 아니라 원본(data/kstartup/raw/<날짜>_full)에서 다시 정리한다.
 - 모집 중인 K-Startup 공고는 접수 시작일이 1년 이전이어도 포함한다.
+- 기업마당 API는 마감 안 된 공고만 준다. 이전 정리층에 있었는데 이번 수집에 없는 기업마당 공고는 지우지 않고 CLOSED로 이어 둔다
+  (사용자 결정 2026-11-29, 팀 검토 전, DATA-1: 정답셋·그래프·판정 기록이 가리키는 공고가 사라지지 않게. K-Startup은 원본에 마감 공고가 있다).
 
-사용: python tools/preprocess_notices.py [--kstartup-raw data/kstartup/raw/20261124_full]
+사용: python tools/preprocess_notices.py [--kstartup-raw data/kstartup/raw/<날짜>_full] [--today YYYY-MM-DD]
+      기본값: K-Startup은 가장 최근 *_full 폴더, 기준일(TODAY)은 기업마당 raw/LATEST 수집 날짜(같은 입력이면 같은 결과)
 출력: data/cleaned/<날짜>/notices.jsonl, chunks.jsonl, cleaning_report.json, org_split_review.csv, related_groups.csv (로컬 전용)
 """
 from __future__ import annotations
@@ -31,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from graphrag.regions import REPO, RegionGraph  # noqa: E402
 
 BIZ = REPO / "data" / "bizinfo"
-TODAY = "2026-11-24"
+TODAY = "2026-11-24"  # main()이 기업마당 수집 날짜(--today)로 바꾼다
 MIN_CHUNK, MAX_CHUNK = 20, 900
 TITLE_SUFFIX = ("본부장", "팀장", "센터장", "원장", "대표", "이사장", "처장", "국장", "부장", "과장", "실장", "소장", "단장", "관장", "총장", "학장", "담당")
 ENTITY = re.compile(r"&(?:[a-zA-Z]{2,8}|#\d{1,5});")
@@ -338,16 +341,50 @@ def validate(notices: list[dict], chunks: list[dict], kraw: Path, report: dict) 
     return v
 
 
+def carry_closed(prev_dir: Path | None, notices: list[dict], chunks: list[dict]) -> tuple[list[dict], list[dict], dict]:
+    """이전 정리층의 기업마당 공고 중 이번에 없는 것을 CLOSED로 이어 붙인다. 이전 값은 그대로 두고 상태만 바꾼다."""
+    if not prev_dir or not (prev_dir / "notices.jsonl").exists():
+        return [], [], {"from": None, "notices": 0}
+    have = {n["notice_id"] for n in notices}
+    rows = [json.loads(l) for l in (prev_dir / "notices.jsonl").read_text(encoding="utf-8").split("\n") if l.strip()]
+    carried = []
+    for r in rows:
+        if r["source_system"] != "BIZINFO" or r["notice_id"] in have:
+            continue
+        r = {**r, "is_open": False, "period_status": "CLOSED", "closed_reason": r.get("closed_reason") or "NOT_IN_CURRENT_API",
+             "closed_detected_at": r.get("closed_detected_at") or TODAY}
+        carried.append(r)
+    ids = {r["notice_id"] for r in carried}
+    cchunks = [c for c in (json.loads(l) for l in (prev_dir / "chunks.jsonl").read_text(encoding="utf-8").split("\n") if l.strip())
+               if c["notice_id"] in ids]
+    for c in cchunks:
+        c["is_open"] = False
+    return carried, cchunks, {"from": prev_dir.name, "notices": len(carried), "chunks": len(cchunks)}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--kstartup-raw", default=str(REPO / "data/kstartup/raw/20261124_full"))
+    fulls = sorted((REPO / "data" / "kstartup" / "raw").glob("*_full"))
+    ap.add_argument("--kstartup-raw", default=str(fulls[-1]) if fulls else str(REPO / "data/kstartup/raw/20261124_full"))
+    run = (BIZ / "raw" / "LATEST").read_text().strip()
+    ap.add_argument("--today", default=f"{run[:4]}-{run[4:6]}-{run[6:8]}", help="기준일(기본: 기업마당 raw/LATEST 수집 날짜)")
+    latest = REPO / "data" / "cleaned" / "LATEST"
+    prev = latest.read_text(encoding="utf-8").strip() if latest.exists() else None
+    ap.add_argument("--carry-closed-from", default=prev, help="이번 수집에 없는 기업마당 공고를 이어 올 이전 정리층 폴더 이름(기본: 지금 LATEST). none이면 안 함")
     args = ap.parse_args()
+    global TODAY
+    TODAY = args.today
     kraw = Path(args.kstartup_raw)
     rg = RegionGraph()
     report, changed = Counter(), Counter()
     bn, bc = clean_bizinfo(rg, report, changed)
     kn, kc, org_review = clean_kstartup(rg, kraw, report, changed)
-    notices, chunks = bn + kn, bc + kc
+    carry_name = args.carry_closed_from if args.carry_closed_from not in (None, "none", TODAY.replace("-", "")) else None
+    if carry_name is None and args.carry_closed_from == TODAY.replace("-", ""):  # 같은 날 다시 돌리면 이전 보고서의 출처를 쓴다
+        old = REPO / "data" / "cleaned" / args.carry_closed_from / "cleaning_report.json"
+        carry_name = (json.loads(old.read_text(encoding="utf-8")).get("carried_closed") or {}).get("from") if old.exists() else None
+    cn, cc, carried = carry_closed(REPO / "data" / "cleaned" / carry_name if carry_name else None, bn, bc)
+    notices, chunks = bn + cn + kn, bc + cc + kc
     rel = related_groups(notices)
     out = REPO / "data" / "cleaned" / TODAY.replace("-", "")
     out.mkdir(parents=True, exist_ok=True)
@@ -361,6 +398,7 @@ def main() -> None:
                 w.writerows(rows)
     (REPO / "data" / "cleaned" / "LATEST").write_text(out.name, encoding="utf-8")
     rep = {"cleaned_at": datetime.now().isoformat(timespec="seconds"), "inputs": {"bizinfo_run": (BIZ / "raw" / "LATEST").read_text().strip(), "kstartup_raw": kraw.name},
+           "carried_closed": carried,
            "counts": dict(report), "fields_changed_by_cleaning": dict(sorted(changed.items())),
            "org_split": {"kstartup_with_flags": len(org_review), "title_split": sum(1 for r in org_review if "title_split" in r["flags"]), "multiple_orgs": sum(1 for r in org_review if "multiple_orgs" in r["flags"])},
            "related_group_candidates": {"groups": len({r["related_group_id"] for r in rel}), "notices": len(rel), "with_extension_or_regong_signal": sum(1 for r in rel if r["signals"])},

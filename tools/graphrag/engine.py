@@ -13,7 +13,18 @@ from .data import load_all
 from .evaluator import DEFAULT_OPTIONS, NOT_ELIGIBLE, Profile, RuleOptions, evaluate_notice
 from .search import BM25
 
-TODAY = "2026-11-24"
+
+
+def _snapshot_today(default: str = "2026-11-24") -> str:
+    """판정 기준일 = 정리층 스냅숏 날짜(data/cleaned/LATEST의 YYYYMMDD). 같은 데이터면 같은 판정(재현성). 없으면 2026-11-24."""
+    try:
+        s = (cleaned.CLEANED / "LATEST").read_text(encoding="utf-8").strip()
+    except OSError:
+        return default
+    return f"{s[:4]}-{s[4:6]}-{s[6:8]}" if len(s) == 8 and s.isdigit() else default
+
+
+TODAY = _snapshot_today()
 
 
 class Engine:

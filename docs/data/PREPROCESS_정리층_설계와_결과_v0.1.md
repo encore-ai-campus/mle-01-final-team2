@@ -79,3 +79,35 @@ python tools/test_graphrag.py               # 평가기 시험 21개(정리 층 
 | 청크 | `data/cleaned/<날짜>/chunks.jsonl` |
 | 검증 리포트 | `data/cleaned/<날짜>/cleaning_report.json` |
 | 기관·묶음 검토 목록 | `data/cleaned/<날짜>/org_split_review.csv`, `related_groups.csv` |
+
+## 7. 다시 수집(2026-11-29)
+
+순서(저장소 루트):
+
+```powershell
+python tools/collect_bizinfo.py                     # data/bizinfo/raw/<날짜_시각>/, raw/LATEST 갱신
+python tools/parse_bizinfo.py --prev data/bizinfo/parsed/<이전 run>/notices.jsonl
+python tools/collect_kstartup_full.py               # data/kstartup/raw/<날짜>_full/ (로컬 전용)
+python tools/download_bizinfo_attachments.py --resume data/bizinfo/files/<기존 폴더> --notice <새 공고 ID> ...
+python tools/extract_attachment_text.py --files data/bizinfo/files/<기존 폴더> --ocr --incremental --workers 4
+python tools/preprocess_notices.py --carry-closed-from <이전 정리층 날짜>
+python -m agent.rag.build_index                     # 바뀐 청크만 다시 임베딩
+python tools/graphrag/build.py export               # Aura 적재는 별도 승인
+```
+
+- **기준일**: `preprocess_notices.py`와 판정 엔진(`tools/graphrag/engine.py`의 `TODAY`)은 이제 고정값이 아니라 데이터 날짜를 쓴다. 정리층은 기업마당 `raw/LATEST` 수집 날짜, 엔진은 `data/cleaned/LATEST` 날짜다. 같은 데이터면 같은 판정이다.
+- **마감 공고 이어 두기**(사용자 결정 2026-11-29, 팀 검토 전): 기업마당 API는 마감 안 된 공고만 준다. 이전 정리층에 있었는데 이번에 없는 기업마당 공고는 지우지 않고 `is_open=false`, `period_status=CLOSED`, `closed_reason=NOT_IN_CURRENT_API`, `closed_detected_at`으로 이어 둔다(청크도 함께). 개발용 정답 30건 중 2건(125974, 126490)이 이번에 마감되어, 이어 두지 않으면 서비스·그래프에서 빠진다. 보고서의 `carried_closed`에 출처와 개수가 남는다.
+- **첨부 증분 추출**: `--incremental`은 보고서에 없는 파일만 읽어 더한다. 기존 OCR 결과를 다시 만들지 않는다.
+
+2026-11-29 결과(`data/cleaned/20261129`):
+
+| | 2026-11-24 | 2026-11-29 |
+|---|---|---|
+| 공고 | 5,116 (기업마당 1,294 · K-Startup 3,822) | 5,259 (기업마당 1,381 · K-Startup 3,878) |
+| 모집 중 | 1,452 (1,294 · 158) | 1,473 (1,296 · 177) |
+| 기업마당 새 공고 / 마감되어 이어 둔 공고 | | 87 / 85 |
+| 첨부 추출 | 1,294 파일 | 1,381 파일(새 87: OK 82 · OCR 5) |
+| 청크 | 32,947 | 34,311 |
+| 개발용 정답 공고(모집 중) | 30 (16) | 30 (14), 판정 변화 0 |
+
+- 시험 460개 통과, 파일럿 판정 일치율 0.633으로 같다. Aura는 아직 2026-11-24 그래프다(2026-11-30 Aura 계정 이전 때 다시 적재).
