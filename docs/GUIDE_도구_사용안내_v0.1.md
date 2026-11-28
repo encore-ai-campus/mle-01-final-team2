@@ -22,6 +22,7 @@
 | 검수 결과 반영 | `python tools/ingest_condition_gold_reviews.py --split development` | 안 씀 |
 | 규칙 선택지별 판정 영향 | `python tools/graphrag/rule_options_impact.py` | 안 씀 |
 | 평가기 회귀 확인 | `python tools/graphrag/verdict_hash.py before.json` | 안 씀 |
+| 평가 결과를 MLflow에 남기기 | `python tools/eval_mlflow.py` | 안 씀(로컬 MLflow) |
 | 시험 | `python -m unittest tools.test_graphrag tools.test_graph_ops tools.test_sync_graph` | 안 씀 |
 
 ## 1. 그래프 내보내기
@@ -125,6 +126,28 @@ python tools/graphrag/verdict_hash.py out.json --profiles 50 --gold <검수 정�
 - 고정 시드 프로필 150개 × 전체 공고(+ 합성 검수 조건 7개)의 판정·이유·조건 상태를 해시 하나로 줄인다. 리팩터링처럼 **판정이 바뀌면 안 되는** 수정에 쓴다.
 - 검수가 진행 중이면 정답 폴더가 바뀌어 해시도 바뀐다. 전후 비교 동안은 `--gold`로 같은 복사본을 쓴다.
 - 일부러 규칙을 바꿨다면 해시는 달라진다. 바뀐 건수는 5의 영향 계산이나 `build.py compare`로 본다.
+
+## 6-1. 평가 결과를 MLflow에 남기기 (2026-11-29 추가)
+
+사용자 결정(2026-11-28, 팀 검토 전): 우선 로컬 MLflow 서버에 남기고, DagsHub 연결은 나중에 검토한다.
+
+```powershell
+uv sync --group eval                     # mlflow(기본 설치에는 없음)
+.venv\Scripts\mlflow server --backend-store-uri sqlite:///data/mlflow/mlflow.db --artifacts-destination data/mlflow/artifacts --host 127.0.0.1 --port 5000
+.venv\Scripts\python tools/eval_mlflow.py --role baseline     # 다른 창에서. 화면: http://127.0.0.1:5000
+.venv\Scripts\python tools/eval_mlflow.py --suite extraction --dry-run   # MLflow 없이 남길 내용만 보기
+```
+
+| suite | 무엇을 재나 | 사례(case_id) |
+|---|---|---|
+| `extraction` | 개발용 정답 30건 조건 추출, 규칙 추출기 v1 기준선(P·R·F1, 논리) | 공고 30건 |
+| `extraction_queue` | 같은 정답으로 검수 큐 자동 후보(규칙·LLM) | 공고 30건 |
+| `verdict` | 파일럿 라벨 B 대 서비스 판정(일치율·kappa·가능 오판·놓침). 라벨이 없으면 건너뛴다 | 공고 |
+
+- run마다 `suite`·`system_variant`·`schema_version`·`git_sha` 파라미터, 지표(`micro.f1`, `case_count` 등), `baseline_role` 태그, `summary.json`·`per_case.json`을 남긴다.
+- 기록은 `data/mlflow/`(git 제외)에 쌓인다. 원문·첨부·사용자 조건·라벨 원본은 남기지 않는다(판정 라벨은 공고별 개수만).
+- 기록 주소는 `MLFLOW_TRACKING_URI`로 바꾼다. DagsHub로 옮길 때는 주소와 `MLFLOW_TRACKING_USERNAME`·`MLFLOW_TRACKING_PASSWORD`만 바꾸면 되지만, 밖의 서버라 무엇을 올릴지 팀과 먼저 본다.
+- 2026-11-29 첫 기록(baseline): 추출 F1 0.123, 큐 후보 F1 0.068, 판정 일치율 0.633(6건, kappa 0.0). 회귀 게이트(M-06)는 아직 없다.
 
 ## 7. 시험과 CI
 
