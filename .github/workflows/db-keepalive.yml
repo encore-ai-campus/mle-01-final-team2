@@ -1,0 +1,37 @@
+# 무료 등급 Supabase·Aura 일시 정지 방지(docs/GUIDE_배포점검_v0.1.md §7). 하루 한 번 읽기 질의만 보낸다.
+# 저장소 Secrets: SUPABASE_URL, SUPABASE_SECRET_KEY, NEO4J_URI, NEO4J_USERNAME, NEO4J_PASSWORD, (NEO4J_DATABASE)
+# 비밀 값이 없는 대상은 건너뛴다(SKIPPED). 주의: GitHub는 저장소 활동이 60일 없으면 예약 작업을 끈다.
+name: db-keepalive
+
+on:
+  schedule:
+    - cron: "17 18 * * *"   # 매일 03:17 KST(UTC 18:17). 정각을 피해 지연·누락을 줄인다
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 의존성
+        run: python -m pip install "httpx>=0.27" "neo4j>=5.20"
+      - name: 읽기 질의
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          NEO4J_URI: ${{ secrets.NEO4J_URI }}
+          NEO4J_USERNAME: ${{ secrets.NEO4J_USERNAME }}
+          NEO4J_PASSWORD: ${{ secrets.NEO4J_PASSWORD }}
+          NEO4J_DATABASE: ${{ secrets.NEO4J_DATABASE }}
+        run: python tools/keepalive_ping.py
