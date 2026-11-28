@@ -1,0 +1,121 @@
+# 팀 대신 먼저 정한 것 모음 (팀 검토 전) v0.1
+
+- 작성일: 2026-11-29
+- 범위: 2026-11-28~29 주말에 팀이 정해야 했지만 사용자가 먼저 정한 것, 그리고 그동안 코드가 쓰는 임시 기본값
+- 원 문서: 각 항목의 자세한 영향·숫자는 [`REVIEW_팀검토_주말임시결정과_남은결정_v0.1.md`](REVIEW_팀검토_주말임시결정과_남은결정_v0.1.md)에 있다. 이 문서는 한곳에서 훑고 팀이 "결정" 칸을 채우도록 모은 것이다.
+
+## 읽는 법
+
+- **사용자 결정**: 사용자가 고른 것이다. 표기는 "사용자 결정(2026-11-28, 팀 검토 전)".
+- **임시 기본값**: 사용자가 고르지 않았고, 코드가 돌아가도록 둔 값이다. 팀이 정하면 바꾼다.
+- **팀 결정** 칸: 회의에서 "유지 / 바꿈(무엇으로)"을 적는다. 바꾸면 "되돌리는 법"을 따른다.
+
+## 1. 한눈에 보기
+
+| ID | 무엇 | 종류 | 판정 변화 | 팀 결정 |
+|---|---|---|---|---|
+| U-1 | 개발용 정답 v1.1을 서비스 판정·그래프에 연결 | 사용자 결정 | **있음** | |
+| U-2 | 검수 요건·조건을 Aura에 적재 | 사용자 결정 | U-1과 같음 | |
+| U-3 | 논리 트리의 중복 조건은 한 번만 | 사용자 결정 | 없음 | |
+| U-4 | 개념 없는 조건 표시(`about_pending`)·점검 V9b | 사용자 결정 | 없음 | |
+| U-5 | 업종 개념은 데이터에 나온 값만(14개) | 사용자 결정 | 없음 | |
+| U-6 | 인증 개념 `기업부설연구소` 추가 | 사용자 결정 | 없음 | |
+| U-7 | 기업 유형 조건을 개념에 잇기 | 사용자 결정 | 없음 | |
+| U-8 | 별칭 사전 규칙(추측 일치 안 함) | 사용자 결정 | 없음 | |
+| U-9 | 업종·인증 개념과 ABOUT을 Aura에 반영 | 사용자 결정 | 없음 | |
+| U-10 | 로컬 시험에서 외부 모델(gpt-6-luna) 허용 | 사용자 결정 | 없음(설명 문장만) | |
+| X-1 | 판정 표기 문구는 코드 문구 유지 | 사용자 결정 | 없음 | |
+| X-2 | soft 조건 불충족 = 확인 필요 | 사용자 결정 | 없음(지금 동작 유지) | |
+| X-3 | 수집 지연 경고 48시간 | 사용자 결정 | 없음(경고만) | |
+| X-4 | 챗봇 이벤트·요청 이름은 코드 유지, 명세를 고침 | 사용자 결정 | 없음 | |
+| X-5 | `evaluation_id`는 저장 없는 결정적 ID + 30분 캐시 | 사용자 결정 | 없음 | |
+| X-6 | Supabase 시스템 표 정의(SQL) | 사용자 결정 | 없음(아직 미적용) | |
+| D-1 | 배포는 2026-11-29 AWS, 평가 자동화는 로컬 MLflow → DagsHub 검토 | 사용자 결정 | 없음 | |
+| T-1 | 입력 가드 반복 차단: 10분에 3번 | 임시 기본값 | 없음 | |
+| M-1 | 입력 구간 경계(API-9) | 임시 기본값 | 없음 | |
+| M-3 | 출처 이용 조건 주소 | 임시 기본값 | 없음 | |
+| M-9 | 검수 큐 후보 모양·검수 순서 | 임시 기본값 | 없음(검수 반영 0건) | |
+| Q-1~Q-7 | 요건 검수 큐 운영 | 임시 기본값 | 없음(검수 반영 0건) | |
+| L-1~L-3 | 로그인·관리자 지정 | 임시 기본값 | 없음 | |
+
+M-2(수집 지연 한도)와 API-2(판정 결과 보관)는 따로 정하지 않고 X-3·X-5로 정했다.
+
+## 2. 사용자 결정 (2026-11-28, 팀 검토 전)
+
+### 2-1. 데이터·그래프 (U-1~U-9)
+
+| ID | 결정 | 반영 위치 | 되돌리는 법 | 팀 결정 |
+|---|---|---|---|---|
+| U-1 | `gold_bridge`가 개발용 정답 v1.1 최종 30건(조건 116개)을 읽는다. 9,000쌍 중 NOT_ELIGIBLE → NEEDS_CHECK 768쌍(예비창업자 516쌍), NEEDS_CHECK → NOT_ELIGIBLE 138쌍, ELIGIBLE 0건. 개발 정답이 서비스 검수보다 앞선다(Q-4) | `tools/graphrag/gold_bridge.py`, `data/eval/gold_v11_impact.json`, PR #57 | `GOLD_ROOT`를 되돌리고 `build.py export` → `sync_graph_neo4j.py --apply --prune` | |
+| U-2 | 검수 요건 39개·조건 113개를 공용 Aura에 더함(지우기 없음). 노드 30,678 → 30,830 | `docs/LOAD_Neo4j_적재기록_v0.1.md` §11, PR #58 | U-1을 되돌린 파일로 `--apply --prune`(스냅숏은 로컬 전용) | |
+| U-3 | 공고 118182처럼 두 갈래가 같은 조건을 가리키면 조건 노드·`HAS_CONDITION`은 하나만 | 그래프 내보내기 | 내보내기 코드의 중복 제거를 뺀다 | |
+| U-4 | 개념형 조건인데 개념에 못 이은 값이 있으면 `about_pending=true`. 점검 V9는 표시 없는 조건만(0), V9b는 표시한 조건(10) | `tools/check_graph_neo4j.py`, `docs/submission/ontology/schema.cypher` | V9를 예전 정의로 되돌리고 속성을 지운다 | |
+| U-5 | 업종 개념 14개만(KSIC 대분류 C·M + 공고식 묶음 12개). KSIC 21개 전부, 묶음 → KSIC 연결은 안 만듦 | `data/ref/concept_aliases_v0.1.json`, `tools/graphrag/concepts_laws.py` | 개념을 빼고 다시 내보내 `--apply --prune` | |
+| U-6 | `CERTIFICATION:기업부설연구소` 추가(발급형 지위는 인증, B-7) | `tools/graphrag/concepts_laws.py` | 개념을 빼고 다시 내보낸다 | |
+| U-7 | 기업 유형 조건 32개 중 24개, 지역 `NOT_IN` 1개를 기존 개념에 `ABOUT`으로 이음. 개념 없는 기업 유형 8개는 남김(G-5) | 그래프 내보내기 | ABOUT 연결을 빼고 다시 내보낸다 | |
+| U-8 | 별칭 비교는 NFKC·공백·가운뎃점 변이만. 부분 일치·접미사 떼기 안 함. 일반 단어(등록증·인증 등)는 개념에 안 이음 | `data/ref/concept_aliases_v0.1.json` | 사전 규칙을 고친다 | |
+| U-9 | 개념 15개, ABOUT 46개를 Aura에 더함. 노드 30,830 → 30,845 | `docs/LOAD_Neo4j_적재기록_v0.1.md` §12 | U-5~U-8을 되돌린 파일로 `--apply --prune` | |
+
+팀이 따로 볼 것: U-1의 예비창업자 516쌍은 D-4(예비창업자 업력 해석)를 정하면 바뀐다. U-5는 KSIC 원문 대조, U-6은 법률 원문 수집(F-6), U-8은 `사회적협동조합`을 `협동조합`과 나눌지가 남았다.
+
+### 2-2. 모델 사용 (U-10)
+
+| ID | 결정 | 반영 위치 | 되돌리는 법 | 팀 결정 |
+|---|---|---|---|---|
+| U-10 | RunPod vLLM 전까지 로컬 docker는 LLM 게이트웨이가 외부 모델 gpt-6-luna(설명)·text-embedding-3-small(검색)을 부른다. `VLLM_DATA_POLICY=external`, `LLM_ALLOW_EXTERNAL_ANSWER=1`은 로컬에서만. 사용자 조건 원값은 보내지 않는다. 배포는 `self_hosted` | `deploy/docker-compose.yml`, `deploy/llm_gateway/app.py`, `agent/llm/router.py`, `api/README.md` | `LLM_ALLOW_EXTERNAL_ANSWER`를 비운다(설명은 규칙 판정·템플릿으로) | |
+
+### 2-3. 설계서 대조 (X-1~X-6)
+
+| ID | 결정 | 반영 위치 | 되돌리는 법 | 팀 결정 |
+|---|---|---|---|---|
+| X-1 | 판정 표기는 코드 문구 유지: "조건 충족(참고) / 조건 미충족 / 확인 필요". "신청 가능"은 단정 금지 원칙과 충돌 | `web/lib/labels.ts`. **남은 일**: Drive 기획보고서 NFR-N02·기초 설계 §8 문구 수정(문서 담당) | `labels.ts` 문구를 바꾼다 | |
+| X-2 | soft 조건 불충족은 확인 필요(NEEDS_CHECK), hard 불충족만 조건 미충족 | `tools/graphrag/evaluator.py`(D-2). **남은 일**: Drive 기초 설계 §7.1에 hard/soft 구분 적기 | 평가기 결합 규칙을 바꾸고 판정 영향을 다시 잰다 | |
+| X-3 | 수집 지연 경고는 API·챗봇 모두 48시간 | `api/core/config.py`(`APP_STALE_HOURS` 기본 48), `agent/graph.py`(`STALE_HOURS=48`) | 두 값을 함께 바꾼다. 지금 데이터가 2026-11-24 수집이라 경고가 뜬다 | |
+| X-4 | 챗봇 이벤트(`route/verdict/token/citation/banner/done`)·요청(`question·notice_id`) 이름은 코드 유지, API 명세 H-01을 코드에 맞춤. `done.timing` 추가 | `docs/design/API_명세서_v0.1.md` H-01, `agent/orchestrator.py` | 명세 이름으로 코드와 화면을 함께 바꾼다 | |
+| X-5 | `evaluation_id` = `ev_` + sha256(프로필 + 데이터 버전)[:24]. DB에 저장하지 않고 메모리 캐시 30분, 지나면 410 `EVALUATION_EXPIRED`. E-02 GET·E-03·E-04·N-03 구현 | `api/services/evaluations.py`, `api/routers/eligibility.py`, `api/routers/notices.py` | Supabase 표에 판정을 저장하는 방식으로 바꾼다(`TTL_SECONDS`만 바꿀 수도 있음) | |
+| X-6 | 시스템 표 정의 SQL을 저장소에 둠. **아직 적용 안 함**: 앱 Supabase 프로젝트가 동료 계정이라 이 PC 연결로는 닿지 않는다. SQL은 실행 시험도 하지 않았다 | `supabase/migrations/20261129000000_system_tables.sql`. 2026-11-30 동료 계정 SQL Editor에서 적용 | 적용 전이면 파일만 고친다 | |
+
+X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
+- `user_conditions`: 사용자당 여러 조건(API P-01을 따름, 설계 §8은 1행)
+- `review_queue`: 공고 단위·대문자 상태(지금 코드를 따름, 설계 §8은 요건 단위)
+- `ingest_runs`: 출처·상태 대문자, G2B 추가
+- 운영 표는 서비스 키 전용. 관리자 화면은 API를 거친다
+- `consents`·`applications`·`application_forms`는 API 명세에서 왔다(표 이름은 제안)
+- `notice_chunks`(pgvector)는 임베딩 차원(ADR-1)이 정해진 뒤
+
+### 2-4. 배포·평가 자동화 (D-1)
+
+| ID | 결정 | 반영 위치 | 팀 결정 |
+|---|---|---|---|
+| D-1 | 배포는 2026-11-29 AWS(CPU 서버, Docker). 이미지 빌드·자동 배포(CD)는 그때 만든다. vLLM은 RunPod. 평가 자동화는 로컬 MLflow 서버로 시작하고 DagsHub(원격 MLflow) 연결은 나중에 검토. tracking URI는 환경변수로 받아 바꿀 수 있게 한다 | REVIEW 문서 2-8, `docs/design/API_명세서_v0.1.md` §1 | |
+
+## 3. 임시 기본값 (사용자가 고르지 않음, 팀 검토 전)
+
+| ID | 질문 | 지금 값 | 고칠 곳 | 팀 결정 |
+|---|---|---|---|---|
+| T-1 | 입력 가드 반복 차단(임시 기본값 2026-11-29) | 같은 사용자의 주입 시도 10분에 3번이면 429 `RATE_LIMITED`. 메모리 보관이라 서버를 다시 켜면 풀린다 | `APP_INJECTION_LIMIT`, `APP_INJECTION_WINDOW_MIN`(`api/core/ratelimit.py`) | |
+| M-1 | 입력 구간 경계(API-9) | 명세 §3.1 제안 그대로 `GET /api/meta`의 `bands` | `api/services/meta.py` | |
+| M-3 | 출처 이용 조건 주소 | 기업마당은 API 안내 페이지, K-Startup·나라장터는 공공데이터포털 첫 화면 | `api/services/meta.py` | |
+| M-9 | 검수 큐 후보 모양 | 규칙 후보 조건 문구 위치, 법령 이름 속 규모 낱말 빼기, 모델 후보 단위 코드 변환, 파일럿 공고 우선 검수 | `tools/requirement_review_queue.py` | |
+| Q-1 | 큐 저장소 | 로컬 jsonl(X-6 적용 뒤 Supabase `review_queue`) | `tools/requirement_review_queue.py` | |
+| Q-2 | 검수 순서 | 모집 중 → 마감 14일 이내 → 마감일 | 같은 파일 | |
+| Q-3 | 공고 전체 확인 기준 | 미정(체크 여부만 봄) | `docs/DESIGN_요건검수큐_v0.1.md` §6 | |
+| Q-4 | 개발 정답과 서비스 검수가 겹칠 때 | 개발 정답 우선 | `tools/graphrag/gold_bridge.py` | |
+| Q-5 | 사전 채움 | 규칙만(모델은 선택) | `tools/requirement_review_queue.py` | |
+| Q-6 | 검수 요건 Aura 적재 | 안 함(서비스는 파일) | 같은 파일 | |
+| Q-7 | "원문에 조건 없음" + 전체 확인 공고의 ELIGIBLE | 허용(Q-3과 함께) | 평가기 | |
+| L-1 | 관리자 지정 | 환경변수 허용 목록(`ADMIN_EMAILS`, `ADMIN_USER_IDS`). X-6 SQL에 `profiles.role`도 있음 | `api/dependencies/auth.py` | |
+| L-2 | 로그인 방법 | Google + 이메일 링크. Google은 2026-11-30 동료 계정에서 켠다 | Supabase 설정 | |
+| L-3 | 거절한 관리자 접근 기록 | 앱 로그(`jiwongak.audit`), `audit_logs` 표가 생기면 거기로 | `api/dependencies/auth.py` | |
+
+## 4. 아직 남은 사람 작업
+
+- 2026-11-30: 동료 Supabase 계정에서 X-6 SQL 적용(먼저 빈 프로젝트나 브랜치에서 시험), Google 로그인 켜기
+- Drive 기획보고서 NFR-N02, 기초 설계 §7.1·§8 문구 수정(X-1·X-2)
+- 팀 회의에서 이 문서의 "팀 결정" 칸 채우기. 바꾸는 항목은 해당 PR을 따로 연다
+
+## 변경 이력
+
+| 날짜 | 내용 |
+|---|---|
+| 2026-11-29 | 처음 작성: U-1~U-10, X-1~X-6, D-1, 임시 기본값 모음 |
