@@ -1,6 +1,6 @@
 # 배포 점검 안내 v0.1
 
-작성 2026-11-28. API는 AWS CPU 서버(Docker), 웹은 Vercel, LLM은 RunPod vLLM, 그래프는 Neo4j Aura, 로그인·사용자는 Supabase다(팀 결정).
+작성 2026-11-28, AWS 순서 추가 2026-11-29. API는 AWS CPU 서버(Docker), 웹은 Vercel, LLM은 RunPod vLLM, 그래프는 Neo4j Aura, 로그인·사용자는 Supabase다(팀 결정).
 이 문서는 배포 직전에 확인할 설정을 모은다. 실제 배포는 각 계정이 있어야 해서 아직 하지 않았다.
 
 ## 1. 자동 점검
@@ -19,6 +19,8 @@
 | ERROR(배포) | `SUPABASE_KEY`가 publishable 키가 아님 |
 | ERROR(항상) | `SUPABASE_KEY`에 비밀(서비스) 키를 넣음 |
 | ERROR(배포) | `ADMIN_EMAILS`·`ADMIN_USER_IDS`가 비어 관리자가 없음 |
+| ERROR(배포) | `LLM_ALLOW_EXTERNAL_ANSWER` 켜짐(외부 모델 허용은 로컬 전용, U-10) |
+| WARN(배포) | `VLLM_DATA_POLICY=external` |
 | WARN | `APP_DEV_AUTH` 켜짐 |
 | WARN | `APP_CORS_ORIGINS`에 `*`·localhost |
 | WARN | LLM·Neo4j 설정 없음 |
@@ -53,7 +55,7 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
 - Authentication → URL Configuration
   - Site URL: 배포 웹 주소
   - Redirect URLs: `https://<웹 주소>/login`, `http://localhost:3000/login`
-- Google 로그인: 2026-11-30(월)에 동료 계정으로 켠다(`docs/REVIEW_팀검토_주말임시결정과_남은결정_v0.1.md` 3부). Google Cloud OAuth의 승인된 origin에 배포 웹 주소도 넣는다.
+- Google 로그인: 2026-11-30(월)에 Supabase를 사용자 계정으로 옮기며 켠다(`docs/REVIEW_팀검토_주말임시결정과_남은결정_v0.1.md` 3부). Google Cloud OAuth의 승인된 origin에 배포 웹 주소도 넣는다.
 
 ## 5. 배포 뒤 확인
 
@@ -61,3 +63,42 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
 2. 로그인하지 않고 `POST /api/eligibility` → 401
 3. 웹 `/login`에서 로그인 → 머리글에 이메일 표시, 관리자면 "(관리자)"
 4. `/admin/reviews` 목록이 열리는지
+
+## 6. AWS 서버 배포 순서 (2026-11-30 예정)
+
+준비물은 저장소에 있다: `deploy/aws/docker-compose.yml`(API + Caddy HTTPS), `deploy/aws/Caddyfile`, `deploy/aws/pack_data.sh`.
+로컬에서 같은 이미지·같은 데이터 묶음으로 판정 결과가 전체 data/와 같음을 확인했다(2026-11-29, 서울·업력 2년 상위 50건 일치).
+
+1. **EC2 만들기**(콘솔, 사용자가 직접)
+   - Ubuntu 24.04, t3.small(2 vCPU, 2GB)로 시작한다. 로컬에서 API 컨테이너가 약 350MB를 쓴다(2026-11-29 측정). 이미지 빌드까지 서버에서 하면 t3.medium이 편하다. 디스크 20GB
+   - 보안 그룹: 22(내 IP만), 80·443(모두). 8000은 열지 않는다(Caddy만 API에 닿는다)
+   - 탄력적 IP를 붙인다(재시작해도 주소 유지, HTTPS 인증서 주소가 바뀌지 않게)
+2. **서버 준비**
+   ```bash
+   sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2 git
+   sudo usermod -aG docker $USER   # 다시 로그인
+   git clone https://github.com/encore-ai-campus/mle-01-final-team2.git ~/jiwongak
+   ```
+3. **데이터 올리기**(내 PC, 저장소 루트)
+   ```bash
+   bash deploy/aws/pack_data.sh                       # dist/jiwongak-data.tar.gz, 약 50MB(풀면 150MB)
+   scp dist/jiwongak-data.tar.gz ubuntu@<IP>:~/jiwongak/
+   ssh ubuntu@<IP> "cd ~/jiwongak && tar -xzf jiwongak-data.tar.gz"
+   ```
+   - 원문 첨부·추출 본문은 넣지 않는다(로컬 전용). 검수 큐(`data/reviews`)는 서버에서 쓰기 가능
+4. **비밀 값**(서버의 `~/jiwongak/.env`, `.env.example`을 보고 채운다. git·채팅에 붙이지 않는다)
+   - `SUPABASE_URL`·`SUPABASE_KEY`(publishable)·`SUPABASE_SECRET_KEY`, `ADMIN_EMAILS`
+   - `NEO4J_*`(Aura), `VLLM_BASE_URL`·`VLLM_MODEL`·`VLLM_API_KEY`(RunPod), `EMBED_*`
+   - `APP_CORS_ORIGINS=["https://<웹 주소>"]`, `API_DOMAIN=<도메인 또는 IP-대시.sslip.io>`
+   - `LLM_ALLOW_EXTERNAL_ANSWER`·`APP_DEV_AUTH`는 넣지 않는다(compose가 비운다)
+5. **띄우기·점검**
+   ```bash
+   cd ~/jiwongak
+   docker compose -f deploy/aws/docker-compose.yml up -d --build
+   docker compose -f deploy/aws/docker-compose.yml exec api python -m api.core.deploy_check --online
+   curl https://$API_DOMAIN/health
+   ```
+6. **웹(Vercel)**: `API_BASE_URL=https://<API_DOMAIN>`. Supabase Redirect URLs에 웹 주소를 넣는다(§4)
+7. **업데이트**: `git pull && docker compose -f deploy/aws/docker-compose.yml up -d --build`. 데이터가 바뀌면 3번을 다시 한다
+
+이미지 빌드는 PR마다 `images` 작업이 확인한다(올리지 않음). GHCR에 올리려면 Actions → images → Run workflow에서 push를 켠다. 그때 서버는 `API_IMAGE=ghcr.io/encore-ai-campus/mle-01-final-team2/api:latest`로 받아 빌드 없이 띄울 수 있다(`docker compose ... pull api && up -d --no-build`, 비공개 패키지면 서버에서 `docker login ghcr.io` 필요).

@@ -1,0 +1,63 @@
+# 배포 이미지 빌드 확인. PR에서는 빌드만 하고 올리지 않는다.
+# 수동 실행(Actions → images → Run workflow, push=true)일 때만 GHCR(ghcr.io/<저장소>/api)에 올린다. 비밀값은 GITHUB_TOKEN만 쓴다.
+name: images
+
+on:
+  pull_request:
+    paths:
+      - "api/**"
+      - "agent/**"
+      - "config/**"
+      - "tools/graphrag/**"
+      - "tools/requirement_review_queue.py"
+      - "requirements.lock.txt"
+      - "deploy/**"
+      - ".github/workflows/images.yml"
+  workflow_dispatch:
+    inputs:
+      push:
+        description: "GHCR에 올린다"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: 이미지 이름
+        id: meta
+        run: echo "image=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')/api" >> "$GITHUB_OUTPUT"
+      - name: GHCR 로그인
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.push }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: 빌드(수동 실행 + push일 때만 올림)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: api/Dockerfile
+          push: ${{ github.event_name == 'workflow_dispatch' && inputs.push }}
+          load: ${{ !(github.event_name == 'workflow_dispatch' && inputs.push) }}
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ github.sha }}
+            ${{ steps.meta.outputs.image }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: 컨테이너가 뜨는지(데이터 없이 /health)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.push) }}
+        run: |
+          docker run -d --name api -e APP_ENV=local -p 8000:8000 ${{ steps.meta.outputs.image }}:${{ github.sha }}
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/health && exit 0; sleep 2; done
+          docker logs api; exit 1
+      - name: 배포 구성 문법
+        run: touch .env && API_DOMAIN=example.org docker compose -f deploy/aws/docker-compose.yml config -q
