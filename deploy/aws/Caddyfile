@@ -1,6 +1,8 @@
 # API_DOMAIN으로 오는 HTTPS를 API 컨테이너로 넘긴다. 챗봇 SSE가 끊기지 않게 응답을 바로바로 흘려보낸다.
 {$API_DOMAIN} {
 	encode gzip
+	# 지표는 같은 Docker 네트워크의 수집기만 api:8000/metrics로 읽는다. 밖에서는 막는다
+	respond /metrics 404
 	reverse_proxy api:8000 {
 		flush_interval -1
 	}

@@ -16,7 +16,7 @@ from api.core.deploy_check import problems  # noqa: E402
 
 GOOD = dict(SUPABASE_URL="https://x.supabase.co", SUPABASE_KEY="sb_publishable_abc", ADMIN_EMAILS="a@b.c", ADMIN_USER_IDS="",
             VLLM_BASE_URL="https://llm/v1", VLLM_MODEL="m", NEO4J_URI="neo4j+s://g", NEO4J_USERNAME="u", NEO4J_PASSWORD="p",
-            APP_CORS_ORIGINS=["https://app.example.org"])
+            APP_CORS_ORIGINS=["https://app.example.org"], METRICS_TOKEN="m")
 
 
 def levels(env="prod", environ=None, **over):
@@ -27,6 +27,10 @@ def levels(env="prod", environ=None, **over):
 class DeployCheckTest(unittest.TestCase):
     def test_good_prod_settings_pass(self):
         self.assertEqual(levels(), [])
+
+    def test_missing_metrics_token_warns_in_prod_only(self):
+        self.assertEqual([lv for lv, m in levels(METRICS_TOKEN=None) if "METRICS_TOKEN" in m], ["WARN"])
+        self.assertEqual([m for _, m in levels("local", METRICS_TOKEN=None) if "METRICS_TOKEN" in m], [])
 
     def test_missing_auth_is_error_in_prod_warn_in_local(self):
         self.assertIn("ERROR", {lv for lv, _ in levels(SUPABASE_URL=None)})

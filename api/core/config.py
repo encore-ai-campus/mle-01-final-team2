@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     # 지시 주입 반복 제한(api/core/ratelimit.py). 임시 기본값(2026-11-29, 팀 검토 전): 10분에 3번. limit 0이면 끔
     injection_limit: int = Field(default=3, validation_alias="APP_INJECTION_LIMIT")
     injection_window_min: float = Field(default=10, validation_alias="APP_INJECTION_WINDOW_MIN")
+    # Prometheus 지표(api/core/metrics.py). 값을 넣으면 GET /metrics에 Bearer 토큰이 필요하다. prod에서 비우면 /metrics는 404
+    metrics_token: str | None = _env("METRICS_TOKEN")
 
     # Neo4j Aura(기존 .env 이름)
     neo4j_uri: str | None = _env("NEO4J_URI")
