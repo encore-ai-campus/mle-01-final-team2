@@ -136,3 +136,26 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
 - 배포 뒤 서버에서 `python tools/measure_service_latency.py --label aws`로 API → Aura 왕복 p50·p95를 잰다. 결과는 `data/eval/service_latency_aws_<날짜>.json`. Aura가 서울이 아니면 그 이유와 측정값을 함께 적는다
 - API → Supabase 지연을 재는 도구는 아직 없다
 - 결정 기록: `docs/DECISIONS_사용자결정_팀검토전_v0.1.md` DEP-1에 고른 리전과 이유를 적는다
+
+## 8. 모니터링 (Prometheus 지표, 2026-11-29 추가)
+
+API가 `GET /metrics`로 Prometheus 형식 지표를 낸다(`api/core/metrics.py`).
+
+| 지표 | 뜻 |
+|---|---|
+| `jiwongak_http_requests_total{method,route,status}` | 요청 수. route는 라우트 템플릿(예: `/api/eligibility/{notice_id}`)이라 실제 ID가 라벨에 들어가지 않는다 |
+| `jiwongak_http_request_duration_seconds{method,route}` | 요청 지연 히스토그램(p50·p95 계산용) |
+| `jiwongak_verdicts_total{verdict}` | 사용자에게 돌려준 공고별 판정 수 |
+| `jiwongak_notices{state=all\|open}` | 전체·열린 공고 수 |
+| `jiwongak_data_age_hours{source}` | 출처별 마지막 수집 뒤 지난 시간(신선도 알림용) |
+| `jiwongak_data_snapshot_date` | 정리층 스냅숏 날짜(YYYYMMDD) |
+
+- 사용자 입력·질문·공고 본문·사용자 ID는 지표에 넣지 않는다. 데이터 지표는 엔진이 올라온 뒤(첫 판정 요청 뒤)부터 나온다
+- 보호: 서버 `.env`에 `METRICS_TOKEN`(임의 문자열)을 넣으면 `Authorization: Bearer <값>`이 있어야 열린다. prod에서 비우면 404로 닫히고 `deploy_check`가 WARN을 낸다
+- Caddy는 밖에서 오는 `/metrics`를 404로 막는다. 수집기는 같은 Docker 네트워크에서 `http://api:8000/metrics`로 읽는다
+- 확인: `docker compose -f deploy/aws/docker-compose.yml exec api python -c "import os,urllib.request as u;print(u.urlopen(u.Request('http://127.0.0.1:8000/metrics',headers={'Authorization':'Bearer '+os.environ['METRICS_TOKEN']})).read().decode()[:400])"`
+
+**저장·대시보드(제안, 아직 연결 안 함).** t3.small(2GB)에 Prometheus+Grafana를 함께 띄우면 빠듯하므로 Grafana Cloud 무료 등급에 보낸다.
+1. Grafana Cloud 계정을 만든다(사용자가 직접). Prometheus remote write 주소·사용자·토큰을 서버 `.env`에만 둔다
+2. compose에 Grafana Alloy(수집기) 컨테이너를 붙여 `api:8000/metrics`를 Bearer 토큰으로 긁고 remote write로 보낸다. 설정 파일은 계정을 만든 뒤 실제로 띄워 보며 저장소에 넣는다
+3. 대시보드: 요청률·오류율(5xx 비율)·p95 지연, 판정 분포, 데이터 신선도. 알림: `jiwongak_data_age_hours > 48`(X-3 수집 지연 한도와 같은 값), 5xx 비율 급증

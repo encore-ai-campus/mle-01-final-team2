@@ -22,10 +22,25 @@ def _log_deploy_problems(settings) -> None:
         (log.error if level == "ERROR" else log.warning)("deploy check: %s", msg)
 
 
+def _loaded_engine():
+    """이미 올라온 엔진만 돌려준다(지표를 긁는다고 엔진을 새로 올리지 않는다)."""
+    from .dependencies import get_eligibility_service
+
+    if not get_eligibility_service.cache_info().currsize:
+        return None
+    return getattr(get_eligibility_service(), "_engine", None)
+
+
 def create_app() -> FastAPI:
+    from .core.metrics import DataCollector, Metrics, install
+    from .dependencies import data_snapshot
+    from .services.meta import data_as_of
+
     settings = get_settings()
     _log_deploy_problems(settings)
     app = FastAPI(title=settings.app_name, version="0.1.0")
+    app.state.metrics = Metrics(DataCollector(_loaded_engine, data_snapshot, data_as_of))
+    install(app, app.state.metrics, settings.metrics_token, settings.environment)
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET", "POST", "PUT"], allow_headers=["*"])
     app.include_router(health.router)
     app.include_router(eligibility.router)

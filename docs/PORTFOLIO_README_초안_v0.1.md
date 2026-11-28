@@ -43,7 +43,7 @@ flowchart LR
 | CI | 단위 시험 약 700개, DB 마이그레이션·RLS 시험(Postgres), API 이미지 빌드·헬스 체크 | `.github/workflows/` |
 | 배포 | Docker Compose + Caddy(HTTPS), 운영 설정 점검, 서버용 데이터 묶음(전체 데이터와 판정 일치 확인) | `deploy/aws/`, `api/core/deploy_check.py` |
 | 운영 | 실패 건 재처리 작업 큐, 무료 DB 일시 정지 방지 예약 작업 | `api/services/reprocess.py`, `db-keepalive.yml` |
-| 모니터링 | [채우기 — 예: `/metrics` + Grafana] | |
+| 모니터링 | Prometheus 지표(요청·지연·판정 분포·데이터 신선도), [채우기 — Grafana 대시보드·알림 캡처] | `api/core/metrics.py` |
 
 ## 숫자 (날짜와 함께)
 

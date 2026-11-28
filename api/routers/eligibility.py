@@ -8,7 +8,7 @@
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
 from ..core.errors import api_error, guard_text
@@ -24,11 +24,15 @@ MAX_CLARIFY = 2  # 되묻기 최대 2회(명세 E-04)
 
 
 @router.post("/eligibility", response_model=EligibilityResponse)
-def eligibility(req: EligibilityRequest, service: EligibilityService = Depends(get_eligibility_service),
+def eligibility(req: EligibilityRequest, request: Request, service: EligibilityService = Depends(get_eligibility_service),
                 user: CurrentUser = Depends(get_current_user), meta: ResponseMeta = Depends(get_response_meta)) -> EligibilityResponse:
     guard_text(req.question, user.user_id)
     ev = get_cache().put(req.profile.model_dump(mode="json"), data_version(meta))
-    return service.judge(req).model_copy(update={"meta": meta, "evaluation_id": ev.evaluation_id})
+    res = service.judge(req)
+    metrics = getattr(request.app.state, "metrics", None)
+    if metrics is not None:
+        metrics.count_verdicts(r.verdict for r in res.results)
+    return res.model_copy(update={"meta": meta, "evaluation_id": ev.evaluation_id})
 
 
 class ClarifyRequest(BaseModel):

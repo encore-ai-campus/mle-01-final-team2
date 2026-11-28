@@ -66,6 +66,8 @@ def problems(settings: Settings, env: str | None = None, environ: dict | None = 
         out.append(("WARN", "VLLM_DATA_POLICY=external입니다. 배포는 RunPod vLLM(self_hosted)을 씁니다."))
     if not (settings.neo4j_uri and settings.neo4j_user and settings.neo4j_password):
         out.append(("WARN", "NEO4J_* 설정이 없습니다. 근거 경로 그래프와 용어 정의가 빠집니다."))
+    if prod and not settings.metrics_token:
+        out.append(("WARN", "METRICS_TOKEN이 없습니다. /metrics가 닫혀(404) 모니터링 수집기가 지표를 읽지 못합니다."))
     queue = ROOT / "data" / "reviews" / "requirements" / "queue.jsonl"
     if not queue.exists():
         out.append(("WARN", "검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다)."))

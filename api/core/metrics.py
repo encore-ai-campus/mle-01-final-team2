@@ -1,0 +1,103 @@
+"""Prometheus 지표(`GET /metrics`). 수집기(Grafana Alloy 등)가 같은 서버 안에서 긁어 가는 것을 전제로 한다.
+
+- HTTP: 요청 수·지연(라우트 템플릿 단위, 예: `/api/eligibility/{notice_id}`. 실제 ID는 넣지 않아 라벨 수가 늘지 않는다)
+- 판정: 사용자에게 돌려준 공고별 판정 수(`jiwongak_verdicts_total{verdict}`)
+- 데이터: 출처별 수집 후 지난 시간, 열린 공고 수·전체 공고 수, 정리층 스냅숏 날짜. 엔진이 이미 올라와 있을 때만 낸다(지표 때문에 엔진을 올리지 않는다)
+- 사용자 입력·질문·공고 본문·사용자 ID는 지표에 넣지 않는다
+- 보호: `METRICS_TOKEN`을 넣으면 `Authorization: Bearer <값>`이 있어야 열린다. 운영(prod)에서 비어 있으면 404(닫힘).
+  AWS에서는 Caddy가 밖에서 오는 `/metrics`를 막고, 같은 Docker 네트워크의 수집기만 `api:8000/metrics`로 읽는다
+"""
+from __future__ import annotations
+
+import hmac
+import time
+from datetime import datetime
+
+from fastapi import Request, Response
+from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, Histogram, generate_latest
+from prometheus_client.core import GaugeMetricFamily
+
+BUCKETS = (0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60)
+
+
+class DataCollector:
+    """긁을 때마다 엔진 상태에서 데이터 지표를 계산한다. engine_provider는 엔진(또는 None)을 돌려준다."""
+
+    def __init__(self, engine_provider, snapshot_provider, as_of_provider, now=None):
+        self.engine_provider, self.snapshot_provider, self.as_of_provider = engine_provider, snapshot_provider, as_of_provider
+        self.now = now
+
+    def collect(self):
+        engine = self.engine_provider()
+        if engine is None:
+            return
+        notices = engine.notices
+        total = GaugeMetricFamily("jiwongak_notices", "공고 수", labels=["state"])
+        total.add_metric(["all"], len(notices))
+        total.add_metric(["open"], sum(1 for n in notices if engine.is_open(n)))
+        yield total
+        age = GaugeMetricFamily("jiwongak_data_age_hours", "출처별 가장 늦은 수집 시각으로부터 지난 시간", labels=["source"])
+        for source, iso in self.as_of_provider(notices).items():
+            dt = datetime.fromisoformat(iso)
+            now = self.now() if self.now else datetime.now(dt.tzinfo)
+            age.add_metric([source], (now - dt).total_seconds() / 3600)
+        yield age
+        snap = self.snapshot_provider()
+        if snap and snap.isdigit() and len(snap) == 8:
+            g = GaugeMetricFamily("jiwongak_data_snapshot_date", "정리층 스냅숏 날짜(YYYYMMDD 숫자)")
+            g.add_metric([], int(snap))
+            yield g
+
+
+class Metrics:
+    def __init__(self, collector: DataCollector | None = None):
+        self.registry = CollectorRegistry()
+        self.requests = Counter("jiwongak_http_requests_total", "HTTP 요청 수", ["method", "route", "status"], registry=self.registry)
+        self.latency = Histogram("jiwongak_http_request_duration_seconds", "HTTP 요청 지연", ["method", "route"],
+                                 buckets=BUCKETS, registry=self.registry)
+        self.verdicts = Counter("jiwongak_verdicts_total", "응답한 공고별 판정 수", ["verdict"], registry=self.registry)
+        if collector is not None:
+            self.registry.register(collector)
+
+    def observe(self, method: str, route: str, status: int, seconds: float) -> None:
+        self.requests.labels(method, route, str(status)).inc()
+        self.latency.labels(method, route).observe(seconds)
+
+    def count_verdicts(self, verdicts) -> None:
+        for v in verdicts:
+            self.verdicts.labels(v).inc()
+
+    def render(self) -> bytes:
+        return generate_latest(self.registry)
+
+
+def route_of(scope) -> str:
+    route = scope.get("route")
+    return getattr(route, "path", None) or "unmatched"
+
+
+def install(app, metrics: Metrics, token: str | None, environment: str) -> None:
+    """미들웨어와 `/metrics`를 붙인다."""
+    @app.middleware("http")
+    async def _measure(request: Request, call_next):
+        start = time.perf_counter()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            return response
+        finally:
+            route = route_of(request.scope)
+            if route != "/metrics":
+                metrics.observe(request.method, route, status, time.perf_counter() - start)
+
+    @app.get("/metrics", include_in_schema=False)
+    def _metrics(request: Request) -> Response:
+        if not token:
+            if environment == "prod":
+                return Response(status_code=404)
+        else:
+            auth = request.headers.get("authorization", "")
+            if not hmac.compare_digest(auth.encode(), f"Bearer {token}".encode()):
+                return Response(status_code=401)
+        return Response(metrics.render(), media_type=CONTENT_TYPE_LATEST)
