@@ -93,6 +93,20 @@ def load_inputs():
     return hier, notice_region, nodes, edges
 
 
+def align_with_cleaned(notice_region: dict, cleaned: dict) -> tuple[dict, dict, list[str]]:
+    """(그래프 지역 조건, 정리층 지역 조건, 뺀 공고). 정리층에 같은 대상의 지역 조건이 있는 공고만 비교한다.
+    그래프에는 검수 정답에서 이어 붙인 조건(GOLD:*)도 들어가는데, 기준 C(정리층 평가기)에는 없어서 같은 판정을 비교할 수 없다."""
+    by_id = {n["notice_id"]: n for n in cleaned["notices"]}
+    keep, cond, dropped = {}, {}, []
+    for nid, target in notice_region.items():
+        c = next((c for c in by_id.get(nid, {}).get("conditions", []) if c["attribute"] == "region"), None)
+        if c is None or c["value"].get("concept_id") != target:
+            dropped.append(nid)
+            continue
+        keep[nid], cond[nid] = target, c
+    return keep, cond, sorted(dropped)
+
+
 def make_profiles(rg: RegionGraph) -> list[str | None]:
     rng = random.Random(SEED)
     regions = sorted(r for r, n in rg.nodes.items() if n.get("level") in ("SIDO", "SIGUNGU", "GU"))
@@ -235,14 +249,10 @@ def main(argv: list[str] | None = None) -> int:
     hier, notice_region, nodes, edges = load_inputs()
     rg = RegionGraph()
     cleaned = load_cleaned(rg)
-    cond_by_notice = {}
-    for n in cleaned["notices"]:
-        if n["notice_id"] in notice_region:
-            cond_by_notice[n["notice_id"]] = next(c for c in n["conditions"] if c["attribute"] == "region")
+    notice_region, cond_by_notice, dropped = align_with_cleaned(notice_region, cleaned)
     universe = sorted(notice_region)
-    # 같은 스냅샷인지 확인: 그래프 파일의 지역 조건 대상과 정리층 평가 입력이 같아야 한다
-    assert set(cond_by_notice) == set(notice_region), "그래프 파일과 정리층의 지역 조건 공고가 다르다"
-    assert all(cond_by_notice[n]["value"]["concept_id"] == notice_region[n] for n in universe), "지역 조건 대상이 다르다"
+    if dropped:
+        print(f"정리층과 지역 조건이 다른 공고 {len(dropped)}건은 뺀다(검수 정답에서 이어 붙인 조건 등): {', '.join(dropped[:5])}")
     db = build_sql(hier, notice_region)
     profiles = make_profiles(rg)
     print(f"공고(모집 중, 지역 조건 있음) {len(universe):,}건, 프로필 {len(profiles)}개(지역 없음 {profiles.count(None)}), 간선 {len(hier)}개")

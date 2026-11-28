@@ -289,3 +289,21 @@ E1의 판정 근거 카드를 실제 서비스 코드에 넣었다.
 ```
 python tools/measure_service_latency.py --label aws     # API 서버에서 실행. 쓰기 없음
 ```
+
+## 10. 서버형 SQL(PostgreSQL)과 같은 기기 비교 (2026-11-29 추가)
+
+3.2절의 SQL은 SQLite(같은 프로세스 메모리)라 네트워크·직렬화 비용이 없어 서버인 Neo4j와 조건이 달랐다. 운영 DB(Supabase)와 같은 PostgreSQL을 같은 기기 Docker에 띄우고, 같은 날 같은 스냅샷을 로컬 Neo4j에도 다시 적재해 나란히 쟀다. 해석 기준은 결과를 보기 전에 도구 머리말에 적었다(`tools/graphrag/compare_postgres.py`).
+
+| 구성 | C와 불일치(54,300쌍) | 서버 실행 p50 | 왕복 p50 | 빈 질의 왕복 p50 |
+|---|---:|---:|---:|---:|
+| PostgreSQL A(계층 없음) | 2,566 | 0.06ms | 1.2ms | 0.6ms |
+| PostgreSQL A2(폐쇄 테이블, 질의 1번) | **0** | 0.37ms | 1.2ms | 0.6ms |
+| PostgreSQL A3(재귀 CTE, 질의 1번) | **0** | 0.82ms | 1.6ms | 0.6ms |
+| Neo4j G(Cypher, 질의 2번) | **0** | 11ms | 20ms | 6.9ms |
+| SQLite A2(같은 프로세스) | 0 | — | 0.28ms | — |
+| 기준 C(파이썬 평가기) | — | — | 1.3ms | — |
+
+- 공고 181건(모집 중, 지역 조건 있음) × 프로필 300개, 3회 반복. 그래프 파일에 검수 정답에서 이어 붙인 지역 조건이 있는 4건은 기준 C(정리층)에 없어 양쪽 모두에서 뺐다(`align_with_cleaned`)
+- 서버끼리 비교해도 결론은 같다: **계층 판정은 SQL로 같은 결과가 나오고 더 빠르다**(기준 2: "PostgreSQL이 빠름"). 그래프 DB를 쓰는 이유는 계층 판정이 아니라 근거 경로·정의→법령 설명(7절)이다
+- Neo4j는 질의 2번(SAT·UNK), PostgreSQL은 UNION 1번이라 왕복 수가 다르다. 빈 질의 왕복을 빼도 차이는 남는다
+- 결과: `data/eval/compare_sql_postgres_20261129_local.json`, `data/eval/compare_sql_graph_20261129_local.json`

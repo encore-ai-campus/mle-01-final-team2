@@ -1,0 +1,98 @@
+{
+  "snapshot": {
+    "notices_with_region_condition_open": 181,
+    "profiles": 300,
+    "seed": 20261124,
+    "repeats": 3,
+    "warmup_profiles": 5,
+    "postgres_version": "16.16",
+    "postgres_location": "local(Docker)",
+    "rows": {
+      "edge": 319,
+      "notice_region": 181,
+      "closure": 993
+    },
+    "measured_on": "2026-11-29",
+    "excluded_notices_not_in_cleaned_layer": [
+      "BIZINFO:PBLN_000000000117340",
+      "BIZINFO:PBLN_000000000119490",
+      "BIZINFO:PBLN_000000000125094",
+      "BIZINFO:PBLN_000000000126899"
+    ]
+  },
+  "pairs_checked_per_arm": 54300,
+  "mismatch_vs_C": {
+    "PG_A": 2566,
+    "PG_A2": 0,
+    "PG_A3": 0
+  },
+  "roundtrip_ms_per_profile": {
+    "PG_A": {
+      "n": 900,
+      "p50_ms": 1.18,
+      "p95_ms": 1.69,
+      "mean_ms": 1.25
+    },
+    "PG_A2": {
+      "n": 900,
+      "p50_ms": 1.19,
+      "p95_ms": 1.75,
+      "mean_ms": 1.27
+    },
+    "PG_A3": {
+      "n": 900,
+      "p50_ms": 1.58,
+      "p95_ms": 2.29,
+      "mean_ms": 1.68
+    },
+    "SQLITE_A2": {
+      "n": 900,
+      "p50_ms": 0.28,
+      "p95_ms": 0.41,
+      "mean_ms": 0.3
+    },
+    "C": {
+      "n": 900,
+      "p50_ms": 1.33,
+      "p95_ms": 1.88,
+      "mean_ms": 1.41
+    }
+  },
+  "server_execution_ms_per_profile": {
+    "PG_A": {
+      "n": 300,
+      "p50_ms": 0.06,
+      "p95_ms": 0.08,
+      "mean_ms": 0.06
+    },
+    "PG_A2": {
+      "n": 300,
+      "p50_ms": 0.37,
+      "p95_ms": 0.59,
+      "mean_ms": 0.38
+    },
+    "PG_A3": {
+      "n": 300,
+      "p50_ms": 0.82,
+      "p95_ms": 1.19,
+      "mean_ms": 0.88
+    }
+  },
+  "ping_roundtrip_ms": {
+    "n": 100,
+    "p50_ms": 0.57,
+    "p95_ms": 0.81,
+    "mean_ms": 0.59
+  },
+  "reference_neo4j_local": {
+    "file": "data/eval/compare_sql_graph_20261129_local.json",
+    "measured_on": "2026-11-29",
+    "notices": 181,
+    "server_ms_p50": 11.0,
+    "roundtrip_ms_p50": 20.3,
+    "ping_ms_p50": 6.9,
+    "queries_per_profile": 2
+  },
+  "interpretation_rule2": "PostgreSQL이 빠름",
+  "note": "PostgreSQL은 프로필당 질의 1번(UNION), Neo4j는 2번(SAT·UNK). 같은 기기의 로컬 Docker 둘"
+}
