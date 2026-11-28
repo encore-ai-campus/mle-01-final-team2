@@ -102,3 +102,37 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
 7. **업데이트**: `git pull && docker compose -f deploy/aws/docker-compose.yml up -d --build`. 데이터가 바뀌면 3번을 다시 한다
 
 이미지 빌드는 PR마다 `images` 작업이 확인한다(올리지 않음). GHCR에 올리려면 Actions → images → Run workflow에서 push를 켠다. 그때 서버는 `API_IMAGE=ghcr.io/encore-ai-campus/mle-01-final-team2/api:latest`로 받아 빌드 없이 띄울 수 있다(`docker compose ... pull api && up -d --no-build`, 비공개 패키지면 서버에서 `docker login ghcr.io` 필요).
+
+## 7. Supabase·Aura 새 계정 만들기 (2026-11-30 예정, 사용자 결정 2026-11-29, 팀 검토 전)
+
+§6의 4번(비밀 값)보다 먼저 한다. 계정 만들기·로그인·키 복사는 사용자가 직접 한다.
+
+**리전 원칙.** 사용자는 대부분 한국에 있지만, 한 요청 안에서 여러 번 오가는 구간은 **API 서버 ↔ DB**다. 그래서 DB를 사용자가 아니라 API(AWS 서울 `ap-northeast-2`) 옆에 둔다.
+
+| 저장소 | 리전 | 플랜 | 이유·한계 |
+|---|---|---|---|
+| Supabase | 서울 `ap-northeast-2` | Free | 공식 리전 목록에 있다. 7일 동안 DB 활동이 적으면 일시 정지된다(복구는 90일까지) |
+| Aura(Neo4j) | 서울 → 도쿄 → 싱가포르 순 | Free | 2026-11-29 기준 그래프는 노드 31,310개·관계 58,840개로 Free 한도(노드 20만·관계 40만)의 약 15%. **Free에서 고를 수 있는 리전은 확인 못 함**(콘솔 목록으로 확인). 오래 쓰지 않으면 일시 정지되는 것으로 알려져 있다 |
+
+**Supabase**
+1. 프로젝트 `jiwongak-prod` 하나만 만든다. 리전은 서울. 개발·시험은 로컬 stub 시험(`supabase/tests/run_local.sh`)으로 대신한다
+2. 표는 대시보드에서 손으로 만들지 않는다. 저장소의 `supabase/migrations/20261129000000_system_tables.sql`을 SQL Editor에 그대로 넣어 실행한다(X-6). 같은 파일이 로컬·CI 시험을 통과했다
+3. Authentication: §4대로 Site URL·Redirect URLs, Google 로그인을 켠다
+4. 키(`SUPABASE_URL`·publishable·secret·JWT secret)는 서버 `.env`와 Vercel 환경 변수에만 넣는다
+
+**Aura**
+1. AuraDB Free 인스턴스를 만든다. 리전은 위 순서. 처음 한 번만 보이는 비밀번호는 바로 서버 `.env`(`NEO4J_*`)에 옮긴다
+2. 내 PC에서 적재한다(쓰기는 이 새 인스턴스에만. 예전 팀 공용 Aura에는 쓰지 않는다)
+   ```bash
+   python tools/sync_graph_neo4j.py --build --with-rules --show 10 --report plan.json       # 먼저 비교만
+   python tools/sync_graph_neo4j.py --apply --confirm-host <새 Aura 호스트> --with-rules     # 실제 적재
+   python tools/check_graph_neo4j.py --save data/eval/aura_snapshots/20261130.json --check-definitions
+   ```
+3. `/health/graph`가 정상인지 본다(§5)
+
+**일시 정지 대비.** 두 서비스 모두 무료 등급은 쓰지 않으면 멈춘다. 하루 한 번 가벼운 읽기 질의를 보내는 예약 작업(GitHub Actions `schedule`)을 둔다(아직 만들지 않음). 시연·면접 직전에는 직접 한 번 열어 확인한다.
+
+**측정·기록(포트폴리오용).**
+- 배포 뒤 서버에서 `python tools/measure_service_latency.py --label aws`로 API → Aura 왕복 p50·p95를 잰다. 결과는 `data/eval/service_latency_aws_<날짜>.json`. Aura가 서울이 아니면 그 이유와 측정값을 함께 적는다
+- API → Supabase 지연을 재는 도구는 아직 없다
+- 결정 기록: `docs/DECISIONS_사용자결정_팀검토전_v0.1.md` DEP-1에 고른 리전과 이유를 적는다
