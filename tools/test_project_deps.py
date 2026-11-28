@@ -42,6 +42,9 @@ class ProjectDepsTests(unittest.TestCase):
     def test_dev_group_matches_requirements_dev(self):
         self.assertEqual(self.group("dev") - {"ruff==0.17.6"}, req_file("requirements-dev.txt"))
 
+    def test_eval_group_matches_requirements_eval(self):
+        self.assertEqual(self.group("eval"), req_file("requirements-eval.txt"))
+
     def test_lock_exists_and_python_pinned(self):
         self.assertTrue((ROOT / "uv.lock").exists())
         self.assertEqual((ROOT / ".python-version").read_text(encoding="utf-8").strip(), "3.12")

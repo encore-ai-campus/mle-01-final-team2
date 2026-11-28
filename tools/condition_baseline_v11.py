@@ -104,23 +104,16 @@ def summarize(result: dict, pre: dict, predictions: str | None = None, with_logi
     }
 
 
-def main(argv: list[str] | None = None) -> int:
-    import argparse
-
-    ap = argparse.ArgumentParser(description="개발용 정답 30건 조건 추출 기준선")
-    ap.add_argument("--source", choices=["v1", "queue"], default="v1")
-    ap.add_argument("--methods", default="rule,llm", help="--source queue일 때 쓸 후보(rule, llm)")
-    a = ap.parse_args(argv)
+def measure(source: str = "v1", methods: set[str] | None = None) -> tuple[dict, dict | None, Path, dict]:
+    """(사전 점검, 요약, 기본 저장 경로, 공고별 지표). 점수 입력을 막는 사전 점검 오류가 있으면 요약은 None. 파일은 쓰지 않는다."""
     cfg = json.loads(ev.DEFAULT_CONFIG.read_text(encoding="utf-8"))
     gold, cond, logic = ROOT / cfg["gold_dir"], ROOT / cfg["condition_predictions"], ROOT / cfg["logic_predictions"]
     pre = ev.preflight(gold, cond, logic)
-    blocking = set(pre["errors"]) - SCORE_INPUTS_OK
-    if blocking:
-        print(json.dumps(pre, ensure_ascii=False, indent=2))
-        return 2
+    if set(pre["errors"]) - SCORE_INPUTS_OK:
+        return pre, None, Path(), {}
     gold_rows, logic_rows = ev.read_jsonl(gold / "reviewed_condition_gold.jsonl"), ev.read_jsonl(gold / "reviewed_logic_gold.jsonl")
-    if a.source == "queue":
-        methods = {m.strip() for m in a.methods.split(",") if m.strip()}
+    if source == "queue":
+        methods = methods or {"rule", "llm"}
         preds = queue_predictions(gold_rows, methods)
         result = ev.evaluate_records(gold_rows, logic_rows, preds, [])
         out = ROOT / "data" / "eval" / f"gold30_queue_candidates_{'_'.join(sorted(methods))}_{date.today():%Y%m%d}.json"
@@ -129,6 +122,23 @@ def main(argv: list[str] | None = None) -> int:
         result = ev.evaluate_records(gold_rows, logic_rows, ev.read_jsonl(cond), ev.read_jsonl(logic))
         out = ROOT / "data" / "eval" / f"gold30_extraction_baseline_{date.today():%Y%m%d}.json"
         summary = summarize(result, pre)
+    per_notice = {n["notice_id"]: {k: n["common"].get(k) for k in ("tp", "fp", "fn", "precision", "recall", "f1")}
+                  for n in result["notices"]}
+    return pre, summary, out, per_notice
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    ap = argparse.ArgumentParser(description="개발용 정답 30건 조건 추출 기준선")
+    ap.add_argument("--source", choices=["v1", "queue"], default="v1")
+    ap.add_argument("--methods", default="rule,llm", help="--source queue일 때 쓸 후보(rule, llm)")
+    a = ap.parse_args(argv)
+    methods = {m.strip() for m in a.methods.split(",") if m.strip()}
+    pre, summary, out, _ = measure(a.source, methods)
+    if summary is None:
+        print(json.dumps(pre, ensure_ascii=False, indent=2))
+        return 2
     out.write_text(json.dumps(summary, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     m = summary["common"]["micro"]
     print(f"{out.relative_to(ROOT)}  TP {m['tp']} FP {m['fp']} FN {m['fn']}  P {m['precision']:.3f} R {m['recall']:.3f} F1 {m['f1']:.3f}"

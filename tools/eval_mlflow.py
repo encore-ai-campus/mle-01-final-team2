@@ -1,0 +1,152 @@
+"""평가 결과를 MLflow에 남긴다. 사용자 결정(2026-11-28, 팀 검토 전): 우선 로컬 MLflow 서버, DagsHub(원격) 연결은 나중에 검토.
+
+- 기록 주소는 `MLFLOW_TRACKING_URI`(또는 `--tracking-uri`)로 받는다. 기본은 로컬 서버 http://127.0.0.1:5000.
+  DagsHub로 바꿀 때는 주소와 `MLFLOW_TRACKING_USERNAME`·`MLFLOW_TRACKING_PASSWORD`만 바꾼다(코드 그대로).
+- 기초 설계 "평가 자동화"를 따른다: run마다 `log_param`(system_variant·schema_version 등), `log_metric`(지표·case_count),
+  `set_tag`(baseline_role), `log_dict`(요약 전체와 사례별 지표). 사례 ID(공고 ID)를 고정해 run끼리 사례 단위로 비교한다.
+- 평가 묶음(suite)
+  - `extraction`: 개발용 정답 30건 조건 추출, 규칙 추출기 v1 고정 기준선(`tools/condition_baseline_v11.py`)
+  - `extraction_queue`: 같은 정답으로 검수 큐 자동 후보(규칙·LLM)
+  - `verdict`: 파일럿 라벨 B 대 서비스 판정 일치율(`tools/graphrag/pilot_verdict_eval.py`). 라벨이 로컬 전용이라 없으면 건너뛴다.
+    라벨은 기록하지 않고 공고별 개수만 남긴다.
+- 원문·첨부·사용자 조건은 기록하지 않는다. DagsHub처럼 밖에 있는 서버로 바꾸기 전에 기록 내용을 팀과 다시 본다.
+
+사용:
+  uv sync --group eval
+  .venv/Scripts/mlflow server --backend-store-uri sqlite:///data/mlflow/mlflow.db --artifacts-destination data/mlflow/artifacts --port 5000
+  python tools/eval_mlflow.py                       # 전부
+  python tools/eval_mlflow.py --suite extraction --role baseline
+  python tools/eval_mlflow.py --dry-run             # MLflow 없이 무엇을 남길지 출력
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
+
+EXPERIMENT = "jiwongak-eval"
+DEFAULT_URI = "http://127.0.0.1:5000"
+SUITES = ("extraction", "extraction_queue", "verdict")
+
+
+def flatten(d: dict, prefix: str = "") -> dict[str, float]:
+    """숫자 잎만 `a.b.c` 이름으로 편다. bool·None·문자열은 뺀다."""
+    out: dict[str, float] = {}
+    for k, v in d.items():
+        name = f"{prefix}.{k}" if prefix else str(k)
+        if isinstance(v, dict):
+            out.update(flatten(v, name))
+        elif isinstance(v, (int, float)) and not isinstance(v, bool):
+            out[metric_name(name)] = float(v)
+    return out
+
+
+def metric_name(name: str) -> str:
+    """MLflow 지표 이름 규칙(영숫자·_ - . 공백 /)에 맞춘다."""
+    return re.sub(r"[^0-9A-Za-z_\-./ ]", "_", name)
+
+
+def git_sha() -> str:
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+def _extraction(source: str) -> dict | None:
+    import condition_baseline_v11 as b
+
+    pre, summary, _, per_notice = b.measure(source, {"rule", "llm"} if source == "queue" else None)
+    if summary is None:
+        print(f"[{source}] 사전 점검 오류로 점수를 내지 않음: {pre['errors']}")
+        return None
+    metrics = {"micro": summary["common"]["micro"], "macro": summary["common"]["macro_by_notice"],
+               "by_source": summary["common"]["by_source"], "notice_count": summary["common"]["notice_count"],
+               "notices_with_misses": summary["common"]["notices_with_misses"],
+               "notices_with_false_positives": summary["common"]["notices_with_false_positives"],
+               "diagnostic_ignoring_evidence": summary["diagnostic_meaning_match_ignoring_evidence"]}
+    if summary.get("logic"):
+        metrics["logic"] = summary["logic"]
+    return {
+        "params": {"system_variant": "rule_extractor_v1" if source == "v1" else "review_queue_candidates_rule_llm",
+                   "schema_version": summary["policy_version"], "goldset": summary["goldset"], "dataset": "gold30_dev_v1.1",
+                   "preflight_errors": ",".join(pre["errors"]) or "none"},
+        "metrics": {**flatten(metrics), "case_count": float(len(per_notice))},
+        "artifacts": {"summary.json": summary, "per_case.json": per_notice},
+    }
+
+
+def _verdict() -> dict | None:
+    from tools.graphrag import pilot_verdict_eval as pv
+
+    res = pv.evaluate("baek")
+    if res is None:
+        print("[verdict] 파일럿 라벨이 없어 건너뜀(로컬 전용 파일)")
+        return None
+    metrics = {k: res[k] for k in ("agreement", "kappa", "unsafe_eligible", "missed_opportunity",
+                                   "human_decided_service_needs_check", "human_decided", "judgments", "notices_compared")
+               if res.get(k) is not None}
+    metrics["confusion"] = res["confusion_human_to_service"]
+    return {
+        "params": {"system_variant": "service_rule_evaluator", "dataset": "pilot_labels_B", "labeler": res["labeler"],
+                   "rule_today": res["rule_today"]},
+        "metrics": {**flatten(metrics), "case_count": float(res["notices_compared"])},
+        "artifacts": {"summary.json": {k: v for k, v in res.items() if k != "per_notice"}, "per_case.json": res["per_notice"]},
+    }
+
+
+RUNNERS = {"extraction": lambda: _extraction("v1"), "extraction_queue": lambda: _extraction("queue"), "verdict": _verdict}
+
+
+def log_run(mlflow, suite: str, rec: dict, role: str, sha: str) -> str:
+    with mlflow.start_run(run_name=f"{suite}-{sha}") as run:
+        mlflow.log_params({"suite": suite, "git_sha": sha, **rec["params"]})
+        mlflow.log_metrics(rec["metrics"])
+        mlflow.set_tags({"baseline_role": role, "status": "팀 검토 전"})
+        for name, obj in rec["artifacts"].items():
+            mlflow.log_dict(obj, name)
+        return run.info.run_id
+
+
+def main(argv: list[str] | None = None, mlflow=None) -> int:
+    ap = argparse.ArgumentParser(description="평가 결과를 MLflow에 남긴다")
+    ap.add_argument("--suite", default=",".join(SUITES), help=f"쉼표로 여러 개: {', '.join(SUITES)}")
+    ap.add_argument("--tracking-uri", default=os.environ.get("MLFLOW_TRACKING_URI", DEFAULT_URI))
+    ap.add_argument("--experiment", default=os.environ.get("MLFLOW_EXPERIMENT_NAME", EXPERIMENT))
+    ap.add_argument("--role", default="candidate", help="baseline_role 태그(baseline·candidate)")
+    ap.add_argument("--dry-run", action="store_true", help="MLflow에 쓰지 않고 남길 내용만 출력")
+    a = ap.parse_args(argv)
+    suites = [s.strip() for s in a.suite.split(",") if s.strip()]
+    unknown = set(suites) - set(SUITES)
+    if unknown:
+        ap.error(f"모르는 suite: {', '.join(sorted(unknown))}")
+    sha = git_sha()
+    records = {s: r for s in suites if (r := RUNNERS[s]()) is not None}
+    if a.dry_run:
+        for s, r in records.items():
+            print(json.dumps({"suite": s, "params": r["params"], "metrics": r["metrics"], "artifacts": sorted(r["artifacts"])},
+                             ensure_ascii=False, indent=1))
+        return 0
+    for stream in (sys.stdout, sys.stderr):  # Windows 콘솔(cp949)에서 MLflow 안내 문구의 그림 문자로 죽지 않게
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+    if mlflow is None:
+        import mlflow  # noqa: PLC0415 — 평가 기록 때만 필요(uv sync --group eval)
+    mlflow.set_tracking_uri(a.tracking_uri)
+    mlflow.set_experiment(a.experiment)
+    for s, r in records.items():
+        rid = log_run(mlflow, s, r, a.role, sha)
+        print(f"[{s}] run {rid}  지표 {len(r['metrics'])}개 → {a.tracking_uri} / {a.experiment}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
