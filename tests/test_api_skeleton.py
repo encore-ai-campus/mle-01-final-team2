@@ -8,12 +8,11 @@ import unittest
 HAS_DEPS = all(importlib.util.find_spec(m) for m in ("fastapi", "httpx", "pydantic_settings"))
 
 # (메서드, 경로, 명세 ID, 관리자 전용)
-STUBS = [
-    ("POST", "/api/admin/reprocess", "M-03", True),
-]
+STUBS: list[tuple[str, str, str, bool]] = []  # 지금은 없다(M-03 EXTRACT 구현, FETCH·NORMALIZE는 tests/test_reprocess.py가 501을 본다)
 # 구현을 마쳤지만 로그인은 필요한 판정 API(evaluation_id)
 LOGIN_ONLY = [("GET", "/api/notices/N:1/spans?evaluation_id=ev_x"), ("GET", "/api/eligibility/N:1?evaluation_id=ev_x"),
-              ("GET", "/api/eligibility/N:1/path?evaluation_id=ev_x"), ("POST", "/api/eligibility/clarify")]
+              ("GET", "/api/eligibility/N:1/path?evaluation_id=ev_x"), ("POST", "/api/eligibility/clarify"),
+              ("POST", "/api/admin/reprocess"), ("GET", "/api/admin/reprocess/rp_x")]
 
 
 @unittest.skipUnless(HAS_DEPS, "fastapi·httpx·pydantic-settings가 설치되지 않았다(uv sync)")

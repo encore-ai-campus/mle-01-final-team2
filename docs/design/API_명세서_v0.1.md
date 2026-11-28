@@ -615,6 +615,8 @@
 
 `{run_id 또는 notice_ids, stage: "FETCH" | "EXTRACT" | "NORMALIZE"}` → `202 {job_id}`. 실패 건만 다시 처리한다.
 
+> 구현 메모(2026-11-29): EXTRACT만 연다. 서버에는 원본 첨부·추출 도구가 없어 API는 작업(대상 파일 목록)만 `data/reviews/jobs/reprocess.jsonl`에 넣고, 수집 PC의 `tools/run_reprocess_jobs.py`가 다시 추출해 보고서를 고친다. `GET /api/admin/reprocess/{job_id}` → `QUEUED·RUNNING·DONE·FAILED`와 결과 개수. 같은 단계가 대기·진행 중이면 `409 CONFLICT`, 실패 건이 없으면 `422 NOTHING_TO_REPROCESS`, `run_id`와 `notice_ids`를 함께 주면 422. FETCH·NORMALIZE는 수집·정규화 파이프라인을 작업기로 묶은 뒤(501). `ingest_runs` 표가 생기면 작업 기록을 옮긴다.
+
 ### M-04 요건 정규화 검수 (P1)
 
 `GET /api/admin/review?status=pending&sort=confidence` 목록, `GET /api/admin/review/{notice_id}` → `{notice, source_sections, requirement_tree, candidates_by_source}`, `PATCH /api/admin/review/{notice_id}` `{requirement_tree, ref_date_kind, tracks}`, `POST /api/admin/review/{notice_id}/approve` `{decision: "APPROVE" | "REJECT", comment}`. 승인된 요건만 그래프에 적재한다. 조건 트리 형식은 온톨로지 보완안 O-05·O-11·O-16을 따른다(제외 요건 내부 논리 보존, 값 스키마, `exception_kind`).
