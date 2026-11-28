@@ -1,0 +1,110 @@
+{
+  "measured_at": "2026-11-29",
+  "status": "사용자 결정(2026-11-29, 팀 검토 전)",
+  "rules": [
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7"
+  ],
+  "policy_version": "1.1.0",
+  "split_source": "data/sft/conditions_v1/manifest.json(split.test = 시험 6건)",
+  "scores": {
+    "v1": {
+      "train24": {
+        "tp": 7,
+        "fp": 27,
+        "fn": 86,
+        "precision": 0.2059,
+        "recall": 0.0753,
+        "f1": 0.1102
+      },
+      "test6_heldout": {
+        "tp": 3,
+        "fp": 9,
+        "fn": 20,
+        "precision": 0.25,
+        "recall": 0.1304,
+        "f1": 0.1714
+      },
+      "all30": {
+        "tp": 10,
+        "fp": 36,
+        "fn": 106,
+        "precision": 0.2174,
+        "recall": 0.0862,
+        "f1": 0.1235
+      }
+    },
+    "v2_E": {
+      "train24": {
+        "tp": 8,
+        "fp": 21,
+        "fn": 85,
+        "precision": 0.2759,
+        "recall": 0.086,
+        "f1": 0.1311
+      },
+      "test6_heldout": {
+        "tp": 3,
+        "fp": 8,
+        "fn": 20,
+        "precision": 0.2727,
+        "recall": 0.1304,
+        "f1": 0.1765
+      },
+      "all30": {
+        "tp": 11,
+        "fp": 29,
+        "fn": 105,
+        "precision": 0.275,
+        "recall": 0.0948,
+        "f1": 0.141
+      }
+    },
+    "v3": {
+      "train24": {
+        "tp": 23,
+        "fp": 21,
+        "fn": 70,
+        "precision": 0.5227,
+        "recall": 0.2473,
+        "f1": 0.3358
+      },
+      "test6_heldout": {
+        "tp": 3,
+        "fp": 8,
+        "fn": 20,
+        "precision": 0.2727,
+        "recall": 0.1304,
+        "f1": 0.1765
+      },
+      "all30": {
+        "tp": 26,
+        "fp": 29,
+        "fn": 90,
+        "precision": 0.4727,
+        "recall": 0.2241,
+        "f1": 0.3041
+      }
+    }
+  },
+  "ablation_train24_f1_without": {
+    "R1": 0.2899,
+    "R2": 0.2381,
+    "R3": 0.3358,
+    "R4": 0.3111,
+    "R5": 0.3235,
+    "R6": 0.3284,
+    "R7": 0.3286
+  },
+  "note": "규칙 선택은 train24만 보고 했다. test6은 공고가 6건뿐이라 공고 하나로 F1이 크게 흔들린다",
+  "predictions": {
+    "path": "data/evaluations/conditions/v1.1/20261126/development/rule_v3/development_conditions.jsonl",
+    "count": 119,
+    "sha256": "2e390acba6febb37eac66b4ef4f3f1a3953748242c90888660f4d55a536e0fef"
+  }
+}
