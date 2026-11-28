@@ -69,8 +69,8 @@ M-2(수집 지연 한도)와 API-2(판정 결과 보관)는 따로 정하지 않
 
 | ID | 결정 | 반영 위치 | 되돌리는 법 | 팀 결정 |
 |---|---|---|---|---|
-| X-1 | 판정 표기는 코드 문구 유지: "조건 충족(참고) / 조건 미충족 / 확인 필요". "신청 가능"은 단정 금지 원칙과 충돌 | `web/lib/labels.ts`. **남은 일**: Drive 기획보고서 NFR-N02·기초 설계 §8 문구 수정(문서 담당) | `labels.ts` 문구를 바꾼다 | |
-| X-2 | soft 조건 불충족은 확인 필요(NEEDS_CHECK), hard 불충족만 조건 미충족 | `tools/graphrag/evaluator.py`(D-2). **남은 일**: Drive 기초 설계 §7.1에 hard/soft 구분 적기 | 평가기 결합 규칙을 바꾸고 판정 영향을 다시 잰다 | |
+| X-1 | 판정 표기는 코드 문구 유지: "조건 충족(참고) / 조건 미충족 / 확인 필요". "신청 가능"은 단정 금지 원칙과 충돌 | `web/lib/labels.ts`. 기획보고서 NFR-N02·FR-N04 등, 기초 설계 §1·§8 문구 반영(2026-11-29) | `labels.ts` 문구를 바꾼다 | |
+| X-2 | soft 조건 불충족은 확인 필요(NEEDS_CHECK), hard 불충족만 조건 미충족 | `tools/graphrag/evaluator.py`(D-2). 기초 설계 §7.1 요건 합성에 hard/soft 구분 반영(2026-11-29) | 평가기 결합 규칙을 바꾸고 판정 영향을 다시 잰다 | |
 | X-3 | 수집 지연 경고는 API·챗봇 모두 48시간 | `api/core/config.py`(`APP_STALE_HOURS` 기본 48), `agent/graph.py`(`STALE_HOURS=48`) | 두 값을 함께 바꾼다. 지금 데이터가 2026-11-24 수집이라 경고가 뜬다 | |
 | X-4 | 챗봇 이벤트(`route/verdict/token/citation/banner/done`)·요청(`question·notice_id`) 이름은 코드 유지, API 명세 H-01을 코드에 맞춤. `done.timing` 추가 | `docs/design/API_명세서_v0.1.md` H-01, `agent/orchestrator.py` | 명세 이름으로 코드와 화면을 함께 바꾼다 | |
 | X-5 | `evaluation_id` = `ev_` + sha256(프로필 + 데이터 버전)[:24]. DB에 저장하지 않고 메모리 캐시 30분, 지나면 410 `EVALUATION_EXPIRED`. E-02 GET·E-03·E-04·N-03 구현 | `api/services/evaluations.py`, `api/routers/eligibility.py`, `api/routers/notices.py` | Supabase 표에 판정을 저장하는 방식으로 바꾼다(`TTL_SECONDS`만 바꿀 수도 있음) | |
@@ -113,13 +113,14 @@ X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 ## 4. 아직 남은 사람 작업
 
 - 2026-11-30: Supabase·Aura를 사용자 계정으로 옮기고 X-6 SQL 적용, Google 로그인 켜기, AWS 배포
-- Drive 기획보고서 NFR-N02, 기초 설계 §7.1·§8 문구 수정(X-1·X-2)
+- ~~Drive 기획보고서 NFR-N02, 기초 설계 §7.1·§8 문구 수정(X-1·X-2)~~ 2026-11-29 반영(기획보고서 v3.10, 기초 설계 v3.9)
 - 팀 회의에서 이 문서의 "팀 결정" 칸 채우기. 바꾸는 항목은 해당 PR을 따로 연다
 
 ## 변경 이력
 
 | 날짜 | 내용 |
 |---|---|
+| 2026-11-29 | X-1·X-2 문구를 기획보고서(md·docx v3.10)·기초 설계(v3.9)·KPI 초안에 반영 |
 | 2026-11-29 | DATA-1(마감 공고 이어 두기) 추가, D-1을 DEP-1로(판정 규칙 D-1과 겹쳐서), 배포일 11-30으로 |
 | 2026-11-29 | X-6 SQL 로컬 시험 통과, 11-30 계정 이전 일정 반영 |
 | 2026-11-29 | 처음 작성: U-1~U-10, X-1~X-6, 배포·평가(DEP-1), 임시 기본값 모음 |
