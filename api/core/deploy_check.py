@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -34,9 +35,10 @@ def _key_kind(settings: Settings) -> str:
     return "other"
 
 
-def problems(settings: Settings, env: str | None = None) -> list[tuple[str, str]]:
-    """[(ERROR|WARN, 설명)]. env를 주면 그 환경 기준으로 본다(기본은 settings.environment)."""
+def problems(settings: Settings, env: str | None = None, environ: dict | None = None) -> list[tuple[str, str]]:
+    """[(ERROR|WARN, 설명)]. env를 주면 그 환경 기준으로 본다(기본은 settings.environment). environ은 시험용(기본 os.environ)."""
     env = env or settings.environment
+    environ = os.environ if environ is None else environ
     prod = env != "local"
     out: list[tuple[str, str]] = []
     err = "ERROR" if prod else "WARN"
@@ -58,6 +60,10 @@ def problems(settings: Settings, env: str | None = None) -> list[tuple[str, str]
         out.append(("WARN", "APP_CORS_ORIGINS에 *나 localhost가 있습니다. 브라우저는 웹 서버만 부르므로 배포 웹 주소만 두세요."))
     if not settings.llm_configured:
         out.append(("WARN", "VLLM_BASE_URL·VLLM_MODEL이 없습니다. 판정은 되지만 설명 문장이 고정 문구로만 나갑니다."))
+    if prod and environ.get("LLM_ALLOW_EXTERNAL_ANSWER", "").strip().lower() in ("1", "true", "yes"):
+        out.append(("ERROR", "LLM_ALLOW_EXTERNAL_ANSWER가 켜져 있습니다. 설명 역할의 외부 모델 허용은 로컬 시험 전용입니다(U-10). 배포에서는 비우세요."))
+    if prod and environ.get("VLLM_DATA_POLICY", "").strip() == "external":
+        out.append(("WARN", "VLLM_DATA_POLICY=external입니다. 배포는 RunPod vLLM(self_hosted)을 씁니다."))
     if not (settings.neo4j_uri and settings.neo4j_user and settings.neo4j_password):
         out.append(("WARN", "NEO4J_* 설정이 없습니다. 근거 경로 그래프와 용어 정의가 빠집니다."))
     queue = ROOT / "data" / "reviews" / "requirements" / "queue.jsonl"

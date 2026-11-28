@@ -1,0 +1,60 @@
+# AWS CPU 서버(EC2) 배포 구성: API(FastAPI) + Caddy(HTTPS). 웹은 Vercel, LLM은 RunPod vLLM, 그래프는 Aura, 로그인은 Supabase.
+# 서버의 배포 폴더(예: ~/jiwongak)에서 실행한다. 순서는 docs/GUIDE_배포점검_v0.1.md §6.
+#   docker compose -f deploy/aws/docker-compose.yml up -d --build
+#
+# - 비밀 값은 배포 폴더의 .env(서버에만 둔다)에서 읽는다. 이 파일에 값을 적지 않는다.
+# - 판정 데이터(data/)는 이미지에 넣지 않고 붙인다. 필요한 것만 deploy/aws/pack_data.sh로 묶어 올린다.
+# - 로컬 구성(deploy/docker-compose.yml)과 다른 점: APP_ENV=prod(개발용 로그인 꺼짐), 외부 모델 허용 없음(U-10은 로컬 전용),
+#   LLM 게이트웨이 대신 RunPod vLLM 주소를 .env에서 받는다, 재시작 정책·로그 크기 제한, 80/443만 밖으로 연다.
+name: jiwongak-prod
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: api/Dockerfile
+    image: ${API_IMAGE:-jiwongak-api:latest}
+    env_file:
+      - path: ../../.env
+        required: true
+    environment:
+      APP_ENV: prod
+      APP_DEV_AUTH: ""
+      # RunPod vLLM은 .env의 VLLM_BASE_URL·VLLM_MODEL·VLLM_API_KEY. 외부 모델 금지는 풀지 않는다
+      VLLM_DATA_POLICY: self_hosted
+      LLM_ALLOW_EXTERNAL_ANSWER: ""
+      RAG_INDEX_DIR: /app/data/index
+    volumes:
+      - ../../data:/app/data:ro
+      # 요건 검수 큐(검수 화면이 쓴다). 나머지 data는 읽기 전용
+      - ../../data/reviews:/app/data/reviews
+    expose:
+      - "8000"
+    restart: unless-stopped
+    logging: *logging
+
+  # HTTPS 종단. API_DOMAIN이 가리키는 주소로 Let's Encrypt 인증서를 자동으로 받는다.
+  # 도메인이 없으면 서버 공인 IP로 <IP를 -로 이은 것>.sslip.io (예: 3-34-12-7.sslip.io)를 쓴다.
+  caddy:
+    image: caddy:2.8.4-alpine
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN을 .env나 셸에 넣으세요}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - api
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  caddy_data:
+  caddy_config:

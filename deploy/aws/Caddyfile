@@ -1,0 +1,12 @@
+# API_DOMAIN으로 오는 HTTPS를 API 컨테이너로 넘긴다. 챗봇 SSE가 끊기지 않게 응답을 바로바로 흘려보낸다.
+{$API_DOMAIN} {
+	encode gzip
+	reverse_proxy api:8000 {
+		flush_interval -1
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+}

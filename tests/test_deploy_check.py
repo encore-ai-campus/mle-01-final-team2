@@ -19,9 +19,9 @@ GOOD = dict(SUPABASE_URL="https://x.supabase.co", SUPABASE_KEY="sb_publishable_a
             APP_CORS_ORIGINS=["https://app.example.org"])
 
 
-def levels(env="prod", **over):
+def levels(env="prod", environ=None, **over):
     s = Settings(_env_file=None, **{**GOOD, **over})
-    return [(lv, m) for lv, m in problems(s, env) if "queue.jsonl" not in m]  # 큐 파일은 로컬 데이터라 시험에서 뺀다
+    return [(lv, m) for lv, m in problems(s, env, environ or {}) if "queue.jsonl" not in m]  # 큐 파일은 로컬 데이터라 시험에서 뺀다
 
 
 class DeployCheckTest(unittest.TestCase):
@@ -44,6 +44,11 @@ class DeployCheckTest(unittest.TestCase):
         msgs = " ".join(m for _, m in levels(APP_DEV_AUTH=True, APP_CORS_ORIGINS=["http://localhost:3000"]))
         self.assertIn("APP_DEV_AUTH", msgs)
         self.assertIn("APP_CORS_ORIGINS", msgs)
+
+    def test_external_llm_allowed_is_error_only_in_prod(self):
+        ext = {"LLM_ALLOW_EXTERNAL_ANSWER": "1", "VLLM_DATA_POLICY": "external"}
+        self.assertEqual({lv for lv, _ in levels(environ=ext)}, {"ERROR", "WARN"})
+        self.assertEqual(levels("local", environ=ext), [])
 
     def test_messages_never_contain_values(self):
         out = " ".join(m for _, m in levels(SUPABASE_KEY="sb_secret_TOPSECRET", ADMIN_EMAILS=""))
