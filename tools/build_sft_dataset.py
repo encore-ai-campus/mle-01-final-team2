@@ -114,7 +114,7 @@ def contamination(held: list[dict], train: list[dict], n: int = 10, threshold: f
 
 def write_jsonl(path: Path, rows: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(json.dumps(example(r), ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    path.write_text("".join(json.dumps(example(r), ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
 
 
 def build(gold_dir: Path, out: Path, folds: int = 4, test_size: int = 6, seed: int = 20261129, n: int = 10,
@@ -150,7 +150,7 @@ def build(gold_dir: Path, out: Path, folds: int = 4, test_size: int = 6, seed: i
         write_jsonl(out / "test.jsonl", test)
         write_jsonl(out / "train_all.jsonl", train_all)
         manifest["file_sha256"] = {p.relative_to(out).as_posix(): sha256(p) for p in sorted(out.rglob("*.jsonl"))}
-        (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     return manifest
 
 
