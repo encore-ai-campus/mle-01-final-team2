@@ -1,0 +1,55 @@
+{
+  "label": "local-pc",
+  "measured_on": "2026-11-29",
+  "requests_per_target": 30,
+  "warmup": 3,
+  "network": {
+    "jwks_cold": {
+      "latency": {
+        "n": 30,
+        "p50_ms": 468.6,
+        "p95_ms": 632.2,
+        "mean_ms": 493.5
+      },
+      "status": [
+        200
+      ]
+    },
+    "jwks_warm": {
+      "latency": {
+        "n": 30,
+        "p50_ms": 14.8,
+        "p95_ms": 127.5,
+        "mean_ms": 29.2
+      },
+      "status": [
+        200
+      ]
+    },
+    "rest_warm": {
+      "latency": null,
+      "status": [
+        404
+      ]
+    },
+    "settings_cold": {
+      "latency": {
+        "n": 30,
+        "p50_ms": 470.5,
+        "p95_ms": 624.6,
+        "mean_ms": 496.0
+      },
+      "status": [
+        200
+      ]
+    }
+  },
+  "verify_local": {
+    "n": 200,
+    "p50_ms": 0.183,
+    "p95_ms": 0.327,
+    "mean_ms": 0.2
+  },
+  "per_request_note": "토큰 검증은 요청마다 verify_local만큼 든다. JWKS는 10분에 한 번(캐시가 빈 요청) jwks_cold만큼 더 든다(이번 p50 468.6ms)",
+  "not_measured": "시스템 표 쓰기(감사 로그 등)는 API가 아직 하지 않아 재지 않았다"
+}
