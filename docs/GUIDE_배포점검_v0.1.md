@@ -130,7 +130,7 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
    ```
 3. `/health/graph`가 정상인지 본다(§5)
 
-**일시 정지 대비.** 두 서비스 모두 무료 등급은 쓰지 않으면 멈춘다. 하루 한 번 가벼운 읽기 질의를 보내는 예약 작업(GitHub Actions `schedule`)을 둔다(아직 만들지 않음). 시연·면접 직전에는 직접 한 번 열어 확인한다.
+**일시 정지 대비.** 두 서비스 모두 무료 등급은 쓰지 않으면 멈춘다. 하루 한 번 읽기 질의만 보내는 예약 작업 `.github/workflows/db-keepalive.yml`(매일 03:17 KST, `tools/keepalive_ping.py`)이 있다. 계정을 만든 뒤 저장소 Settings → Secrets and variables → Actions에 `SUPABASE_URL`·`SUPABASE_SECRET_KEY`·`NEO4J_URI`·`NEO4J_USERNAME`·`NEO4J_PASSWORD`를 넣고 Actions에서 한 번 수동 실행(Run workflow)해 OK를 확인한다. 값이 없으면 그 대상은 SKIPPED. GitHub는 저장소 활동이 60일 없으면 예약 작업을 끈다. 시연·면접 직전에는 직접 한 번 열어 확인한다.
 
 **측정·기록(포트폴리오용).**
 - 배포 뒤 서버에서 `python tools/measure_service_latency.py --label aws`로 API → Aura 왕복 p50·p95를 잰다. 결과는 `data/eval/service_latency_aws_<날짜>.json`. Aura가 서울이 아니면 그 이유와 측정값을 함께 적는다
