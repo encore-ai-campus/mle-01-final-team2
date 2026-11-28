@@ -114,7 +114,7 @@ CI(`.github/workflows/tools-tests.yml`)는 PR마다 `tools/test_*.py`와 데이�
 | 되묻기 재판정 | E-04 `POST /api/eligibility/clarify` | P0 | `api/routers/eligibility.py` | 상세 화면 | | 구현(답을 더해 새 ID·부모·바뀐 필드·전후 결과·다음 질문 3개 이하, 2회 뒤 409) |
 | 챗봇 | H-01 `POST /api/chat`(SSE) | P0 | `api/routers/chat.py`, `agent/` | SCR-04 챗봇(`web/app/chat/page.tsx`, `/chat`) | 모델 대역 서버 | 있음(대역 모델. 출력 가드 1회 재생성, `done.timing`, 주입 반복 429) |
 | 운영 현황 | M-01 `GET /api/admin/status` | P0 | `api/routers/admin.py` | SCR-06 `web/app/admin/page.tsx`(`components/OpsStatus.tsx`) | 수집 보고서, `/health/*` | 구현(웹 패널 포함. 출처별 수집 시각·건수, 검수·재처리 대기열, 기간 상태. 새로 들어온·바뀐 건수와 Langfuse·GPU는 수집 기록 표·관측 연결 전이라 null) |
-| 실패 건 재처리 | M-03 `POST /api/admin/reprocess` | P0 | `api/routers/admin.py` | 운영자 화면 | 첨부 추출 보고서 | 뼈대 |
+| 실패 건 재처리 | M-03 `POST /api/admin/reprocess`·`GET .../{job_id}` | P0 | `api/routers/admin.py`, `api/services/reprocess.py`, `tools/run_reprocess_jobs.py` | 운영자 화면 | 첨부 추출 보고서 | EXTRACT 구현(작업기는 수집 PC). FETCH·NORMALIZE 501 |
 | 기준 시각·버전·면책 | S-01 `GET /api/meta` | P0 | `api/routers/meta.py` | 모든 화면 배지 | 수집 manifest | 구현(구간표는 API-9 확정 전 임시 기본값, 수집 시각은 공고 `fetched_at`). 웹 바닥글에 수집 시각·면책 문구 표시 |
 | P1 기능(동의·내 조건·대화 이력·신청 문서·what-if·검수) | 명세 §5~§9 | P1 | 새 라우터 파일 | | Supabase 표 정의 `supabase/migrations/20261129000000_system_tables.sql`(적용 2026-11-30) | 없음 |
 | 예외 상태 화면 | EX-01~06 | P0 | | `web/components/StatusScreen.tsx` | 고정 문구 | 있음(예외 배지는 테두리 네모, 판정 배지는 채운 알약으로 모양을 나눔) |

@@ -1,10 +1,14 @@
-"""운영자 API(명세 §9, 화면 SCR-06). 관리자만 쓴다(`require_admin`). M-01은 구현, M-03은 아직 501이다."""
+"""운영자 API(명세 §9, 화면 SCR-06). 관리자만 쓴다(`require_admin`). M-01·M-03(EXTRACT 단계) 구현."""
 from __future__ import annotations
 
+from functools import lru_cache
+from typing import Literal
+
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 
 from ..core.config import Settings, get_settings
-from ..core.errors import not_implemented
+from ..core.errors import api_error, not_implemented
 from ..dependencies import cleaned_raw, data_snapshot, get_eligibility_service, get_review_store
 from ..dependencies.auth import CurrentUser, require_admin
 
@@ -28,7 +32,56 @@ def admin_status(user: CurrentUser = Depends(require_admin), settings: Settings 
                         stale_hours=settings.stale_hours)
 
 
-@router.post("/reprocess")
-def admin_reprocess(user: CurrentUser = Depends(require_admin)) -> dict:
-    """M-03 실패 건 재처리. 첨부 추출 실패(`extract_attachment_text.py` 보고서) 등을 다시 돌린다. 동시 실행은 409 CONFLICT."""
-    raise not_implemented("M-03", "실패 건 목록을 받아 재처리 작업을 시작하고 run_id를 돌려준다")
+class ReprocessRequest(BaseModel):
+    stage: Literal["FETCH", "EXTRACT", "NORMALIZE"]
+    run_id: str | None = Field(None, max_length=100, pattern=r"^[0-9A-Za-z_\-]+$")
+    notice_ids: list[str] | None = Field(None, max_length=500)
+
+
+@lru_cache
+def get_reprocess_jobs():
+    from tools.graphrag import cleaned
+
+    from ..services.reprocess import ReprocessJobs
+
+    return ReprocessJobs(cleaned.REPO / "data" / "reviews" / "jobs" / "reprocess.jsonl")
+
+
+def _extracted_root():
+    from tools.graphrag import cleaned
+
+    return cleaned.REPO / "data" / "bizinfo" / "extracted"
+
+
+@router.post("/reprocess", status_code=202)
+def admin_reprocess(body: ReprocessRequest, user: CurrentUser = Depends(require_admin), jobs=Depends(get_reprocess_jobs)) -> dict:
+    """M-03 실패 건 재처리. `{stage, run_id 또는 notice_ids}` → 202 `{job_id}`. 실패 건만 대상으로 잡는다.
+
+    EXTRACT: 첨부 추출 보고서에서 OK가 아닌 파일. 처리는 수집 PC의 `tools/run_reprocess_jobs.py`가 한다(서버에는 원본·추출 도구가 없다).
+    FETCH·NORMALIZE는 아직 501. 같은 단계가 대기·진행 중이면 409 CONFLICT, 실패 건이 없으면 422 NOTHING_TO_REPROCESS.
+    """
+    from ..services.reprocess import SUPPORTED, failed_extractions, public
+
+    if body.run_id and body.notice_ids:
+        raise api_error(422, "INVALID_INPUT", "run_id와 notice_ids 중 하나만 주세요.")
+    if body.stage not in SUPPORTED:
+        raise not_implemented("M-03", f"{body.stage} 재처리는 수집·정규화 파이프라인을 작업기로 묶은 뒤 연다(지금은 EXTRACT만)")
+    targets = failed_extractions(_extracted_root(), body.run_id, body.notice_ids)
+    if not targets:
+        raise api_error(422, "NOTHING_TO_REPROCESS", "다시 처리할 실패 건이 없습니다.")
+    job = jobs.create(body.stage, targets, run_id=body.run_id, notice_ids=body.notice_ids, requested_by=user.user_id)
+    if job is None:
+        active = jobs.active(body.stage)
+        raise api_error(409, "CONFLICT", "같은 단계의 재처리가 이미 대기·진행 중입니다.", job_id=active["job_id"] if active else None)
+    return public(job)
+
+
+@router.get("/reprocess/{job_id}")
+def admin_reprocess_status(job_id: str, user: CurrentUser = Depends(require_admin), jobs=Depends(get_reprocess_jobs)) -> dict:
+    """M-03 재처리 작업 상태(QUEUED → RUNNING → DONE·FAILED)와 결과 개수."""
+    from ..services.reprocess import public
+
+    job = jobs.get(job_id)
+    if job is None:
+        raise api_error(404, "NOT_FOUND", "재처리 작업을 찾지 못했습니다.")
+    return public(job)
