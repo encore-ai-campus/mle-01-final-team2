@@ -55,5 +55,23 @@ class GateTests(unittest.TestCase):
         self.assertFalse(compare(cur(extraction=None), BASE)["passed"])
 
 
+class PortablePathTests(unittest.TestCase):
+    def test_windows_separator_component_is_rechecked_by_hash(self):
+        import json
+        import tempfile
+
+        import condition_baseline_v11 as b
+        import evaluate_condition_pipeline_v11 as ev
+
+        rel = "data\\goldsets\\conditions\\v1.1\\20261126\\final30\\development\\approved_notice_ids.json"
+        real = b.ROOT / rel.replace("\\", "/")
+        err = f"COMPONENT_HASH_MISMATCH:{ev.ROOT / rel}"
+        with tempfile.TemporaryDirectory() as d:
+            gold = Path(d)
+            for sha, kept in ((ev.digest(real), []), ("0" * 64, [err])):
+                (gold / "manifest.json").write_text(json.dumps({"component_inputs": {"x": {"path": rel, "sha256": sha}}}), encoding="utf-8")
+                self.assertEqual(b.portable_component_errors([err, "OTHER"], gold), kept + ["OTHER"])
+
+
 if __name__ == "__main__":
     unittest.main()

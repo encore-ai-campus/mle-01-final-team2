@@ -104,11 +104,29 @@ def summarize(result: dict, pre: dict, predictions: str | None = None, with_logi
     }
 
 
+def portable_component_errors(errors: list[str], gold: Path) -> list[str]:
+    """정답 manifest의 component_inputs 경로가 Windows 구분자(\\)로 적혀 있어 Linux(CI)에서 못 찾는 경우만 다시 본다.
+    구분자를 /로 바꾼 파일이 있고 해시가 맞으면 그 오류를 뺀다. 평가기(지문 보존 파일)는 고치지 않는다."""
+    try:
+        entries = json.loads((gold / "manifest.json").read_text(encoding="utf-8")).get("component_inputs", {}).values()
+    except (OSError, json.JSONDecodeError):
+        return errors
+    ok = set()
+    for e in entries:
+        if "\\" not in e["path"]:
+            continue
+        fixed = ROOT / e["path"].replace("\\", "/")
+        if fixed.exists() and ev.digest(fixed) == e["sha256"]:
+            ok.add(f"COMPONENT_HASH_MISMATCH:{ev.ROOT / e['path']}")
+    return [x for x in errors if x not in ok]
+
+
 def measure(source: str = "v1", methods: set[str] | None = None) -> tuple[dict, dict | None, Path, dict]:
     """(사전 점검, 요약, 기본 저장 경로, 공고별 지표). 점수 입력을 막는 사전 점검 오류가 있으면 요약은 None. 파일은 쓰지 않는다."""
     cfg = json.loads(ev.DEFAULT_CONFIG.read_text(encoding="utf-8"))
     gold, cond, logic = ROOT / cfg["gold_dir"], ROOT / cfg["condition_predictions"], ROOT / cfg["logic_predictions"]
     pre = ev.preflight(gold, cond, logic)
+    pre["errors"] = portable_component_errors(pre["errors"], gold)
     if set(pre["errors"]) - SCORE_INPUTS_OK:
         return pre, None, Path(), {}
     gold_rows, logic_rows = ev.read_jsonl(gold / "reviewed_condition_gold.jsonl"), ev.read_jsonl(gold / "reviewed_logic_gold.jsonl")
