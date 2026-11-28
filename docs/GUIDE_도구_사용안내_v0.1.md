@@ -147,7 +147,19 @@ uv sync --group eval                     # mlflow(기본 설치에는 없음)
 - run마다 `suite`·`system_variant`·`schema_version`·`git_sha` 파라미터, 지표(`micro.f1`, `case_count` 등), `baseline_role` 태그, `summary.json`·`per_case.json`을 남긴다.
 - 기록은 `data/mlflow/`(git 제외)에 쌓인다. 원문·첨부·사용자 조건·라벨 원본은 남기지 않는다(판정 라벨은 공고별 개수만).
 - 기록 주소는 `MLFLOW_TRACKING_URI`로 바꾼다. DagsHub로 옮길 때는 주소와 `MLFLOW_TRACKING_USERNAME`·`MLFLOW_TRACKING_PASSWORD`만 바꾸면 되지만, 밖의 서버라 무엇을 올릴지 팀과 먼저 본다.
-- 2026-11-29 첫 기록(baseline): 추출 F1 0.123, 큐 후보 F1 0.068, 판정 일치율 0.633(6건, kappa 0.0). 회귀 게이트(M-06)는 아직 없다.
+- 2026-11-29 첫 기록(baseline): 추출 F1 0.123, 큐 후보 F1 0.068, 판정 일치율 0.633(6건, kappa 0.0).
+
+## 6-2. 평가 회귀 게이트 (2026-11-29 추가, CI `tools-tests`의 한 단계)
+
+```bash
+python tools/eval_gate.py            # 기준선(baselines/eval_gate.json)과 비교, 실패하면 종료 코드 1
+python tools/eval_gate.py --update   # 판정이 바뀌는 게 맞는 변경이면 기준선을 다시 만들어 같은 PR에 넣는다
+```
+
+- 저장소에 있는 데이터만 쓴다: 개발 정답 30건의 규칙 추출 F1, 정답 30건 × 고정 프로필 8개의 판정 스냅숏
+- 실패: F1 하한(0.10) 미만, 기준선 대비 0.02 넘게 하락, **ELIGIBLE이 새로 생김(안전 게이트)**, 사례 수·정답 공고 누락, 새 사전 점검 오류
+- 경고: 그 밖의 판정 변화, 공고별 F1 하락. CI 실행 요약(Summary)에 표로 나온다
+- 기준선은 **깨끗한 체크아웃**에서 만든다. 로컬 전용 검수 결과(`data/reviews`)가 판정에 붙어 CI와 달라질 수 있다
 
 ## 7. 시험과 CI
 
