@@ -26,19 +26,19 @@
     "KSTARTUP/mid": 4,
     "KSTARTUP/long": 4
   },
-  "prefill_candidates": 25,
+  "prefill_candidates": 42,
   "notices": [
     {
       "notice_id": "BIZINFO:PBLN_000000000117147",
       "stratum": "BIZINFO/short",
       "chars": 71,
-      "prefill": 0
+      "prefill": 1
     },
     {
       "notice_id": "BIZINFO:PBLN_000000000119919",
       "stratum": "BIZINFO/mid",
       "chars": 118,
-      "prefill": 2
+      "prefill": 5
     },
     {
       "notice_id": "BIZINFO:PBLN_000000000121214",
@@ -56,13 +56,13 @@
       "notice_id": "KSTARTUP:176964",
       "stratum": "KSTARTUP/mid",
       "chars": 137,
-      "prefill": 0
+      "prefill": 1
     },
     {
       "notice_id": "KSTARTUP:176719",
       "stratum": "KSTARTUP/long",
       "chars": 466,
-      "prefill": 2
+      "prefill": 4
     },
     {
       "notice_id": "BIZINFO:PBLN_000000000128022",
@@ -86,13 +86,13 @@
       "notice_id": "KSTARTUP:178816",
       "stratum": "KSTARTUP/short",
       "chars": 43,
-      "prefill": 1
+      "prefill": 2
     },
     {
       "notice_id": "KSTARTUP:176527",
       "stratum": "KSTARTUP/mid",
       "chars": 95,
-      "prefill": 1
+      "prefill": 3
     },
     {
       "notice_id": "KSTARTUP:177944",
@@ -128,19 +128,19 @@
       "notice_id": "KSTARTUP:179159",
       "stratum": "KSTARTUP/mid",
       "chars": 74,
-      "prefill": 0
+      "prefill": 1
     },
     {
       "notice_id": "KSTARTUP:177414",
       "stratum": "KSTARTUP/long",
       "chars": 532,
-      "prefill": 2
+      "prefill": 4
     },
     {
       "notice_id": "BIZINFO:PBLN_000000000124849",
       "stratum": "BIZINFO/short",
       "chars": 72,
-      "prefill": 0
+      "prefill": 1
     },
     {
       "notice_id": "BIZINFO:PBLN_000000000120423",
@@ -158,13 +158,13 @@
       "notice_id": "KSTARTUP:177457",
       "stratum": "KSTARTUP/short",
       "chars": 47,
-      "prefill": 1
+      "prefill": 3
     },
     {
       "notice_id": "KSTARTUP:178742",
       "stratum": "KSTARTUP/mid",
       "chars": 113,
-      "prefill": 1
+      "prefill": 2
     },
     {
       "notice_id": "KSTARTUP:178446",
