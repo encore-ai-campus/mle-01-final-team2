@@ -29,7 +29,7 @@
 | X-3 | 수집 지연 경고 48시간 | 사용자 결정 | 없음(경고만) | |
 | X-4 | 챗봇 이벤트·요청 이름은 코드 유지, 명세를 고침 | 사용자 결정 | 없음 | |
 | X-5 | `evaluation_id`는 저장 없는 결정적 ID + 30분 캐시 | 사용자 결정 | 없음 | |
-| X-6 | Supabase 시스템 표 정의(SQL) | 사용자 결정 | 없음(아직 미적용) | |
+| X-6 | Supabase 시스템 표 정의(SQL) | 사용자 결정 | 없음(2026-11-30 Supabase 적용) | |
 | DEP-1 | 배포는 2026-11-30 AWS, 평가 자동화는 로컬 MLflow → DagsHub 검토 | 사용자 결정 | 없음 | |
 | DATA-1 | 다시 수집할 때 사라진 기업마당 공고를 CLOSED로 이어 둔다 | 사용자 결정(2026-11-29) | 없음(정답 30건 유지) | |
 | R-1 | 오류 제보를 먼저 만들고 받을 곳은 임시로 서버 로컬 파일 | 사용자 결정(2026-11-29) | 없음 | **팀 결정 뒤 수정 필요** |
@@ -75,7 +75,7 @@ M-2(수집 지연 한도)와 API-2(판정 결과 보관)는 따로 정하지 않
 | X-3 | 수집 지연 경고는 API·챗봇 모두 48시간 | `api/core/config.py`(`APP_STALE_HOURS` 기본 48), `agent/graph.py`(`STALE_HOURS=48`) | 두 값을 함께 바꾼다. 지금 데이터가 2026-11-24 수집이라 경고가 뜬다 | |
 | X-4 | 챗봇 이벤트(`route/verdict/token/citation/banner/done`)·요청(`question·notice_id`) 이름은 코드 유지, API 명세 H-01을 코드에 맞춤. `done.timing` 추가 | `docs/design/API_명세서_v0.1.md` H-01, `agent/orchestrator.py` | 명세 이름으로 코드와 화면을 함께 바꾼다 | |
 | X-5 | `evaluation_id` = `ev_` + sha256(프로필 + 데이터 버전)[:24]. DB에 저장하지 않고 메모리 캐시 30분, 지나면 410 `EVALUATION_EXPIRED`. E-02 GET·E-03·E-04·N-03 구현 | `api/services/evaluations.py`, `api/routers/eligibility.py`, `api/routers/notices.py` | Supabase 표에 판정을 저장하는 방식으로 바꾼다(`TTL_SECONDS`만 바꿀 수도 있음) | |
-| X-6 | 시스템 표 정의 SQL을 저장소에 둠. **아직 적용 안 함**: 앱 Supabase 프로젝트가 동료 계정이라 이 PC 연결로는 닿지 않는다. 로컬 Postgres에서 두 번 실행·RLS 점검 29개는 통과했다(`supabase/tests/run_local.sh`, 2026-11-29). 실제 Supabase에서는 아직 안 돌렸다 | `supabase/migrations/20261129000000_system_tables.sql`. 2026-11-30 Supabase를 사용자 계정으로 옮긴 뒤 적용 | 적용 전이면 파일만 고친다 | |
+| X-6 | 시스템 표 정의 SQL을 저장소에 둠. **2026-11-30 적용함**(사용자 요청): `.env`의 `SUPA_URI`(Session pooler, 서울)가 가리키는 빈 프로젝트에 한 트랜잭션으로 두 번 실행해 둘 다 성공. 확인: 표 11개 모두 RLS 켜짐, 가입 트리거 `on_auth_user_created`, 확장 `vector` 0.8.2·`pgcrypto`. `anon`은 `profiles` 외 모두 읽기 거부(`profiles`는 정책상 0행), 로그인 사용자는 운영 표(`audit_logs`·`eval_runs`·`ingest_runs`·`review_queue`) 거부, `anon` 쓰기 거부(모두 되돌린 트랜잭션에서 시험). `supabase/tests/10_rls_checks.sql`은 `auth.users`에 시험 사용자를 넣으므로 실제 DB에서는 돌리지 않았다(로컬 29개 통과는 2026-11-29) | `supabase/migrations/20261129000000_system_tables.sql` | 표를 지우는 SQL은 따로 없다. 바꿀 때는 새 마이그레이션 파일을 더한다 | |
 
 X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 - `user_conditions`: 사용자당 여러 조건(API P-01을 따름, 설계 §8은 1행)
@@ -129,7 +129,7 @@ X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 
 ## 4. 아직 남은 사람 작업
 
-- 2026-11-30: Supabase·Aura를 사용자 계정으로 옮기고 X-6 SQL 적용, Google 로그인 켜기, AWS 배포
+- 2026-11-30: ~~X-6 SQL 적용~~(적용함). 남은 것: `.env`에 `SUPABASE_URL`·`SUPABASE_KEY`(publishable)·`SUPABASE_SECRET_KEY` 넣기(아직 비어 로그인 불가), Aura 이전, Google 로그인 켜기, AWS 배포
 - ~~Drive 기획보고서 NFR-N02, 기초 설계 §7.1·§8 문구 수정(X-1·X-2)~~ 2026-11-29 반영(기획보고서 v3.10, 기초 설계 v3.9)
 - R-1: 오류 제보를 받을 곳·처리 담당·보관 기간을 정하고 저장소를 바꾼다(지금은 서버 로컬 파일)
 - 팀 회의에서 이 문서의 "팀 결정" 칸 채우기. 바꾸는 항목은 해당 PR을 따로 연다
@@ -138,6 +138,7 @@ X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 
 | 날짜 | 내용 |
 |---|---|
+| 2026-11-30 | X-6 SQL을 Supabase에 적용, 확인 결과 기록 |
 | 2026-11-29 | R-1 처리 상태 버튼(임시 4단계) 추가 |
 | 2026-11-29 | R-1 관리자 화면 `/admin/reports` 추가(처리 상태 바꾸기는 팀 결정 뒤) |
 | 2026-11-29 | R-1(오류 제보 우선 만들기, 받을 곳은 팀 결정 뒤 수정) 추가 |
