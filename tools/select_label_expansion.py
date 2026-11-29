@@ -4,7 +4,7 @@
 - 뺄 것: 대표 표본 100건(개발 80·평가 20)과 원문이 같은 공고(같은 글이 다른 ID로 있는 경우), 너무 짧은 글(기본 40자 미만),
   조건 표시말(이상·이하·이내·소재·대상·제외 등)이 하나도 없는 글
 - 층: 출처(BIZINFO·KSTARTUP) × 글 길이 3구간. 층마다 고르게, 순서는 시드로 고정한 해시 순(결정적)
-- 초안: 규칙 v3(실험 E + R1~R10)의 후보를 `prefill`로 붙인다. **검토 전 힌트**이며 정답이 아니다
+- 초안: 개발 80건과 같은 경로(기존 규칙 추출기 `extract_condition_candidates.extract_one` → 실험 E → R1~R10)의 후보를 `prefill`로 붙인다. **검토 전 힌트**이며 정답이 아니다
 - 출력(`data/goldsets/conditions/expansion_v1/`): selection.json(고른 이유·층·제외 수), prefill.jsonl(공고마다 원문·후보),
   review_sheet.csv(후보 한 줄씩, 사람이 채울 빈 칸 포함)
 
@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import condition_rules_v3 as r3  # noqa: E402
+import extract_condition_candidates as ec  # noqa: E402
 
 v2 = r3.v2
 OUT = ROOT / "data" / "goldsets" / "conditions" / "expansion_v1"
@@ -84,8 +85,10 @@ def select(rows: list[dict], excluded_ids: set[str], n: int, seed: int, min_char
 
 
 def prefill(row: dict) -> list[dict]:
+    """개발 80건과 같은 경로: 기존 규칙 추출기(extract_one) 후보 → 실험 E → R1~R10."""
     clean = {k: v for k, v in row.items() if not k.startswith("_")}
-    return r3.extract(clean, [], r3.ALL_RULES)
+    clean.setdefault("evidence", [])
+    return r3.extract(clean, ec.extract_one(clean), r3.ALL_RULES)
 
 
 def main(argv: list[str] | None = None) -> int:
