@@ -92,10 +92,10 @@ class EngineEligibilityService:
                                             "include_closed": req.include_closed, "with_question": bool(req.question.strip())})
         if not res["results"]:
             codes = ["NO_MATCH", "NO_TOPIC_MATCH"] if (res.get("no_match") or {}).get("no_match") else ["NO_MATCH"]
-            out = out.model_copy(update={"reason_codes": codes, "relax_hints": self.relax_hints(req, search)})
+            out = out.model_copy(update={"reason_codes": codes, "relax_hints": self.relax_hints(req, search, check)})
         return out
 
-    def relax_hints(self, req: EligibilityRequest, search=None) -> list[dict]:
+    def relax_hints(self, req: EligibilityRequest, search=None, match_check=None) -> list[dict]:
         """후보가 0건일 때(EX-01, 명세 E-01): 조건을 하나씩 풀어 다시 판정하고, 후보가 생기는 것만 알려 준다.
         조건 값은 돌려주지 않고 필드 이름과 후보 수만 준다."""
         from tools.graphrag.evaluator import Profile
@@ -113,7 +113,7 @@ class EngineEligibilityService:
                 tries.append((f, f"{RELAX_LABEL.get(f, f)} 비우기", {**base, f: None}, req.question, req.include_closed, req.source))
         hints = []
         for field_name, label, prof, q, closed, src in tries:
-            r = self._engine.query(Profile(**prof), q, 1, closed, src, search=search)
+            r = self._engine.query(Profile(**prof), q, 1, closed, src, search=search, match_check=match_check)  # 질문 주제 검사도 같이
             if r["results"]:
                 hints.append({"field": field_name, "label": label, "candidates": r["candidates"]})
         return hints

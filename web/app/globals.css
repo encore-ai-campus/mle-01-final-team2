@@ -183,6 +183,10 @@ button.tab:disabled { cursor: not-allowed; opacity: 0.6; }
 .ex-badge { display: inline-block; border: 1.5px solid currentColor; border-radius: 4px; padding: 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); background: transparent; }
 .status-screen { border-style: dashed; }
 .status-screen .ex-badge { color: var(--warn); font-size: 14px; }
+.status-screen .status-title { font-size: 19px; font-weight: 600; margin: 10px 0 4px; }
+.status-actions { gap: 8px; align-items: center; }
+a.btn { display: inline-block; border: 1px solid var(--line); border-radius: 8px; padding: 8px 18px; color: var(--text); text-decoration: none; font-size: 14px; }
+a.btn:hover { border-color: var(--accent); color: var(--accent); }
 .verdict-bar .badge { font-size: 14px; padding: 2px 12px; }
 .notice-card h2 { font-size: 17px; }
 ul.why { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }

@@ -16,6 +16,12 @@ type Code =
   | "SERVICE_DEGRADED"
   | "OUTPUT_BLOCKED";
 
+// 화면설계서 EX-01: 배지 → 한 줄 제목 → 찾아본 범위·코드 → 다음 행동 버튼. title이 있는 상태만 제목 줄을 그린다
+const TITLE: Partial<Record<Code, string>> = {
+  NO_MATCH: "조건에 맞는 공고를 찾지 못했습니다",
+  NO_TOPIC_MATCH: "질문한 주제에 맞는 공고를 찾지 못했습니다",
+};
+
 const T: Record<Code, { ex: string; badge: string; reason: string; next: string }> = {
   NO_MATCH: { ex: "EX-01", badge: "맞는 공고 없음", reason: "입력한 조건과 모집 중 공고를 지역 계층까지 넓혀 비교했지만 남은 공고가 없습니다.", next: "조건을 비우거나 바꿔 다시 찾거나, 마감 공고 포함을 켜 보세요." },
   NO_TOPIC_MATCH: { ex: "EX-01", badge: "질문에 맞는 공고 없음", reason: "조건에 맞는 공고는 있지만, 질문한 주제를 다루는 공고는 찾지 못했습니다. 관련 없는 공고를 억지로 보여 드리지 않았습니다.", next: "검색어를 지원 분야 낱말(예: 수출, 시제품, 채용)로 바꾸거나, 검색어를 비우고 조건에 맞는 공고 전체를 보세요." },
@@ -45,6 +51,7 @@ export default function StatusScreen({ code, detail, action }: { code: Code; det
           {t.ex} · {code}
         </span>
       </div>
+      {TITLE[code] && <p className="status-title">{TITLE[code]}</p>}
       <p>{t.reason}</p>
       {detail && <p className="muted">{detail}</p>}
       <p>

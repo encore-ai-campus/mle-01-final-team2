@@ -68,7 +68,7 @@ export default function FindPage() {
     if (p) setForm(p);
   }, []);
 
-  async function find(ev?: React.FormEvent) {
+  async function find(ev?: React.FormEvent, question: string = query) {
     ev?.preventDefault();
     if (hasPII(query)) {
       setError({ code: "PII_BLOCKED", message: "" });
@@ -81,7 +81,7 @@ export default function FindPage() {
       const r = await apiFetch("/api/eligibility", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ profile: toApiProfile(form), question: query, top: TOP, include_closed: includeClosed, source: source || null }),
+        body: JSON.stringify({ profile: toApiProfile(form), question, top: TOP, include_closed: includeClosed, source: source || null }),
       });
       const d = await r.json().catch(() => null);
       if (!r.ok) {
@@ -122,7 +122,7 @@ export default function FindPage() {
         </button>
       </div>
 
-      <form className="panel" onSubmit={find}>
+      <form className="panel" id="profile-form" onSubmit={find}>
         <div className="card-head">
           <h2>내 기업 조건</h2>
           <span className="row" style={{ marginTop: 0 }}>
@@ -176,7 +176,11 @@ export default function FindPage() {
               .map(([k, v]) => `${VERDICT_MARK[k] ?? k} ${v.toLocaleString()}`)
               .join(" · ")}
           </div>
-          <div className="muted">아래에는 관련도가 높은 {resp.results.length}건을 보입니다(최대 {TOP}건). 신청 불가 공고는 판정 사유만 보입니다.</div>
+          <div className="muted">
+            {resp.results.length
+              ? `아래에는 관련도가 높은 ${resp.results.length}건을 보입니다(최대 ${TOP}건). 신청 불가 공고는 판정 사유만 보입니다.`
+              : "보여 드릴 공고가 없습니다. 아래 안내를 보세요."}
+          </div>
           <div className="row" role="tablist" aria-label="판정 결과">
             {TABS.map((t) => (
               <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`tab ${tab === t.key ? "on" : ""}`} onClick={() => setTab(t.key)}>
@@ -199,17 +203,45 @@ export default function FindPage() {
           code={resp.reason_codes?.includes("NO_TOPIC_MATCH") ? "NO_TOPIC_MATCH" : "NO_MATCH"}
           detail={`찾아본 범위: 공고 ${resp.searched?.notices.toLocaleString() ?? resp.evaluated.toLocaleString()}건 · 출처 ${resp.searched?.source === "ALL" ? "전체" : (SOURCE[resp.searched?.source ?? ""] ?? "전체")} · 마감 공고 ${resp.searched?.include_closed ? "포함" : "제외"}`}
           action={
-            resp.relax_hints?.length ? (
-              <ul className="why">
-                {resp.relax_hints.map((h) => (
-                  <li key={h.field}>
-                    {h.label}: 후보 {h.candidates.toLocaleString()}건
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="muted">조건 하나를 풀어도 후보가 생기지 않습니다. 검색어를 바꿔 보세요.</div>
-            )
+            <>
+              <div className="row status-actions">
+                {resp.reason_codes?.includes("NO_TOPIC_MATCH") ? (
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={running}
+                    onClick={() => {
+                      setQuery("");
+                      void find(undefined, "");
+                    }}
+                  >
+                    검색어 비우고 다시 찾기
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => document.getElementById("profile-form")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                  >
+                    조건 수정
+                  </button>
+                )}
+                <Link className="btn" href="/notices">
+                  전체 공고 보기
+                </Link>
+              </div>
+              {resp.relax_hints?.length ? (
+                <ul className="why">
+                  {resp.relax_hints.map((h) => (
+                    <li key={h.field}>
+                      {h.label}: 후보 {h.candidates.toLocaleString()}건
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="muted">조건 하나를 풀어도 후보가 생기지 않습니다. 검색어를 바꿔 보세요.</div>
+              )}
+            </>
           }
         />
       )}
