@@ -1,0 +1,74 @@
+# Qwen 소형 모델 QLoRA 학습 안내 v0.1 (조건 추출기)
+
+- 작성일: 2026-11-30 · 상태: 사용자 결정(2026-11-30, 팀 검토 전). 기본 하이퍼파라미터와 순서는 팀 검토에서 바뀔 수 있다
+- 근거: 기초 설계 §6.1(모델 트랙)·§6.2(학습 데이터)·§6.5(변형 비교), 데이터 카드 `docs/cards/DATA_CARD_sft_conditions_v1.md`
+- 도구: `tools/sft_train_qlora.py`(학습) · `tools/sft_compare_models.py`(비교) · `tools/sft_eval_model.py`(채점)
+
+## 1. 무엇을 학습하나
+
+공고의 **신청 자격 문장 → 조건 JSON**(조건 유형·범주·필드·연산자·값·단위·근거 문구) 추출기다. 판정은 모델이 하지 않는다(규칙 평가기).
+설명 생성(`answer`)용 학습 데이터는 아직 없다.
+
+| 데이터(`data/sft/conditions_v2`) | 공고 | 쓰임 |
+|---|---:|---|
+| `train_all.jsonl` | 24(정답) | 최종 어댑터 |
+| `train_plus_silver.jsonl` | 48(정답 24 + 은 24) | 비교 실험. 은 라벨은 사람 검수 전이라 결과를 따로 적는다 |
+| `cv/fold_0..3` | 학습 18 / 검증 6 | 하이퍼파라미터 고르기(eval loss) |
+| `test.jsonl` | 6 | **마지막 비교에만.** 학습 스크립트는 시험 공고가 섞이면 멈춘다 |
+
+데이터가 매우 작다. **base보다 나아진 것이 측정되지 않으면 튜닝 모델을 주장하지 않는다**(§6.2).
+
+## 2. 순서 (RunPod)
+
+1. **Pod 만들기**: PyTorch 이미지, GPU 24GB급 1장이면 4B 이하 QLoRA에 넉넉하다. 디스크 50GB 이상. 크기·GPU는 예산에 맞춰 팀이 정한다
+2. **저장소 받기와 설치**
+   ```bash
+   git clone <저장소> && cd mle-01-final-team2
+   pip install -r deploy/runpod/requirements-train.txt
+   ```
+   `data/sft/`는 git에 있어 따로 올릴 것이 없다. `.env`는 올리지 않는다
+3. **베이스 모델 고르기**: 허깅페이스에서 Qwen 계열 소형 **지시(Instruct) 모델**의 정확한 ID를 확인해 `--base-model`에 넣는다
+   - 생각(thinking) 모드가 있는 모델은 출력 앞에 생각 글이 붙을 수 있다. 서빙할 때 생각 모드를 끄거나, 채점 전에 출력이 JSON 하나인지 확인한다
+4. **데이터·길이 점검**
+   ```bash
+   python tools/sft_train_qlora.py --base-model <모델 ID> --dry-run --tokens
+   ```
+   `--max-length`(기본 4096)를 넘는 예시가 있으면 1로 끝난다. 값을 올리거나 이유를 확인한다
+5. **base 먼저 재기**(학습 전): vLLM으로 베이스를 띄우고 프롬프트 팔만 잰다
+   ```bash
+   vllm serve <모델 ID> --port 8000 --api-key <임의 키> &
+   export VLLM_BASE_URL=http://localhost:8000/v1 VLLM_MODEL=<모델 ID> VLLM_API_KEY=<임의 키>
+   python tools/sft_compare_models.py --split test --arms base,fields,fields-shot2 --mlflow
+   ```
+6. **하이퍼파라미터 고르기**(선택): `--train fold0`~`fold3`로 돌려 검증 손실(`eval_loss_by_epoch`)을 본다. 바꿔 볼 것은 `--epochs`·`--lr`·`--r` 정도
+7. **최종 학습**
+   ```bash
+   python tools/sft_train_qlora.py --base-model <모델 ID> --train train_all --mlflow
+   ```
+   산출: `outputs/sft/qwen-cond-<모델>-train_all-r16/`(어댑터, `run_manifest.json`). `outputs/`는 git에 올리지 않는다
+8. **어댑터 붙여 비교**: `run_manifest.json`의 `serve` 줄대로 띄운다
+   ```bash
+   vllm serve <모델 ID> --enable-lora --lora-modules qwen-cond-...=outputs/sft/qwen-cond-... --max-lora-rank 16 --api-key <임의 키> &
+   python tools/sft_compare_models.py --split test --arms base,fields,qlora,qlora-fields --adapter-model qwen-cond-... --mlflow
+   ```
+9. **은 라벨 비교**(여유 있으면): `--train train_plus_silver`로 한 번 더 학습해 같은 시험 셋에서 잰다
+10. **기록**: `data/eval/sft_compare_test_<날짜>.json`·`.md`와 각 `run_manifest.json`을 모델 카드(`docs/cards/MODEL_CARD_template.md`)에 옮긴다. Pod는 끝나면 멈춘다(비용)
+
+## 3. 기본값과 이유
+
+| 값 | 기본 | 이유 |
+|---|---|---|
+| 양자화 | 4비트 NF4 + double quant, 계산 bf16(안 되면 fp16) | QLoRA 표준 설정 |
+| LoRA | r 16 · alpha 32 · dropout 0.05 · 모든 선형층 | vLLM 기본 `--max-lora-rank` 16에 맞춤. r을 올리면 서빙 때 같이 올린다 |
+| 학습 | 에폭 4 · 학습률 2e-4(cosine, warmup 10%) · 배치 1 × 누적 4 | 예시가 24건뿐이라 한 에폭이 6스텝이다. 과적합은 교차 검증 손실로 본다 |
+| 손실 | 답(조건 JSON)에만 | 시스템 지시·자격 문장은 외우지 않게 |
+| 길이 | 4096 토큰 | 가장 긴 예시가 약 3,600자 |
+| 시드 | 20261129 | 데이터 분할과 같은 시드 |
+
+- 서빙은 베이스를 bf16으로 올리고 어댑터를 붙인다(학습은 4비트 베이스 위에서 했다). 양자화 모델(AWQ 등)로 바꾸는 단계는 base·qlora 비교가 끝난 뒤 따로 잰다(§6.5)
+
+## 4. 지키는 것
+
+- 시험 6건은 학습·프롬프트 조정·하이퍼파라미터 고르기에 쓰지 않는다(스크립트가 막는다)
+- 공고 원문이 든 데이터셋·어댑터는 공개 전에 베이스 라이선스와 공고 이용 조건을 확인한다(데이터 카드 §7)
+- 키는 환경 변수로만 넣고 파일·출력에 남기지 않는다. `VLLM_API_KEY`는 Pod 안에서만 쓰는 임의 값이면 된다
