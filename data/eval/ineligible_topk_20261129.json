@@ -1,0 +1,32 @@
+{
+  "measured_at": "2026-11-29",
+  "profiles": 106,
+  "queries": 40,
+  "top": 10,
+  "methods": {
+    "bm25": {
+      "filter_off": {
+        "top10_pairs": 42400,
+        "not_eligible_share": 0.0294,
+        "needs_check_share": 0.9706
+      },
+      "filter_on": {
+        "top10_pairs": 42400,
+        "not_eligible_share": 0.0,
+        "needs_check_share": 1.0
+      }
+    },
+    "rrf": {
+      "filter_off": {
+        "top10_pairs": 42400,
+        "not_eligible_share": 0.0258,
+        "needs_check_share": 0.9742
+      },
+      "filter_on": {
+        "top10_pairs": 42400,
+        "not_eligible_share": 0.0,
+        "needs_check_share": 1.0
+      }
+    }
+  }
+}

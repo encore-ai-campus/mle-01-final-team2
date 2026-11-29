@@ -49,6 +49,7 @@ class RuleOptions:
     body_priority: str = "on"                       # A-1·C-3·C-6③: 검수된 본문 조건이 있는 속성은 구조화 필드 조건을 쓰지 않는다: on | off
     d2_gold_strength: str = "by_attribute"          # D-2(결정 ③) 검수 조건 강도: by_attribute(구조화 필드와 같은 규칙, 업력만 hard) | soft
     e2_sales_margin: str = "unknown_5pct"           # E-2(결정 ②) 중소기업 매출 기준 ±5%: unknown_5pct | exact
+    f1_scope_varies: str = "needs_check"            # F-1(사용자 결정 2026-11-29, 팀 검토 전) '세부 사업별 상이' 공고의 hard 불충족: needs_check | off(그대로 제외)
 
 
 DEFAULT_OPTIONS = RuleOptions()
@@ -56,7 +57,8 @@ OPTION_CHOICES = {"c1_pre_founder_not_in_options": ("unsat", "unknown"), "c2_bus
                   "c3_age_all_options": ("satisfied", "unknown"), "c4_applicant_all_options": ("satisfied", "flag", "unknown"),
                   "c6_bizinfo_org_region": ("drop", "soft"), "a1_kstartup_region": ("soft", "hard"),
                   "a3_pre_founder_missing_with_age": ("unsat", "unknown"), "a6_unreviewed_group": ("unknown", "flag"),
-                  "body_priority": ("on", "off"), "d2_gold_strength": ("by_attribute", "soft"), "e2_sales_margin": ("unknown_5pct", "exact")}
+                  "body_priority": ("on", "off"), "d2_gold_strength": ("by_attribute", "soft"), "e2_sales_margin": ("unknown_5pct", "exact"),
+                  "f1_scope_varies": ("needs_check", "off")}
 STRUCTURED_HARD = {"business_age"}  # A-1: 구조화 필드 중 hard는 업력뿐이다. D-2 ③으로 검수 조건도 같은 규칙을 쓴다
 SME_STATUSES = {"certified", "expected"}  # E-5: 중소기업확인서 보유 / 중소기업 예정(확인서 미보유)
 ALL_AGE_RANGES = sorted(AGE_OPTION_RANGES.values())
@@ -485,13 +487,20 @@ def evaluate_notice(notice: dict, prof: Profile, rg: RegionGraph, opts: RuleOpti
         requirements.append({"req_id": g["req_id"], "logic": g["logic_tree"].get("operator", "ATOM"), "logic_basis": g["logic_basis"],
                              "status": status, "cond_ids": [r.cond_id for r in rs], "source": "gold"})
         _tally(g["req_id"], status, rs, hard_fail, soft_fail, unknown)
-    if hard_fail:
+    varies = bool(hard_fail and notice.get("scope_varies") and opts.f1_scope_varies == "needs_check")
+    if hard_fail and not varies:
         structured, verdict = "FAIL", NOT_ELIGIBLE
+    elif varies:
+        structured, verdict = "FAIL", NEEDS_CHECK  # 구조화 값이 세부 사업을 합친 값일 수 있다 → 빼지 않고 확인 필요
     elif soft_fail or unknown:
         structured, verdict = "UNKNOWN", NEEDS_CHECK
     else:
         structured, verdict = "PASS", NEEDS_CHECK
     reasons = []
+    if varies:
+        reasons.append("SCOPE_VARIES")
+    if notice.get("review_stale"):
+        reasons.append("REVIEW_STALE")  # 검수 뒤 공고 문구가 바뀌어 검수 조건을 쓰지 않았다
     if notice.get("text_requirements", "unparsed") != "reviewed":
         reasons.append("REQ_UNPARSED")  # 본문·첨부 요건 미추출/미검수 → ELIGIBLE 금지
     if soft_fail:

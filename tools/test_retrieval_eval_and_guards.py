@@ -1,0 +1,116 @@
+"""검색 평가셋 v1 계산과 판정 안전장치(지문·세부 사업별 상이) 시험. 네트워크 없이 돈다.
+
+실행: python -m unittest tools.test_retrieval_eval_and_guards -v
+"""
+import dataclasses
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+
+import retrieval_eval as rv  # noqa: E402
+from graphrag import gold_bridge  # noqa: E402
+from graphrag.evaluator import DEFAULT_OPTIONS, NEEDS_CHECK, NOT_ELIGIBLE, Profile, evaluate_notice, parse_business_age_options  # noqa: E402
+from graphrag.regions import RegionGraph  # noqa: E402
+from graphrag.text_guard import fingerprint, varies_hit  # noqa: E402
+
+RG = RegionGraph()
+
+
+class MetricTests(unittest.TestCase):
+    def test_unjudged_are_dropped_not_zero(self):
+        qrel = {"a": 2, "b": 0, "c": 1, "d": None}
+        m = rv.metrics(["x", "a", "d", "b", "c"], qrel)  # x는 판정 없음, d는 판정 불가
+        self.assertEqual(m["unjudged@10"], 2 / 5)
+        self.assertEqual(m["p@5"], 2 / 5)  # 남은 a,b,c 중 관련 a,c
+        self.assertEqual(m["recall@5"], 1.0)
+        self.assertEqual(m["recall@5_strict"], 1.0)
+        self.assertLess(m["ndcg@10"], 1.0)
+        self.assertEqual(rv.metrics(["a", "c", "b"], qrel)["ndcg@10"], 1.0)
+
+    def test_kappa_and_merge(self):
+        self.assertEqual(rv.kappa([0, 1, 2], [0, 1, 2]), 1.0)
+        log = [{"rows": [{"qid": "Q", "notice_id": "n1", "pass": "A", "rel": 2, "reason": ""},
+                         {"qid": "Q", "notice_id": "n2", "pass": "A", "rel": 1, "reason": ""}]},
+               {"rows": [{"qid": "Q", "notice_id": "n1", "pass": "B", "rel": 2, "reason": ""},
+                         {"qid": "Q", "notice_id": "n2", "pass": "B", "rel": 0, "reason": ""}]}]
+        pairs = rv.merge_llm(log)
+        self.assertEqual((pairs[("Q", "n1")]["llm"], pairs[("Q", "n2")]["llm"]), (2, None))
+        rows, stats = rv.build_qrels(pairs, {("Q", "n2"): 1})
+        got = {r["notice_id"]: (r["rel"], r["source"]) for r in rows}
+        self.assertEqual(got, {"n1": (2, "llm_agree"), "n2": (1, "human")})
+        self.assertEqual(stats["llm_ab_agreement"], 0.5)
+
+    def test_parse_drops_invalid_and_unknown_ids(self):
+        text = '{"judgments": [{"id": "c1", "rel": 2, "reason": "ok"}, {"id": "c2", "rel": 5}, {"id": "c9", "rel": 0}, {"id": "c3", "rel": null}]}'
+        got = rv.parse_judgments(text, ["c1", "c2", "c3"])
+        self.assertEqual(set(got), {"c1", "c3"})
+        self.assertEqual(rv.parse_judgments("not json", ["c1"]), {})
+
+    def test_neg_false_hit(self):
+        r = rv.neg_false_hit([10.0] * 19 + [1.0], [0.5, 12.0])
+        self.assertEqual((r["threshold"], r["neg_false_hit_rate"]), (10.0, 0.5))
+
+    def test_notice_rank_dedups(self):
+        hits = [(3.0, {"notice_id": "a"}), (2.0, {"notice_id": "a"}), (1.0, {"notice_id": "b"})]
+        self.assertEqual(rv.notice_rank(hits, 5), [("a", 3.0), ("b", 1.0)])
+
+
+def _kstartup_notice(**kw) -> dict:
+    ba = parse_business_age_options("1년미만,2년미만")
+    n = {"notice_id": "KSTARTUP:T1", "source": "KSTARTUP", "conditions": [
+        {"cond_id": "KSTARTUP:T1#C-business_age", "attribute": "business_age", "strength": "hard", "value": ba,
+         "source_field": "biz_enyy", "evidence": "biz_enyy=1년미만,2년미만"}], "text_requirements": "unparsed", "deadline": "2026-12-31"}
+    return {**n, **kw}
+
+
+class GuardTests(unittest.TestCase):
+    def test_fingerprint_ignores_whitespace(self):
+        self.assertEqual(fingerprint("만 39세 이하\n 창업자"), fingerprint("만39세이하 창업자"))
+        self.assertNotEqual(fingerprint("만 39세 이하"), fingerprint("만 40세 이하"))
+        self.assertIsNone(fingerprint("  "))
+
+    def test_varies_markers(self):
+        self.assertEqual(varies_hit("지역 특화 기업 등 (각 세부 사업별 상이)"), "세부 사업별 상이")
+        self.assertEqual(varies_hit(None, "(R&D일반트랙) 창업 7년 이내"), "일반트랙")
+        self.assertIsNone(varies_hit("창업 7년 이내 기업", "서울 소재"))
+
+    def test_varies_turns_hard_fail_into_needs_check(self):
+        prof = Profile(business_age_years=5.0, pre_founder=False)
+        plain = evaluate_notice(_kstartup_notice(), prof, RG)
+        self.assertEqual(plain["verdict"], NOT_ELIGIBLE)
+        varied = evaluate_notice(_kstartup_notice(scope_varies="트랙별 상이"), prof, RG)
+        self.assertEqual(varied["verdict"], NEEDS_CHECK)
+        self.assertIn("SCOPE_VARIES", varied["reasons"])
+        off = dataclasses.replace(DEFAULT_OPTIONS, f1_scope_varies="off")
+        self.assertEqual(evaluate_notice(_kstartup_notice(scope_varies="트랙별 상이"), prof, RG, off)["verdict"], NOT_ELIGIBLE)
+
+    def test_stale_review_is_not_attached(self):
+        g = {"requirements": [{"req_id": "x"}], "review": {"whole_notice_complete": True, "source_sha256": fingerprint("옛 자격 문구"),
+                                                            "reviewed_at": "2026-11-26"}}
+        same = _kstartup_notice(eligibility_sha256=fingerprint("옛 자격  문구"))
+        changed = _kstartup_notice(eligibility_sha256=fingerprint("새 자격 문구"))
+        unknown = _kstartup_notice()  # 지문이 없으면 비교하지 않는다
+        self.assertEqual(gold_bridge.attach([same, changed, unknown], {"KSTARTUP:T1": g}), 2)
+        self.assertEqual((same["text_requirements"], "review_stale" in same), ("reviewed", False))
+        self.assertNotIn("gold_requirements", changed)
+        self.assertIn("REVIEW_STALE", evaluate_notice(changed, Profile(), RG)["reasons"])
+        gold_bridge.detach([changed])
+        self.assertNotIn("review_stale", changed)
+
+    def test_gold_source_matches_current_text(self):
+        """지금 정답 30건은 모두 공고 자격 문구와 지문이 같다(검수 조건을 하나도 버리지 않는다)."""
+        from graphrag import cleaned
+        if not cleaned.available():
+            self.skipTest("정제 데이터 없음")
+        gold = gold_bridge.load()
+        d = cleaned.CLEANED / (cleaned.CLEANED / "LATEST").read_text().strip()
+        cur = {r["notice_id"]: fingerprint(r.get("eligibility_text")) for r in cleaned._jsonl(d / "notices.jsonl")}
+        self.assertEqual(len(gold), 30)
+        self.assertTrue(all(g["review"]["source_sha256"] == cur.get(nid) for nid, g in gold.items()))
+
+
+if __name__ == "__main__":
+    unittest.main()

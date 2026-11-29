@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .evaluator import parse_age_options, parse_applicant_options, parse_business_age_options
 from .regions import REPO, RegionGraph
+from .text_guard import fingerprint, varies_hit
 
 CLEANED = REPO / "data" / "cleaned"
 
@@ -61,6 +62,8 @@ def load_cleaned(rg: RegionGraph | None = None) -> dict:
                         "deadline": r.get("application_end"), "apply_status_kind": r["apply_status_kind"], "is_open": r["is_open"],
                         "detail_url": r["detail_url"], "fetched_at": r["fetched_at"], "conditions": conds, "text_requirements": "unparsed",
                         "text_sources": {"api": True, "attachment": bool((r.get("attachments") or {}).get("text_extracted"))},
-                        "related_group_id": r.get("related_group_id")})
+                        "related_group_id": r.get("related_group_id"),
+                        "eligibility_sha256": fingerprint(r.get("eligibility_text")),
+                        "scope_varies": varies_hit(r.get("eligibility_text"), r.get("body_text"))})
     chunks = [{**c, "source": c["source_system"]} for c in _jsonl(d / "chunks.jsonl")]
     return {"rg": rg, "notices": notices, "chunks": chunks, "skipped": dict(skipped), "cleaned_dir": str(d)}
