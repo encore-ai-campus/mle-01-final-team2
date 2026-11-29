@@ -215,3 +215,9 @@ ol.steps > li { margin-top: 12px; }
 .report-form { max-width: 760px; margin: 0 auto 16px; }
 .report-form h3 { margin: 0 0 6px; }
 .report-form label { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+
+/* 관리자 오류 제보: 처리 상태 칸 */
+.report-status { display: flex; flex-direction: column; gap: 6px; min-width: 200px; }
+.report-status input { width: 100%; }
+.report-status-buttons { display: flex; flex-wrap: wrap; gap: 4px; }
+.report-status-buttons button { font-size: 12px; padding: 3px 8px; }

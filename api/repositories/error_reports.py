@@ -8,9 +8,11 @@
 from __future__ import annotations
 
 import json
+import os
 import secrets
 import threading
 from datetime import datetime, timezone
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,14 +33,34 @@ class ErrorReportStore:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
         return row
 
+    def _read(self) -> list[dict]:
+        if not self.path.exists():
+            return []
+        out = []
+        for line in self.path.read_text(encoding="utf-8").splitlines():
+            try:
+                out.append(json.loads(line))
+            except ValueError:  # 쓰다 끊긴 줄은 건너뛴다
+                continue
+        return out
+
     def rows(self) -> list[dict]:
         with self._lock:
-            if not self.path.exists():
-                return []
-            out = []
-            for line in self.path.read_text(encoding="utf-8").splitlines():
-                try:
-                    out.append(json.loads(line))
-                except ValueError:  # 쓰다 끊긴 줄은 건너뛴다
-                    continue
-            return out
+            return self._read()
+
+    def update(self, report_id: str, fn: Callable[[dict], dict]) -> dict | None:
+        """제보 하나를 fn으로 바꿔 파일 전체를 다시 쓴다(임시 파일 교체, 원자적). 없으면 None."""
+        with self._lock:
+            rows = self._read()
+            hit = None
+            for i, r in enumerate(rows):
+                if r.get("report_id") == report_id:
+                    rows[i] = hit = fn(dict(r))
+                    break
+            if hit is None:
+                return None
+            tmp = self.path.with_suffix(".jsonl.tmp")
+            with tmp.open("w", encoding="utf-8", newline="\n") as f:
+                f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+            os.replace(tmp, self.path)
+            return hit

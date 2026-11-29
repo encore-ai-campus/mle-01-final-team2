@@ -81,6 +81,25 @@ class ReportApiTest(unittest.TestCase):
         k = self.client.get("/api/admin/reports", params={"kind": "VERDICT_WRONG"}).json()
         self.assertEqual((k["total"], k["counts"]["OTHER"]), (1, 1))  # 건수는 종류 필터 전
 
+    def test_admin_status_update(self):
+        rid = self.client.post(URL, json={"kind": "OTHER", "message": "하나"}).json()["report_id"]
+        self.client.post(URL, json={"kind": "OTHER", "message": "둘"})
+        body = {"status": "RESOLVED", "note": "검수 큐에 반영"}
+        self.assertEqual(self.client.patch(f"/api/admin/reports/{rid}", json=body).status_code, 403)
+        self.user = CurrentUser("관리자", "admin")
+        r = self.client.patch(f"/api/admin/reports/{rid}", json=body)
+        self.assertEqual(r.status_code, 200, r.text)
+        row = r.json()["report"]
+        self.assertEqual((row["status"], row["admin_note"], row["handled_by"]), ("RESOLVED", "검수 큐에 반영", "관리자"))
+        self.assertEqual(row["history"][0]["from"], "NEW")
+        self.assertEqual(len(self.store.rows()), 2)  # 다른 제보는 그대로
+        d = self.client.get("/api/admin/reports", params={"status": "RESOLVED"}).json()
+        self.assertEqual((d["total"], d["status_counts"]["RESOLVED"], d["status_counts"]["NEW"]), (1, 1, 1))
+        self.assertEqual(self.client.patch(f"/api/admin/reports/{rid}", json={"status": "NEW"}).json()["report"]["status"], "NEW")
+        self.assertEqual(self.client.patch("/api/admin/reports/r_none", json=body).status_code, 404)
+        self.assertEqual(self.client.patch(f"/api/admin/reports/{rid}", json={"status": "DONE"}).status_code, 422)
+        self.assertEqual(self.client.patch(f"/api/admin/reports/{rid}", json={"status": "RESOLVED", "note": "010-1234-5678"}).status_code, 422)
+
     def test_store_skips_broken_line(self):
         self.store.add(notice_id="X", user_id="u", kind="OTHER", message="")
         with self.path.open("a", encoding="utf-8") as f:

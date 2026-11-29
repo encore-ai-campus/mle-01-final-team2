@@ -1,6 +1,6 @@
 "use client";
 // 오류 제보 목록(EX-03 "오류 제보"에서 온 것). 관리자만 쓴다. 최근 순.
-// 저장은 임시(R-1, 사용자 결정 2026-11-29, 팀 검토 전): 서버 로컬 파일. 처리 상태 바꾸기는 처리 담당·흐름을 팀이 정한 뒤 붙인다.
+// 저장은 임시(R-1, 사용자 결정 2026-11-29, 팀 검토 전): 서버 로컬 파일. 처리 상태 4개(새 제보·확인 중·반영함·해당 없음)도 임시값이다.
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
@@ -18,10 +18,20 @@ type Item = {
   message: string;
   evaluation_id: string | null;
   reason_codes: string[];
+  admin_note?: string;
+  handled_by?: string;
+  handled_at?: string;
 };
-type ListRes = { total: number; counts: Record<string, number>; kinds: Record<string, string>; items: Item[] };
+type ListRes = {
+  total: number;
+  counts: Record<string, number>;
+  status_counts: Record<string, number>;
+  kinds: Record<string, string>;
+  statuses: Record<string, string>;
+  items: Item[];
+};
 
-const STATUS: Record<string, string> = { NEW: "새 제보" };
+const STATUS_CLASS: Record<string, string> = { NEW: "NEEDS_CHECK", IN_REVIEW: "NEEDS_CHECK", RESOLVED: "ELIGIBLE", DISMISSED: "" };
 const PAGE = 50;
 
 function when(iso: string): string {
@@ -29,8 +39,57 @@ function when(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" });
 }
 
+// 한 줄의 처리 상태 칸: 지금 상태 배지 + 메모 + 다른 상태로 바꾸는 버튼
+function StatusCell({ it, statuses, onSaved }: { it: Item; statuses: Record<string, string>; onSaved: (r: Item) => void }) {
+  const [note, setNote] = useState(it.admin_note ?? "");
+  const [saving, setSaving] = useState("");
+  const [err, setErr] = useState("");
+
+  async function save(status: string) {
+    setSaving(status);
+    setErr("");
+    try {
+      const r = await apiFetch(`/api/admin/reports/${encodeURIComponent(it.report_id)}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status, note }),
+      });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) throw new Error(errorMessage(d, r.status));
+      onSaved(d.report as Item);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setSaving("");
+    }
+  }
+
+  return (
+    <div className="report-status">
+      <span className={`badge ${STATUS_CLASS[it.status] ?? ""}`}>{statuses[it.status] ?? it.status}</span>
+      {it.handled_by && (
+        <div className="muted">
+          {it.handled_by} · {it.handled_at ? when(it.handled_at) : ""}
+        </div>
+      )}
+      <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="처리 메모(선택)" aria-label="처리 메모" />
+      <div className="report-status-buttons">
+        {Object.entries(statuses)
+          .filter(([k]) => k !== it.status)
+          .map(([k, label]) => (
+            <button key={k} type="button" disabled={!!saving} onClick={() => void save(k)}>
+              {saving === k ? "저장 중…" : k === "NEW" ? "새 제보로" : label}
+            </button>
+          ))}
+      </div>
+      {err && <div className="banner">{err}</div>}
+    </div>
+  );
+}
+
 export default function ReportListPage() {
   const [kind, setKind] = useState("");
+  const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
   const [data, setData] = useState<ListRes | null>(null);
@@ -39,6 +98,7 @@ export default function ReportListPage() {
   const load = useCallback(() => {
     const p = new URLSearchParams({ offset: String(offset), limit: String(PAGE) });
     if (kind) p.set("kind", kind);
+    if (status) p.set("status", status);
     if (q.trim()) p.set("notice_id", q.trim());
     setError("");
     apiFetch(`/api/admin/reports?${p}`)
@@ -51,12 +111,14 @@ export default function ReportListPage() {
         setData(null);
         setError(e.message);
       });
-  }, [kind, q, offset]);
+  }, [kind, status, q, offset]);
 
   useEffect(() => load(), [load]);
 
   const counts = data?.counts ?? {};
   const kinds = data?.kinds ?? {};
+  const statuses = data?.statuses ?? {};
+  const statusCounts = data?.status_counts ?? {};
   const all = Object.values(counts).reduce((a, b) => a + b, 0);
   return (
     <main>
@@ -73,6 +135,17 @@ export default function ReportListPage() {
           {Object.entries(kinds).map(([k, label]) => (
             <button key={k} type="button" className={kind === k ? "primary" : ""} onClick={() => (setKind(k), setOffset(0))}>
               {label} {(counts[k] ?? 0).toLocaleString()}
+            </button>
+          ))}
+        </div>
+        <div className="row">
+          <span className="muted">상태</span>
+          <button type="button" className={status === "" ? "primary" : ""} onClick={() => (setStatus(""), setOffset(0))}>
+            전체
+          </button>
+          {Object.entries(statuses).map(([k, label]) => (
+            <button key={k} type="button" className={status === k ? "primary" : ""} onClick={() => (setStatus(k), setOffset(0))}>
+              {label} {(statusCounts[k] ?? 0).toLocaleString()}
             </button>
           ))}
         </div>
@@ -124,8 +197,13 @@ export default function ReportListPage() {
                         {it.reason_codes.length > 0 && <div className="muted">사유 코드 {it.reason_codes.join(", ")}</div>}
                       </td>
                       <td>
-                        <span className="badge NEEDS_CHECK">{STATUS[it.status] ?? it.status}</span>
-                        <div className="muted">{it.user_id}</div>
+                        <StatusCell
+                          key={`${it.report_id}:${it.status}`}
+                          it={it}
+                          statuses={statuses}
+                          onSaved={() => load()}
+                        />
+                        <div className="muted">보낸 사람 {it.user_id}</div>
                       </td>
                     </tr>
                   ))}

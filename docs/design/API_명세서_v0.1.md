@@ -49,7 +49,7 @@
 | M-04 | `GET` `PATCH /api/admin/review/{notice_id}` · `POST /api/admin/review/{notice_id}/approve` | 요건 정규화 검수·승인 | SCR-06-2 | 관리자 | P1 | FR-N02, FR-N12 |
 | M-05 | `GET /api/admin/ingest/{notice_id}/report` · `POST /api/admin/ingest/{notice_id}/approve` | 입수 시점 검증 | SCR-06-3 | 관리자 | P1 | FR-N11 |
 | M-06 | `GET /api/admin/audit-logs` · `GET` `POST` `DELETE /api/admin/allowlist` | 감사 로그·관리자 허용 목록 | SCR-06-4 | 관리자 | P1 | FR-N12, MR-N5 |
-| R-01 | `POST /api/notices/{notice_id}/reports` · `GET /api/admin/reports` | 오류 제보 보내기·관리자 목록. 받을 곳은 임시(R-1, 팀 결정 뒤 수정) | SCR-02 EX-03 | 로그인 / 관리자 | P1 | — |
+| R-01 | `POST /api/notices/{notice_id}/reports` · `GET /api/admin/reports` · `PATCH /api/admin/reports/{report_id}` | 오류 제보 보내기·관리자 목록. 받을 곳은 임시(R-1, 팀 결정 뒤 수정) | SCR-02 EX-03 | 로그인 / 관리자 | P1 | — |
 | S-01 | `GET /api/meta` | 데이터 기준 시각·버전·면책 문구·구간 코드표 | 모든 화면 배지, 입력 선택지 | 공개 | P0 | NFR-N01, NFR-N05 |
 | O-01 | `GET /api/admin/metrics` | 토큰·비용·응답 시간·사유 코드 집계 | SCR-06 관측·비용 | 관리자 | P1 | NFR-N06, NFR-N08 |
 | O-02 | `GET /api/admin/evals` · `GET /api/admin/evals/{run_id}` | 평가 실행 결과(RAGAS·판정 정확도·속도) | SCR-06 요건 통계·평가(P2) | 관리자 | P1 | NFR-N06 |
@@ -58,7 +58,7 @@
 - `POST /api/eligibility?type=bid`(화면설계서 SCR-01-1): 공고 종류는 요청 본문의 `type`으로 받는다. 쿼리 `type`도 같은 뜻으로 받아 준다.
 - `GET·DELETE /api/applications`(SCR-03-1): 삭제는 문서 하나씩 `DELETE /api/applications/{id}`로 한다. 목록 전체 삭제 API는 두지 않는다(실수 방지).
 - 화면설계서의 `GET /auth/google`은 서버 API가 아니라 Supabase Auth의 Google 로그인으로 처리한다(프론트에서 Supabase SDK 호출).
-- `R-01`은 화면설계서 EX-03의 "오류 제보" 버튼용으로 추가했다. 본문 `{kind: REQ_PARSE|SOURCE_MISSING|VERDICT_WRONG|OTHER, message(≤500), evaluation_id?, reason_codes?}` → 201 `{report_id, created_at, note}`. 입력 가드 422, 10분 5건 초과 429. 관리자 목록 `GET /api/admin/reports?kind=&notice_id=&offset=&limit=` → `{total, counts(종류별, 종류 필터 전), kinds, items[+notice_title]}`, 화면 `/admin/reports`. 저장은 임시로 서버 로컬 jsonl(사용자 결정 2026-11-29, 팀 검토 전, `docs/DECISIONS_사용자결정_팀검토전_v0.1.md` R-1).
+- `R-01`은 화면설계서 EX-03의 "오류 제보" 버튼용으로 추가했다. 본문 `{kind: REQ_PARSE|SOURCE_MISSING|VERDICT_WRONG|OTHER, message(≤500), evaluation_id?, reason_codes?}` → 201 `{report_id, created_at, note}`. 입력 가드 422, 10분 5건 초과 429. 관리자 목록 `GET /api/admin/reports?kind=&notice_id=&offset=&limit=` → `{total, counts(종류별, 종류 필터 전), kinds, items[+notice_title]}`(`status=` 필터, `status_counts`·`statuses` 포함), 화면 `/admin/reports`. 처리 상태 바꾸기 `PATCH /api/admin/reports/{report_id}` `{status: NEW|IN_REVIEW|RESOLVED|DISMISSED, note(≤300)}` → `{report}`(처리자·시각·이력 `history` 최근 20개). 상태 단계는 임시(R-1). 저장은 임시로 서버 로컬 jsonl(사용자 결정 2026-11-29, 팀 검토 전, `docs/DECISIONS_사용자결정_팀검토전_v0.1.md` R-1).
 - `C-01`·`S-01`은 화면설계서에 없던 것으로, 입력칸 자동완성과 수집 시각 배지에 필요해 추가했다.
 
 ---

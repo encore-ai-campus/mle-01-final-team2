@@ -101,7 +101,7 @@ X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 | 받을 곳 | `data/reviews/error_reports.jsonl`(서버 디스크, git 제외). 서버를 새로 만들면 사라진다 | Supabase 표(`error_reports` 등, X-6에 추가) / 이슈 트래커 / 다른 곳 |
 | 받는 내용 | 공고 ID, 로그인 ID, 종류 4개(조건 해석·원문 누락·판정 결과·기타), 내용 500자, `evaluation_id`, 사유 코드. 이메일은 남기지 않음 | 종류 목록, 첨부(캡처) 허용 여부 |
 | 입력 보호 | 판정·목록과 같은 입력 가드(식별 정보·지시 주입 422), 같은 사용자 10분에 5건(메모리) | 한도 |
-| 읽는 곳 | 관리자 화면 `/admin/reports`(최근 순, 종류별 건수·필터, 공고 ID 검색, 공고 원문·검수 큐 링크). API `GET /api/admin/reports`. 처리 상태는 모두 `NEW`이고 바꾸는 버튼은 없다 | 처리 담당, 검수 큐(Q-1)와 잇는 법, 처리 상태(`NEW` 뒤 단계) |
+| 읽는 곳 | 관리자 화면 `/admin/reports`(최근 순, 종류별 건수·필터, 공고 ID 검색, 공고 원문·검수 큐 링크). API `GET /api/admin/reports`. 처리 상태는 줄마다 버튼으로 바꾼다(임시 4단계 `NEW` 새 제보·`IN_REVIEW` 확인 중·`RESOLVED` 반영함·`DISMISSED` 해당 없음, 되돌리기 가능, 메모 300자, 처리자·시각·이력 남김, `PATCH /api/admin/reports/{report_id}`) | 처리 담당, 검수 큐(Q-1)와 잇는 법, 상태 단계와 옮겨도 되는 순서 |
 | 보관 | 정하지 않음(지우지 않음) | 보관 기간·삭제 방법(개인정보 처리 방침과 함께) |
 
 - 반영 위치: `web/app/admin/reports/page.tsx`(관리자 목록), `api/routers/reports.py`, `api/repositories/error_reports.py`, `api/dependencies/__init__.py`(`get_report_store`), `web/components/ErrorReport.tsx`, `web/app/api/notices/[id]/reports/route.ts`, 시험 `tests/test_report_api.py`
@@ -138,6 +138,7 @@ X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 
 | 날짜 | 내용 |
 |---|---|
+| 2026-11-29 | R-1 처리 상태 버튼(임시 4단계) 추가 |
 | 2026-11-29 | R-1 관리자 화면 `/admin/reports` 추가(처리 상태 바꾸기는 팀 결정 뒤) |
 | 2026-11-29 | R-1(오류 제보 우선 만들기, 받을 곳은 팀 결정 뒤 수정) 추가 |
 | 2026-11-29 | X-1·X-2 문구를 기획보고서(md·docx v3.10)·기초 설계(v3.9)·KPI 초안에 반영 |
