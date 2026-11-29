@@ -1,0 +1,27 @@
+{
+  "measured_at": "2026-11-29",
+  "judge": "Claude(블라인드, 사람 아님)",
+  "labeled": 149,
+  "sheet": 150,
+  "on_llm_agreed_pairs": {
+    "n": 75,
+    "agreement": 0.8533,
+    "kappa": 0.78,
+    "binary_agreement_rel_ge1": 0.9333,
+    "confusion_claude_vs_llm": {
+      "0-0": 22,
+      "0-1": 2,
+      "1-0": 3,
+      "1-1": 19,
+      "1-2": 2,
+      "2-1": 4,
+      "2-2": 23
+    }
+  },
+  "on_llm_disagreed_pairs": {
+    "n": 74,
+    "B와 같음": 35,
+    "A와 같음": 39
+  },
+  "note": "사람 판정을 대신하지 않는다. qrels에는 넣지 않았다"
+}

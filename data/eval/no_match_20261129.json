@@ -1,0 +1,699 @@
+{
+  "measured_at": "2026-11-29",
+  "rule": {
+    "coverage_min_hybrid": 0.4,
+    "dense_min": 0.65,
+    "coverage_min_bm25_only": 0.36
+  },
+  "note": "문턱은 development만 보고 골랐다. holdout은 그 뒤 한 번 쟀다. 대상은 모집 중 공고 전체(구조 필터 없음)",
+  "sets": {
+    "development": {
+      "hybrid": {
+        "normal": 40,
+        "normal_blocked": 0,
+        "negative": 8,
+        "negative_blocked": 7,
+        "normal_blocked_rate": 0.0,
+        "negative_false_hit_rate": 0.125
+      },
+      "bm25_only": {
+        "normal": 40,
+        "normal_blocked": 0,
+        "negative": 8,
+        "negative_blocked": 8,
+        "normal_blocked_rate": 0.0,
+        "negative_false_hit_rate": 0.0
+      },
+      "queries": [
+        {
+          "qid": "Q01",
+          "query": "예비창업자 사업화 자금 지원",
+          "kind": "normal",
+          "coverage": 0.6201,
+          "dense_top1": 0.6826,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q02",
+          "query": "창업 3년 이내 초기창업기업 지원사업",
+          "kind": "normal",
+          "coverage": 0.4868,
+          "dense_top1": 0.7436,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q03",
+          "query": "청년 창업 공간 입주 모집",
+          "kind": "normal",
+          "coverage": 0.7153,
+          "dense_top1": 0.7453,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q04",
+          "query": "기술개발 R&D 과제 지원",
+          "kind": "normal",
+          "coverage": 0.6334,
+          "dense_top1": 0.7114,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q05",
+          "query": "수출 바우처 해외 마케팅 지원",
+          "kind": "normal",
+          "coverage": 0.5332,
+          "dense_top1": 0.6652,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q06",
+          "query": "해외 전시회 참가 지원",
+          "kind": "normal",
+          "coverage": 0.7109,
+          "dense_top1": 0.673,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q07",
+          "query": "온라인 판로 개척 쇼핑몰 입점 지원",
+          "kind": "normal",
+          "coverage": 0.4638,
+          "dense_top1": 0.639,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q08",
+          "query": "소상공인 경영 개선 컨설팅",
+          "kind": "normal",
+          "coverage": 0.6806,
+          "dense_top1": 0.591,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q09",
+          "query": "스마트공장 구축 지원",
+          "kind": "normal",
+          "coverage": 0.7709,
+          "dense_top1": 0.6104,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q10",
+          "query": "중소기업 정책자금 융자",
+          "kind": "normal",
+          "coverage": 0.6355,
+          "dense_top1": 0.6132,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q11",
+          "query": "특허 출원 지식재산권 지원",
+          "kind": "normal",
+          "coverage": 0.6883,
+          "dense_top1": 0.6672,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q12",
+          "query": "제품 디자인 개발 지원",
+          "kind": "normal",
+          "coverage": 0.6548,
+          "dense_top1": 0.6011,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q13",
+          "query": "투자 유치 IR 데모데이 참가 기업 모집",
+          "kind": "normal",
+          "coverage": 0.4743,
+          "dense_top1": 0.5776,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q14",
+          "query": "창업 멘토링 액셀러레이팅 프로그램",
+          "kind": "normal",
+          "coverage": 0.5213,
+          "dense_top1": 0.5703,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q15",
+          "query": "인공지능 AI 기업 지원",
+          "kind": "normal",
+          "coverage": 0.6991,
+          "dense_top1": 0.669,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q16",
+          "query": "바이오 헬스케어 기업 육성",
+          "kind": "normal",
+          "coverage": 0.544,
+          "dense_top1": 0.5613,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q17",
+          "query": "친환경 탄소중립 기업 지원",
+          "kind": "normal",
+          "coverage": 0.4251,
+          "dense_top1": 0.6134,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q18",
+          "query": "콘텐츠 게임 제작 지원",
+          "kind": "normal",
+          "coverage": 0.5632,
+          "dense_top1": 0.6144,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q19",
+          "query": "농식품 가공 기업 지원",
+          "kind": "normal",
+          "coverage": 0.6798,
+          "dense_top1": 0.6486,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q20",
+          "query": "사회적기업 육성 지원",
+          "kind": "normal",
+          "coverage": 0.7982,
+          "dense_top1": 0.6037,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q21",
+          "query": "여성기업 지원사업",
+          "kind": "normal",
+          "coverage": 0.7501,
+          "dense_top1": 0.712,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q22",
+          "query": "장애인기업 지원",
+          "kind": "normal",
+          "coverage": 0.7071,
+          "dense_top1": 0.6902,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q23",
+          "query": "고용 장려금 신규 채용 인건비 지원",
+          "kind": "normal",
+          "coverage": 0.4805,
+          "dense_top1": 0.7086,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q24",
+          "query": "직원 교육 훈련 지원",
+          "kind": "normal",
+          "coverage": 0.4573,
+          "dense_top1": 0.6188,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q25",
+          "query": "디지털 전환 클라우드 도입 지원",
+          "kind": "normal",
+          "coverage": 0.4454,
+          "dense_top1": 0.5031,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q26",
+          "query": "인증 획득 시험 인증 비용 지원",
+          "kind": "normal",
+          "coverage": 0.6578,
+          "dense_top1": 0.6999,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q27",
+          "query": "시제품 제작 지원",
+          "kind": "normal",
+          "coverage": 0.7721,
+          "dense_top1": 0.6409,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q28",
+          "query": "관광 기업 육성 공모",
+          "kind": "normal",
+          "coverage": 0.454,
+          "dense_top1": 0.5771,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q29",
+          "query": "수산 해양 기업 지원",
+          "kind": "normal",
+          "coverage": 0.7524,
+          "dense_top1": 0.686,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q30",
+          "query": "재창업 재도전 지원",
+          "kind": "normal",
+          "coverage": 0.4508,
+          "dense_top1": 0.6023,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q31",
+          "query": "대학생 창업 동아리 지원",
+          "kind": "normal",
+          "coverage": 0.3786,
+          "dense_top1": 0.6863,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q32",
+          "query": "글로벌 진출 해외 법인 설립 지원",
+          "kind": "normal",
+          "coverage": 0.5514,
+          "dense_top1": 0.6095,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q33",
+          "query": "전통시장 상인 지원",
+          "kind": "normal",
+          "coverage": 0.5854,
+          "dense_top1": 0.5797,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q34",
+          "query": "뿌리산업 제조 혁신 지원",
+          "kind": "normal",
+          "coverage": 0.5682,
+          "dense_top1": 0.632,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q35",
+          "query": "로컬 크리에이터 지역 기반 창업",
+          "kind": "normal",
+          "coverage": 0.6246,
+          "dense_top1": 0.5756,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q36",
+          "query": "공공기관 구매 연계 판로 지원",
+          "kind": "normal",
+          "coverage": 0.5124,
+          "dense_top1": 0.5559,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q37",
+          "query": "에너지 효율 설비 교체 지원",
+          "kind": "normal",
+          "coverage": 0.6229,
+          "dense_top1": 0.5697,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q38",
+          "query": "중장년 신중년 창업 지원",
+          "kind": "normal",
+          "coverage": 0.5023,
+          "dense_top1": 0.7028,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q39",
+          "query": "팁스 TIPS 연계 지원",
+          "kind": "normal",
+          "coverage": 0.5788,
+          "dense_top1": 0.5775,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "Q40",
+          "query": "물류 배송비 지원",
+          "kind": "normal",
+          "coverage": 0.5642,
+          "dense_top1": 0.7065,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "N01",
+          "query": "반려견 미용 자격증 무료 강좌",
+          "kind": "negative",
+          "coverage": 0.1966,
+          "dense_top1": 0.4818,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "N02",
+          "query": "개인 주택담보대출 금리 인하",
+          "kind": "negative",
+          "coverage": 0.327,
+          "dense_top1": 0.5659,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "N03",
+          "query": "우주 관광 여행 경비 지원",
+          "kind": "negative",
+          "coverage": 0.351,
+          "dense_top1": 0.6609,
+          "no_match": false,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "N04",
+          "query": "대학 입시 논술 과외 지원",
+          "kind": "negative",
+          "coverage": 0.1499,
+          "dense_top1": 0.5472,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "N05",
+          "query": "복권 당첨금 세금 감면",
+          "kind": "negative",
+          "coverage": 0.2071,
+          "dense_top1": 0.5722,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "N06",
+          "query": "아파트 층간소음 분쟁 조정 신청",
+          "kind": "negative",
+          "coverage": 0.172,
+          "dense_top1": 0.513,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "N07",
+          "query": "운전면허 시험 일정 안내",
+          "kind": "negative",
+          "coverage": 0.2293,
+          "dense_top1": 0.4954,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "N08",
+          "query": "개인 해외여행 항공권 할인",
+          "kind": "negative",
+          "coverage": 0.2267,
+          "dense_top1": 0.5066,
+          "no_match": true,
+          "no_match_bm25_only": true
+        }
+      ]
+    },
+    "holdout": {
+      "hybrid": {
+        "normal": 12,
+        "normal_blocked": 1,
+        "negative": 12,
+        "negative_blocked": 12,
+        "normal_blocked_rate": 0.0833,
+        "negative_false_hit_rate": 0.0
+      },
+      "bm25_only": {
+        "normal": 12,
+        "normal_blocked": 1,
+        "negative": 12,
+        "negative_blocked": 11,
+        "normal_blocked_rate": 0.0833,
+        "negative_false_hit_rate": 0.0833
+      },
+      "queries": [
+        {
+          "qid": "H01",
+          "query": "창업기업 사무실 임대료 지원",
+          "kind": "normal",
+          "coverage": 0.4208,
+          "dense_top1": 0.6498,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "H02",
+          "query": "중소기업 수출 물류비 지원",
+          "kind": "normal",
+          "coverage": 0.7332,
+          "dense_top1": 0.6914,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "H03",
+          "query": "청년 일자리 채용 지원금",
+          "kind": "normal",
+          "coverage": 0.5921,
+          "dense_top1": 0.6404,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "H04",
+          "query": "기업 홈페이지 제작 지원",
+          "kind": "normal",
+          "coverage": 0.6723,
+          "dense_top1": 0.6212,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "H05",
+          "query": "제조기업 공정 자동화 지원",
+          "kind": "normal",
+          "coverage": 0.6006,
+          "dense_top1": 0.6505,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "H06",
+          "query": "해외 바이어 상담회 참가기업 모집",
+          "kind": "normal",
+          "coverage": 0.5634,
+          "dense_top1": 0.7275,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "H07",
+          "query": "소상공인 온라인 마케팅 교육",
+          "kind": "normal",
+          "coverage": 0.6386,
+          "dense_top1": 0.5822,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "H08",
+          "query": "벤처기업 기술 보증 지원",
+          "kind": "normal",
+          "coverage": 0.6464,
+          "dense_top1": 0.6151,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "H09",
+          "query": "지역 특산품 브랜드 개발 지원",
+          "kind": "normal",
+          "coverage": 0.357,
+          "dense_top1": 0.5476,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "H10",
+          "query": "창업 경진대회 참가자 모집",
+          "kind": "normal",
+          "coverage": 0.5202,
+          "dense_top1": 0.6268,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "H11",
+          "query": "기업 연구소 연구인력 인건비 지원",
+          "kind": "normal",
+          "coverage": 0.4316,
+          "dense_top1": 0.684,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "H12",
+          "query": "친환경 포장재 개발 지원",
+          "kind": "normal",
+          "coverage": 0.6328,
+          "dense_top1": 0.5761,
+          "no_match": false,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "X01",
+          "query": "고양이 분양 입양 상담",
+          "kind": "negative",
+          "coverage": 0.3746,
+          "dense_top1": 0.4114,
+          "no_match": true,
+          "no_match_bm25_only": false
+        },
+        {
+          "qid": "X02",
+          "query": "개인 스마트폰 요금 할인",
+          "kind": "negative",
+          "coverage": 0.3014,
+          "dense_top1": 0.4936,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "X03",
+          "query": "결혼식장 예약 할인 이벤트",
+          "kind": "negative",
+          "coverage": 0.2727,
+          "dense_top1": 0.4897,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "X04",
+          "query": "중학생 영어 캠프 참가비 지원",
+          "kind": "negative",
+          "coverage": 0.1872,
+          "dense_top1": 0.586,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "X05",
+          "query": "개인 치과 임플란트 비용 지원",
+          "kind": "negative",
+          "coverage": 0.2073,
+          "dense_top1": 0.5269,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "X06",
+          "query": "프로야구 시즌권 할인 판매",
+          "kind": "negative",
+          "coverage": 0.1915,
+          "dense_top1": 0.4433,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "X07",
+          "query": "해외 유학생 비자 연장 안내",
+          "kind": "negative",
+          "coverage": 0.3258,
+          "dense_top1": 0.5747,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "X08",
+          "query": "가정용 정수기 렌탈 할인",
+          "kind": "negative",
+          "coverage": 0.168,
+          "dense_top1": 0.4326,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "X09",
+          "query": "주식 투자 수익률 높이는 법",
+          "kind": "negative",
+          "coverage": 0.1352,
+          "dense_top1": 0.5544,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "X10",
+          "query": "등산 동호회 회원 모집",
+          "kind": "negative",
+          "coverage": 0.3314,
+          "dense_top1": 0.5577,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "X11",
+          "query": "개인 이사 비용 지원",
+          "kind": "negative",
+          "coverage": 0.3411,
+          "dense_top1": 0.5688,
+          "no_match": true,
+          "no_match_bm25_only": true
+        },
+        {
+          "qid": "X12",
+          "query": "웨딩 드레스 대여",
+          "kind": "negative",
+          "coverage": 0.1363,
+          "dense_top1": 0.5014,
+          "no_match": true,
+          "no_match_bm25_only": true
+        }
+      ]
+    }
+  }
+}
