@@ -1,0 +1,177 @@
+{
+  "created_at": "2026-11-29",
+  "status": "사용자 결정(2026-11-29, 팀 검토 전). 라벨은 사람이 단다",
+  "seed": 20261129,
+  "n": 24,
+  "min_chars": 40,
+  "input": "data/condition_inputs/v1/20261125/extraction_inputs.jsonl",
+  "excluded_ids_from": "data/condition_inputs/v1/20261125/representative_samples.jsonl",
+  "pool_after_exclusion": 2760,
+  "excluded": {
+    "40자 미만": 1559,
+    "표본과 원문 같음": 88,
+    "대표 표본 100건": 100,
+    "조건 표시말 없음": 207,
+    "고른 공고와 원문 같음": 402
+  },
+  "length_cuts_chars": [
+    74,
+    140
+  ],
+  "strata": {
+    "BIZINFO/short": 4,
+    "BIZINFO/mid": 4,
+    "BIZINFO/long": 4,
+    "KSTARTUP/short": 4,
+    "KSTARTUP/mid": 4,
+    "KSTARTUP/long": 4
+  },
+  "prefill_candidates": 25,
+  "notices": [
+    {
+      "notice_id": "BIZINFO:PBLN_000000000117147",
+      "stratum": "BIZINFO/short",
+      "chars": 71,
+      "prefill": 0
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000119919",
+      "stratum": "BIZINFO/mid",
+      "chars": 118,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000121214",
+      "stratum": "BIZINFO/long",
+      "chars": 226,
+      "prefill": 2
+    },
+    {
+      "notice_id": "KSTARTUP:175679",
+      "stratum": "KSTARTUP/short",
+      "chars": 43,
+      "prefill": 0
+    },
+    {
+      "notice_id": "KSTARTUP:176964",
+      "stratum": "KSTARTUP/mid",
+      "chars": 137,
+      "prefill": 0
+    },
+    {
+      "notice_id": "KSTARTUP:176719",
+      "stratum": "KSTARTUP/long",
+      "chars": 466,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000128022",
+      "stratum": "BIZINFO/short",
+      "chars": 53,
+      "prefill": 0
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000117891",
+      "stratum": "BIZINFO/mid",
+      "chars": 96,
+      "prefill": 1
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000124046",
+      "stratum": "BIZINFO/long",
+      "chars": 161,
+      "prefill": 2
+    },
+    {
+      "notice_id": "KSTARTUP:178816",
+      "stratum": "KSTARTUP/short",
+      "chars": 43,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:176527",
+      "stratum": "KSTARTUP/mid",
+      "chars": 95,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:177944",
+      "stratum": "KSTARTUP/long",
+      "chars": 202,
+      "prefill": 1
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000117059",
+      "stratum": "BIZINFO/short",
+      "chars": 48,
+      "prefill": 1
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000118237",
+      "stratum": "BIZINFO/mid",
+      "chars": 87,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000120174",
+      "stratum": "BIZINFO/long",
+      "chars": 143,
+      "prefill": 2
+    },
+    {
+      "notice_id": "KSTARTUP:177190",
+      "stratum": "KSTARTUP/short",
+      "chars": 64,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:179159",
+      "stratum": "KSTARTUP/mid",
+      "chars": 74,
+      "prefill": 0
+    },
+    {
+      "notice_id": "KSTARTUP:177414",
+      "stratum": "KSTARTUP/long",
+      "chars": 532,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000124849",
+      "stratum": "BIZINFO/short",
+      "chars": 72,
+      "prefill": 0
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000120423",
+      "stratum": "BIZINFO/mid",
+      "chars": 75,
+      "prefill": 0
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000124232",
+      "stratum": "BIZINFO/long",
+      "chars": 392,
+      "prefill": 3
+    },
+    {
+      "notice_id": "KSTARTUP:177457",
+      "stratum": "KSTARTUP/short",
+      "chars": 47,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:178742",
+      "stratum": "KSTARTUP/mid",
+      "chars": 113,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:178446",
+      "stratum": "KSTARTUP/long",
+      "chars": 363,
+      "prefill": 0
+    }
+  ],
+  "guide": "docs/PROPOSAL_조건정답_표기관례_필드목록_v0.1.md §6"
+}
