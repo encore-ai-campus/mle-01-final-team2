@@ -85,7 +85,8 @@ class FakeClient:
 
     def complete(self, messages):
         self.calls += 1
-        a = self.answers.get(messages[1]["content"])
+        self.last = messages
+        a = self.answers.get(messages[-1]["content"])
         if isinstance(a, Exception):
             raise a
         return a if a is not None else "답 없음"
@@ -108,6 +109,31 @@ class RunTests(unittest.TestCase):
             self.assertLess(r["common"]["micro"]["recall"], 1.0)
             oracle = s.run("test", oracle=True, sft_dir=Path(d))
             self.assertEqual(oracle["common"]["micro"]["f1"], 1.0)
+
+    def test_fewshot_uses_only_training_examples_and_fields_hint(self):
+        with tempfile.TemporaryDirectory() as d:
+            b.build(GOLD, Path(d))
+            test = b.read_jsonl(Path(d) / "test.jsonl")
+            test_ids = {e["metadata"]["notice_id"] for e in test}
+            fake = FakeClient({})
+            r = s.run("test", fake, sft_dir=Path(d), with_fields=True, fewshot=2)
+            shots = r["sft"]["prompt"]["shot_notice_ids"]
+            self.assertEqual(len(shots), 2)
+            self.assertFalse(set(shots) & test_ids, "시험 공고가 예시로 들어가면 안 된다")
+            msgs = fake.last
+            self.assertEqual([m["role"] for m in msgs], ["system", "user", "assistant", "user", "assistant", "user"])
+            self.assertIn("QUALITATIVE_QUALIFICATION", msgs[0]["content"])
+            allowed = set(s.ra.field_map().values())
+            for m in msgs[2::2]:  # 예시 답도 닫힌 목록 이름만 쓴다
+                self.assertTrue({c["field"] for c in json.loads(m["content"])["conditions"] if c["field"]} <= allowed)
+            self.assertIn("diagnostic_N1_N3", r["sft"])
+            cv = s.run("cv/fold_0/eval", FakeClient({}), sft_dir=Path(d), fewshot=1)
+            fold_train = {e["metadata"]["notice_id"] for e in b.read_jsonl(Path(d) / "cv/fold_0/train.jsonl")}
+            self.assertTrue(set(cv["sft"]["prompt"]["shot_notice_ids"]) <= fold_train)
+            with self.assertRaises(ValueError):
+                s.run("train_all", FakeClient({}), sft_dir=Path(d), fewshot=1)
+            plain = s.run("test", FakeClient({}), sft_dir=Path(d))
+            self.assertEqual(plain["sft"]["prompt"], {"fields_hint": False, "fewshot": 0, "shot_notice_ids": []})
 
     def test_load_env_reads_only_needed_keys(self):
         with tempfile.TemporaryDirectory() as d:

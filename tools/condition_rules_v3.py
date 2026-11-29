@@ -10,6 +10,10 @@
   R5 연령 범위: "19세 이상 45세 이하" → APPLICANT_AGE BETWEEN {lower, upper}
   R6 인원: "5인 이상" → EMPLOYEE_COUNT GTE 5 PERSON
   R7 같은 필드·같은 값이 한 공고에 여러 번이면 앞의 것만 남긴다
+  R8 업종: "…산업", "…서비스업", "제조업"을 INDUSTRY EQ로. 바로 뒤 괄호 설명은 근거에 넣고, 괄호 속 하위 업종·"N대 전략산업"·기관 이름은 뺀다
+  R9 도 단위 소재: "경남 도내에 소재하고 있는" → 사업장 소재지 EQ 정식 시·도 이름
+  R10 붙여 쓴 기업 유형: "중소ㆍ중견기업" → IN [중소기업, 중견기업], "중ㆍ소기업" → IN [중기업, 소기업]
+  (R8~R10은 재현율 계획 5번, 2026-11-29 추가. train24에서만 골랐다)
 - 출력: 예측 파일은 `data/evaluations/conditions/v1.1/20261126/development/rule_v3/development_conditions.jsonl`(개발 80건),
   비교 요약은 `data/eval/rules_v3_<날짜>.json`(v1·E·v3를 학습 24·시험 6·전체 30에서)
 
@@ -35,7 +39,7 @@ import extract_condition_candidates_rules_v2 as v2  # noqa: E402
 
 OUT = ROOT / "data/evaluations/conditions/v1.1/20261126/development/rule_v3"
 SFT_MANIFEST = ROOT / "data/sft/conditions_v1/manifest.json"
-ALL_RULES = ("R1", "R2", "R3", "R4", "R5", "R6", "R7")
+ALL_RULES = ("R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10")
 
 SIDO = {"서울": "서울특별시", "부산": "부산광역시", "대구": "대구광역시", "인천": "인천광역시", "광주": "광주광역시", "대전": "대전광역시",
         "울산": "울산광역시", "세종": "세종특별자치시", "경기": "경기도", "강원": "강원특별자치도", "충북": "충청북도", "충남": "충청남도",
@@ -187,8 +191,57 @@ def r7_dedupe(row: dict, preds: list[dict]) -> list[dict]:
     return out
 
 
-RULES = {"R1": r1_citation, "R2": r2_social, "R3": r3_region, "R4": r4_sigungu, "R5": r5_age_range, "R6": r6_person, "R7": r7_dedupe}
-ORDER = ("R2", "R1", "R3", "R4", "R5", "R6", "R7")  # R2가 새로 넣은 유형에도 R1 범위 규칙이 이미 들어가 있다
+INDUSTRY_RE = re.compile(r"(?<![가-힣A-Za-z])([가-힣A-Za-z·]{1,12}(?:산업|서비스업)|제조업)(?=[^가-힣]|$|분야|[을를의에과와이은는및등])"
+                         r"(\([^()\n]{1,40}\))?")  # "한국산업기술진흥원" 같은 기관 이름 속 "산업"은 뺀다
+NOT_INDUSTRY = {"전략산업", "산업", "서비스업", "대상산업", "해당산업", "관련산업"}
+SIDO_DONAE_RE = re.compile(r"(" + "|".join(sorted(set(SIDO) | set(SIDO.values()), key=len, reverse=True)) + r")\s*도내에?\s*소재하(?:고\s*있는|는)")
+COMPOUND_TYPES = ((re.compile(r"중소\s*[ㆍ·]\s*중견기업"), ["중소기업", "중견기업"]), (re.compile(r"(?<![가-힣])중\s*[ㆍ·]\s*소기업"), ["중기업", "소기업"]))
+
+
+def _inside_parens(text: str, s: int) -> bool:
+    return text.rfind("(", 0, s) > text.rfind(")", 0, s)
+
+
+def r8_industry(row: dict, preds: list[dict]) -> list[dict]:
+    """업종 이름(…산업, …서비스업, 제조업). 바로 뒤 괄호 설명은 근거에 넣고, 괄호 안의 하위 업종·"N대 전략산업"은 따로 잡지 않는다."""
+    text, out = row["raw_text"], list(preds)
+    for m in INDUSTRY_RE.finditer(text):
+        name = m.group(1)
+        if name in NOT_INDUSTRY or name.endswith("전략산업") or _inside_parens(text, m.start()) or _inside_brackets(text, m.start()) is not None:
+            continue
+        if re.search(r"\d+\s*대\s*$", text[max(0, m.start() - 4):m.start()]):
+            continue
+        span = (m.start(), m.end())
+        if any(c.get("field") == "INDUSTRY" and _overlaps(_loc(c), span) for c in out):
+            continue
+        out.append(v2._make(row, "INDUSTRY", name, "EQ", None, *span, category="INDUSTRY"))
+    return out
+
+
+def r9_sido_donae(row: dict, preds: list[dict]) -> list[dict]:
+    """"경남 도내에 소재하고 있는" → 사업장 소재지 = 정식 시·도 이름."""
+    text, out = row["raw_text"], list(preds)
+    for m in SIDO_DONAE_RE.finditer(text):
+        span = (m.start(), m.end())
+        out = [c for c in out if not (c.get("field") == "BUSINESS_LOCATION" and _overlaps(_loc(c), span))]
+        out.append(v2._make(row, "BUSINESS_LOCATION", _official(m.group(1)), "EQ", None, *span, category="BUSINESS_LOCATION"))
+    return out
+
+
+def r10_compound_type(row: dict, preds: list[dict]) -> list[dict]:
+    """붙여 쓴 기업 유형 묶음("중소ㆍ중견기업", "중ㆍ소기업") → IN 목록. 겹치는 낱개 유형 예측은 뺀다."""
+    text, out = row["raw_text"], list(preds)
+    for rx, values in COMPOUND_TYPES:
+        for m in rx.finditer(text):
+            span = (m.start(), m.end())
+            out = [c for c in out if not (c.get("field") == "BUSINESS_TYPE" and _overlaps(_loc(c), span))]
+            out.append(v2._make(row, "BUSINESS_TYPE", values, "IN", None, *span, category="BUSINESS_TYPE", value_type="ARRAY"))
+    return out
+
+
+RULES = {"R1": r1_citation, "R2": r2_social, "R3": r3_region, "R4": r4_sigungu, "R5": r5_age_range, "R6": r6_person, "R7": r7_dedupe,
+         "R8": r8_industry, "R9": r9_sido_donae, "R10": r10_compound_type}
+ORDER = ("R2", "R10", "R1", "R3", "R4", "R9", "R5", "R6", "R8", "R7")  # R2·R10이 넣은 유형에도 R1 범위 규칙이 들어간다
 
 
 def extract(row: dict, base: list[dict], rules: tuple[str, ...] = ALL_RULES) -> list[dict]:

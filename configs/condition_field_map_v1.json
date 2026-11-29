@@ -1,0 +1,26 @@
+{
+  "version": "field-map-1",
+  "status": "사용자 결정(2026-11-29, 팀 검토 전). 정답 파일은 바꾸지 않고 진단 채점에만 쓴다",
+  "why": "정답 필드 47종 중 절반 넘게 한 번만 나와 어떤 추출기도 이름을 맞히기 어렵다. 판정 규칙이 쓰는 묶음으로 닫는다",
+  "default": "QUALITATIVE_QUALIFICATION",
+  "fields": {
+    "BUSINESS_TYPE": {"desc": "기업·사업자 유형(중소기업, 예비창업자, 사회적기업 등)", "aliases": []},
+    "BUSINESS_LOCATION": {"desc": "사업장·본사 소재지", "aliases": []},
+    "APPLICANT_ADDRESS": {"desc": "신청자(대표자) 주소·거주지", "aliases": ["RESIDENCE"]},
+    "BUSINESS_AGE": {"desc": "업력·창업 후 경과", "aliases": []},
+    "APPLICANT_AGE": {"desc": "신청자·대표자 나이", "aliases": ["REPRESENTATIVE_AGE"]},
+    "APPLICANT_TYPE": {"desc": "신청 주체 종류(개인, 기관, 대학생 등)", "aliases": ["FOUNDER_PROFILE"]},
+    "INDUSTRY": {"desc": "업종·산업 분야", "aliases": ["BRAND_SECTOR", "BUSINESS_TECHNOLOGY_SCOPE"]},
+    "EMPLOYEE_COUNT": {"desc": "상시 근로자 수", "aliases": ["EMPLOYMENT"]},
+    "REVENUE": {"desc": "매출액·매출 비중", "aliases": ["INDUSTRY_REVENUE_SHARE", "REVENUE_FINANCIAL"]},
+    "FINANCIAL_STATUS": {"desc": "신용등급·자부담 능력·투자 유치", "aliases": ["CREDIT_RATING", "FINANCIAL_CAPACITY", "INVESTMENT_INTENT"]},
+    "BUSINESS_REGISTRATION": {"desc": "사업자 등록 여부·시점", "aliases": ["BUSINESS_REGISTRATION_COMPLETED", "BUSINESS_REGISTRATION_STATUS"]},
+    "FOR_PROFIT_STATUS": {"desc": "영리·비영리", "aliases": []},
+    "CERTIFICATION": {"desc": "인증·면허·허가 보유", "aliases": ["LICENSE_STATUS", "SUPPORTING_COMPANY_STATUS"]},
+    "INTELLECTUAL_PROPERTY": {"desc": "지식재산권 종류·유효·보유·국가", "aliases": ["IP_RIGHT_COUNTRY", "IP_RIGHT_VALIDITY", "IP_RIGHT_TYPE", "IP_RIGHT_OWNERSHIP"]},
+    "PARTICIPATION_HISTORY": {"desc": "중복 입주·참여 이력·타 사업 참여", "aliases": ["DUPLICATE_OCCUPANCY", "PROGRAM_PARTICIPATION", "RESTRICTED_GOV_INCUBATOR_EXPERIENCE_COUNT"]},
+    "HIRE_STATUS": {"desc": "채용·고용 상태", "aliases": []},
+    "DOCUMENT_SUBMISSION": {"desc": "서류 제출 요건", "aliases": ["COMPLIANCE_PLAN_CONTENT"]},
+    "QUALITATIVE_QUALIFICATION": {"desc": "그 밖의 정성 요건(공적, 역량, 수요 증명, 의무 이행 등)", "aliases": ["COMPLIANCE_STATUS", "OPTIONAL_DUTY_COUNT", "REGULATORY_STATUS", "MARKET_DEMAND_EVIDENCE", "MARKET_EXPANSION_NEED", "AI_SOLUTION", "RECOMMENDATION_CAPABILITY", "FAMILY_FRIENDLY_PRACTICE", "WORK_LIFE_BALANCE_PRACTICE", "SOGANG_ACADEMIC_COOPERATION", "SOGANG_TECH_TRANSFER_POSSIBILITY"]}
+  }
+}

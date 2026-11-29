@@ -1,0 +1,605 @@
+{
+  "measured_at": "2026-11-29",
+  "status": "진단용. 공식 점수는 micro(정규화 없음)",
+  "policy_version": "1.1.0",
+  "gold_fields": 47,
+  "rare_fields": 35,
+  "rare_field_conditions": 35,
+  "results": {
+    "v1": {
+      "all30": {
+        "official": {
+          "gold_conditions": 116,
+          "causes": {
+            "EXACT": 10,
+            "EVIDENCE_ONLY": 9,
+            "VALUE_OR_OPERATOR": 9,
+            "TYPE_OR_FIELD": 0,
+            "FIELD_ELSEWHERE": 5,
+            "NOT_FOUND": 83
+          },
+          "not_found_by_field_rarity": {
+            "common_field": 49,
+            "rare_field": 34
+          },
+          "top_missed_fields": {
+            "BUSINESS_TYPE": {
+              "EXACT": 8,
+              "EVIDENCE_ONLY": 4,
+              "NOT_FOUND": 16,
+              "VALUE_OR_OPERATOR": 4
+            },
+            "BUSINESS_LOCATION": {
+              "FIELD_ELSEWHERE": 5,
+              "NOT_FOUND": 4,
+              "VALUE_OR_OPERATOR": 5
+            },
+            "INDUSTRY": {
+              "NOT_FOUND": 8
+            },
+            "BUSINESS_AGE": {
+              "EVIDENCE_ONLY": 4,
+              "EXACT": 2,
+              "NOT_FOUND": 3
+            },
+            "QUALITATIVE_QUALIFICATION": {
+              "NOT_FOUND": 3
+            },
+            "APPLICANT_AGE": {
+              "NOT_FOUND": 3
+            },
+            "APPLICANT_ADDRESS": {
+              "NOT_FOUND": 2
+            },
+            "FOR_PROFIT_STATUS": {
+              "NOT_FOUND": 2
+            },
+            "HIRE_STATUS": {
+              "NOT_FOUND": 2
+            },
+            "DOCUMENT_SUBMISSION": {
+              "NOT_FOUND": 2
+            }
+          },
+          "micro": {
+            "tp": 10,
+            "fp": 36,
+            "fn": 106,
+            "precision": 0.2174,
+            "recall": 0.0862,
+            "f1": 0.1235
+          }
+        },
+        "N1": {
+          "tp": 10,
+          "fp": 36,
+          "fn": 106,
+          "precision": 0.2174,
+          "recall": 0.0862,
+          "f1": 0.1235
+        },
+        "N1+N2": {
+          "tp": 19,
+          "precision": 0.413,
+          "recall": 0.1638,
+          "f1": 0.2346
+        },
+        "N1+N3": {
+          "tp": 10,
+          "fp": 36,
+          "fn": 106,
+          "precision": 0.2174,
+          "recall": 0.0862,
+          "f1": 0.1235
+        },
+        "N1+N2+N3": {
+          "tp": 19,
+          "precision": 0.413,
+          "recall": 0.1638,
+          "f1": 0.2346
+        },
+        "N1+N3_causes": {
+          "EXACT": 10,
+          "EVIDENCE_ONLY": 9,
+          "VALUE_OR_OPERATOR": 11,
+          "TYPE_OR_FIELD": 0,
+          "FIELD_ELSEWHERE": 6,
+          "NOT_FOUND": 80
+        }
+      },
+      "test6": {
+        "official": {
+          "gold_conditions": 23,
+          "causes": {
+            "EXACT": 3,
+            "EVIDENCE_ONLY": 2,
+            "VALUE_OR_OPERATOR": 4,
+            "TYPE_OR_FIELD": 0,
+            "FIELD_ELSEWHERE": 2,
+            "NOT_FOUND": 12
+          },
+          "not_found_by_field_rarity": {
+            "common_field": 5,
+            "rare_field": 7
+          },
+          "top_missed_fields": {
+            "BUSINESS_LOCATION": {
+              "FIELD_ELSEWHERE": 2,
+              "NOT_FOUND": 2,
+              "VALUE_OR_OPERATOR": 2
+            },
+            "BUSINESS_TYPE": {
+              "EXACT": 3,
+              "VALUE_OR_OPERATOR": 2
+            },
+            "APPLICANT_ADDRESS": {
+              "NOT_FOUND": 2
+            },
+            "BUSINESS_AGE": {
+              "EVIDENCE_ONLY": 2
+            },
+            "WORK_LIFE_BALANCE_PRACTICE": {
+              "NOT_FOUND": 1
+            },
+            "FAMILY_FRIENDLY_PRACTICE": {
+              "NOT_FOUND": 1
+            },
+            "PROGRAM_PARTICIPATION": {
+              "NOT_FOUND": 1
+            },
+            "SOGANG_ACADEMIC_COOPERATION": {
+              "NOT_FOUND": 1
+            },
+            "RESTRICTED_GOV_INCUBATOR_EXPERIENCE_COUNT": {
+              "NOT_FOUND": 1
+            },
+            "BUSINESS_TECHNOLOGY_SCOPE": {
+              "NOT_FOUND": 1
+            }
+          },
+          "micro": {
+            "tp": 3,
+            "fp": 9,
+            "fn": 20,
+            "precision": 0.25,
+            "recall": 0.1304,
+            "f1": 0.1714
+          }
+        },
+        "N1": {
+          "tp": 3,
+          "fp": 9,
+          "fn": 20,
+          "precision": 0.25,
+          "recall": 0.1304,
+          "f1": 0.1714
+        },
+        "N1+N2": {
+          "tp": 5,
+          "precision": 0.4167,
+          "recall": 0.2174,
+          "f1": 0.2857
+        },
+        "N1+N3": {
+          "tp": 3,
+          "fp": 9,
+          "fn": 20,
+          "precision": 0.25,
+          "recall": 0.1304,
+          "f1": 0.1714
+        },
+        "N1+N2+N3": {
+          "tp": 5,
+          "precision": 0.4167,
+          "recall": 0.2174,
+          "f1": 0.2857
+        },
+        "N1+N3_causes": {
+          "EXACT": 3,
+          "EVIDENCE_ONLY": 2,
+          "VALUE_OR_OPERATOR": 4,
+          "TYPE_OR_FIELD": 0,
+          "FIELD_ELSEWHERE": 2,
+          "NOT_FOUND": 12
+        }
+      }
+    },
+    "v2_E": {
+      "all30": {
+        "official": {
+          "gold_conditions": 116,
+          "causes": {
+            "EXACT": 11,
+            "EVIDENCE_ONLY": 10,
+            "VALUE_OR_OPERATOR": 5,
+            "TYPE_OR_FIELD": 0,
+            "FIELD_ELSEWHERE": 2,
+            "NOT_FOUND": 88
+          },
+          "not_found_by_field_rarity": {
+            "common_field": 55,
+            "rare_field": 33
+          },
+          "top_missed_fields": {
+            "BUSINESS_TYPE": {
+              "EXACT": 8,
+              "EVIDENCE_ONLY": 4,
+              "NOT_FOUND": 16,
+              "VALUE_OR_OPERATOR": 4
+            },
+            "BUSINESS_LOCATION": {
+              "FIELD_ELSEWHERE": 2,
+              "NOT_FOUND": 12
+            },
+            "INDUSTRY": {
+              "NOT_FOUND": 8
+            },
+            "BUSINESS_AGE": {
+              "EVIDENCE_ONLY": 4,
+              "EXACT": 2,
+              "NOT_FOUND": 3
+            },
+            "QUALITATIVE_QUALIFICATION": {
+              "NOT_FOUND": 3
+            },
+            "APPLICANT_ADDRESS": {
+              "NOT_FOUND": 2
+            },
+            "FOR_PROFIT_STATUS": {
+              "NOT_FOUND": 2
+            },
+            "HIRE_STATUS": {
+              "NOT_FOUND": 2
+            },
+            "DOCUMENT_SUBMISSION": {
+              "NOT_FOUND": 2
+            },
+            "APPLICANT_AGE": {
+              "VALUE_OR_OPERATOR": 1,
+              "EXACT": 1,
+              "NOT_FOUND": 1
+            }
+          },
+          "micro": {
+            "tp": 11,
+            "fp": 29,
+            "fn": 105,
+            "precision": 0.275,
+            "recall": 0.0948,
+            "f1": 0.141
+          }
+        },
+        "N1": {
+          "tp": 11,
+          "fp": 29,
+          "fn": 105,
+          "precision": 0.275,
+          "recall": 0.0948,
+          "f1": 0.141
+        },
+        "N1+N2": {
+          "tp": 22,
+          "precision": 0.55,
+          "recall": 0.1897,
+          "f1": 0.2821
+        },
+        "N1+N3": {
+          "tp": 11,
+          "fp": 29,
+          "fn": 105,
+          "precision": 0.275,
+          "recall": 0.0948,
+          "f1": 0.141
+        },
+        "N1+N2+N3": {
+          "tp": 21,
+          "precision": 0.525,
+          "recall": 0.181,
+          "f1": 0.2692
+        },
+        "N1+N3_causes": {
+          "EXACT": 11,
+          "EVIDENCE_ONLY": 10,
+          "VALUE_OR_OPERATOR": 6,
+          "TYPE_OR_FIELD": 0,
+          "FIELD_ELSEWHERE": 4,
+          "NOT_FOUND": 85
+        }
+      },
+      "test6": {
+        "official": {
+          "gold_conditions": 23,
+          "causes": {
+            "EXACT": 3,
+            "EVIDENCE_ONLY": 2,
+            "VALUE_OR_OPERATOR": 2,
+            "TYPE_OR_FIELD": 0,
+            "FIELD_ELSEWHERE": 2,
+            "NOT_FOUND": 14
+          },
+          "not_found_by_field_rarity": {
+            "common_field": 7,
+            "rare_field": 7
+          },
+          "top_missed_fields": {
+            "BUSINESS_LOCATION": {
+              "FIELD_ELSEWHERE": 2,
+              "NOT_FOUND": 4
+            },
+            "BUSINESS_TYPE": {
+              "EXACT": 3,
+              "VALUE_OR_OPERATOR": 2
+            },
+            "APPLICANT_ADDRESS": {
+              "NOT_FOUND": 2
+            },
+            "BUSINESS_AGE": {
+              "EVIDENCE_ONLY": 2
+            },
+            "WORK_LIFE_BALANCE_PRACTICE": {
+              "NOT_FOUND": 1
+            },
+            "FAMILY_FRIENDLY_PRACTICE": {
+              "NOT_FOUND": 1
+            },
+            "PROGRAM_PARTICIPATION": {
+              "NOT_FOUND": 1
+            },
+            "SOGANG_ACADEMIC_COOPERATION": {
+              "NOT_FOUND": 1
+            },
+            "RESTRICTED_GOV_INCUBATOR_EXPERIENCE_COUNT": {
+              "NOT_FOUND": 1
+            },
+            "BUSINESS_TECHNOLOGY_SCOPE": {
+              "NOT_FOUND": 1
+            }
+          },
+          "micro": {
+            "tp": 3,
+            "fp": 8,
+            "fn": 20,
+            "precision": 0.2727,
+            "recall": 0.1304,
+            "f1": 0.1765
+          }
+        },
+        "N1": {
+          "tp": 3,
+          "fp": 8,
+          "fn": 20,
+          "precision": 0.2727,
+          "recall": 0.1304,
+          "f1": 0.1765
+        },
+        "N1+N2": {
+          "tp": 5,
+          "precision": 0.4545,
+          "recall": 0.2174,
+          "f1": 0.2941
+        },
+        "N1+N3": {
+          "tp": 3,
+          "fp": 8,
+          "fn": 20,
+          "precision": 0.2727,
+          "recall": 0.1304,
+          "f1": 0.1765
+        },
+        "N1+N2+N3": {
+          "tp": 5,
+          "precision": 0.4545,
+          "recall": 0.2174,
+          "f1": 0.2941
+        },
+        "N1+N3_causes": {
+          "EXACT": 3,
+          "EVIDENCE_ONLY": 2,
+          "VALUE_OR_OPERATOR": 2,
+          "TYPE_OR_FIELD": 0,
+          "FIELD_ELSEWHERE": 2,
+          "NOT_FOUND": 14
+        }
+      }
+    },
+    "v3": {
+      "all30": {
+        "official": {
+          "gold_conditions": 116,
+          "causes": {
+            "EXACT": 32,
+            "EVIDENCE_ONLY": 10,
+            "VALUE_OR_OPERATOR": 4,
+            "TYPE_OR_FIELD": 0,
+            "FIELD_ELSEWHERE": 3,
+            "NOT_FOUND": 67
+          },
+          "not_found_by_field_rarity": {
+            "common_field": 35,
+            "rare_field": 32
+          },
+          "top_missed_fields": {
+            "BUSINESS_TYPE": {
+              "EXACT": 21,
+              "EVIDENCE_ONLY": 4,
+              "VALUE_OR_OPERATOR": 3,
+              "NOT_FOUND": 4
+            },
+            "BUSINESS_LOCATION": {
+              "FIELD_ELSEWHERE": 2,
+              "EXACT": 3,
+              "NOT_FOUND": 9
+            },
+            "BUSINESS_AGE": {
+              "EVIDENCE_ONLY": 4,
+              "EXACT": 2,
+              "NOT_FOUND": 3
+            },
+            "INDUSTRY": {
+              "NOT_FOUND": 4,
+              "EXACT": 3,
+              "FIELD_ELSEWHERE": 1
+            },
+            "QUALITATIVE_QUALIFICATION": {
+              "NOT_FOUND": 3
+            },
+            "APPLICANT_ADDRESS": {
+              "NOT_FOUND": 2
+            },
+            "FOR_PROFIT_STATUS": {
+              "NOT_FOUND": 2
+            },
+            "HIRE_STATUS": {
+              "NOT_FOUND": 2
+            },
+            "DOCUMENT_SUBMISSION": {
+              "NOT_FOUND": 2
+            },
+            "APPLICANT_TYPE": {
+              "NOT_FOUND": 2
+            }
+          },
+          "micro": {
+            "tp": 32,
+            "fp": 30,
+            "fn": 84,
+            "precision": 0.5161,
+            "recall": 0.2759,
+            "f1": 0.3596
+          }
+        },
+        "N1": {
+          "tp": 32,
+          "fp": 30,
+          "fn": 84,
+          "precision": 0.5161,
+          "recall": 0.2759,
+          "f1": 0.3596
+        },
+        "N1+N2": {
+          "tp": 43,
+          "precision": 0.6935,
+          "recall": 0.3707,
+          "f1": 0.4831
+        },
+        "N1+N3": {
+          "tp": 32,
+          "fp": 30,
+          "fn": 84,
+          "precision": 0.5161,
+          "recall": 0.2759,
+          "f1": 0.3596
+        },
+        "N1+N2+N3": {
+          "tp": 42,
+          "precision": 0.6774,
+          "recall": 0.3621,
+          "f1": 0.4719
+        },
+        "N1+N3_causes": {
+          "EXACT": 32,
+          "EVIDENCE_ONLY": 10,
+          "VALUE_OR_OPERATOR": 5,
+          "TYPE_OR_FIELD": 0,
+          "FIELD_ELSEWHERE": 5,
+          "NOT_FOUND": 64
+        }
+      },
+      "test6": {
+        "official": {
+          "gold_conditions": 23,
+          "causes": {
+            "EXACT": 3,
+            "EVIDENCE_ONLY": 2,
+            "VALUE_OR_OPERATOR": 2,
+            "TYPE_OR_FIELD": 0,
+            "FIELD_ELSEWHERE": 2,
+            "NOT_FOUND": 14
+          },
+          "not_found_by_field_rarity": {
+            "common_field": 7,
+            "rare_field": 7
+          },
+          "top_missed_fields": {
+            "BUSINESS_LOCATION": {
+              "FIELD_ELSEWHERE": 2,
+              "NOT_FOUND": 4
+            },
+            "BUSINESS_TYPE": {
+              "EXACT": 3,
+              "VALUE_OR_OPERATOR": 2
+            },
+            "APPLICANT_ADDRESS": {
+              "NOT_FOUND": 2
+            },
+            "BUSINESS_AGE": {
+              "EVIDENCE_ONLY": 2
+            },
+            "WORK_LIFE_BALANCE_PRACTICE": {
+              "NOT_FOUND": 1
+            },
+            "FAMILY_FRIENDLY_PRACTICE": {
+              "NOT_FOUND": 1
+            },
+            "PROGRAM_PARTICIPATION": {
+              "NOT_FOUND": 1
+            },
+            "SOGANG_ACADEMIC_COOPERATION": {
+              "NOT_FOUND": 1
+            },
+            "RESTRICTED_GOV_INCUBATOR_EXPERIENCE_COUNT": {
+              "NOT_FOUND": 1
+            },
+            "BUSINESS_TECHNOLOGY_SCOPE": {
+              "NOT_FOUND": 1
+            }
+          },
+          "micro": {
+            "tp": 3,
+            "fp": 8,
+            "fn": 20,
+            "precision": 0.2727,
+            "recall": 0.1304,
+            "f1": 0.1765
+          }
+        },
+        "N1": {
+          "tp": 3,
+          "fp": 8,
+          "fn": 20,
+          "precision": 0.2727,
+          "recall": 0.1304,
+          "f1": 0.1765
+        },
+        "N1+N2": {
+          "tp": 5,
+          "precision": 0.4545,
+          "recall": 0.2174,
+          "f1": 0.2941
+        },
+        "N1+N3": {
+          "tp": 3,
+          "fp": 8,
+          "fn": 20,
+          "precision": 0.2727,
+          "recall": 0.1304,
+          "f1": 0.1765
+        },
+        "N1+N2+N3": {
+          "tp": 5,
+          "precision": 0.4545,
+          "recall": 0.2174,
+          "f1": 0.2941
+        },
+        "N1+N3_causes": {
+          "EXACT": 3,
+          "EVIDENCE_ONLY": 2,
+          "VALUE_OR_OPERATOR": 2,
+          "TYPE_OR_FIELD": 0,
+          "FIELD_ELSEWHERE": 2,
+          "NOT_FOUND": 14
+        }
+      }
+    }
+  }
+}

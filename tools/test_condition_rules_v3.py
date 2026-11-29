@@ -72,6 +72,22 @@ class RuleTests(unittest.TestCase):
         out = r.r7_dedupe(rw, [pred(rw, "BUSINESS_TYPE", "중소기업", 14, 18), pred(rw, "BUSINESS_TYPE", "중소기업", 0, 4)])
         self.assertEqual([r._loc(p) for p in out], [(0, 4)])
 
+    def test_r8_industry_with_parenthetical_and_exclusions(self):
+        rw = row("제조업(스마트제조, 제조AI 등), 정보통신산업 분야\n7대 전략산업, 한국산업기술진흥원, 지식기반산업(지식산업, 첨단기술활용 산업)")
+        got = spans(r.r8_industry(rw, []), "INDUSTRY")
+        self.assertEqual(got, [("제조업", "제조업(스마트제조, 제조AI 등)"), ("정보통신산업", "정보통신산업"),
+                               ("지식기반산업", "지식기반산업(지식산업, 첨단기술활용 산업)")])
+
+    def test_r9_sido_donae(self):
+        rw = row("공고일 기준 경남 도내에 소재하고 있는 기업")
+        self.assertEqual(spans(r.r9_sido_donae(rw, []), "BUSINESS_LOCATION"), [("경상남도", "경남 도내에 소재하고 있는")])
+
+    def test_r10_compound_types_replace_overlapping_single(self):
+        rw = row("중소ㆍ중견기업 및 「중소기업기본법」에 따른 중ㆍ소기업")
+        out = r.r10_compound_type(rw, [pred(rw, "BUSINESS_TYPE", "중견기업", 3, 7)])
+        self.assertEqual(spans(out, "BUSINESS_TYPE"), [(["중소기업", "중견기업"], "중소ㆍ중견기업"), (["중기업", "소기업"], "중ㆍ소기업")])
+        self.assertTrue(all(p["operator"] == "IN" for p in out))
+
 
 if __name__ == "__main__":
     unittest.main()

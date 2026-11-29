@@ -8,7 +8,10 @@
     "R4",
     "R5",
     "R6",
-    "R7"
+    "R7",
+    "R8",
+    "R9",
+    "R10"
   ],
   "policy_version": "1.1.0",
   "split_source": "data/sft/conditions_v1/manifest.json(split.test = 시험 6건)",
@@ -67,12 +70,12 @@
     },
     "v3": {
       "train24": {
-        "tp": 23,
-        "fp": 21,
-        "fn": 70,
-        "precision": 0.5227,
-        "recall": 0.2473,
-        "f1": 0.3358
+        "tp": 29,
+        "fp": 22,
+        "fn": 64,
+        "precision": 0.5686,
+        "recall": 0.3118,
+        "f1": 0.4028
       },
       "test6_heldout": {
         "tp": 3,
@@ -83,28 +86,31 @@
         "f1": 0.1765
       },
       "all30": {
-        "tp": 26,
-        "fp": 29,
-        "fn": 90,
-        "precision": 0.4727,
-        "recall": 0.2241,
-        "f1": 0.3041
+        "tp": 32,
+        "fp": 30,
+        "fn": 84,
+        "precision": 0.5161,
+        "recall": 0.2759,
+        "f1": 0.3596
       }
     }
   },
   "ablation_train24_f1_without": {
-    "R1": 0.2899,
-    "R2": 0.2381,
-    "R3": 0.3358,
-    "R4": 0.3111,
-    "R5": 0.3235,
-    "R6": 0.3284,
-    "R7": 0.3286
+    "R1": 0.3448,
+    "R2": 0.3158,
+    "R3": 0.4028,
+    "R4": 0.3803,
+    "R5": 0.3916,
+    "R6": 0.3972,
+    "R7": 0.3946,
+    "R8": 0.3714,
+    "R9": 0.3916,
+    "R10": 0.3803
   },
   "note": "규칙 선택은 train24만 보고 했다. test6은 공고가 6건뿐이라 공고 하나로 F1이 크게 흔들린다",
   "predictions": {
     "path": "data/evaluations/conditions/v1.1/20261126/development/rule_v3/development_conditions.jsonl",
-    "count": 119,
-    "sha256": "2e390acba6febb37eac66b4ef4f3f1a3953748242c90888660f4d55a536e0fef"
+    "count": 138,
+    "sha256": "598532a498a247425797b833bb94c36c712c767aeb3c32df9afba36512034067"
   }
 }

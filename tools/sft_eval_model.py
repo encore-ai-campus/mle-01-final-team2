@@ -5,6 +5,8 @@
 - 채점: 모델 출력 JSON → 평가기 예측 모양으로 바꿔 팀 평가기 `evaluate_records`(정책 1.1.0)로 잰다. 근거 문구(raw_text)는
   입력 문장에서 찾아 위치를 붙인다(못 찾으면 위치 없음 → 근거 불일치로 부분 일치). 논리(AND/OR) 지표는 내지 않는다
 - `--oracle`: 모델 대신 정답(assistant 문자열)을 그대로 예측으로 쓴다. 변환·채점 경로 점검용(점수 상한)
+- `--fields`: 닫힌 필드 목록(configs/condition_field_map_v1.json)을 시스템 지시에 붙인다. `--fewshot k`: 학습 묶음
+  (test → train_all, cv/fold_k/eval → 같은 겹 train)에서만 짧은 예시 k개를 넣는다. 평가 공고와 ID·원문이 같은 예시는 뺀다
 - 출력: `data/eval/sft_<label>_<split>_<날짜>.json`. `--mlflow`면 로컬 MLflow(`MLFLOW_TRACKING_URI`, 기본 http://127.0.0.1:5000)에도 남긴다
 
 사용: python tools/sft_eval_model.py --split test --label base [--limit 3] [--mlflow]
@@ -26,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import condition_baseline_v11 as cb  # noqa: E402
+import condition_recall_analysis as ra  # noqa: E402
 import evaluate_condition_pipeline_v11 as ev  # noqa: E402
 
 SFT = ROOT / "data" / "sft" / "conditions_v1"
@@ -92,8 +95,58 @@ def to_predictions(notice_id: str, source_text: str, source_field: str, conditio
     return out
 
 
-def run(split: str, client=None, oracle: bool = False, limit: int | None = None, sft_dir: Path = SFT) -> dict:
+# ----------------------------------------------------------------------------- 프롬프트 보강(재현율 계획 4번)
+def fields_hint() -> str:
+    """닫힌 필드 목록(configs/condition_field_map_v1.json, 사용자 결정 2026-11-29·팀 검토 전)을 시스템 지시에 붙일 글."""
+    m = json.loads(ra.FIELD_MAP.read_text(encoding="utf-8"))
+    lines = [f"- {f}: {spec['desc']}" for f, spec in m["fields"].items()]
+    return (f"\n\nfield와 category는 아래 목록의 이름만 쓴다. 맞는 것이 없으면 {m['default']}로 둔다.\n" + "\n".join(lines))
+
+
+def shot_pool(split: str, sft_dir: Path = SFT) -> Path | None:
+    """예시를 뽑을 학습 묶음. 시험(test)은 train_all, 교차 검증 eval은 같은 겹의 train. 그 밖에는 없다."""
+    if split == "test":
+        return sft_dir / "train_all.jsonl"
+    m = re.fullmatch(r"cv/fold_(\d+)/eval", split)
+    return sft_dir / f"cv/fold_{m[1]}/train.jsonl" if m else None
+
+
+def _closed_target(content: str) -> str:
+    fm = ra.field_map()
+    obj = json.loads(content)
+    for c in obj.get("conditions", []):
+        if c.get("field"):
+            c["field"] = c["category"] = fm.get(c["field"], fm["__default__"])
+    return json.dumps(obj, ensure_ascii=False)
+
+
+def pick_shots(pool: list[dict], k: int, held_ids: set[str], held_texts: set[str], max_chars: int = 1200) -> list[dict]:
+    """짧고 조건이 2개 이상인 학습 예시 k개(결정적). 평가 공고와 ID·원문이 같은 것은 뺀다."""
+    cands = [e for e in pool if e["metadata"]["notice_id"] not in held_ids and e["messages"][1]["content"] not in held_texts
+             and e["metadata"].get("condition_count", 0) >= 2 and len(e["messages"][1]["content"]) <= max_chars]
+    return sorted(cands, key=lambda e: (len(e["messages"][1]["content"]), e["metadata"]["notice_id"]))[:k]
+
+
+def build_messages(e: dict, shots: list[dict], with_fields: bool) -> list[dict]:
+    system = e["messages"][0]["content"] + (fields_hint() if with_fields else "")
+    msgs = [{"role": "system", "content": system}]
+    for s in shots:
+        answer = s["messages"][2]["content"]
+        msgs += [{"role": "user", "content": s["messages"][1]["content"]},
+                 {"role": "assistant", "content": _closed_target(answer) if with_fields else answer}]
+    return msgs + [e["messages"][1]]
+
+
+def run(split: str, client=None, oracle: bool = False, limit: int | None = None, sft_dir: Path = SFT,
+        with_fields: bool = False, fewshot: int = 0) -> dict:
     examples = ev.read_jsonl(sft_dir / f"{split}.jsonl")[:limit or None]
+    shots: list[dict] = []
+    if fewshot:
+        pool = shot_pool(split, sft_dir)
+        if pool is None:
+            raise ValueError(f"{split}에는 예시를 뽑을 학습 묶음이 없다(test 또는 cv/fold_<k>/eval만)")
+        shots = pick_shots(ev.read_jsonl(pool), fewshot, {e["metadata"]["notice_id"] for e in examples},
+                           {e["messages"][1]["content"] for e in examples})
     cfg = json.loads(ev.DEFAULT_CONFIG.read_text(encoding="utf-8"))
     gold_dir = ROOT / cfg["gold_dir"]
     pre = ev.preflight(gold_dir, ROOT / cfg["condition_predictions"], ROOT / cfg["logic_predictions"])
@@ -105,7 +158,7 @@ def run(split: str, client=None, oracle: bool = False, limit: int | None = None,
     preds, failures, latencies = [], [], []
     for e in examples:
         nid = e["metadata"]["notice_id"]
-        msgs = e["messages"][:2]
+        msgs = build_messages(e, shots, with_fields)
         if oracle:
             text = e["messages"][2]["content"]
         else:
@@ -129,7 +182,12 @@ def run(split: str, client=None, oracle: bool = False, limit: int | None = None,
     lat = sorted(latencies)
     summary["sft"] = {"split": split, "model": model, "examples": len(examples), "failures": failures,
                       "parse_ok_rate": round(1 - len(failures) / len(examples), 4) if examples else None,
-                      "latency_s": {"p50": round(lat[len(lat) // 2], 3), "max": round(lat[-1], 3)} if lat else None}
+                      "latency_s": {"p50": round(lat[len(lat) // 2], 3), "max": round(lat[-1], 3)} if lat else None,
+                      "prompt": {"fields_hint": with_fields, "fewshot": len(shots),
+                                 "shot_notice_ids": [s["metadata"]["notice_id"] for s in shots]}}
+    if with_fields:  # 닫힌 목록으로 답하게 했으니 정답도 같은 목록으로 바꾼 진단 점수를 함께 낸다(공식 점수는 위 micro)
+        g, p = ra.normalize(gold, preds, n1=True, n3=True)
+        summary["sft"]["diagnostic_N1_N3"] = ra.causes(g, logic, p, rare=set())["micro"]
     return summary
 
 
@@ -154,6 +212,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--limit", type=int)
     ap.add_argument("--mlflow", action="store_true")
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--fields", action="store_true", help="닫힌 필드 목록을 시스템 지시에 붙인다(진단 점수 N1+N3도 낸다)")
+    ap.add_argument("--fewshot", type=int, default=0, help="학습 묶음에서만 뽑은 예시 수")
     a = ap.parse_args(argv)
     client = None
     if not a.oracle:
@@ -162,8 +222,8 @@ def main(argv: list[str] | None = None) -> int:
             print("VLLM_BASE_URL·VLLM_MODEL이 비어 있다(.env 또는 환경 변수). --oracle로 경로만 점검할 수 있다", file=sys.stderr)
             return 2
         client = OpenAICompatClient(env["VLLM_BASE_URL"], env["VLLM_MODEL"], env.get("VLLM_API_KEY"))
-    s = run(a.split, client, a.oracle, a.limit)
-    label = "oracle" if a.oracle else a.label
+    s = run(a.split, client, a.oracle, a.limit, with_fields=a.fields, fewshot=a.fewshot)
+    label = ("oracle" if a.oracle else a.label) + ("-fields" if a.fields else "") + (f"-shot{a.fewshot}" if a.fewshot else "")
     out = a.out or ROOT / "data" / "eval" / f"sft_{label}_{a.split.replace('/', '-')}_{date.today():%Y%m%d}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(s, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
