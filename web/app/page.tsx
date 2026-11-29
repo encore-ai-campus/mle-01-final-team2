@@ -32,6 +32,7 @@ type Resp = {
   meta?: { stale?: boolean };
   searched?: { notices: number; source: string; include_closed: boolean; with_question: boolean };
   relax_hints?: Hint[];
+  reason_codes?: string[];
 };
 type Tab = "ALL" | "ELIGIBLE" | "NEEDS_CHECK" | "NOT_ELIGIBLE";
 
@@ -195,7 +196,7 @@ export default function FindPage() {
 
       {resp && resp.results.length === 0 && (
         <StatusScreen
-          code="NO_MATCH"
+          code={resp.reason_codes?.includes("NO_TOPIC_MATCH") ? "NO_TOPIC_MATCH" : "NO_MATCH"}
           detail={`찾아본 범위: 공고 ${resp.searched?.notices.toLocaleString() ?? resp.evaluated.toLocaleString()}건 · 출처 ${resp.searched?.source === "ALL" ? "전체" : (SOURCE[resp.searched?.source ?? ""] ?? "전체")} · 마감 공고 ${resp.searched?.include_closed ? "포함" : "제외"}`}
           action={
             resp.relax_hints?.length ? (

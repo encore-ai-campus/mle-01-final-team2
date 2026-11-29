@@ -118,6 +118,7 @@
 | 코드 | 화면 | 뜻 |
 |---|---|---|
 | `NO_MATCH` | EX-01 | 계층 확장 후에도 후보 0건 |
+| `NO_TOPIC_MATCH` | EX-01 | 조건에 맞는 후보는 있으나 질문 주제에 맞는 공고가 없어 비움(`NO_MATCH`와 함께 온다, `tools/graphrag/no_match.py`). 사용자 결정(2026-11-29, 팀 검토 전) |
 | `INSUFFICIENT_PROFILE` | EX-02 | 되묻기 2회 후에도 판정에 필요한 값 없음 |
 | `REQ_UNPARSED` | EX-03 | 요건을 조건으로 해석하지 못함 |
 | `CHAIN_BROKEN` | EX-03 | 정의 → 법령 연결이 끊김 |
@@ -432,7 +433,7 @@
 }
 ```
 
-- 후보 0건이면 `outcome=held`, `reason_codes=["NO_MATCH"]`, `data.searched`(찾아본 범위)와 `data.relax_hints`(어느 조건을 풀면 후보가 생기는지)를 준다(EX-01). 구현: 검색어·출처·마감 포함·입력한 조건을 하나씩 풀어 다시 판정하고 후보가 생기는 것만 `{field, label, candidates}`로 준다(값은 돌려주지 않음).
+- 후보 0건이면 `outcome=held`, `reason_codes=["NO_MATCH"]`, `data.searched`(찾아본 범위)와 `data.relax_hints`(어느 조건을 풀면 후보가 생기는지)를 준다(EX-01). 질문 주제에 맞는 공고가 없어 비웠으면 `NO_TOPIC_MATCH`도 붙고 화면은 '질문에 맞는 공고 없음' 문구를 쓴다. 구현: 검색어·출처·마감 포함·입력한 조건을 하나씩 풀어 다시 판정하고 후보가 생기는 것만 `{field, label, candidates}`로 준다(값은 돌려주지 않음).
 - 기간이 지난 공고는 기본 제외, 날짜 없는 공고는 `period_status=OPEN_NO_DATE_DEADLINE`로 표시한다.
 - `evaluation_id`의 규칙은 §5.0을 따른다.
 
