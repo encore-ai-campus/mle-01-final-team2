@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ChatResult from "@/components/ChatResult";
 import PathGraph from "@/components/PathGraph";
 import ProfileFields from "@/components/ProfileFields";
-import StatusScreen from "@/components/StatusScreen";
+import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch } from "@/lib/auth";
 import { streamChat, type AgentMode, type ChatProfile } from "@/lib/chat";
 import { ATTR, DISCLAIMER, PII_WARNING, REASON, SOURCE, STATUS_MARK, VALUE_SOURCE, VERDICT_MARK, day, errorMessage, s } from "@/lib/labels";
@@ -184,6 +184,15 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   const allMissing = rows.length > 0 && rows.every((c) => c.my_value.source === "MISSING");
   const evidence = rows.map((c) => c.evidence.text);
   const unparsed = detail?.requirements_status === "unparsed" || check?.result.reasons.includes("REQ_UNPARSED");
+  // EX-03 버튼: 공고 원문(원본 사이트, 없으면 원문 탭), 오류 제보(받을 저장소가 정해지기 전이라 꺼 둔다)
+  const unparsedActions = (
+    <StatusActions
+      items={[
+        detail?.detail_url ? { label: "공고 원문", href: detail.detail_url, external: true } : { label: "공고 원문", onClick: () => setTab("source") },
+        { label: "오류 제보", disabled: true, title: "오류 제보는 받을 저장소(팀 결정)가 정해진 뒤 붙습니다" },
+      ]}
+    />
+  );
   const verdict = check?.result.verdict;
 
   return (
@@ -249,8 +258,22 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
         )}
         {!checking && checkError && checkError !== "SERVICE_DEGRADED" && <div className="banner">{checkError}</div>}
       </section>
-      {checkError === "SERVICE_DEGRADED" && <StatusScreen code="SERVICE_DEGRADED" />}
-      {check?.meta?.stale && <StatusScreen code="STALE_DATA" />}
+      {checkError === "SERVICE_DEGRADED" && (
+        <StatusScreen code="SERVICE_DEGRADED" action={<StatusActions items={[{ label: "다시 시도", disabled: checking, onClick: () => void judge(form) }]} />} />
+      )}
+      {check?.meta?.stale && (
+        <StatusScreen
+          code="STALE_DATA"
+          action={
+            <StatusActions
+              items={[
+                { label: "판정 결과 보기", onClick: () => setTab("verify") },
+                { label: "다시 시도", disabled: checking, onClick: () => void judge(form) },
+              ]}
+            />
+          }
+        />
+      )}
 
       <div className="row tabs" role="tablist" aria-label="공고 상세">
         {(Object.keys(TAB_LABEL) as DetailTab[]).map((t) => (
@@ -267,7 +290,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
             정리된 원문 구역입니다. 판정 근거로 쓴 문구는 <mark>표시</mark>합니다. 출처 {SOURCE[detail?.source_system ?? ""] ?? "미상"} · 수집{" "}
             {detail?.fetched_at ? day(detail.fetched_at) : "미상"}
           </div>
-          {unparsed && <StatusScreen code="REQ_UNPARSED" />}
+          {unparsed && <StatusScreen code="REQ_UNPARSED" action={unparsedActions} />}
           {detail?.attachments && (
             <div className="muted">
               첨부 {s(detail.attachments.count ?? 0)}개
@@ -291,7 +314,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
 
       {tab === "verify" && (
         <>
-          <form className="panel" onSubmit={rejudge}>
+          <form className="panel" id="verify-form" onSubmit={rejudge}>
             <h2>내 기업 조건</h2>
             <div className="muted">값을 바꾸고 다시 판정하면 아래 표가 바뀝니다. 비워 둔 칸은 &lsquo;모름&rsquo;입니다. {PII_WARNING}</div>
             <ProfileFields form={form} onChange={setForm} />
@@ -301,8 +324,27 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
               </button>
             </div>
           </form>
-          {allMissing && <StatusScreen code="INSUFFICIENT_PROFILE" />}
-          {unparsed && <StatusScreen code="REQ_UNPARSED" />}
+          {allMissing && (
+            <StatusScreen
+              code="INSUFFICIENT_PROFILE"
+              action={
+                <StatusActions
+                  items={[
+                    {
+                      label: "값 입력",
+                      onClick: () => {
+                        const f = document.getElementById("verify-form");
+                        f?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        (f?.querySelector("input, select") as HTMLElement | null)?.focus();
+                      },
+                    },
+                    { label: "확인 필요 공고 보기", href: "/" },
+                  ]}
+                />
+              }
+            />
+          )}
+          {unparsed && <StatusScreen code="REQ_UNPARSED" action={unparsedActions} />}
           <section className="panel" role="tabpanel">
             <h2>조건별 검증</h2>
             {rows.length === 0 && !checking && <div className="muted">이 공고에서 자동 판정에 쓰는 조건이 없습니다. 원문 탭에서 자격 요건을 확인하세요.</div>}

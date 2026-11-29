@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
-import StatusScreen from "@/components/StatusScreen";
+import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch } from "@/lib/auth";
 import { SOURCE, day, errorMessage } from "@/lib/labels";
 
@@ -53,7 +53,7 @@ export default function OpsStatus() {
 
   return (
     <>
-      {stale && <StatusScreen code="STALE_DATA" detail="수집이 기준 시간보다 늦은 출처가 있습니다. 아래 출처별 수집 상태를 보세요." />}
+      {stale && <StatusScreen code="STALE_DATA" detail="수집이 기준 시간보다 늦은 출처가 있습니다. 아래 출처별 수집 상태를 보세요." action={<StatusActions items={[{ label: "다시 확인", onClick: load }]} />} />}
       <section className="panel">
         <div className="card-head">
           <h2>운영 지표</h2>

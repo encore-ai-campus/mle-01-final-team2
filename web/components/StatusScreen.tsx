@@ -67,12 +67,38 @@ export default function StatusScreen({ code, detail, action }: { code: Code; det
         <div className="status-action">
           {action ??
             (code === "ROLE_DENIED" ? (
-              <Link className="btn primary" href="/">
-                홈으로
-              </Link>
+              <StatusActions items={[{ label: "홈으로", href: "/" }]} />
             ) : null)}
         </div>
       </div>
     </section>
+  );
+}
+
+// 설계서 ③ 다음 행동 버튼. 첫 번째가 주 버튼이다. href면 링크, onClick이면 버튼, 둘 다 없으면 꺼진 버튼(title로 이유)
+export type StatusAction = { label: string; href?: string; external?: boolean; onClick?: () => void; disabled?: boolean; title?: string };
+
+export function StatusActions({ items }: { items: StatusAction[] }) {
+  return (
+    <div className="row status-actions">
+      {items.map((a, i) => {
+        const cls = i === 0 ? "primary" : "";
+        if (a.href && !a.disabled)
+          return a.external ? (
+            <a key={a.label} className={`btn ${cls}`} href={a.href} target="_blank" rel="noreferrer">
+              {a.label}
+            </a>
+          ) : (
+            <Link key={a.label} className={`btn ${cls}`} href={a.href}>
+              {a.label}
+            </Link>
+          );
+        return (
+          <button key={a.label} type="button" className={cls} onClick={a.onClick} disabled={a.disabled || !a.onClick} title={a.title}>
+            {a.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }

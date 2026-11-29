@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import ProfileFields from "@/components/ProfileFields";
-import StatusScreen from "@/components/StatusScreen";
+import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch } from "@/lib/auth";
 import { ATTR, REASON, SOURCE, VERDICT_MARK, day, errorMessage } from "@/lib/labels";
 import { EMPTY_PROFILE, hasPII, loadProfile, saveProfile, toApiProfile, type ProfileForm } from "@/lib/profile";
@@ -142,7 +142,7 @@ export default function FindPage() {
         <div className="grid">
           <label>
             검색어(공고명·내용)
-            <input value={query} onChange={(e) => setQuery(e.target.value)} maxLength={500} placeholder="비우면 판정만" />
+            <input id="query-input" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={500} placeholder="비우면 판정만" />
           </label>
           <label>
             출처
@@ -164,9 +164,43 @@ export default function FindPage() {
         </div>
       </form>
 
-      {error.code && <StatusScreen code={error.code} />}
+      {error.code === "PII_BLOCKED" && (
+        <StatusScreen
+          code="PII_BLOCKED"
+          action={
+            <StatusActions
+              items={[
+                {
+                  label: "범주로 입력",
+                  onClick: () => {
+                    const el = document.getElementById("query-input") as HTMLInputElement | null;
+                    el?.focus();
+                    el?.select();
+                  },
+                },
+                { label: "돌아가기", onClick: () => setError({ code: null, message: "" }) },
+              ]}
+            />
+          }
+        />
+      )}
+      {error.code === "SERVICE_DEGRADED" && (
+        <StatusScreen code="SERVICE_DEGRADED" action={<StatusActions items={[{ label: "다시 시도", onClick: () => void find() }]} />} />
+      )}
       {!error.code && error.message && <div className="banner">{error.message}</div>}
-      {resp?.meta?.stale && <StatusScreen code="STALE_DATA" />}
+      {resp?.meta?.stale && (
+        <StatusScreen
+          code="STALE_DATA"
+          action={
+            <StatusActions
+              items={[
+                { label: "판정 결과 보기", onClick: () => document.getElementById("notice-list")?.scrollIntoView({ behavior: "smooth", block: "start" }) },
+                { label: "다시 시도", onClick: () => void find() },
+              ]}
+            />
+          }
+        />
+      )}
 
       {resp && (
         <section className="panel">
@@ -204,32 +238,21 @@ export default function FindPage() {
           detail={`찾아본 범위: 공고 ${resp.searched?.notices.toLocaleString() ?? resp.evaluated.toLocaleString()}건 · 출처 ${resp.searched?.source === "ALL" ? "전체" : (SOURCE[resp.searched?.source ?? ""] ?? "전체")} · 마감 공고 ${resp.searched?.include_closed ? "포함" : "제외"}`}
           action={
             <>
-              <div className="row status-actions">
-                {resp.reason_codes?.includes("NO_TOPIC_MATCH") ? (
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={running}
-                    onClick={() => {
-                      setQuery("");
-                      void find(undefined, "");
-                    }}
-                  >
-                    검색어 비우고 다시 찾기
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="primary"
-                    onClick={() => document.getElementById("profile-form")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-                  >
-                    조건 수정
-                  </button>
-                )}
-                <Link className="btn" href="/notices">
-                  전체 공고 보기
-                </Link>
-              </div>
+              <StatusActions
+                items={[
+                  resp.reason_codes?.includes("NO_TOPIC_MATCH")
+                    ? {
+                        label: "검색어 비우고 다시 찾기",
+                        disabled: running,
+                        onClick: () => {
+                          setQuery("");
+                          void find(undefined, "");
+                        },
+                      }
+                    : { label: "조건 수정", onClick: () => document.getElementById("profile-form")?.scrollIntoView({ behavior: "smooth", block: "start" }) },
+                  { label: "전체 공고 보기", href: "/notices" },
+                ]}
+              />
               {resp.relax_hints?.length ? (
                 <ul className="why">
                   {resp.relax_hints.map((h) => (
@@ -246,7 +269,7 @@ export default function FindPage() {
         />
       )}
 
-      <div className="notice-list">
+      <div className="notice-list" id="notice-list">
         {shown.map((r) => {
           const c = r.conditions;
           const sat = c.filter((x) => x.status === "SATISFIED").length;
