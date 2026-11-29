@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ChatResult from "@/components/ChatResult";
 import PathGraph from "@/components/PathGraph";
 import ProfileFields from "@/components/ProfileFields";
+import ErrorReport from "@/components/ErrorReport";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch } from "@/lib/auth";
 import { streamChat, type AgentMode, type ChatProfile } from "@/lib/chat";
@@ -48,6 +49,7 @@ type Check = {
 };
 type Checks = {
   notice_id: string;
+  evaluation_id?: string;
   result: { verdict: string; reasons: string[]; structured: string; unparsed_text?: { chunk_id: string; label: string; text: string }[] };
   checks: Check[];
   by_result: Record<string, number>;
@@ -111,6 +113,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   const [checkError, setCheckError] = useState("");
   const [judgedRegion, setJudgedRegion] = useState("");
   const [question, setQuestion] = useState("");
+  const [reportOpen, setReportOpen] = useState(false);
   const explain = useChatRun(id, "eligibility");
   const qa = useChatRun(id, "notice_qa");
 
@@ -184,12 +187,18 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   const allMissing = rows.length > 0 && rows.every((c) => c.my_value.source === "MISSING");
   const evidence = rows.map((c) => c.evidence.text);
   const unparsed = detail?.requirements_status === "unparsed" || check?.result.reasons.includes("REQ_UNPARSED");
-  // EX-03 버튼: 공고 원문(원본 사이트, 없으면 원문 탭), 오류 제보(받을 저장소가 정해지기 전이라 꺼 둔다)
+  // EX-03 버튼: 공고 원문(원본 사이트, 없으면 원문 탭), 오류 제보(임시 저장 R-1: 서버 로컬 파일. 받을 곳은 팀 결정 뒤 바꾼다)
   const unparsedActions = (
     <StatusActions
       items={[
         detail?.detail_url ? { label: "공고 원문", href: detail.detail_url, external: true } : { label: "공고 원문", onClick: () => setTab("source") },
-        { label: "오류 제보", disabled: true, title: "오류 제보는 받을 저장소(팀 결정)가 정해진 뒤 붙습니다" },
+        {
+          label: "오류 제보",
+          onClick: () => {
+            setReportOpen(true);
+            setTimeout(() => document.getElementById("report-form")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
+          },
+        },
       ]}
     />
   );
@@ -291,6 +300,9 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
             {detail?.fetched_at ? day(detail.fetched_at) : "미상"}
           </div>
           {unparsed && <StatusScreen code="REQ_UNPARSED" action={unparsedActions} />}
+          {unparsed && reportOpen && (
+            <ErrorReport noticeId={id} evaluationId={check?.evaluation_id} reasonCodes={check?.result.reasons} onClose={() => setReportOpen(false)} />
+          )}
           {detail?.attachments && (
             <div className="muted">
               첨부 {s(detail.attachments.count ?? 0)}개
@@ -345,6 +357,9 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
             />
           )}
           {unparsed && <StatusScreen code="REQ_UNPARSED" action={unparsedActions} />}
+          {unparsed && reportOpen && (
+            <ErrorReport noticeId={id} evaluationId={check?.evaluation_id} reasonCodes={check?.result.reasons} onClose={() => setReportOpen(false)} />
+          )}
           <section className="panel" role="tabpanel">
             <h2>조건별 검증</h2>
             {rows.length === 0 && !checking && <div className="muted">이 공고에서 자동 판정에 쓰는 조건이 없습니다. 원문 탭에서 자격 요건을 확인하세요.</div>}
