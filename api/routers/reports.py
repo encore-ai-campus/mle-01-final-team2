@@ -1,0 +1,70 @@
+"""오류 제보 API(EX-03 "오류 제보" 버튼). 임시 기본값 R-1(사용자 결정 2026-11-29, 팀 검토 전): 로컬 jsonl에 저장.
+
+  POST /api/notices/{notice_id}/reports   로그인 사용자가 공고의 조건 해석·원문·판정 오류를 알린다
+  GET  /api/admin/reports                 관리자가 받은 제보를 최근 순으로 본다
+
+- 내용은 판정·목록과 같은 입력 가드를 거친다(식별 정보·지시 주입은 422). 걸린 내용은 저장하지 않는다.
+- 같은 사용자는 10분에 5건까지(메모리, 서버를 다시 켜면 풀림). 한도도 임시 기본값이다.
+- 받을 곳·처리 담당·보관 기간은 팀 결정 뒤 `api/repositories/error_reports.py`만 바꾼다.
+"""
+from __future__ import annotations
+
+import threading
+import time
+from collections import deque
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
+
+from ..core.errors import api_error, guard_text
+from ..dependencies import get_report_store
+from ..dependencies.auth import CurrentUser, get_current_user, require_admin
+from ..repositories.error_reports import ErrorReportStore
+
+router = APIRouter(tags=["reports"])
+
+KINDS = {"REQ_PARSE": "조건 해석이 틀림", "SOURCE_MISSING": "원문에 있는데 빠짐", "VERDICT_WRONG": "판정 결과가 틀림", "OTHER": "기타"}
+LIMIT, WINDOW = 5, 600
+_hits: dict[str, deque[float]] = {}
+_lock = threading.Lock()
+
+
+def _check_rate(who: str, now: float | None = None) -> None:
+    now = time.monotonic() if now is None else now
+    with _lock:
+        q = _hits.setdefault(who, deque())
+        while q and q[0] < now - WINDOW:
+            q.popleft()
+        if len(q) >= LIMIT:
+            raise api_error(429, "RATE_LIMITED", "제보가 짧은 시간에 많이 왔습니다. 몇 분 뒤 다시 보내 주세요.", retry_after_min=WINDOW // 60)
+        q.append(now)
+
+
+class ReportIn(BaseModel):
+    kind: Literal["REQ_PARSE", "SOURCE_MISSING", "VERDICT_WRONG", "OTHER"]
+    message: str = Field("", max_length=500)
+    evaluation_id: str | None = Field(None, max_length=80)
+    reason_codes: list[str] = Field(default_factory=list, max_length=10)
+
+
+@router.post("/api/notices/{notice_id}/reports", status_code=201)
+def create_report(notice_id: str, body: ReportIn, user: CurrentUser = Depends(get_current_user),
+                  store: ErrorReportStore = Depends(get_report_store)) -> dict:
+    if len(notice_id) > 80:
+        raise api_error(422, "INVALID_NOTICE_ID", "공고 ID가 너무 깁니다.")
+    message = body.message.strip()
+    guard_text(message, user.user_id)
+    _check_rate(user.user_id)
+    row = store.add(notice_id=notice_id, user_id=user.user_id, kind=body.kind, message=message, evaluation_id=body.evaluation_id,
+                    reason_codes=[c[:40] for c in body.reason_codes])
+    return {"report_id": row["report_id"], "created_at": row["created_at"],
+            "note": "제보를 받았습니다. 운영자가 확인한 뒤 요건 검수에 반영합니다."}
+
+
+@router.get("/api/admin/reports")
+def list_reports(notice_id: str | None = None, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200),
+                 user: CurrentUser = Depends(require_admin), store: ErrorReportStore = Depends(get_report_store)) -> dict:
+    rows = [r for r in store.rows() if not notice_id or r.get("notice_id") == notice_id]
+    rows.sort(key=lambda r: r.get("created_at", ""), reverse=True)
+    return {"total": len(rows), "kinds": KINDS, "items": rows[offset:offset + limit]}

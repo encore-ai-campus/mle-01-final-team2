@@ -210,3 +210,8 @@ ol.steps > li { margin-top: 12px; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 10px; }
 .kpi { border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 .kpi strong { font-size: 22px; }
+
+/* EX-03 오류 제보 폼: 상태 카드 바로 아래, 같은 폭 */
+.report-form { max-width: 760px; margin: 0 auto 16px; }
+.report-form h3 { margin: 0 0 6px; }
+.report-form label { display: flex; gap: 8px; align-items: center; margin-top: 10px; }

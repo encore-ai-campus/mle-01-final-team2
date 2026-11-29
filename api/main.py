@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .core.config import get_settings
-from .routers import admin, chat, eligibility, graph, health, me, meta, notices, reviews
+from .routers import admin, chat, eligibility, graph, health, me, meta, notices, reports, reviews
 
 
 def _log_deploy_problems(settings) -> None:
@@ -51,6 +51,7 @@ def create_app() -> FastAPI:
     app.include_router(meta.router)
     app.include_router(admin.router)
     app.include_router(reviews.router)
+    app.include_router(reports.router)
     return app
 
 

@@ -139,3 +139,11 @@ def get_review_store():
     from ..repositories.review_queue import ReviewQueueStore
 
     return ReviewQueueStore(QUEUE)
+
+
+@lru_cache
+def get_report_store():
+    """오류 제보(EX-03). 임시 기본값 R-1: 로컬 jsonl(data/reviews/error_reports.jsonl). 팀이 받을 곳을 정하면 바꾼다."""
+    from ..repositories.error_reports import ErrorReportStore
+
+    return ErrorReportStore()

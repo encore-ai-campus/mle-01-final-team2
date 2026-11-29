@@ -1,0 +1,44 @@
+"""오류 제보 저장소(EX-03 "오류 제보" 버튼, 결정 R-1).
+
+임시 기본값(사용자 결정 2026-11-29, 팀 검토 전): 로컬 jsonl `data/reviews/error_reports.jsonl`에 한 줄씩 덧붙인다.
+- `data/reviews/`는 git에서 빠진다. 서버 디스크에만 남으므로 서버를 새로 만들면 사라진다.
+- 받을 곳(Supabase 표·이슈 트래커 등), 보관 기간, 누가 읽고 처리하는지는 팀이 정한다. 정하면 이 클래스만 바꾼다(라우터는 그대로).
+- 이메일은 남기지 않는다. 로그인 ID만 남긴다.
+"""
+from __future__ import annotations
+
+import json
+import secrets
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+REPORTS = ROOT / "data" / "reviews" / "error_reports.jsonl"
+
+
+class ErrorReportStore:
+    def __init__(self, path: Path = REPORTS):
+        self.path = path
+        self._lock = threading.Lock()
+
+    def add(self, **fields) -> dict:
+        row = {"report_id": "r_" + secrets.token_hex(6), "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+               "status": "NEW", **fields}
+        with self._lock:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open("a", encoding="utf-8", newline="\n") as f:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        return row
+
+    def rows(self) -> list[dict]:
+        with self._lock:
+            if not self.path.exists():
+                return []
+            out = []
+            for line in self.path.read_text(encoding="utf-8").splitlines():
+                try:
+                    out.append(json.loads(line))
+                except ValueError:  # 쓰다 끊긴 줄은 건너뛴다
+                    continue
+            return out
