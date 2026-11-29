@@ -30,3 +30,6 @@ data/index/
 data/reviews/
 dist/
 data/mlflow/
+
+# 학습 산출물(어댑터·체크포인트, tools/sft_train_qlora.py). 용량이 커서 git 제외
+outputs/

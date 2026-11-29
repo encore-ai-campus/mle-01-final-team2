@@ -1,0 +1,10 @@
+# QLoRA 학습용(RunPod GPU 전용). 서버·CI 의존성(requirements*.txt, pyproject)에 넣지 않는다.
+# torch는 RunPod PyTorch 이미지에 든 것을 쓴다(CUDA와 맞춘 빌드). 설치: pip install -r deploy/runpod/requirements-train.txt
+# 실제로 쓴 버전은 학습 뒤 outputs/sft/<이름>/run_manifest.json의 versions에 남는다.
+transformers>=4.51
+peft>=0.15
+trl>=0.20
+bitsandbytes>=0.45
+accelerate>=1.6
+datasets>=3.5
+mlflow>=2.20
