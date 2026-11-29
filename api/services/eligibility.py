@@ -78,15 +78,21 @@ class EngineEligibilityService:
     def judge(self, req: EligibilityRequest) -> EligibilityResponse:
         from tools.graphrag.evaluator import Profile
 
+        from tools.graphrag import no_match
+
         search = self.retriever.search if self.retriever is not None else None
+        check = None
+        if no_match.enabled():
+            check = self.retriever.match_signals if self.retriever is not None else no_match.bm25_signals(self._engine.bm25)
         res = self._engine.query(Profile(**req.profile.model_dump()), req.question, req.top, req.include_closed, req.source,
-                                 search=search)
+                                 search=search, match_check=check)
         out = EligibilityResponse(evaluated=res["evaluated"], candidates=res["candidates"], counts=res["counts"],
                                   results=[self._row(r) for r in res["results"]], input_layer=self._engine.input_layer,
                                   searched={"notices": res["evaluated"], "source": req.source or "ALL",
                                             "include_closed": req.include_closed, "with_question": bool(req.question.strip())})
         if not res["results"]:
-            out = out.model_copy(update={"reason_codes": ["NO_MATCH"], "relax_hints": self.relax_hints(req, search)})
+            codes = ["NO_MATCH", "NO_TOPIC_MATCH"] if (res.get("no_match") or {}).get("no_match") else ["NO_MATCH"]
+            out = out.model_copy(update={"reason_codes": codes, "relax_hints": self.relax_hints(req, search)})
         return out
 
     def relax_hints(self, req: EligibilityRequest, search=None) -> list[dict]:

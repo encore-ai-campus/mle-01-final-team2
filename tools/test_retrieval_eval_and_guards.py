@@ -112,5 +112,35 @@ class GuardTests(unittest.TestCase):
         self.assertTrue(all(g["review"]["source_sha256"] == cur.get(nid) for nid, g in gold.items()))
 
 
+
+class NoMatchTests(unittest.TestCase):
+    def test_decide(self):
+        from graphrag import no_match
+        self.assertTrue(no_match.decide(0.2, 0.5))
+        self.assertFalse(no_match.decide(0.2, 0.7))   # 벡터가 높으면 결과를 낸다
+        self.assertFalse(no_match.decide(0.5, 0.5))   # 덮음이 높으면 결과를 낸다
+        self.assertTrue(no_match.decide(0.3, None))   # BM25만
+        self.assertFalse(no_match.decide(0.4, None))
+
+    def test_coverage_and_engine_query(self):
+        from graphrag import no_match
+        from graphrag.search import BM25
+        docs = [{"chunk_id": "c1", "notice_id": "n1", "text": "스마트공장 구축 지원 사업 공고"},
+                {"chunk_id": "c2", "notice_id": "n2", "text": "수출 바우처 해외 마케팅"}]
+        bm = BM25(docs)
+        self.assertGreater(bm.coverage("스마트공장 구축 지원"), bm.coverage("고양이 분양 상담"))
+        self.assertLessEqual(bm.coverage("스마트공장 구축 지원"), 1.0)
+        self.assertEqual(bm.coverage("고양이"), 0.0)
+        check = no_match.bm25_signals(bm)
+        self.assertTrue(check("고양이 분양 상담")["no_match"])
+        self.assertFalse(check("스마트공장 구축 지원")["no_match"])
+
+    def test_nomatch_rates(self):
+        rows = [{"kind": "normal", "no_match": False}, {"kind": "normal", "no_match": True},
+                {"kind": "negative", "no_match": True}, {"kind": "negative", "no_match": False}]
+        r = rv.nomatch_rates(rows)
+        self.assertEqual((r["normal_blocked_rate"], r["negative_false_hit_rate"]), (0.5, 0.5))
+
+
 if __name__ == "__main__":
     unittest.main()

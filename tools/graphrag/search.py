@@ -50,3 +50,13 @@ class BM25:
                 scores[i] += idf * tf * (self.k1 + 1) / denom
         best = sorted(scores.items(), key=lambda x: -x[1])[:top]
         return [(s, self.docs[i]) for i, s in best]
+
+    def coverage(self, query: str, allowed_notices: set[str] | None = None) -> float:
+        """가장 좋은 청크 점수 ÷ 질의 낱말이 모두 한 번씩 맞을 때의 점수 상한(0~1에 가깝다). 질의 길이에 덜 휘둘리는 '얼마나 맞나' 값."""
+        cap = 0.0
+        for t in set(tokenize(query)):
+            post = self.index.get(t)
+            if post:
+                cap += math.log(1 + (self.n - len(post) + 0.5) / (len(post) + 0.5)) * (self.k1 + 1)
+        top = self.search(query, allowed_notices, top=1)
+        return (top[0][0] / cap) if top and cap else 0.0

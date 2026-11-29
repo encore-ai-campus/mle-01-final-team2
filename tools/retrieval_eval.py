@@ -19,6 +19,8 @@
   python tools/retrieval_eval.py qrels                # 합치기·일치도
   python tools/retrieval_eval.py evaluate             # bm25/dense/rrf 평가
   python tools/retrieval_eval.py ineligible           # 서비스 지표
+  python tools/retrieval_eval.py nomatch              # '맞는 공고 없음' 문턱(개발 48 + 보류 24 질의)
+  python tools/retrieval_eval.py claude               # 다른 Claude의 블라인드 판정과 LLM 판정 비교(사람 아님)
 """
 from __future__ import annotations
 
@@ -74,6 +76,18 @@ QUERIES = [
     ("N03", "우주 관광 여행 경비 지원", "부정"), ("N04", "대학 입시 논술 과외 지원", "부정"),
     ("N05", "복권 당첨금 세금 감면", "부정"), ("N06", "아파트 층간소음 분쟁 조정 신청", "부정"),
     ("N07", "운전면허 시험 일정 안내", "부정"), ("N08", "개인 해외여행 항공권 할인", "부정"),
+]
+
+# '맞는 공고 없음' 문턱을 고른 뒤 한 번만 재는 보류 질의(H 일반, X 부정). 문턱 고를 때는 보지 않았다
+HOLDOUT = [
+    ("H01", "창업기업 사무실 임대료 지원"), ("H02", "중소기업 수출 물류비 지원"), ("H03", "청년 일자리 채용 지원금"),
+    ("H04", "기업 홈페이지 제작 지원"), ("H05", "제조기업 공정 자동화 지원"), ("H06", "해외 바이어 상담회 참가기업 모집"),
+    ("H07", "소상공인 온라인 마케팅 교육"), ("H08", "벤처기업 기술 보증 지원"), ("H09", "지역 특산품 브랜드 개발 지원"),
+    ("H10", "창업 경진대회 참가자 모집"), ("H11", "기업 연구소 연구인력 인건비 지원"), ("H12", "친환경 포장재 개발 지원"),
+    ("X01", "고양이 분양 입양 상담"), ("X02", "개인 스마트폰 요금 할인"), ("X03", "결혼식장 예약 할인 이벤트"),
+    ("X04", "중학생 영어 캠프 참가비 지원"), ("X05", "개인 치과 임플란트 비용 지원"), ("X06", "프로야구 시즌권 할인 판매"),
+    ("X07", "해외 유학생 비자 연장 안내"), ("X08", "가정용 정수기 렌탈 할인"), ("X09", "주식 투자 수익률 높이는 법"),
+    ("X10", "등산 동호회 회원 모집"), ("X11", "개인 이사 비용 지원"), ("X12", "웨딩 드레스 대여"),
 ]
 
 JUDGE_SYSTEM = """너는 정부·공공 지원사업 검색 평가의 판정자다. 질의와 후보 공고(제목·요약)를 보고 '주제 관련성'만 판정한다.
@@ -507,6 +521,62 @@ def cmd_ineligible(a) -> int:
     return 0
 
 
+def nomatch_rates(rows: list[dict]) -> dict:
+    """rows: [{kind: normal|negative, no_match: bool}] → 일반 질의를 잘못 비운 비율, 부정 질의를 거른 비율."""
+    nor = [r["no_match"] for r in rows if r["kind"] == "normal"]
+    neg = [r["no_match"] for r in rows if r["kind"] == "negative"]
+    return {"normal": len(nor), "normal_blocked": sum(nor), "negative": len(neg), "negative_blocked": sum(neg),
+            "normal_blocked_rate": round(sum(nor) / len(nor), 4) if nor else None,
+            "negative_false_hit_rate": round(1 - sum(neg) / len(neg), 4) if neg else None}
+
+
+def cmd_nomatch(a) -> int:
+    from graphrag import no_match
+    from graphrag.engine import Engine
+    from silver_labels import load_key
+    rt = Retrievers(Engine(), load_key())
+    sets = {"development": [(i, q, "negative" if i.startswith("N") else "normal") for i, q, _ in QUERIES],
+            "holdout": [(i, q, "negative" if i.startswith("X") else "normal") for i, q in HOLDOUT]}
+    out = {"measured_at": date.today().isoformat(), "rule": {"coverage_min_hybrid": no_match.COV_MIN_HYBRID, "dense_min": no_match.DENSE_MIN,
+                                                               "coverage_min_bm25_only": no_match.COV_MIN_BM25},
+           "note": "문턱은 development만 보고 골랐다. holdout은 그 뒤 한 번 쟀다. 대상은 모집 중 공고 전체(구조 필터 없음)", "sets": {}}
+    for name, qs in sets.items():
+        rows = []
+        for i, q, kind in qs:
+            s = rt.hybrid.match_signals(q, rt.open)
+            rows.append({"qid": i, "query": q, "kind": kind, **s, "no_match_bm25_only": no_match.decide(s["coverage"], None)})
+        out["sets"][name] = {"hybrid": nomatch_rates(rows),
+                             "bm25_only": nomatch_rates([{**r, "no_match": r["no_match_bm25_only"]} for r in rows]), "queries": rows}
+        print(name, json.dumps({k: out["sets"][name][k] for k in ("hybrid", "bm25_only")}, ensure_ascii=False))
+    _write_json(ROOT / f"data/eval/no_match_{date.today():%Y%m%d}.json", out)
+    return 0
+
+
+def cmd_claude(a) -> int:
+    """다른 Claude 에이전트가 블라인드 시트를 따로 판정한 값(claude_sheet_labels.csv)과 LLM 판정의 일치도. 사람 판정이 아니다."""
+    key = {r["pair_id"]: (r["qid"], r["notice_id"]) for r in _jsonl(OUT / "human_sheet_key.jsonl")}
+    with (OUT / "claude_sheet_labels.csv").open(encoding="utf-8-sig", newline="") as f:
+        cl = {key[r["pair_id"]]: int(r["label"]) for r in csv.DictReader(f) if r["label"].strip() in ("0", "1", "2")}
+    pairs = merge_llm(_jsonl(OUT / "judge_log.jsonl"))
+    agree = [(cl[k], pairs[k]["llm"]) for k in cl if pairs[k]["llm"] is not None]
+    dis = [k for k in cl if pairs[k]["llm"] is None]
+    side = Counter()
+    for k in dis:
+        p = pairs[k]
+        side["A와 같음" if cl[k] == p["a"] else "B와 같음" if cl[k] == p["b"] else "둘 다 다름"] += 1
+    bin_ = [(int(x >= 1), int(y >= 1)) for x, y in agree]
+    out = {"measured_at": date.today().isoformat(), "judge": "Claude(블라인드, 사람 아님)", "labeled": len(cl), "sheet": len(key),
+           "on_llm_agreed_pairs": {"n": len(agree), "agreement": round(sum(x == y for x, y in agree) / len(agree), 4),
+                                   "kappa": kappa([x for x, _ in agree], [y for _, y in agree]),
+                                   "binary_agreement_rel_ge1": round(sum(x == y for x, y in bin_) / len(bin_), 4),
+                                   "confusion_claude_vs_llm": {f"{x}-{y}": n for (x, y), n in sorted(Counter(agree).items())}},
+           "on_llm_disagreed_pairs": {"n": len(dis), **dict(side)},
+           "note": "사람 판정을 대신하지 않는다. qrels에는 넣지 않았다"}
+    _write_json(OUT / "claude_vs_llm.json", out)
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -521,9 +591,11 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("evaluate")
     i = sub.add_parser("ineligible")
     i.add_argument("--profiles", type=int, default=100)
+    sub.add_parser("nomatch")
+    sub.add_parser("claude")
     a = ap.parse_args(argv)
     return {"pool": cmd_pool, "judge": cmd_judge, "sheet": cmd_sheet, "qrels": cmd_qrels, "evaluate": cmd_evaluate,
-            "ineligible": cmd_ineligible}[a.cmd](a)
+            "ineligible": cmd_ineligible, "nomatch": cmd_nomatch, "claude": cmd_claude}[a.cmd](a)
 
 
 if __name__ == "__main__":

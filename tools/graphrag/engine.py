@@ -65,14 +65,20 @@ class Engine:
         return out
 
     def query(self, prof: Profile, question: str = "", top: int = 10, include_closed: bool = False, source: str | None = None,
-              search=None) -> dict:
-        """search: (질문, 허용 공고 id 집합, top) -> [(점수, 청크)]. 비우면 BM25. 하이브리드(BM25+벡터 RRF)는 agent.rag가 준다."""
+              search=None, match_check=None) -> dict:
+        """search: (질문, 허용 공고 id 집합, top) -> [(점수, 청크)]. 비우면 BM25. 하이브리드(BM25+벡터 RRF)는 agent.rag가 준다.
+
+        match_check: (질문, 허용 공고 id 집합) -> {..., "no_match": bool}. 주면 질문 주제에 맞는 공고가 없을 때 결과를 비우고
+        `no_match`에 신호를 남긴다(`no_match.py`). 비우면 늘 검색 결과를 낸다."""
         ev = self.evaluate_all(prof, include_closed)
         if source:
             ev = [e for e in ev if self.by_id[e["notice_id"]]["source"] == source]
         counts = Counter(e["verdict"] for e in ev)
         cand = {e["notice_id"]: e for e in ev if e["verdict"] != NOT_ELIGIBLE}
         ranked: list[dict] = []
+        signals = match_check(question, set(cand)) if (match_check and question.strip() and cand) else None
+        if signals and signals.get("no_match"):
+            return {"counts": dict(counts), "evaluated": len(ev), "candidates": len(cand), "results": [], "no_match": signals}
         if question.strip():
             hits = (search or self.bm25.search)(question, set(cand), top=top * 20)
             best: dict[str, tuple[float, list]] = {}
@@ -88,7 +94,7 @@ class Engine:
         else:
             for e in list(cand.values())[:top]:
                 ranked.append({"score": None, "chunks": [], **e})
-        return {"counts": dict(counts), "evaluated": len(ev), "candidates": len(cand), "results": ranked}
+        return {"counts": dict(counts), "evaluated": len(ev), "candidates": len(cand), "results": ranked, "no_match": signals}
 
     def show(self, res: dict) -> str:
         lines = [f"평가 {res['evaluated']}건 → " + ", ".join(f"{k} {v}" for k, v in res["counts"].items()) + f" | 후보 {res['candidates']}건"]
