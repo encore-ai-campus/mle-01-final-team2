@@ -30,6 +30,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import condition_baseline_v11 as cb  # noqa: E402
 import condition_recall_analysis as ra  # noqa: E402
 import evaluate_condition_pipeline_v11 as ev  # noqa: E402
+import evaluate_conditions_v12 as v12  # noqa: E402
 
 SFT = ROOT / "data" / "sft" / "conditions_v1"
 ENV_KEYS = ("VLLM_BASE_URL", "VLLM_MODEL", "VLLM_API_KEY")
@@ -138,7 +139,7 @@ def build_messages(e: dict, shots: list[dict], with_fields: bool) -> list[dict]:
 
 
 def run(split: str, client=None, oracle: bool = False, limit: int | None = None, sft_dir: Path = SFT,
-        with_fields: bool = False, fewshot: int = 0) -> dict:
+        with_fields: bool = False, fewshot: int = 0, policy: str = "1.1.0") -> dict:
     examples = ev.read_jsonl(sft_dir / f"{split}.jsonl")[:limit or None]
     shots: list[dict] = []
     if fewshot:
@@ -151,6 +152,10 @@ def run(split: str, client=None, oracle: bool = False, limit: int | None = None,
     gold_dir = ROOT / cfg["gold_dir"]
     pre = ev.preflight(gold_dir, ROOT / cfg["condition_predictions"], ROOT / cfg["logic_predictions"])
     pre["errors"] = cb.portable_component_errors(pre["errors"], gold_dir)
+    if policy == "1.2.0":  # 정답 v1.2 + 예측 정규화(tools/evaluate_conditions_v12.py)
+        gold_dir = v12.GOLD_DIR
+    elif policy != "1.1.0":
+        raise ValueError(f"모르는 채점 정책: {policy}")
     ids = {e["metadata"]["notice_id"] for e in examples}
     gold = [r for r in ev.read_jsonl(gold_dir / "reviewed_condition_gold.jsonl") if r["notice_id"] in ids]
     logic = [r for r in ev.read_jsonl(gold_dir / "reviewed_logic_gold.jsonl") if r["notice_id"] in ids]
@@ -176,9 +181,12 @@ def run(split: str, client=None, oracle: bool = False, limit: int | None = None,
             continue
         g = by_id[nid]
         preds += to_predictions(nid, g["source_text"], g["source_field"], conds)
+    if policy == "1.2.0":
+        preds = v12.normalize_predictions(preds, {r["notice_id"]: r["source_text"] for r in gold})
     result = ev.evaluate_records(gold, logic, preds, [])
     model = "oracle(정답 그대로)" if oracle else getattr(client, "model", "unknown")
     summary = cb.summarize(result, pre, f"SFT {split} · {model} · 예측 {len(preds)}개", with_logic=False)
+    summary["policy_version"] = policy
     lat = sorted(latencies)
     summary["sft"] = {"split": split, "model": model, "examples": len(examples), "failures": failures,
                       "parse_ok_rate": round(1 - len(failures) / len(examples), 4) if examples else None,
@@ -214,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path)
     ap.add_argument("--fields", action="store_true", help="닫힌 필드 목록을 시스템 지시에 붙인다(진단 점수 N1+N3도 낸다)")
     ap.add_argument("--fewshot", type=int, default=0, help="학습 묶음에서만 뽑은 예시 수")
+    ap.add_argument("--policy", default="1.1.0", choices=("1.1.0", "1.2.0"), help="1.2.0이면 정답 v1.2·예측 정규화")
+    ap.add_argument("--sft-dir", type=Path, default=SFT, help="SFT 묶음(정책 1.2.0이면 data/sft/conditions_v2 권장)")
     a = ap.parse_args(argv)
     client = None
     if not a.oracle:
@@ -222,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:
             print("VLLM_BASE_URL·VLLM_MODEL이 비어 있다(.env 또는 환경 변수). --oracle로 경로만 점검할 수 있다", file=sys.stderr)
             return 2
         client = OpenAICompatClient(env["VLLM_BASE_URL"], env["VLLM_MODEL"], env.get("VLLM_API_KEY"))
-    s = run(a.split, client, a.oracle, a.limit, with_fields=a.fields, fewshot=a.fewshot)
+    s = run(a.split, client, a.oracle, a.limit, sft_dir=a.sft_dir, with_fields=a.fields, fewshot=a.fewshot, policy=a.policy)
     label = ("oracle" if a.oracle else a.label) + ("-fields" if a.fields else "") + (f"-shot{a.fewshot}" if a.fewshot else "")
     out = a.out or ROOT / "data" / "eval" / f"sft_{label}_{a.split.replace('/', '-')}_{date.today():%Y%m%d}.json"
     out.parent.mkdir(parents=True, exist_ok=True)

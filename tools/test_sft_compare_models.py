@@ -65,7 +65,7 @@ class ArmTests(unittest.TestCase):
             self.assertIsNotNone(rows["fields-shot2"]["diag_f1_N1_N3"])
             md = c.to_markdown("test", out["rows"], {"tp": 3, "fp": 8, "fn": 20, "precision": 0.27, "recall": 0.13, "f1": 0.18})
             self.assertIn("| qlora |", md)
-            self.assertIn("규칙 v3", md)
+            self.assertIn("규칙 최신판", md)
 
     def test_preview_has_no_model_call(self):
         p = c.prompt_preview("test", c.parse_arm("fields-shot2"))

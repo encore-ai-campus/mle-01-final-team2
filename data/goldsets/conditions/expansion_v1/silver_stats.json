@@ -1,0 +1,26 @@
+{
+  "labels_reviewed": 98,
+  "judge_verdicts": {
+    "OK": 60,
+    "FIX": 37,
+    "DROP": 1
+  },
+  "judge_ok_rate": 0.6122,
+  "judge_proposed": {
+    "fix": 37,
+    "drop": 1,
+    "missing": 17
+  },
+  "accepted": {
+    "fix": 8,
+    "drop": 1,
+    "add": 11
+  },
+  "final_conditions": 108,
+  "notices": 24,
+  "judge_failures": [],
+  "created_at": "2026-11-29",
+  "status": "은 라벨(AI 작성·AI 판사·작성자 조정). 사람 검수 전, 공식 시험에 섞지 않는다",
+  "annotator_a": "Claude Opus 5.5",
+  "judge": "gpt-6-luna"
+}

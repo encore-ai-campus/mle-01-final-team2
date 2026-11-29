@@ -1,0 +1,124 @@
+{
+  "version": "1.2",
+  "created_at": "2026-11-29",
+  "status": "사용자 결정(2026-11-29, 팀 검토 전). v1.1을 기계적으로 바꾼 판이며 사람 재검수는 하지 않았다",
+  "source": {
+    "dir": "data/goldsets/conditions/v1.1/20261126/final30/development",
+    "reviewed_condition_gold.jsonl": "8450df33455daced4c5e95ca2a51ca262e88c53476c7a8a18e38b3164a52ee76",
+    "reviewed_logic_gold.jsonl": "e74adee73086cf1304ecee9d06f988c0f6af86c4149a9c7eb439e6a9509e08e3"
+  },
+  "field_map": "configs/condition_field_map_v1.json",
+  "transforms": [
+    "N1",
+    "N3",
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "notices": 30,
+  "conditions": 116,
+  "changed_conditions_by_transform": {
+    "N3": 35,
+    "S3": 5,
+    "S1": 8,
+    "S2": 2,
+    "N1": 1
+  },
+  "span_changes": [
+    {
+      "notice_id": "KSTARTUP:176813",
+      "gold_condition_id": "GOLD:CLG4YUJX3JBDNDXIIAIMP6HK",
+      "before": "창업 7년 미만의 기업",
+      "after": "창업 7년 미만"
+    },
+    {
+      "notice_id": "KSTARTUP:178507",
+      "gold_condition_id": "GOLD:RKY5YC5WF6UKLIPCFCPOBLSC",
+      "before": "사업 개시일로부터 7년이 지나지 아니한* 기업",
+      "after": "사업 개시일로부터 7년이 지나지 아니한*"
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000118182",
+      "gold_condition_id": "GOLD:VPS4NR5FIET4BQFGJ4YRBTER",
+      "before": "- 「사회적기업 육성법」 제2조에 의한 사회적기업(비영리사업자 가능)",
+      "after": "「사회적기업 육성법」 제2조에 의한 사회적기업(비영리사업자 가능)"
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000118182",
+      "gold_condition_id": "GOLD:BP3Y47M5FUWWJYFGJHP3D2DF",
+      "before": "-「경기도 사회적경제 기본조례」 제2조에 의한 예비사회적기업",
+      "after": "「경기도 사회적경제 기본조례」 제2조에 의한 예비사회적기업"
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000118182",
+      "gold_condition_id": "GOLD:JB3FUI37RSO2M425UG5TFERN",
+      "before": "-「협동조합기본법」 제2조에 의한 협동조합(비영리사업자 가능)",
+      "after": "「협동조합기본법」 제2조에 의한 협동조합(비영리사업자 가능)"
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000118182",
+      "gold_condition_id": "GOLD:YN5LOI5WGWIRFPR5NFKMYFSG",
+      "before": "-「경기도 사회적경제 기본조례」 제2조에 의한 마을기업",
+      "after": "「경기도 사회적경제 기본조례」 제2조에 의한 마을기업"
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000118182",
+      "gold_condition_id": "GOLD:BWZKRDSI567HUS6IFN4GJ3HL",
+      "before": "-「경기도 사회적경제 기본조례」 제2조에 의한 예비마을기업",
+      "after": "「경기도 사회적경제 기본조례」 제2조에 의한 예비마을기업"
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000118182",
+      "gold_condition_id": "GOLD:UOAGRRT2R3XTU2SNSXFR242C",
+      "before": "-「소비자생활협동조합법」 제2조에 의한 소비자생활협동조합(비영리사업자 가능)",
+      "after": "「소비자생활협동조합법」 제2조에 의한 소비자생활협동조합(비영리사업자 가능)"
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000118182",
+      "gold_condition_id": "GOLD:5JIPAID7CCBFOU3RIOTPMKOI",
+      "before": "-「국민기초생활보장법」 제18조에 의한 자활기업",
+      "after": "「국민기초생활보장법」 제18조에 의한 자활기업"
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000118182",
+      "gold_condition_id": "GOLD:A4WSO43TKQWP7ID5FPS7U7HO",
+      "before": "-「벤처기업육성에 관한 특별법」 제2조에 의한 소셜벤처기업",
+      "after": "「벤처기업육성에 관한 특별법」 제2조에 의한 소셜벤처기업"
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126715",
+      "gold_condition_id": "GOLD:3HUEFEUMXRG65C4ERUYF3QZM",
+      "before": "국내기업은 접수마감일 현재 사업자등록증 및 법인등기부등본 기준으로 창업 1년 이상 경과",
+      "after": "창업 1년 이상 경과"
+    },
+    {
+      "notice_id": "KSTARTUP:176387",
+      "gold_condition_id": "GOLD:UXPA362Y6IMQQIHYKLAPLSE3",
+      "before": "2년 미만 기업",
+      "after": "2년 미만"
+    },
+    {
+      "notice_id": "KSTARTUP:177051",
+      "gold_condition_id": "GOLD:SJF7RZ7LU57D5SYSQ722BT5R",
+      "before": "공고일 기준 창업 후 7년* 이내",
+      "after": "창업 후 7년* 이내"
+    },
+    {
+      "notice_id": "KSTARTUP:177292",
+      "gold_condition_id": "GOLD:IQQ5CZERF3KW2QBCVURFBWQN",
+      "before": "창업 3년 이내 기업",
+      "after": "창업 3년 이내"
+    },
+    {
+      "notice_id": "KSTARTUP:177857",
+      "gold_condition_id": "GOLD:XV7NNESGEASTNJF7W3QA6KTS",
+      "before": "창업 7년 이내 초기 기업",
+      "after": "창업 7년 이내"
+    }
+  ],
+  "decisions": "docs/DECISIONS_조건정답_v1.2_정책1.2.0_v0.1.md",
+  "files": {
+    "reviewed_condition_gold.jsonl": "62c42dd07d0eee143cd31c78d43e9b10d75ab39e1cd503e84515162d024c475c",
+    "reviewed_logic_gold.jsonl": "e74adee73086cf1304ecee9d06f988c0f6af86c4149a9c7eb439e6a9509e08e3"
+  }
+}
