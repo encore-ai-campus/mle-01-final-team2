@@ -1,6 +1,6 @@
 "use client";
 // SCR-06 운영 현황. 위: M-01 운영 지표·수집 상태·큐(OpsStatus). 아래: /health·/health/llm·/health/graph·/health/index 카드.
-// 상태는 글자로도 적는다(색에만 의존하지 않음). 요건 검수 큐는 /admin/reviews.
+// 상태는 글자로도 적는다(색에만 의존하지 않음). 요건 검수 큐는 /admin/reviews, 오류 제보는 /admin/reports.
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
@@ -105,6 +105,8 @@ export default function AdminPage() {
         </button>
         {" · "}
         <Link href="/admin/reviews">요건 검수 큐</Link>
+        {" · "}
+        <Link href="/admin/reports">오류 제보</Link>
       </div>
       <div className="status-grid">
         {KINDS.map(({ kind, title, desc }) => {

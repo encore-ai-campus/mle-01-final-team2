@@ -1,7 +1,7 @@
 """오류 제보 API(EX-03 "오류 제보" 버튼). 임시 기본값 R-1(사용자 결정 2026-11-29, 팀 검토 전): 로컬 jsonl에 저장.
 
   POST /api/notices/{notice_id}/reports   로그인 사용자가 공고의 조건 해석·원문·판정 오류를 알린다
-  GET  /api/admin/reports                 관리자가 받은 제보를 최근 순으로 본다
+  GET  /api/admin/reports                 관리자가 받은 제보를 최근 순으로 본다(종류·공고 필터, 종류별 건수, 공고명). 화면 /admin/reports
 
 - 내용은 판정·목록과 같은 입력 가드를 거친다(식별 정보·지시 주입은 422). 걸린 내용은 저장하지 않는다.
 - 같은 사용자는 10분에 5건까지(메모리, 서버를 다시 켜면 풀림). 한도도 임시 기본값이다.
@@ -18,9 +18,10 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from ..core.errors import api_error, guard_text
-from ..dependencies import get_report_store
+from ..dependencies import get_notice_service, get_report_store
 from ..dependencies.auth import CurrentUser, get_current_user, require_admin
 from ..repositories.error_reports import ErrorReportStore
+from ..services.notices import NoticeService
 
 router = APIRouter(tags=["reports"])
 
@@ -62,9 +63,27 @@ def create_report(notice_id: str, body: ReportIn, user: CurrentUser = Depends(ge
             "note": "제보를 받았습니다. 운영자가 확인한 뒤 요건 검수에 반영합니다."}
 
 
+def _title(notices: NoticeService, nid: str, cache: dict[str, str | None]) -> str | None:
+    if nid not in cache:
+        try:
+            d = notices.get(nid)
+            cache[nid] = d.title if d else None
+        except Exception:  # 공고 데이터가 없는 환경(시험 등): 제목 없이 ID만
+            cache[nid] = None
+    return cache[nid]
+
+
 @router.get("/api/admin/reports")
-def list_reports(notice_id: str | None = None, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200),
-                 user: CurrentUser = Depends(require_admin), store: ErrorReportStore = Depends(get_report_store)) -> dict:
-    rows = [r for r in store.rows() if not notice_id or r.get("notice_id") == notice_id]
+def list_reports(notice_id: str | None = Query(None, max_length=80), kind: str | None = Query(None, max_length=20),
+                 offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200),
+                 user: CurrentUser = Depends(require_admin), store: ErrorReportStore = Depends(get_report_store),
+                 notices: NoticeService = Depends(get_notice_service)) -> dict:
+    rows = [r for r in store.rows() if not notice_id or notice_id in (r.get("notice_id") or "")]
+    counts = {k: 0 for k in KINDS}
+    for r in rows:
+        counts[r.get("kind", "OTHER")] = counts.get(r.get("kind", "OTHER"), 0) + 1
+    rows = [r for r in rows if not kind or r.get("kind") == kind]
     rows.sort(key=lambda r: r.get("created_at", ""), reverse=True)
-    return {"total": len(rows), "kinds": KINDS, "items": rows[offset:offset + limit]}
+    cache: dict[str, str | None] = {}
+    items = [{**r, "notice_title": _title(notices, r.get("notice_id", ""), cache)} for r in rows[offset:offset + limit]]
+    return {"total": len(rows), "counts": counts, "kinds": KINDS, "items": items}
