@@ -28,6 +28,13 @@ class DeployCheckTest(unittest.TestCase):
     def test_good_prod_settings_pass(self):
         self.assertEqual(levels(), [])
 
+    def test_supabase_url_keeps_base_only(self):
+        # 대시보드의 REST 주소를 그대로 넣어도 기본 주소만 쓴다(그래야 /auth/v1·토큰 발급자가 맞는다)
+        for raw in ["https://x.supabase.co", "https://x.supabase.co/", "https://x.supabase.co/rest/v1/", " https://x.supabase.co/rest/v1 ",
+                    "https://x.supabase.co/auth/v1"]:
+            self.assertEqual(Settings(_env_file=None, SUPABASE_URL=raw).supabase_url, "https://x.supabase.co", raw)
+        self.assertIsNone(Settings(_env_file=None, SUPABASE_URL="").supabase_url or None)
+
     def test_missing_metrics_token_warns_in_prod_only(self):
         self.assertEqual([lv for lv, m in levels(METRICS_TOKEN=None) if "METRICS_TOKEN" in m], ["WARN"])
         self.assertEqual([m for _, m in levels("local", METRICS_TOKEN=None) if "METRICS_TOKEN" in m], [])

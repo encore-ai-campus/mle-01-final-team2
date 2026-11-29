@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import AliasChoices, Field, SecretStr
+import re
+
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -56,6 +58,15 @@ class Settings(BaseSettings):
     vllm_api_key: SecretStr | None = _env("VLLM_API_KEY")
     vllm_model: str | None = _env("VLLM_MODEL")
     vllm_timeout_s: float = Field(default=60.0, validation_alias="VLLM_TIMEOUT_S")
+
+    @field_validator("supabase_url")
+    @classmethod
+    def _base_url(cls, v: str | None) -> str | None:
+        """대시보드에서 REST 주소(https://<ref>.supabase.co/rest/v1/)를 그대로 붙여 넣어도 기본 주소만 쓴다.
+        로그인 확인은 기본 주소 + /auth/v1로 만들므로, 경로가 남으면 JWKS·토큰 발급자가 404·불일치가 된다."""
+        if not v:
+            return v
+        return re.sub(r"/(rest|auth)/v1/?$", "", v.strip()).rstrip("/") or None
 
     @property
     def auth_configured(self) -> bool:
