@@ -124,12 +124,12 @@ X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 | Q-6 | 검수 요건 Aura 적재 | 안 함(서비스는 파일) | 같은 파일 | |
 | Q-7 | "원문에 조건 없음" + 전체 확인 공고의 ELIGIBLE | 허용(Q-3과 함께) | 평가기 | |
 | L-1 | 관리자 지정 | 환경변수 허용 목록(`ADMIN_EMAILS`, `ADMIN_USER_IDS`). X-6 SQL에 `profiles.role`도 있음 | `api/dependencies/auth.py` | |
-| L-2 | 로그인 방법 | Google + 이메일 링크. Google은 2026-11-30 Supabase를 사용자 계정으로 옮기며 켠다 | Supabase 설정 | |
+| L-2 | 로그인 방법 | Google + 이메일 링크. **Google 켬(2026-11-30)**: Supabase Google 제공자 + Google Cloud OAuth 클라이언트(웹). 로컬 `/login` → Google → Supabase 콜백 → `/login`으로 로그인 확인, 가입 트리거가 `profiles`(role=user)를 만듦. 동의 화면이 테스트 상태면 테스트 사용자만 로그인된다. 배포 웹 주소가 정해지면 Google 승인 원본·Supabase Site URL·Redirect URLs에 더한다 | Supabase 설정, Google Cloud 콘솔 | |
 | L-3 | 거절한 관리자 접근 기록 | 앱 로그(`jiwongak.audit`), `audit_logs` 표가 생기면 거기로 | `api/dependencies/auth.py` | |
 
 ## 4. 아직 남은 사람 작업
 
-- 2026-11-30: ~~X-6 SQL 적용~~(적용함). ~~`.env`에 `SUPABASE_URL`·`SUPABASE_KEY`·`SUPABASE_SECRET_KEY` 넣기~~(넣음, Auth·JWKS·서비스 키 확인, 배포 점검 Supabase 오류 0). 남은 것: Aura 이전, Google 로그인 켜기, AWS 배포
+- 2026-11-30: ~~X-6 SQL 적용~~(적용함). ~~`.env`에 `SUPABASE_URL`·`SUPABASE_KEY`·`SUPABASE_SECRET_KEY` 넣기~~(넣음, Auth·JWKS·서비스 키 확인, 배포 점검 Supabase 오류 0). 남은 것: Aura 이전, ~~Google 로그인 켜기~~(켬, 로컬 로그인 확인), AWS 배포
 - ~~Drive 기획보고서 NFR-N02, 기초 설계 §7.1·§8 문구 수정(X-1·X-2)~~ 2026-11-29 반영(기획보고서 v3.10, 기초 설계 v3.9)
 - R-1: 오류 제보를 받을 곳·처리 담당·보관 기간을 정하고 저장소를 바꾼다(지금은 서버 로컬 파일)
 - 팀 회의에서 이 문서의 "팀 결정" 칸 채우기. 바꾸는 항목은 해당 PR을 따로 연다
@@ -138,6 +138,7 @@ X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 
 | 날짜 | 내용 |
 |---|---|
+| 2026-11-30 | L-2 Google 로그인 켬, 로컬에서 로그인·profiles 생성 확인 |
 | 2026-11-30 | Supabase 키 3개 확인. `SUPABASE_URL`에 `/rest/v1`이 붙어도 기본 주소만 쓰게 고침 |
 | 2026-11-30 | X-6 SQL을 Supabase에 적용, 확인 결과 기록 |
 | 2026-11-29 | R-1 처리 상태 버튼(임시 4단계) 추가 |
