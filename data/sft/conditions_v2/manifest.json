@@ -1,0 +1,139 @@
+{
+  "format_version": "sft-conditions-1",
+  "status": "사용자 결정(2026-11-29, 팀 검토 전)",
+  "task": "공고 자격 문장 → 조건 JSON(조건 유형·범주·필드·연산자·값·단위·근거 문구)",
+  "source": {
+    "gold_dir": "data/goldsets/conditions/v1.2/20261129/final30/development",
+    "gold_sha256": "62c42dd07d0eee143cd31c78d43e9b10d75ab39e1cd503e84515162d024c475c",
+    "notice_count": 30,
+    "condition_count": 116
+  },
+  "split": {
+    "unit": "notice(같은 원문은 한 묶음)",
+    "seed": 20261129,
+    "test": [
+      "BIZINFO:PBLN_000000000117168",
+      "BIZINFO:PBLN_000000000118927",
+      "BIZINFO:PBLN_000000000125974",
+      "KSTARTUP:176659",
+      "KSTARTUP:176813",
+      "KSTARTUP:177292"
+    ],
+    "test_conditions": 23,
+    "train_all": 24,
+    "folds": [
+      {
+        "fold": 0,
+        "train": 18,
+        "eval": [
+          "BIZINFO:PBLN_000000000122876",
+          "BIZINFO:PBLN_000000000125345",
+          "BIZINFO:PBLN_000000000126490",
+          "BIZINFO:PBLN_000000000126715",
+          "BIZINFO:PBLN_000000000128028",
+          "KSTARTUP:177447"
+        ],
+        "eval_conditions": 23
+      },
+      {
+        "fold": 1,
+        "train": 18,
+        "eval": [
+          "BIZINFO:PBLN_000000000126899",
+          "BIZINFO:PBLN_000000000127992",
+          "KSTARTUP:176001",
+          "KSTARTUP:176482",
+          "KSTARTUP:177857",
+          "KSTARTUP:179386"
+        ],
+        "eval_conditions": 17
+      },
+      {
+        "fold": 2,
+        "train": 18,
+        "eval": [
+          "BIZINFO:PBLN_000000000117340",
+          "BIZINFO:PBLN_000000000117526",
+          "BIZINFO:PBLN_000000000118182",
+          "BIZINFO:PBLN_000000000119490",
+          "KSTARTUP:178507",
+          "KSTARTUP:178610"
+        ],
+        "eval_conditions": 35
+      },
+      {
+        "fold": 3,
+        "train": 18,
+        "eval": [
+          "BIZINFO:PBLN_000000000125094",
+          "KSTARTUP:176387",
+          "KSTARTUP:177051",
+          "KSTARTUP:177469",
+          "KSTARTUP:177506",
+          "KSTARTUP:179676"
+        ],
+        "eval_conditions": 18
+      }
+    ]
+  },
+  "contamination": {
+    "test_vs_train_all": {
+      "n": 10,
+      "threshold": 0.5,
+      "max_overlap": 0.25,
+      "flagged": [],
+      "notice_overlap": [],
+      "ok": true
+    },
+    "fold_0": {
+      "n": 10,
+      "threshold": 0.5,
+      "max_overlap": 0.0568,
+      "flagged": [],
+      "notice_overlap": [],
+      "ok": true
+    },
+    "fold_1": {
+      "n": 10,
+      "threshold": 0.5,
+      "max_overlap": 0.0336,
+      "flagged": [],
+      "notice_overlap": [],
+      "ok": true
+    },
+    "fold_2": {
+      "n": 10,
+      "threshold": 0.5,
+      "max_overlap": 0.087,
+      "flagged": [],
+      "notice_overlap": [],
+      "ok": true
+    },
+    "fold_3": {
+      "n": 10,
+      "threshold": 0.5,
+      "max_overlap": 0.0,
+      "flagged": [],
+      "notice_overlap": [],
+      "ok": true
+    }
+  },
+  "ok": true,
+  "files": {
+    "test": "test.jsonl",
+    "train_all": "train_all.jsonl",
+    "cv": "cv/fold_<k>/{train,eval}.jsonl"
+  },
+  "file_sha256": {
+    "cv/fold_0/eval.jsonl": "f4d0d672740e798c73c78ba4a182137b3d737d7e53b336e4be6113629eb43491",
+    "cv/fold_0/train.jsonl": "67acbe4f53422ef10f5958e56f145adfa9438d5b7e5b802b602949b714611229",
+    "cv/fold_1/eval.jsonl": "e5e7f50c01090917ef45e66b21e7b47b0133fbe10b40b2d7788c2ca215e80547",
+    "cv/fold_1/train.jsonl": "e2184aea16587e22c027b2cf6978649b97a635e7df87a01656c09dd17626216a",
+    "cv/fold_2/eval.jsonl": "46356a688e921c56e12c5fd91913ee99bd1ad8a98209819972bffbe2676974c3",
+    "cv/fold_2/train.jsonl": "b2667b7c96d84e00278f062bbbf0c64a241f8c3503d7b3778eb22e8f0bb73a1a",
+    "cv/fold_3/eval.jsonl": "729a5320b24b51d15f7ddfe336dc7e21ec4fb5344ff5162166f20a5748a19f16",
+    "cv/fold_3/train.jsonl": "bc7cc0e775b8d209cc8a63298a9a61c9d166b3ba848e43382884e7574f176041",
+    "test.jsonl": "3692c5583635b4cbc238f92dad14f83752b3f13a14013b6d88cadd321b297d5c",
+    "train_all.jsonl": "79602cb52cd8d78ee5a82fbc99b433b522adfc3f335ca8ad4747fdeabb1ed399"
+  }
+}

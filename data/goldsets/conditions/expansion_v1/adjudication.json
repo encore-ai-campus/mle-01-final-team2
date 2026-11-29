@@ -1,0 +1,58 @@
+{
+  "adjudicator": "작성자 A(Claude Opus 5.5). 판사 gpt-6-luna 의견을 하나씩 받거나 안 받았다",
+  "created_at": "2026-11-29",
+  "principles": [
+    "S3(뒤 일반 명사 빼기)는 정답 v1.2와 같게 수량 조건에만 쓴다. 유형 이름(중견기업, 창업기업)과 정성 요건 끝의 '기업'은 그대로 둔다(정답 v1.1의 정성 요건도 '…하는 기업'을 넣었다)",
+    "근거 문구는 원문에 이어진 글자여야 한다. 이어지지 않는 고침은 받지 않는다",
+    "정성 요건(연산자 없음)에 긴 문장을 값으로 넣지 않는다. 값은 판정에 쓸 수 있을 때만 적는다",
+    "측정 대상('투자를 유치한', '매출액')은 근거에 넣는다(정답 v1.1 '최근 결산년도 매출액 3억원 이상'과 같다)",
+    "한 문구에 조건이 둘이면 나눈다. 제목만 있는 줄은 조건이 아니다",
+    "정답 v1.1이 쓴 필드 선택과 다르게 바꾸자는 의견(우선지원대상기업 CERTIFICATION→BUSINESS_TYPE 등)은 받지 않는다"
+  ],
+  "notices": {
+    "BIZINFO:PBLN_000000000119919": {
+      "fix": {"0": {"raw_text": "등록된 특허권을 보유"}},
+      "add": [["ELIGIBILITY", "QUALITATIVE_QUALIFICATION", null, null, null, "사업화하여 활용하고 있는"]],
+      "why": "특허 보유와 사업화·활용은 다른 조건(판사 의견 받음). '국내 등록된 사업자'의 '사업자'는 측정 대상이라 남김"
+    },
+    "BIZINFO:PBLN_000000000121214": {
+      "fix": {"5": {"value": "업종별 협동조합"}},
+      "why": "값을 업종별 협동조합으로(받음). '중소'→'중소기업'·'업체' 빼기는 원문에 이어진 글자가 아니라 받지 않음"
+    },
+    "KSTARTUP:176719": {
+      "add": [["ELIGIBILITY", "BUSINESS_REGISTRATION", null, null, null, "입주 후 2개월 내(‛26년 6월까지) 사업자등록을 완료하여야 함"],
+              ["ELIGIBILITY", "BUSINESS_REGISTRATION", null, null, null, "입주 후 1개월 내(‛26년 5월까지) 사업자등록지(본점, 지점, 부설연구소)를 한성대학교 캠퍼스스타트업지원단 창업기업육성ICC 입주시설로 이전 또는 신규 등록하여야 함"]],
+      "why": "예비·기창업자별 등록 기한(받음). 정답 v1.1도 같은 종류를 따로 달았다(178507). 연산자 WITHIN은 어휘 밖이라 null"
+    },
+    "BIZINFO:PBLN_000000000120174": {
+      "fix": {"3": {"value": "법인(주식회사)"}},
+      "why": "주식회사로 한정(받음)"
+    },
+    "KSTARTUP:177414": {
+      "fix": {"2": {"operator": "EQ", "value": "AI"}},
+      "drop": [9],
+      "add": [["PREFERENCE", "INDUSTRY", "EQ", "공공서비스 AI", null, "공공서비스 AI: 행정·교육·보건·농업 분야 AI 솔루션"],
+              ["PREFERENCE", "INDUSTRY", "EQ", "데이터 거버넌스 / 신뢰AI", null, "데이터 거버넌스 / 신뢰AI: 데이터 보호, 프라이버시, 윤리적 AI"],
+              ["PREFERENCE", "INDUSTRY", "EQ", "금융포용 AI(Inclusive Fintech)", null, "금융포용 AI(Inclusive Fintech): 모바일머니, 신용평가, 핀테크 AI"],
+              ["PREFERENCE", "INDUSTRY", "EQ", "농업·기후 AI(AgriTech / ClimateTech)", null, "농업·기후 AI(AgriTech / ClimateTech): 식량안보, 기후적응 AI"],
+              ["PREFERENCE", "INDUSTRY", "EQ", "에듀테크 / 인재양성 AI", null, "에듀테크 / 인재양성 AI: AI 교육·재교육 플랫폼"]],
+      "why": "AI 업종 값(받음). 제목 줄은 빼고 우대 분야 5개를 각각(받음). 정성 요건의 '기업' 빼기는 받지 않음"
+    },
+    "BIZINFO:PBLN_000000000120423": {
+      "fix": {"1": {"value": ["기업", "기관"], "raw_text": "기업 또는 기관"}},
+      "add": [["ELIGIBILITY", "QUALITATIVE_QUALIFICATION", null, null, null, "기업, 대학, 비영리 법인(연구소, 협회 등) 등에 소속된"]],
+      "why": "신청 주체는 '기업 또는 기관', 앞 나열은 소속 요건(받음)"
+    },
+    "BIZINFO:PBLN_000000000124232": {
+      "fix": {"0": {"field": "BUSINESS_TYPE", "category": "BUSINESS_TYPE"}},
+      "add": [["ELIGIBILITY", "BUSINESS_TYPE", "EQ", "중소기업", null, "중소기업"],
+              ["ELIGIBILITY", "APPLICANT_TYPE", "EQ", "프로젝트팀", null, "프로젝트팀"]],
+      "why": "중소벤처기업은 기업 유형(받음, 근거는 그대로). 딥테크 챌린지의 중소기업·프로젝트팀(받음). 금액 근거 줄이기와 RFP 시점은 받지 않음"
+    },
+    "KSTARTUP:178742": {
+      "fix": {"0": {"raw_text": "충청남도 내"}, "2": {"raw_text": "충청남도 소재 사업장"}},
+      "why": "지역을 정하는 글자만(받음)"
+    }
+  },
+  "rejected_summary": "그 밖의 FIX·누락 의견은 위 원칙 때문에 받지 않았다. 모든 판사 의견 원문은 judge_luna.jsonl에 있다"
+}

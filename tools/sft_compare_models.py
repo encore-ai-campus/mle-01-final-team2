@@ -76,38 +76,40 @@ def _f(x) -> str:
     return "–" if x is None else f"{x:.3f}" if isinstance(x, float) else str(x)
 
 
-def to_markdown(split: str, rows: list[dict], reference: dict | None = None) -> str:
+def to_markdown(split: str, rows: list[dict], reference: dict | None = None, policy: str = "1.1.0") -> str:
     head = ["| 팔 | TP/FP/FN | 정밀도 | 재현율 | **F1** | 진단 F1(N1+N3) | JSON 성공률 | p50 지연(s) |",
             "|---|---|---:|---:|---:|---:|---:|---:|"]
     lines = [f"| {r['arm']} | {r['tp']}/{r['fp']}/{r['fn']} | {_f(r['precision'])} | {_f(r['recall'])} | **{_f(r['f1'])}** | "
              f"{_f(r['diag_f1_N1_N3'])} | {_f(r['parse_ok_rate'])} | {_f(r['latency_p50_s'])} |" for r in rows]
-    ref = [f"| (참고) 규칙 v3 R1~R10 | {reference['tp']}/{reference['fp']}/{reference['fn']} | {_f(reference['precision'])} | "
+    ref = [f"| (참고) 규칙 최신판({'v4' if policy == '1.2.0' else 'v3'}) | {reference['tp']}/{reference['fp']}/{reference['fn']} | {_f(reference['precision'])} | "
            f"{_f(reference['recall'])} | **{_f(reference['f1'])}** | – | – | – |"] if reference else []
-    return "\n".join([f"# LLM 조건 추출 비교 · {split} · {date.today().isoformat()}", "",
-                      "엄격 F1(정책 1.1.0). 진단 F1은 닫힌 필드 목록으로 바꿔 잰 참고값이다(fields 팔만).", "", *head, *lines, *ref, ""])
+    return "\n".join([f"# LLM 조건 추출 비교 · {split} · 정책 {policy} · {date.today().isoformat()}", "",
+                      "엄격 F1. 진단 F1은 닫힌 필드 목록으로 바꿔 잰 참고값이다(fields 팔만).", "", *head, *lines, *ref, ""])
 
 
-def rules_reference(split: str) -> dict | None:
-    """같은 분할에서의 규칙 v3 점수(비교 기준). 요약 파일이 있을 때만."""
-    key = {"test": "test6_heldout"}.get(split)
-    files = sorted((ROOT / "data" / "eval").glob("rules_v3_*.json"))
-    if not key or not files:
+def rules_reference(split: str, policy: str = "1.1.0") -> dict | None:
+    """같은 분할·같은 정책에서의 규칙 최신판 점수(비교 기준). 요약 파일이 있을 때만."""
+    if split != "test":
         return None
-    return json.loads(files[-1].read_text(encoding="utf-8"))["scores"]["v3"].get(key)
+    if policy == "1.2.0":
+        files = sorted((ROOT / "data" / "eval").glob("rules_v4_*.json"))
+        return json.loads(files[-1].read_text(encoding="utf-8"))["scores_policy_1_2_0"]["v4"]["test6"] if files else None
+    files = sorted((ROOT / "data" / "eval").glob("rules_v3_*.json"))
+    return json.loads(files[-1].read_text(encoding="utf-8"))["scores"]["v3"].get("test6_heldout") if files else None
 
 
 def compare(split: str, arms: list[dict], base_client, adapter_client=None, limit: int | None = None,
-            sft_dir: Path = s.SFT, mlflow: bool = False) -> dict:
+            sft_dir: Path = s.SFT, mlflow: bool = False, policy: str = "1.1.0") -> dict:
     rows = []
     for arm in arms:
         client = adapter_client if arm["model"] == "qlora" else base_client
-        summary = s.run(split, client, limit=limit, sft_dir=sft_dir, with_fields=arm["fields"], fewshot=arm["fewshot"])
+        summary = s.run(split, client, limit=limit, sft_dir=sft_dir, with_fields=arm["fields"], fewshot=arm["fewshot"], policy=policy)
         rows.append(row_of(arm, summary))
         if mlflow:
             s.log_mlflow(summary, arm["name"])
         print(json.dumps({k: rows[-1][k] for k in ("arm", "f1", "recall", "parse_ok_rate")}, ensure_ascii=False), flush=True)
-    return {"measured_at": date.today().isoformat(), "split": split, "policy_version": "1.1.0", "limit": limit,
-            "rows": rows, "rules_v3_reference": rules_reference(split)}
+    return {"measured_at": date.today().isoformat(), "split": split, "policy_version": policy, "sft_dir": str(sft_dir.relative_to(s.ROOT).as_posix()) if sft_dir.is_relative_to(s.ROOT) else str(sft_dir),
+            "limit": limit, "rows": rows, "rules_v3_reference": rules_reference(split, policy)}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -119,11 +121,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--mlflow", action="store_true")
     ap.add_argument("--allow-external", action="store_true", help="외부 모델 사용을 사람이 승인했을 때만")
+    ap.add_argument("--policy", default="1.2.0", choices=("1.1.0", "1.2.0"))
+    ap.add_argument("--sft-dir", type=Path, help="기본: 정책 1.2.0이면 data/sft/conditions_v2, 1.1.0이면 conditions_v1")
     a = ap.parse_args(argv)
     arms = arms_from(a.arms, a.adapter_model)
+    sft_dir = a.sft_dir or (ROOT / "data/sft/conditions_v2" if a.policy == "1.2.0" else s.SFT)
     if a.dry_run:
         for arm in arms:
-            print(json.dumps(prompt_preview(a.split, arm), ensure_ascii=False))
+            print(json.dumps(prompt_preview(a.split, arm, sft_dir), ensure_ascii=False))
         return 0
     env = s.load_env()
     if not (env.get("VLLM_BASE_URL") and env.get("VLLM_MODEL")):
@@ -135,10 +140,10 @@ def main(argv: list[str] | None = None) -> int:
         return 3
     base = s.OpenAICompatClient(env["VLLM_BASE_URL"], env["VLLM_MODEL"], env.get("VLLM_API_KEY"))
     adapter = s.OpenAICompatClient(env["VLLM_BASE_URL"], a.adapter_model, env.get("VLLM_API_KEY")) if a.adapter_model else None
-    out = compare(a.split, arms, base, adapter, a.limit, mlflow=a.mlflow)
-    stem = ROOT / "data" / "eval" / f"sft_compare_{a.split.replace('/', '-')}_{date.today():%Y%m%d}"
+    out = compare(a.split, arms, base, adapter, a.limit, sft_dir=sft_dir, mlflow=a.mlflow, policy=a.policy)
+    stem = ROOT / "data" / "eval" / f"sft_compare_{a.split.replace('/', '-')}_p{a.policy.replace('.', '')}_{date.today():%Y%m%d}"
     stem.with_suffix(".json").write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
-    stem.with_suffix(".md").write_text(to_markdown(a.split, out["rows"], out["rules_v3_reference"]), encoding="utf-8", newline="\n")
+    stem.with_suffix(".md").write_text(to_markdown(a.split, out["rows"], out["rules_v3_reference"], a.policy), encoding="utf-8", newline="\n")
     print("저장:", stem.with_suffix(".json").relative_to(ROOT).as_posix(), "·", stem.with_suffix(".md").name)
     return 0
 
