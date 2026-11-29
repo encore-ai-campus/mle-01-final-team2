@@ -1,0 +1,70 @@
+{
+  "version": "1.3-draft",
+  "created_at": "2026-11-29",
+  "status": "초안, 사용자 결정(2026-11-29, 팀 검토 전). 조건·값은 v1.2와 같고 alternate_evidence·review_note만 더했다. 공식 채점은 v1.2",
+  "source": {
+    "dir": "data/goldsets/conditions/v1.2/20261129/final30/development",
+    "reviewed_condition_gold.jsonl": "674eda20b4f55468a4bf23e51ee7e1bb42f0abedc2d8d8edc851d00e989d40d1",
+    "reviewed_logic_gold.jsonl": "e4ff22dbba705b29cf1e3ee025eba67e12009a76df8b996f2939f63c352becb6"
+  },
+  "notices": 30,
+  "conditions": 116,
+  "alternate_evidence": [
+    {
+      "notice_id": "KSTARTUP:177447",
+      "gold_condition_id": "GOLD:UMIN5GYYJI25MI4RXWSOFKZQ",
+      "alternate": "만 19~39세"
+    },
+    {
+      "notice_id": "KSTARTUP:177447",
+      "gold_condition_id": "GOLD:QBTTRF3JZNJMBATWCAT3JTGC",
+      "alternate": "서울시 거주"
+    }
+  ],
+  "review_notes": [
+    {
+      "notice_id": "KSTARTUP:178507",
+      "gold_condition_id": "GOLD:IZGLBYNHDYFKYAW7RWGYQUCJ",
+      "raw_text": "최종선정 기업은 입주개시일 기준 30일 이내에 본점 또는 지점의 주소지를 청년창업지원센터 상주올래 입주공간으",
+      "note": "선정 뒤 주소 이전 의무다. 신청 자격의 소재지 조건으로 보기 어렵다"
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000125094",
+      "gold_condition_id": "GOLD:EXOY2ZS2JTJGPLQ5MBEKSS55",
+      "raw_text": "울산광역시 2026년 하반기 Stand-up 맞춤지원 대상 중소기업 밀집지역 소재 중소기업",
+      "note": "값에 긴 문장이 들어갔다. 지역 값은 울산광역시, 나머지(맞춤지원 대상 밀집지역)는 정성 요건으로 나누는 편이 맞아 보인다"
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126490",
+      "gold_condition_id": "GOLD:IUI7OJRR3CKO27RGPIGAQ7PL",
+      "raw_text": "지원 희망 국가 내",
+      "note": "지식재산권 조건 하나를 조각(국가 일치·보유·유효)으로 나눴다. 조각의 근거만으로는 뜻이 서지 않는다"
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126490",
+      "gold_condition_id": "GOLD:JBVFWBQQPQE2BAT5W3QT2FMJ",
+      "raw_text": "보유한 기업",
+      "note": "위와 같다(조각)"
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000128028",
+      "gold_condition_id": "GOLD:V4RWLG7CMNSKJ2JGFZXY2PGU",
+      "raw_text": "기본의무",
+      "note": "'기본의무' 한 낱말이 조건 하나다. 앞뒤 문장과 합쳐야 뜻이 선다"
+    },
+    {
+      "notice_id": "KSTARTUP:176387",
+      "gold_condition_id": "GOLD:VLL2HEE7YWR4TICK3RKKE7WQ",
+      "raw_text": "대상 산업\n• Physical AI\n• 로보틱스\n• 반도체\n• 모빌리티 및 스마트 인프라\n• 게임, e스포츠",
+      "note": "제목 줄('대상 산업')과 여러 줄 목록을 근거 하나로 잡았다. 은 라벨 원칙(제목 줄 빼기)과 다르다"
+    }
+  ],
+  "open_questions": [
+    {
+      "notice_id": "KSTARTUP:176387",
+      "text": "딥테크 분야",
+      "question": "이미 정성 요건('피지컬ai 관련 … 딥테크 분야의 혁신적인 기술력을 보유한 …')에 들어 있는 업종 낱말을 업종(INDUSTRY) 조건으로 따로 달지. 지금은 달지 않는다(규칙 v4가 낸 것은 거짓 양성으로 남는다)"
+    }
+  ],
+  "decisions_doc": "docs/REPORT_조건추출_v4놓친조건분석_v0.1.md"
+}
