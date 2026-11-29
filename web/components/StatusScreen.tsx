@@ -4,6 +4,7 @@ import Link from "next/link";
 
 type Code =
   | "NO_MATCH"
+  | "NO_TOPIC_MATCH"
   | "INSUFFICIENT_PROFILE"
   | "REQ_UNPARSED"
   | "CHAIN_BROKEN"
@@ -17,6 +18,7 @@ type Code =
 
 const T: Record<Code, { ex: string; badge: string; reason: string; next: string }> = {
   NO_MATCH: { ex: "EX-01", badge: "맞는 공고 없음", reason: "입력한 조건과 모집 중 공고를 지역 계층까지 넓혀 비교했지만 남은 공고가 없습니다.", next: "조건을 비우거나 바꿔 다시 찾거나, 마감 공고 포함을 켜 보세요." },
+  NO_TOPIC_MATCH: { ex: "EX-01", badge: "질문에 맞는 공고 없음", reason: "조건에 맞는 공고는 있지만, 질문한 주제를 다루는 공고는 찾지 못했습니다. 관련 없는 공고를 억지로 보여 드리지 않았습니다.", next: "검색어를 지원 분야 낱말(예: 수출, 시제품, 채용)로 바꾸거나, 검색어를 비우고 조건에 맞는 공고 전체를 보세요." },
   INSUFFICIENT_PROFILE: { ex: "EX-02", badge: "정보 부족", reason: "판정에 필요한 값이 비어 있어 결론을 내지 않았습니다.", next: "조건별 검증 탭에서 '미입력' 항목을 채우고 다시 판정하세요." },
   REQ_UNPARSED: { ex: "EX-03", badge: "요건 해석 전", reason: "이 공고의 본문·첨부 자격 요건은 아직 사람이 검수하지 않아 자동 판정에 쓰지 않습니다.", next: "원문 탭이나 공고 원문에서 자격 요건을 직접 확인하세요." },
   CHAIN_BROKEN: { ex: "EX-03", badge: "근거 끊김", reason: "조건의 정의에서 법령까지 이어지는 연결이 없어 결론을 내지 않았습니다.", next: "공고 원문과 관련 법령을 직접 확인하세요." },
