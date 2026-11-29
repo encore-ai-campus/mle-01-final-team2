@@ -16,6 +16,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from .text_guard import fingerprint
+
 # 개발용 정답 v1.1 최종 30건(조건 116개, 2026-11-26 확정). 예전 v1/20261125는 검수 반영 0건이었다
 GOLD_ROOT = Path(__file__).resolve().parents[2] / "data" / "goldsets" / "conditions" / "v1.1" / "20261126" / "final30"
 # 서비스 검수 큐(tools/requirement_review_queue.py ingest) 결과. 골든셋과 따로 두고 평가 정답으로 쓰지 않는다
@@ -95,7 +97,8 @@ def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), res
                 reqs.append({"req_id": f"{nid}#G{len(reqs) + 1}", "logic_tree": tree, "logic_basis": "assumed", "conditions": rest})
             out[nid] = {"requirements": reqs, "review": {"split": split.upper(), "reviewer": row["reviewer"], "reviewed_at": row["reviewed_at"],
                                                          "adjudication_status": row["adjudication_status"], "source_field": row["source_field"],
-                                                         "logic_reviewed": bool(lg), "whole_notice_complete": bool(row["whole_notice_conditions_complete"])}}
+                                                         "logic_reviewed": bool(lg), "whole_notice_complete": bool(row["whole_notice_conditions_complete"]),
+                                                         "source_sha256": fingerprint(row.get("source_text"))}}
     return out
 
 
@@ -112,11 +115,19 @@ def _refs(node: dict) -> list[str]:
 
 
 def attach(notices: list[dict], gold: dict[str, dict]) -> int:
-    """정답이 있는 공고에 `gold_requirements`를 붙인다. 공고 전체 검수가 아니므로 text_requirements는 partially_reviewed다."""
+    """정답이 있는 공고에 `gold_requirements`를 붙인다. 공고 전체 검수가 아니므로 text_requirements는 partially_reviewed다.
+
+    검수 당시 원문 지문(review.source_sha256)과 지금 공고의 자격 문구 지문(eligibility_sha256)이 둘 다 있고 다르면
+    공고가 바뀐 것이라 붙이지 않고 `review_stale`만 남긴다(판정 사유 REVIEW_STALE). 어느 쪽이든 지문이 없으면 비교하지 않는다.
+    """
     n = 0
     for notice in notices:
         g = gold.get(notice["notice_id"])
         if not g:
+            continue
+        reviewed, current = g["review"].get("source_sha256"), notice.get("eligibility_sha256")
+        if reviewed and current and reviewed != current:
+            notice["review_stale"] = {"reviewed_sha256": reviewed, "current_sha256": current, "reviewed_at": g["review"].get("reviewed_at")}
             continue
         notice.setdefault("_text_requirements_base", notice.get("text_requirements", "unparsed"))  # detach()가 되돌릴 값
         notice["gold_requirements"] = g["requirements"]
@@ -131,6 +142,7 @@ def detach(notices: list[dict]) -> int:
     """attach()가 붙인 검수 요건을 떼고 text_requirements를 붙이기 전 값으로 되돌린다. 다시 읽기(reload) 전에 쓴다."""
     n = 0
     for notice in notices:
+        notice.pop("review_stale", None)
         if "_text_requirements_base" not in notice:
             continue
         notice.pop("gold_requirements", None)

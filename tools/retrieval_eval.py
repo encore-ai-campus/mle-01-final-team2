@@ -1,0 +1,530 @@
+"""검색 평가셋 v1: 질의 → 후보 풀 → LLM 두 번 판정 → 사람 확인 시트 → qrels → bm25/dense/rrf 평가 + 서비스 지표.
+
+참고 저장소(SKN32-FINAL-1TEAM data-collection)의 방식을 우리 구조에 맞게 옮겼다. 사용자 결정(2026-11-29, 팀 검토 전).
+
+- 질의: 일반 질의(분야별)와 부정 질의(맞는 공고가 없도록 만든 질의). 작성자 Claude, 기준일 AS_OF
+- 후보 풀: 질의마다 BM25 상위 20 ∪ 벡터 상위 20 공고(모집 중 공고, 구조 필터 없음). 자르지 않는다
+- 판정: 판사 모델(gpt-6-luna)이 후보 순서를 바꿔 두 번(A/B) 본다. 주제 관련성만(자격 요건은 보지 않는다)
+  2 = 질의 주제를 직접 다룬다, 1 = 일부 관련, 0 = 무관, null = 판단 불가. 이유 한 줄
+- 합치기: A와 B가 같으면 그 값(llm_agree), 다르면 null이고 사람 확인 큐로 간다. 사람 값이 있으면 사람 값이 이긴다
+- 사람 확인: 질의·공고만 보여 주는 블라인드 시트 150쌍(불일치 먼저, 나머지는 층화 무작위). 판정값·검색기 이름은 숨긴다
+- 평가: 판정이 없는 쌍(unjudged)은 0이 아니라 뺀다(순위 목록에서 지운 뒤 잰다). 대신 상위 k에 판정 없는 비율을 같이 적는다
+  Recall@5·P@5(관련 = 1 이상), Recall@5 엄격(= 2), nDCG@10(이득 2^rel-1), 부정 질의 오탐률(일반 질의 95%를 남기는 점수 문턱에서)
+- 서비스 지표: 프로필 × 일반 질의에서 구조 필터 없이 뽑은 상위 10 중 '자격 없음(NOT_ELIGIBLE)' 비율과 필터를 켠 뒤(engine.query) 비율
+
+사용
+  python tools/retrieval_eval.py pool                 # 질의·후보 풀(벡터 질의 임베딩에 OPEN_API 사용)
+  python tools/retrieval_eval.py judge [--workers 6]  # A/B 판정(외부 API, 토큰·비용 기록)
+  python tools/retrieval_eval.py sheet                # 사람 확인 시트·불일치 큐
+  python tools/retrieval_eval.py qrels                # 합치기·일치도
+  python tools/retrieval_eval.py evaluate             # bm25/dense/rrf 평가
+  python tools/retrieval_eval.py ineligible           # 서비스 지표
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+import random
+import sys
+import time
+import urllib.error
+import urllib.request
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT))
+
+OUT = ROOT / "data/eval/retrieval/v1"
+AS_OF = "2026-11-29"
+POOL_K = 20
+JUDGE_MODEL = "gpt-6-luna"
+SUMMARY_CHARS = 300
+SHEET_N = 150
+EMBED = {"base_url": "https://api.openai.com/v1", "model": "text-embedding-3-small", "dim": 512}
+
+# (id, 질의, 분야). 부정 질의는 지원사업 공고에 맞는 답이 없도록 만들었다(판정 결과로 확인한다)
+QUERIES = [
+    ("Q01", "예비창업자 사업화 자금 지원", "창업"), ("Q02", "창업 3년 이내 초기창업기업 지원사업", "창업"),
+    ("Q03", "청년 창업 공간 입주 모집", "공간"), ("Q04", "기술개발 R&D 과제 지원", "R&D"),
+    ("Q05", "수출 바우처 해외 마케팅 지원", "수출"), ("Q06", "해외 전시회 참가 지원", "수출"),
+    ("Q07", "온라인 판로 개척 쇼핑몰 입점 지원", "판로"), ("Q08", "소상공인 경영 개선 컨설팅", "소상공인"),
+    ("Q09", "스마트공장 구축 지원", "제조"), ("Q10", "중소기업 정책자금 융자", "금융"),
+    ("Q11", "특허 출원 지식재산권 지원", "IP"), ("Q12", "제품 디자인 개발 지원", "디자인"),
+    ("Q13", "투자 유치 IR 데모데이 참가 기업 모집", "투자"), ("Q14", "창업 멘토링 액셀러레이팅 프로그램", "보육"),
+    ("Q15", "인공지능 AI 기업 지원", "AI"), ("Q16", "바이오 헬스케어 기업 육성", "바이오"),
+    ("Q17", "친환경 탄소중립 기업 지원", "환경"), ("Q18", "콘텐츠 게임 제작 지원", "콘텐츠"),
+    ("Q19", "농식품 가공 기업 지원", "농식품"), ("Q20", "사회적기업 육성 지원", "사회적경제"),
+    ("Q21", "여성기업 지원사업", "여성"), ("Q22", "장애인기업 지원", "장애인"),
+    ("Q23", "고용 장려금 신규 채용 인건비 지원", "고용"), ("Q24", "직원 교육 훈련 지원", "교육"),
+    ("Q25", "디지털 전환 클라우드 도입 지원", "디지털"), ("Q26", "인증 획득 시험 인증 비용 지원", "인증"),
+    ("Q27", "시제품 제작 지원", "제작"), ("Q28", "관광 기업 육성 공모", "관광"),
+    ("Q29", "수산 해양 기업 지원", "해양"), ("Q30", "재창업 재도전 지원", "재창업"),
+    ("Q31", "대학생 창업 동아리 지원", "창업"), ("Q32", "글로벌 진출 해외 법인 설립 지원", "수출"),
+    ("Q33", "전통시장 상인 지원", "소상공인"), ("Q34", "뿌리산업 제조 혁신 지원", "제조"),
+    ("Q35", "로컬 크리에이터 지역 기반 창업", "지역"), ("Q36", "공공기관 구매 연계 판로 지원", "판로"),
+    ("Q37", "에너지 효율 설비 교체 지원", "환경"), ("Q38", "중장년 신중년 창업 지원", "창업"),
+    ("Q39", "팁스 TIPS 연계 지원", "투자"), ("Q40", "물류 배송비 지원", "판로"),
+    ("N01", "반려견 미용 자격증 무료 강좌", "부정"), ("N02", "개인 주택담보대출 금리 인하", "부정"),
+    ("N03", "우주 관광 여행 경비 지원", "부정"), ("N04", "대학 입시 논술 과외 지원", "부정"),
+    ("N05", "복권 당첨금 세금 감면", "부정"), ("N06", "아파트 층간소음 분쟁 조정 신청", "부정"),
+    ("N07", "운전면허 시험 일정 안내", "부정"), ("N08", "개인 해외여행 항공권 할인", "부정"),
+]
+
+JUDGE_SYSTEM = """너는 정부·공공 지원사업 검색 평가의 판정자다. 질의와 후보 공고(제목·요약)를 보고 '주제 관련성'만 판정한다.
+- 2: 공고가 질의 주제를 직접 다룬다(질의가 찾는 바로 그 지원)
+- 1: 일부 관련(주제가 겹치지만 핵심이 다르거나 여러 지원 중 하나로 들어 있음)
+- 0: 무관
+- null: 제목·요약만으로 판단할 수 없음
+신청 자격(업력·지역·나이)이 맞는지는 보지 않는다. 요약에 없는 내용을 추측하지 않는다.
+JSON으로만 답한다: {"judgments": [{"id": "c1", "rel": 0|1|2|null, "reason": "한 줄"}]}. 모든 후보를 빠짐없이 판정한다."""
+
+
+def _jsonl(p: Path) -> list[dict]:
+    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()] if p.exists() else []
+
+
+def _write_jsonl(p: Path, rows: list[dict]) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
+
+
+def _write_json(p: Path, obj) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+# ---------- 검색기 ----------
+
+def notice_rank(hits: list[tuple[float, dict]], k: int) -> list[tuple[str, float]]:
+    """청크 결과 → 공고 순위(공고마다 가장 좋은 청크 점수). 앞에서부터 k개."""
+    out, seen = [], set()
+    for s, c in hits:
+        if c["notice_id"] not in seen:
+            seen.add(c["notice_id"])
+            out.append((c["notice_id"], float(s)))
+            if len(out) == k:
+                break
+    return out
+
+
+class Retrievers:
+    """bm25 / dense / rrf를 같은 모집 중 공고 범위에서 돌린다."""
+
+    def __init__(self, engine, key: str | None):
+        from agent.rag.dense import DenseIndex
+        from agent.rag.embedder import EmbedConfig, Embedder
+        from agent.rag.hybrid import HybridRetriever
+
+        self.e = engine
+        self.open = {n["notice_id"] for n in engine.notices if engine.is_open(n)}
+        cfg = EmbedConfig(EMBED["base_url"], EMBED["model"], key, EMBED["dim"], ROOT / "data/index")
+        dense = DenseIndex.load(cfg.index_path)
+        self.hybrid = HybridRetriever(engine.chunks, engine.bm25, dense, Embedder(cfg) if key and dense is not None else None)
+        self.by_chunk = {c["chunk_id"]: c for c in engine.chunks}
+
+    def bm25(self, q: str, allowed: set[str] | None = None, top: int = 200):
+        return self.e.bm25.search(q, allowed if allowed is not None else self.open, top=top)
+
+    def dense(self, q: str, allowed: set[str] | None = None, top: int = 200):
+        if not self.hybrid.dense_ready:
+            return []
+        qv = self.hybrid._qvec(q)
+        if qv is None:
+            return []
+        ok_ids = allowed if allowed is not None else self.open
+        res = self.hybrid.dense.search(qv, lambda cid: (c := self.by_chunk.get(cid)) is not None and c["notice_id"] in ok_ids, top=top)
+        return [(s, self.by_chunk[cid]) for cid, s in res]
+
+    def rrf(self, q: str, allowed: set[str] | None = None, top: int = 200):
+        return self.hybrid.search(q, allowed if allowed is not None else self.open, top=top)
+
+
+def summaries() -> dict[str, dict]:
+    from graphrag import cleaned
+    d = cleaned.CLEANED / (cleaned.CLEANED / "LATEST").read_text().strip()
+    out = {}
+    for r in cleaned._jsonl(d / "notices.jsonl"):
+        text = " ".join((r.get("body_text") or r.get("support_text") or r.get("eligibility_text") or "").split())
+        out[r["notice_id"]] = {"title": r["title"], "summary": text[:SUMMARY_CHARS]}
+    return out
+
+
+# ---------- 1. 질의·풀 ----------
+
+def build_pool(rt: Retrievers) -> list[dict]:
+    rows = []
+    for qid, q, area in QUERIES:
+        bm = notice_rank(rt.bm25(q), POOL_K)
+        dn = notice_rank(rt.dense(q), POOL_K)
+        merged: dict[str, dict] = {}
+        for name, lst in (("bm25", bm), ("dense", dn)):
+            for rank, (nid, _) in enumerate(lst, 1):
+                merged.setdefault(nid, {"qid": qid, "notice_id": nid, "rank_bm25": None, "rank_dense": None})[f"rank_{name}"] = rank
+        rows += merged.values()
+    return rows
+
+
+def cmd_pool(a) -> int:
+    from graphrag.engine import Engine
+    from silver_labels import load_key
+    rt = Retrievers(Engine(), load_key())
+    if not rt.hybrid.dense_ready:
+        print("벡터 색인이나 OPEN_API 키가 없어 dense 풀을 만들 수 없다", file=sys.stderr)
+        return 1
+    _write_jsonl(OUT / "queries.jsonl", [{"qid": i, "query": q, "area": ar, "kind": "negative" if i.startswith("N") else "normal",
+                                          "as_of_date": AS_OF, "author": "Claude(사용자 결정 2026-11-29, 팀 검토 전)"} for i, q, ar in QUERIES])
+    pool = build_pool(rt)
+    _write_jsonl(OUT / "pool.jsonl", pool)
+    per = Counter(r["qid"] for r in pool)
+    print(f"질의 {len(QUERIES)}, 후보 쌍 {len(pool)}(질의당 {min(per.values())}~{max(per.values())})")
+    return 0
+
+
+# ---------- 2. 판정 ----------
+
+class Judge:
+    url = "https://api.openai.com/v1/chat/completions"
+
+    def __init__(self, key: str, model: str = JUDGE_MODEL):
+        self._key, self.model = key, model
+
+    def __repr__(self) -> str:
+        return f"Judge(model={self.model!r})"
+
+    def complete(self, messages: list[dict]) -> tuple[str, dict]:
+        body = {"model": self.model, "messages": messages, "max_completion_tokens": 8000, "response_format": {"type": "json_object"}}
+        for attempt in range(4):
+            req = urllib.request.Request(self.url, data=json.dumps(body).encode(), method="POST",
+                                         headers={"Content-Type": "application/json", "Authorization": f"Bearer {self._key}"})
+            try:
+                with urllib.request.urlopen(req, timeout=300) as r:  # noqa: S310 (고정 주소)
+                    js = json.loads(r.read())
+                    return js["choices"][0]["message"]["content"] or "", js.get("usage") or {}
+            except urllib.error.HTTPError as exc:
+                if exc.code in (429, 500, 502, 503) and attempt < 3:
+                    time.sleep(5 * (attempt + 1))
+                    continue
+                raise RuntimeError(f"판사 모델 HTTP {exc.code}") from None
+            except (urllib.error.URLError, TimeoutError):
+                if attempt < 3:
+                    time.sleep(5)
+                    continue
+                raise
+        raise RuntimeError("판사 모델 응답 없음")
+
+
+def judge_messages(query: str, cands: list[tuple[str, dict]]) -> list[dict]:
+    lines = [f"[{cid}] 제목: {s['title']}\n요약: {s['summary'] or '(없음)'}" for cid, s in cands]
+    return [{"role": "system", "content": JUDGE_SYSTEM}, {"role": "user", "content": f"질의: {query}\n\n후보 {len(cands)}건\n\n" + "\n\n".join(lines)}]
+
+
+def parse_judgments(text: str, ids: list[str]) -> dict[str, dict]:
+    """판사 응답 → {후보 id: {rel, reason}}. 값이 0/1/2/null이 아니거나 없는 후보는 빠진다(검사 탈락)."""
+    try:
+        js = json.loads(text)
+    except json.JSONDecodeError:
+        return {}
+    out = {}
+    for j in js.get("judgments") or []:
+        cid, rel = j.get("id"), j.get("rel")
+        if cid in ids and cid not in out and (rel is None or rel in (0, 1, 2)):
+            out[cid] = {"rel": rel, "reason": str(j.get("reason") or "")[:200]}
+    return out
+
+
+def judge_one(client, qid: str, query: str, nids: list[str], summ: dict, pass_id: str) -> dict:
+    order = list(nids)
+    random.Random(f"{qid}-{pass_id}").shuffle(order)  # A/B는 후보 순서가 다르다
+    if pass_id == "B":
+        order.reverse()
+    cands = [(f"c{i}", summ.get(n, {"title": n, "summary": ""})) for i, n in enumerate(order, 1)]
+    t0 = time.perf_counter()
+    text, usage = client.complete(judge_messages(query, cands))
+    got = parse_judgments(text, [c for c, _ in cands])
+    rows = [{"qid": qid, "notice_id": n, "pass": pass_id, **got[f"c{i}"]} for i, n in enumerate(order, 1) if f"c{i}" in got]
+    return {"qid": qid, "pass": pass_id, "model": getattr(client, "model", "?"), "rows": rows, "asked": len(order),
+            "dropped": len(order) - len(rows), "usage": {k: usage.get(k) for k in ("prompt_tokens", "completion_tokens", "total_tokens")},
+            "seconds": round(time.perf_counter() - t0, 1)}
+
+
+def cmd_judge(a) -> int:
+    from silver_labels import load_key
+    key = load_key()
+    if not key:
+        print("OPEN_API 키가 없다", file=sys.stderr)
+        return 1
+    client, summ = Judge(key, a.model), summaries()
+    pool = _jsonl(OUT / "pool.jsonl")
+    by_q = defaultdict(list)
+    for r in pool:
+        by_q[r["qid"]].append(r["notice_id"])
+    qtext = {r["qid"]: r["query"] for r in _jsonl(OUT / "queries.jsonl")}
+    log_p = OUT / "judge_log.jsonl"
+    done = {(r["qid"], r["pass"]) for r in _jsonl(log_p) if r.get("dropped", 1) < r.get("asked", 0)}
+    jobs = [(q, p) for q in by_q for p in ("A", "B") if (q, p) not in done]
+    print(f"판정할 묶음 {len(jobs)}(이미 끝난 {len(done)})", flush=True)
+    log = [r for r in _jsonl(log_p) if (r["qid"], r["pass"]) in done]
+    with ThreadPoolExecutor(max_workers=a.workers) as ex:
+        futs = [ex.submit(judge_one, client, q, qtext[q], by_q[q], summ, p) for q, p in jobs]
+        for f in futs:
+            try:
+                r = f.result()
+            except Exception as exc:  # noqa: BLE001 — 한 묶음 실패는 기록하고 다음에 다시 돈다
+                print("실패:", exc, flush=True)
+                continue
+            log.append(r)
+            print(f"{r['qid']}/{r['pass']}: {len(r['rows'])}/{r['asked']} ({r['seconds']}s)", flush=True)
+            _write_jsonl(log_p, log)
+    _write_jsonl(log_p, log)
+    return 0
+
+
+# ---------- 3. 합치기·시트 ----------
+
+def merge_llm(log: list[dict]) -> dict[tuple[str, str], dict]:
+    """A/B 판정 → 쌍별 {a, b, llm(같을 때만), reasons}."""
+    pairs: dict[tuple[str, str], dict] = {}
+    for r in log:
+        for j in r["rows"]:
+            p = pairs.setdefault((j["qid"], j["notice_id"]), {"a": "missing", "b": "missing", "reason_a": "", "reason_b": ""})
+            k = j["pass"].lower()
+            p[k], p[f"reason_{k}"] = j["rel"], j["reason"]
+    for p in pairs.values():
+        p["llm"] = p["a"] if p["a"] == p["b"] and p["a"] in (0, 1, 2) else None
+    return pairs
+
+
+def kappa(x: list, y: list) -> float | None:
+    """코헨 카파(범주 0/1/2)."""
+    n = len(x)
+    if not n:
+        return None
+    po = sum(a == b for a, b in zip(x, y)) / n
+    cx, cy = Counter(x), Counter(y)
+    pe = sum(cx[k] * cy[k] for k in set(cx) | set(cy)) / (n * n)
+    return round((po - pe) / (1 - pe), 4) if pe < 1 else None
+
+
+def human_labels(path: Path | None = None) -> dict[tuple[str, str], int]:
+    """채운 블라인드 시트(human_sheet.csv의 label 열)와 키 파일을 합친다. 빈칸은 없는 것으로 본다."""
+    path = path or OUT / "human_sheet.csv"
+    key = {r["pair_id"]: (r["qid"], r["notice_id"]) for r in _jsonl(OUT / "human_sheet_key.jsonl")}
+    out = {}
+    if path.exists():
+        with path.open(encoding="utf-8-sig", newline="") as f:
+            for row in csv.DictReader(f):
+                v = (row.get("label") or "").strip()
+                if v in ("0", "1", "2") and row["pair_id"] in key:
+                    out[key[row["pair_id"]]] = int(v)
+    return out
+
+
+def cmd_sheet(a) -> int:
+    pairs = merge_llm(_jsonl(OUT / "judge_log.jsonl"))
+    summ = summaries()
+    qtext = {r["qid"]: r["query"] for r in _jsonl(OUT / "queries.jsonl")}
+    rng = random.Random(20261129)
+    dis = [k for k, p in pairs.items() if p["llm"] is None]
+    agree = defaultdict(list)
+    for k, p in pairs.items():
+        if p["llm"] is not None:
+            agree[p["llm"]].append(k)
+    rng.shuffle(dis)
+    pick = dis[: SHEET_N // 2]
+    rest = SHEET_N - len(pick)
+    for lvl in (2, 1, 0):  # 층화: 남은 자리를 판정값별로 고르게
+        rng.shuffle(agree[lvl])
+        pick += agree[lvl][: rest // 3 + (1 if lvl == 2 else 0) * (rest % 3)]
+    rng.shuffle(pick)
+    key = [{"pair_id": f"P{i:03d}", "qid": q, "notice_id": n} for i, (q, n) in enumerate(pick, 1)]
+    with (OUT / "human_sheet.csv").open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["pair_id", "query", "title", "summary", "label", "memo"])
+        for k in key:
+            s = summ.get(k["notice_id"], {})
+            w.writerow([k["pair_id"], qtext[k["qid"]], s.get("title", ""), s.get("summary", ""), "", ""])
+    _write_jsonl(OUT / "human_sheet_key.jsonl", key)
+    with (OUT / "review_queue.csv").open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["qid", "query", "notice_id", "title", "a", "reason_a", "b", "reason_b", "label", "memo"])
+        for q, n in sorted(dis):
+            p = pairs[(q, n)]
+            w.writerow([q, qtext[q], n, summ.get(n, {}).get("title", ""), p["a"], p["reason_a"], p["b"], p["reason_b"], "", ""])
+    print(f"블라인드 시트 {len(key)}쌍(불일치 {min(len(dis), SHEET_N // 2)}), 불일치 큐 {len(dis)}쌍")
+    return 0
+
+
+def build_qrels(pairs: dict, human: dict) -> tuple[list[dict], dict]:
+    rows = []
+    for (q, n), p in sorted(pairs.items()):
+        if (q, n) in human:
+            rel, src = human[(q, n)], "human"
+        elif p["llm"] is not None:
+            rel, src = p["llm"], "llm_agree"
+        else:
+            rel, src = None, "unresolved"
+        rows.append({"qid": q, "notice_id": n, "rel": rel, "source": src, "llm_a": p["a"], "llm_b": p["b"]})
+    both = [(p["a"], p["b"]) for p in pairs.values() if p["a"] in (0, 1, 2) and p["b"] in (0, 1, 2)]
+    hv = [(human[k], pairs[k]["llm"]) for k in human if k in pairs and pairs[k]["llm"] is not None]
+    stats = {"pairs": len(pairs), "llm_both_valid": len(both),
+             "llm_ab_agreement": round(sum(a == b for a, b in both) / len(both), 4) if both else None,
+             "llm_ab_kappa": kappa([a for a, _ in both], [b for _, b in both]),
+             "human_labels": len(human),
+             "human_vs_llm_agree_n": len(hv),
+             "human_vs_llm_agreement": round(sum(h == x for h, x in hv) / len(hv), 4) if hv else None,
+             "human_vs_llm_kappa": kappa([h for h, _ in hv], [x for _, x in hv]) if hv else None,
+             "qrels_by_source": dict(Counter(r["source"] for r in rows)),
+             "rel_distribution": {str(k): v for k, v in sorted(Counter(r["rel"] for r in rows).items(), key=lambda x: str(x[0]))}}
+    return rows, stats
+
+
+def cmd_qrels(a) -> int:
+    log = _jsonl(OUT / "judge_log.jsonl")
+    rows, stats = build_qrels(merge_llm(log), human_labels())
+    asked = sum(r["asked"] for r in log)
+    dropped = sum(r["dropped"] for r in log)
+    tok_in = sum(r["usage"].get("prompt_tokens") or 0 for r in log)
+    tok_out = sum(r["usage"].get("completion_tokens") or 0 for r in log)
+    stats["judge"] = {"model": JUDGE_MODEL, "calls": len(log), "pairs_asked": asked, "dropped_by_check": dropped,
+                      "prompt_tokens": tok_in, "completion_tokens": tok_out,
+                      "cost_usd": round(tok_in / 1e6 * a.price_in + tok_out / 1e6 * a.price_out, 4) if a.price_in is not None else None,
+                      "price_note": "단가 미확인: 토큰만 적는다" if a.price_in is None else f"입력 ${a.price_in}/1M, 출력 ${a.price_out}/1M"}
+    _write_jsonl(OUT / "qrels.jsonl", rows)
+    _write_json(OUT / "qrels_stats.json", {"measured_at": date.today().isoformat(), **stats})
+    print(json.dumps(stats, ensure_ascii=False))
+    return 0
+
+
+# ---------- 4. 평가 ----------
+
+def metrics(ranked: list[str], qrel: dict[str, int | None], k5: int = 5, k10: int = 10) -> dict:
+    """판정 없는 공고(qrel에 없거나 None)는 순위에서 뺀 뒤 잰다."""
+    raw10 = ranked[:k10]
+    unjudged10 = sum(1 for n in raw10 if qrel.get(n) is None) / max(1, len(raw10))
+    cond = [n for n in ranked if qrel.get(n) is not None]
+    rel = {n: r for n, r in qrel.items() if r is not None}
+    n_rel = sum(1 for r in rel.values() if r >= 1)
+    n_rel2 = sum(1 for r in rel.values() if r == 2)
+    top5 = cond[:k5]
+    dcg = sum((2 ** rel[n] - 1) / math.log2(i + 2) for i, n in enumerate(cond[:k10]))
+    ideal = sorted(rel.values(), reverse=True)[:k10]
+    idcg = sum((2 ** r - 1) / math.log2(i + 2) for i, r in enumerate(ideal))
+    return {"recall@5": (sum(1 for n in top5 if rel[n] >= 1) / n_rel) if n_rel else None,
+            "recall@5_strict": (sum(1 for n in top5 if rel[n] == 2) / n_rel2) if n_rel2 else None,
+            "p@5": sum(1 for n in top5 if rel[n] >= 1) / k5,
+            "ndcg@10": (dcg / idcg) if idcg > 0 else None,
+            "unjudged@10": unjudged10,
+            "top5_has_relevant": any(rel[n] >= 1 for n in top5)}
+
+
+def _mean(xs: list) -> float | None:
+    xs = [x for x in xs if x is not None]
+    return round(sum(xs) / len(xs), 4) if xs else None
+
+
+def neg_false_hit(normal_top1: list[float], neg_top1: list[float], keep: float = 0.95) -> dict:
+    """일반 질의 95%가 넘는 점수 문턱에서 부정 질의가 결과를 내는 비율(낮을수록 좋다)."""
+    if not normal_top1 or not neg_top1:
+        return {"threshold": None, "neg_false_hit_rate": None}
+    s = sorted(normal_top1)
+    t = s[int(math.floor((1 - keep) * len(s)))]
+    return {"threshold": round(t, 4), "neg_false_hit_rate": round(sum(x >= t for x in neg_top1) / len(neg_top1), 4)}
+
+
+def cmd_evaluate(a) -> int:
+    from graphrag.engine import Engine
+    from silver_labels import load_key
+    rt = Retrievers(Engine(), load_key())
+    qrels = defaultdict(dict)
+    for r in _jsonl(OUT / "qrels.jsonl"):
+        qrels[r["qid"]][r["notice_id"]] = r["rel"]
+    queries = _jsonl(OUT / "queries.jsonl")
+    out = {"measured_at": date.today().isoformat(), "as_of_date": AS_OF, "qrels": "data/eval/retrieval/v1/qrels.jsonl",
+           "note": "판정 없는 쌍은 0으로 보지 않고 순위에서 뺐다. 정답 풀은 bm25·dense 상위 20에서 만들어 rrf 상위에 판정 없는 공고가 있을 수 있다",
+           "methods": {}}
+    for name in ("bm25", "dense", "rrf"):
+        fn = getattr(rt, name)
+        per, n_top1, g_top1, neg_rel = [], [], [], []
+        for qr in queries:
+            ranked = notice_rank(fn(qr["query"]), 50)
+            ids = [n for n, _ in ranked]
+            top1 = ranked[0][1] if ranked else 0.0
+            m = metrics(ids, qrels[qr["qid"]])
+            if qr["kind"] == "normal":
+                per.append(m)
+                n_top1.append(top1)
+            else:
+                g_top1.append(top1)
+                neg_rel.append(m["top5_has_relevant"])
+        out["methods"][name] = {"normal_queries": len(per), **{k: _mean([m[k] for m in per]) for k in ("recall@5", "recall@5_strict", "p@5", "ndcg@10", "unjudged@10")},
+                                "negative_queries": len(g_top1), "neg_top5_has_relevant_share": _mean([float(x) for x in neg_rel]),
+                                **neg_false_hit(n_top1, g_top1)}
+        print(name, json.dumps(out["methods"][name], ensure_ascii=False), flush=True)
+    _write_json(ROOT / f"data/eval/retrieval_eval_v1_{date.today():%Y%m%d}.json", out)
+    return 0
+
+
+# ---------- 5. 서비스 지표 ----------
+
+def cmd_ineligible(a) -> int:
+    from graphrag import rule_options_impact as ri
+    from graphrag.engine import Engine
+    from graphrag.evaluator import NEEDS_CHECK, NOT_ELIGIBLE
+    from silver_labels import load_key
+    e = Engine()
+    rt = Retrievers(e, load_key())
+    profiles = list(ri.named_profiles(e).items()) + [(f"random{i}", p) for i, p in enumerate(ri.random_profiles(e, n=a.profiles))]
+    queries = [(i, q) for i, q, _ in QUERIES if not i.startswith("N")]
+    out = {"measured_at": date.today().isoformat(), "profiles": len(profiles), "queries": len(queries), "top": 10, "methods": {}}
+    for name in ("bm25", "rrf"):
+        fn = getattr(rt, name)
+        unfiltered = {i: [n for n, _ in notice_rank(fn(q), 10)] for i, q in queries}
+        c = Counter()
+        for _, prof in profiles:
+            verdict = {r["notice_id"]: r["verdict"] for r in e.evaluate_all(prof)}
+            for i, q in queries:
+                for n in unfiltered[i]:
+                    c["off_total"] += 1
+                    c["off_not_eligible"] += verdict.get(n) == NOT_ELIGIBLE
+                    c["off_needs_check"] += verdict.get(n) == NEEDS_CHECK
+                res = e.query(prof, q, top=10, search=fn)["results"]
+                for r in res:
+                    c["on_total"] += 1
+                    c["on_not_eligible"] += r["verdict"] == NOT_ELIGIBLE
+                    c["on_needs_check"] += r["verdict"] == NEEDS_CHECK
+        out["methods"][name] = {"filter_off": {"top10_pairs": c["off_total"], "not_eligible_share": round(c["off_not_eligible"] / c["off_total"], 4),
+                                               "needs_check_share": round(c["off_needs_check"] / c["off_total"], 4)},
+                                "filter_on": {"top10_pairs": c["on_total"], "not_eligible_share": round(c["on_not_eligible"] / max(1, c["on_total"]), 4),
+                                              "needs_check_share": round(c["on_needs_check"] / max(1, c["on_total"]), 4)}}
+        print(name, json.dumps(out["methods"][name], ensure_ascii=False), flush=True)
+    _write_json(ROOT / f"data/eval/ineligible_topk_{date.today():%Y%m%d}.json", out)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("pool")
+    j = sub.add_parser("judge")
+    j.add_argument("--workers", type=int, default=6)
+    j.add_argument("--model", default=JUDGE_MODEL)
+    sub.add_parser("sheet")
+    q = sub.add_parser("qrels")
+    q.add_argument("--price-in", type=float, default=None, help="입력 1M 토큰당 달러")
+    q.add_argument("--price-out", type=float, default=None, help="출력 1M 토큰당 달러")
+    sub.add_parser("evaluate")
+    i = sub.add_parser("ineligible")
+    i.add_argument("--profiles", type=int, default=100)
+    a = ap.parse_args(argv)
+    return {"pool": cmd_pool, "judge": cmd_judge, "sheet": cmd_sheet, "qrels": cmd_qrels, "evaluate": cmd_evaluate,
+            "ineligible": cmd_ineligible}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

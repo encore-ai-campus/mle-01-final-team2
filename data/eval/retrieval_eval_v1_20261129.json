@@ -1,0 +1,44 @@
+{
+  "measured_at": "2026-11-29",
+  "as_of_date": "2026-11-29",
+  "qrels": "data/eval/retrieval/v1/qrels.jsonl",
+  "note": "판정 없는 쌍은 0으로 보지 않고 순위에서 뺐다. 정답 풀은 bm25·dense 상위 20에서 만들어 rrf 상위에 판정 없는 공고가 있을 수 있다",
+  "methods": {
+    "bm25": {
+      "normal_queries": 40,
+      "recall@5": 0.2945,
+      "recall@5_strict": 0.5091,
+      "p@5": 0.725,
+      "ndcg@10": 0.6731,
+      "unjudged@10": 0.1325,
+      "negative_queries": 8,
+      "neg_top5_has_relevant_share": 0.0,
+      "threshold": 17.1916,
+      "neg_false_hit_rate": 0.5
+    },
+    "dense": {
+      "normal_queries": 40,
+      "recall@5": 0.2708,
+      "recall@5_strict": 0.3471,
+      "p@5": 0.66,
+      "ndcg@10": 0.5835,
+      "unjudged@10": 0.11,
+      "negative_queries": 8,
+      "neg_top5_has_relevant_share": 0.0,
+      "threshold": 0.5613,
+      "neg_false_hit_rate": 0.375
+    },
+    "rrf": {
+      "normal_queries": 40,
+      "recall@5": 0.3386,
+      "recall@5_strict": 0.4839,
+      "p@5": 0.81,
+      "ndcg@10": 0.709,
+      "unjudged@10": 0.185,
+      "negative_queries": 8,
+      "neg_top5_has_relevant_share": 0.0,
+      "threshold": 0.0276,
+      "neg_false_hit_rate": 0.75
+    }
+  }
+}

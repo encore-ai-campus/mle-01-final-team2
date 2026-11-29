@@ -16,6 +16,7 @@ from pathlib import Path
 
 from .evaluator import parse_age_options, parse_applicant_options, parse_business_age_options
 from .regions import REPO, RegionGraph
+from .text_guard import fingerprint, varies_hit
 
 BIZ = REPO / "data" / "bizinfo"
 KST = REPO / "data" / "kstartup" / "processed" / "kstartup_cleaned.jsonl"
@@ -79,7 +80,9 @@ def load_bizinfo(rg: RegionGraph, skipped: Counter) -> tuple[list[dict], list[di
                         "deadline": (r.get("deadline_at") or "")[:10] or None, "apply_status_kind": r["apply_status_kind"],
                         "is_open": True, "detail_url": r["detail_url"], "fetched_at": r["fetched_at"],
                         "conditions": conds, "text_requirements": "unparsed",
-                        "text_sources": {"api": True, "attachment": nid in att}})
+                        "text_sources": {"api": True, "attachment": nid in att},
+                        "eligibility_sha256": fingerprint(r.get("eligibility_criteria_text")),
+                        "scope_varies": varies_hit(r.get("eligibility_criteria_text"), r.get("summary"))})
         # 청크: API 요약·자격 문구, 첨부의 자격·제외·기준·기간·방법·혜택 구간
         chunks += _chunk(nid, "BIZINFO", "title_summary", "API", r["title"] + "\n" + (r.get("summary") or ""))
         chunks += _chunk(nid, "BIZINFO", "eligibility_api", "API", r.get("eligibility_criteria_text") or "")
@@ -131,7 +134,9 @@ def load_kstartup(rg: RegionGraph, skipped: Counter) -> tuple[list[dict], list[d
                         "deadline": r.get("application_end"), "apply_status_kind": "DATE_RANGE", "start": r.get("application_start"),
                         "is_open": r.get("application_status_raw") == "Y", "detail_url": r.get("detail_url"),
                         "fetched_at": "2026-11-24", "conditions": conds, "text_requirements": "unparsed",
-                        "text_sources": {"api": True, "attachment": False}})
+                        "text_sources": {"api": True, "attachment": False},
+                        "eligibility_sha256": fingerprint(r.get("eligibility_text")),
+                        "scope_varies": varies_hit(r.get("eligibility_text"), r.get("announcement_body"))})
         t = r["title"] + "\n" + (r.get("announcement_body") or "")
         chunks += _chunk(nid, "KSTARTUP", "title_body", "API", t)
         for field, sec in (("eligibility_text", "eligibility_api"), ("support_details", "support_details"), ("evaluation_criteria", "evaluation")):
