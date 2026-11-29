@@ -1,0 +1,105 @@
+{
+  "measured_at": "2026-11-29",
+  "status": "사용자 결정(2026-11-29, 팀 검토 전)",
+  "rules": [
+    "R1~R17",
+    "R18",
+    "R19",
+    "R21",
+    "C1"
+  ],
+  "policy_version": "1.2.0",
+  "gold": "data/goldsets/conditions/v1.2/20261129/final30/development",
+  "scores_policy_1_2_0": {
+    "v4": {
+      "train24": {
+        "tp": 33,
+        "fp": 20,
+        "fn": 60,
+        "precision": 0.6226,
+        "recall": 0.3548,
+        "f1": 0.4521,
+        "policy_version": "1.2.0"
+      },
+      "test6": {
+        "tp": 6,
+        "fp": 6,
+        "fn": 17,
+        "precision": 0.5,
+        "recall": 0.2609,
+        "f1": 0.3429,
+        "policy_version": "1.2.0"
+      },
+      "all30": {
+        "tp": 39,
+        "fp": 26,
+        "fn": 77,
+        "precision": 0.6,
+        "recall": 0.3362,
+        "f1": 0.4309,
+        "policy_version": "1.2.0"
+      }
+    },
+    "v5": {
+      "train24": {
+        "tp": 35,
+        "fp": 20,
+        "fn": 58,
+        "precision": 0.6364,
+        "recall": 0.3763,
+        "f1": 0.473,
+        "policy_version": "1.2.0"
+      },
+      "test6": {
+        "tp": 6,
+        "fp": 7,
+        "fn": 17,
+        "precision": 0.4615,
+        "recall": 0.2609,
+        "f1": 0.3333,
+        "policy_version": "1.2.0"
+      },
+      "all30": {
+        "tp": 41,
+        "fp": 27,
+        "fn": 75,
+        "precision": 0.6029,
+        "recall": 0.3534,
+        "f1": 0.4457,
+        "policy_version": "1.2.0"
+      }
+    }
+  },
+  "ablation_train24_f1_without": {
+    "R18": 0.473,
+    "R19": 0.4626,
+    "R21": 0.4626
+  },
+  "silver24_check": {
+    "v4": {
+      "tp": 24,
+      "fp": 26,
+      "fn": 84,
+      "precision": 0.48,
+      "recall": 0.2222,
+      "f1": 0.3038
+    },
+    "v5": {
+      "tp": 24,
+      "fp": 27,
+      "fn": 84,
+      "precision": 0.4706,
+      "recall": 0.2222,
+      "f1": 0.3019
+    }
+  },
+  "dropped_candidates": {
+    "R20 기업부설연구소": "'…를 보유'꼴이 공고 풀 6건뿐(기준 40)"
+  },
+  "note": "규칙 선택은 train24만 보고 했다. 시험 6의 정답은 이전 오류 분석에서 본 적이 있다. 은 라벨 24건은 AI 라벨이다",
+  "predictions": {
+    "path": "data/evaluations/conditions/v1.2/20261129/development/rule_v5/development_conditions.jsonl",
+    "count": 155,
+    "sha256": "b1ea73946b75cfe7dd3a5ea3c5e94087ede6a575d3266c42f9249a71d043fb57"
+  }
+}
