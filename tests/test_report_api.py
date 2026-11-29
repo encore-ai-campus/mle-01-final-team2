@@ -7,13 +7,14 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from api.dependencies import get_report_store  # noqa: E402
+from api.dependencies import get_notice_service, get_report_store  # noqa: E402
 from api.dependencies.auth import CurrentUser, get_current_user  # noqa: E402
 from api.main import create_app  # noqa: E402
 from api.repositories.error_reports import ErrorReportStore  # noqa: E402
@@ -29,6 +30,9 @@ class ReportApiTest(unittest.TestCase):
         self.app = create_app()
         self.store = ErrorReportStore(self.path)
         self.app.dependency_overrides[get_report_store] = lambda: self.store
+        titles = {"BIZINFO:1": "시험 공고"}
+        self.app.dependency_overrides[get_notice_service] = lambda: SimpleNamespace(
+            get=lambda nid: SimpleNamespace(title=titles[nid]) if nid in titles else None)
         self.user = CurrentUser("사용자A", "user")
         self.app.dependency_overrides[get_current_user] = lambda: self.user
         self.client = TestClient(self.app)
@@ -71,7 +75,11 @@ class ReportApiTest(unittest.TestCase):
         self.user = CurrentUser("관리자", "admin")
         d = self.client.get("/api/admin/reports").json()
         self.assertEqual(d["total"], 2)
-        self.assertEqual(self.client.get("/api/admin/reports", params={"notice_id": "KSTARTUP:2"}).json()["total"], 1)
+        self.assertEqual((d["counts"]["OTHER"], d["counts"]["VERDICT_WRONG"], d["counts"]["REQ_PARSE"]), (1, 1, 0))
+        self.assertEqual({i["notice_id"]: i["notice_title"] for i in d["items"]}, {"BIZINFO:1": "시험 공고", "KSTARTUP:2": None})
+        self.assertEqual(self.client.get("/api/admin/reports", params={"notice_id": "KSTARTUP"}).json()["total"], 1)
+        k = self.client.get("/api/admin/reports", params={"kind": "VERDICT_WRONG"}).json()
+        self.assertEqual((k["total"], k["counts"]["OTHER"]), (1, 1))  # 건수는 종류 필터 전
 
     def test_store_skips_broken_line(self):
         self.store.add(notice_id="X", user_id="u", kind="OTHER", message="")
