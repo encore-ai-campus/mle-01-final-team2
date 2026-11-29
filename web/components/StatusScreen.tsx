@@ -16,10 +16,20 @@ type Code =
   | "SERVICE_DEGRADED"
   | "OUTPUT_BLOCKED";
 
-// 화면설계서 EX-01: 배지 → 한 줄 제목 → 찾아본 범위·코드 → 다음 행동 버튼. title이 있는 상태만 제목 줄을 그린다
-const TITLE: Partial<Record<Code, string>> = {
+// 화면설계서 EX-01~06(18~23): 가운데 카드 하나에 ① 배지 ② 한 줄 제목 ③ 이유·범위 ④ 코드 ⑤ 다음 행동 버튼
+const TITLE: Record<Code, string> = {
   NO_MATCH: "조건에 맞는 공고를 찾지 못했습니다",
   NO_TOPIC_MATCH: "질문한 주제에 맞는 공고를 찾지 못했습니다",
+  INSUFFICIENT_PROFILE: "입력값이 부족해 판정을 보류했습니다",
+  REQ_UNPARSED: "이 요건은 자동으로 판정하지 않았습니다",
+  CHAIN_BROKEN: "이 요건은 자동으로 판정하지 않았습니다",
+  PII_BLOCKED: "이 내용은 처리할 수 없습니다",
+  INJECTION_BLOCKED: "이 내용은 처리할 수 없습니다",
+  OUT_OF_SCOPE: "이 내용은 처리할 수 없습니다",
+  ROLE_DENIED: "접근 권한이 없습니다",
+  STALE_DATA: "일부 기능이 제한되어 있습니다",
+  SERVICE_DEGRADED: "일부 기능이 제한되어 있습니다",
+  OUTPUT_BLOCKED: "일부 기능이 제한되어 있습니다",
 };
 
 const T: Record<Code, { ex: string; badge: string; reason: string; next: string }> = {
@@ -42,22 +52,27 @@ export const STATUS_CODES = Object.keys(T) as Code[];
 export default function StatusScreen({ code, detail, action }: { code: Code; detail?: string; action?: React.ReactNode }) {
   const t = T[code];
   return (
-    <section className="panel status-screen" role="status" aria-live="polite">
-      <div className="card-head">
-        <h2>
-          <span className="ex-badge">{t.badge}</span>
-        </h2>
-        <span className="muted">
+    <section className="status-wrap" role="status" aria-live="polite">
+      <div className="panel status-screen">
+        <span className="ex-badge">{t.badge}</span>
+        <h2 className="status-title">{TITLE[code]}</h2>
+        <p className="status-sub">{t.reason}</p>
+        {detail && <p className="status-sub">{detail}</p>}
+        <p className="status-sub">
+          <strong>다음 행동:</strong> {t.next}
+        </p>
+        <code className="status-code">
           {t.ex} · {code}
-        </span>
+        </code>
+        <div className="status-action">
+          {action ??
+            (code === "ROLE_DENIED" ? (
+              <Link className="btn primary" href="/">
+                홈으로
+              </Link>
+            ) : null)}
+        </div>
       </div>
-      {TITLE[code] && <p className="status-title">{TITLE[code]}</p>}
-      <p>{t.reason}</p>
-      {detail && <p className="muted">{detail}</p>}
-      <p>
-        <strong>다음 행동:</strong> {t.next}
-      </p>
-      {action ?? (code === "ROLE_DENIED" ? <Link href="/">공고 찾기로</Link> : null)}
     </section>
   );
 }

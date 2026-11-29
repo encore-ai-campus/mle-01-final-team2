@@ -181,12 +181,22 @@ button.tab { background: none; border: 1px solid transparent; border-bottom: non
 button.tab.on { border-color: var(--line); background: var(--panel); color: var(--text); font-weight: 600; margin-bottom: -1px; }
 button.tab:disabled { cursor: not-allowed; opacity: 0.6; }
 .ex-badge { display: inline-block; border: 1.5px solid currentColor; border-radius: 4px; padding: 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); background: transparent; }
-.status-screen { border-style: dashed; }
+/* 예외 상태 카드(화면설계서 18~23): 가운데 정렬, 너비 760 */
+.status-wrap { display: flex; justify-content: center; padding: 24px 0; }
+.status-screen { width: 100%; max-width: 760px; text-align: center; border-radius: 14px; padding: 28px 24px; }
 .status-screen .ex-badge { color: var(--warn); font-size: 14px; }
-.status-screen .status-title { font-size: 19px; font-weight: 600; margin: 10px 0 4px; }
-.status-actions { gap: 8px; align-items: center; }
-a.btn { display: inline-block; border: 1px solid var(--line); border-radius: 8px; padding: 8px 18px; color: var(--text); text-decoration: none; font-size: 14px; }
+.status-screen .status-title { font-size: 23px; font-weight: 800; letter-spacing: -0.5px; margin: 16px 0 8px; }
+.status-screen .status-sub { color: var(--muted); font-size: 14.5px; line-height: 1.7; margin: 4px 0; }
+.status-screen .status-sub strong { color: var(--text); }
+.status-code { display: inline-block; margin-top: 12px; font-size: 12px; background: var(--bg); border: 1px solid var(--line); padding: 4px 8px; border-radius: 5px; color: var(--muted); }
+.status-action { margin-top: 20px; }
+.status-action:empty { display: none; }
+.status-action .row, .status-actions { justify-content: center; gap: 8px; align-items: center; }
+.status-action ul.why { display: inline-block; text-align: left; margin: 12px auto 0; }
+.status-action > .muted { margin-top: 12px; }
+a.btn { display: inline-block; border: 1px solid var(--line); border-radius: 9px; padding: 8px 18px; color: var(--text); background: var(--panel); text-decoration: none; font-size: 14px; font-weight: 600; }
 a.btn:hover { border-color: var(--accent); color: var(--accent); }
+a.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .verdict-bar .badge { font-size: 14px; padding: 2px 12px; }
 .notice-card h2 { font-size: 17px; }
 ul.why { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
