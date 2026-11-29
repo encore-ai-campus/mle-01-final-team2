@@ -1,6 +1,7 @@
 # 데이터 카드: 조건 추출 SFT 데이터 v1 (`sft-conditions-1`)
 
 - 상태: 사용자 결정(2026-11-29, 팀 검토 전). 분할 비율·오염 기준·출력 형식은 팀 검토에서 바뀔 수 있다
+- 다음 버전: `docs/cards/DATA_CARD_sft_conditions_v2.md`(정답 v1.2·정책 1.2.0·은 라벨 묶음). QLoRA 학습은 v2를 쓴다
 - 만든 도구: `python tools/build_sft_dataset.py` (같은 정답·같은 시드면 같은 파일. 파일 해시는 `data/sft/conditions_v1/manifest.json`)
 - 근거 설계: 기초 설계 §6.1(모델 트랙)·§6.2(학습 데이터)·§6.5(변형 비교)
 

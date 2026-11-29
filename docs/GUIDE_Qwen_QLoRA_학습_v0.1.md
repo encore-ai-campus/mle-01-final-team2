@@ -1,7 +1,7 @@
 # Qwen 소형 모델 QLoRA 학습 안내 v0.1 (조건 추출기)
 
 - 작성일: 2026-11-30 · 상태: 사용자 결정(2026-11-30, 팀 검토 전). 기본 하이퍼파라미터와 순서는 팀 검토에서 바뀔 수 있다
-- 근거: 기초 설계 §6.1(모델 트랙)·§6.2(학습 데이터)·§6.5(변형 비교), 데이터 카드 `docs/cards/DATA_CARD_sft_conditions_v1.md`
+- 근거: 기초 설계 §6.1(모델 트랙)·§6.2(학습 데이터)·§6.5(변형 비교), 데이터 카드 `docs/cards/DATA_CARD_sft_conditions_v2.md`(이 안내가 쓰는 v2) · `DATA_CARD_sft_conditions_v1.md`(정답 v1.1)
 - 도구: `tools/sft_train_qlora.py`(학습) · `tools/sft_compare_models.py`(비교) · `tools/sft_eval_model.py`(채점)
 
 ## 1. 무엇을 학습하나
