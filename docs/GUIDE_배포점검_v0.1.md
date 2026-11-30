@@ -239,4 +239,13 @@ API가 `GET /metrics`로 Prometheus 형식 지표를 낸다(`api/core/metrics.py
    - 확인: `docker compose --env-file .env -f deploy/aws/docker-compose.yml logs --tail 30 alloy`에 오류가 없고, Grafana → Explore에서 `jiwongak_http_requests_total`이 보인다
    - 끄기: `.env`에서 `COMPOSE_PROFILES`를 비우고 `docker compose --env-file .env -f deploy/aws/docker-compose.yml rm -sf alloy`
    - 수집기에는 `env_file`을 주지 않는다. Supabase·Neo4j 비밀 값이 수집기 컨테이너에 들어가지 않는다
-4. 대시보드: 요청률·5xx 비율·p95 지연, 판정 분포, 데이터 신선도. 알림: `jiwongak_data_age_hours > 48`(X-3 수집 지연 한도와 같은 값), 5xx 비율 급증
+4. 대시보드 `deploy/aws/grafana/dashboard.json`(Dashboards → New → Import로 올리고 Prometheus는 `grafanacloud-…-prom` 선택): 열린·전체 공고, 출처별 수집 후 지난 시간, 5xx 비율, 라우트별 요청 수·p95 지연, 상태 코드별 요청, 판정 분포
+5. 알림 `deploy/aws/grafana/alert-rules.json`(폴더 `지원각`, 1분마다 평가). 파일 안 `_note`의 API로 넣는다
+   | 규칙 | 조건 | 지속 |
+   |---|---|---|
+   | 수집 데이터 48시간 넘게 갱신 안 됨 | `jiwongak_data_age_hours > 48`(X-3 수집 지연 한도) | 30분 |
+   | API 5xx 비율 5% 초과 | 5분 5xx 비율 > 5%, 초당 요청 0.02 넘을 때만 | 10분 |
+   | API 지표 수집 끊김 | `up{job="jiwongak-api"}`가 1이 아니거나 없음 | 5분 |
+6. 👤 알림을 받을 곳(Alerting → Contact points, 예: 메일)을 정하고 기본 알림 정책에 연결한다. 연결 전에는 Grafana 화면에서만 상태가 보인다
+
+**적용 결과(2026-11-30).** 서버에 `COMPOSE_PROFILES=monitoring`과 `GRAFANA_PROM_*`를 넣고 Alloy를 띄웠다(키는 잠깐 쓴 SSM SecureString 파라미터로 옮기고 바로 지움). 전송 실패 0, Grafana에서 `up=1`, 열린 공고 1,472·전체 5,259, 수집 후 약 39시간. 대시보드 `지원각 API`(uid `jiwongak-api`)와 알림 3개를 만들었다

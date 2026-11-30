@@ -110,3 +110,19 @@ class MonitoringTests(unittest.TestCase):
         self.assertIn('sys.env("GRAFANA_PROM_TOKEN")', cfg)
         self.assertNotRegex(cfg, r"glc_|grafana\.net")
 
+    def test_grafana_dashboard_and_alerts_use_our_metrics(self):
+        import json
+        dash = json.loads((ROOT / "deploy/aws/grafana/dashboard.json").read_text(encoding="utf-8"))
+        self.assertEqual(dash["uid"], "jiwongak-api")
+        for p in dash["panels"]:
+            self.assertEqual(p["datasource"]["uid"], "${DS_PROM}")  # 가져올 때 스택의 Prometheus를 고른다
+            for t in p["targets"]:
+                self.assertRegex(t["expr"], r"jiwongak_")
+        rules = json.loads((ROOT / "deploy/aws/grafana/alert-rules.json").read_text(encoding="utf-8"))["rules"]
+        self.assertEqual({r["uid"] for r in rules}, {"jiwongak-data-stale", "jiwongak-5xx", "jiwongak-scrape-down"})
+        stale = next(r for r in rules if r["uid"] == "jiwongak-data-stale")
+        self.assertIn("jiwongak_data_age_hours", stale["data"][0]["model"]["expr"])
+        self.assertEqual(stale["data"][2]["model"]["conditions"][0]["evaluator"]["params"], [48])  # X-3 한도
+        text = (ROOT / "deploy/aws/grafana/alert-rules.json").read_text(encoding="utf-8")
+        self.assertNotRegex(text, r"glc_|@|grafana\.net")
+
