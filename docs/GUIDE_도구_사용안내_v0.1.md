@@ -143,11 +143,14 @@ uv sync --group eval                     # mlflow(기본 설치에는 없음)
 | `extraction` | 개발용 정답 30건 조건 추출, 규칙 추출기 v1 기준선(P·R·F1, 논리) | 공고 30건 |
 | `extraction_queue` | 같은 정답으로 검수 큐 자동 후보(규칙·LLM) | 공고 30건 |
 | `verdict` | 파일럿 라벨 B 대 서비스 판정(일치율·kappa·가능 오판·놓침). 라벨이 없으면 건너뛴다 | 공고 |
+| `retrieval` | 검색 평가셋 v1 qrels 대비 bm25·dense·rrf(Recall@5·P@5·nDCG@10·부정 질의 오탐). 첨부 추출 엔진·정리층 스냅숏·색인 청크 수를 파라미터로 남긴다. 질의 임베딩에 OPEN_API를 쓴다(1센트 미만). 색인 폴더는 `RAG_INDEX_DIR` | 질의 48개 × 방법 3 |
 
 - run마다 `suite`·`system_variant`·`schema_version`·`git_sha` 파라미터, 지표(`micro.f1`, `case_count` 등), `baseline_role` 태그, `summary.json`·`per_case.json`을 남긴다.
 - 기록은 `data/mlflow/`(git 제외)에 쌓인다. 원문·첨부·사용자 조건·라벨 원본은 남기지 않는다(판정 라벨은 공고별 개수만).
 - 기록 주소는 `MLFLOW_TRACKING_URI`로 바꾼다. DagsHub로 옮길 때는 주소와 `MLFLOW_TRACKING_USERNAME`·`MLFLOW_TRACKING_PASSWORD`만 바꾸면 되지만, 밖의 서버라 무엇을 올릴지 팀과 먼저 본다.
 - 2026-11-29 첫 기록(baseline): 추출 F1 0.123, 큐 후보 F1 0.068, 판정 일치율 0.633(6건, kappa 0.0).
+- `--label`은 run 이름 끝과 `label` 파라미터에 붙는다(예: `--suite retrieval --label kordoc`). 같은 git 커밋에서 데이터만 바꾼 run을 구분할 때 쓴다.
+- 2026-11-30 첨부 추출본 비교(`retrieval`, 같은 원본·같은 qrels): 서비스 검색(rrf) nDCG@10 0.676 → 0.698, 엄격 Recall@5 0.396 → 0.430, P@5 0.82 → 0.83(builtin → kordoc). 질의 40개 중 27개 좋아짐·13개 나빠짐, 짝지은 순열 검정 p 0.17이라 "나빠지지 않았고 조금 좋아졌다" 수준. 자세한 값은 `data/eval/retrieval_eval_v1_20261130_builtin_vs_kordoc.json`.
 
 ## 6-2. 평가 회귀 게이트 (2026-11-29 추가, CI `tools-tests`의 한 단계)
 
