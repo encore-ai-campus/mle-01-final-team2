@@ -1,0 +1,118 @@
+# API를 AWS EC2에 배포한다: 이미지를 GHCR에 올리고 → OIDC로 AWS 역할을 잠깐 맡아 → SSM Run Command로 서버에서 deploy/aws/deploy.sh를 돌린다.
+# AWS 액세스 키·SSH 키를 저장소에 두지 않는다. 준비 순서는 docs/GUIDE_배포점검_v0.1.md §6-1. 사용자 결정(2026-11-30, 팀 검토 전)
+#
+# 필요한 저장소 Variables(Settings → Secrets and variables → Actions → Variables. 비밀 값 아님):
+#   AWS_ROLE_ARN     GitHub OIDC만 맡을 수 있는 배포 역할 ARN(deploy/aws/iam/)
+#   AWS_REGION       예: ap-northeast-2
+#   EC2_INSTANCE_ID  배포할 서버(태그 Project=jiwongak)
+#   API_DOMAIN       (선택) 배포 뒤 밖에서 https://<API_DOMAIN>/health 확인
+#   DEPLOY_USER      (선택) 서버 사용자, 기본 ubuntu
+#   DEPLOY_DIR       (선택) 서버의 저장소 폴더, 기본 /home/<DEPLOY_USER>/jiwongak
+#   AUTO_DEPLOY      (선택) "true"면 main에 API 코드가 합쳐질 때 자동 배포. 아니면 수동 실행만
+name: deploy-aws
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "api/**"
+      - "agent/**"
+      - "config/**"
+      - "tools/graphrag/**"
+      - "tools/requirement_review_queue.py"
+      - "requirements.lock.txt"
+      - "deploy/aws/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+
+jobs:
+  image:
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.meta.outputs.image }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: 이미지 이름
+        id: meta
+        run: echo "image=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')/api" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: api/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ github.sha }}
+            ${{ steps.meta.outputs.image }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # 환경 이름이 OIDC 토큰의 sub에 들어간다(역할 신뢰 정책이 이 환경만 허락). 승인자를 걸려면 Settings → Environments에서
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IMAGE: ${{ needs.image.outputs.image }}
+      INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER || 'ubuntu' }}
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
+    steps:
+      - name: 설정 확인
+        run: |
+          miss=""
+          [ -n "${{ vars.AWS_ROLE_ARN }}" ] || miss="$miss AWS_ROLE_ARN"
+          [ -n "${{ vars.AWS_REGION }}" ] || miss="$miss AWS_REGION"
+          [ -n "$INSTANCE_ID" ] || miss="$miss EC2_INSTANCE_ID"
+          if [ -n "$miss" ]; then echo "::error::저장소 Variables가 비었다:$miss (GUIDE_배포점검 §6-1)"; exit 1; fi
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: gha-deploy-${{ github.run_id }}
+      - name: 서버에서 배포(SSM)
+        run: |
+          dir="${DEPLOY_DIR:-/home/$DEPLOY_USER/jiwongak}"
+          inner="cd '$dir' && git fetch -q origin main && git checkout -q --detach '${{ github.sha }}' && bash deploy/aws/deploy.sh '$IMAGE'"
+          cmd="sudo -iu '$DEPLOY_USER' bash -lc \"$inner\""
+          params="$(jq -nc --arg c "$cmd" '{commands: [$c], executionTimeout: ["600"]}')"
+          id="$(aws ssm send-command --instance-ids "$INSTANCE_ID" --document-name AWS-RunShellScript \
+                --comment "deploy ${GITHUB_SHA::7} run ${GITHUB_RUN_ID}" --parameters "$params" \
+                --query Command.CommandId --output text)"
+          echo "명령 ID: $id"
+          status=Pending
+          for _ in $(seq 1 120); do
+            sleep 5
+            status="$(aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE_ID" \
+                      --query Status --output text 2>/dev/null || echo Pending)"
+            case "$status" in Pending|InProgress|Delayed) continue ;; *) break ;; esac
+          done
+          aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE_ID" \
+            --query '[StandardOutputContent, StandardErrorContent]' --output text || true
+          echo "결과: $status"
+          [ "$status" = "Success" ]
+      - name: 밖에서 /health
+        if: ${{ vars.API_DOMAIN != '' }}
+        run: |
+          for i in $(seq 1 20); do curl -fsS "https://${{ vars.API_DOMAIN }}/health" && exit 0; sleep 3; done
+          echo "::error::https://${{ vars.API_DOMAIN }}/health 응답 없음"; exit 1
