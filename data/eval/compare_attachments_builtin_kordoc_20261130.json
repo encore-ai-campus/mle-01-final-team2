@@ -1,0 +1,160 @@
+{
+ "measured_at": "2026-11-30",
+ "setup": "같은 원본(20261130)·같은 정리 코드에서 첨부 추출본만 바꿨다(builtin = data/archive/backup_extracted/20261124_101546_builtin, kordoc = kordoc 4.25.33). 로컬 MLflow 실험 jiwongak-eval",
+ "qrels": "data/eval/retrieval/v1_1/qrels.jsonl(v1 1,608쌍 + 새 쌍 468: builtin·kordoc·청크 수정본 검색 상위에서 판정 없던 쌍을 같은 판사·A/B 방식으로 판정)",
+ "retrieval": {
+  "runs": {
+   "builtin-q11final": {
+    "bm25.recall_5": 0.2188,
+    "bm25.recall_5_strict": 0.3517,
+    "bm25.p_5": 0.72,
+    "bm25.ndcg_10": 0.6157,
+    "bm25.unjudged_10": 0.0775,
+    "dense.recall_5": 0.2106,
+    "dense.recall_5_strict": 0.2598,
+    "dense.p_5": 0.665,
+    "dense.ndcg_10": 0.5313,
+    "dense.unjudged_10": 0.0725,
+    "rrf.recall_5": 0.266,
+    "rrf.recall_5_strict": 0.3686,
+    "rrf.p_5": 0.82,
+    "rrf.ndcg_10": 0.6479,
+    "rrf.unjudged_10": 0.0875
+   },
+   "kordoc-q11final": {
+    "bm25.recall_5": 0.2098,
+    "bm25.recall_5_strict": 0.3544,
+    "bm25.p_5": 0.705,
+    "bm25.ndcg_10": 0.6105,
+    "bm25.unjudged_10": 0.0825,
+    "dense.recall_5": 0.2047,
+    "dense.recall_5_strict": 0.2521,
+    "dense.p_5": 0.655,
+    "dense.ndcg_10": 0.5356,
+    "dense.unjudged_10": 0.0875,
+    "rrf.recall_5": 0.2615,
+    "rrf.recall_5_strict": 0.3986,
+    "rrf.p_5": 0.83,
+    "rrf.ndcg_10": 0.6709,
+    "rrf.unjudged_10": 0.0875
+   },
+   "kordoc_chunkfix-q11final": {
+    "bm25.recall_5": 0.2098,
+    "bm25.recall_5_strict": 0.3544,
+    "bm25.p_5": 0.705,
+    "bm25.ndcg_10": 0.6105,
+    "bm25.unjudged_10": 0.0825,
+    "dense.recall_5": 0.1997,
+    "dense.recall_5_strict": 0.2455,
+    "dense.p_5": 0.64,
+    "dense.ndcg_10": 0.5245,
+    "dense.unjudged_10": 0.0875,
+    "rrf.recall_5": 0.2594,
+    "rrf.recall_5_strict": 0.3794,
+    "rrf.p_5": 0.82,
+    "rrf.ndcg_10": 0.6645,
+    "rrf.unjudged_10": 0.085
+   }
+  },
+  "reading": "서비스 검색(rrf) nDCG@10 0.648 → 0.671, 엄격 Recall@5 0.369 → 0.399(builtin → kordoc). 벡터 단독은 거의 같고 bm25 nDCG는 0.616 → 0.611. v1 qrels로 쟀을 때 보인 벡터 개선(0.553 → 0.575)은 판정 없는 공고가 빠진 영향이 컸다. 표 셀 줄바꿈(<br>)을 공백으로 바꾸고 긴 줄을 자르는 청크 수정(kordoc_chunkfix)은 0.665로 나아지지 않아 넣지 않았다"
+ },
+ "extraction_queue": {
+  "runs": {
+   "builtin": {
+    "micro.tp": 6.0,
+    "micro.fp": 116.0,
+    "micro.fn": 110.0,
+    "micro.precision": 0.0492,
+    "micro.recall": 0.0517,
+    "micro.f1": 0.0504,
+    "by_source.BIZINFO.fp": 110.0,
+    "by_source.BIZINFO.f1": 0.0233
+   },
+   "kordoc": {
+    "micro.tp": 6.0,
+    "micro.fp": 73.0,
+    "micro.fn": 110.0,
+    "micro.precision": 0.0759,
+    "micro.recall": 0.0517,
+    "micro.f1": 0.0615,
+    "by_source.BIZINFO.fp": 67.0,
+    "by_source.BIZINFO.f1": 0.031
+   }
+  },
+  "reading": "검수 큐 규칙 후보를 개발용 정답 30건으로 잰 값. 맞힌 조건(TP 6)은 같고 오탐이 116 → 73으로 줄어 F1 0.050 → 0.062. 재현율이 낮은 것은 규칙 후보의 한계(추출본과 무관). extraction(v1 예측 파일 고정)은 첨부 텍스트를 읽지 않아 비교하지 않았다"
+ },
+ "crag": {
+  "runs": {
+   "builtin": {
+    "metrics.evidence.f1": 0.8242,
+    "metrics.evidence_strict.f1": 0.6292,
+    "metrics.abstain.f1": 0.9333,
+    "metrics.abstain.precision": 1.0,
+    "metrics.abstain.recall": 0.875,
+    "cost.tokens_in": 127084.0,
+    "cost.tokens_out": 12219.0,
+    "cost.latency_p50_s": 3.124,
+    "cost.latency_p95_s": 9.139
+   },
+   "builtin-r2": {
+    "metrics.evidence.f1": 0.7942,
+    "metrics.evidence_strict.f1": 0.634,
+    "metrics.abstain.f1": 0.8235,
+    "metrics.abstain.precision": 0.7778,
+    "metrics.abstain.recall": 0.875,
+    "cost.tokens_in": 131811.0,
+    "cost.tokens_out": 15338.0,
+    "cost.latency_p50_s": 3.72,
+    "cost.latency_p95_s": 8.001
+   },
+   "kordoc": {
+    "metrics.evidence.f1": 0.7859,
+    "metrics.evidence_strict.f1": 0.6336,
+    "metrics.abstain.f1": 0.8235,
+    "metrics.abstain.precision": 0.7778,
+    "metrics.abstain.recall": 0.875,
+    "cost.tokens_in": 123529.0,
+    "cost.tokens_out": 11753.0,
+    "cost.latency_p50_s": 2.971,
+    "cost.latency_p95_s": 7.731
+   },
+   "kordoc-r2": {
+    "metrics.evidence.f1": 0.8198,
+    "metrics.evidence_strict.f1": 0.6415,
+    "metrics.abstain.f1": 0.9412,
+    "metrics.abstain.precision": 0.8889,
+    "metrics.abstain.recall": 1.0,
+    "cost.tokens_in": 131917.0,
+    "cost.tokens_out": 11931.0,
+    "cost.latency_p50_s": 3.541,
+    "cost.latency_p95_s": 9.197
+   }
+  },
+  "mean_of_2": {
+   "builtin": {
+    "metrics.evidence.f1": 0.8092,
+    "metrics.evidence_strict.f1": 0.6316,
+    "metrics.abstain.f1": 0.8784,
+    "metrics.abstain.precision": 0.8889,
+    "metrics.abstain.recall": 0.875,
+    "cost.tokens_in": 129447.5,
+    "cost.tokens_out": 13778.5,
+    "cost.latency_p50_s": 3.422,
+    "cost.latency_p95_s": 8.57
+   },
+   "kordoc": {
+    "metrics.evidence.f1": 0.8029,
+    "metrics.evidence_strict.f1": 0.6376,
+    "metrics.abstain.f1": 0.8823,
+    "metrics.abstain.precision": 0.8334,
+    "metrics.abstain.recall": 0.9375,
+    "cost.tokens_in": 127723.0,
+    "cost.tokens_out": 11842.0,
+    "cost.latency_p50_s": 3.256,
+    "cost.latency_p95_s": 8.464
+   }
+  },
+  "model": "config/models.eval_openai.yaml(gpt-6-luna), CRAG v2, 질의 48개",
+  "reading": "같은 설정을 두 번 돌린 차이(근거 F1 ±0.03, 거절 F1 ±0.11)가 추출본 사이 차이보다 커서 답변 단계 차이는 없다고 본다. 두 번 평균: 근거 F1 0.809(builtin) 대 0.803(kordoc), 엄격 0.632 대 0.638, 거절 F1 0.879 대 0.882"
+ }
+}

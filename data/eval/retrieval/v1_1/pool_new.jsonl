@@ -1,0 +1,468 @@
+{"qid": "Q01", "notice_id": "KSTARTUP:177922", "found_by": "kordoc", "rank_bm25": 17}
+{"qid": "Q01", "notice_id": "KSTARTUP:179761", "found_by": "kordoc", "rank_bm25": 18}
+{"qid": "Q01", "notice_id": "KSTARTUP:179834", "found_by": "kordoc", "rank_bm25": 19}
+{"qid": "Q01", "notice_id": "BIZINFO:PBLN_000000000119373", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q01", "notice_id": "BIZINFO:PBLN_000000000119051", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q01", "notice_id": "KSTARTUP:177072", "found_by": "kordoc", "rank_dense": 20, "rank_rrf": 8}
+{"qid": "Q01", "notice_id": "BIZINFO:PBLN_000000000118204", "found_by": "kordoc", "rank_rrf": 10}
+{"qid": "Q02", "notice_id": "BIZINFO:PBLN_000000000126696", "found_by": "kordoc", "rank_bm25": 12}
+{"qid": "Q02", "notice_id": "BIZINFO:PBLN_000000000119754", "found_by": "kordoc", "rank_bm25": 19, "rank_dense": 9}
+{"qid": "Q02", "notice_id": "KSTARTUP:179884", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q02", "notice_id": "BIZINFO:PBLN_000000000117632", "found_by": "kordoc", "rank_dense": 7, "rank_rrf": 9}
+{"qid": "Q02", "notice_id": "BIZINFO:PBLN_000000000126349", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q02", "notice_id": "BIZINFO:PBLN_000000000121226", "found_by": "kordoc", "rank_dense": 15}
+{"qid": "Q02", "notice_id": "BIZINFO:PBLN_000000000126642", "found_by": "kordoc", "rank_dense": 17}
+{"qid": "Q03", "notice_id": "BIZINFO:PBLN_000000000127238", "found_by": "kordoc", "rank_dense": 15}
+{"qid": "Q03", "notice_id": "BIZINFO:PBLN_000000000119754", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "Q04", "notice_id": "BIZINFO:PBLN_000000000128191", "found_by": "kordoc", "rank_bm25": 14, "rank_dense": 16}
+{"qid": "Q04", "notice_id": "BIZINFO:PBLN_000000000119010", "found_by": "kordoc", "rank_bm25": 18}
+{"qid": "Q04", "notice_id": "BIZINFO:PBLN_000000000127633", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q04", "notice_id": "BIZINFO:PBLN_000000000120933", "found_by": "kordoc", "rank_dense": 5}
+{"qid": "Q04", "notice_id": "BIZINFO:PBLN_000000000128094", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q04", "notice_id": "BIZINFO:PBLN_000000000123466", "found_by": "kordoc", "rank_dense": 15}
+{"qid": "Q05", "notice_id": "BIZINFO:PBLN_000000000116904", "found_by": "kordoc", "rank_bm25": 18}
+{"qid": "Q05", "notice_id": "BIZINFO:PBLN_000000000119754", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q05", "notice_id": "BIZINFO:PBLN_000000000126421", "found_by": "kordoc", "rank_dense": 5}
+{"qid": "Q05", "notice_id": "BIZINFO:PBLN_000000000121840", "found_by": "kordoc", "rank_dense": 8}
+{"qid": "Q05", "notice_id": "BIZINFO:PBLN_000000000126422", "found_by": "kordoc", "rank_dense": 10}
+{"qid": "Q05", "notice_id": "BIZINFO:PBLN_000000000123844", "found_by": "kordoc", "rank_dense": 19}
+{"qid": "Q06", "notice_id": "BIZINFO:PBLN_000000000117294", "found_by": "kordoc", "rank_bm25": 12}
+{"qid": "Q06", "notice_id": "BIZINFO:PBLN_000000000128117", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q06", "notice_id": "BIZINFO:PBLN_000000000119261", "found_by": "kordoc", "rank_dense": 7}
+{"qid": "Q06", "notice_id": "BIZINFO:PBLN_000000000117505", "found_by": "kordoc", "rank_dense": 17}
+{"qid": "Q06", "notice_id": "BIZINFO:PBLN_000000000120443", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "Q07", "notice_id": "BIZINFO:PBLN_000000000117696", "found_by": "kordoc", "rank_bm25": 8}
+{"qid": "Q07", "notice_id": "BIZINFO:PBLN_000000000128182", "found_by": "kordoc", "rank_bm25": 14}
+{"qid": "Q07", "notice_id": "BIZINFO:PBLN_000000000117698", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q07", "notice_id": "BIZINFO:PBLN_000000000128191", "found_by": "kordoc", "rank_dense": 19}
+{"qid": "Q08", "notice_id": "BIZINFO:PBLN_000000000128188", "found_by": "kordoc", "rank_bm25": 14}
+{"qid": "Q08", "notice_id": "BIZINFO:PBLN_000000000121832", "found_by": "kordoc", "rank_bm25": 18}
+{"qid": "Q08", "notice_id": "BIZINFO:PBLN_000000000120509", "found_by": "kordoc", "rank_dense": 5}
+{"qid": "Q08", "notice_id": "BIZINFO:PBLN_000000000120905", "found_by": "kordoc", "rank_dense": 8}
+{"qid": "Q08", "notice_id": "BIZINFO:PBLN_000000000128157", "found_by": "kordoc", "rank_dense": 11}
+{"qid": "Q08", "notice_id": "BIZINFO:PBLN_000000000121226", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q08", "notice_id": "BIZINFO:PBLN_000000000123844", "found_by": "kordoc", "rank_dense": 15}
+{"qid": "Q08", "notice_id": "BIZINFO:PBLN_000000000127807", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "Q08", "notice_id": "BIZINFO:PBLN_000000000117908", "found_by": "kordoc", "rank_rrf": 4}
+{"qid": "Q09", "notice_id": "BIZINFO:PBLN_000000000120933", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q09", "notice_id": "BIZINFO:PBLN_000000000117528", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "Q09", "notice_id": "BIZINFO:PBLN_000000000127203", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "Q10", "notice_id": "BIZINFO:PBLN_000000000127153", "found_by": "kordoc", "rank_bm25": 3, "rank_dense": 4, "rank_rrf": 8}
+{"qid": "Q10", "notice_id": "BIZINFO:PBLN_000000000117316", "found_by": "kordoc", "rank_bm25": 4}
+{"qid": "Q10", "notice_id": "BIZINFO:PBLN_000000000117324", "found_by": "kordoc", "rank_bm25": 5}
+{"qid": "Q10", "notice_id": "BIZINFO:PBLN_000000000117214", "found_by": "kordoc", "rank_bm25": 6}
+{"qid": "Q10", "notice_id": "BIZINFO:PBLN_000000000117340", "found_by": "kordoc", "rank_bm25": 7}
+{"qid": "Q10", "notice_id": "BIZINFO:PBLN_000000000117145", "found_by": "kordoc", "rank_bm25": 17}
+{"qid": "Q10", "notice_id": "BIZINFO:PBLN_000000000117656", "found_by": "kordoc", "rank_dense": 13}
+{"qid": "Q10", "notice_id": "BIZINFO:PBLN_000000000126642", "found_by": "kordoc", "rank_dense": 15}
+{"qid": "Q10", "notice_id": "BIZINFO:PBLN_000000000119255", "found_by": "kordoc", "rank_dense": 16}
+{"qid": "Q10", "notice_id": "BIZINFO:PBLN_000000000121782", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "Q10", "notice_id": "KSTARTUP:176940", "found_by": "kordoc", "rank_rrf": 5}
+{"qid": "Q11", "notice_id": "BIZINFO:PBLN_000000000123669", "found_by": "kordoc", "rank_dense": 10}
+{"qid": "Q11", "notice_id": "BIZINFO:PBLN_000000000121980", "found_by": "kordoc", "rank_dense": 19}
+{"qid": "Q12", "notice_id": "BIZINFO:PBLN_000000000120933", "found_by": "kordoc", "rank_bm25": 1, "rank_dense": 1, "rank_rrf": 1}
+{"qid": "Q12", "notice_id": "BIZINFO:PBLN_000000000128064", "found_by": "kordoc", "rank_bm25": 14}
+{"qid": "Q12", "notice_id": "BIZINFO:PBLN_000000000125916", "found_by": "kordoc", "rank_bm25": 17}
+{"qid": "Q12", "notice_id": "BIZINFO:PBLN_000000000128150", "found_by": "kordoc", "rank_bm25": 19}
+{"qid": "Q12", "notice_id": "BIZINFO:PBLN_000000000126146", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q12", "notice_id": "BIZINFO:PBLN_000000000125778", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q12", "notice_id": "BIZINFO:PBLN_000000000128188", "found_by": "kordoc", "rank_dense": 15}
+{"qid": "Q13", "notice_id": "BIZINFO:PBLN_000000000120933", "found_by": "kordoc", "rank_bm25": 17}
+{"qid": "Q13", "notice_id": "BIZINFO:PBLN_000000000119051", "found_by": "kordoc", "rank_dense": 9}
+{"qid": "Q13", "notice_id": "BIZINFO:PBLN_000000000128083", "found_by": "kordoc", "rank_dense": 10}
+{"qid": "Q13", "notice_id": "BIZINFO:PBLN_000000000124232", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q13", "notice_id": "BIZINFO:PBLN_000000000117656", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "Q14", "notice_id": "BIZINFO:PBLN_000000000119754", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q14", "notice_id": "BIZINFO:PBLN_000000000122418", "found_by": "kordoc", "rank_dense": 19}
+{"qid": "Q15", "notice_id": "BIZINFO:PBLN_000000000128085", "found_by": "kordoc", "rank_bm25": 15, "rank_dense": 19}
+{"qid": "Q15", "notice_id": "BIZINFO:PBLN_000000000117016", "found_by": "kordoc", "rank_bm25": 16}
+{"qid": "Q15", "notice_id": "BIZINFO:PBLN_000000000119764", "found_by": "kordoc", "rank_bm25": 17}
+{"qid": "Q15", "notice_id": "BIZINFO:PBLN_000000000121226", "found_by": "kordoc", "rank_bm25": 18}
+{"qid": "Q15", "notice_id": "BIZINFO:PBLN_000000000123587", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q15", "notice_id": "BIZINFO:PBLN_000000000128083", "found_by": "kordoc", "rank_dense": 9}
+{"qid": "Q15", "notice_id": "BIZINFO:PBLN_000000000119064", "found_by": "kordoc", "rank_dense": 13}
+{"qid": "Q15", "notice_id": "BIZINFO:PBLN_000000000116943", "found_by": "kordoc", "rank_dense": 15}
+{"qid": "Q16", "notice_id": "BIZINFO:PBLN_000000000121852", "found_by": "kordoc", "rank_dense": 4}
+{"qid": "Q16", "notice_id": "BIZINFO:PBLN_000000000125707", "found_by": "kordoc", "rank_dense": 16}
+{"qid": "Q16", "notice_id": "BIZINFO:PBLN_000000000123669", "found_by": "kordoc", "rank_dense": 17}
+{"qid": "Q16", "notice_id": "BIZINFO:PBLN_000000000117705", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "Q16", "notice_id": "BIZINFO:PBLN_000000000127265", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "Q17", "notice_id": "BIZINFO:PBLN_000000000117162", "found_by": "kordoc", "rank_bm25": 9, "rank_rrf": 10}
+{"qid": "Q17", "notice_id": "BIZINFO:PBLN_000000000127427", "found_by": "kordoc", "rank_bm25": 15}
+{"qid": "Q17", "notice_id": "BIZINFO:PBLN_000000000119953", "found_by": "kordoc", "rank_bm25": 18, "rank_dense": 8, "rank_rrf": 4}
+{"qid": "Q17", "notice_id": "BIZINFO:PBLN_000000000127812", "found_by": "kordoc", "rank_dense": 10}
+{"qid": "Q17", "notice_id": "BIZINFO:PBLN_000000000121811", "found_by": "kordoc", "rank_dense": 11}
+{"qid": "Q17", "notice_id": "BIZINFO:PBLN_000000000122564", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q18", "notice_id": "BIZINFO:PBLN_000000000119851", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q18", "notice_id": "BIZINFO:PBLN_000000000121268", "found_by": "kordoc", "rank_dense": 10}
+{"qid": "Q18", "notice_id": "BIZINFO:PBLN_000000000125649", "found_by": "kordoc", "rank_dense": 11}
+{"qid": "Q18", "notice_id": "BIZINFO:PBLN_000000000125650", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q18", "notice_id": "BIZINFO:PBLN_000000000117611", "found_by": "kordoc", "rank_dense": 13}
+{"qid": "Q18", "notice_id": "BIZINFO:PBLN_000000000117549", "found_by": "kordoc", "rank_dense": 16}
+{"qid": "Q18", "notice_id": "BIZINFO:PBLN_000000000119636", "found_by": "kordoc", "rank_dense": 17}
+{"qid": "Q18", "notice_id": "BIZINFO:PBLN_000000000126696", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "Q18", "notice_id": "BIZINFO:PBLN_000000000117131", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "Q19", "notice_id": "BIZINFO:PBLN_000000000127906", "found_by": "kordoc", "rank_bm25": 13}
+{"qid": "Q19", "notice_id": "BIZINFO:PBLN_000000000128026", "found_by": "kordoc", "rank_bm25": 15}
+{"qid": "Q19", "notice_id": "BIZINFO:PBLN_000000000127968", "found_by": "kordoc", "rank_dense": 8}
+{"qid": "Q19", "notice_id": "BIZINFO:PBLN_000000000127921", "found_by": "kordoc", "rank_dense": 10}
+{"qid": "Q19", "notice_id": "BIZINFO:PBLN_000000000121003", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q19", "notice_id": "BIZINFO:PBLN_000000000128186", "found_by": "kordoc", "rank_dense": 14}
+{"qid": "Q19", "notice_id": "BIZINFO:PBLN_000000000127963", "found_by": "kordoc", "rank_dense": 15, "rank_rrf": 8}
+{"qid": "Q19", "notice_id": "BIZINFO:PBLN_000000000117696", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "Q20", "notice_id": "BIZINFO:PBLN_000000000126442", "found_by": "kordoc", "rank_bm25": 4}
+{"qid": "Q20", "notice_id": "BIZINFO:PBLN_000000000127803", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q20", "notice_id": "BIZINFO:PBLN_000000000117319", "found_by": "kordoc", "rank_dense": 10}
+{"qid": "Q20", "notice_id": "BIZINFO:PBLN_000000000128178", "found_by": "kordoc", "rank_dense": 13}
+{"qid": "Q20", "notice_id": "BIZINFO:PBLN_000000000116741", "found_by": "kordoc", "rank_dense": 14}
+{"qid": "Q20", "notice_id": "BIZINFO:PBLN_000000000117324", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "Q20", "notice_id": "BIZINFO:PBLN_000000000127092", "found_by": "kordoc", "rank_rrf": 3}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000125649", "found_by": "kordoc", "rank_bm25": 16}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000118209", "found_by": "kordoc", "rank_bm25": 17}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000117611", "found_by": "kordoc", "rank_bm25": 18}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000121268", "found_by": "kordoc", "rank_bm25": 19}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000125650", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000118237", "found_by": "kordoc", "rank_dense": 6}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000127803", "found_by": "kordoc", "rank_dense": 7}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000122297", "found_by": "kordoc", "rank_dense": 8}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000118037", "found_by": "kordoc", "rank_dense": 10}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000125856", "found_by": "kordoc", "rank_dense": 11}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000126130", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000126100", "found_by": "kordoc", "rank_dense": 13}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000117324", "found_by": "kordoc", "rank_dense": 15, "rank_rrf": 9}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000124917", "found_by": "kordoc", "rank_dense": 17}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000127565", "found_by": "kordoc", "rank_rrf": 10}
+{"qid": "Q22", "notice_id": "BIZINFO:PBLN_000000000125649", "found_by": "kordoc", "rank_bm25": 9}
+{"qid": "Q22", "notice_id": "BIZINFO:PBLN_000000000121268", "found_by": "kordoc", "rank_bm25": 10}
+{"qid": "Q22", "notice_id": "BIZINFO:PBLN_000000000125650", "found_by": "kordoc", "rank_bm25": 11}
+{"qid": "Q22", "notice_id": "BIZINFO:PBLN_000000000117611", "found_by": "kordoc", "rank_bm25": 14}
+{"qid": "Q22", "notice_id": "BIZINFO:PBLN_000000000117324", "found_by": "kordoc", "rank_bm25": 20, "rank_dense": 10, "rank_rrf": 7}
+{"qid": "Q22", "notice_id": "BIZINFO:PBLN_000000000127511", "found_by": "kordoc", "rank_dense": 5}
+{"qid": "Q22", "notice_id": "BIZINFO:PBLN_000000000117943", "found_by": "kordoc", "rank_dense": 8}
+{"qid": "Q22", "notice_id": "BIZINFO:PBLN_000000000126349", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q22", "notice_id": "BIZINFO:PBLN_000000000128083", "found_by": "kordoc", "rank_dense": 13}
+{"qid": "Q22", "notice_id": "BIZINFO:PBLN_000000000127513", "found_by": "kordoc", "rank_dense": 16}
+{"qid": "Q22", "notice_id": "BIZINFO:PBLN_000000000120933", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "Q22", "notice_id": "BIZINFO:PBLN_000000000117626", "found_by": "kordoc", "rank_dense": 19}
+{"qid": "Q22", "notice_id": "BIZINFO:PBLN_000000000121254", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "Q23", "notice_id": "BIZINFO:PBLN_000000000127233", "found_by": "kordoc", "rank_dense": 2}
+{"qid": "Q23", "notice_id": "BIZINFO:PBLN_000000000126712", "found_by": "kordoc", "rank_dense": 4}
+{"qid": "Q23", "notice_id": "BIZINFO:PBLN_000000000128191", "found_by": "kordoc", "rank_dense": 5, "rank_rrf": 3}
+{"qid": "Q23", "notice_id": "BIZINFO:PBLN_000000000117085", "found_by": "kordoc", "rank_dense": 13}
+{"qid": "Q23", "notice_id": "BIZINFO:PBLN_000000000119953", "found_by": "kordoc", "rank_dense": 15}
+{"qid": "Q23", "notice_id": "BIZINFO:PBLN_000000000128142", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "Q23", "notice_id": "BIZINFO:PBLN_000000000119951", "found_by": "kordoc", "rank_dense": 19}
+{"qid": "Q24", "notice_id": "BIZINFO:PBLN_000000000128085", "found_by": "kordoc", "rank_bm25": 13}
+{"qid": "Q24", "notice_id": "BIZINFO:PBLN_000000000122147", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q24", "notice_id": "BIZINFO:PBLN_000000000117016", "found_by": "kordoc", "rank_dense": 9}
+{"qid": "Q24", "notice_id": "BIZINFO:PBLN_000000000126712", "found_by": "kordoc", "rank_dense": 10}
+{"qid": "Q24", "notice_id": "BIZINFO:PBLN_000000000117902", "found_by": "kordoc", "rank_dense": 15}
+{"qid": "Q24", "notice_id": "BIZINFO:PBLN_000000000118806", "found_by": "kordoc", "rank_dense": 16}
+{"qid": "Q25", "notice_id": "BIZINFO:PBLN_000000000127380", "found_by": "kordoc", "rank_bm25": 17}
+{"qid": "Q25", "notice_id": "BIZINFO:PBLN_000000000116904", "found_by": "kordoc", "rank_bm25": 20, "rank_dense": 15}
+{"qid": "Q25", "notice_id": "BIZINFO:PBLN_000000000128188", "found_by": "kordoc", "rank_dense": 7, "rank_rrf": 9}
+{"qid": "Q25", "notice_id": "BIZINFO:PBLN_000000000125838", "found_by": "kordoc", "rank_dense": 9}
+{"qid": "Q25", "notice_id": "BIZINFO:PBLN_000000000119953", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q25", "notice_id": "BIZINFO:PBLN_000000000123466", "found_by": "kordoc", "rank_dense": 17}
+{"qid": "Q25", "notice_id": "BIZINFO:PBLN_000000000122333", "found_by": "kordoc", "rank_dense": 19}
+{"qid": "Q25", "notice_id": "BIZINFO:PBLN_000000000128092", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "Q26", "notice_id": "BIZINFO:PBLN_000000000128168", "found_by": "kordoc", "rank_bm25": 3, "rank_dense": 15, "rank_rrf": 5}
+{"qid": "Q26", "notice_id": "BIZINFO:PBLN_000000000118245", "found_by": "kordoc", "rank_bm25": 4}
+{"qid": "Q26", "notice_id": "BIZINFO:PBLN_000000000103611", "found_by": "kordoc", "rank_dense": 11}
+{"qid": "Q26", "notice_id": "BIZINFO:PBLN_000000000119764", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q27", "notice_id": "BIZINFO:PBLN_000000000125523", "found_by": "kordoc", "rank_bm25": 7, "rank_dense": 6, "rank_rrf": 2}
+{"qid": "Q27", "notice_id": "BIZINFO:PBLN_000000000120933", "found_by": "kordoc", "rank_bm25": 13, "rank_dense": 2, "rank_rrf": 4}
+{"qid": "Q27", "notice_id": "BIZINFO:PBLN_000000000127812", "found_by": "kordoc", "rank_bm25": 14}
+{"qid": "Q27", "notice_id": "KSTARTUP:176442", "found_by": "kordoc", "rank_bm25": 18}
+{"qid": "Q27", "notice_id": "KSTARTUP:179839", "found_by": "kordoc", "rank_bm25": 19}
+{"qid": "Q27", "notice_id": "BIZINFO:PBLN_000000000118318", "found_by": "kordoc", "rank_dense": 7}
+{"qid": "Q27", "notice_id": "BIZINFO:PBLN_000000000119693", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q27", "notice_id": "BIZINFO:PBLN_000000000117697", "found_by": "kordoc", "rank_dense": 14}
+{"qid": "Q27", "notice_id": "BIZINFO:PBLN_000000000117016", "found_by": "kordoc", "rank_dense": 15}
+{"qid": "Q27", "notice_id": "BIZINFO:PBLN_000000000128064", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "Q28", "notice_id": "BIZINFO:PBLN_000000000123356", "found_by": "kordoc", "rank_bm25": 9}
+{"qid": "Q28", "notice_id": "BIZINFO:PBLN_000000000121480", "found_by": "kordoc", "rank_bm25": 10}
+{"qid": "Q28", "notice_id": "BIZINFO:PBLN_000000000126643", "found_by": "kordoc", "rank_bm25": 16}
+{"qid": "Q28", "notice_id": "BIZINFO:PBLN_000000000121771", "found_by": "kordoc", "rank_bm25": 17}
+{"qid": "Q28", "notice_id": "BIZINFO:PBLN_000000000128180", "found_by": "kordoc", "rank_bm25": 18, "rank_dense": 3}
+{"qid": "Q28", "notice_id": "BIZINFO:PBLN_000000000121736", "found_by": "kordoc", "rank_dense": 1}
+{"qid": "Q28", "notice_id": "BIZINFO:PBLN_000000000126743", "found_by": "kordoc", "rank_dense": 2, "rank_rrf": 7}
+{"qid": "Q28", "notice_id": "BIZINFO:PBLN_000000000117491", "found_by": "kordoc", "rank_dense": 14, "rank_rrf": 9}
+{"qid": "Q29", "notice_id": "BIZINFO:PBLN_000000000128147", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q29", "notice_id": "BIZINFO:PBLN_000000000128192", "found_by": "kordoc", "rank_dense": 16}
+{"qid": "Q29", "notice_id": "BIZINFO:PBLN_000000000128195", "found_by": "kordoc", "rank_dense": 17}
+{"qid": "Q30", "notice_id": "BIZINFO:PBLN_000000000128131", "found_by": "kordoc", "rank_bm25": 2, "rank_dense": 1, "rank_rrf": 1}
+{"qid": "Q30", "notice_id": "BIZINFO:PBLN_000000000128185", "found_by": "kordoc", "rank_bm25": 8}
+{"qid": "Q30", "notice_id": "BIZINFO:PBLN_000000000124081", "found_by": "kordoc", "rank_bm25": 12}
+{"qid": "Q30", "notice_id": "BIZINFO:PBLN_000000000117632", "found_by": "kordoc", "rank_dense": 4}
+{"qid": "Q30", "notice_id": "BIZINFO:PBLN_000000000127427", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q30", "notice_id": "BIZINFO:PBLN_000000000121197", "found_by": "kordoc", "rank_dense": 13}
+{"qid": "Q30", "notice_id": "BIZINFO:PBLN_000000000119764", "found_by": "kordoc", "rank_dense": 15}
+{"qid": "Q30", "notice_id": "BIZINFO:PBLN_000000000127380", "found_by": "kordoc", "rank_dense": 17}
+{"qid": "Q30", "notice_id": "KSTARTUP:177721", "found_by": "kordoc", "rank_dense": 19}
+{"qid": "Q30", "notice_id": "BIZINFO:PBLN_000000000119754", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "Q31", "notice_id": "BIZINFO:PBLN_000000000127755", "found_by": "kordoc", "rank_bm25": 15}
+{"qid": "Q31", "notice_id": "BIZINFO:PBLN_000000000128178", "found_by": "kordoc", "rank_dense": 5}
+{"qid": "Q31", "notice_id": "KSTARTUP:178850", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "Q31", "notice_id": "KSTARTUP:179863", "found_by": "kordoc", "rank_dense": 19}
+{"qid": "Q31", "notice_id": "BIZINFO:PBLN_000000000121634", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "Q32", "notice_id": "BIZINFO:PBLN_000000000128168", "found_by": "kordoc", "rank_bm25": 8, "rank_rrf": 10}
+{"qid": "Q32", "notice_id": "BIZINFO:PBLN_000000000124232", "found_by": "kordoc", "rank_bm25": 13}
+{"qid": "Q32", "notice_id": "BIZINFO:PBLN_000000000127870", "found_by": "kordoc", "rank_bm25": 14}
+{"qid": "Q32", "notice_id": "BIZINFO:PBLN_000000000121076", "found_by": "kordoc", "rank_dense": 8}
+{"qid": "Q32", "notice_id": "BIZINFO:PBLN_000000000119754", "found_by": "kordoc", "rank_dense": 11}
+{"qid": "Q32", "notice_id": "BIZINFO:PBLN_000000000117016", "found_by": "kordoc", "rank_dense": 14}
+{"qid": "Q32", "notice_id": "BIZINFO:PBLN_000000000118245", "found_by": "kordoc", "rank_dense": 17}
+{"qid": "Q32", "notice_id": "BIZINFO:PBLN_000000000117611", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "Q33", "notice_id": "BIZINFO:PBLN_000000000117016", "found_by": "kordoc", "rank_bm25": 19}
+{"qid": "Q33", "notice_id": "BIZINFO:PBLN_000000000123384", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q33", "notice_id": "BIZINFO:PBLN_000000000125997", "found_by": "kordoc", "rank_dense": 15}
+{"qid": "Q33", "notice_id": "BIZINFO:PBLN_000000000120282", "found_by": "kordoc", "rank_dense": 16}
+{"qid": "Q33", "notice_id": "BIZINFO:PBLN_000000000128064", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "Q33", "notice_id": "BIZINFO:PBLN_000000000119364", "found_by": "kordoc", "rank_dense": 19}
+{"qid": "Q34", "notice_id": "BIZINFO:PBLN_000000000128139", "found_by": "kordoc", "rank_bm25": 15}
+{"qid": "Q34", "notice_id": "BIZINFO:PBLN_000000000118617", "found_by": "kordoc", "rank_bm25": 18}
+{"qid": "Q34", "notice_id": "BIZINFO:PBLN_000000000128085", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q34", "notice_id": "BIZINFO:PBLN_000000000128137", "found_by": "kordoc", "rank_dense": 3}
+{"qid": "Q34", "notice_id": "BIZINFO:PBLN_000000000121819", "found_by": "kordoc", "rank_dense": 9}
+{"qid": "Q34", "notice_id": "BIZINFO:PBLN_000000000122906", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q34", "notice_id": "BIZINFO:PBLN_000000000120933", "found_by": "kordoc", "rank_dense": 15}
+{"qid": "Q34", "notice_id": "BIZINFO:PBLN_000000000122442", "found_by": "kordoc", "rank_dense": 17}
+{"qid": "Q34", "notice_id": "BIZINFO:PBLN_000000000124232", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "Q34", "notice_id": "BIZINFO:PBLN_000000000124940", "found_by": "kordoc", "rank_dense": 19, "rank_rrf": 9}
+{"qid": "Q35", "notice_id": "BIZINFO:PBLN_000000000121480", "found_by": "kordoc", "rank_bm25": 12}
+{"qid": "Q35", "notice_id": "BIZINFO:PBLN_000000000128188", "found_by": "kordoc", "rank_bm25": 16}
+{"qid": "Q35", "notice_id": "BIZINFO:PBLN_000000000115994", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q35", "notice_id": "KSTARTUP:179829", "found_by": "kordoc", "rank_rrf": 10}
+{"qid": "Q36", "notice_id": "BIZINFO:PBLN_000000000128109", "found_by": "kordoc", "rank_bm25": 5}
+{"qid": "Q36", "notice_id": "BIZINFO:PBLN_000000000119764", "found_by": "kordoc", "rank_bm25": 10}
+{"qid": "Q36", "notice_id": "BIZINFO:PBLN_000000000127589", "found_by": "kordoc", "rank_bm25": 16}
+{"qid": "Q36", "notice_id": "BIZINFO:PBLN_000000000119489", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q36", "notice_id": "BIZINFO:PBLN_000000000128092", "found_by": "kordoc", "rank_dense": 1, "rank_rrf": 5}
+{"qid": "Q36", "notice_id": "BIZINFO:PBLN_000000000118210", "found_by": "kordoc", "rank_dense": 2, "rank_rrf": 6}
+{"qid": "Q36", "notice_id": "BIZINFO:PBLN_000000000117676", "found_by": "kordoc", "rank_dense": 7}
+{"qid": "Q36", "notice_id": "BIZINFO:PBLN_000000000116741", "found_by": "kordoc", "rank_dense": 9}
+{"qid": "Q36", "notice_id": "BIZINFO:PBLN_000000000119043", "found_by": "kordoc", "rank_dense": 10}
+{"qid": "Q36", "notice_id": "BIZINFO:PBLN_000000000120976", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q36", "notice_id": "BIZINFO:PBLN_000000000115994", "found_by": "kordoc", "rank_dense": 15}
+{"qid": "Q36", "notice_id": "BIZINFO:PBLN_000000000128175", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "Q36", "notice_id": "BIZINFO:PBLN_000000000117782", "found_by": "kordoc", "rank_dense": 19}
+{"qid": "Q36", "notice_id": "BIZINFO:PBLN_000000000125592", "found_by": "kordoc", "rank_rrf": 4}
+{"qid": "Q37", "notice_id": "BIZINFO:PBLN_000000000120933", "found_by": "kordoc", "rank_bm25": 2, "rank_dense": 3, "rank_rrf": 1}
+{"qid": "Q37", "notice_id": "BIZINFO:PBLN_000000000127812", "found_by": "kordoc", "rank_bm25": 7}
+{"qid": "Q37", "notice_id": "BIZINFO:PBLN_000000000124130", "found_by": "kordoc", "rank_bm25": 14}
+{"qid": "Q37", "notice_id": "BIZINFO:PBLN_000000000128178", "found_by": "kordoc", "rank_bm25": 16}
+{"qid": "Q37", "notice_id": "BIZINFO:PBLN_000000000123842", "found_by": "kordoc", "rank_bm25": 18}
+{"qid": "Q37", "notice_id": "BIZINFO:PBLN_000000000126643", "found_by": "kordoc", "rank_dense": 5, "rank_rrf": 8}
+{"qid": "Q37", "notice_id": "BIZINFO:PBLN_000000000117258", "found_by": "kordoc", "rank_dense": 6, "rank_rrf": 10}
+{"qid": "Q37", "notice_id": "BIZINFO:PBLN_000000000126421", "found_by": "kordoc", "rank_dense": 7}
+{"qid": "Q37", "notice_id": "BIZINFO:PBLN_000000000122724", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "Q37", "notice_id": "BIZINFO:PBLN_000000000124246", "found_by": "kordoc", "rank_dense": 13}
+{"qid": "Q37", "notice_id": "BIZINFO:PBLN_000000000128186", "found_by": "kordoc", "rank_dense": 14}
+{"qid": "Q37", "notice_id": "BIZINFO:PBLN_000000000117511", "found_by": "kordoc", "rank_dense": 15}
+{"qid": "Q37", "notice_id": "BIZINFO:PBLN_000000000122333", "found_by": "kordoc", "rank_dense": 16}
+{"qid": "Q37", "notice_id": "BIZINFO:PBLN_000000000122103", "found_by": "kordoc", "rank_dense": 17}
+{"qid": "Q37", "notice_id": "BIZINFO:PBLN_000000000124861", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "Q38", "notice_id": "BIZINFO:PBLN_000000000128193", "found_by": "kordoc", "rank_bm25": 4, "rank_rrf": 3}
+{"qid": "Q38", "notice_id": "BIZINFO:PBLN_000000000123842", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "Q38", "notice_id": "BIZINFO:PBLN_000000000128178", "found_by": "kordoc", "rank_dense": 1, "rank_rrf": 10}
+{"qid": "Q38", "notice_id": "BIZINFO:PBLN_000000000128184", "found_by": "kordoc", "rank_dense": 3}
+{"qid": "Q38", "notice_id": "BIZINFO:PBLN_000000000128186", "found_by": "kordoc", "rank_dense": 4}
+{"qid": "Q38", "notice_id": "BIZINFO:PBLN_000000000125634", "found_by": "kordoc", "rank_dense": 9}
+{"qid": "Q38", "notice_id": "BIZINFO:PBLN_000000000124273", "found_by": "kordoc", "rank_dense": 11}
+{"qid": "Q39", "notice_id": "BIZINFO:PBLN_000000000128083", "found_by": "kordoc", "rank_bm25": 3, "rank_dense": 7, "rank_rrf": 3}
+{"qid": "Q39", "notice_id": "BIZINFO:PBLN_000000000119737", "found_by": "kordoc", "rank_dense": 10}
+{"qid": "Q39", "notice_id": "BIZINFO:PBLN_000000000123466", "found_by": "kordoc", "rank_dense": 14}
+{"qid": "Q39", "notice_id": "BIZINFO:PBLN_000000000123513", "found_by": "kordoc", "rank_dense": 17}
+{"qid": "Q39", "notice_id": "BIZINFO:PBLN_000000000128185", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "Q39", "notice_id": "BIZINFO:PBLN_000000000122174", "found_by": "kordoc", "rank_dense": 19}
+{"qid": "Q39", "notice_id": "BIZINFO:PBLN_000000000123119", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "Q40", "notice_id": "BIZINFO:PBLN_000000000126763", "found_by": "kordoc", "rank_bm25": 18}
+{"qid": "Q40", "notice_id": "BIZINFO:PBLN_000000000123769", "found_by": "kordoc", "rank_bm25": 19}
+{"qid": "Q40", "notice_id": "BIZINFO:PBLN_000000000128168", "found_by": "kordoc", "rank_dense": 16}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000128201", "found_by": "kordoc", "rank_bm25": 1, "rank_rrf": 3}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000118088", "found_by": "kordoc", "rank_bm25": 3, "rank_rrf": 6}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000117890", "found_by": "kordoc", "rank_bm25": 4, "rank_rrf": 8}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000128134", "found_by": "kordoc", "rank_bm25": 7}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000128005", "found_by": "kordoc", "rank_bm25": 8}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000127895", "found_by": "kordoc", "rank_bm25": 9}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000128199", "found_by": "kordoc", "rank_bm25": 10}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000127803", "found_by": "kordoc", "rank_bm25": 17}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000128141", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000117620", "found_by": "kordoc", "rank_dense": 1, "rank_rrf": 1}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000120062", "found_by": "kordoc", "rank_dense": 4, "rank_rrf": 9}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000126884", "found_by": "kordoc", "rank_dense": 9}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000124471", "found_by": "kordoc", "rank_dense": 14}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000120023", "found_by": "kordoc", "rank_dense": 19}
+{"qid": "N01", "notice_id": "KSTARTUP:179834", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "N02", "notice_id": "BIZINFO:PBLN_000000000120268", "found_by": "kordoc", "rank_bm25": 19}
+{"qid": "N02", "notice_id": "BIZINFO:PBLN_000000000126422", "found_by": "kordoc", "rank_dense": 8, "rank_rrf": 10}
+{"qid": "N02", "notice_id": "BIZINFO:PBLN_000000000126421", "found_by": "kordoc", "rank_dense": 14}
+{"qid": "N02", "notice_id": "BIZINFO:PBLN_000000000119981", "found_by": "kordoc", "rank_dense": 19}
+{"qid": "N02", "notice_id": "BIZINFO:PBLN_000000000120177", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "N03", "notice_id": "BIZINFO:PBLN_000000000128180", "found_by": "kordoc", "rank_bm25": 11}
+{"qid": "N04", "notice_id": "BIZINFO:PBLN_000000000120170", "found_by": "kordoc", "rank_bm25": 1}
+{"qid": "N04", "notice_id": "BIZINFO:PBLN_000000000116904", "found_by": "kordoc", "rank_bm25": 15, "rank_dense": 20, "rank_rrf": 8}
+{"qid": "N04", "notice_id": "BIZINFO:PBLN_000000000118617", "found_by": "kordoc", "rank_bm25": 16}
+{"qid": "N04", "notice_id": "BIZINFO:PBLN_000000000126038", "found_by": "kordoc", "rank_dense": 10}
+{"qid": "N04", "notice_id": "BIZINFO:PBLN_000000000118674", "found_by": "kordoc", "rank_dense": 14}
+{"qid": "N04", "notice_id": "BIZINFO:PBLN_000000000122153", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000128191", "found_by": "kordoc", "rank_bm25": 6}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000118494", "found_by": "kordoc", "rank_bm25": 19}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000127809", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000117535", "found_by": "kordoc", "rank_dense": 2, "rank_rrf": 10}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000125856", "found_by": "kordoc", "rank_dense": 4}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000117365", "found_by": "kordoc", "rank_dense": 7}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000118679", "found_by": "kordoc", "rank_dense": 9, "rank_rrf": 2}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000122713", "found_by": "kordoc", "rank_dense": 10}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000119636", "found_by": "kordoc", "rank_dense": 14}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000127565", "found_by": "kordoc", "rank_dense": 16}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000126884", "found_by": "kordoc", "rank_dense": 17}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000117781", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000117096", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "N06", "notice_id": "KSTARTUP:179656", "found_by": "kordoc", "rank_bm25": 17}
+{"qid": "N06", "notice_id": "BIZINFO:PBLN_000000000127545", "found_by": "kordoc", "rank_bm25": 18}
+{"qid": "N06", "notice_id": "BIZINFO:PBLN_000000000128176", "found_by": "kordoc", "rank_bm25": 19}
+{"qid": "N06", "notice_id": "KSTARTUP:179722", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "N06", "notice_id": "BIZINFO:PBLN_000000000119951", "found_by": "kordoc", "rank_dense": 8}
+{"qid": "N06", "notice_id": "BIZINFO:PBLN_000000000125154", "found_by": "kordoc", "rank_dense": 9}
+{"qid": "N06", "notice_id": "BIZINFO:PBLN_000000000126532", "found_by": "kordoc", "rank_dense": 10}
+{"qid": "N06", "notice_id": "BIZINFO:PBLN_000000000127227", "found_by": "kordoc", "rank_dense": 12}
+{"qid": "N06", "notice_id": "BIZINFO:PBLN_000000000127029", "found_by": "kordoc", "rank_dense": 13}
+{"qid": "N06", "notice_id": "BIZINFO:PBLN_000000000126941", "found_by": "kordoc", "rank_dense": 14}
+{"qid": "N06", "notice_id": "BIZINFO:PBLN_000000000119047", "found_by": "kordoc", "rank_dense": 17}
+{"qid": "N06", "notice_id": "BIZINFO:PBLN_000000000118430", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "N06", "notice_id": "BIZINFO:PBLN_000000000128114", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000124915", "found_by": "kordoc", "rank_bm25": 1, "rank_rrf": 7}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000118047", "found_by": "kordoc", "rank_bm25": 2, "rank_rrf": 9}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000126132", "found_by": "kordoc", "rank_bm25": 5}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000117277", "found_by": "kordoc", "rank_bm25": 6}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000117696", "found_by": "kordoc", "rank_bm25": 13}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000127427", "found_by": "kordoc", "rank_bm25": 16}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000128031", "found_by": "kordoc", "rank_bm25": 18}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000127227", "found_by": "kordoc", "rank_bm25": 19}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000117056", "found_by": "kordoc", "rank_bm25": 20}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000127233", "found_by": "kordoc", "rank_dense": 1, "rank_rrf": 8}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000119904", "found_by": "kordoc", "rank_dense": 6}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000126473", "found_by": "kordoc", "rank_dense": 7}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000127761", "found_by": "kordoc", "rank_dense": 9}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000124179", "found_by": "kordoc", "rank_dense": 13}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000123174", "found_by": "kordoc", "rank_dense": 14}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000121466", "found_by": "kordoc", "rank_dense": 15}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000127492", "found_by": "kordoc", "rank_dense": 16}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000124556", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000123412", "found_by": "kordoc", "rank_dense": 19}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000128143", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000121718", "found_by": "kordoc", "rank_rrf": 5}
+{"qid": "N08", "notice_id": "BIZINFO:PBLN_000000000125266", "found_by": "kordoc", "rank_bm25": 10, "rank_rrf": 8}
+{"qid": "N08", "notice_id": "BIZINFO:PBLN_000000000117620", "found_by": "kordoc", "rank_bm25": 19}
+{"qid": "N08", "notice_id": "BIZINFO:PBLN_000000000126741", "found_by": "kordoc", "rank_dense": 17}
+{"qid": "N08", "notice_id": "BIZINFO:PBLN_000000000122195", "found_by": "kordoc", "rank_dense": 18}
+{"qid": "N08", "notice_id": "BIZINFO:PBLN_000000000117971", "found_by": "kordoc", "rank_dense": 19}
+{"qid": "N08", "notice_id": "BIZINFO:PBLN_000000000128180", "found_by": "kordoc", "rank_dense": 20}
+{"qid": "Q02", "notice_id": "BIZINFO:PBLN_000000000125770", "found_by": "builtin", "rank_bm25": 20}
+{"qid": "Q02", "notice_id": "BIZINFO:PBLN_000000000117891", "found_by": "builtin", "rank_dense": 20}
+{"qid": "Q03", "notice_id": "BIZINFO:PBLN_000000000119373", "found_by": "builtin", "rank_dense": 20}
+{"qid": "Q06", "notice_id": "BIZINFO:PBLN_000000000128179", "found_by": "builtin", "rank_bm25": 16}
+{"qid": "Q06", "notice_id": "BIZINFO:PBLN_000000000123743", "found_by": "builtin", "rank_bm25": 20}
+{"qid": "Q09", "notice_id": "BIZINFO:PBLN_000000000128187", "found_by": "builtin", "rank_bm25": 20}
+{"qid": "Q10", "notice_id": "BIZINFO:PBLN_000000000125699", "found_by": "builtin", "rank_rrf": 8}
+{"qid": "Q12", "notice_id": "BIZINFO:PBLN_000000000125094", "found_by": "builtin", "rank_bm25": 20}
+{"qid": "Q13", "notice_id": "KSTARTUP:179694", "found_by": "builtin", "rank_bm25": 20}
+{"qid": "Q14", "notice_id": "KSTARTUP:179115", "found_by": "builtin", "rank_bm25": 20}
+{"qid": "Q14", "notice_id": "BIZINFO:PBLN_000000000115994", "found_by": "builtin", "rank_dense": 20}
+{"qid": "Q17", "notice_id": "BIZINFO:PBLN_000000000121614", "found_by": "builtin", "rank_dense": 20}
+{"qid": "Q17", "notice_id": "BIZINFO:PBLN_000000000128025", "found_by": "builtin", "rank_rrf": 5}
+{"qid": "Q19", "notice_id": "BIZINFO:PBLN_000000000128192", "found_by": "builtin", "rank_dense": 12}
+{"qid": "Q20", "notice_id": "BIZINFO:PBLN_000000000127285", "found_by": "builtin", "rank_rrf": 3}
+{"qid": "Q20", "notice_id": "BIZINFO:PBLN_000000000117254", "found_by": "builtin", "rank_rrf": 4}
+{"qid": "Q20", "notice_id": "BIZINFO:PBLN_000000000127787", "found_by": "builtin", "rank_rrf": 7}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000128191", "found_by": "builtin", "rank_bm25": 15}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000127599", "found_by": "builtin", "rank_dense": 20}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000119193", "found_by": "builtin", "rank_rrf": 8}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000127153", "found_by": "builtin", "rank_rrf": 9}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000117602", "found_by": "builtin", "rank_rrf": 10}
+{"qid": "Q24", "notice_id": "BIZINFO:PBLN_000000000126696", "found_by": "builtin", "rank_dense": 20}
+{"qid": "Q27", "notice_id": "BIZINFO:PBLN_000000000126833", "found_by": "builtin", "rank_rrf": 10}
+{"qid": "Q28", "notice_id": "BIZINFO:PBLN_000000000128188", "found_by": "builtin", "rank_bm25": 12}
+{"qid": "Q31", "notice_id": "BIZINFO:PBLN_000000000128184", "found_by": "builtin", "rank_dense": 8}
+{"qid": "Q32", "notice_id": "BIZINFO:PBLN_000000000117727", "found_by": "builtin", "rank_bm25": 20}
+{"qid": "Q39", "notice_id": "BIZINFO:PBLN_000000000120123", "found_by": "builtin", "rank_rrf": 10}
+{"qid": "N01", "notice_id": "KSTARTUP:179773", "found_by": "builtin", "rank_rrf": 6}
+{"qid": "N04", "notice_id": "KSTARTUP:178453", "found_by": "builtin", "rank_rrf": 9}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000123769", "found_by": "builtin", "rank_rrf": 2}
+{"qid": "N06", "notice_id": "KSTARTUP:176953", "found_by": "builtin", "rank_rrf": 8}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000128060", "found_by": "builtin", "rank_rrf": 10}
+{"qid": "Q01", "notice_id": "BIZINFO:PBLN_000000000119754", "found_by": "kordoc_chunkfix", "rank_rrf": 10}
+{"qid": "Q02", "notice_id": "BIZINFO:PBLN_000000000124915", "found_by": "kordoc_chunkfix", "rank_dense": 10}
+{"qid": "Q03", "notice_id": "BIZINFO:PBLN_000000000128085", "found_by": "kordoc_chunkfix", "rank_dense": 15}
+{"qid": "Q04", "notice_id": "BIZINFO:PBLN_000000000128085", "found_by": "kordoc_chunkfix", "rank_bm25": 17}
+{"qid": "Q04", "notice_id": "BIZINFO:PBLN_000000000128069", "found_by": "kordoc_chunkfix", "rank_dense": 18}
+{"qid": "Q05", "notice_id": "BIZINFO:PBLN_000000000120443", "found_by": "kordoc_chunkfix", "rank_bm25": 18}
+{"qid": "Q06", "notice_id": "BIZINFO:PBLN_000000000120897", "found_by": "kordoc_chunkfix", "rank_bm25": 20}
+{"qid": "Q07", "notice_id": "BIZINFO:PBLN_000000000126854", "found_by": "kordoc_chunkfix", "rank_bm25": 12}
+{"qid": "Q08", "notice_id": "BIZINFO:PBLN_000000000116904", "found_by": "kordoc_chunkfix", "rank_bm25": 18}
+{"qid": "Q08", "notice_id": "BIZINFO:PBLN_000000000123356", "found_by": "kordoc_chunkfix", "rank_dense": 13}
+{"qid": "Q08", "notice_id": "BIZINFO:PBLN_000000000122297", "found_by": "kordoc_chunkfix", "rank_dense": 17}
+{"qid": "Q08", "notice_id": "BIZINFO:PBLN_000000000126232", "found_by": "kordoc_chunkfix", "rank_dense": 18}
+{"qid": "Q08", "notice_id": "BIZINFO:PBLN_000000000123208", "found_by": "kordoc_chunkfix", "rank_dense": 20}
+{"qid": "Q09", "notice_id": "BIZINFO:PBLN_000000000121782", "found_by": "kordoc_chunkfix", "rank_dense": 19}
+{"qid": "Q10", "notice_id": "BIZINFO:PBLN_000000000120566", "found_by": "kordoc_chunkfix", "rank_dense": 17}
+{"qid": "Q10", "notice_id": "BIZINFO:PBLN_000000000123800", "found_by": "kordoc_chunkfix", "rank_dense": 18}
+{"qid": "Q10", "notice_id": "BIZINFO:PBLN_000000000117781", "found_by": "kordoc_chunkfix", "rank_dense": 20}
+{"qid": "Q11", "notice_id": "BIZINFO:PBLN_000000000125621", "found_by": "kordoc_chunkfix", "rank_dense": 6, "rank_rrf": 9}
+{"qid": "Q12", "notice_id": "BIZINFO:PBLN_000000000128092", "found_by": "kordoc_chunkfix", "rank_bm25": 12}
+{"qid": "Q12", "notice_id": "BIZINFO:PBLN_000000000121076", "found_by": "kordoc_chunkfix", "rank_bm25": 17}
+{"qid": "Q14", "notice_id": "BIZINFO:PBLN_000000000127238", "found_by": "kordoc_chunkfix", "rank_dense": 9}
+{"qid": "Q15", "notice_id": "BIZINFO:PBLN_000000000117019", "found_by": "kordoc_chunkfix", "rank_dense": 19}
+{"qid": "Q18", "notice_id": "BIZINFO:PBLN_000000000125094", "found_by": "kordoc_chunkfix", "rank_dense": 4}
+{"qid": "Q18", "notice_id": "BIZINFO:PBLN_000000000125271", "found_by": "kordoc_chunkfix", "rank_dense": 6}
+{"qid": "Q18", "notice_id": "BIZINFO:PBLN_000000000127227", "found_by": "kordoc_chunkfix", "rank_dense": 19}
+{"qid": "Q19", "notice_id": "BIZINFO:PBLN_000000000117291", "found_by": "kordoc_chunkfix", "rank_dense": 19}
+{"qid": "Q20", "notice_id": "BIZINFO:PBLN_000000000121243", "found_by": "kordoc_chunkfix", "rank_dense": 18}
+{"qid": "Q20", "notice_id": "BIZINFO:PBLN_000000000126643", "found_by": "kordoc_chunkfix", "rank_dense": 20}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000120618", "found_by": "kordoc_chunkfix", "rank_bm25": 5, "rank_rrf": 9}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000119636", "found_by": "kordoc_chunkfix", "rank_dense": 8}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000128114", "found_by": "kordoc_chunkfix", "rank_dense": 11}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000127787", "found_by": "kordoc_chunkfix", "rank_dense": 19}
+{"qid": "Q21", "notice_id": "BIZINFO:PBLN_000000000125847", "found_by": "kordoc_chunkfix", "rank_dense": 20}
+{"qid": "Q22", "notice_id": "BIZINFO:PBLN_000000000127843", "found_by": "kordoc_chunkfix", "rank_dense": 20}
+{"qid": "Q23", "notice_id": "BIZINFO:PBLN_000000000119309", "found_by": "kordoc_chunkfix", "rank_dense": 20}
+{"qid": "Q24", "notice_id": "BIZINFO:PBLN_000000000117794", "found_by": "kordoc_chunkfix", "rank_dense": 20}
+{"qid": "Q25", "notice_id": "BIZINFO:PBLN_000000000122174", "found_by": "kordoc_chunkfix", "rank_dense": 19}
+{"qid": "Q27", "notice_id": "BIZINFO:PBLN_000000000120174", "found_by": "kordoc_chunkfix", "rank_bm25": 11}
+{"qid": "Q27", "notice_id": "BIZINFO:PBLN_000000000125562", "found_by": "kordoc_chunkfix", "rank_dense": 19}
+{"qid": "Q27", "notice_id": "BIZINFO:PBLN_000000000127589", "found_by": "kordoc_chunkfix", "rank_dense": 20}
+{"qid": "Q28", "notice_id": "BIZINFO:PBLN_000000000121243", "found_by": "kordoc_chunkfix", "rank_dense": 4}
+{"qid": "Q30", "notice_id": "BIZINFO:PBLN_000000000125928", "found_by": "kordoc_chunkfix", "rank_bm25": 12}
+{"qid": "Q30", "notice_id": "BIZINFO:PBLN_000000000126580", "found_by": "kordoc_chunkfix", "rank_dense": 18}
+{"qid": "Q30", "notice_id": "BIZINFO:PBLN_000000000126578", "found_by": "kordoc_chunkfix", "rank_dense": 19}
+{"qid": "Q32", "notice_id": "BIZINFO:PBLN_000000000120514", "found_by": "kordoc_chunkfix", "rank_dense": 10, "rank_rrf": 7}
+{"qid": "Q33", "notice_id": "BIZINFO:PBLN_000000000125649", "found_by": "kordoc_chunkfix", "rank_dense": 19}
+{"qid": "Q36", "notice_id": "BIZINFO:PBLN_000000000119739", "found_by": "kordoc_chunkfix", "rank_dense": 11}
+{"qid": "Q36", "notice_id": "BIZINFO:PBLN_000000000123877", "found_by": "kordoc_chunkfix", "rank_dense": 19}
+{"qid": "Q37", "notice_id": "BIZINFO:PBLN_000000000127762", "found_by": "kordoc_chunkfix", "rank_bm25": 18}
+{"qid": "Q39", "notice_id": "BIZINFO:PBLN_000000000124556", "found_by": "kordoc_chunkfix", "rank_dense": 17}
+{"qid": "Q39", "notice_id": "BIZINFO:PBLN_000000000128187", "found_by": "kordoc_chunkfix", "rank_dense": 20}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000121832", "found_by": "kordoc_chunkfix", "rank_bm25": 18}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000117621", "found_by": "kordoc_chunkfix", "rank_dense": 19}
+{"qid": "N01", "notice_id": "BIZINFO:PBLN_000000000118182", "found_by": "kordoc_chunkfix", "rank_dense": 20}
+{"qid": "N02", "notice_id": "BIZINFO:PBLN_000000000124915", "found_by": "kordoc_chunkfix", "rank_dense": 10}
+{"qid": "N02", "notice_id": "BIZINFO:PBLN_000000000122893", "found_by": "kordoc_chunkfix", "rank_dense": 15}
+{"qid": "N02", "notice_id": "BIZINFO:PBLN_000000000117751", "found_by": "kordoc_chunkfix", "rank_dense": 16}
+{"qid": "N02", "notice_id": "BIZINFO:PBLN_000000000127285", "found_by": "kordoc_chunkfix", "rank_dense": 20}
+{"qid": "N03", "notice_id": "BIZINFO:PBLN_000000000127346", "found_by": "kordoc_chunkfix", "rank_dense": 20}
+{"qid": "N04", "notice_id": "BIZINFO:PBLN_000000000124179", "found_by": "kordoc_chunkfix", "rank_dense": 18}
+{"qid": "N04", "notice_id": "BIZINFO:PBLN_000000000121771", "found_by": "kordoc_chunkfix", "rank_dense": 19}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000127575", "found_by": "kordoc_chunkfix", "rank_dense": 11}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000126517", "found_by": "kordoc_chunkfix", "rank_dense": 16}
+{"qid": "N05", "notice_id": "BIZINFO:PBLN_000000000120241", "found_by": "kordoc_chunkfix", "rank_dense": 20}
+{"qid": "N06", "notice_id": "BIZINFO:PBLN_000000000128138", "found_by": "kordoc_chunkfix", "rank_dense": 8}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000127813", "found_by": "kordoc_chunkfix", "rank_bm25": 17}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000127950", "found_by": "kordoc_chunkfix", "rank_bm25": 18}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000128032", "found_by": "kordoc_chunkfix", "rank_bm25": 20}
+{"qid": "N07", "notice_id": "BIZINFO:PBLN_000000000128185", "found_by": "kordoc_chunkfix", "rank_dense": 19}
+{"qid": "N08", "notice_id": "BIZINFO:PBLN_000000000120318", "found_by": "kordoc_chunkfix", "rank_bm25": 11}
+{"qid": "N08", "notice_id": "BIZINFO:PBLN_000000000128022", "found_by": "kordoc_chunkfix", "rank_bm25": 16}
+{"qid": "N08", "notice_id": "BIZINFO:PBLN_000000000125592", "found_by": "kordoc_chunkfix", "rank_dense": 4}
+{"qid": "N08", "notice_id": "BIZINFO:PBLN_000000000117350", "found_by": "kordoc_chunkfix", "rank_dense": 20}

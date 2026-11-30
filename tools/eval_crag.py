@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import random
 import statistics
 import sys
@@ -44,9 +45,14 @@ def load_jsonl(p: Path) -> list[dict]:
     return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def qrels_dir() -> Path:
+    """qrels 폴더. RETRIEVAL_QRELS_DIR(예: 보강 v1_1)가 있으면 그것, 없으면 v1. 질의·나누기는 v1 그대로."""
+    return Path(os.environ["RETRIEVAL_QRELS_DIR"]) if os.environ.get("RETRIEVAL_QRELS_DIR") else EVAL_DIR
+
+
 def load_qrels() -> dict[str, dict[str, int]]:
     out: dict[str, dict[str, int]] = {}
-    for r in load_jsonl(EVAL_DIR / "qrels.jsonl"):
+    for r in load_jsonl(qrels_dir() / "qrels.jsonl"):
         if r.get("rel") is not None:
             out.setdefault(r["qid"], {})[r["notice_id"]] = int(r["rel"])
     return out

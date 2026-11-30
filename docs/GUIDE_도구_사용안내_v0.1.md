@@ -144,6 +144,7 @@ uv sync --group eval                     # mlflow(기본 설치에는 없음)
 | `extraction_queue` | 같은 정답으로 검수 큐 자동 후보(규칙·LLM) | 공고 30건 |
 | `verdict` | 파일럿 라벨 B 대 서비스 판정(일치율·kappa·가능 오판·놓침). 라벨이 없으면 건너뛴다 | 공고 |
 | `retrieval` | 검색 평가셋 v1 qrels 대비 bm25·dense·rrf(Recall@5·P@5·nDCG@10·부정 질의 오탐). 첨부 추출 엔진·정리층 스냅숏·색인 청크 수를 파라미터로 남긴다. 질의 임베딩에 OPEN_API를 쓴다(1센트 미만). 색인 폴더는 `RAG_INDEX_DIR` | 질의 48개 × 방법 3 |
+| `crag` | 공고 질의 에이전트 CRAG(기본 v2) 근거 선별·거절 F1, 지연·토큰. `MODELS_CONFIG=config/models.eval_openai.yaml`(gpt-6-luna)로 돈다. 외부 모델 비용이 있어 기본 묶음에서 빠지고 `--suite crag`로만 돈다(48문항 1회 약 13만 입력 토큰) | 질의 48개 |
 
 - run마다 `suite`·`system_variant`·`schema_version`·`git_sha` 파라미터, 지표(`micro.f1`, `case_count` 등), `baseline_role` 태그, `summary.json`·`per_case.json`을 남긴다.
 - 기록은 `data/mlflow/`(git 제외)에 쌓인다. 원문·첨부·사용자 조건·라벨 원본은 남기지 않는다(판정 라벨은 공고별 개수만).
@@ -151,6 +152,8 @@ uv sync --group eval                     # mlflow(기본 설치에는 없음)
 - 2026-11-29 첫 기록(baseline): 추출 F1 0.123, 큐 후보 F1 0.068, 판정 일치율 0.633(6건, kappa 0.0).
 - `--label`은 run 이름 끝과 `label` 파라미터에 붙는다(예: `--suite retrieval --label kordoc`). 같은 git 커밋에서 데이터만 바꾼 run을 구분할 때 쓴다.
 - 2026-11-30 첨부 추출본 비교(`retrieval`, 같은 원본·같은 qrels): 서비스 검색(rrf) nDCG@10 0.676 → 0.698, 엄격 Recall@5 0.396 → 0.430, P@5 0.82 → 0.83(builtin → kordoc). 질의 40개 중 27개 좋아짐·13개 나빠짐, 짝지은 순열 검정 p 0.17이라 "나빠지지 않았고 조금 좋아졌다" 수준. 자세한 값은 `data/eval/retrieval_eval_v1_20261130_builtin_vs_kordoc.json`.
+- 같은 날 보강 판정(qrels v1.1, `data/eval/retrieval/v1_1/`)으로 다시 잼: rrf nDCG@10 0.648 → 0.671, 엄격 Recall@5 0.369 → 0.399. 벡터 단독 개선은 판정 없는 공고 효과였다(0.531 → 0.536). 검수 큐 규칙 후보 오탐 116 → 73(F1 0.050 → 0.062). CRAG v2는 두 번씩 돌려 평균이 근거 F1 0.809 대 0.803, 거절 F1 0.879 대 0.882로 실행 편차 안이다. 모아 둔 값: `data/eval/compare_attachments_builtin_kordoc_20261130.json`.
+- 정리층만 바꿔 끼워 비교할 때는 `EVAL_ATTACHMENT_ENGINE`로 실제 추출본을 적는다(파라미터 `attachment_engine`은 기본으로 추출 폴더를 읽는다).
 
 ## 6-2. 평가 회귀 게이트 (2026-11-29 추가, CI `tools-tests`의 한 단계)
 

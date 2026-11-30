@@ -66,6 +66,21 @@ def _kstartup_notice(**kw) -> dict:
     return {**n, **kw}
 
 
+class AugmentTests(unittest.TestCase):
+    def test_augment_keeps_v1_and_adds_only_new_pairs(self):
+        v1 = [{"qid": "Q1", "notice_id": "A", "rel": 2, "source": "human", "llm_a": 2, "llm_b": 2}]
+        log = [{"rows": [{"qid": "Q1", "notice_id": "A", "pass": p, "rel": 0, "reason": ""} for p in "AB"]
+                + [{"qid": "Q1", "notice_id": "B", "pass": "A", "rel": 1, "reason": ""}, {"qid": "Q1", "notice_id": "B", "pass": "B", "rel": 1, "reason": ""},
+                   {"qid": "Q1", "notice_id": "C", "pass": "A", "rel": 2, "reason": ""}, {"qid": "Q1", "notice_id": "C", "pass": "B", "rel": 0, "reason": ""}]}]
+        rows, stats = rv.augment_qrels(v1, log, {("Q1", "C"): 1})
+        by = {r["notice_id"]: r for r in rows}
+        self.assertEqual(by["A"]["rel"], 2)            # v1 값은 새 판정으로 바꾸지 않는다
+        self.assertNotIn("added_in", by["A"])
+        self.assertEqual((by["B"]["rel"], by["B"]["source"]), (1, "llm_agree"))
+        self.assertEqual((by["C"]["rel"], by["C"]["source"]), (1, "human"))  # A/B가 갈려도 사람 값이 이긴다
+        self.assertEqual((stats["pairs_v1"], stats["pairs_added"]), (1, 2))
+
+
 class GuardTests(unittest.TestCase):
     def test_fingerprint_ignores_whitespace(self):
         self.assertEqual(fingerprint("만 39세 이하\n 창업자"), fingerprint("만39세이하 창업자"))
