@@ -16,18 +16,13 @@
 | 사용자 경험 | 거절할 때 질문 종류별 안내 + 공고 링크, 예·아니요 결론 먼저 | 사람 검수 피드백 반영(시험 통과, 실제 모델 확인은 남음) |
 | 모델 연결 | Claude 연결(실험용), OpenAI 추론 모델 옵션, 평가 전용 설정 2개 | 서비스 설정(`config/models.yaml`)은 그대로 |
 
+파일별로 무엇을 바꿨는지는 §9에 정리했다.
+
 고도화 범위는 **하위 에이전트 하나(`notice_qa`)**다. 슈퍼바이저(`agent/orchestrator.py`)와 자격 판정(`agent/graph.py`)·법령 정의(`agent/agents/definition.py`) 에이전트는 바꾸지 않았다.
 
 ## 2. 에이전트 구조(바꾸지 않은 부분)
 
-```
-사용자 질문
- └ input_guard(부적절한 질문 차단) ─ 차단 → 안내문 → finalize
- └ plan(슈퍼바이저: 규칙 라우팅 → 애매하면 모델 분류 → 기본값)
-     └ run_agent ─ eligibility(자격 판정, 규칙 전담) | notice_qa(공고 원문 RAG) | definition(법령 정의)
-     └ reflect(계속 · 재계획 · 종료, 최대 3단계) ─ 계속이면 run_agent로
- └ finalize(done 1회)
-```
+![에이전트 구조: 슈퍼바이저와 하위 에이전트 3개](images/agent/agent_supervisor_overview.png)
 
 - **판정은 규칙 평가기만 한다.** 모델은 근거 고르기·설명만 한다. 이번 작업도 이 원칙을 지켰다.
 - `notice_qa`가 쓰이는 곳: 챗봇(`/chat`)의 공고 내용 질문, 공고 상세의 "이 공고에 질문하기"(둘 다 `/api/chat`). 판정 페이지·조건별 검증 탭은 에이전트를 쓰지 않는다.
@@ -36,12 +31,9 @@
 
 코드: [`agent/agents/notice_qa.py`](../agent/agents/notice_qa.py) · 켜는 법 `NOTICE_QA_CRAG=v2`(기본 v1)
 
-```
-retrieve(BM25 + 벡터) → grade(모델: 관련·모호·무관) ─ 관련 있음 → refine(지식 정제) → answer → reflect(인용 검증) → finalize
-                                                  ├ 관련 없음 → rewrite(질의 재작성, 1회) → retrieve
-                                                  └ 재작성 뒤에도 없음 → abstain(링크 안내)
-                              모델 실패 시 → 규칙 판정(v1)으로 자동 전환
-```
+![notice_qa CRAG v2 흐름](images/agent/notice_qa_crag_v2.png)
+
+그림 원본(SVG)은 `docs/images/agent/`에 같이 둔다. 고칠 때는 SVG를 고친 뒤 PNG를 다시 만든다(크롬 headless 스크린샷, 2배 해상도).
 
 | 단계 | v1(기존) | v2.1(개선) |
 |---|---|---|
@@ -164,3 +156,65 @@ uv run --with openpyxl python tools/build_notice_qa_set.py merge --xlsx <검수 
 # 시험
 uv run python -m unittest tests.test_notice_qa_crag tests.test_orchestration tests.test_agent
 ```
+
+## 9. 수정한 부분(파일별)
+
+기준: main `cfd856d`(PR #117 머지) 대비.
+
+### 9.1 기존 파일을 고친 것
+
+**[`agent/agents/notice_qa.py`](../agent/agents/notice_qa.py)** (공고 질의 에이전트)
+
+| 위치 | 전 | 후 |
+|---|---|---|
+| `QA_SYSTEM`(답변 프롬프트) | 3~6문장, "신청 가능합니다" 등 확정 표현 금지, 원문에 없으면 "확인하지 못했습니다" | 예·아니요 질문은 "네,"/"아니요,"로 시작 + 근거 조건, 묻는 것만 1~4문장, 없는 부분은 "공고 원문에서 한번 확인해 보세요". 결과 보장 표현(선정됩니다·확실히·무조건)은 계속 금지 |
+| `PROMPT_VERSION` | `notice-qa-v0.1` | `notice-qa-v0.2` |
+| `build_notice_qa(...)` | 인자 4개, 그래프 하나 | `crag` 인자 추가(없으면 환경변수 `NOTICE_QA_CRAG`, 기본 `v1`). `v1`이면 기존 그래프 그대로, `v2`면 CRAG v2 그래프. 그 밖의 값은 `ValueError` |
+| `QAState` | — | `ambiguous`(모호 청크), `grade_method`(llm/rule) 칸 추가 |
+| `n_answer` | 청크 원문 | 지식 정제된 문장(`strip`)이 있으면 그것을 근거로 넘김 |
+| 새 상수·함수 | — | `GRADE_TOP=8`, `GRADE_TEXT=500`, `STRIP_MAX=6`, `GRADE_SYSTEM`(근거 판정 프롬프트), `GradeItem`·`GradeOut`(판정 출력 형식), `refine_strips`(문장 정제), `ABSTAIN_TOPICS`·`ABSTAIN_GUIDE`·`abstain_topic`·`abstain_guide`(거절 안내) |
+| 새 노드(v2 전용) | — | `n_grade_v2`(모델 판정, 실패 시 규칙 판정), `n_use_ambiguous`, `n_refine`, `n_abstain_v2`(질문 종류별 안내 + 링크, 지목 공고 우선), `after_grade_v2`(분기), `_merge`·`_diverse`(공고마다 1개씩 고르기) |
+| v1 노드 | — | **바꾸지 않음**(`n_grade`, `n_abstain`, `after_grade`). 비교 기준으로 둔다 |
+
+**[`agent/llm/providers.py`](../agent/llm/providers.py)** (모델 연결)
+
+| 위치 | 전 | 후 |
+|---|---|---|
+| `OpenAICompatProvider.__init__` | `temperature`, `max_tokens` | `reasoning`, `reasoning_effort` 인자 추가(기본 꺼짐) |
+| `OpenAICompatProvider._create` | 늘 `temperature`·`max_tokens`로 요청 | `reasoning=True`면 `max_completion_tokens`·`reasoning_effort`로 요청(gpt-6-luna 등 추론 모델). 꺼져 있으면 예전과 같음 |
+| 새 클래스 `AnthropicProvider` | — | Claude 연결(공식 `anthropic` SDK, 필요할 때만 import). 시스템 메시지 분리, 노력 수준, 오류를 기존 분류(`ProviderUnavailable`/`LLMError`)로 변환, 구조화 출력은 JSON 프롬프트 + 검증 1회 재시도 |
+
+**[`agent/llm/router.py`](../agent/llm/router.py)** (설정 읽기)
+
+| 위치 | 전 | 후 |
+|---|---|---|
+| `load_router` openai_compat | 주소·모델을 환경변수에서만 읽음 | 환경변수가 없으면 설정 파일의 `base_url`·`model` 기본값을 씀. `reasoning: true`면 추론 모델 옵션(`max_tokens`, `reasoning_effort`/`reasoning_effort_env`) 전달 |
+| `load_router` 새 type | — | `type: anthropic` 읽기(`model_env`, `api_key_env`, `effort_env`, `timeout_s`, `data_policy`) |
+
+**데이터 정답**
+
+| 파일 | 전 | 후 |
+|---|---|---|
+| `data/eval/retrieval/v1/human_sheet.csv` | label·memo 빈칸 | 사람 판정 150쌍(PR #117에서 머지) |
+| `data/eval/retrieval/v1/qrels.jsonl`, `qrels_stats.json` | LLM 판정만(사람 0) | 사람 판정 150쌍 반영(human 150 · llm_agree 1,335 · unresolved 123) |
+
+### 9.2 새로 만든 파일
+
+| 파일 | 내용 |
+|---|---|
+| `config/models.eval_openai.yaml` | 평가 전용: gpt-6-luna 직접 호출 |
+| `config/models.eval_claude.yaml` | 평가 전용: Claude |
+| `tools/eval_crag.py` | v1·v2 비교 평가(분할, 근거·거절 F1, 비용) |
+| `tools/build_notice_qa_set.py` | 공고 질의 골든셋 만들기(select·draft·sheet·merge) |
+| `tests/test_notice_qa_crag.py` | 시험 10개 |
+| `data/eval/crag/` | 비교 실행 결과(개발·시험, v1·v2·v2b·v2c·300자 시험) |
+| `data/eval/notice_qa/v1/` | 공고 질의 골든셋 160문항 + 데이터 카드(README) |
+| `docs/REPORT_공고질의_CRAG_v2_비교_v0.1.md` | CRAG 실험 보고 |
+| `docs/REPORT_에이전트_고도화_작업정리_v0.1.md` | 이 문서 |
+| `docs/images/agent/*.svg`, `*.png` | 이 문서의 그림 2개(원본 SVG + PNG) |
+
+### 9.3 바꾸지 않은 것
+
+- `agent/orchestrator.py`(슈퍼바이저), `agent/graph.py`(자격 판정), `agent/agents/definition.py`(법령 정의), `agent/rag/`(검색)
+- `api/`, `web/`(화면·API)
+- `config/models.yaml`(서비스 모델 설정), DB(Aura·Supabase) 데이터
