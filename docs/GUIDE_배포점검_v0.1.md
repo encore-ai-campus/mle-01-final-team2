@@ -106,8 +106,8 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
 ## 6-1. 자동 배포 (GitHub Actions → OIDC → SSM, 사용자 결정 2026-11-30, 팀 검토 전)
 
 `.github/workflows/deploy-aws.yml`은 세 단계로 배포한다.
-1. 이미지를 GHCR에 올린다(`:<커밋>`, `:latest`)
-2. GitHub OIDC로 AWS 배포 역할을 몇 분만 맡는다
+1. GitHub OIDC로 AWS 배포 역할을 몇 분만 맡는다
+2. 이미지를 **ECR**(비공개, `jiwongak/api`)에 올린다(`:<커밋>`, `:latest`). 2026-11-30 GHCR에서 바꿨다: 조직 패키지가 비공개라 서버가 받지 못했고, 공개로 바꾸려면 조직 관리자 권한이 필요했다
 3. SSM Run Command로 서버에서 `deploy/aws/deploy.sh`를 돌린다
    - 이 스크립트는 `git checkout <커밋>` → 이미지 pull → `up -d --no-build` → 컨테이너 안 `/health` 확인 순서로 돈다
    - **`/health`가 실패하면 앞 이미지로 되돌린다**
@@ -121,7 +121,8 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
 2. **배포 역할**(IAM → Roles → Create role → Custom trust policy)
    - 이름 예: `jiwongak-gha-deploy`
    - 신뢰 정책: `deploy/aws/iam/github-oidc-trust.json`. `<ACCOUNT_ID>`를 바꿔 넣는다
-   - 인라인 권한 정책: `deploy/aws/iam/github-deploy-policy.json`. `<ACCOUNT_ID>`·`<REGION>`을 바꿔 넣는다
+   - 인라인 권한 정책: `deploy/aws/iam/github-deploy-policy.json`(SSM 명령)과 `github-ecr-push-policy.json`(ECR 올리기). `<ACCOUNT_ID>`·`<REGION>`을 바꿔 넣는다
+   - 저장소가 GitHub의 고정 식별자 형식(`repo:<조직>@<ID>/<저장소>@<ID>:…`)을 쓰면 신뢰 정책의 `sub`에 그 형식도 넣는다. `gh api repos/<조직>/<저장소>/actions/oidc/customization/sub`로 확인한다
    - 다른 정책은 붙이지 않는다
 3. **서버 쪽**
    - EC2에 인스턴스 역할(관리형 정책 `AmazonSSMManagedInstanceCore`)을 붙인다
@@ -130,8 +131,7 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
    - 그다음 보안 그룹의 22번(SSH)을 닫아도 배포·접속(Session Manager)이 된다
 4. **서버에서 한 번**
    - §6의 2·3·4번(저장소 받기, 데이터 올리기, `.env`)을 먼저 한다
-   - GHCR 패키지가 비공개면 `read:packages` 권한만 있는 토큰으로 `docker login ghcr.io`를 한다. 토큰은 사용자가 서버에서 직접 넣는다
-   - 패키지를 공개로 바꾸면 로그인이 필요 없다
+   - `sudo apt-get install -y amazon-ecr-credential-helper` 후 `~/.docker/config.json`에 `{"credHelpers": {"<ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com": "ecr-login"}}`. 서버 역할(`ecr-pull`)로 인증하므로 토큰을 넣지 않는다
 5. **GitHub 저장소 Variables**(Settings → Secrets and variables → Actions → **Variables**. 비밀 값이 아니다)
    - `AWS_ROLE_ARN`, `AWS_REGION`(`ap-northeast-2`), `EC2_INSTANCE_ID`
    - 선택: `API_DOMAIN`(밖에서 `/health` 확인), `DEPLOY_USER`, `DEPLOY_DIR`, `AUTO_DEPLOY`
@@ -149,16 +149,17 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
 | 보안 그룹 | `jiwongak-api` (`sg-0bcbef607590ad2ac`) | 80·443만 연다. **22번은 열지 않았다**(Session Manager로 접속) |
 | EC2 | `jiwongak-api` (`i-037833ed9f607411c`) | t3.small, Ubuntu 24.04, gp3 20GB 암호화, IMDSv2 필수, 스왑 2GB, Docker 29.1·Compose 2.40, `~/jiwongak`에 저장소 |
 | 탄력적 IP | `52.78.78.0` | `API_DOMAIN=52-78-78-0.sslip.io`로 쓸 수 있다 |
-| 서버 역할 | `jiwongak-ec2-ssm` | `AmazonSSMManagedInstanceCore`만 붙였다 |
+| 서버 역할 | `jiwongak-ec2-ssm` | `AmazonSSMManagedInstanceCore` + 인라인 `ecr-pull`(이 저장소 받기만) |
 | OIDC 공급자 | `token.actions.githubusercontent.com` | aud `sts.amazonaws.com` |
-| 배포 역할 | `jiwongak-gha-deploy` | `deploy/aws/iam/`의 두 정책 그대로 |
+| 배포 역할 | `jiwongak-gha-deploy` | `deploy/aws/iam/`의 신뢰 정책, 인라인 `ssm-deploy`·`ecr-push` |
+| ECR 저장소 | `jiwongak/api` | 비공개, 푸시 때 취약점 검사, AES256, 최근 이미지 10개만 남김. 서버 역할에 인라인 `ecr-pull` |
 
 예상 비용은 월 약 25달러다(서버 $0.026/h, 공인 IP, 디스크 20GB). 서버를 멈춰도 공인 IP와 디스크 비용은 계속 나온다.
 
 알아 둘 점:
 - 데이터(`data/`)는 이 워크플로가 바꾸지 않는다. 데이터가 바뀌면 §6의 3번을 따로 한다
 - 서버 저장소는 배포 뒤 해당 커밋에 detached 상태로 남는다. 손으로 업데이트할 때는 `git checkout main && git pull`부터 한다
-- 손으로 배포·되돌리기를 할 때도 같은 스크립트를 쓴다. 예: `bash deploy/aws/deploy.sh ghcr.io/encore-ai-campus/mle-01-final-team2/api:<커밋>`
+- 손으로 배포·되돌리기를 할 때도 같은 스크립트를 쓴다. 예: `bash deploy/aws/deploy.sh <ACCOUNT_ID>.dkr.ecr.ap-northeast-2.amazonaws.com/jiwongak/api:<커밋>`
 - 지금 떠 있는 이미지는 서버 `~/jiwongak/.deploy_image`에 적힌다
 
 ## 7. Supabase·Aura 새 계정 만들기 (2026-11-30 예정, 사용자 결정 2026-11-29, 팀 검토 전)

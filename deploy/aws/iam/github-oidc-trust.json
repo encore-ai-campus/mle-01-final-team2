@@ -11,7 +11,10 @@
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:encore-ai-campus/mle-01-final-team2:environment:production"
+          "token.actions.githubusercontent.com:sub": [
+            "repo:encore-ai-campus/mle-01-final-team2:environment:production",
+            "repo:encore-ai-campus@292992870/mle-01-final-team2@1460717343:environment:production"
+          ]
         }
       }
     }
