@@ -4,7 +4,7 @@
 - 파일 수정 시각으로 메모리 캐시를 맞춘다(다른 프로세스가 build를 다시 돌려도 따라간다).
 - 쓰기는 잠금 + 임시 파일 교체(원자적)다. 읽은 줄을 그대로 들고 있다가 바뀐 행만 다시 직렬화한다(19MB 큐에서 전체 재직렬화를 피한다).
 - 동시에 같은 공고를 고치면 나중 저장이 이긴다(검수자 2명 동시 작업은 Q-3과 함께 정한다).
-- Supabase `review_queue`로 옮기면(Q-1 ②) 이 클래스만 바꾼다. 라우터는 그대로다.
+- Supabase `review_queue`에 둘 때는 `review_queue_supabase.py`(같은 모양)를 쓴다. `REVIEW_STORE=supabase`(2026-11-30)
 """
 from __future__ import annotations
 
@@ -37,6 +37,16 @@ class ReviewQueueStore:
 
     def available(self) -> bool:
         return self.path.exists()
+
+    @property
+    def service_dir(self) -> Path:
+        """판정 반영(ingest) 결과를 쓰는 폴더(gold_bridge가 읽는다)."""
+        from tools.requirement_review_queue import SERVICE_SPLIT
+
+        return self.path.parent / SERVICE_SPLIT
+
+    def export_rows(self) -> list[dict]:
+        return self.rows()
 
     def rows(self) -> list[dict]:
         with self._lock:

@@ -369,9 +369,10 @@ def _refs(node: dict) -> list[str]:
     return [x for c in node.get("children", []) for x in _refs(c)]
 
 
-def ingest(queue: Path = QUEUE, out_dir: Path | None = None) -> dict:
+def ingest(queue: Path = QUEUE, out_dir: Path | None = None, rows: list[dict] | None = None) -> dict:
+    """검수 완료 행을 판정 입력으로 내보낸다. rows를 주면(Supabase 큐) 파일 대신 그것을 쓴다."""
     out_dir = out_dir or (queue.parent / SERVICE_SPLIT)
-    rows = read_jsonl(queue)
+    rows = read_jsonl(queue) if rows is None else rows
     cond_rows, logic_rows, rejected = [], [], []
     for r in rows:
         if r.get("review_status") != "VERIFIED":

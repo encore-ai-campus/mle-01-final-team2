@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 from ..core.errors import api_error
 from ..dependencies import get_eligibility_service, get_review_store
 from ..dependencies.auth import CurrentUser, require_admin
-from ..repositories.review_queue import ReviewQueueStore
+from ..repositories.review_queue import ReviewQueueStore  # 같은 모양: review_queue_supabase.SupabaseReviewQueueStore
 
 router = APIRouter(prefix="/api/admin/reviews", tags=["admin"])
 
@@ -64,7 +64,7 @@ class ReviewIn(BaseModel):
 def _summary(r: dict) -> dict:
     return {k: r.get(k) for k in ("notice_id", "title", "source_system", "is_open", "deadline", "priority_rank", "priority_reasons",
                                   "review_status", "adjudication_status", "reviewer", "reviewed_at", "stale_source")} | {
-        "n_prefill": len(r.get("prefill_candidates", [])), "n_conditions": len(r.get("gold_conditions", []))}
+        "n_prefill": r.get("n_prefill", len(r.get("prefill_candidates") or [])), "n_conditions": len(r.get("gold_conditions", []))}
 
 
 def _store(store: ReviewQueueStore) -> ReviewQueueStore:
@@ -205,7 +205,7 @@ def ingest_reviews(reload: bool = Query(True, description="반영 뒤 판정 엔
                    service=Depends(get_eligibility_service)) -> dict:
     from tools.requirement_review_queue import ingest
 
-    rep = ingest(_store(store).path)
+    rep = ingest(rows=_store(store).export_rows(), out_dir=store.service_dir)
     loaded = _reload(service) if reload else None
     note = (f"판정에 반영했습니다. 검수 요건이 붙은 공고 {loaded['after']}건(공고 전체 확인 {loaded['reviewed']}건)." if loaded
             else "판정 엔진이 없어 다시 읽지 않았습니다. API를 다시 띄우면 반영됩니다.")

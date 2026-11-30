@@ -120,7 +120,7 @@ X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 | M-1 | 입력 구간 경계(API-9) | 명세 §3.1 제안 그대로 `GET /api/meta`의 `bands` | `api/services/meta.py` | |
 | M-3 | 출처 이용 조건 주소 | 기업마당은 API 안내 페이지, K-Startup·나라장터는 공공데이터포털 첫 화면 | `api/services/meta.py` | |
 | M-9 | 검수 큐 후보 모양 | 규칙 후보 조건 문구 위치, 법령 이름 속 규모 낱말 빼기, 모델 후보 단위 코드 변환, 파일럿 공고 우선 검수 | `tools/requirement_review_queue.py` | |
-| Q-1 | 큐 저장소 | 로컬 jsonl(X-6 적용 뒤 Supabase `review_queue`) | `tools/requirement_review_queue.py` | |
+| Q-1 | 큐 저장소 | **사용자 결정(2026-11-30, 팀 검토 전): 서버는 Supabase `review_queue`**(`REVIEW_STORE=supabase`), 로컬 기본은 jsonl. 큐를 다시 만들면 `tools/sync_review_queue_supabase.py --push`로 맞춘다(검수한 행은 화면 정보·우선순위만 바꾸고, 원문이 바뀌면 `stale_source`). 4,752행 옮김 | `api/repositories/review_queue_supabase.py`, `tools/sync_review_queue_supabase.py` | |
 | Q-2 | 검수 순서 | 모집 중 → 마감 14일 이내 → 마감일 | 같은 파일 | |
 | Q-3 | 공고 전체 확인 기준 | 미정(체크 여부만 봄) | `docs/DESIGN_요건검수큐_v0.1.md` §6 | |
 | Q-4 | 개발 정답과 서비스 검수가 겹칠 때 | 개발 정답 우선 | `tools/graphrag/gold_bridge.py` | |

@@ -1,7 +1,7 @@
-"""M-01 운영 현황(명세 §9, 화면 SCR-06). 지금 있는 파일에서 모은다. 수집 기록 표(`ingest_runs`)가 생기면 출처별 실행 기록을 그쪽으로 바꾼다.
+"""M-01 운영 현황(명세 §9, 화면 SCR-06). 파일과 Supabase `ingest_runs`(수집 실행 기록, 2026-11-30부터)에서 모은다.
 
 - 출처별 수집: 엔진이 읽은 공고의 출처별 마지막 수집 시각(`fetched_at`)과 건수, 정리 보고서(`data/cleaned/<스냅샷>/cleaning_report.json`)의 입력 실행 이름.
-  새로 들어온·바뀐 건수는 실행 기록이 없어 null이다.
+  출처별 마지막 실행(실행 이름·상태·새로·바뀜·실패)은 `ingest_runs`의 가장 늦은 행. 표가 없거나 읽기 실패면 null(나머지는 그대로).
 - 대기열: 요건 검수 큐(검수 전·작업 중), 첨부 추출 실패(`data/bizinfo/extracted/*/extraction_report.json`의 OK가 아닌 파일), 본문 요건 미검수 공고.
 - 기간 상태: 정리층 공고의 `period_status`를 엔진에 있는 공고만 센다.
 - 관측: Langfuse·GPU는 아직 연결 전이라 null이다.
@@ -41,8 +41,16 @@ def extraction_failures(root: Path) -> dict | None:
     return {"failed": sum(by_status.values()), "by_status": dict(by_status), "reports": len(reports)}
 
 
+def latest_runs(db) -> dict[str, dict]:
+    """출처별 가장 늦게 시작한 `ingest_runs` 행(tools/record_ingest_runs.py가 넣는다)."""
+    out: dict[str, dict] = {}
+    for r in db.select("ingest_runs", "source,status,started_at,finished_at,counts,run_id:steps->>run_id", order="started_at.desc"):
+        out.setdefault(r["source"], r)
+    return out
+
+
 def build_status(notices: list[dict], *, queue_rows: list[dict] | None, raw: dict[str, dict] | None, cleaning_report: dict | None,
-                 extraction: dict | None, stale_hours: float = 0, now: datetime | None = None) -> dict:
+                 extraction: dict | None, stale_hours: float = 0, now: datetime | None = None, runs: dict[str, dict] | None = None) -> dict:
     now = now or datetime.now(KST)
     latest: dict[str, datetime] = {}
     counts: Counter = Counter()
@@ -57,11 +65,17 @@ def build_status(notices: list[dict], *, queue_rows: list[dict] | None, raw: dic
     for s in SOURCES:
         dt = latest.get(s)
         stale = bool(stale_hours and dt and (now - dt).total_seconds() > stale_hours * 3600)
+        run = (runs or {}).get(s)
+        if run:
+            c = run.get("counts") or {}
+            last_run = {"run_id": run.get("run_id"), "status": run.get("status"), "fetched": c.get("fetched"),
+                        "new": c.get("new"), "changed": c.get("changed"), "failed": c.get("failed")}
+        else:
+            last_run = {"run_id": run_of.get(s), "status": "SUCCESS" if dt else None, "fetched": counts.get(s, 0),
+                        "new": None, "changed": None, "failed": None} if s in counts else None
         sources.append({
             "source": s, "in_service": s in counts, "last_success_at": dt.astimezone(KST).isoformat() if dt else None,
-            "last_run": {"run_id": run_of.get(s), "status": "SUCCESS" if dt else None, "fetched": counts.get(s, 0),
-                         "new": None, "changed": None, "failed": None} if s in counts else None,
-            "stale": stale,
+            "last_run": last_run, "stale": stale,
         })
     review = Counter(r.get("review_status") for r in queue_rows) if queue_rows is not None else None
     queues = {
@@ -80,5 +94,6 @@ def build_status(notices: list[dict], *, queue_rows: list[dict] | None, raw: dic
                                                              if k not in ("OPEN_WITH_DEADLINE", "OPEN_NO_DATE_DEADLINE", "CLOSED"))}
     return {"checked_at": now.isoformat(timespec="seconds"), "notices": len(notices), "sources": sources, "queues": queues,
             "period_status": period, "observability": {"langfuse_url": None, "gpu_running": None},
-            "notes": ["새로 들어온·바뀐 건수는 수집 기록 표(ingest_runs)가 생기면 채운다(M-02)",
-                      "Langfuse·GPU 상태는 연결 전이라 비어 있다"]}
+            "notes": (["새로·바뀜·실패 건수는 Supabase 수집 기록(ingest_runs)에서 읽는다. 수집 뒤 tools/record_ingest_runs.py --push"]
+                      if runs else ["새로 들어온·바뀐 건수는 수집 기록(ingest_runs)이 없어 비어 있다(tools/record_ingest_runs.py --push)"])
+                     + ["Langfuse·GPU 상태는 연결 전이라 비어 있다"]}
