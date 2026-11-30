@@ -11,7 +11,7 @@
 - 기업마당 API는 마감 안 된 공고만 준다. 이전 정리층에 있었는데 이번 수집에 없는 기업마당 공고는 지우지 않고 CLOSED로 이어 둔다
   (사용자 결정 2026-11-29, 팀 검토 전, DATA-1: 정답셋·그래프·판정 기록이 가리키는 공고가 사라지지 않게. K-Startup은 원본에 마감 공고가 있다).
 
-사용: python tools/preprocess_notices.py [--kstartup-raw data/kstartup/raw/<날짜>_full] [--today YYYY-MM-DD]
+사용: python tools/preprocess_notices.py [--kstartup-raw data/kstartup/raw/<날짜>_full] [--today YYYY-MM-DD] [--no-latest]
       기본값: K-Startup은 가장 최근 *_full 폴더, 기준일(TODAY)은 기업마당 raw/LATEST 수집 날짜(같은 입력이면 같은 결과)
 출력: data/cleaned/<날짜>/notices.jsonl, chunks.jsonl, cleaning_report.json, org_split_review.csv, related_groups.csv (로컬 전용)
 """
@@ -208,7 +208,10 @@ def clean_bizinfo(rg: RegionGraph, report: Counter, changed: Counter) -> tuple[l
 
 def read_preview(fname: str) -> str:
     """배포용 hwp의 PrvText(문서가 스스로 저장한 평문 미리보기)를 읽는다. 본문 암호는 풀지 않는다."""
-    import olefile
+    try:
+        import olefile
+    except ImportError:  # olefile이 없으면 미리보기만 건너뛴다(본문 추출 결과는 그대로 쓴다)
+        return ""
     for f in sorted(glob.glob(str(BIZ / "files" / "*" / fname))):
         try:
             return olefile.OleFileIO(f).openstream("PrvText").read().decode("utf-16le", errors="replace")
@@ -370,6 +373,7 @@ def main() -> None:
     ap.add_argument("--today", default=f"{run[:4]}-{run[4:6]}-{run[6:8]}", help="기준일(기본: 기업마당 raw/LATEST 수집 날짜)")
     latest = REPO / "data" / "cleaned" / "LATEST"
     prev = latest.read_text(encoding="utf-8").strip() if latest.exists() else None
+    ap.add_argument("--no-latest", action="store_true", help="data/cleaned/LATEST를 바꾸지 않는다(파이프라인이 검증·마감 분리 뒤에 바꾼다)")
     ap.add_argument("--carry-closed-from", default=prev, help="이번 수집에 없는 기업마당 공고를 이어 올 이전 정리층 폴더 이름(기본: 지금 LATEST). none이면 안 함")
     args = ap.parse_args()
     global TODAY
@@ -396,7 +400,8 @@ def main() -> None:
                 w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
                 w.writeheader()
                 w.writerows(rows)
-    (REPO / "data" / "cleaned" / "LATEST").write_text(out.name, encoding="utf-8")
+    if not args.no_latest:
+        (REPO / "data" / "cleaned" / "LATEST").write_text(out.name, encoding="utf-8")
     rep = {"cleaned_at": datetime.now().isoformat(timespec="seconds"), "inputs": {"bizinfo_run": (BIZ / "raw" / "LATEST").read_text().strip(), "kstartup_raw": kraw.name},
            "carried_closed": carried,
            "counts": dict(report), "fields_changed_by_cleaning": dict(sorted(changed.items())),

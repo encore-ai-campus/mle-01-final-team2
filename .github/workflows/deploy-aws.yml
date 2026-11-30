@@ -21,9 +21,9 @@ on:
       - "api/**"
       - "agent/**"
       - "config/**"
-      - "tools/graphrag/**"
-      - "tools/requirement_review_queue.py"
+      - "tools/**"
       - "requirements.lock.txt"
+      - "requirements-pipeline.txt"
       - "deploy/aws/**"
 
 permissions:

@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""매일 한 번 도는 데이터 파이프라인(2026-11-30 사용자 결정·팀 검토 전).
+
+수집 → 파싱 → 첨부(새 파일만) → 정리층 → 검증 → 마감 공고 분리 → 지금 데이터 교체(LATEST)
+→ 그래프 내보내기·Aura 적재 → 요건 검수 큐·Supabase → 수집 기록(Supabase) → 실행 보고서
+
+원칙
+- 각 단계는 따로 프로세스로 차례대로 돈다(2GB 서버에서 메모리를 나눠 쓴다). 단계마다 걸린 시간·결과를 보고서에 남긴다
+- **서비스 데이터는 검증을 통과해야만 바뀐다.** 수집이 불완전하거나, 정리층에 중복·고아 청크가 있거나,
+  모집 중 공고가 이전보다 절반 넘게 줄면 멈추고 `data/cleaned/LATEST`는 그대로 둔다(어제 데이터로 계속 서비스)
+- 마감 공고는 지우지 않고 `data/archive/closed/`로 옮긴다(tools/pipeline/archive.py)
+- Aura는 새로·바뀐 것만 쓴다(`--prune` 없이, 지우지 않음). 사람이 검수한 노드는 도구가 보호한다
+- 검수 큐는 검수한 행을 덮어쓰지 않는다(원문이 바뀌면 stale_source). Supabase에서 지우지 않는다
+- 첨부는 OCR 없이(2GB 서버) 새 공고 파일만 받아 읽는다. 실패해도 서비스는 API 본문으로 이어 간다(경고)
+- 임베딩(dense) 색인은 서버에 임베딩 엔드포인트가 없어 건너뛴다. 새 청크는 BM25로 검색된다
+- 키·주소는 출력하지 않는다. 하위 도구 출력은 실행 폴더의 로그 파일에 남긴다
+
+사용
+  python -m tools.pipeline.daily                    # 전체
+  python -m tools.pipeline.daily --no-load          # Aura·Supabase에 쓰지 않음(로컬 시험)
+  python -m tools.pipeline.daily --skip-collect     # 이미 받은 원본으로 다시 정리·적재
+  python -m tools.pipeline.daily --skip-attachments
+  python -m tools.pipeline.daily --cleanup          # 오래된 실행 폴더 정리(서버 크론이 준다)
+끝나면 API를 다시 띄워야 새 데이터가 보인다(deploy/aws/pipeline.sh가 한다). 종료 코드: 0 성공(경고 포함), 1 실패(데이터 안 바뀜)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import urlparse
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))
+
+from tools.pipeline import archive
+
+KST = timezone(timedelta(hours=9))
+DATA = REPO / "data"
+BIZ, KS, CLEANED = DATA / "bizinfo", DATA / "kstartup", DATA / "cleaned"
+RUNS = DATA / "pipeline" / "runs"
+MIN_OPEN_RATIO = 0.5  # 모집 중 공고가 이전 스냅숏의 이 비율 밑으로 줄면 멈춘다
+
+
+class Stop(Exception):
+    """이 단계에서 멈추고 서비스 데이터는 바꾸지 않는다."""
+
+
+class Run:
+    def __init__(self, out: Path):
+        self.out, self.steps, self.t0 = out, [], time.time()
+        out.mkdir(parents=True, exist_ok=True)
+        self.log = open(out / "pipeline.log", "a", encoding="utf-8")  # noqa: SIM115 — 실행 내내 열어 둔다
+
+    def say(self, msg: str) -> None:
+        line = f"[{datetime.now(KST):%H:%M:%S}] {msg}"
+        print(line, flush=True)
+        self.log.write(line + "\n")
+        self.log.flush()
+
+    def sh(self, name: str, args: list[str], timeout: int = 1800, fatal: bool = True) -> subprocess.CompletedProcess | None:
+        """도구 하나를 돌린다. 출력은 로그에만 남긴다(키·주소가 섞일 수 있는 줄은 도구가 이미 가린다)."""
+        t = time.time()
+        self.say(f"▶ {name}")
+        try:
+            r = subprocess.run([sys.executable, *args], cwd=REPO, capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", timeout=timeout, env={**os.environ, "PYTHONIOENCODING": "utf-8"}, check=False)
+            ok, rc, tail = r.returncode == 0, r.returncode, (r.stdout + r.stderr)
+        except subprocess.TimeoutExpired:
+            r, ok, rc, tail = None, False, "timeout", ""
+        self.log.write(f"--- {name} (rc={rc}) ---\n{tail[-20000:]}\n")
+        self.step(name, "ok" if ok else ("fail" if fatal else "warn"), seconds=round(time.time() - t, 1), rc=rc)
+        if not ok and fatal:
+            raise Stop(f"{name} 실패(rc={rc})")
+        return r if ok else None
+
+    def step(self, name: str, status: str, **info) -> None:
+        self.steps.append({"step": name, "status": status, **info})
+        self.say(f"  {status.upper()} {name} {json.dumps(info, ensure_ascii=False)}")
+
+    def report(self, **extra) -> dict:
+        rep = {"finished_at": datetime.now(KST).isoformat(timespec="seconds"), "seconds": round(time.time() - self.t0, 1),
+               "steps": self.steps, **extra}
+        (self.out / "report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+        return rep
+
+
+def _read(p: Path) -> str | None:
+    return p.read_text(encoding="utf-8").strip() if p.exists() else None
+
+
+def _json(p: Path) -> dict:
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def check_cleaned(rep: dict, prev: dict | None) -> list[str]:
+    """정리층 검증. 문제 목록(비면 통과)."""
+    v = rep.get("validation") or {}
+    bad = [f"{k}={v.get(k)}" for k in ("notice_id_duplicates", "chunk_id_duplicates", "chunks_without_notice") if v.get(k)]
+    now_open = v.get("open_by_source") or {}
+    before = ((prev or {}).get("validation") or {}).get("open_by_source") or {}
+    for src, n0 in before.items():
+        if n0 >= 20 and now_open.get(src, 0) < n0 * MIN_OPEN_RATIO:
+            bad.append(f"{src} 모집 중 {n0}→{now_open.get(src, 0)}(절반 넘게 줄어듦)")
+    if not v.get("notice_count"):
+        bad.append("공고 0건")
+    return bad
+
+
+def attachment_dir(root: Path | None = None) -> Path | None:
+    """이어받을 첨부 폴더: 공고문 본문(PRINT_BODY)을 가장 많이 받은 날짜 이름 폴더(manual_* 제외).
+    manifest의 all 값은 --notice로 보충할 때 덮일 수 있어 보지 않는다."""
+    root = root or BIZ / "files"
+    best, most = None, 0
+    for d in sorted(root.iterdir()) if root.exists() else []:
+        m = _json(d / "manifest.json") if d.is_dir() and d.name[:8].isdigit() else {}
+        ok = sum(1 for r in m.get("results", []) if r.get("status") == "OK")
+        if m.get("role", "PRINT_BODY") == "PRINT_BODY" and ok > most:
+            best, most = d, ok
+    return best
+
+
+RETAIN = {"kstartup/raw": 3, "bizinfo/raw": 14, "bizinfo/parsed": 14, "cleaned": 5, "pipeline/runs": 60}
+
+
+def cleanup(keep: set[str], retain: dict[str, int] = RETAIN, root: Path = DATA) -> dict[str, int]:
+    """오래된 실행 폴더를 지운다(서버 디스크 20GB, K-Startup 원본은 하루 72MB). 폴더마다 최근 N개만 둔다.
+    지금·앞 스냅숏(keep), 날짜 이름이 아닌 폴더(예: 00_manual_), 각 폴더의 LATEST가 가리키는 실행은 지우지 않는다.
+    수집 기록(ingest_runs)은 이미 Supabase에 있어 원본을 지워도 운영 화면은 그대로다."""
+    import shutil
+
+    out = {}
+    for rel, n in retain.items():
+        d = root / rel
+        if not d.exists():
+            continue
+        pinned = keep | {_read(d / "LATEST") or ""}
+        runs = sorted(p for p in d.iterdir() if p.is_dir() and p.name[:8].isdigit())
+        old = [p for p in runs[:-n] if p.name not in pinned] if len(runs) > n else []
+        for p in old:
+            shutil.rmtree(p, ignore_errors=True)
+        out[rel] = len(old)
+    return out
+
+
+def aura_host() -> str | None:
+    from dotenv import dotenv_values
+
+    uri = os.environ.get("NEO4J_URI") or (dotenv_values(REPO / ".env").get("NEO4J_URI") if (REPO / ".env").exists() else None)
+    return urlparse(uri).hostname if uri and "://" in uri else None
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--no-load", action="store_true", help="Aura·Supabase에 쓰지 않는다")
+    ap.add_argument("--skip-collect", action="store_true", help="수집을 건너뛰고 지금 원본으로 정리·적재")
+    ap.add_argument("--skip-attachments", action="store_true")
+    ap.add_argument("--cleanup", action="store_true", help="오래된 실행 폴더를 지운다(서버 디스크용. 로컬에서는 주지 않는다)")
+    a = ap.parse_args(argv)
+    started = datetime.now(KST)
+    run = Run(RUNS / f"{started:%Y%m%d_%H%M%S}")
+    prev_latest = _read(CLEANED / "LATEST")
+    prev_raw = _read(BIZ / "raw" / "LATEST")
+    run.say(f"시작: 지금 서비스 스냅숏 {prev_latest}, 기업마당 원본 {prev_raw}")
+    result = {"started_at": started.isoformat(timespec="seconds"), "previous_snapshot": prev_latest, "snapshot": prev_latest,
+              "data_changed": False, "load": not a.no_load}
+    try:
+        # 1. 수집
+        if not a.skip_collect:
+            try:
+                run.sh("collect_bizinfo", ["tools/collect_bizinfo.py"], timeout=900)
+                new_raw = _read(BIZ / "raw" / "LATEST")
+                m = _json(BIZ / "raw" / new_raw / "manifest.json")
+                if m.get("complete") is not True:
+                    raise Stop(f"기업마당 수집 불완전(complete={m.get('complete')})")
+            except Stop:
+                if prev_raw:  # 불완전한 수집을 기준으로 삼지 않는다
+                    (BIZ / "raw" / "LATEST").write_text(prev_raw, encoding="utf-8")
+                raise
+            run.sh("collect_kstartup", ["tools/collect_kstartup_full.py"], timeout=1200)
+            kdir = max(KS.glob("raw/*_full"))
+            if _json(kdir / "manifest.json").get("complete") is not True:
+                raise Stop(f"K-Startup 수집 불완전({kdir.name})")
+        raw = _read(BIZ / "raw" / "LATEST")
+        today = f"{raw[:4]}-{raw[4:6]}-{raw[6:8]}"
+        # 2. 파싱(이전 파싱 결과와 버전 비교)
+        prev_parsed = BIZ / "parsed" / (prev_raw or "") / "notices.jsonl"
+        run.sh("parse_bizinfo", ["tools/parse_bizinfo.py", *(["--prev", str(prev_parsed)] if prev_raw and prev_raw != raw and prev_parsed.exists() else [])])
+        # 3. 첨부: 새 공고 파일만 받고 새 파일만 읽는다(OCR 없음). 실패해도 계속
+        fdir = None if a.skip_attachments else attachment_dir()
+        if fdir:
+            role = _json(fdir / "manifest.json").get("role") or "PRINT_BODY"
+            run.say(f"  첨부 폴더 {fdir.name}(이어받기)")
+            if run.sh("attachments_download", ["tools/download_bizinfo_attachments.py", "--all", "--role", role, "--resume", str(fdir)],
+                      timeout=3600, fatal=False) is not None:
+                run.sh("attachments_extract", ["tools/extract_attachment_text.py", "--files", str(fdir), "--incremental"], timeout=3600, fatal=False)
+        else:
+            run.step("attachments", "skip", reason="--skip-attachments" if a.skip_attachments else "첨부 폴더 없음")
+        # 4. 정리층(LATEST는 아직 안 바꾼다)
+        run.sh("preprocess", ["tools/preprocess_notices.py", "--no-latest"], timeout=1800)
+        snap = CLEANED / today.replace("-", "")
+        rep = _json(snap / "cleaning_report.json")
+        prev_rep = _json(CLEANED / prev_latest / "cleaning_report.json") if prev_latest else None
+        problems = check_cleaned(rep, prev_rep)
+        if problems:
+            run.step("validate", "fail", problems=problems)
+            raise Stop("정리층 검증 실패: " + "; ".join(problems))
+        run.step("validate", "ok", notices=rep["validation"]["notice_count"], open=rep["validation"].get("open_by_source"))
+        # 5. 마감 공고 분리 → 지금 데이터 교체
+        split = archive.split(snap, today)
+        run.step("archive_closed", "ok", **{k: split[k] for k in ("open", "newly_archived", "reopened", "archive_total", "by_reason")})
+        (CLEANED / "LATEST").write_text(snap.name, encoding="utf-8")
+        result.update(snapshot=snap.name, data_changed=True, archive=split,
+                      validation={k: rep["validation"].get(k) for k in ("notice_count", "chunk_count", "open_by_source", "notices_by_source")})
+        run.step("swap_latest", "ok", previous=prev_latest, now=snap.name)
+        # 6. 그래프·검수 큐(파일)
+        graph_ok = run.sh("graph_export", ["tools/graphrag/build.py", "export"], timeout=1800, fatal=False) is not None
+        queue_ok = run.sh("review_queue_build", ["tools/requirement_review_queue.py", "build"], timeout=1800, fatal=False) is not None
+        # 7. 적재(Aura·Supabase)
+        if a.no_load:
+            run.step("load", "skip", reason="--no-load")
+        else:
+            host = aura_host()
+            if graph_ok and host:
+                run.sh("aura_sync", ["tools/sync_graph_neo4j.py", "--apply", "--confirm-host", host, "--with-rules",
+                                     "--report", str(run.out / "aura_plan.json")], timeout=1800, fatal=False)
+            else:
+                run.step("aura_sync", "warn", reason="그래프 내보내기 실패" if not graph_ok else "NEO4J_URI 없음")
+            if queue_ok:
+                run.sh("review_queue_supabase", ["tools/sync_review_queue_supabase.py", "--push"], timeout=1800, fatal=False)
+            run.sh("ingest_runs_supabase", ["tools/record_ingest_runs.py", "--push"], timeout=600, fatal=False)
+        if a.cleanup:
+            run.step("cleanup", "ok", removed=cleanup(keep={snap.name, prev_latest or ""}))
+        status = "ok" if all(s["status"] in ("ok", "skip") for s in run.steps) else "warn"
+        run.say(f"끝: {status}, 스냅숏 {prev_latest} → {snap.name}")
+        run.report(status=status, **result)
+        return 0
+    except Exception as e:  # noqa: BLE001 — 어떤 실패든 서비스 데이터를 어제 것으로 두고 보고서를 남긴다
+        if not isinstance(e, Stop):
+            run.step("unexpected", "fail", error=f"{type(e).__name__}: {str(e)[:300]}")
+        run.say(f"멈춤: {e}. 서비스 데이터는 {prev_latest} 그대로")
+        if _read(CLEANED / "LATEST") != prev_latest and prev_latest:
+            (CLEANED / "LATEST").write_text(prev_latest, encoding="utf-8")
+        run.report(status="fail", error=str(e), **result)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

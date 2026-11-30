@@ -249,3 +249,34 @@ API가 `GET /metrics`로 Prometheus 형식 지표를 낸다(`api/core/metrics.py
 6. 👤 알림을 받을 곳(Alerting → Contact points, 예: 메일)을 정하고 기본 알림 정책에 연결한다. 연결 전에는 Grafana 화면에서만 상태가 보인다
 
 **적용 결과(2026-11-30).** 서버에 `COMPOSE_PROFILES=monitoring`과 `GRAFANA_PROM_*`를 넣고 Alloy를 띄웠다(키는 잠깐 쓴 SSM SecureString 파라미터로 옮기고 바로 지움). 전송 실패 0, Grafana에서 `up=1`, 열린 공고 1,472·전체 5,259, 수집 후 약 39시간. 대시보드 `지원각 API`(uid `jiwongak-api`)와 알림 3개를 만들었다
+
+## 9. 일일 데이터 파이프라인 (2026-11-30, 사용자 결정·팀 검토 전, DATA-3)
+
+서버가 매일 **05:30(KST)** 한 번 공고를 새로 받아 정리하고 Aura·Supabase에 싣는다. 사람이 할 일은 없다(실패하면 Grafana 알림 "수집 데이터 48시간 넘게 갱신 안 됨"이 메일로 온다).
+
+| 순서 | 단계 | 도구 | 실패하면 |
+|---|---|---|---|
+| 1 | 기업마당·K-Startup 수집(K-Startup은 실행일 기준 1년) | `collect_bizinfo.py`·`collect_kstartup_full.py` | 멈춤(어제 데이터 유지) |
+| 2 | 기업마당 파싱(이전 결과와 버전 비교) | `parse_bizinfo.py --prev` | 멈춤 |
+| 3 | 첨부: 새 공고 파일만 받고 새 파일만 읽음(OCR 없음) | `download_bizinfo_attachments.py --resume`·`extract_attachment_text.py --incremental` | 경고(API 본문으로 계속) |
+| 4 | 정리층 만들기(LATEST는 아직 안 바꿈) | `preprocess_notices.py --no-latest` | 멈춤 |
+| 5 | 검증: 공고·청크 ID 중복, 공고 없는 청크, 모집 중 공고가 전날의 절반 밑 | `tools/pipeline/daily.py` | 멈춤 |
+| 6 | **마감 공고 분리**: 스냅숏에는 모집 중만, 마감은 `data/archive/closed/` | `tools/pipeline/archive.py` | 멈춤 |
+| 7 | `data/cleaned/LATEST` 교체 | | |
+| 8 | 그래프 내보내기 → Aura 적재(새로·바뀐 것만, 지우지 않음, `--with-rules`) | `graphrag/build.py export`·`sync_graph_neo4j.py --apply` | 경고 |
+| 9 | 요건 검수 큐 다시 만들기 → Supabase `review_queue`(검수한 행은 안 덮음) | `requirement_review_queue.py build`·`sync_review_queue_supabase.py --push` | 경고 |
+| 10 | 수집 기록 → Supabase `ingest_runs` | `record_ingest_runs.py --push` | 경고 |
+| 11 | 오래된 실행 폴더 정리(K-Startup 원본 3개, 기업마당 원본·파싱 14개, 정리층 5개, 실행 보고서 60개) | `daily.cleanup` | |
+| 12 | API 재시작 → `/health`·`/api/meta` 데이터 버전 확인, 안 맞으면 앞 스냅숏으로 되돌림 | `deploy/aws/pipeline.sh` | 되돌림 |
+
+**마감 공고 분리.** 마감 기준은 엔진과 같다(`is_open`이 거짓이거나, 접수 기간형인데 마감일이 지남). 마감 공고는 지우지 않고 보관소로 옮기며 처음 보관된 날(`archived_at`)과 마감 이유(`NOT_IN_CURRENT_API`·`SOURCE_CLOSED`·`DEADLINE_PASSED`)를 남긴다. 엔진·API는 보관 공고를 ID로 찾을 수 있게 읽지만(정답셋·검수·판정 기록 보호) 판정 목록에는 나오지 않고, 검색 청크는 마감 90일 안 것만 싣는다(`ARCHIVE_CHUNK_DAYS`). 다시 열린 공고는 보관소에서 빠진다. Aura에서는 같은 Notice 노드가 `is_open=false`가 된다.
+
+**서버 준비(한 번).**
+1. 👤/🤖 서버 `.env`에 `BIZINFO_API_KEY`, `KSTARTUP_API_KEY`(채팅·git 금지)
+2. 서버 `data/`에 이어받을 원본: 기업마당 `raw`·`parsed`(최근 실행), `extracted`, `files`(첨부, 약 0.5GB), K-Startup 최근 `*_full`
+3. 이미지에 파이프라인이 들어간 뒤(`deploy-aws`) 한 번 돌려 보고 크론을 넣는다
+   - `bash deploy/aws/pipeline.sh` (지금 한 번) → `data/pipeline/runs/<시각>/report.json`·`pipeline.log`
+   - `bash deploy/aws/pipeline.sh --install-cron` (매일 05:30 KST)
+   - 시험: `bash deploy/aws/pipeline.sh -- --no-load`(Aura·Supabase에 안 씀), `-- --skip-collect`(받은 원본으로 다시)
+
+**하지 않는 것.** 임베딩(dense) 색인 갱신은 서버에 임베딩 엔드포인트가 없어 건너뛴다(새 청크는 BM25로 검색). OCR은 2GB 서버에서 돌리지 않는다. Aura에서 노드를 지우지 않는다(`--prune` 없음).

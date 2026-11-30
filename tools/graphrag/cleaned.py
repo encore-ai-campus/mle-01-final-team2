@@ -1,11 +1,17 @@
 """정리 층(data/cleaned/<날짜>/)에서 공고·구조화 조건·청크를 읽는다. 엔진이 원본 파서 대신 이 층을 쓰게 한다.
 
 조건 규칙(hard/soft)은 data.py와 같다. 정리 층에는 정규화 확정값이 없고 `*_raw` 문자열만 있으므로 여기서 옵션 목록을 읽는다.
+
+마감 공고 분리(2026-11-30 사용자 결정·팀 검토 전): 일일 파이프라인(tools/pipeline/daily.py)이 마감된 공고를 스냅숏에서 빼
+`data/archive/closed/`(notices.jsonl·chunks.jsonl)로 옮긴다. 정답셋·검수 기록·판정 기록이 가리키는 공고가 사라지지 않게
+보관 공고도 ID로는 찾을 수 있게 읽되(is_open=False), 검색 청크는 최근 ARCHIVE_CHUNK_DAYS일 안에 마감된 것만 싣는다.
 """
 from __future__ import annotations
 
 import json
+import os
 from collections import Counter
+from datetime import date, timedelta
 from pathlib import Path
 
 from .evaluator import parse_age_options, parse_applicant_options, parse_business_age_options
@@ -13,6 +19,7 @@ from .regions import REPO, RegionGraph
 from .text_guard import fingerprint, varies_hit
 
 CLEANED = REPO / "data" / "cleaned"
+ARCHIVE = REPO / "data" / "archive" / "closed"
 
 
 def available() -> bool:
@@ -23,12 +30,39 @@ def _jsonl(p: Path) -> list[dict]:
     return [json.loads(l) for l in p.read_text(encoding="utf-8").split("\n") if l.strip()]
 
 
-def load_cleaned(rg: RegionGraph | None = None) -> dict:
+def archive_rows(archive: Path | None = None) -> list[dict]:
+    """마감 보관 공고(원본 모양). 없으면 빈 목록."""
+    p = (archive or ARCHIVE) / "notices.jsonl"
+    return _jsonl(p) if p.exists() else []
+
+
+def raw_rows(d: Path | None = None, archive: Path | None = None) -> list[dict]:
+    """지금 스냅숏 공고 + 스냅숏에 없는 마감 보관 공고(is_open=False). 같은 ID는 스냅숏이 이긴다."""
+    d = d or CLEANED / (CLEANED / "LATEST").read_text().strip()
+    rows = _jsonl(d / "notices.jsonl")
+    have = {r["notice_id"] for r in rows}
+    return rows + [{**r, "is_open": False} for r in archive_rows(archive) if r["notice_id"] not in have]
+
+
+def _archived_chunk_ids(rows: list[dict], snap: str, days: int) -> set[str]:
+    """보관 공고 중 스냅숏 날짜 기준 days일 안에 보관된 공고 ID(검색 청크를 실을 공고)."""
+    try:
+        ref = date(int(snap[:4]), int(snap[4:6]), int(snap[6:8]))
+    except ValueError:
+        ref = date.today()
+    cut = (ref - timedelta(days=days)).isoformat()
+    return {r["notice_id"] for r in rows if (r.get("archived_at") or "9999") >= cut}
+
+
+def load_cleaned(rg: RegionGraph | None = None, archive: Path | None = None) -> dict:
     rg = rg or RegionGraph()
     d = CLEANED / (CLEANED / "LATEST").read_text().strip()
     skipped: Counter = Counter()
     notices = []
-    for r in _jsonl(d / "notices.jsonl"):
+    active = _jsonl(d / "notices.jsonl")
+    have = {r["notice_id"] for r in active}
+    archived = [{**r, "is_open": False} for r in archive_rows(archive) if r["notice_id"] not in have]
+    for r in active + archived:
         nid, st = r["notice_id"], r.get("structured") or {}
         conds = []
         if r["region_concept_ids"]:
@@ -66,4 +100,10 @@ def load_cleaned(rg: RegionGraph | None = None) -> dict:
                         "eligibility_sha256": fingerprint(r.get("eligibility_text")),
                         "scope_varies": varies_hit(r.get("eligibility_text"), r.get("body_text"))})
     chunks = [{**c, "source": c["source_system"]} for c in _jsonl(d / "chunks.jsonl")]
+    if archived:
+        keep = _archived_chunk_ids(archived, d.name, int(os.environ.get("ARCHIVE_CHUNK_DAYS", "90")))
+        ap = (archive or ARCHIVE) / "chunks.jsonl"
+        if keep and ap.exists():
+            chunks += [{**c, "source": c["source_system"], "is_open": False} for c in _jsonl(ap) if c["notice_id"] in keep]
+        skipped["archived_notices"] = len(archived)
     return {"rg": rg, "notices": notices, "chunks": chunks, "skipped": dict(skipped), "cleaned_dir": str(d)}

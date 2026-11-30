@@ -8,14 +8,14 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 
-COPY requirements.lock.txt .
-RUN pip install --no-cache-dir -r requirements.lock.txt
+COPY requirements.lock.txt requirements-pipeline.txt ./
+RUN pip install --no-cache-dir -r requirements.lock.txt -r requirements-pipeline.txt
 
 COPY api/ api/
 COPY agent/ agent/
 COPY config/ config/
-COPY tools/graphrag/ tools/graphrag/
-COPY tools/requirement_review_queue.py tools/
+# 도구 전체: 일일 데이터 파이프라인(tools/pipeline, 수집·정리·적재)이 같은 이미지로 돈다(deploy/aws/pipeline.sh)
+COPY tools/ tools/
 
 RUN useradd --create-home --uid 10001 app
 USER app
