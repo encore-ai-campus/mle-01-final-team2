@@ -1,0 +1,46 @@
+{
+  "measured_at": "2026-11-30",
+  "base": "data/eval/retrieval/v1/qrels.jsonl",
+  "pairs_v1": 1608,
+  "pairs_added": 468,
+  "pairs": 2076,
+  "added": {
+    "pairs": 468,
+    "llm_both_valid": 467,
+    "llm_ab_agreement": 0.9422,
+    "llm_ab_kappa": 0.8722,
+    "human_labels": 0,
+    "human_vs_llm_agree_n": 0,
+    "human_vs_llm_agreement": null,
+    "human_vs_llm_kappa": null,
+    "qrels_by_source": {
+      "llm_agree": 440,
+      "unresolved": 28
+    },
+    "rel_distribution": {
+      "0": 316,
+      "1": 95,
+      "2": 29,
+      "None": 28
+    }
+  },
+  "rel_distribution": {
+    "0": 1160,
+    "1": 468,
+    "2": 297,
+    "None": 151
+  },
+  "judge": {
+    "model": "gpt-6-luna",
+    "calls": 172,
+    "pairs_asked": 936,
+    "dropped_by_check": 0,
+    "prompt_tokens": 221267,
+    "completion_tokens": 63442
+  },
+  "found_by": {
+    "kordoc": 362,
+    "builtin": 33,
+    "kordoc_chunkfix": 73
+  }
+}

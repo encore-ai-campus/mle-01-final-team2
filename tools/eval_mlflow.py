@@ -12,6 +12,9 @@
   - `retrieval`: 검색 평가셋 v1(일반 40·부정 8 질의, qrels) 대비 bm25·dense·rrf(`tools/retrieval_eval.py`).
     질의 임베딩에 `.env`의 OPEN_API를 쓴다(질의 48개, 비용 1센트 미만). 첨부 추출 엔진·정리층 스냅숏·색인 청크 수를
     param으로 남겨 추출본(builtin·kordoc)별 run을 나란히 비교한다. 색인 폴더는 RAG_INDEX_DIR로 바꿀 수 있다.
+  - `crag`: 공고 질의 에이전트 CRAG(`tools/eval_crag.py`, 기본 v2·질의 48개 전부)의 근거 선별·거절 F1과 지연·토큰.
+    모델은 MODELS_CONFIG(예: config/models.eval_openai.yaml, gpt-6-luna)로 정한다. 외부 모델 호출이 있어 기본 묶음에는
+    넣지 않는다(`--suite crag`로만 돈다). 질의별 기록에서 답변 문장은 빼고 공고 ID·결과·토큰만 남긴다.
 - 원문·첨부·사용자 조건은 기록하지 않는다. DagsHub처럼 밖에 있는 서버로 바꾸기 전에 기록 내용을 팀과 다시 본다.
 
 사용:
@@ -38,7 +41,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 EXPERIMENT = "jiwongak-eval"
 DEFAULT_URI = "http://127.0.0.1:5000"
-SUITES = ("extraction", "extraction_queue", "verdict", "retrieval")
+SUITES = ("extraction", "extraction_queue", "verdict", "retrieval", "crag")
+DEFAULT_SUITES = ("extraction", "extraction_queue", "verdict", "retrieval")  # crag는 외부 모델 비용이 있어 이름을 줄 때만
 
 
 def flatten(d: dict, prefix: str = "") -> dict[str, float]:
@@ -82,7 +86,8 @@ def _extraction(source: str) -> dict | None:
     return {
         "params": {"system_variant": "rule_extractor_v1" if source == "v1" else "review_queue_candidates_rule_llm",
                    "schema_version": summary["policy_version"], "goldset": summary["goldset"], "dataset": "gold30_dev_v1.1",
-                   "preflight_errors": ",".join(pre["errors"]) or "none"},
+                   "preflight_errors": ",".join(pre["errors"]) or "none",
+                   **({"attachment_engine": attachment_engine()} if source == "queue" else {})},
         "metrics": {**flatten(metrics), "case_count": float(len(per_notice))},
         "artifacts": {"summary.json": summary, "per_case.json": per_notice},
     }
@@ -109,6 +114,8 @@ def _verdict() -> dict | None:
 
 def attachment_engine(root: Path = ROOT) -> str:
     """정리층이 읽는 첨부 추출 폴더(이름순 마지막, 00_manual_ 제외)의 엔진 요약. 예: kordoc-4.25.33(kordoc 1399·builtin 5)."""
+    if os.environ.get("EVAL_ATTACHMENT_ENGINE"):  # 정리층만 바꿔 끼워 비교할 때 실제 추출본을 적는다
+        return os.environ["EVAL_ATTACHMENT_ENGINE"]
     dirs = sorted(d for d in (root / "data/bizinfo/extracted").glob("*") if d.is_dir() and not d.name.startswith("00_manual_"))
     if not dirs or not (dirs[-1] / "extraction_report.json").exists():
         return "none"
@@ -131,7 +138,7 @@ def _retrieval() -> dict | None:
     summary, per_case = rv.evaluate(rt)
     meta = json.loads((rv.index_dir() / f"dense_{rv.EMBED['model']}_{rv.EMBED['dim']}" / "meta.json").read_text(encoding="utf-8"))
     return {
-        "params": {"system_variant": "hybrid_bm25_dense_rrf", "dataset": "retrieval_v1_qrels", "attachment_engine": attachment_engine(),
+        "params": {"system_variant": "hybrid_bm25_dense_rrf", "dataset": f"retrieval_{rv.qrels_dir().name}_qrels", "attachment_engine": attachment_engine(),
                    "data_snapshot": (ROOT / "data/cleaned/LATEST").read_text(encoding="utf-8").strip(), "embed_model": f"{rv.EMBED['model']}/{rv.EMBED['dim']}",
                    "index_chunks": meta.get("count") or meta.get("chunks") or len(rt.e.chunks), "open_notices": len(rt.open)},
         "metrics": {**flatten(summary["methods"]), "case_count": float(len({c["qid"] for c in per_case}))},
@@ -139,8 +146,30 @@ def _retrieval() -> dict | None:
     }
 
 
+def _crag() -> dict | None:
+    import argparse as _ap
+    import asyncio
+
+    import eval_crag as ec
+
+    version = os.environ.get("NOTICE_QA_CRAG", "v2")
+    res = asyncio.run(ec.run(_ap.Namespace(crag=version, split="all", limit=0, no_router=False, price_in=None, price_out=None)))
+    if not res["router"]:
+        return None
+    keep = ("qid", "kind", "outcome", "reason_code", "retrieved", "kept", "seconds", "llm_calls", "tokens_in", "tokens_out")
+    rows = [{k: r.get(k) for k in keep} for r in res["rows"]]
+    return {
+        "params": {"system_variant": f"notice_qa_crag_{version}", "dataset": f"retrieval_{ec.qrels_dir().name}_queries48",
+                   "models_config": Path(os.environ.get("MODELS_CONFIG") or "config/models.yaml").name,
+                   "retrieval_mode": res["retrieval_mode"], "attachment_engine": attachment_engine(),
+                   "data_snapshot": (ROOT / "data/cleaned/LATEST").read_text(encoding="utf-8").strip()},
+        "metrics": {**flatten({"metrics": res["metrics"], "cost": res["cost"]}), "case_count": float(len(rows))},
+        "artifacts": {"summary.json": {k: res[k] for k in ("crag", "split", "retrieval_mode", "metrics", "cost")}, "per_case.json": rows},
+    }
+
+
 RUNNERS = {"extraction": lambda: _extraction("v1"), "extraction_queue": lambda: _extraction("queue"), "verdict": _verdict,
-           "retrieval": _retrieval}
+           "retrieval": _retrieval, "crag": _crag}
 
 
 def log_run(mlflow, suite: str, rec: dict, role: str, sha: str, label: str | None = None) -> str:
@@ -155,7 +184,7 @@ def log_run(mlflow, suite: str, rec: dict, role: str, sha: str, label: str | Non
 
 def main(argv: list[str] | None = None, mlflow=None) -> int:
     ap = argparse.ArgumentParser(description="평가 결과를 MLflow에 남긴다")
-    ap.add_argument("--suite", default=",".join(SUITES), help=f"쉼표로 여러 개: {', '.join(SUITES)}")
+    ap.add_argument("--suite", default=",".join(DEFAULT_SUITES), help=f"쉼표로 여러 개: {', '.join(SUITES)}(기본은 crag 뺀 전부)")
     ap.add_argument("--tracking-uri", default=os.environ.get("MLFLOW_TRACKING_URI", DEFAULT_URI))
     ap.add_argument("--experiment", default=os.environ.get("MLFLOW_EXPERIMENT_NAME", EXPERIMENT))
     ap.add_argument("--role", default="candidate", help="baseline_role 태그(baseline·candidate)")

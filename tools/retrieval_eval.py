@@ -21,6 +21,13 @@
   python tools/retrieval_eval.py ineligible           # 서비스 지표
   python tools/retrieval_eval.py nomatch              # '맞는 공고 없음' 문턱(개발 48 + 보류 24 질의)
   python tools/retrieval_eval.py claude               # 다른 Claude의 블라인드 판정과 LLM 판정 비교(사람 아님)
+
+qrels 보강(v1.1, 2026-11-30 사용자 결정·팀 검토 전): v1 판정은 그대로 두고, 데이터(예: kordoc 첨부 텍스트)가 바뀌어 새로 올라온
+공고–질의 쌍만 같은 판사·같은 A/B 방식으로 판정해 더한다. v1 폴더는 건드리지 않는다.
+  python tools/retrieval_eval.py augment-pool --tag kordoc   # 지금 정리층·색인에서 bm25·dense 상위 20 ∪ rrf 상위 10 중 v1에 없는 쌍
+  python tools/retrieval_eval.py augment-judge                # 새 쌍만 A/B 판정(외부 API)
+  python tools/retrieval_eval.py augment-qrels                # v1 qrels + 새 판정 → v1_1/qrels.jsonl, 불일치 큐
+  RETRIEVAL_QRELS_DIR=data/eval/retrieval/v1_1 python tools/retrieval_eval.py evaluate   # 보강 qrels로 평가
 """
 from __future__ import annotations
 
@@ -49,6 +56,8 @@ POOL_K = 20
 JUDGE_MODEL = "gpt-6-luna"
 SUMMARY_CHARS = 300
 SHEET_N = 150
+OUT_AUG = ROOT / "data/eval/retrieval/v1_1"
+AUG_RRF_K = 10  # 서비스 검색(rrf) 상위 10은 판정 없는 공고가 없게 풀에 넣는다
 EMBED = {"base_url": "https://api.openai.com/v1", "model": "text-embedding-3-small", "dim": 512}
 
 # (id, 질의, 분야). 부정 질의는 지원사업 공고에 맞는 답이 없도록 만들었다(판정 결과로 확인한다)
@@ -163,6 +172,11 @@ class Retrievers:
 def index_dir() -> Path:
     """벡터 색인 폴더. RAG_INDEX_DIR가 있으면 그것(추출본별 색인을 따로 두고 비교할 때), 없으면 data/index."""
     return Path(os.environ["RAG_INDEX_DIR"]) if os.environ.get("RAG_INDEX_DIR") else ROOT / "data/index"
+
+
+def qrels_dir() -> Path:
+    """평가에 쓸 qrels 폴더. RETRIEVAL_QRELS_DIR가 있으면 그것(보강 v1_1 등), 없으면 v1."""
+    return Path(os.environ["RETRIEVAL_QRELS_DIR"]) if os.environ.get("RETRIEVAL_QRELS_DIR") else OUT
 
 
 def summaries() -> dict[str, dict]:
@@ -460,10 +474,12 @@ def neg_false_hit(normal_top1: list[float], neg_top1: list[float], keep: float =
 def evaluate(rt) -> tuple[dict, list[dict]]:
     """bm25/dense/rrf를 같은 qrels로 잰다. (요약, 질의별 지표) — 질의별 지표는 MLflow에서 run끼리 질의 단위로 비교할 때 쓴다."""
     qrels = defaultdict(dict)
-    for r in _jsonl(OUT / "qrels.jsonl"):
+    qd = qrels_dir()
+    for r in _jsonl(qd / "qrels.jsonl"):
         qrels[r["qid"]][r["notice_id"]] = r["rel"]
     queries = _jsonl(OUT / "queries.jsonl")
-    out = {"measured_at": date.today().isoformat(), "as_of_date": AS_OF, "qrels": "data/eval/retrieval/v1/qrels.jsonl",
+    qpath = qd.resolve().relative_to(ROOT.resolve()).as_posix() if qd.resolve().is_relative_to(ROOT.resolve()) else str(qd)
+    out = {"measured_at": date.today().isoformat(), "as_of_date": AS_OF, "qrels": f"{qpath}/qrels.jsonl",
            "note": "판정 없는 쌍은 0으로 보지 않고 순위에서 뺐다. 정답 풀은 bm25·dense 상위 20에서 만들어 rrf 상위에 판정 없는 공고가 있을 수 있다",
            "methods": {}}
     per_case: list[dict] = []
@@ -566,6 +582,114 @@ def cmd_nomatch(a) -> int:
     return 0
 
 
+# ---------- 6. qrels 보강(v1.1) ----------
+
+def new_pairs(rt, known: set[tuple[str, str]], tag: str) -> list[dict]:
+    """지금 검색기로 bm25·dense 상위 POOL_K ∪ rrf 상위 AUG_RRF_K를 뽑아 known에 없는 쌍만 돌려준다."""
+    rows = []
+    for qid, q, _ in QUERIES:
+        ranks: dict[str, dict] = {}
+        for name, k in (("bm25", POOL_K), ("dense", POOL_K), ("rrf", AUG_RRF_K)):
+            for rank, (nid, _) in enumerate(notice_rank(getattr(rt, name)(q), k), 1):
+                ranks.setdefault(nid, {})[f"rank_{name}"] = rank
+        rows += [{"qid": qid, "notice_id": nid, "found_by": tag, **r} for nid, r in ranks.items() if (qid, nid) not in known]
+    return rows
+
+
+def cmd_augment_pool(a) -> int:
+    from graphrag.engine import Engine
+    from silver_labels import load_key
+    rt = Retrievers(Engine(), load_key())
+    if not rt.hybrid.dense_ready:
+        print("벡터 색인이나 OPEN_API 키가 없다", file=sys.stderr)
+        return 1
+    pool_p = OUT_AUG / "pool_new.jsonl"
+    have = _jsonl(pool_p)
+    known = {(r["qid"], r["notice_id"]) for r in _jsonl(OUT / "pool.jsonl")} | {(r["qid"], r["notice_id"]) for r in have}
+    add = new_pairs(rt, known, a.tag)
+    _write_jsonl(pool_p, have + add)
+    print(f"[{a.tag}] 새 쌍 {len(add)}(누적 {len(have) + len(add)}), 질의 {len({r['qid'] for r in add})}")
+    return 0
+
+
+def cmd_augment_judge(a) -> int:
+    from silver_labels import load_key
+    key = load_key()
+    if not key:
+        print("OPEN_API 키가 없다", file=sys.stderr)
+        return 1
+    client, summ = Judge(key, a.model), summaries()
+    by_q = defaultdict(list)
+    for r in _jsonl(OUT_AUG / "pool_new.jsonl"):
+        by_q[r["qid"]].append(r["notice_id"])
+    qtext = {r["qid"]: r["query"] for r in _jsonl(OUT / "queries.jsonl")}
+    log_p = OUT_AUG / "judge_log.jsonl"
+    log = _jsonl(log_p)
+    judged = {(j["qid"], j["notice_id"], j["pass"]) for r in log for j in r["rows"]}
+    jobs = []
+    for q, nids in by_q.items():
+        for pz in ("A", "B"):
+            todo = [n for n in nids if (q, n, pz) not in judged]
+            if todo:
+                jobs.append((q, pz, todo))
+    print(f"판정할 묶음 {len(jobs)}, 쌍 {sum(len(t) for *_, t in jobs)}", flush=True)
+    with ThreadPoolExecutor(max_workers=a.workers) as ex:
+        futs = [ex.submit(judge_one, client, q, qtext[q], todo, summ, pz) for q, pz, todo in jobs]
+        for f in futs:
+            try:
+                r = f.result()
+            except Exception as exc:  # noqa: BLE001 — 한 묶음 실패는 기록하고 다음에 다시 돈다
+                print("실패:", exc, flush=True)
+                continue
+            log.append(r)
+            print(f"{r['qid']}/{r['pass']}: {len(r['rows'])}/{r['asked']} ({r['seconds']}s)", flush=True)
+            _write_jsonl(log_p, log)
+    _write_jsonl(log_p, log)
+    return 0
+
+
+def augment_qrels(v1_rows: list[dict], new_log: list[dict], human: dict) -> tuple[list[dict], dict]:
+    """v1 qrels는 그대로 두고 새 판정 쌍을 더한다(v1에 이미 있는 쌍은 새 판정으로 바꾸지 않는다)."""
+    have = {(r["qid"], r["notice_id"]) for r in v1_rows}
+    pairs = {k: v for k, v in merge_llm(new_log).items() if k not in have}
+    add, st = build_qrels(pairs, human)
+    for r in add:
+        r["added_in"] = "v1.1"
+    rows = sorted(v1_rows + add, key=lambda r: (r["qid"], r["notice_id"]))
+    stats = {"pairs_v1": len(v1_rows), "pairs_added": len(add), "pairs": len(rows), "added": st,
+             "rel_distribution": {str(k): v for k, v in sorted(Counter(r["rel"] for r in rows).items(), key=lambda x: str(x[0]))}}
+    return rows, stats
+
+
+def cmd_augment_qrels(a) -> int:
+    log = _jsonl(OUT_AUG / "judge_log.jsonl")
+    human_p = OUT_AUG / "human_labels.csv"  # 불일치 큐를 사람이 채우면(qid·notice_id·label) 그 값이 이긴다
+    human = {}
+    if human_p.exists():
+        with human_p.open(encoding="utf-8-sig", newline="") as f:
+            for row in csv.DictReader(f):
+                if (row.get("label") or "").strip() in ("0", "1", "2"):
+                    human[(row["qid"], row["notice_id"])] = int(row["label"])
+    rows, stats = augment_qrels(_jsonl(OUT / "qrels.jsonl"), log, human)
+    stats["judge"] = {"model": JUDGE_MODEL, "calls": len(log), "pairs_asked": sum(r["asked"] for r in log),
+                      "dropped_by_check": sum(r["dropped"] for r in log),
+                      "prompt_tokens": sum(r["usage"].get("prompt_tokens") or 0 for r in log),
+                      "completion_tokens": sum(r["usage"].get("completion_tokens") or 0 for r in log)}
+    stats["found_by"] = dict(Counter(r["found_by"] for r in _jsonl(OUT_AUG / "pool_new.jsonl")))
+    _write_jsonl(OUT_AUG / "qrels.jsonl", rows)
+    _write_json(OUT_AUG / "qrels_stats.json", {"measured_at": date.today().isoformat(), "base": "data/eval/retrieval/v1/qrels.jsonl", **stats})
+    summ = summaries()
+    qtext = {r["qid"]: r["query"] for r in _jsonl(OUT / "queries.jsonl")}
+    pend = [r for r in rows if r.get("added_in") and r["source"] == "unresolved"]
+    with (OUT_AUG / "review_queue.csv").open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["qid", "query", "notice_id", "title", "a", "b", "label", "memo"])
+        for r in pend:
+            w.writerow([r["qid"], qtext[r["qid"]], r["notice_id"], summ.get(r["notice_id"], {}).get("title", ""), r["llm_a"], r["llm_b"], "", ""])
+    print(json.dumps(stats, ensure_ascii=False))
+    return 0
+
+
 def cmd_claude(a) -> int:
     """다른 Claude 에이전트가 블라인드 시트를 따로 판정한 값(claude_sheet_labels.csv)과 LLM 판정의 일치도. 사람 판정이 아니다."""
     key = {r["pair_id"]: (r["qid"], r["notice_id"]) for r in _jsonl(OUT / "human_sheet_key.jsonl")}
@@ -608,9 +732,16 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--profiles", type=int, default=100)
     sub.add_parser("nomatch")
     sub.add_parser("claude")
+    ap_ = sub.add_parser("augment-pool")
+    ap_.add_argument("--tag", required=True, help="어느 데이터에서 찾은 쌍인지(예: builtin·kordoc)")
+    aj = sub.add_parser("augment-judge")
+    aj.add_argument("--workers", type=int, default=6)
+    aj.add_argument("--model", default=JUDGE_MODEL)
+    sub.add_parser("augment-qrels")
     a = ap.parse_args(argv)
     return {"pool": cmd_pool, "judge": cmd_judge, "sheet": cmd_sheet, "qrels": cmd_qrels, "evaluate": cmd_evaluate,
-            "ineligible": cmd_ineligible, "nomatch": cmd_nomatch, "claude": cmd_claude}[a.cmd](a)
+            "ineligible": cmd_ineligible, "nomatch": cmd_nomatch, "claude": cmd_claude, "augment-pool": cmd_augment_pool,
+            "augment-judge": cmd_augment_judge, "augment-qrels": cmd_augment_qrels}[a.cmd](a)
 
 
 if __name__ == "__main__":

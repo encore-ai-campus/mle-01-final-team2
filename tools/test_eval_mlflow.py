@@ -51,7 +51,7 @@ class FakeMlflow:
 class EvalMlflowTest(unittest.TestCase):
     def setUp(self):
         self._runners = dict(em.RUNNERS)
-        em.RUNNERS.update({"extraction": lambda: REC, "extraction_queue": lambda: None, "verdict": lambda: REC, "retrieval": lambda: None})
+        em.RUNNERS.update({"extraction": lambda: REC, "extraction_queue": lambda: None, "verdict": lambda: REC, "retrieval": lambda: None, "crag": lambda: REC})
 
     def tearDown(self):
         em.RUNNERS.clear()
@@ -85,6 +85,16 @@ class EvalMlflowTest(unittest.TestCase):
             em.main(["--dry-run"], mlflow=fake)
         self.assertEqual(fake.calls, [])
         self.assertIn('"suite": "extraction"', out.getvalue())
+
+    def test_crag_runs_only_when_named(self):
+        fake = FakeMlflow()
+        with contextlib.redirect_stdout(io.StringIO()):
+            em.main([], mlflow=fake)
+        self.assertNotIn("crag", [v["suite"] for k, v in fake.calls if k == "params"])
+        fake = FakeMlflow()
+        with contextlib.redirect_stdout(io.StringIO()):
+            em.main(["--suite", "crag"], mlflow=fake)
+        self.assertEqual([v["suite"] for k, v in fake.calls if k == "params"], ["crag"])
 
     def test_label_goes_to_run_name_and_params(self):
         fake = FakeMlflow()
