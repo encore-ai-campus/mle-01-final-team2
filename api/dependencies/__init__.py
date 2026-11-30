@@ -133,11 +133,21 @@ def get_orchestrator(agent_graph=Depends(get_agent_graph), router=Depends(get_ll
 
 @lru_cache
 def get_review_store():
-    """요건 검수 큐(B-3 ②). Q-1 임시 기본값으로 로컬 jsonl(data/reviews/requirements/queue.jsonl)을 쓴다."""
-    from tools.requirement_review_queue import QUEUE
+    """요건 검수 큐(B-3 ②). 기본은 로컬 jsonl(data/reviews/requirements/queue.jsonl).
+    `REVIEW_STORE=supabase`면 Supabase `review_queue` 표(서비스 키). 판정 반영 파일은 둘 다 같은 폴더에 쓴다."""
+    from tools.requirement_review_queue import QUEUE, SERVICE_SPLIT
 
+    from ..core.config import get_settings
     from ..repositories.review_queue import ReviewQueueStore
 
+    s = get_settings()
+    if s.review_store == "supabase":
+        from ..repositories.review_queue_supabase import SupabaseReviewQueueStore
+        from ..repositories.supabase_rest import SupabaseRest
+
+        if not (s.supabase_url and s.supabase_secret_key):
+            raise RuntimeError("REVIEW_STORE=supabase에는 SUPABASE_URL·SUPABASE_SECRET_KEY가 필요합니다")
+        return SupabaseReviewQueueStore(SupabaseRest(s.supabase_url, s.supabase_secret_key.get_secret_value()), QUEUE.parent / SERVICE_SPLIT)
     return ReviewQueueStore(QUEUE)
 
 

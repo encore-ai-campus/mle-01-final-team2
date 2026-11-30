@@ -165,6 +165,20 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
 - 손으로 배포·되돌리기를 할 때도 같은 스크립트를 쓴다. 예: `bash deploy/aws/deploy.sh <ACCOUNT_ID>.dkr.ecr.ap-northeast-2.amazonaws.com/jiwongak/api:<커밋>`
 - 지금 떠 있는 이미지는 서버 `~/jiwongak/.deploy_image`에 적힌다
 
+## 6-2. 검수 큐·수집 기록을 Supabase에 두기 (2026-11-30, 사용자 결정·팀 검토 전)
+
+데이터 종류별 저장 위치: **그래프(공고·요건·조건·법령·지역·개념)는 Aura**, **사람이 고치는 운영 기록(검수 큐·수집 기록·감사·동의·대화)은 Supabase**, **원문·정리층·색인 파일은 서버 `data/`**(읽기 전용, 데이터 묶음으로 올림).
+
+| 무엇 | Supabase 표 | 넣는 도구 | 언제 |
+|---|---|---|---|
+| 요건 검수 큐 | `review_queue` | `python tools/sync_review_queue_supabase.py --push` | `requirement_review_queue.py build`로 큐를 다시 만든 뒤. 검수 화면 저장은 API가 바로 표에 쓴다 |
+| 수집 실행 기록 | `ingest_runs` | `python tools/record_ingest_runs.py --push` | 수집(`collect_bizinfo.py`·`collect_kstartup_full.py`) 뒤. 앞 실행과 비교해 새로·바뀜·빠짐 건수를 넣는다 |
+
+- 서버 `.env`에 `REVIEW_STORE=supabase`. 없으면 예전처럼 `data/reviews/requirements/queue.jsonl`을 쓴다
+- 두 도구 모두 인자 없이 돌리면 바꿀 건수만 보여 준다(쓰지 않음). 이미 넣은 실행·공고는 다시 넣지 않는다
+- 판정 반영(검수 화면의 "판정에 반영")은 표의 검수 완료 행을 서버 `data/reviews/requirements/service/`에 내보내고 엔진이 다시 읽는다(파일 저장소와 같다)
+- 운영 화면의 출처별 "새로·바뀜·실패"는 `ingest_runs`의 출처별 가장 늦은 실행이다(1분 캐시)
+
 ## 7. Supabase·Aura 새 계정 만들기 (2026-11-30 예정, 사용자 결정 2026-11-29, 팀 검토 전)
 
 §6의 4번(비밀 값)보다 먼저 한다. 계정 만들기·로그인·키 복사는 사용자가 직접 한다.

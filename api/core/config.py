@@ -8,6 +8,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 import re
+from typing import Literal
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -37,6 +38,8 @@ class Settings(BaseSettings):
     injection_window_min: float = Field(default=10, validation_alias="APP_INJECTION_WINDOW_MIN")
     # Prometheus 지표(api/core/metrics.py). 값을 넣으면 GET /metrics에 Bearer 토큰이 필요하다. prod에서 비우면 /metrics는 404
     metrics_token: str | None = _env("METRICS_TOKEN")
+    # 요건 검수 큐 저장소: file(로컬 jsonl, 기본) / supabase(review_queue 표, 서버). 2026-11-30 사용자 결정·팀 검토 전
+    review_store: Literal["file", "supabase"] = Field(default="file", validation_alias="REVIEW_STORE")
 
     # Neo4j Aura(기존 .env 이름)
     neo4j_uri: str | None = _env("NEO4J_URI")
