@@ -413,7 +413,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         _emit("done", outcome=outcome, reason_code=s.get("reason_code"), tools_used=s.get("tools_used", []),
               provider=s.get("provider"), fallback_depth=s.get("fallback_depth"), prompt_version=PROMPT_VERSION,
               disclaimer=templates.DISCLAIMER, cited=s.get("cited", []), notice_ids=list(dict.fromkeys(
-                  h["chunk"]["notice_id"] for h in s.get("relevant", []))))
+                  h["chunk"]["notice_id"] for h in s.get("relevant", []))),
+              context=[h["chunk"]["chunk_id"] for h in s.get("relevant", [])])  # 답변에 넘긴 근거 청크(관측·평가용)
         return {"outcome": outcome}
 
     def after_grade(s: QAState) -> str:

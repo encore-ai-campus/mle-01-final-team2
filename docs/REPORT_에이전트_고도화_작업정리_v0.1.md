@@ -106,6 +106,8 @@
 - 초안은 Claude가 공고 청크만 보고 만들었다($1.00). 근거는 청크 ID, 인용문이 원문에 글자 그대로 있는지 자동 검사(160개 통과).
 - **사람 검수 완료**: 통과 153 · 수정 7. 판정 기준은 원문 사이트가 아니라 **에이전트가 보는 데이터(청크)**. 수정 답은 `answer_final`에 들어간다.
 - 쓰임: 공고를 지목하고 내용을 묻는 실제 사용 방식 그대로, 근거 청크·거절·답변 말투를 잰다.
+- 채점 도구: [`tools/eval_notice_qa.py`](../tools/eval_notice_qa.py). 주 지표는 **근거 적중률**(답변에 넘긴 근거 청크에 정답 청크가 있는 비율). 이를 위해 `notice_qa`의 `done` 이벤트에 `context`(답변에 넘긴 근거 청크 ID) 칸을 더했다(다른 칸은 그대로).
+- 모델 없는 v1 기준선(BM25, `runs/v1_rule.json`): 검색 적중률 0.867인데 근거 적중률 0.275, **답 있는 질문의 72%를 잘못 거절**, 답 없는 질문 올바른 거절 0.80, 거절 F1 0.405. 정답 청크는 검색되지만 v1 규칙 판정(낱말 겹침 50%)이 대화체 질문에서 대부분 버린다. v2(모델 판정)는 이 부분을 겨냥한다.
 
 ## 6. 모델 연결(실험·평가용)
 
@@ -123,7 +125,7 @@
 
 확인한 것
 
-- 시험: `tests/test_notice_qa_crag.py` 10개(CRAG v2, 거절 안내, 근거 있으면 안내 없음, 평가 도구) 포함 관련 시험 통과. 전체 484개 중 오류 1개(`test_condition_llm_norm_v2_runner`)는 main에도 있는 기존 문제.
+- 시험: `tests/test_notice_qa_crag.py` 12개(CRAG v2, 거절 안내, 근거 있으면 안내 없음, 평가 도구 2종) 포함 관련 시험 통과. 전체 484개 중 오류 1개(`test_condition_llm_norm_v2_runner`)는 main에도 있는 기존 문제.
 - OpenAI 설정이 보내는 요청 형식을 가짜 서버로 확인(`gpt-6-luna`, `reasoning_effort=low`, `max_completion_tokens=8000`; 기존 vLLM은 `temperature`·`max_tokens` 그대로).
 
 남은 것(OpenAI 한도가 풀리면)
@@ -150,6 +152,11 @@ uv run python tools/eval_crag.py compare data/eval/crag/v1_gpt_test.json data/ev
 # 검색 평가셋 정답 다시 만들기(사람 판정 반영, 모델 호출 없음)
 uv run python tools/retrieval_eval.py qrels
 
+# 공고 내용 질의 골든셋 채점(OpenAI). 설명까지 재려면 $env:LLM_ALLOW_EXTERNAL_ANSWER="1"(로컬 시험 전용)
+uv run python tools/eval_notice_qa.py run --crag v1 --out data/eval/notice_qa/v1/runs/v1_gpt.json
+uv run python tools/eval_notice_qa.py run --crag v2 --out data/eval/notice_qa/v1/runs/v2_gpt.json
+uv run python tools/eval_notice_qa.py compare data/eval/notice_qa/v1/runs/v1_rule.json data/eval/notice_qa/v1/runs/v1_gpt.json data/eval/notice_qa/v1/runs/v2_gpt.json
+
 # 공고 내용 질의 골든셋: 검수 엑셀 반영
 uv run --with openpyxl python tools/build_notice_qa_set.py merge --xlsx <검수 엑셀 경로>
 
@@ -172,6 +179,7 @@ uv run python -m unittest tests.test_notice_qa_crag tests.test_orchestration tes
 | `build_notice_qa(...)` | 인자 4개, 그래프 하나 | `crag` 인자 추가(없으면 환경변수 `NOTICE_QA_CRAG`, 기본 `v1`). `v1`이면 기존 그래프 그대로, `v2`면 CRAG v2 그래프. 그 밖의 값은 `ValueError` |
 | `QAState` | — | `ambiguous`(모호 청크), `grade_method`(llm/rule) 칸 추가 |
 | `n_answer` | 청크 원문 | 지식 정제된 문장(`strip`)이 있으면 그것을 근거로 넘김 |
+| `n_finalize`(`done` 이벤트) | outcome·cited·notice_ids 등 | `context`(답변에 넘긴 근거 청크 ID) 칸 추가. 평가·관측용이고 다른 칸은 그대로 |
 | 새 상수·함수 | — | `GRADE_TOP=8`, `GRADE_TEXT=500`, `STRIP_MAX=6`, `GRADE_SYSTEM`(근거 판정 프롬프트), `GradeItem`·`GradeOut`(판정 출력 형식), `refine_strips`(문장 정제), `ABSTAIN_TOPICS`·`ABSTAIN_GUIDE`·`abstain_topic`·`abstain_guide`(거절 안내) |
 | 새 노드(v2 전용) | — | `n_grade_v2`(모델 판정, 실패 시 규칙 판정), `n_use_ambiguous`, `n_refine`, `n_abstain_v2`(질문 종류별 안내 + 링크, 지목 공고 우선), `after_grade_v2`(분기), `_merge`·`_diverse`(공고마다 1개씩 고르기) |
 | v1 노드 | — | **바꾸지 않음**(`n_grade`, `n_abstain`, `after_grade`). 비교 기준으로 둔다 |
@@ -203,7 +211,8 @@ uv run python -m unittest tests.test_notice_qa_crag tests.test_orchestration tes
 | `config/models.eval_openai.yaml` | 평가 전용: gpt-6-luna 직접 호출 |
 | `tools/eval_crag.py` | v1·v2 비교 평가(분할, 근거·거절 F1, 비용) |
 | `tools/build_notice_qa_set.py` | 공고 질의 골든셋 만들기(select·draft·sheet·merge) |
-| `tests/test_notice_qa_crag.py` | 시험 10개 |
+| `tools/eval_notice_qa.py` | 공고 질의 골든셋 채점(근거 적중률·잘못 거절·올바른 거절·결론 먼저·비용) |
+| `tests/test_notice_qa_crag.py` | 시험 12개 |
 | `data/eval/crag/` | 비교 실행 결과(개발·시험, v1·v2·v2b·v2c·300자 시험) |
 | `data/eval/notice_qa/v1/` | 공고 질의 골든셋 160문항 + 데이터 카드(README) |
 | `docs/REPORT_공고질의_CRAG_v2_비교_v0.1.md` | CRAG 실험 보고 |

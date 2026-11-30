@@ -27,6 +27,14 @@
 
 `questions.jsonl` 한 줄: `qid, notice_id, stratum, kind(answerable/unanswerable), qtype, question, answer, answer_final, chunk_ids, quote, auto_check, label_source(human_reviewed), verdict, fix, memo`
 
+## 채점
+
+[`tools/eval_notice_qa.py`](../../../../tools/eval_notice_qa.py)로 잰다. 질문마다 그 공고를 지목하고 묻는다. 결과는 `runs/`.
+
+| 실행 | 근거 적중률 | 검색 적중률 | 잘못 거절 | 올바른 거절(답 없음) | 거절 F1 |
+|---|---:|---:|---:|---:|---:|
+| v1 규칙만(모델 없음, BM25) `runs/v1_rule.json` | 0.275 | 0.867 | 0.717 | 0.80 | 0.405 |
+
 ## 쓸 때 주의
 
 - **답 없음 = 우리 청크 데이터에 답이 없음.** 원문 사이트에는 있을 수 있다(K-Startup 제출서류 등). 에이전트는 거절하고 링크로 안내하는 것이 정답이다.
