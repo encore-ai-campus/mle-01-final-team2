@@ -1,0 +1,215 @@
+{
+ "measured_at": "2026-12-01",
+ "setup": "kordoc 정리층(20261130)·지금 색인, 판정 세트 v1.1, 일반 질의 40개. bm25·dense 후보 각 100청크를 한 번 받아 두고 섞는 방식만 바꿨다. 과적합을 보려고 질의를 홀수·짝수 절반으로 나눠 따로 쟀다",
+ "current": {
+  "cfg": "chunk k=60 wd=1.0",
+  "all": {
+   "ndcg@10": 0.6677,
+   "recall@5_strict": 0.3962,
+   "p@5": 0.82,
+   "unjudged@10": 0.085
+  },
+  "odd": {
+   "ndcg@10": 0.6667,
+   "recall@5_strict": 0.4137,
+   "p@5": 0.79,
+   "unjudged@10": 0.08
+  },
+  "even": {
+   "ndcg@10": 0.6686,
+   "recall@5_strict": 0.3776,
+   "p@5": 0.85,
+   "unjudged@10": 0.09
+  }
+ },
+ "fusion_grid": {
+  "tried": "청크·공고 단위 × k 5·10·20·30·60·100 × 벡터 가중치 0.5~2.0 (72가지)",
+  "top5_by_ndcg10": [
+   {
+    "cfg": "chunk k=100 wd=0.5",
+    "all": {
+     "ndcg@10": 0.6831,
+     "recall@5_strict": 0.4013,
+     "p@5": 0.83,
+     "unjudged@10": 0.0875
+    },
+    "odd": {
+     "ndcg@10": 0.671,
+     "recall@5_strict": 0.4144,
+     "p@5": 0.79,
+     "unjudged@10": 0.08
+    },
+    "even": {
+     "ndcg@10": 0.6952,
+     "recall@5_strict": 0.3874,
+     "p@5": 0.87,
+     "unjudged@10": 0.095
+    }
+   },
+   {
+    "cfg": "chunk k=60 wd=0.5",
+    "all": {
+     "ndcg@10": 0.6808,
+     "recall@5_strict": 0.4071,
+     "p@5": 0.8,
+     "unjudged@10": 0.0875
+    },
+    "odd": {
+     "ndcg@10": 0.6637,
+     "recall@5_strict": 0.424,
+     "p@5": 0.79,
+     "unjudged@10": 0.085
+    },
+    "even": {
+     "ndcg@10": 0.6979,
+     "recall@5_strict": 0.3893,
+     "p@5": 0.81,
+     "unjudged@10": 0.09
+    }
+   },
+   {
+    "cfg": "chunk k=60 wd=0.75",
+    "all": {
+     "ndcg@10": 0.6763,
+     "recall@5_strict": 0.399,
+     "p@5": 0.82,
+     "unjudged@10": 0.0875
+    },
+    "odd": {
+     "ndcg@10": 0.6647,
+     "recall@5_strict": 0.4047,
+     "p@5": 0.76,
+     "unjudged@10": 0.085
+    },
+    "even": {
+     "ndcg@10": 0.688,
+     "recall@5_strict": 0.393,
+     "p@5": 0.88,
+     "unjudged@10": 0.09
+    }
+   },
+   {
+    "cfg": "chunk k=100 wd=0.75",
+    "all": {
+     "ndcg@10": 0.6753,
+     "recall@5_strict": 0.3929,
+     "p@5": 0.815,
+     "unjudged@10": 0.0925
+    },
+    "odd": {
+     "ndcg@10": 0.6637,
+     "recall@5_strict": 0.4047,
+     "p@5": 0.77,
+     "unjudged@10": 0.085
+    },
+    "even": {
+     "ndcg@10": 0.6868,
+     "recall@5_strict": 0.3804,
+     "p@5": 0.86,
+     "unjudged@10": 0.1
+    }
+   },
+   {
+    "cfg": "notice k=60 wd=0.5",
+    "all": {
+     "ndcg@10": 0.6723,
+     "recall@5_strict": 0.3739,
+     "p@5": 0.83,
+     "unjudged@10": 0.0975
+    },
+    "odd": {
+     "ndcg@10": 0.6596,
+     "recall@5_strict": 0.4038,
+     "p@5": 0.78,
+     "unjudged@10": 0.095
+    },
+    "even": {
+     "ndcg@10": 0.6849,
+     "recall@5_strict": 0.3424,
+     "p@5": 0.88,
+     "unjudged@10": 0.1
+    }
+   }
+  ],
+  "bm25_only": {
+   "ndcg@10": 0.6253,
+   "recall@5_strict": 0.3462,
+   "p@5": 0.7,
+   "unjudged@10": 0.0775
+  },
+  "dense_only": {
+   "ndcg@10": 0.5345,
+   "recall@5_strict": 0.2532,
+   "p@5": 0.655,
+   "unjudged@10": 0.0875
+  }
+ },
+ "rerank": {
+  "model": "BAAI/bge-reranker-base(onnx)",
+  "N": 20,
+  "maxlen": 384,
+  "sec_per_query_p50": 6.24,
+  "rrf": {
+   "all": {
+    "ndcg@10": 0.6677,
+    "recall@5_strict": 0.3962,
+    "p@5": 0.82,
+    "unjudged@10": 0.085
+   },
+   "odd": {
+    "ndcg@10": 0.6667,
+    "recall@5_strict": 0.4137,
+    "p@5": 0.79,
+    "unjudged@10": 0.08
+   },
+   "even": {
+    "ndcg@10": 0.6686,
+    "recall@5_strict": 0.3776,
+    "p@5": 0.85,
+    "unjudged@10": 0.09
+   }
+  },
+  "rerank_only": {
+   "all": {
+    "ndcg@10": 0.6255,
+    "recall@5_strict": 0.3975,
+    "p@5": 0.755,
+    "unjudged@10": 0.09
+   },
+   "odd": {
+    "ndcg@10": 0.6252,
+    "recall@5_strict": 0.403,
+    "p@5": 0.76,
+    "unjudged@10": 0.08
+   },
+   "even": {
+    "ndcg@10": 0.6258,
+    "recall@5_strict": 0.3917,
+    "p@5": 0.75,
+    "unjudged@10": 0.1
+   }
+  },
+  "rank_mix": {
+   "0.3": {
+    "ndcg@10": 0.6859,
+    "recall@5_strict": 0.4128,
+    "p@5": 0.815,
+    "unjudged@10": 0.0875
+   },
+   "0.5": {
+    "ndcg@10": 0.678,
+    "recall@5_strict": 0.3717,
+    "p@5": 0.78,
+    "unjudged@10": 0.0875
+   },
+   "0.7": {
+    "ndcg@10": 0.6577,
+    "recall@5_strict": 0.376,
+    "p@5": 0.78,
+    "unjudged@10": 0.0825
+   }
+  },
+  "note": "rrf 상위 20 공고(제목+가장 좋은 청크)를 다시 정렬. 판정 모델(gpt-6-luna)과 다른 모델이라 판정을 흉내 내는 문제가 없다. 다국어 v2-m3는 PC에 없어 base로만 쟀다. LLM 재정렬은 판정 모델과 같은 계열이라 점수가 부풀 수 있어 하지 않았다"
+ },
+ "reading": "섞는 방식을 바꿔도 가장 좋은 설정(벡터 가중치 0.5)이 nDCG@10 0.668 → 0.681로 +0.013이고, 홀수 절반에서는 +0.004뿐이라 질의 40개의 흔들림 안이다. 재정렬 모델 단독은 0.626으로 나빠졌고, 순위를 섞으면(0.3) 0.686이지만 질의당 6초(8스레드 CPU)가 더 걸린다. 그래서 서비스 기본값(RRF k=60, 1:1)을 그대로 둔다. 검색을 더 올리려면 질의 수를 늘리거나 한국어 재정렬 모델을 GPU에서 쓰는 쪽을 다시 봐야 한다"
+}

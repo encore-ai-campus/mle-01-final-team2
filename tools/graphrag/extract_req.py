@@ -30,11 +30,15 @@ R_BAGE2 = re.compile(r"(\d{1,2})\s*년\s*(이내|미만|이하)[^\n]{0,8}?(?:창
 R_AGE = re.compile(r"만\s*(\d{1,2})\s*세\s*(이하|이상|미만|초과)")
 R_LAW = re.compile(r"[「｢『]([^」｣』\n]{2,40})[」｣』]\s*((?:제\s*\d+\s*조(?:의\s*\d+)?)(?:\s*제\s*\d+\s*항)?)?")
 R_EXCL = re.compile(r"제외|신청\s*불가|지원\s*불가|참여\s*제한|결격|불가능|제한\s*대상")
-R_CERT = re.compile(r"벤처기업|이노비즈|메인비즈|확인서|인증서?|등록증|소상공인\s*확인")
+# 등록증·확인서·인증서처럼 서류 이름만 있는 것은 인증 조건이 아니다(개발용 정답 30건에서 오탐 27개 중 다수, 사용자 결정 2026-12-01, 팀 검토 전)
+R_CERT = re.compile(r"벤처기업|이노비즈|메인비즈|소상공인\s*확인")
 CERTIFIED_STATUS = {"사회적기업", "여성기업", "장애인기업"}  # 설계서 4.3 분류 원칙(O-07)
 R_SIZE = re.compile(r"(중소기업|소상공인|중견기업|소기업|중기업|사회적기업|여성기업|장애인기업)")
 R_LOC_KW = re.compile(r"소재|관내|거주|본사|주소|사업장|소재지|이전")
 R_LAW_NAME = re.compile(r"[「｢『][^」｣』\n]{1,60}[」｣』]")
+# 규모 낱말 바로 앞의 근거 법령("「중소기업기본법」 제2조에 따른 중소기업", "중소기업기본법에 의한 중소기업")은 조건 문구에 넣는다
+R_LAW_PREFIX = re.compile(r"(?:[「｢『][^」｣』\n]{1,60}[」｣』]|[가-힣]{2,30}법)(?:\s*(?:제\s*\d+\s*조(?:의\s*\d+)?(?:\s*제\s*\d+\s*항)?|및|시행령))*"
+                          r"\s*(?:에\s*따른|에\s*의한|에\s*의거한|상의)\s*$")
 R_TAIL = re.compile(r"(?:의|인|된|한)?\s*(?:중소)?(?:기업|업체|사업자|창업자)")
 R_SENT_END = "에이가의은는을를로과와도내권시도구군,·/()[]\"'“”‘’ \n.:;"
 
@@ -100,6 +104,12 @@ def with_tail(line: str, m: re.Match) -> tuple[int, int]:
     return m.start(), t.end() if t else m.end()
 
 
+def size_span(line: str, m: re.Match) -> tuple[int, int]:
+    """규모 낱말의 조건 문구 위치. 앞에 근거 법령이 붙어 있으면 법령부터 잡는다."""
+    p = R_LAW_PREFIX.search(line[:m.start()])
+    return (p.start() if p else m.start()), m.end()
+
+
 def extract(text: str, notice_id: str, source: str, origin: str, section: str, kind: str) -> list[dict]:
     res = []
 
@@ -132,12 +142,13 @@ def extract(text: str, notice_id: str, source: str, origin: str, section: str, k
             m = R_CERT.search(line)
             add("certification", "certification", "EXISTS", {"label": m.group(0)}, None, False, evid(line, m), pos, (m.start(), m.end()))
         # 「중소기업기본법」처럼 법령 이름 속 규모 낱말은 조건이 아니다(임시 기본값 2026-11-28, 팀 검토 전)
-        m = next((x for x in R_SIZE.finditer(line) if not any(a <= x.start() < b for a, b in in_law)), None)
+        m = next((x for x in R_SIZE.finditer(line) if not any(a <= x.start() < b for a, b in in_law)
+                  and not line.startswith(("기본법", "법", "육성법"), x.end())), None)  # 괄호 없는 법령 이름 속 낱말도 뺀다
         if m and kind == "ELIGIBILITY":
             if m.group(1) in CERTIFIED_STATUS:  # 인증·확인서를 발급받아야 성립하는 지위는 규모가 아니라 certification(CERTIFICATION)이다
                 add("certification", "certification", "EXISTS", {"label": m.group(1)}, None, False, evid(line, m), pos, (m.start(), m.end()))
             else:
-                add("company_size", "company_size", "IS_A", {"label": m.group(1)}, None, False, evid(line, m), pos, (m.start(), m.end()))
+                add("company_size", "company_size", "IS_A", {"label": m.group(1)}, None, False, evid(line, m), pos, size_span(line, m))
     return res
 
 

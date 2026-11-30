@@ -153,18 +153,28 @@ def _crag() -> dict | None:
     import eval_crag as ec
 
     version = os.environ.get("NOTICE_QA_CRAG", "v2")
-    res = asyncio.run(ec.run(_ap.Namespace(crag=version, split="all", limit=0, no_router=False, price_in=None, price_out=None)))
+    repeat = max(1, int(os.environ.get("CRAG_REPEAT") or 1))  # 같은 설정을 여러 번 돌려 평균·편차·흔들림을 남긴다
+    results = [asyncio.run(ec.run(_ap.Namespace(crag=version, split="all", limit=0, no_router=False, price_in=None, price_out=None)))
+               for _ in range(repeat)]
+    res = results[0]
     if not res["router"]:
         return None
     keep = ("qid", "kind", "outcome", "reason_code", "retrieved", "kept", "seconds", "llm_calls", "tokens_in", "tokens_out")
-    rows = [{k: r.get(k) for k in keep} for r in res["rows"]]
+    rows = [{"run": i, **{k: r.get(k) for k in keep}} for i, x in enumerate(results) for r in x["rows"]]
+    agg = ec.aggregate(results)
+    cost = {k: (sum(x["cost"][k] for x in results) / repeat) for k in ("tokens_in", "tokens_out", "llm_calls", "latency_p50_s", "latency_p95_s")}
+    metrics = {"metrics": agg["mean"], "cost": cost} if repeat > 1 else {"metrics": res["metrics"], "cost": res["cost"]}
+    extra = {"sd": agg["sd"], "stability": {k: v for k, v in agg["stability"].items() if not k.endswith("qids")}} if repeat > 1 else {}
+    from agent.agents import notice_qa
     return {
         "params": {"system_variant": f"notice_qa_crag_{version}", "dataset": f"retrieval_{ec.qrels_dir().name}_queries48",
                    "models_config": Path(os.environ.get("MODELS_CONFIG") or "config/models.yaml").name,
                    "retrieval_mode": res["retrieval_mode"], "attachment_engine": attachment_engine(),
-                   "data_snapshot": (ROOT / "data/cleaned/LATEST").read_text(encoding="utf-8").strip()},
-        "metrics": {**flatten({"metrics": res["metrics"], "cost": res["cost"]}), "case_count": float(len(rows))},
-        "artifacts": {"summary.json": {k: res[k] for k in ("crag", "split", "retrieval_mode", "metrics", "cost")}, "per_case.json": rows},
+                   "data_snapshot": (ROOT / "data/cleaned/LATEST").read_text(encoding="utf-8").strip(),
+                   "repeat": repeat, "grade_votes": notice_qa.GRADE_VOTES},
+        "metrics": {**flatten({**metrics, **extra}), "case_count": float(len(res["rows"]))},
+        "artifacts": {"summary.json": {"crag": version, "retrieval_mode": res["retrieval_mode"], "runs": [x["metrics"] for x in results],
+                                       "aggregate": agg, "cost": cost}, "per_case.json": rows},
     }
 
 
