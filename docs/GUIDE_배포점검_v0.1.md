@@ -153,6 +153,9 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
 | OIDC 공급자 | `token.actions.githubusercontent.com` | aud `sts.amazonaws.com` |
 | 배포 역할 | `jiwongak-gha-deploy` | `deploy/aws/iam/`의 신뢰 정책, 인라인 `ssm-deploy`·`ecr-push` |
 | ECR 저장소 | `jiwongak/api` | 비공개, 푸시 때 취약점 검사, AES256, 최근 이미지 10개만 남김. 서버 역할에 인라인 `ecr-pull` |
+| 웹(Vercel) | 프로젝트 `jiwongak` → **https://jiwongak-three.vercel.app** | `jiwongak.vercel.app`은 다른 프로젝트가 이미 쓰는 이름이라 Vercel이 `-three`를 붙였다. CLI(`vercel deploy --prod`, `web/`)로 올린다. 조직에 Vercel GitHub 앱이 없어 저장소 자동 연결은 못 했다. 환경 변수 `API_BASE_URL=https://52-78-78-0.sslip.io` |
+
+첫 배포(2026-11-30): `/health`·`/health/graph` 정상, LLM 없이(규칙 문장) 운영, 로그인 없는 판정 401, 밖에서 `/metrics` 404, 서버 `APP_CORS_ORIGINS`는 위 웹 주소와 `http://localhost:3000`.
 
 예상 비용은 월 약 25달러다(서버 $0.026/h, 공인 IP, 디스크 20GB). 서버를 멈춰도 공인 IP와 디스크 비용은 계속 나온다.
 
