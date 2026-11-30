@@ -7,6 +7,8 @@ GPU(RunPod)에서 돈다. 안내: docs/GUIDE_Qwen_QLoRA_학습_v0.1.md. 사용�
 - --train:
     train_all          사람이 검수한 정답 24건(최종 어댑터)
     train_plus_silver  정답 24 + 은 라벨 24(비교 실험용. 은 라벨은 사람 검수 전이라 결과를 따로 적는다)
+    train_plus_silver2      정답 24 + 은 라벨 1차 24 + 2차(규칙이 못 잡는 필드 우선, 2026-11-30)
+    train_plus_silver2_syn  위 + 합성 변형(정답 학습 공고의 숫자·지역만 바꿈, tools/sft_synthetic_variants.py)
     fold0..fold3       교차 검증 학습 18건, 검증 6건으로 eval loss를 잰다(하이퍼파라미터 고르기)
 - **시험 6건(manifest의 split.test)이 학습·검증에 하나라도 섞이면 멈춘다.** 시험 셋은 마지막 비교에만 쓴다
 - 산출: --out(기본 outputs/sft/<이름>)에 어댑터·토크나이저·run_manifest.json(베이스 모델, 데이터 SHA-256, 하이퍼파라미터,
@@ -34,7 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "sft" / "conditions_v2"
 OUT = ROOT / "outputs" / "sft"
-TRAIN_CHOICES = ("train_all", "train_plus_silver", "fold0", "fold1", "fold2", "fold3")
+TRAIN_CHOICES = ("train_all", "train_plus_silver", "train_plus_silver2", "train_plus_silver2_syn", "fold0", "fold1", "fold2", "fold3")
 SEED = 20261129
 
 
@@ -50,7 +52,7 @@ def read_jsonl(path: Path) -> list[dict]:
 
 def split_files(data_dir: Path, train: str) -> tuple[Path, Path | None]:
     """학습 파일과 검증 파일(교차 검증 겹만). train_all·train_plus_silver는 검증 없음(시험 셋은 여기서 쓰지 않는다)."""
-    if train in ("train_all", "train_plus_silver"):
+    if train == "train_all" or train.startswith("train_plus_"):
         return data_dir / f"{train}.jsonl", None
     if train.startswith("fold") and train[4:].isdigit():
         d = data_dir / "cv" / f"fold_{train[4:]}"
@@ -90,6 +92,8 @@ def prepare(data_dir: Path, train: str) -> dict:
     forbidden = test_ids(data_dir)
     tr = read_jsonl(train_path)
     check_no_test_leak(tr, forbidden, "학습 데이터")
+    check_no_test_leak([{"metadata": {"notice_id": r["metadata"]["synthetic_of"]}} for r in tr if r["metadata"].get("synthetic_of")],
+                       forbidden, "합성 변형의 원본")
     ev = read_jsonl(eval_path) if eval_path else []
     check_no_test_leak(ev, forbidden, "검증 데이터")
     overlap = {r["metadata"]["notice_id"] for r in tr} & {r["metadata"]["notice_id"] for r in ev}
@@ -103,7 +107,9 @@ def prepare(data_dir: Path, train: str) -> dict:
         "eval_sha256": sha256(eval_path) if eval_path else None,
         "n_train": len(tr), "n_eval": len(ev),
         "n_train_gold": sum(r["metadata"]["notice_id"] in golds for r in tr),
-        "n_train_silver": sum(r["metadata"]["notice_id"] not in golds for r in tr),
+        "n_train_silver": sum(r["metadata"].get("label_source") == "SILVER_AI_ADJUDICATED" for r in tr),
+        "n_train_synthetic": sum(r["metadata"].get("label_source") == "SYNTHETIC_FROM_GOLD" for r in tr),
+        "n_train_other": sum(r["metadata"]["notice_id"] not in golds and not r["metadata"].get("label_source") for r in tr),
         "n_conditions_train": sum(r["metadata"].get("condition_count", 0) for r in tr),
         "max_chars": max(chars) if chars else 0, "test_notices_excluded": len(forbidden),
     }
@@ -221,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
     prep = prepare(a.data, a.train)
     name = run_name(a.base_model, a.train, a.r)
     s = prep["summary"]
-    print(f"[{name}] 학습 {s['n_train']}건(정답 {s['n_train_gold']}·은 {s['n_train_silver']}) · 조건 {s['n_conditions_train']}개 · "
+    print(f"[{name}] 학습 {s['n_train']}건(정답 {s['n_train_gold']}·은 {s['n_train_silver']}·합성 {s['n_train_synthetic']}) · 조건 {s['n_conditions_train']}개 · "
           f"검증 {s['n_eval']}건 · 시험 {s['test_notices_excluded']}건 제외 · 최대 {s['max_chars']}자")
     if a.dry_run:
         if a.tokens:

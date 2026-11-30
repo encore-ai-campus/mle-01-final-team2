@@ -13,6 +13,8 @@
 |---|---:|---|
 | `train_all.jsonl` | 24(정답) | 최종 어댑터 |
 | `train_plus_silver.jsonl` | 48(정답 24 + 은 24) | 비교 실험. 은 라벨은 사람 검수 전이라 결과를 따로 적는다 |
+| `train_plus_silver2.jsonl` | 148(정답 24 + 은 124) | 비교 실험. 은 2차 100건은 정성 요건이 많은 공고로 골랐다 |
+| `train_plus_silver2_syn.jsonl` | 159(위 + 합성 11) | 비교 실험. 합성은 정답 학습 24의 숫자·지역만 바꾼 것 |
 | `cv/fold_0..3` | 학습 18 / 검증 6 | 하이퍼파라미터 고르기(eval loss) |
 | `test.jsonl` | 6 | **마지막 비교에만.** 학습 스크립트는 시험 공고가 섞이면 멈춘다 |
 
@@ -52,6 +54,8 @@
    python tools/sft_compare_models.py --split test --arms base,fields,qlora,qlora-fields --adapter-model qwen-cond-... --mlflow
    ```
 9. **은 라벨 비교**(여유 있으면): `--train train_plus_silver`로 한 번 더 학습해 같은 시험 셋에서 잰다
+   - 데이터를 늘린 효과를 보려면 `--train train_plus_silver2`, `--train train_plus_silver2_syn`도 학습해 견준다. 같은 시험 6건, 같은 하이퍼파라미터로 잰다
+   - 시험이 6건뿐이라 차이가 작으면 우연일 수 있다. 쉬운 F1의 필드별 점수(정성 요건·신청자 유형)를 같이 본다
    - 표에는 엄격 F1(공식)과 쉬운 F1(필드 있음 판정, 참고)·업력 쉬운 F1이 같이 나온다. 모델을 고를 때는 엄격 F1만 본다
 10. **기록**: `data/eval/sft_compare_test_<날짜>.json`·`.md`와 각 `run_manifest.json`을 모델 카드(`docs/cards/MODEL_CARD_template.md`)에 옮긴다. Pod는 끝나면 멈춘다(비용)
 
