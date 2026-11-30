@@ -21,6 +21,7 @@ dependencies = [
     "numpy>=2.0,<3",
     "PyJWT[crypto]>=2.9,<3",
     "prometheus-client>=0.21,<1",
+    "langfuse>=5.2,<6",
 ]
 
 [dependency-groups]
