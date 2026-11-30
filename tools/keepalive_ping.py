@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
 import time
 from collections.abc import Callable, Mapping
@@ -26,7 +27,9 @@ def ping_supabase(env: Mapping[str, str], get=None) -> None:
 
         get = httpx.get
     key = env["SUPABASE_SECRET_KEY"]
-    r = get(env["SUPABASE_URL"].rstrip("/") + "/rest/v1/ingest_runs",
+    # 대시보드의 REST 주소(…/rest/v1/)를 그대로 넣어도 기본 주소만 쓴다(api/core/config.py와 같은 규칙). 안 그러면 /rest/v1/rest/v1 → 404
+    base = re.sub(r"/(rest|auth)/v1/?$", "", env["SUPABASE_URL"].strip()).rstrip("/")
+    r = get(base + "/rest/v1/ingest_runs",
             params={"select": "id", "limit": "1"},
             headers={"apikey": key, "Authorization": f"Bearer {key}"}, timeout=30)
     r.raise_for_status()
