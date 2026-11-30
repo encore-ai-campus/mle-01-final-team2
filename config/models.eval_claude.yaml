@@ -1,0 +1,35 @@
+# 실험·평가 전용 모델 레지스트리: route 역할(질의 재작성·CRAG 근거 판정)을 Claude로 돌린다.
+# 서비스 설정(config/models.yaml)은 바꾸지 않는다. 사용: MODELS_CONFIG=config/models.eval_claude.yaml
+# (사용자 결정 2026-11-30, 팀 검토 전. OpenAI 프로젝트 지출 한도로 gpt-6-luna를 쓸 수 없어서)
+#
+# - 키는 .env의 ANTHROPIC_API_KEY. 값은 이 파일에 쓰지 않는다.
+# - 모델은 CLAUDE_MODEL(기본 권장 claude-opus-5-5), 노력 수준은 CLAUDE_EFFORT(분류 작업이라 low 권장).
+# - external provider라 설명(answer) 역할에는 쓰이지 않는다(라우터 정책). 설명은 규칙 템플릿으로 내려간다.
+# - 필요 패키지: anthropic(서비스 의존성에 넣지 않았다). 실행 예: uv run --with anthropic python tools/eval_crag.py ...
+
+providers:
+  claude:
+    type: anthropic
+    model_env: CLAUDE_MODEL
+    api_key_env: ANTHROPIC_API_KEY
+    effort_env: CLAUDE_EFFORT
+    timeout_s: 120
+    data_policy: external
+  rule_template:
+    type: template
+    data_policy: self_hosted
+
+roles:
+  answer:
+    primary: rule_template
+    fallbacks: []
+  extract:
+    primary: claude
+    fallbacks: []
+  route:
+    primary: claude
+    fallbacks: []
+
+circuit_breaker:
+  failures: 3
+  cooldown_s: 30

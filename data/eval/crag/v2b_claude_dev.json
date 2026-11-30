@@ -1,0 +1,2453 @@
+{
+ "crag": "v2",
+ "split": "dev",
+ "retrieval_mode": "bm25",
+ "router": true,
+ "metrics": {
+  "evidence": {
+   "precision": 0.8571,
+   "recall": 0.8675,
+   "f1": 0.8623,
+   "tp": 72,
+   "fp": 12,
+   "fn": 11
+  },
+  "evidence_strict": {
+   "precision": 0.5238,
+   "recall": 0.9362,
+   "f1": 0.6718,
+   "tp": 44,
+   "fp": 40,
+   "fn": 3
+  },
+  "abstain": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "tp": 5,
+   "fp": 0,
+   "fn": 0
+  },
+  "unjudged_candidates": 24
+ },
+ "cost": {
+  "queries": 29,
+  "latency_p50_s": 1.854,
+  "latency_p95_s": 6.25,
+  "llm_calls": 39,
+  "tokens_in": 121602,
+  "tokens_out": 5596,
+  "tokens_per_query": 4386.1,
+  "usd_total": 0.59833,
+  "usd_per_1k_queries": 20.632
+ },
+ "rows": [
+  {
+   "qid": "Q01",
+   "kind": "normal",
+   "query": "예비창업자 사업화 자금 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000116904"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000116904"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:32",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:31",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:26",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:48",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:46",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:45",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:88",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:0",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "relevant"
+    }
+   ],
+   "seconds": 2.325,
+   "llm_calls": 1,
+   "tokens_in": 5371,
+   "tokens_out": 141,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q03",
+   "kind": "normal",
+   "query": "청년 창업 공간 입주 모집",
+   "retrieved": [
+    "KSTARTUP:179773",
+    "BIZINFO:PBLN_000000000116904",
+    "KSTARTUP:179905"
+   ],
+   "kept": [
+    "KSTARTUP:179773",
+    "BIZINFO:PBLN_000000000116904"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:179773#title_body:0",
+     "notice_id": "KSTARTUP:179773",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:71",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:74",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:78",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:179905#title_body:0",
+     "notice_id": "KSTARTUP:179905",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:81",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:75",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:77",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "relevant"
+    }
+   ],
+   "seconds": 1.573,
+   "llm_calls": 1,
+   "tokens_in": 4565,
+   "tokens_out": 143,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q04",
+   "kind": "normal",
+   "query": "기술개발 R&D 과제 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000125831",
+    "BIZINFO:PBLN_000000000122433",
+    "BIZINFO:PBLN_000000000123669",
+    "BIZINFO:PBLN_000000000117794",
+    "BIZINFO:PBLN_000000000119764",
+    "BIZINFO:PBLN_000000000118209"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000119764",
+    "BIZINFO:PBLN_000000000125831",
+    "BIZINFO:PBLN_000000000122433",
+    "BIZINFO:PBLN_000000000123669",
+    "BIZINFO:PBLN_000000000117794"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125831#att_benefit@f0-1156:0",
+     "notice_id": "BIZINFO:PBLN_000000000125831",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000122433#att_benefit@f0-1132:0",
+     "notice_id": "BIZINFO:PBLN_000000000122433",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123669#att_eligibility@f0-291:0",
+     "notice_id": "BIZINFO:PBLN_000000000123669",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117794#att_benefit@f0-424:0",
+     "notice_id": "BIZINFO:PBLN_000000000117794",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119764#att_benefit@f0-34943:0",
+     "notice_id": "BIZINFO:PBLN_000000000119764",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123669#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000123669",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117794#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000117794",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118209#att_criterion@f0-4359:2",
+     "notice_id": "BIZINFO:PBLN_000000000118209",
+     "label": "irrelevant"
+    }
+   ],
+   "seconds": 1.556,
+   "llm_calls": 1,
+   "tokens_in": 3939,
+   "tokens_out": 151,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q06",
+   "kind": "normal",
+   "query": "해외 전시회 참가 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000122247",
+    "BIZINFO:PBLN_000000000123769",
+    "BIZINFO:PBLN_000000000128168",
+    "KSTARTUP:179617",
+    "BIZINFO:PBLN_000000000116741",
+    "BIZINFO:PBLN_000000000127884"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000122247",
+    "BIZINFO:PBLN_000000000123769",
+    "BIZINFO:PBLN_000000000128168",
+    "BIZINFO:PBLN_000000000116741"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000122247#att_benefit@f0-440:0",
+     "notice_id": "BIZINFO:PBLN_000000000122247",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000122247#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000122247",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123769#att_benefit@f0-6002:0",
+     "notice_id": "BIZINFO:PBLN_000000000123769",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128168#att_criterion@f0-4070:1",
+     "notice_id": "BIZINFO:PBLN_000000000128168",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128168#att_criterion@f0-3138:0",
+     "notice_id": "BIZINFO:PBLN_000000000128168",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179617#eligibility_api:0",
+     "notice_id": "KSTARTUP:179617",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116741#att_benefit@f0-9478:0",
+     "notice_id": "BIZINFO:PBLN_000000000116741",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127884#att_criterion@f0-2272:0",
+     "notice_id": "BIZINFO:PBLN_000000000127884",
+     "label": "ambiguous"
+    }
+   ],
+   "seconds": 2.048,
+   "llm_calls": 1,
+   "tokens_in": 3378,
+   "tokens_out": 143,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q07",
+   "kind": "normal",
+   "query": "온라인 판로 개척 쇼핑몰 입점 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119739",
+    "BIZINFO:PBLN_000000000121593",
+    "BIZINFO:PBLN_000000000121480",
+    "BIZINFO:PBLN_000000000120474"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000119739",
+    "BIZINFO:PBLN_000000000121593",
+    "BIZINFO:PBLN_000000000121480"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119739#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000119739",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121593#att_period@f0-303:0",
+     "notice_id": "BIZINFO:PBLN_000000000121593",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121593#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000121593",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121480#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000121480",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120474#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000120474",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119739#att_benefit@f0-9862:0",
+     "notice_id": "BIZINFO:PBLN_000000000119739",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119739#att_criterion@f0-9263:0",
+     "notice_id": "BIZINFO:PBLN_000000000119739",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119739#att_benefit@f0-288:0",
+     "notice_id": "BIZINFO:PBLN_000000000119739",
+     "label": "relevant"
+    }
+   ],
+   "seconds": 2.168,
+   "llm_calls": 1,
+   "tokens_in": 4249,
+   "tokens_out": 143,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q08",
+   "kind": "normal",
+   "query": "소상공인 경영 개선 컨설팅",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126263",
+    "BIZINFO:PBLN_000000000121931",
+    "BIZINFO:PBLN_000000000123795",
+    "KSTARTUP:179630",
+    "BIZINFO:PBLN_000000000123711",
+    "BIZINFO:PBLN_000000000127939"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000126263",
+    "BIZINFO:PBLN_000000000121931",
+    "KSTARTUP:179630",
+    "BIZINFO:PBLN_000000000127939",
+    "BIZINFO:PBLN_000000000123795"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126263#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126263",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121931#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000121931",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123795#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000123795",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:179630#title_body:0",
+     "notice_id": "KSTARTUP:179630",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123711#att_eligibility@f0-728:0",
+     "notice_id": "BIZINFO:PBLN_000000000123711",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127939#att_benefit@f0-384:0",
+     "notice_id": "BIZINFO:PBLN_000000000127939",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121931#att_method@f0-676:1",
+     "notice_id": "BIZINFO:PBLN_000000000121931",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123795#att_eligibility@f0-489:0",
+     "notice_id": "BIZINFO:PBLN_000000000123795",
+     "label": "relevant"
+    }
+   ],
+   "seconds": 2.649,
+   "llm_calls": 1,
+   "tokens_in": 3181,
+   "tokens_out": 143,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q09",
+   "kind": "normal",
+   "query": "스마트공장 구축 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126825",
+    "BIZINFO:PBLN_000000000127380",
+    "BIZINFO:PBLN_000000000124248",
+    "BIZINFO:PBLN_000000000115994",
+    "BIZINFO:PBLN_000000000116004",
+    "BIZINFO:PBLN_000000000126911",
+    "BIZINFO:PBLN_000000000127589"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000115994",
+    "BIZINFO:PBLN_000000000126911",
+    "BIZINFO:PBLN_000000000126825",
+    "BIZINFO:PBLN_000000000127380",
+    "BIZINFO:PBLN_000000000124248"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126825#att_benefit@f0-388:0",
+     "notice_id": "BIZINFO:PBLN_000000000126825",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127380#att_benefit@f0-12059:0",
+     "notice_id": "BIZINFO:PBLN_000000000127380",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124248#att_benefit@f0-7771:0",
+     "notice_id": "BIZINFO:PBLN_000000000124248",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126825#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126825",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000115994#att_benefit@f0-2499:0",
+     "notice_id": "BIZINFO:PBLN_000000000115994",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116004#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000116004",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126911#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126911",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127589#att_benefit@f0-7362:0",
+     "notice_id": "BIZINFO:PBLN_000000000127589",
+     "label": "ambiguous"
+    }
+   ],
+   "seconds": 1.426,
+   "llm_calls": 1,
+   "tokens_in": 3529,
+   "tokens_out": 149,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q11",
+   "kind": "normal",
+   "query": "특허 출원 지식재산권 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000123769",
+    "BIZINFO:PBLN_000000000121197",
+    "BIZINFO:PBLN_000000000121194",
+    "BIZINFO:PBLN_000000000121444",
+    "KSTARTUP:179717",
+    "BIZINFO:PBLN_000000000120566",
+    "BIZINFO:PBLN_000000000126286"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000123769",
+    "BIZINFO:PBLN_000000000121197",
+    "BIZINFO:PBLN_000000000121194",
+    "BIZINFO:PBLN_000000000126286",
+    "BIZINFO:PBLN_000000000121444"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123769#att_benefit@f0-4337:0",
+     "notice_id": "BIZINFO:PBLN_000000000123769",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121197#att_eligibility@f0-542:0",
+     "notice_id": "BIZINFO:PBLN_000000000121197",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121194#att_eligibility@f0-528:0",
+     "notice_id": "BIZINFO:PBLN_000000000121194",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121444#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000121444",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121444#att_eligibility@f0-332:0",
+     "notice_id": "BIZINFO:PBLN_000000000121444",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:179717#title_body:0",
+     "notice_id": "KSTARTUP:179717",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120566#att_eligibility@f0-327:4",
+     "notice_id": "BIZINFO:PBLN_000000000120566",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126286#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126286",
+     "label": "relevant"
+    }
+   ],
+   "seconds": 1.653,
+   "llm_calls": 1,
+   "tokens_in": 2881,
+   "tokens_out": 145,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q13",
+   "kind": "normal",
+   "query": "투자 유치 IR 데모데이 참가 기업 모집",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000118858",
+    "KSTARTUP:179841",
+    "BIZINFO:PBLN_000000000127238",
+    "BIZINFO:PBLN_000000000119567",
+    "BIZINFO:PBLN_000000000119817",
+    "BIZINFO:PBLN_000000000116741",
+    "BIZINFO:PBLN_000000000117118"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000118858",
+    "KSTARTUP:179841",
+    "BIZINFO:PBLN_000000000119817",
+    "BIZINFO:PBLN_000000000117118",
+    "BIZINFO:PBLN_000000000127238",
+    "BIZINFO:PBLN_000000000119567"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118858#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000118858",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179841#support_details:0",
+     "notice_id": "KSTARTUP:179841",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127238#att_eligibility@f0-577:1",
+     "notice_id": "BIZINFO:PBLN_000000000127238",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119567#att_benefit@f0-2490:0",
+     "notice_id": "BIZINFO:PBLN_000000000119567",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119817#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000119817",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116741#att_benefit@f0-8473:0",
+     "notice_id": "BIZINFO:PBLN_000000000116741",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117118#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000117118",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119567#att_benefit@f0-3401:0",
+     "notice_id": "BIZINFO:PBLN_000000000119567",
+     "label": "ambiguous"
+    }
+   ],
+   "seconds": 1.766,
+   "llm_calls": 1,
+   "tokens_in": 4578,
+   "tokens_out": 160,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q17",
+   "kind": "normal",
+   "query": "친환경 탄소중립 기업 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119764",
+    "BIZINFO:PBLN_000000000128114",
+    "BIZINFO:PBLN_000000000126822",
+    "BIZINFO:PBLN_000000000125144"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000119764",
+    "BIZINFO:PBLN_000000000126822",
+    "BIZINFO:PBLN_000000000125144"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119764#att_benefit@f0-81679:0",
+     "notice_id": "BIZINFO:PBLN_000000000119764",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128114#att_benefit@f0-19104:2",
+     "notice_id": "BIZINFO:PBLN_000000000128114",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126822#att_exclusion@f0-2095:0",
+     "notice_id": "BIZINFO:PBLN_000000000126822",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125144#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000125144",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119764#att_benefit@f0-29969:0",
+     "notice_id": "BIZINFO:PBLN_000000000119764",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125144#att_eligibility@f0-908:0",
+     "notice_id": "BIZINFO:PBLN_000000000125144",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119764#att_benefit@f0-81791:0",
+     "notice_id": "BIZINFO:PBLN_000000000119764",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119764#att_benefit@f0-78857:0",
+     "notice_id": "BIZINFO:PBLN_000000000119764",
+     "label": "relevant"
+    }
+   ],
+   "seconds": 1.539,
+   "llm_calls": 1,
+   "tokens_in": 3282,
+   "tokens_out": 145,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q20",
+   "kind": "normal",
+   "query": "사회적기업 육성 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000118033",
+    "BIZINFO:PBLN_000000000125345",
+    "BIZINFO:PBLN_000000000117095",
+    "BIZINFO:PBLN_000000000126939",
+    "BIZINFO:PBLN_000000000117149",
+    "BIZINFO:PBLN_000000000128109"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000118033",
+    "BIZINFO:PBLN_000000000125345",
+    "BIZINFO:PBLN_000000000117095",
+    "BIZINFO:PBLN_000000000126939",
+    "BIZINFO:PBLN_000000000117149"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118033#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000118033",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125345#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000125345",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117095#att_period@f0-154:0",
+     "notice_id": "BIZINFO:PBLN_000000000117095",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118033#att_eligibility@f0-173:0",
+     "notice_id": "BIZINFO:PBLN_000000000118033",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126939#att_eligibility@f0-43210:0",
+     "notice_id": "BIZINFO:PBLN_000000000126939",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117149#att_eligibility@f0-272:0",
+     "notice_id": "BIZINFO:PBLN_000000000117149",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118033#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000118033",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128109#att_eligibility@f0-5722:0",
+     "notice_id": "BIZINFO:PBLN_000000000128109",
+     "label": "irrelevant"
+    }
+   ],
+   "seconds": 1.78,
+   "llm_calls": 1,
+   "tokens_in": 2381,
+   "tokens_out": 166,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q21",
+   "kind": "normal",
+   "query": "여성기업 지원사업",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000118204"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000118204"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118204#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000118204",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118204#att_eligibility@f0-297:0",
+     "notice_id": "BIZINFO:PBLN_000000000118204",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118204#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000118204",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118204#att_benefit@f0-6618:0",
+     "notice_id": "BIZINFO:PBLN_000000000118204",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118204#att_benefit@f0-5927:0",
+     "notice_id": "BIZINFO:PBLN_000000000118204",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118204#att_eligibility@f0-5429:0",
+     "notice_id": "BIZINFO:PBLN_000000000118204",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118204#att_benefit@f0-2626:0",
+     "notice_id": "BIZINFO:PBLN_000000000118204",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118204#att_eligibility@f0-4384:0",
+     "notice_id": "BIZINFO:PBLN_000000000118204",
+     "label": "ambiguous"
+    }
+   ],
+   "seconds": 2.159,
+   "llm_calls": 1,
+   "tokens_in": 3298,
+   "tokens_out": 149,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q22",
+   "kind": "normal",
+   "query": "장애인기업 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126763",
+    "BIZINFO:PBLN_000000000126762",
+    "BIZINFO:PBLN_000000000120282",
+    "BIZINFO:PBLN_000000000128098"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000126763",
+    "BIZINFO:PBLN_000000000126762",
+    "BIZINFO:PBLN_000000000120282",
+    "BIZINFO:PBLN_000000000128098"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126763#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126763",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126762#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126762",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120282#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000120282",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128098#att_eligibility@f0-9609:0",
+     "notice_id": "BIZINFO:PBLN_000000000128098",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126763#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000126763",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126762#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000126762",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120282#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000120282",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120282#att_criterion@f0-4231:0",
+     "notice_id": "BIZINFO:PBLN_000000000120282",
+     "label": "ambiguous"
+    }
+   ],
+   "seconds": 1.807,
+   "llm_calls": 1,
+   "tokens_in": 2716,
+   "tokens_out": 162,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q23",
+   "kind": "normal",
+   "query": "고용 장려금 신규 채용 인건비 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000117059",
+    "BIZINFO:PBLN_000000000125810",
+    "BIZINFO:PBLN_000000000119957",
+    "BIZINFO:PBLN_000000000120919",
+    "BIZINFO:PBLN_000000000123383",
+    "BIZINFO:PBLN_000000000123862",
+    "BIZINFO:PBLN_000000000119137"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000125810",
+    "BIZINFO:PBLN_000000000119957",
+    "BIZINFO:PBLN_000000000119137",
+    "BIZINFO:PBLN_000000000120919",
+    "BIZINFO:PBLN_000000000123383",
+    "BIZINFO:PBLN_000000000117059"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117059#att_exclusion@f0-11256:0",
+     "notice_id": "BIZINFO:PBLN_000000000117059",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125810#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000125810",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119957#att_benefit@f0-3167:0",
+     "notice_id": "BIZINFO:PBLN_000000000119957",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120919#att_eligibility@f0-531:0",
+     "notice_id": "BIZINFO:PBLN_000000000120919",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123383#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000123383",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117059#att_eligibility@f0-297:0",
+     "notice_id": "BIZINFO:PBLN_000000000117059",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123862#att_eligibility@f0-24066:1",
+     "notice_id": "BIZINFO:PBLN_000000000123862",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119137#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000119137",
+     "label": "relevant"
+    }
+   ],
+   "seconds": 1.521,
+   "llm_calls": 1,
+   "tokens_in": 4365,
+   "tokens_out": 147,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q24",
+   "kind": "normal",
+   "query": "직원 교육 훈련 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000125707",
+    "BIZINFO:PBLN_000000000116853",
+    "KSTARTUP:178023",
+    "BIZINFO:PBLN_000000000121099",
+    "BIZINFO:PBLN_000000000117481",
+    "BIZINFO:PBLN_000000000128133",
+    "BIZINFO:PBLN_000000000127819"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000125707",
+    "KSTARTUP:178023",
+    "BIZINFO:PBLN_000000000121099",
+    "BIZINFO:PBLN_000000000117481",
+    "BIZINFO:PBLN_000000000116853"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125707#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000125707",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116853#att_criterion@f0-1061:0",
+     "notice_id": "BIZINFO:PBLN_000000000116853",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:178023#title_body:0",
+     "notice_id": "KSTARTUP:178023",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121099#att_benefit@f0-259:0",
+     "notice_id": "BIZINFO:PBLN_000000000121099",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117481#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000117481",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116853#att_eligibility@f0-1421:0",
+     "notice_id": "BIZINFO:PBLN_000000000116853",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128133#att_criterion@f0-2840:0",
+     "notice_id": "BIZINFO:PBLN_000000000128133",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127819#att_criterion@f0-6099:0",
+     "notice_id": "BIZINFO:PBLN_000000000127819",
+     "label": "irrelevant"
+    }
+   ],
+   "seconds": 2.292,
+   "llm_calls": 1,
+   "tokens_in": 3831,
+   "tokens_out": 145,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q25",
+   "kind": "normal",
+   "query": "디지털 전환 클라우드 도입 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000127589",
+    "BIZINFO:PBLN_000000000115994",
+    "BIZINFO:PBLN_000000000118494"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000127589",
+    "BIZINFO:PBLN_000000000115994"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127589#att_benefit@f0-4577:0",
+     "notice_id": "BIZINFO:PBLN_000000000127589",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127589#att_benefit@f0-6176:0",
+     "notice_id": "BIZINFO:PBLN_000000000127589",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000115994#att_benefit@f0-9885:0",
+     "notice_id": "BIZINFO:PBLN_000000000115994",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000115994#att_eligibility@f0-9621:0",
+     "notice_id": "BIZINFO:PBLN_000000000115994",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127589#att_benefit@f0-5779:0",
+     "notice_id": "BIZINFO:PBLN_000000000127589",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000115994#att_benefit@f0-9437:0",
+     "notice_id": "BIZINFO:PBLN_000000000115994",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118494#att_benefit@f0-5508:0",
+     "notice_id": "BIZINFO:PBLN_000000000118494",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000115994#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000115994",
+     "label": "ambiguous"
+    }
+   ],
+   "seconds": 2.03,
+   "llm_calls": 1,
+   "tokens_in": 2762,
+   "tokens_out": 160,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q29",
+   "kind": "normal",
+   "query": "수산 해양 기업 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000123140",
+    "BIZINFO:PBLN_000000000123091",
+    "BIZINFO:PBLN_000000000122473",
+    "BIZINFO:PBLN_000000000128163",
+    "BIZINFO:PBLN_000000000119764"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000123140",
+    "BIZINFO:PBLN_000000000123091",
+    "BIZINFO:PBLN_000000000122473",
+    "BIZINFO:PBLN_000000000128163"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123140#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000123140",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123091#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000123091",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123140#att_criterion@f0-1868:1",
+     "notice_id": "BIZINFO:PBLN_000000000123140",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123091#att_criterion@f0-1868:1",
+     "notice_id": "BIZINFO:PBLN_000000000123091",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000122473#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000122473",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000122473#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000122473",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128163#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000128163",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119764#att_eligibility@f0-76102:0",
+     "notice_id": "BIZINFO:PBLN_000000000119764",
+     "label": "ambiguous"
+    }
+   ],
+   "seconds": 1.854,
+   "llm_calls": 1,
+   "tokens_in": 2816,
+   "tokens_out": 160,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q30",
+   "kind": "normal",
+   "query": "재창업 재도전 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000116904",
+    "BIZINFO:PBLN_000000000128114",
+    "BIZINFO:PBLN_000000000124975",
+    "BIZINFO:PBLN_000000000121756",
+    "BIZINFO:PBLN_000000000123982",
+    "BIZINFO:PBLN_000000000117794",
+    "BIZINFO:PBLN_000000000128098"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000128114",
+    "BIZINFO:PBLN_000000000128098",
+    "BIZINFO:PBLN_000000000116904",
+    "BIZINFO:PBLN_000000000117794"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:1",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128114#att_benefit@f0-22809:4",
+     "notice_id": "BIZINFO:PBLN_000000000128114",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:76",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124975#att_exclusion@f0-2410:0",
+     "notice_id": "BIZINFO:PBLN_000000000124975",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121756#att_exclusion@f0-312:0",
+     "notice_id": "BIZINFO:PBLN_000000000121756",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123982#att_exclusion@f0-4367:0",
+     "notice_id": "BIZINFO:PBLN_000000000123982",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117794#att_benefit@f0-1247:0",
+     "notice_id": "BIZINFO:PBLN_000000000117794",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128098#att_benefit@f0-7609:0",
+     "notice_id": "BIZINFO:PBLN_000000000128098",
+     "label": "relevant"
+    }
+   ],
+   "seconds": 1.642,
+   "llm_calls": 1,
+   "tokens_in": 4498,
+   "tokens_out": 149,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q33",
+   "kind": "normal",
+   "query": "전통시장 상인 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128100",
+    "BIZINFO:PBLN_000000000126517",
+    "BIZINFO:PBLN_000000000119668",
+    "BIZINFO:PBLN_000000000122254"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000122254",
+    "BIZINFO:PBLN_000000000128100",
+    "BIZINFO:PBLN_000000000126517",
+    "BIZINFO:PBLN_000000000119668"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128100#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000128100",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126517#att_eligibility@f0-7006:0",
+     "notice_id": "BIZINFO:PBLN_000000000126517",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128100#att_benefit@f0-456:0",
+     "notice_id": "BIZINFO:PBLN_000000000128100",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119668#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000119668",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000122254#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000122254",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000122254#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000122254",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000122254#att_eligibility@f0-283:0",
+     "notice_id": "BIZINFO:PBLN_000000000122254",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128100#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000128100",
+     "label": "ambiguous"
+    }
+   ],
+   "seconds": 1.79,
+   "llm_calls": 1,
+   "tokens_in": 2466,
+   "tokens_out": 164,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q35",
+   "kind": "normal",
+   "query": "로컬 크리에이터 지역 기반 창업",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000117016",
+    "BIZINFO:PBLN_000000000116904",
+    "BIZINFO:PBLN_000000000120117",
+    "BIZINFO:PBLN_000000000120174"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000117016",
+    "BIZINFO:PBLN_000000000116904",
+    "BIZINFO:PBLN_000000000120117"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117016#att_benefit@f0-6381:0",
+     "notice_id": "BIZINFO:PBLN_000000000117016",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117016#att_eligibility@f0-6314:0",
+     "notice_id": "BIZINFO:PBLN_000000000117016",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117016#att_eligibility@f0-6989:0",
+     "notice_id": "BIZINFO:PBLN_000000000117016",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:42",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120117#att_exclusion@f0-26246:2",
+     "notice_id": "BIZINFO:PBLN_000000000120117",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116904#att_method@f0-3043:37",
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120174#att_benefit@f0-37578:1",
+     "notice_id": "BIZINFO:PBLN_000000000120174",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120117#att_benefit@f0-6450:0",
+     "notice_id": "BIZINFO:PBLN_000000000120117",
+     "label": "ambiguous"
+    }
+   ],
+   "seconds": 2.191,
+   "llm_calls": 1,
+   "tokens_in": 3917,
+   "tokens_out": 160,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q37",
+   "kind": "normal",
+   "query": "에너지 효율 설비 교체 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000127985",
+    "BIZINFO:PBLN_000000000118530",
+    "BIZINFO:PBLN_000000000119764"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000127985",
+    "BIZINFO:PBLN_000000000118530"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127985#att_benefit@f0-402:0",
+     "notice_id": "BIZINFO:PBLN_000000000127985",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127985#att_eligibility@f0-1367:0",
+     "notice_id": "BIZINFO:PBLN_000000000127985",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127985#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000127985",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118530#att_eligibility@f0-1624:0",
+     "notice_id": "BIZINFO:PBLN_000000000118530",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127985#att_criterion@f0-3562:0",
+     "notice_id": "BIZINFO:PBLN_000000000127985",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118530#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000118530",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119764#att_benefit@f0-65907:0",
+     "notice_id": "BIZINFO:PBLN_000000000119764",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118530#att_eligibility@f0-2174:0",
+     "notice_id": "BIZINFO:PBLN_000000000118530",
+     "label": "irrelevant"
+    }
+   ],
+   "seconds": 1.511,
+   "llm_calls": 1,
+   "tokens_in": 4103,
+   "tokens_out": 151,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q38",
+   "kind": "normal",
+   "query": "중장년 신중년 창업 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126171",
+    "BIZINFO:PBLN_000000000126273",
+    "BIZINFO:PBLN_000000000126039",
+    "BIZINFO:PBLN_000000000117306",
+    "BIZINFO:PBLN_000000000126057",
+    "KSTARTUP:177922"
+   ],
+   "kept": [
+    "KSTARTUP:177922"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126171#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126171",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126273#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126273",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126039#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126039",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126273#att_criterion@f0-1087:1",
+     "notice_id": "BIZINFO:PBLN_000000000126273",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117306#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000117306",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126057#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126057",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117306#att_eligibility@f0-1846:0",
+     "notice_id": "BIZINFO:PBLN_000000000117306",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177922#title_body:0",
+     "notice_id": "KSTARTUP:177922",
+     "label": "relevant"
+    }
+   ],
+   "seconds": 2.39,
+   "llm_calls": 1,
+   "tokens_in": 3653,
+   "tokens_out": 151,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q39",
+   "kind": "normal",
+   "query": "팁스 TIPS 연계 지원",
+   "retrieved": [
+    "KSTARTUP:176076",
+    "BIZINFO:PBLN_000000000119754",
+    "BIZINFO:PBLN_000000000119051",
+    "KSTARTUP:176782",
+    "BIZINFO:PBLN_000000000124232",
+    "KSTARTUP:179386",
+    "KSTARTUP:179860"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000119754",
+    "KSTARTUP:176076",
+    "KSTARTUP:179860",
+    "BIZINFO:PBLN_000000000119051",
+    "KSTARTUP:176782"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:176076#title_body:0",
+     "notice_id": "KSTARTUP:176076",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119754#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000119754",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176076#eligibility_api:0",
+     "notice_id": "KSTARTUP:176076",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119051#att_method@f0-848:0",
+     "notice_id": "BIZINFO:PBLN_000000000119051",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:176782#support_details:0",
+     "notice_id": "KSTARTUP:176782",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124232#att_benefit@f0-6629:0",
+     "notice_id": "BIZINFO:PBLN_000000000124232",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:179386#support_details:0",
+     "notice_id": "KSTARTUP:179386",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:179860#support_details:0",
+     "notice_id": "KSTARTUP:179860",
+     "label": "relevant"
+    }
+   ],
+   "seconds": 1.524,
+   "llm_calls": 1,
+   "tokens_in": 3077,
+   "tokens_out": 147,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "Q40",
+   "kind": "normal",
+   "query": "물류 배송비 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000117081",
+    "BIZINFO:PBLN_000000000119739",
+    "BIZINFO:PBLN_000000000124484",
+    "BIZINFO:PBLN_000000000128092",
+    "BIZINFO:PBLN_000000000128066",
+    "BIZINFO:PBLN_000000000117240",
+    "BIZINFO:PBLN_000000000116741",
+    "BIZINFO:PBLN_000000000119589"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000117081",
+    "BIZINFO:PBLN_000000000119739",
+    "BIZINFO:PBLN_000000000124484",
+    "BIZINFO:PBLN_000000000128092",
+    "BIZINFO:PBLN_000000000117240",
+    "BIZINFO:PBLN_000000000116741"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117081#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000117081",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119739#att_benefit@f0-15445:0",
+     "notice_id": "BIZINFO:PBLN_000000000119739",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124484#att_benefit@f0-541:0",
+     "notice_id": "BIZINFO:PBLN_000000000124484",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128092#att_benefit@f0-5456:0",
+     "notice_id": "BIZINFO:PBLN_000000000128092",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128066#att_exclusion@f0-1044:0",
+     "notice_id": "BIZINFO:PBLN_000000000128066",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117240#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000117240",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116741#att_benefit@f0-11870:0",
+     "notice_id": "BIZINFO:PBLN_000000000116741",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119589#att_benefit@f0-829:0",
+     "notice_id": "BIZINFO:PBLN_000000000119589",
+     "label": "relevant"
+    }
+   ],
+   "seconds": 1.65,
+   "llm_calls": 1,
+   "tokens_in": 3444,
+   "tokens_out": 154,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "N01",
+   "kind": "negative",
+   "query": "반려견 미용 자격증 무료 강좌",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128095",
+    "BIZINFO:PBLN_000000000128133",
+    "BIZINFO:PBLN_000000000127819",
+    "BIZINFO:PBLN_000000000123790",
+    "BIZINFO:PBLN_000000000119737",
+    "BIZINFO:PBLN_000000000126138",
+    "BIZINFO:PBLN_000000000116853",
+    "BIZINFO:PBLN_000000000125707",
+    "BIZINFO:PBLN_000000000117059",
+    "BIZINFO:PBLN_000000000126716",
+    "BIZINFO:PBLN_000000000117673"
+   ],
+   "kept": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "rewrite_query",
+    "retrieve",
+    "grade_evidence_llm",
+    "abstain"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128095#att_criterion@f0-8061:0",
+     "notice_id": "BIZINFO:PBLN_000000000128095",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128133#att_criterion@f0-3788:0",
+     "notice_id": "BIZINFO:PBLN_000000000128133",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127819#att_criterion@f0-7047:0",
+     "notice_id": "BIZINFO:PBLN_000000000127819",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123790#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000123790",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128133#att_criterion@f0-4011:0",
+     "notice_id": "BIZINFO:PBLN_000000000128133",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119737#att_eligibility@f0-3577:0",
+     "notice_id": "BIZINFO:PBLN_000000000119737",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127819#att_criterion@f0-7270:0",
+     "notice_id": "BIZINFO:PBLN_000000000127819",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126138#att_eligibility@f0-362:0",
+     "notice_id": "BIZINFO:PBLN_000000000126138",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116853#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000116853",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125707#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000125707",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117059#att_eligibility@f0-14834:1",
+     "notice_id": "BIZINFO:PBLN_000000000117059",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126716#att_eligibility@f0-791:1",
+     "notice_id": "BIZINFO:PBLN_000000000126716",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000116853#att_eligibility@f0-1421:0",
+     "notice_id": "BIZINFO:PBLN_000000000116853",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128133#att_criterion@f0-3395:0",
+     "notice_id": "BIZINFO:PBLN_000000000128133",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127819#att_criterion@f0-6654:0",
+     "notice_id": "BIZINFO:PBLN_000000000127819",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117673#att_benefit@f0-2356:0",
+     "notice_id": "BIZINFO:PBLN_000000000117673",
+     "label": "ambiguous"
+    }
+   ],
+   "seconds": 6.943,
+   "llm_calls": 3,
+   "tokens_in": 7575,
+   "tokens_out": 385,
+   "by_role": {
+    "route": 3
+   }
+  },
+  {
+   "qid": "N02",
+   "kind": "negative",
+   "query": "개인 주택담보대출 금리 인하",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119919",
+    "BIZINFO:PBLN_000000000127427",
+    "BIZINFO:PBLN_000000000125335",
+    "BIZINFO:PBLN_000000000117918",
+    "BIZINFO:PBLN_000000000122952",
+    "BIZINFO:PBLN_000000000117109",
+    "BIZINFO:PBLN_000000000120062",
+    "BIZINFO:PBLN_000000000125737",
+    "BIZINFO:PBLN_000000000117223",
+    "BIZINFO:PBLN_000000000128098"
+   ],
+   "kept": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "rewrite_query",
+    "retrieve",
+    "grade_evidence_llm",
+    "abstain"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119919#att_eligibility@f0-3385:1",
+     "notice_id": "BIZINFO:PBLN_000000000119919",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119919#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000119919",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127427#att_benefit@f0-12124:0",
+     "notice_id": "BIZINFO:PBLN_000000000127427",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125335#att_criterion@f0-1108:0",
+     "notice_id": "BIZINFO:PBLN_000000000125335",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117918#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000117918",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119919#att_eligibility@f0-3385:0",
+     "notice_id": "BIZINFO:PBLN_000000000119919",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000122952#att_eligibility@f0-665:0",
+     "notice_id": "BIZINFO:PBLN_000000000122952",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117109#att_benefit@f0-1061:0",
+     "notice_id": "BIZINFO:PBLN_000000000117109",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120062#att_exclusion@f0-4592:0",
+     "notice_id": "BIZINFO:PBLN_000000000120062",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120062#att_period@f0-10912:0",
+     "notice_id": "BIZINFO:PBLN_000000000120062",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127427#att_exclusion@f0-11113:0",
+     "notice_id": "BIZINFO:PBLN_000000000127427",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125737#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000125737",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117223#att_eligibility@f0-919:0",
+     "notice_id": "BIZINFO:PBLN_000000000117223",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128098#att_benefit@f0-6617:0",
+     "notice_id": "BIZINFO:PBLN_000000000128098",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125737#att_benefit@f0-416:0",
+     "notice_id": "BIZINFO:PBLN_000000000125737",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120062#att_benefit@f0-503:0",
+     "notice_id": "BIZINFO:PBLN_000000000120062",
+     "label": "irrelevant"
+    }
+   ],
+   "seconds": 5.709,
+   "llm_calls": 3,
+   "tokens_in": 8379,
+   "tokens_out": 436,
+   "by_role": {
+    "route": 3
+   }
+  },
+  {
+   "qid": "N03",
+   "kind": "negative",
+   "query": "우주 관광 여행 경비 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000117620",
+    "BIZINFO:PBLN_000000000118778",
+    "BIZINFO:PBLN_000000000126389",
+    "BIZINFO:PBLN_000000000125592",
+    "BIZINFO:PBLN_000000000123238",
+    "BIZINFO:PBLN_000000000117336",
+    "BIZINFO:PBLN_000000000117958",
+    "BIZINFO:PBLN_000000000117491",
+    "BIZINFO:PBLN_000000000117474"
+   ],
+   "kept": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "rewrite_query",
+    "retrieve",
+    "grade_evidence_llm",
+    "abstain"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117620#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000117620",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118778#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000118778",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126389#att_benefit@f0-366:0",
+     "notice_id": "BIZINFO:PBLN_000000000126389",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125592#att_eligibility@f0-272:0",
+     "notice_id": "BIZINFO:PBLN_000000000125592",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125592#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000125592",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125592#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000125592",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123238#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000123238",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117336#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000117336",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123238#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000123238",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117958#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000117958",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117620#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000117620",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000118778#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000118778",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126389#att_benefit@f0-366:0",
+     "notice_id": "BIZINFO:PBLN_000000000126389",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117491#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000117491",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117474#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000117474",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125592#att_eligibility@f0-272:0",
+     "notice_id": "BIZINFO:PBLN_000000000125592",
+     "label": "irrelevant"
+    }
+   ],
+   "seconds": 4.139,
+   "llm_calls": 3,
+   "tokens_in": 6558,
+   "tokens_out": 325,
+   "by_role": {
+    "route": 3
+   }
+  },
+  {
+   "qid": "N05",
+   "kind": "negative",
+   "query": "복권 당첨금 세금 감면",
+   "retrieved": [
+    "KSTARTUP:179577",
+    "BIZINFO:PBLN_000000000120062",
+    "KSTARTUP:179909",
+    "KSTARTUP:177241",
+    "BIZINFO:PBLN_000000000125770",
+    "BIZINFO:PBLN_000000000120023",
+    "BIZINFO:PBLN_000000000128103",
+    "BIZINFO:PBLN_000000000121832",
+    "BIZINFO:PBLN_000000000117673",
+    "BIZINFO:PBLN_000000000127869",
+    "BIZINFO:PBLN_000000000120839",
+    "BIZINFO:PBLN_000000000117071"
+   ],
+   "kept": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "rewrite_query",
+    "retrieve",
+    "grade_evidence_llm",
+    "abstain"
+   ],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:179577#evaluation:0",
+     "notice_id": "KSTARTUP:179577",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120062#att_benefit@f0-5801:0",
+     "notice_id": "BIZINFO:PBLN_000000000120062",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179909#support_details:0",
+     "notice_id": "KSTARTUP:179909",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177241#support_details:0",
+     "notice_id": "KSTARTUP:177241",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125770#att_exclusion@f0-1571:0",
+     "notice_id": "BIZINFO:PBLN_000000000125770",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120023#att_benefit@f0-723:0",
+     "notice_id": "BIZINFO:PBLN_000000000120023",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128103#att_eligibility@f0-973:0",
+     "notice_id": "BIZINFO:PBLN_000000000128103",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121832#att_method@f0-14674:0",
+     "notice_id": "BIZINFO:PBLN_000000000121832",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121832#att_eligibility@f0-9232:2",
+     "notice_id": "BIZINFO:PBLN_000000000121832",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117673#att_benefit@f0-4545:0",
+     "notice_id": "BIZINFO:PBLN_000000000117673",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179577#evaluation:0",
+     "notice_id": "KSTARTUP:179577",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127869#att_eligibility@f0-5796:0",
+     "notice_id": "BIZINFO:PBLN_000000000127869",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120839#att_eligibility@f0-5670:0",
+     "notice_id": "BIZINFO:PBLN_000000000120839",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127869#att_eligibility@f0-736:0",
+     "notice_id": "BIZINFO:PBLN_000000000127869",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120839#att_eligibility@f0-747:0",
+     "notice_id": "BIZINFO:PBLN_000000000120839",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117071#att_eligibility@f0-369:0",
+     "notice_id": "BIZINFO:PBLN_000000000117071",
+     "label": "irrelevant"
+    }
+   ],
+   "seconds": 6.505,
+   "llm_calls": 3,
+   "tokens_in": 6960,
+   "tokens_out": 421,
+   "by_role": {
+    "route": 3
+   }
+  },
+  {
+   "qid": "N08",
+   "kind": "negative",
+   "query": "개인 해외여행 항공권 할인",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000117130",
+    "BIZINFO:PBLN_000000000117893",
+    "BIZINFO:PBLN_000000000121736",
+    "BIZINFO:PBLN_000000000125189",
+    "BIZINFO:PBLN_000000000125866",
+    "BIZINFO:PBLN_000000000128082",
+    "BIZINFO:PBLN_000000000121840",
+    "BIZINFO:PBLN_000000000120805"
+   ],
+   "kept": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence_llm",
+    "rewrite_query",
+    "retrieve",
+    "grade_evidence_llm",
+    "abstain"
+   ],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117130#att_eligibility@f0-6994:0",
+     "notice_id": "BIZINFO:PBLN_000000000117130",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117893#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000117893",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117893#att_eligibility@f0-307:0",
+     "notice_id": "BIZINFO:PBLN_000000000117893",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121736#att_method@f0-3810:2",
+     "notice_id": "BIZINFO:PBLN_000000000121736",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125189#att_period@f0-2201:0",
+     "notice_id": "BIZINFO:PBLN_000000000125189",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125866#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000125866",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128082#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000128082",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121840#att_benefit@f0-571:0",
+     "notice_id": "BIZINFO:PBLN_000000000121840",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117130#att_eligibility@f0-6994:0",
+     "notice_id": "BIZINFO:PBLN_000000000117130",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117893#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000117893",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117893#att_eligibility@f0-307:0",
+     "notice_id": "BIZINFO:PBLN_000000000117893",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120805#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000120805",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121736#att_method@f0-3810:2",
+     "notice_id": "BIZINFO:PBLN_000000000121736",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125866#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000125866",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000121840#att_benefit@f0-571:0",
+     "notice_id": "BIZINFO:PBLN_000000000121840",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128082#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000128082",
+     "label": "ambiguous"
+    }
+   ],
+   "seconds": 6.25,
+   "llm_calls": 3,
+   "tokens_in": 5850,
+   "tokens_out": 401,
+   "by_role": {
+    "route": 3
+   }
+  }
+ ]
+}

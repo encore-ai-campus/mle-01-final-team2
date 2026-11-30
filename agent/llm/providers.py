@@ -70,11 +70,15 @@ class OpenAICompatProvider:
 
     def __init__(self, name: str, base_url: str, model: str, api_key: str | None = None, timeout_s: float = 60.0,
                  data_policy: str = "self_hosted", json_schema: bool = False, http_client: Any = None,
-                 temperature: float = 0.2, max_tokens: int = 800):
+                 temperature: float | None = 0.2, max_tokens: int = 800, reasoning: bool = False,
+                 reasoning_effort: str | None = None):
+        """reasoning=True: OpenAI 추론 모델(gpt-6-luna 등) 직접 호출용. temperature를 보내지 않고 max_completion_tokens·
+        reasoning_effort를 쓴다(팀 도구들과 같은 방식). 기본값(False)은 vLLM·게이트웨이용 기존 요청 그대로다."""
         from openai import AsyncOpenAI  # 설치 안 된 환경에서도 패키지 import는 되게 한다
 
         self.name, self.model, self.data_policy = name, model, data_policy
         self.json_schema, self.temperature, self.max_tokens = json_schema, temperature, max_tokens
+        self.reasoning, self.reasoning_effort = reasoning, reasoning_effort
         # vLLM은 --api-key를 주지 않으면 키를 검사하지 않지만 SDK는 값이 필요하다
         self._client = AsyncOpenAI(base_url=base_url, api_key=api_key or "EMPTY", timeout=timeout_s, max_retries=0,
                                    http_client=http_client)
@@ -85,9 +89,14 @@ class OpenAICompatProvider:
     async def _create(self, **kw):
         import openai
 
+        if self.reasoning:
+            opts: dict[str, Any] = {"max_completion_tokens": self.max_tokens}
+            if self.reasoning_effort:
+                opts["reasoning_effort"] = self.reasoning_effort
+        else:
+            opts = {"temperature": self.temperature, "max_tokens": self.max_tokens}
         try:
-            return await self._client.chat.completions.create(model=self.model, temperature=self.temperature,
-                                                              max_tokens=self.max_tokens, **kw)
+            return await self._client.chat.completions.create(model=self.model, **opts, **kw)
         except (openai.APIConnectionError, openai.APITimeoutError, openai.AuthenticationError,
                 openai.PermissionDeniedError, openai.NotFoundError, openai.RateLimitError, openai.InternalServerError) as e:
             raise ProviderUnavailable(f"{self.name}: {type(e).__name__}") from e
@@ -138,6 +147,84 @@ class OpenAICompatProvider:
             return True
         except Exception:
             return False
+
+
+class AnthropicProvider:
+    """Claude(Anthropic Messages API). 공식 anthropic SDK를 쓴다(필요할 때만 import, 패키지는 실험용으로 따로 설치).
+
+    - 실험·평가용(사용자 결정 2026-11-30, 팀 검토 전). data_policy는 external이다. 설명(answer) 역할은 라우터 정책상 막힌다.
+    - 구조화 출력은 OpenAICompatProvider와 같게 프롬프트 JSON + Pydantic 검증 + 1회 재시도로 한다.
+    - 재시도는 한 계층에서만: SDK 재시도를 끄고(max_retries=0) 장애는 라우터가 다음 provider로 넘긴다.
+    """
+
+    kind = "anthropic"
+
+    def __init__(self, name: str, model: str, api_key: str | None = None, timeout_s: float = 60.0,
+                 data_policy: str = "external", effort: str | None = None, max_tokens: int = 8000):
+        from anthropic import AsyncAnthropic
+
+        self.name, self.model, self.data_policy = name, model, data_policy
+        self.effort, self.max_tokens = effort, max_tokens
+        self._client = AsyncAnthropic(api_key=api_key, timeout=timeout_s, max_retries=0)
+
+    def __repr__(self) -> str:  # 키를 로그에 남기지 않는다
+        return f"AnthropicProvider(name={self.name!r}, model={self.model!r})"
+
+    @staticmethod
+    def _split(messages: list[Message]) -> tuple[str, list[dict]]:
+        system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+        rest = [{"role": m["role"], "content": m["content"]} for m in messages if m["role"] in ("user", "assistant")]
+        return system, rest
+
+    async def _create(self, messages: list[Message]):
+        import anthropic
+
+        system, msgs = self._split(messages)
+        kw: dict[str, Any] = {"model": self.model, "max_tokens": self.max_tokens, "messages": msgs}
+        if system:
+            kw["system"] = system
+        if self.effort:
+            kw["output_config"] = {"effort": self.effort}
+        try:
+            r = await self._client.messages.create(**kw)
+        except (anthropic.APIConnectionError, anthropic.AuthenticationError, anthropic.PermissionDeniedError,
+                anthropic.NotFoundError, anthropic.RateLimitError, anthropic.InternalServerError) as e:
+            raise ProviderUnavailable(f"{self.name}: {type(e).__name__}") from e
+        except anthropic.APIStatusError as e:
+            raise LLMError(f"{self.name}: HTTP {e.status_code}") from e
+        if r.stop_reason == "refusal":
+            raise LLMError(f"{self.name}: refusal")
+        text = "".join(b.text for b in r.content if b.type == "text")
+        usage = {"prompt_tokens": r.usage.input_tokens, "completion_tokens": r.usage.output_tokens}
+        return text, usage, r.model
+
+    async def generate(self, messages: list[Message], schema: type[BaseModel] | None = None) -> Completion:
+        msgs = list(messages)
+        if schema is not None:
+            msgs = [{"role": "system", "content": _json_instruction(schema)}, *msgs]
+        last_err: Exception | None = None
+        for _ in range(2 if schema is not None else 1):
+            text, usage, model = await self._create(msgs)
+            if schema is None:
+                return Completion(text=text, provider=self.name, model=model, usage=usage)
+            try:
+                return Completion(text=text, provider=self.name, model=model, parsed=_parse(text, schema), usage=usage)
+            except (ValidationError, ValueError) as e:
+                last_err = e
+                msgs = [*msgs, {"role": "assistant", "content": text},
+                        {"role": "user", "content": "출력이 스키마 검증을 통과하지 못했다. 스키마에 맞는 JSON 객체만 다시 출력한다."}]
+        raise LLMOutputError(f"{self.name}: 스키마 검증 실패") from last_err
+
+    async def stream(self, messages: list[Message], usage: dict[str, int] | None = None) -> AsyncIterator[str]:
+        """스트리밍 대신 한 번에 받아 한 조각으로 낸다(실험용 provider라 단순하게 둔다)."""
+        text, u, _ = await self._create(messages)
+        if usage is not None:
+            usage.update(u)
+        if text:
+            yield text
+
+    async def health(self) -> bool:
+        return True
 
 
 class TemplateProvider:

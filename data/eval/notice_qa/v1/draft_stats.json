@@ -1,0 +1,24 @@
+{
+ "made_at": "2026-11-30",
+ "model": "claude-opus-5-5",
+ "notices": 40,
+ "failed": [],
+ "questions": 160,
+ "by_kind": {
+  "answerable": 120,
+  "unanswerable": 40
+ },
+ "by_qtype": {
+  "신청자격": 35,
+  "지원내용·금액": 51,
+  "평가·선정": 17,
+  "제외대상": 12,
+  "신청방법·서류": 35,
+  "기타": 10
+ },
+ "auto_check_flagged": 0,
+ "auto_check_reasons": {},
+ "prompt_tokens": 101829,
+ "completion_tokens": 29445,
+ "cost_usd": 0.9962
+}

@@ -1,22 +1,23 @@
 {
-  "measured_at": "2026-11-29",
+  "measured_at": "2026-11-30",
   "pairs": 1608,
   "llm_both_valid": 1601,
   "llm_ab_agreement": 0.8807,
   "llm_ab_kappa": 0.7969,
-  "human_labels": 0,
-  "human_vs_llm_agree_n": 0,
-  "human_vs_llm_agreement": null,
-  "human_vs_llm_kappa": null,
+  "human_labels": 150,
+  "human_vs_llm_agree_n": 75,
+  "human_vs_llm_agreement": 0.6267,
+  "human_vs_llm_kappa": 0.44,
   "qrels_by_source": {
-    "llm_agree": 1410,
-    "unresolved": 198
+    "llm_agree": 1335,
+    "human": 150,
+    "unresolved": 123
   },
   "rel_distribution": {
-    "0": 816,
-    "1": 383,
-    "2": 211,
-    "None": 198
+    "0": 844,
+    "1": 373,
+    "2": 268,
+    "None": 123
   },
   "judge": {
     "model": "gpt-6-luna",

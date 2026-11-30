@@ -162,14 +162,30 @@ def load_router(config_path: str | Path | None = None, env: Mapping[str, str] | 
         if p["type"] == "template":
             providers[name] = TemplateProvider(name)
         elif p["type"] == "openai_compat":
-            base_url, model = env.get(p.get("base_url_env", "")), env.get(p.get("model_env", ""))
+            # base_url·model: 환경변수가 우선이고, 없으면 설정 파일의 기본값(base_url·model)을 쓴다(평가 전용 설정용)
+            base_url = env.get(p.get("base_url_env", "")) or p.get("base_url")
+            model = env.get(p.get("model_env", "")) or p.get("model")
             if not base_url or not model:
                 continue
             timeout = float(env.get(p.get("timeout_s_env", ""), "") or p.get("timeout_s", 60))
+            extra = {}
+            if p.get("reasoning"):  # OpenAI 추론 모델 직접 호출(max_completion_tokens·reasoning_effort)
+                extra = {"reasoning": True, "max_tokens": int(p.get("max_tokens", 8000)),
+                         "reasoning_effort": env.get(p.get("reasoning_effort_env", "")) or p.get("reasoning_effort")}
             providers[name] = OpenAICompatProvider(
                 name, base_url=base_url, model=model, api_key=env.get(p.get("api_key_env", "")) or None, timeout_s=timeout,
                 data_policy=env.get(p.get("data_policy_env", "")) or p.get("data_policy", "self_hosted"), json_schema=bool((p.get("capabilities") or {}).get("json_schema")),
-                http_client=http_client)
+                http_client=http_client, **extra)
+        elif p["type"] == "anthropic":  # Claude(실험·평가용, 사용자 결정 2026-11-30, 팀 검토 전)
+            model = env.get(p.get("model_env", ""))
+            if not model:
+                continue
+            from .providers import AnthropicProvider
+
+            timeout = float(env.get(p.get("timeout_s_env", ""), "") or p.get("timeout_s", 60))
+            providers[name] = AnthropicProvider(
+                name, model=model, api_key=env.get(p.get("api_key_env", "")) or None, timeout_s=timeout,
+                data_policy=p.get("data_policy", "external"), effort=env.get(p.get("effort_env", "")) or p.get("effort"))
         else:
             raise ValueError(f"알 수 없는 provider type: {p['type']} ({name})")
     roles = {r: [v["primary"], *v.get("fallbacks", [])] for r, v in (cfg.get("roles") or {}).items()}
