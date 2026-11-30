@@ -1,0 +1,194 @@
+{
+  "_note": "Grafana 알림 규칙 그룹(2026-11-30, 사용자 결정·팀 검토 전). 넣기: PUT /api/v1/provisioning/folder/jiwongak/rule-groups/jiwongak-api (헤더 X-Disable-Provenance: true). datasourceUid는 Grafana Cloud 기본 Prometheus(grafanacloud-prom)",
+  "title": "jiwongak-api",
+  "folderUid": "jiwongak",
+  "interval": 60,
+  "rules": [
+    {
+      "uid": "jiwongak-data-stale",
+      "title": "수집 데이터 48시간 넘게 갱신 안 됨",
+      "condition": "C",
+      "for": "30m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "labels": {
+        "service": "jiwongak"
+      },
+      "annotations": {
+        "summary": "{{ $labels.source }} 공고 수집 후 48시간이 지났습니다. 수집 배치를 확인하세요.",
+        "dashboardUId": "jiwongak-api"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "max by (source) (jiwongak_data_age_hours)",
+            "instant": true
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last",
+            "settings": {
+              "mode": "dropNN"
+            }
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    48
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "jiwongak-5xx",
+      "title": "API 5xx 비율 5% 초과",
+      "condition": "C",
+      "for": "10m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "labels": {
+        "service": "jiwongak"
+      },
+      "annotations": {
+        "summary": "최근 5분 API 응답의 5% 넘게 5xx입니다.",
+        "dashboardUId": "jiwongak-api"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "(sum(rate(jiwongak_http_requests_total{status=~\"5..\"}[5m])) / clamp_min(sum(rate(jiwongak_http_requests_total[5m])), 1e-9)) and on() (sum(rate(jiwongak_http_requests_total[5m])) > 0.02)",
+            "instant": true
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last",
+            "settings": {
+              "mode": "dropNN"
+            }
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0.05
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "jiwongak-scrape-down",
+      "title": "API 지표 수집 끊김",
+      "condition": "C",
+      "for": "5m",
+      "noDataState": "Alerting",
+      "execErrState": "Error",
+      "labels": {
+        "service": "jiwongak"
+      },
+      "annotations": {
+        "summary": "Alloy가 api:8000/metrics를 읽지 못합니다(서버·API·Alloy 확인).",
+        "dashboardUId": "jiwongak-api"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "max(up{job=\"jiwongak-api\"}) or on() vector(0)",
+            "instant": true
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last",
+            "settings": {
+              "mode": "dropNN"
+            }
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "lt",
+                  "params": [
+                    1
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
