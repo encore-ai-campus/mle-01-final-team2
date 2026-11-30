@@ -30,6 +30,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import condition_baseline_v11 as cb  # noqa: E402
 import condition_recall_analysis as ra  # noqa: E402
 import evaluate_condition_pipeline_v11 as ev  # noqa: E402
+import evaluate_conditions_easy as easy  # noqa: E402
 import evaluate_conditions_v12 as v12  # noqa: E402
 
 SFT = ROOT / "data" / "sft" / "conditions_v1"
@@ -187,6 +188,7 @@ def run(split: str, client=None, oracle: bool = False, limit: int | None = None,
     model = "oracle(정답 그대로)" if oracle else getattr(client, "model", "unknown")
     summary = cb.summarize(result, pre, f"SFT {split} · {model} · 예측 {len(preds)}개", with_logic=False)
     summary["policy_version"] = policy
+    summary["easy"] = easy.score_easy(gold, preds)  # 참고 점수(필드 있음 판정). 공식 점수는 위 엄격 micro
     lat = sorted(latencies)
     summary["sft"] = {"split": split, "model": model, "examples": len(examples), "failures": failures,
                       "parse_ok_rate": round(1 - len(failures) / len(examples), 4) if examples else None,
@@ -209,7 +211,9 @@ def log_mlflow(summary: dict, label: str) -> None:
         mlflow.log_params({"label": label, "split": summary["sft"]["split"], "model": summary["sft"]["model"],
                            "policy_version": summary["policy_version"]})
         mlflow.log_metrics({k: float(m[k]) for k in ("precision", "recall", "f1") if m.get(k) is not None}
-                           | {"parse_ok_rate": float(summary["sft"]["parse_ok_rate"] or 0)})
+                           | {"parse_ok_rate": float(summary["sft"]["parse_ok_rate"] or 0)}
+                           | {f"easy_{k}": float(v) for k, v in summary.get("easy", {}).items() if k in ("precision", "recall", "f1") and v is not None}
+                           | ({"easy_age_f1": float(summary["easy"]["focus"]["f1"])} if (summary.get("easy") or {}).get("focus", {}).get("f1") is not None else {}))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -242,6 +246,7 @@ def main(argv: list[str] | None = None) -> int:
     m = s["common"]["micro"]
     print(json.dumps({"out": out.relative_to(ROOT).as_posix() if out.is_relative_to(ROOT) else str(out),
                       "f1": m.get("f1"), "precision": m.get("precision"), "recall": m.get("recall"),
+                      "easy_f1": s["easy"]["f1"], "easy_age_f1": s["easy"]["focus"]["f1"],
                       "parse_ok_rate": s["sft"]["parse_ok_rate"], "failures": len(s["sft"]["failures"])}, ensure_ascii=False))
     return 0
 
