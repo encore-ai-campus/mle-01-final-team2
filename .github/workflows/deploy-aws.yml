@@ -1,9 +1,11 @@
-# API를 AWS EC2에 배포한다: 이미지를 GHCR에 올리고 → OIDC로 AWS 역할을 잠깐 맡아 → SSM Run Command로 서버에서 deploy/aws/deploy.sh를 돌린다.
+# API를 AWS EC2에 배포한다: OIDC로 AWS 역할을 잠깐 맡아 → 이미지를 ECR(비공개)에 올리고 → SSM Run Command로 서버에서 deploy/aws/deploy.sh를 돌린다.
+# 서버는 EC2 역할(ecr-pull)과 amazon-ecr-credential-helper로 받는다. 토큰을 서버·저장소에 두지 않는다(2026-11-30, GHCR 비공개라 바꿈)
 # AWS 액세스 키·SSH 키를 저장소에 두지 않는다. 준비 순서는 docs/GUIDE_배포점검_v0.1.md §6-1. 사용자 결정(2026-11-30, 팀 검토 전)
 #
 # 필요한 저장소 Variables(Settings → Secrets and variables → Actions → Variables. 비밀 값 아님):
 #   AWS_ROLE_ARN     GitHub OIDC만 맡을 수 있는 배포 역할 ARN(deploy/aws/iam/)
 #   AWS_REGION       예: ap-northeast-2
+#   ECR_REPOSITORY   (선택) ECR 저장소 이름, 기본 jiwongak/api
 #   EC2_INSTANCE_ID  배포할 서버(태그 Project=jiwongak)
 #   API_DOMAIN       (선택) 배포 뒤 밖에서 https://<API_DOMAIN>/health 확인
 #   DEPLOY_USER      (선택) 서버 사용자, 기본 ubuntu
@@ -36,27 +38,32 @@ jobs:
     if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # 역할 신뢰 정책이 production 환경만 허락하므로 이미지 올리기도 이 환경에서 한다
+    environment: production
     permissions:
       contents: read
-      packages: write
+      id-token: write
     outputs:
       image: ${{ steps.meta.outputs.image }}:${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: gha-image-${{ github.run_id }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
       - name: 이미지 이름
         id: meta
-        run: echo "image=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')/api" >> "$GITHUB_OUTPUT"
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "image=${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY || 'jiwongak/api' }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
           context: .
           file: api/Dockerfile
           push: true
+          provenance: false
           tags: |
             ${{ steps.meta.outputs.image }}:${{ github.sha }}
             ${{ steps.meta.outputs.image }}:latest

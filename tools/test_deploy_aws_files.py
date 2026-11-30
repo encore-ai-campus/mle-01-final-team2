@@ -28,14 +28,19 @@ class DeployWorkflowTests(unittest.TestCase):
         self.assertNotRegex(text, r"AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|(AKIA|ASIA)[0-9A-Z]{16}")
         self.assertNotRegex(text, r"ssh-action|ssh-agent|SSH_KEY|ssh -i")
 
-    def test_oidc_only_in_deploy_job_and_environment_matches_trust(self):
+    def test_oidc_jobs_use_trusted_environment(self):
+        # 이미지(ECR 올리기)·배포 둘 다 OIDC를 쓰고, 둘 다 신뢰 정책이 허락한 환경에서만 돈다
         jobs = self.wf["jobs"]
         self.assertEqual(self.wf["permissions"], {"contents": "read"})
-        self.assertEqual(jobs["deploy"]["permissions"].get("id-token"), "write")
-        self.assertNotIn("id-token", jobs["image"]["permissions"])
         trust = json.loads((IAM / "github-oidc-trust.json").read_text(encoding="utf-8"))
-        sub = trust["Statement"][0]["Condition"]["StringEquals"]["token.actions.githubusercontent.com:sub"]
-        self.assertEqual(sub, f"repo:encore-ai-campus/mle-01-final-team2:environment:{jobs['deploy']['environment']}")
+        subs = trust["Statement"][0]["Condition"]["StringEquals"]["token.actions.githubusercontent.com:sub"]
+        subs = subs if isinstance(subs, list) else [subs]
+        self.assertTrue(all(s.startswith("repo:encore-ai-campus") and "mle-01-final-team2" in s for s in subs))
+        for name in ("image", "deploy"):
+            self.assertEqual(jobs[name]["permissions"].get("id-token"), "write")
+            env = jobs[name]["environment"]
+            self.assertTrue(all(s.endswith(f":environment:{env}") for s in subs), name)
+        self.assertNotIn("packages", jobs["image"]["permissions"])  # GHCR을 더 쓰지 않는다
 
     def test_only_main_and_not_cancelled_midway(self):
         self.assertIn("refs/heads/main", self.wf["jobs"]["image"]["if"])
@@ -55,6 +60,20 @@ class IamPolicyTests(unittest.TestCase):
         self.assertTrue(any(s["Resource"].endswith("document/AWS-RunShellScript") for s in send))
         inst = [s for s in send if ":instance/" in s["Resource"]]
         self.assertEqual(inst[0]["Condition"]["StringEquals"], {"ssm:resourceTag/Project": "jiwongak"})
+
+    def test_ecr_policies_only_touch_api_repo(self):
+        for f, must in (("github-ecr-push-policy.json", "ecr:PutImage"), ("ec2-ecr-pull-policy.json", "ecr:BatchGetImage")):
+            pol = json.loads((IAM / f).read_text(encoding="utf-8"))
+            acts = set()
+            for st in pol["Statement"]:
+                a = st["Action"] if isinstance(st["Action"], list) else [st["Action"]]
+                acts |= set(a)
+                if a != ["ecr:GetAuthorizationToken"]:
+                    self.assertTrue(st["Resource"].endswith(":repository/jiwongak/api"), f)
+            self.assertIn(must, acts)
+            self.assertFalse(any(x.endswith("*") for x in acts), f)
+        pull = (IAM / "ec2-ecr-pull-policy.json").read_text(encoding="utf-8")
+        self.assertNotIn("PutImage", pull)
 
     def test_templates_have_no_real_account_id(self):
         for f in IAM.glob("*.json"):

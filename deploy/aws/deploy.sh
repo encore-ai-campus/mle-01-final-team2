@@ -2,7 +2,8 @@
 # 서버에서 API 이미지를 바꿔 띄우고 /health를 확인한다. 실패하면 앞 이미지로 되돌린다.
 # GitHub Actions(deploy-aws)가 SSM Run Command로 부른다. 손으로도 같게 쓴다.
 #
-#   bash deploy/aws/deploy.sh ghcr.io/encore-ai-campus/mle-01-final-team2/api:<커밋>
+#   bash deploy/aws/deploy.sh <ACCOUNT_ID>.dkr.ecr.ap-northeast-2.amazonaws.com/jiwongak/api:<커밋>
+#   (ECR은 ~/.docker/config.json의 credHelpers=ecr-login이 EC2 역할로 인증한다. GUIDE_배포점검 §6-1)
 #
 # - 비밀 값은 저장소 루트 .env(서버에만)에서 읽는다. 이 스크립트는 값을 출력하지 않는다
 # - 지금 띄운 이미지는 루트 .deploy_image에 적는다(되돌릴 때 쓴다, git에 안 올라감)
