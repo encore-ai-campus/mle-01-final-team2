@@ -1,0 +1,653 @@
+{
+  "created_at": "2026-11-30",
+  "status": "사용자 결정(2026-11-30, 팀 검토 전). 은 라벨 2차(규칙이 못 잡는 필드 우선)",
+  "exclude_from": [
+    "data/goldsets/conditions/expansion_v1/prefill.jsonl"
+  ],
+  "seed": 20261129,
+  "n": 100,
+  "min_chars": 40,
+  "input": "data/condition_inputs/v1/20261125/extraction_inputs.jsonl",
+  "excluded_ids_from": "data/condition_inputs/v1/20261125/representative_samples.jsonl",
+  "pool_after_exclusion": 2735,
+  "excluded": {
+    "앞선 추가 라벨과 같음": 38,
+    "40자 미만": 1559,
+    "표본과 원문 같음": 88,
+    "대표 표본 100건": 100,
+    "조건 표시말 없음": 207,
+    "고른 공고와 원문 같음": 388,
+    "1200자 초과": 1
+  },
+  "length_cuts_chars": [
+    74,
+    140
+  ],
+  "strata": {
+    "BIZINFO/short": 17,
+    "BIZINFO/mid": 17,
+    "BIZINFO/long": 17,
+    "KSTARTUP/short": 17,
+    "KSTARTUP/mid": 16,
+    "KSTARTUP/long": 16
+  },
+  "priority": "qual",
+  "max_chars": 1200,
+  "qual_score": {
+    "chosen_mean": 31.83,
+    "pool_mean": 12.62,
+    "cues": {
+      "QUALITATIVE_QUALIFICATION": "보유|가능한|의지|의향|관심|실적|정상\\s*영업|영업\\s*중|휴\\s*[·ㆍ]?\\s*폐업|체납|4대\\s*보험|컨소시엄|소속",
+      "APPLICANT_TYPE": "대학생|대학원생|중장년|청년|기관|단체|법인|개인|팀|투자사|사업주|연구소",
+      "CERTIFICATION": "인증|인정서|면허|허가|지정",
+      "PARTICIPATION_HISTORY": "입주\\s*경험|중복\\s*(입주|지원|참여|수혜)|선정된\\s*적|수혜|참여\\s*이력|기\\s*참여",
+      "FINANCIAL_STATUS": "투자를?\\s*유치|신용\\s*평가|신용등급|부채|자본\\s*잠식|보증",
+      "BUSINESS_REGISTRATION": "사업자\\s*등록|과세\\s*사업자",
+      "HIRE_STATUS": "채용|고용\\s*유지|정규직"
+    }
+  },
+  "prefill_candidates": 227,
+  "notices": [
+    {
+      "notice_id": "BIZINFO:PBLN_000000000124081",
+      "stratum": "BIZINFO/short",
+      "chars": 71,
+      "prefill": 0
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000123384",
+      "stratum": "BIZINFO/mid",
+      "chars": 109,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000117221",
+      "stratum": "BIZINFO/long",
+      "chars": 236,
+      "prefill": 6
+    },
+    {
+      "notice_id": "KSTARTUP:178305",
+      "stratum": "KSTARTUP/short",
+      "chars": 49,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:177874",
+      "stratum": "KSTARTUP/mid",
+      "chars": 134,
+      "prefill": 2
+    },
+    {
+      "notice_id": "KSTARTUP:177132",
+      "stratum": "KSTARTUP/long",
+      "chars": 552,
+      "prefill": 9
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000120838",
+      "stratum": "BIZINFO/short",
+      "chars": 63,
+      "prefill": 3
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000120679",
+      "stratum": "BIZINFO/mid",
+      "chars": 94,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000127258",
+      "stratum": "BIZINFO/long",
+      "chars": 204,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:176119",
+      "stratum": "KSTARTUP/short",
+      "chars": 69,
+      "prefill": 2
+    },
+    {
+      "notice_id": "KSTARTUP:178731",
+      "stratum": "KSTARTUP/mid",
+      "chars": 119,
+      "prefill": 3
+    },
+    {
+      "notice_id": "KSTARTUP:178265",
+      "stratum": "KSTARTUP/long",
+      "chars": 300,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000119918",
+      "stratum": "BIZINFO/short",
+      "chars": 70,
+      "prefill": 4
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000121063",
+      "stratum": "BIZINFO/mid",
+      "chars": 100,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000117579",
+      "stratum": "BIZINFO/long",
+      "chars": 202,
+      "prefill": 3
+    },
+    {
+      "notice_id": "KSTARTUP:176707",
+      "stratum": "KSTARTUP/short",
+      "chars": 57,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:176364",
+      "stratum": "KSTARTUP/mid",
+      "chars": 128,
+      "prefill": 2
+    },
+    {
+      "notice_id": "KSTARTUP:177371",
+      "stratum": "KSTARTUP/long",
+      "chars": 981,
+      "prefill": 5
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000117433",
+      "stratum": "BIZINFO/short",
+      "chars": 68,
+      "prefill": 0
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000121664",
+      "stratum": "BIZINFO/mid",
+      "chars": 118,
+      "prefill": 1
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000124459",
+      "stratum": "BIZINFO/long",
+      "chars": 243,
+      "prefill": 5
+    },
+    {
+      "notice_id": "KSTARTUP:179302",
+      "stratum": "KSTARTUP/short",
+      "chars": 69,
+      "prefill": 5
+    },
+    {
+      "notice_id": "KSTARTUP:178118",
+      "stratum": "KSTARTUP/mid",
+      "chars": 116,
+      "prefill": 2
+    },
+    {
+      "notice_id": "KSTARTUP:176144",
+      "stratum": "KSTARTUP/long",
+      "chars": 257,
+      "prefill": 5
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000119904",
+      "stratum": "BIZINFO/short",
+      "chars": 53,
+      "prefill": 1
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126961",
+      "stratum": "BIZINFO/mid",
+      "chars": 110,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000128011",
+      "stratum": "BIZINFO/long",
+      "chars": 180,
+      "prefill": 4
+    },
+    {
+      "notice_id": "KSTARTUP:179252",
+      "stratum": "KSTARTUP/short",
+      "chars": 53,
+      "prefill": 0
+    },
+    {
+      "notice_id": "KSTARTUP:179369",
+      "stratum": "KSTARTUP/mid",
+      "chars": 130,
+      "prefill": 0
+    },
+    {
+      "notice_id": "KSTARTUP:177157",
+      "stratum": "KSTARTUP/long",
+      "chars": 255,
+      "prefill": 5
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000121314",
+      "stratum": "BIZINFO/short",
+      "chars": 50,
+      "prefill": 1
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000123119",
+      "stratum": "BIZINFO/mid",
+      "chars": 133,
+      "prefill": 3
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000125834",
+      "stratum": "BIZINFO/long",
+      "chars": 264,
+      "prefill": 2
+    },
+    {
+      "notice_id": "KSTARTUP:178621",
+      "stratum": "KSTARTUP/short",
+      "chars": 73,
+      "prefill": 4
+    },
+    {
+      "notice_id": "KSTARTUP:175983",
+      "stratum": "KSTARTUP/mid",
+      "chars": 133,
+      "prefill": 2
+    },
+    {
+      "notice_id": "KSTARTUP:176078",
+      "stratum": "KSTARTUP/long",
+      "chars": 639,
+      "prefill": 10
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000117223",
+      "stratum": "BIZINFO/short",
+      "chars": 72,
+      "prefill": 4
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000128071",
+      "stratum": "BIZINFO/mid",
+      "chars": 112,
+      "prefill": 3
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000127466",
+      "stratum": "BIZINFO/long",
+      "chars": 148,
+      "prefill": 2
+    },
+    {
+      "notice_id": "KSTARTUP:177555",
+      "stratum": "KSTARTUP/short",
+      "chars": 45,
+      "prefill": 0
+    },
+    {
+      "notice_id": "KSTARTUP:177837",
+      "stratum": "KSTARTUP/mid",
+      "chars": 122,
+      "prefill": 3
+    },
+    {
+      "notice_id": "KSTARTUP:175962",
+      "stratum": "KSTARTUP/long",
+      "chars": 360,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000121466",
+      "stratum": "BIZINFO/short",
+      "chars": 60,
+      "prefill": 1
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126057",
+      "stratum": "BIZINFO/mid",
+      "chars": 125,
+      "prefill": 1
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126741",
+      "stratum": "BIZINFO/long",
+      "chars": 202,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:179484",
+      "stratum": "KSTARTUP/short",
+      "chars": 45,
+      "prefill": 0
+    },
+    {
+      "notice_id": "KSTARTUP:176203",
+      "stratum": "KSTARTUP/mid",
+      "chars": 108,
+      "prefill": 0
+    },
+    {
+      "notice_id": "KSTARTUP:176243",
+      "stratum": "KSTARTUP/long",
+      "chars": 664,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000117085",
+      "stratum": "BIZINFO/short",
+      "chars": 44,
+      "prefill": 0
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000117294",
+      "stratum": "BIZINFO/mid",
+      "chars": 130,
+      "prefill": 3
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000127950",
+      "stratum": "BIZINFO/long",
+      "chars": 249,
+      "prefill": 0
+    },
+    {
+      "notice_id": "KSTARTUP:176896",
+      "stratum": "KSTARTUP/short",
+      "chars": 63,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:176877",
+      "stratum": "KSTARTUP/mid",
+      "chars": 136,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:177127",
+      "stratum": "KSTARTUP/long",
+      "chars": 141,
+      "prefill": 4
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126716",
+      "stratum": "BIZINFO/short",
+      "chars": 68,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000117331",
+      "stratum": "BIZINFO/mid",
+      "chars": 124,
+      "prefill": 3
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000127429",
+      "stratum": "BIZINFO/long",
+      "chars": 265,
+      "prefill": 4
+    },
+    {
+      "notice_id": "KSTARTUP:179763",
+      "stratum": "KSTARTUP/short",
+      "chars": 69,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:177899",
+      "stratum": "KSTARTUP/mid",
+      "chars": 124,
+      "prefill": 3
+    },
+    {
+      "notice_id": "KSTARTUP:176910",
+      "stratum": "KSTARTUP/long",
+      "chars": 694,
+      "prefill": 6
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000119235",
+      "stratum": "BIZINFO/short",
+      "chars": 41,
+      "prefill": 0
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000127901",
+      "stratum": "BIZINFO/mid",
+      "chars": 103,
+      "prefill": 5
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000117309",
+      "stratum": "BIZINFO/long",
+      "chars": 154,
+      "prefill": 7
+    },
+    {
+      "notice_id": "KSTARTUP:177945",
+      "stratum": "KSTARTUP/short",
+      "chars": 50,
+      "prefill": 0
+    },
+    {
+      "notice_id": "KSTARTUP:177450",
+      "stratum": "KSTARTUP/mid",
+      "chars": 104,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:175688",
+      "stratum": "KSTARTUP/long",
+      "chars": 265,
+      "prefill": 3
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000119045",
+      "stratum": "BIZINFO/short",
+      "chars": 63,
+      "prefill": 1
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000124502",
+      "stratum": "BIZINFO/mid",
+      "chars": 79,
+      "prefill": 3
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000121444",
+      "stratum": "BIZINFO/long",
+      "chars": 153,
+      "prefill": 3
+    },
+    {
+      "notice_id": "KSTARTUP:176608",
+      "stratum": "KSTARTUP/short",
+      "chars": 48,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:176396",
+      "stratum": "KSTARTUP/mid",
+      "chars": 123,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:176082",
+      "stratum": "KSTARTUP/long",
+      "chars": 257,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000117736",
+      "stratum": "BIZINFO/short",
+      "chars": 49,
+      "prefill": 0
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000125810",
+      "stratum": "BIZINFO/mid",
+      "chars": 119,
+      "prefill": 5
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000122195",
+      "stratum": "BIZINFO/long",
+      "chars": 202,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:176899",
+      "stratum": "KSTARTUP/short",
+      "chars": 55,
+      "prefill": 3
+    },
+    {
+      "notice_id": "KSTARTUP:178275",
+      "stratum": "KSTARTUP/mid",
+      "chars": 138,
+      "prefill": 5
+    },
+    {
+      "notice_id": "KSTARTUP:176510",
+      "stratum": "KSTARTUP/long",
+      "chars": 294,
+      "prefill": 1
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000121231",
+      "stratum": "BIZINFO/short",
+      "chars": 62,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126578",
+      "stratum": "BIZINFO/mid",
+      "chars": 86,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000127940",
+      "stratum": "BIZINFO/long",
+      "chars": 302,
+      "prefill": 3
+    },
+    {
+      "notice_id": "KSTARTUP:175919",
+      "stratum": "KSTARTUP/short",
+      "chars": 67,
+      "prefill": 0
+    },
+    {
+      "notice_id": "KSTARTUP:177144",
+      "stratum": "KSTARTUP/mid",
+      "chars": 94,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:178322",
+      "stratum": "KSTARTUP/long",
+      "chars": 188,
+      "prefill": 1
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126039",
+      "stratum": "BIZINFO/short",
+      "chars": 64,
+      "prefill": 0
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000119493",
+      "stratum": "BIZINFO/mid",
+      "chars": 126,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000127314",
+      "stratum": "BIZINFO/long",
+      "chars": 159,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:176629",
+      "stratum": "KSTARTUP/short",
+      "chars": 41,
+      "prefill": 1
+    },
+    {
+      "notice_id": "KSTARTUP:176749",
+      "stratum": "KSTARTUP/mid",
+      "chars": 127,
+      "prefill": 2
+    },
+    {
+      "notice_id": "KSTARTUP:176601",
+      "stratum": "KSTARTUP/long",
+      "chars": 407,
+      "prefill": 6
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000119201",
+      "stratum": "BIZINFO/short",
+      "chars": 55,
+      "prefill": 1
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126349",
+      "stratum": "BIZINFO/mid",
+      "chars": 124,
+      "prefill": 2
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000127849",
+      "stratum": "BIZINFO/long",
+      "chars": 256,
+      "prefill": 0
+    },
+    {
+      "notice_id": "KSTARTUP:179716",
+      "stratum": "KSTARTUP/short",
+      "chars": 68,
+      "prefill": 0
+    },
+    {
+      "notice_id": "KSTARTUP:179064",
+      "stratum": "KSTARTUP/mid",
+      "chars": 118,
+      "prefill": 3
+    },
+    {
+      "notice_id": "KSTARTUP:175672",
+      "stratum": "KSTARTUP/long",
+      "chars": 185,
+      "prefill": 3
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000122332",
+      "stratum": "BIZINFO/short",
+      "chars": 55,
+      "prefill": 3
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126877",
+      "stratum": "BIZINFO/mid",
+      "chars": 103,
+      "prefill": 1
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000127869",
+      "stratum": "BIZINFO/long",
+      "chars": 279,
+      "prefill": 2
+    },
+    {
+      "notice_id": "KSTARTUP:175922",
+      "stratum": "KSTARTUP/short",
+      "chars": 58,
+      "prefill": 0
+    }
+  ],
+  "guide": "docs/PROPOSAL_조건정답_표기관례_필드목록_v0.1.md §6"
+}

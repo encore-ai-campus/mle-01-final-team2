@@ -8,7 +8,13 @@
     judge      판사 모델이 공고마다 라벨을 OK/FIX/DROP으로 보고 빠진 조건을 적는다 → judge_luna.jsonl
     finalize   adjudication.json(작성자가 판사 의견마다 받음/안 받음을 적은 것)을 반영해 silver_labels.jsonl과 합의 통계를 쓴다
 
-사용: python tools/silver_labels.py resolve|judge|finalize
+    sft        train_all에 은 라벨을 더한 학습 파일을 쓴다(시험 공고·같은 원문은 넣지 않는다)
+
+- 2차(2026-11-30): `--dir data/goldsets/conditions/expansion_v2`로 같은 단계를 다른 폴더에서 돌린다.
+  `--draft`로 초안 파일 하나만 검사할 수 있다(나눠 쓴 초안 점검용). 판사는 `--workers`로 동시에 보낸다
+
+사용: python tools/silver_labels.py resolve|judge|finalize [--dir <폴더>] [--draft <초안 json>]
+     python tools/silver_labels.py sft [--silver-dirs expansion_v1 expansion_v2] [--name train_plus_silver] [--extra <sft jsonl>]
 """
 from __future__ import annotations
 
@@ -38,8 +44,8 @@ def _read_jsonl(p: Path) -> list[dict]:
     return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()] if p.exists() else []
 
 
-def packets() -> dict[str, dict]:
-    return {p["notice_id"]: p for p in _read_jsonl(DIR / "prefill.jsonl")}
+def packets(d: Path | None = None) -> dict[str, dict]:
+    return {p["notice_id"]: p for p in _read_jsonl((d or DIR) / "prefill.jsonl")}
 
 
 def _cid(nid: str, s: int, e: int, field: str | None) -> str:
@@ -148,21 +154,25 @@ def parse_judge(text: str) -> dict | None:
     return obj if isinstance(obj, dict) and isinstance(obj.get("labels"), list) else None
 
 
-def run_judge(client, resolved: dict[str, list[dict]], pk: dict[str, dict]) -> list[dict]:
+def run_judge(client, resolved: dict[str, list[dict]], pk: dict[str, dict], workers: int = 1) -> list[dict]:
+    from concurrent.futures import ThreadPoolExecutor
+
     m = json.loads(ra.FIELD_MAP.read_text(encoding="utf-8"))
     desc = "\n".join(f"- {f}: {s['desc']}" for f, s in m["fields"].items())
-    out = []
-    for nid, labels in resolved.items():
+
+    def one(nid: str) -> dict:
         t0 = time.perf_counter()
         try:
-            raw = client.complete(judge_prompt(pk[nid], labels, desc))
+            raw = client.complete(judge_prompt(pk[nid], resolved[nid], desc))
             parsed, err = parse_judge(raw), None
         except Exception as exc:  # 공고 하나가 실패해도 계속
-            raw, parsed, err = None, None, type(exc).__name__ + ": " + str(exc)[:80]
-        out.append({"notice_id": nid, "model": getattr(client, "model", "?"), "seconds": round(time.perf_counter() - t0, 1),
-                    "ok": parsed is not None, "error": err, "judgement": parsed})
+            parsed, err = None, type(exc).__name__ + ": " + str(exc)[:80]
         print(nid, "ok" if parsed else f"실패 {err}", flush=True)
-    return out
+        return {"notice_id": nid, "model": getattr(client, "model", "?"), "seconds": round(time.perf_counter() - t0, 1),
+                "ok": parsed is not None, "error": err, "judgement": parsed}
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+        return list(ex.map(one, list(resolved)))  # 순서는 초안 순서 그대로
 
 
 # ----------------------------------------------------------------------------- 조정·최종
@@ -218,29 +228,57 @@ def _occurrence(text: str, c: dict) -> int:
     return n if at == s else 0
 
 
-def write_sft(sft_dir: Path = ROOT / "data/sft/conditions_v2") -> int:
-    """학습용만: conditions_v2의 train_all에 은 라벨 24건을 더한 train_plus_silver.jsonl. 시험(test)에는 넣지 않는다."""
+def write_sft(sft_dir: Path = ROOT / "data/sft/conditions_v2", silver_dirs: list[Path] | None = None,
+              name: str = "train_plus_silver", extra_files: list[Path] | None = None) -> int:
+    """학습용만: conditions_v2의 train_all에 은 라벨을 더한 <name>.jsonl. 시험(test)에는 넣지 않는다.
+    기본(silver_dirs 없음)은 1차 24건만 더한 train_plus_silver.jsonl이다(앞선 결과를 그대로 다시 만든다)."""
     import build_sft_dataset as b
 
-    silver = _read_jsonl(DIR / "silver_labels.jsonl")
+    tag = silver_dirs is not None  # 앞선 파일과 같은 바이트를 내려고 기본일 때는 silver_set을 붙이지 않는다
+    silver_dirs = silver_dirs or [DIR]
     train = _read_jsonl(sft_dir / "train_all.jsonl")
-    held = {e["messages"][1]["content"] for e in _read_jsonl(sft_dir / "test.jsonl")}
-    extra = [b.example(r) | {"metadata": {**b.example(r)["metadata"], "label_source": "SILVER_AI_ADJUDICATED"}}
-             for r in silver if r["source_text"] not in held]
-    rows = train + extra
-    (sft_dir / "train_plus_silver.jsonl").write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in rows), encoding="utf-8", newline="\n")
-    print(json.dumps({"train_all": len(train), "silver_added": len(extra), "total": len(rows)}, ensure_ascii=False))
+    held = {" ".join(e["messages"][1]["content"].split()) for e in _read_jsonl(sft_dir / "test.jsonl")}
+    seen = {" ".join(e["messages"][1]["content"].split()) for e in train}
+    extra, per = [], {}
+    for d in silver_dirs:
+        n = 0
+        for r in _read_jsonl(d / "silver_labels.jsonl"):
+            t = " ".join(r["source_text"].split())
+            if t in held or t in seen:
+                continue
+            seen.add(t)
+            ex = b.example(r)
+            extra.append(ex | {"metadata": {**ex["metadata"], "label_source": "SILVER_AI_ADJUDICATED",
+                                            **({"silver_set": d.name} if tag else {})}})
+            n += 1
+        per[d.name] = n
+    added = []
+    for f in extra_files or []:  # 합성 변형 등 이미 SFT 모양인 파일. 시험 원문과 같으면 넣지 않는다
+        got = [e for e in _read_jsonl(f) if " ".join(e["messages"][1]["content"].split()) not in held]
+        added += got
+        per[f.name] = len(got)
+    rows = train + extra + added
+    (sft_dir / f"{name}.jsonl").write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in rows), encoding="utf-8", newline="\n")
+    print(json.dumps({"file": f"{name}.jsonl", "train_all": len(train), "silver_added": per, "total": len(rows)}, ensure_ascii=False))
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("step", choices=("resolve", "judge", "finalize", "sft"))
+    ap.add_argument("--dir", type=Path, default=DIR, help="은 라벨 폴더(기본 expansion_v1)")
+    ap.add_argument("--draft", type=Path, help="초안 파일(기본 <dir>/labels_draft_a.json)")
+    ap.add_argument("--workers", type=int, default=1, help="판사 동시 요청 수")
+    ap.add_argument("--silver-dirs", nargs="+", help="sft: 더할 은 라벨 폴더 이름(data/goldsets/conditions/ 아래)")
+    ap.add_argument("--name", default="train_plus_silver", help="sft: 쓸 파일 이름(.jsonl 빼고)")
+    ap.add_argument("--extra", type=Path, nargs="*", default=[], help="sft: 뒤에 붙일 SFT 파일(합성 변형 등)")
     a = ap.parse_args(argv)
     if a.step == "sft":
-        return write_sft()
-    pk = packets()
-    spec = json.loads((DIR / "labels_draft_a.json").read_text(encoding="utf-8"))
+        dirs = [ROOT / "data/goldsets/conditions" / x for x in a.silver_dirs] if a.silver_dirs else None
+        return write_sft(silver_dirs=dirs, name=a.name, extra_files=[x if x.is_absolute() else ROOT / x for x in a.extra])
+    d = a.dir if a.dir.is_absolute() else ROOT / a.dir
+    pk = packets(d)
+    spec = json.loads((a.draft or d / "labels_draft_a.json").read_text(encoding="utf-8"))
     resolved, errors = resolve(spec, pk)
     if errors:
         print("\n".join(errors), file=sys.stderr)
@@ -254,17 +292,17 @@ def main(argv: list[str] | None = None) -> int:
         if not key:
             print("OPEN_API 키가 비어 있다", file=sys.stderr)
             return 2
-        judged = run_judge(OpenAIJudge(key), resolved, pk)
-        (DIR / "judge_luna.jsonl").write_text("".join(json.dumps(j, ensure_ascii=False) + "\n" for j in judged), encoding="utf-8", newline="\n")
+        judged = run_judge(OpenAIJudge(key), resolved, pk, a.workers)
+        (d / "judge_luna.jsonl").write_text("".join(json.dumps(j, ensure_ascii=False) + "\n" for j in judged), encoding="utf-8", newline="\n")
         print("저장: judge_luna.jsonl", sum(j["ok"] for j in judged), "/", len(judged))
         return 0
-    judged = _read_jsonl(DIR / "judge_luna.jsonl")
-    adjud = json.loads((DIR / "adjudication.json").read_text(encoding="utf-8")).get("notices", {})
+    judged = _read_jsonl(d / "judge_luna.jsonl")
+    adjud = json.loads((d / "adjudication.json").read_text(encoding="utf-8")).get("notices", {})
     rows, stats = finalize(resolved, judged, adjud, pk)
-    (DIR / "silver_labels.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
+    (d / "silver_labels.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
     stats |= {"created_at": date.today().isoformat(), "status": "은 라벨(AI 작성·AI 판사·작성자 조정). 사람 검수 전, 공식 시험에 섞지 않는다",
               "annotator_a": "Claude Opus 5.5", "judge": JUDGE_MODEL}
-    (DIR / "silver_stats.json").write_text(json.dumps(stats, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (d / "silver_stats.json").write_text(json.dumps(stats, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps(stats, ensure_ascii=False))
     return 0
 
