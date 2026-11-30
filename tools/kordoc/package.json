@@ -1,0 +1,11 @@
+{
+  "name": "jiwongak-kordoc",
+  "private": true,
+  "description": "첨부 파일 추출용 kordoc(MIT). tools/kordoc_extract.py가 node_modules/.bin/kordoc을 부른다",
+  "dependencies": {
+    "kordoc": "4.25.33"
+  },
+  "allowScripts": {
+    "onnxruntime-node@1.31.1": true
+  }
+}

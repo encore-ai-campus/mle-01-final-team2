@@ -12,3 +12,4 @@ PyYAML>=6.0            # config/models.yaml
 numpy>=2.0,<3           # RAG 벡터 색인(agent/rag)
 PyJWT[crypto]>=2.9,<3   # Supabase Auth JWT 검증(ES256, JWKS). api/dependencies/auth.py
 prometheus-client>=0.21,<1  # GET /metrics(api/core/metrics.py)
+langfuse>=5.2,<6          # 관측(agent/observability.py, OBS-1). 키가 없으면 쓰지 않는다

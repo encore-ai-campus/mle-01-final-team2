@@ -7,7 +7,10 @@
 - PDF  : PyMuPDF. 페이지 구분선(=== p.N ===)을 넣고, 글자가 거의 없는 PDF는 NEEDS_OCR로 표시한다.
 - hwp  : HWP 5.x(OLE) 본문 스트림을 직접 읽는다(압축 해제 후 PARA_TEXT 레코드). 암호·배포용 문서는 지원하지 않고 상태만 표시한다.
 - hwpx : zip 안의 Contents/section*.xml에서 문단과 표 셀 텍스트를 읽는다.
-- 이미지·스캔 PDF: 기본은 IMAGE_NEEDS_OCR / NEEDS_OCR로 표시만 한다. --ocr를 주면 Tesseract(kor+eng)로 읽는다.
+- kordoc(tools/kordoc_extract.py)이 있으면 먼저 내장 추출기로 형식·상태를 본 뒤 본문은 kordoc으로 다시 읽는다(2026-11-30 사용자 결정·팀 검토 전).
+  표가 GFM 표로 남고, --ocr이면 이미지·스캔 쪽을 kordoc 내장 OCR(PP-OCRv5 한국어)로 읽는다. 배포용·암호 문서는 넘기지 않는다.
+  kordoc 결과의 한글이 내장 결과보다 눈에 띄게 적으면 내장 결과를 쓴다(KORDOC_FALLBACK). 기록의 engine에 어느 쪽인지 남긴다.
+- 이미지·스캔 PDF: 기본은 IMAGE_NEEDS_OCR / NEEDS_OCR로 표시만 한다. --ocr를 주면 kordoc OCR, kordoc이 없으면 Tesseract(kor+eng)로 읽는다.
   OCR 결과는 항상 낮은 신뢰로 표시(OCR_LOW_TRUST)하며 검토 전에는 요건의 근거로 쓰지 않는다.
   Tesseract 한국어는 음절 사이에 공백을 끼우므로 공백을 줄인 검색용 사본(*.search.txt)을 함께 만들고,
   요건 후보 구간 위치는 그 사본 기준으로 기록한다.
@@ -20,6 +23,8 @@
     python tools/extract_attachment_text.py --ocr            # 이미지·스캔 PDF까지 OCR
     python tools/extract_attachment_text.py --files data/bizinfo/files/20261124_101546 --ocr --incremental
                                                              # 보고서에 없는 파일만 읽어 기존 보고서에 더한다(재수집 뒤)
+    python tools/extract_attachment_text.py --files data/bizinfo/files/20261124_101546 --ocr --incremental --redo-builtin --workers 4
+                                                             # 내장 추출기로 읽었던 파일도 kordoc으로 다시 읽는다(한 번만)
 """
 from __future__ import annotations
 
@@ -428,6 +433,41 @@ def extract_file(path: Path, ocr: bool = False, tess: str | None = None, ocr_psm
     return rec, text, search
 
 
+def _hangul(t: str) -> int:
+    return len(re.findall("[가-힣]", t or ""))
+
+
+KORDOC_SKIP = {"DISTRIBUTION_DOC_UNSUPPORTED", "ENCRYPTED"}  # 복사 방지·암호 문서는 본문을 풀지 않는다
+
+
+def apply_kordoc(rec: dict, text: str, kd: dict) -> tuple[dict, str]:
+    """내장 추출 결과(rec, text)를 kordoc 결과로 바꿀지 정하고 바꾼 (rec, text)를 돌려준다."""
+    kt = clean_text(kd["text"])
+    needs_ocr = rec["status"] in ("IMAGE_NEEDS_OCR", "NEEDS_OCR")
+    if not needs_ocr and _hangul(kt) < 0.8 * _hangul(text):
+        rec["engine"], rec["warnings"] = "builtin", rec["warnings"] + ["KORDOC_FALLBACK"]
+        return rec, text
+    if needs_ocr and _hangul(kt) < 20 and not kd["ocr_used"]:
+        rec["engine"] = "builtin"
+        return rec, text
+    offsets = [m.start() for m in re.finditer(r"^=== p\.\d+ ===$", kt, flags=re.M)] or None
+    w = [x for x in rec["warnings"] if x not in ("OCR_LOW_TRUST", "OCR_LOW_CONFIDENCE", "OCR_PAGES_TRUNCATED")]
+    rec.update({"engine": "kordoc", "chars": len(kt), "pages": rec.get("pages") or kd.get("pages")})
+    rec.pop("search_text_file", None)
+    rec.pop("sections_text", None)
+    if kd["ocr_used"]:
+        rec["status"] = "OK_OCR"
+        rec["ocr"] = {"engine": "kordoc-ppocrv5", "pages_ocr": kd["ocr_pages"]}
+        w += ["OCR_LOW_TRUST"] + (["OCR_LOW_CONFIDENCE"] if "OCR_LOW_CONF" in kd["warnings"] else [])
+    else:
+        rec["status"] = "OK"
+        rec.pop("ocr", None)
+        w += quality_warnings(kt)
+    rec["warnings"] = sorted(set(w))
+    rec["sections"] = find_sections(kt, offsets)
+    return rec, kt
+
+
 def _process(job: tuple) -> tuple[dict, str, str | None]:
     """프로세스 풀에서 한 파일을 처리한다. 한 파일의 실패가 전체를 멈추지 않게 예외를 기록으로 바꾼다."""
     p, ocr, tess, psm, max_pages = job
@@ -447,11 +487,21 @@ def main() -> None:
     ap.add_argument("--ocr-max-pages", type=int, default=30, help="PDF 한 파일에서 OCR할 최대 쪽수")
     ap.add_argument("--workers", type=int, default=1, help="병렬 프로세스 수(많은 파일·OCR일 때)")
     ap.add_argument("--incremental", action="store_true", help="기존 extraction_report.json에 없는 파일만 읽고 보고서에 더한다")
+    ap.add_argument("--redo-builtin", action="store_true", help="--incremental과 함께: 내장 추출기로 읽었던 파일도 kordoc으로 다시 읽는다")
+    ap.add_argument("--engine", choices=["auto", "kordoc", "builtin"], default="auto", help="auto: kordoc이 있으면 쓴다")
+    ap.add_argument("--kordoc-batch", type=int, default=25, help="kordoc 한 번에 넘길 파일 수")
     args = ap.parse_args()
+    import sys
+    sys.path.insert(0, str(REPO))
+    from tools import kordoc_extract
+    kcmd = kordoc_extract.find_kordoc() if args.engine != "builtin" else None
+    if args.engine == "kordoc" and not kcmd:
+        raise SystemExit("kordoc을 찾지 못했다(KORDOC_BIN 또는 tools/kordoc에서 npm ci)")
+    print(f"엔진: {'kordoc ' + kordoc_extract.VERSION if kcmd else '내장 추출기'}", flush=True)
     if args.workers > 1:
         os.environ["OMP_THREAD_LIMIT"] = "1"  # 프로세스마다 Tesseract가 스레드를 또 만들지 않게 한다(자식 프로세스가 상속)
     tess = find_tesseract() if args.ocr else None
-    if args.ocr and not tess:
+    if args.ocr and not tess and not kcmd:
         print("경고: Tesseract를 찾지 못해 OCR을 건너뜁니다.")
 
     root = REPO / "data" / "bizinfo" / "files"
@@ -470,29 +520,60 @@ def main() -> None:
     files = [p for p in sorted(src.iterdir()) if p.is_file() and p.name != "manifest.json"]
     if args.incremental and (out / "extraction_report.json").exists():
         items = json.loads((out / "extraction_report.json").read_text(encoding="utf-8"))["items"]
+        if args.redo_builtin and kcmd:
+            items = [r for r in items if r.get("engine") == "kordoc" or r["status"] in KORDOC_SKIP]
         known = {r["file"] for r in items}
         files = [p for p in files if p.name not in known]
         print(f"증분: 기존 {len(items)}개는 그대로 두고 새 파일 {len(files)}개만 읽는다", flush=True)
-    jobs = [(str(p), args.ocr, tess, args.ocr_psm, args.ocr_max_pages) for p in files]
+    # kordoc이 있으면 내장 추출은 OCR 없이(형식·배포용 판별과 대비용) 하고, OCR은 kordoc이 맡는다
+    jobs = [(str(p), args.ocr and not kcmd, tess, args.ocr_psm, args.ocr_max_pages) for p in files]
     if args.workers > 1:
         from concurrent.futures import ProcessPoolExecutor
         pool = ProcessPoolExecutor(max_workers=args.workers)
         results_iter = pool.map(_process, jobs, chunksize=1)
     else:
         pool, results_iter = None, map(_process, jobs)
-    for n, (p, (rec, text, search)) in enumerate(zip(files, results_iter), 1):
-        if n % 50 == 0 or n == len(files):
-            print(f"[{n}/{len(files)}] 처리 중", flush=True)
+    done = list(zip(files, results_iter))
+    if pool:
+        pool.shutdown()
+    if kcmd:
+        from concurrent.futures import ThreadPoolExecutor
+        targets = [p for p, (rec, _, _) in done if rec["status"] not in KORDOC_SKIP]
+        batches = [targets[i:i + args.kordoc_batch] for i in range(0, len(targets), args.kordoc_batch)]
+        kres: dict[str, dict] = {}
+        with ThreadPoolExecutor(max_workers=max(1, args.workers)) as tp:
+            for bi, r in enumerate(tp.map(lambda b: kordoc_extract.run_batch(b, ocr=args.ocr, cmd=kcmd) or {}, batches), 1):
+                kres.update(r)
+                print(f"[kordoc {bi}/{len(batches)}] 읽음 {len(kres)}/{len(targets)}", flush=True)
+        merged = []
+        for p, (rec, text, search) in done:
+            if p.name in kres:
+                rec, text = apply_kordoc(rec, text, kres[p.name])
+                search = None if rec.get("engine") == "kordoc" else search
+            else:
+                rec["engine"] = "builtin"
+                if rec["status"] not in KORDOC_SKIP:
+                    rec["warnings"] = rec["warnings"] + ["KORDOC_FAILED"]
+                if args.ocr and tess and rec["status"] in ("IMAGE_NEEDS_OCR", "NEEDS_OCR"):  # kordoc이 못 읽은 스캔본은 Tesseract로
+                    rec, text, search = _process((str(p), True, tess, args.ocr_psm, args.ocr_max_pages))
+                    rec["engine"] = "builtin"
+            merged.append((p, (rec, text, search)))
+        done = merged
+    for n, (p, (rec, text, search)) in enumerate(done, 1):
+        if n % 200 == 0 or n == len(done):
+            print(f"[{n}/{len(done)}] 저장", flush=True)
         rec["notice_id"] = notice_of.get(p.name)
+        rec.setdefault("engine", "builtin")
         if text:
             (out / (p.name + ".txt")).write_text(text, encoding="utf-8")
             rec["text_file"] = p.name + ".txt"
+        sp = out / (p.name + ".search.txt")
         if search is not None:
-            (out / (p.name + ".search.txt")).write_text(search, encoding="utf-8")
+            sp.write_text(search, encoding="utf-8")
             rec["search_text_file"] = p.name + ".search.txt"
+        elif sp.exists():
+            sp.unlink()  # kordoc으로 다시 읽은 OCR 파일의 예전 Tesseract 검색용 사본
         items.append(rec)
-    if pool:
-        pool.shutdown()
 
     st = collections.Counter(r["status"] for r in items)
     ocr_on = bool(args.ocr) or (args.incremental and any(r["status"] == "OK_OCR" for r in items))
@@ -501,6 +582,8 @@ def main() -> None:
               "status": dict(st),
               "by_format": {f"{k[0]}:{k[1]}": v for k, v in collections.Counter((r["format"], r["status"]) for r in items).items()},
               "ocr_enabled": ocr_on, "ocr_files": sum(1 for r in items if r["status"] == "OK_OCR"),
+              "engines": dict(collections.Counter(r.get("engine", "builtin") for r in items)),
+              "kordoc_version": kordoc_extract.VERSION if kcmd else None,
               "section_candidates": dict(labels),
               "files_with_eligibility_candidate": sum(1 for r in items if any(s["label"] == "ELIGIBILITY" for s in r["sections"])),
               "files_with_exclusion_candidate": sum(1 for r in items if any(s["label"] == "EXCLUSION" for s in r["sections"])),

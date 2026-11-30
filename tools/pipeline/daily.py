@@ -2,7 +2,7 @@
 """매일 한 번 도는 데이터 파이프라인(2026-11-30 사용자 결정·팀 검토 전).
 
 수집 → 파싱 → 첨부(새 파일만) → 정리층 → 검증 → 마감 공고 분리 → 지금 데이터 교체(LATEST)
-→ 그래프 내보내기·Aura 적재 → 요건 검수 큐·Supabase → 수집 기록(Supabase) → 실행 보고서
+→ 그래프 내보내기 → 요건 검수 큐 → 벡터 색인(바뀐 청크만 임베딩) → Aura 적재 → Supabase → 수집 기록(Supabase) → 실행 보고서
 
 원칙
 - 각 단계는 따로 프로세스로 차례대로 돈다(2GB 서버에서 메모리를 나눠 쓴다). 단계마다 걸린 시간·결과를 보고서에 남긴다
@@ -11,8 +11,11 @@
 - 마감 공고는 지우지 않고 `data/archive/closed/`로 옮긴다(tools/pipeline/archive.py)
 - Aura는 새로·바뀐 것만 쓴다(`--prune` 없이, 지우지 않음). 사람이 검수한 노드는 도구가 보호한다
 - 검수 큐는 검수한 행을 덮어쓰지 않는다(원문이 바뀌면 stale_source). Supabase에서 지우지 않는다
-- 첨부는 OCR 없이(2GB 서버) 새 공고 파일만 받아 읽는다. 실패해도 서비스는 API 본문으로 이어 간다(경고)
-- 임베딩(dense) 색인은 서버에 임베딩 엔드포인트가 없어 건너뛴다. 새 청크는 BM25로 검색된다
+- 첨부는 새 공고 파일만 받아 kordoc으로 읽는다(표는 GFM 표). 이미지·스캔 PDF는 kordoc 내장 OCR(PP-OCRv5)로 읽고
+  OCR_LOW_TRUST로 표시한다(검토 전에는 요건 근거로 쓰지 않음). kordoc이 없으면 내장 추출기, OCR은 Tesseract가 있을 때만.
+  실패해도 서비스는 API 본문으로 이어 간다(경고)
+- 벡터(dense) 색인은 임베딩 설정(EMBED_MODEL·EMBED_BASE_URL)이 있으면 새 스냅숏 청크로 다시 만든다. 내용이 같은 청크는
+  다시 임베딩하지 않는다. 설정이 없거나 실패하면 이전 색인을 그대로 두고(경고) 검색은 BM25로 낮춰진다
 - 키·주소는 출력하지 않는다. 하위 도구 출력은 실행 폴더의 로그 파일에 남긴다
 
 사용
@@ -20,6 +23,7 @@
   python -m tools.pipeline.daily --no-load          # Aura·Supabase에 쓰지 않음(로컬 시험)
   python -m tools.pipeline.daily --skip-collect     # 이미 받은 원본으로 다시 정리·적재
   python -m tools.pipeline.daily --skip-attachments
+  python -m tools.pipeline.daily --no-embed         # 벡터 색인을 다시 만들지 않음
   python -m tools.pipeline.daily --cleanup          # 오래된 실행 폴더 정리(서버 크론이 준다)
 끝나면 API를 다시 띄워야 새 데이터가 보인다(deploy/aws/pipeline.sh가 한다). 종료 코드: 0 성공(경고 포함), 1 실패(데이터 안 바뀜)
 """
@@ -88,6 +92,29 @@ class Run:
                "steps": self.steps, **extra}
         (self.out / "report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
         return rep
+
+
+def dense_index(run: Run, a) -> None:
+    from agent.rag.embedder import config_from_env
+
+    if a.no_embed:
+        run.step("dense_index", "skip", reason="--no-embed")
+        return
+    try:
+        cfg = config_from_env()
+    except Exception as e:  # noqa: BLE001 — 설정 파일 문제로 파이프라인을 멈추지 않는다
+        run.step("dense_index", "warn", reason=f"설정 읽기 실패 {type(e).__name__}")
+        return
+    if cfg is None:
+        run.step("dense_index", "skip", reason="EMBED_MODEL·EMBED_BASE_URL 없음")
+        return
+    r = run.sh("dense_index", ["-m", "agent.rag.build_index"], timeout=2400, fatal=False)
+    if r is not None:
+        try:
+            meta = json.loads(r.stdout.strip().splitlines()[-1])
+            run.step("dense_index_summary", "ok", **{k: meta.get(k) for k in ("index", "chunks", "embedded_now", "model", "dim")})
+        except (ValueError, IndexError):
+            pass
 
 
 def _read(p: Path) -> str | None:
@@ -160,6 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-load", action="store_true", help="Aura·Supabase에 쓰지 않는다")
     ap.add_argument("--skip-collect", action="store_true", help="수집을 건너뛰고 지금 원본으로 정리·적재")
     ap.add_argument("--skip-attachments", action="store_true")
+    ap.add_argument("--no-embed", action="store_true", help="벡터 색인을 다시 만들지 않는다")
     ap.add_argument("--cleanup", action="store_true", help="오래된 실행 폴더를 지운다(서버 디스크용. 로컬에서는 주지 않는다)")
     a = ap.parse_args(argv)
     started = datetime.now(KST)
@@ -191,14 +219,15 @@ def main(argv: list[str] | None = None) -> int:
         # 2. 파싱(이전 파싱 결과와 버전 비교)
         prev_parsed = BIZ / "parsed" / (prev_raw or "") / "notices.jsonl"
         run.sh("parse_bizinfo", ["tools/parse_bizinfo.py", *(["--prev", str(prev_parsed)] if prev_raw and prev_raw != raw and prev_parsed.exists() else [])])
-        # 3. 첨부: 새 공고 파일만 받고 새 파일만 읽는다(OCR 없음). 실패해도 계속
+        # 3. 첨부: 새 공고 파일만 받고 새 파일만 읽는다(kordoc·OCR). 실패해도 계속
         fdir = None if a.skip_attachments else attachment_dir()
         if fdir:
             role = _json(fdir / "manifest.json").get("role") or "PRINT_BODY"
             run.say(f"  첨부 폴더 {fdir.name}(이어받기)")
             if run.sh("attachments_download", ["tools/download_bizinfo_attachments.py", "--all", "--role", role, "--resume", str(fdir)],
                       timeout=3600, fatal=False) is not None:
-                run.sh("attachments_extract", ["tools/extract_attachment_text.py", "--files", str(fdir), "--incremental"], timeout=3600, fatal=False)
+                run.sh("attachments_extract", ["tools/extract_attachment_text.py", "--files", str(fdir), "--incremental", "--ocr"],
+                       timeout=3600, fatal=False)
         else:
             run.step("attachments", "skip", reason="--skip-attachments" if a.skip_attachments else "첨부 폴더 없음")
         # 4. 정리층(LATEST는 아직 안 바꾼다)
@@ -221,6 +250,8 @@ def main(argv: list[str] | None = None) -> int:
         # 6. 그래프·검수 큐(파일)
         graph_ok = run.sh("graph_export", ["tools/graphrag/build.py", "export"], timeout=1800, fatal=False) is not None
         queue_ok = run.sh("review_queue_build", ["tools/requirement_review_queue.py", "build"], timeout=1800, fatal=False) is not None
+        # 6-1. 벡터 색인(바뀐 청크만 임베딩). API는 다시 뜰 때 새 색인을 읽는다
+        dense_index(run, a)
         # 7. 적재(Aura·Supabase)
         if a.no_load:
             run.step("load", "skip", reason="--no-load")

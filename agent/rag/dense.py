@@ -4,11 +4,14 @@
 - 청크 id는 엔진(tools/graphrag/data.py)이 만든 `<notice_id>#<section>:<i>`를 그대로 쓴다.
 - 다시 만들 때 내용 해시가 같은 청크는 임베딩하지 않는다(설계서 §5 index 단계 "같은 청크는 다시 만들지 않음").
 - 색인은 원문을 담지 않는다(벡터와 id만). 원문은 엔진 청크에서 찾는다.
+- 저장은 임시 폴더에 다 쓴 뒤 파일을 바꿔 끼운다. 매일 파이프라인이 중간에 끊겨도 앞 색인이 남는다.
+  벡터 수와 id 수가 다르면(바꿔 끼우는 중 끊김) 읽지 않는다(→ BM25로 낮춤).
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -38,7 +41,10 @@ class DenseIndex:
             return None
         ids = json.loads((path / "ids.json").read_text(encoding="utf-8"))
         meta = json.loads((path / "meta.json").read_text(encoding="utf-8")) if (path / "meta.json").exists() else {}
-        return cls(ids, np.load(path / "vectors.npy"), meta)
+        vecs = np.load(path / "vectors.npy")
+        if vecs.shape[0] != len(ids):
+            return None
+        return cls(ids, vecs, meta)
 
     def search(self, qvec: Iterable[float], allowed: Callable[[str], bool] | None = None, top: int = 50) -> list[tuple[str, float]]:
         q = np.asarray(list(qvec), dtype=np.float32)
@@ -82,11 +88,16 @@ def build(chunks: list[dict], embedder: Embedder, path: Path, batch: int = 256,
         if (k // batch) % 10 == 0:
             log(f"  {min(k + batch, len(todo))}/{len(todo)} ({time.monotonic() - t0:.0f}s)")
     mat = np.vstack(vecs).astype(np.float16) if vecs else np.zeros((0, embedder.cfg.dim or 1), dtype=np.float16)
-    np.save(path / "vectors.npy", mat)
-    (path / "ids.json").write_text(json.dumps(ids, ensure_ascii=False), encoding="utf-8")
-    (path / "sha.json").write_text(json.dumps(shas), encoding="utf-8")
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.mkdir(parents=True, exist_ok=True)
+    np.save(tmp / "vectors.npy", mat)
+    (tmp / "ids.json").write_text(json.dumps(ids, ensure_ascii=False), encoding="utf-8")
+    (tmp / "sha.json").write_text(json.dumps(shas), encoding="utf-8")
     meta = {"model": embedder.cfg.model, "dim": int(mat.shape[1]) if mat.size else embedder.cfg.dim, "chunks": len(ids),
             "embedded_now": len(todo), "truncated": sum(len(c["text"]) > MAX_CHARS for c in chunks),
             "max_chars": MAX_CHARS, "built_at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
-    (path / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    (tmp / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    for name in ("vectors.npy", "ids.json", "sha.json", "meta.json"):
+        os.replace(tmp / name, path / name)
+    tmp.rmdir()
     return meta

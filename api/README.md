@@ -103,7 +103,7 @@ $env:EMBED_BASE_URL="http://localhost:8001/v1"; .venv\Scripts\python -m agent.ra
 - 큐 파일(`data/reviews/requirements/queue.jsonl`)이 없으면 503이다. 관리자가 아니면 403이다. 로컬 개발에서는 `X-Dev-Role: admin`.
 - ingest하면 API를 다시 띄우지 않아도 판정에 반영된다. 프로세스가 여러 개면 요청을 받은 프로세스만 다시 읽는다.
 
-아직 없는 것: `/admin/runs`·`/admin/reprocess`, `profiles`·`audit_logs` 표, what-if(P1), 출력 가드 1회 재생성, Langfuse 기록, 그래프 시각화(지금 웹은 간선 표로만 보여 준다).
+아직 없는 것: `/admin/runs`·`/admin/reprocess`, `profiles`·`audit_logs` 표, what-if(P1), 출력 가드 1회 재생성, 그래프 시각화(지금 웹은 간선 표로만 보여 준다).
 
 ## 실행 (Docker, 권장)
 

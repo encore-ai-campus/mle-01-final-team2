@@ -152,5 +152,108 @@ class CollectorTests(unittest.TestCase):
             self.assertEqual(K.load_key(), "abc")
 
 
+
+class KordocTests(unittest.TestCase):
+    """kordoc JSON 요약과 내장 추출 결과와의 선택(노드·kordoc 없이)."""
+
+    def setUp(self):
+        from tools import extract_attachment_text as X
+        from tools import kordoc_extract as KD
+        self.X, self.KD = X, KD
+
+    def test_pdf_pages_get_markers_and_offsets(self):
+        d = {"fileType": "pdf", "pageCount": 2, "pages": [{"pageNumber": 1, "markdown": "가나다"}, {"pageNumber": 2, "markdown": "| 신청 자격 | 중소기업 |"}],
+             "qualitySummary": {"ocrCandidatePages": []}, "warnings": []}
+        r = self.KD.summarize(d, ocr=True)
+        self.assertTrue(r["text"].startswith("=== p.1 ===\n가나다"))
+        self.assertEqual(r["text"][r["page_offsets"][1]:].split("\n")[0], "=== p.2 ===")
+        self.assertFalse(r["ocr_used"])
+
+    def test_ocr_detected_for_images_and_scanned_pdf(self):
+        img = self.KD.summarize({"fileType": "image", "markdown": "공고", "warnings": [{"code": "OCR_LOW_CONF"}]}, ocr=True)
+        self.assertTrue(img["ocr_used"])
+        self.assertEqual(img["warnings"], ["OCR_LOW_CONF"])
+        scan = self.KD.summarize({"fileType": "pdf", "pages": [{"pageNumber": 1, "markdown": "본문"}], "warnings": [{"code": "OCR_APPLIED"}]}, ocr=True)
+        self.assertTrue(scan["ocr_used"])
+        self.assertFalse(self.KD.summarize({"fileType": "image", "markdown": "x"}, ocr=False)["ocr_used"])
+
+    def rec(self, status="OK", fmt="hwp"):
+        return {"file": "a." + fmt, "format": fmt, "status": status, "pages": None, "chars": 0, "warnings": [], "sections": []}
+
+    def test_kordoc_text_replaces_builtin_and_finds_sections(self):
+        kd = {"text": "1. 신청자격\n| 구분 | 내용 |\n| 대상 | 중소기업 |", "page_offsets": None, "pages": 1, "ocr_used": False, "ocr_pages": 0, "warnings": []}
+        rec, text = self.X.apply_kordoc(self.rec(), "신청자격 중소기업", kd)
+        self.assertEqual(rec["engine"], "kordoc")
+        self.assertIn("| 대상 | 중소기업 |", text)
+        self.assertIn("ELIGIBILITY", [s["label"] for s in rec["sections"]])
+
+    def test_falls_back_when_kordoc_reads_much_less(self):
+        kd = {"text": "가", "page_offsets": None, "pages": 1, "ocr_used": False, "ocr_pages": 0, "warnings": []}
+        rec, text = self.X.apply_kordoc(self.rec(), "가나다라마바사아자차" * 5, kd)
+        self.assertEqual((rec["engine"], text[:2]), ("builtin", "가나"))
+        self.assertIn("KORDOC_FALLBACK", rec["warnings"])
+
+    def test_ocr_result_is_low_trust(self):
+        kd = {"text": "지원 대상 소상공인 " * 5, "page_offsets": None, "pages": 1, "ocr_used": True, "ocr_pages": 1, "warnings": ["OCR_LOW_CONF"]}
+        rec, _ = self.X.apply_kordoc(self.rec("IMAGE_NEEDS_OCR", "png"), "", kd)
+        self.assertEqual(rec["status"], "OK_OCR")
+        self.assertIn("OCR_LOW_TRUST", rec["warnings"])
+        self.assertIn("OCR_LOW_CONFIDENCE", rec["warnings"])
+        self.assertEqual(rec["ocr"]["engine"], "kordoc-ppocrv5")
+
+    def test_copy_protected_docs_are_not_sent(self):
+        self.assertIn("DISTRIBUTION_DOC_UNSUPPORTED", self.X.KORDOC_SKIP)
+        self.assertIn("ENCRYPTED", self.X.KORDOC_SKIP)
+
+
+class FakeEmbedder:
+    class cfg:  # noqa: N801
+        model, dim = "fake", 3
+
+    def __init__(self):
+        self.calls = 0
+
+    def embed(self, texts):
+        self.calls += len(texts)
+        return [[float(len(t)), 1.0, 0.0] for t in texts]
+
+
+class DenseIndexTests(unittest.TestCase):
+    def test_rebuild_reuses_same_chunks_and_swaps_files(self):
+        from agent.rag import dense
+        with tempfile.TemporaryDirectory() as t:
+            path = Path(t) / "idx"
+            e = FakeEmbedder()
+            chunks = [{"chunk_id": "A#0", "text": "가나"}, {"chunk_id": "B#0", "text": "다라마"}]
+            dense.build(chunks, e, path, log=lambda _: None)
+            self.assertEqual(e.calls, 2)
+            meta = dense.build(chunks + [{"chunk_id": "C#0", "text": "새 청크"}], e, path, log=lambda _: None)
+            self.assertEqual((e.calls, meta["embedded_now"], meta["chunks"]), (3, 1, 3))
+            self.assertFalse((Path(t) / "idx.tmp").exists())
+            self.assertEqual(len(dense.DenseIndex.load(path)), 3)
+
+    def test_mismatched_files_are_not_loaded(self):
+        from agent.rag import dense
+        with tempfile.TemporaryDirectory() as t:
+            path = Path(t)
+            dense.build([{"chunk_id": "A#0", "text": "가"}], FakeEmbedder(), path, log=lambda _: None)
+            (path / "ids.json").write_text(json.dumps(["A#0", "B#0"]), encoding="utf-8")
+            self.assertIsNone(dense.DenseIndex.load(path))
+
+
+class DenseStepTests(unittest.TestCase):
+    def test_skips_without_embedding_config(self):
+        from unittest import mock
+
+        import agent.rag.embedder as E
+        with tempfile.TemporaryDirectory() as t:
+            run = D.Run(Path(t))
+            with mock.patch.object(E, "config_from_env", return_value=None):
+                D.dense_index(run, type("A", (), {"no_embed": False})())
+            D.dense_index(run, type("A", (), {"no_embed": True})())
+            run.log.close()
+            self.assertEqual([(s["step"], s["status"]) for s in run.steps], [("dense_index", "skip"), ("dense_index", "skip")])
+
+
 if __name__ == "__main__":
     unittest.main()
