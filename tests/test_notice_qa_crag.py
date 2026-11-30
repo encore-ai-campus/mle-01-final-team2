@@ -1,0 +1,177 @@
+"""공고 질의 CRAG v2(모델 3단계 근거 판정·모호 보충·지식 정제·거절 링크)와 평가 도구(tools/eval_crag.py) 시험.
+네트워크·모델·데이터 없이 돈다(가짜 라우터).
+
+실행: python -m unittest tests.test_notice_qa_crag -v
+"""
+import asyncio
+import importlib.util
+import json
+import re
+import unittest
+
+HAS_DEPS = all(importlib.util.find_spec(m) for m in ("openai", "langgraph", "yaml", "numpy"))
+
+
+class FakeRouter:
+    """route 역할의 구조화 출력만 흉내 낸다. label_fn(question, 후보 원문 목록) -> {id: label}. 설명(answer)은 실패시켜 추출형으로 내린다."""
+
+    def __init__(self, label_fn=None, fail=False):
+        self.label_fn, self.fail, self.calls = label_fn, fail, []
+
+    async def generate(self, role, messages, schema=None):
+        from agent.llm import LLMError
+        from agent.llm.providers import Completion
+
+        self.calls.append(role)
+        if self.fail:
+            raise LLMError("down")
+        user = messages[-1]["content"]
+        if schema is None:  # 질의 재작성
+            return Completion(text="지원 금액", provider="fake")
+        q = re.search(r"질문: (.*)\n", user).group(1)
+        cands = json.loads(re.search(r"<sources>(.*)</sources>", user, re.S).group(1))
+        labels = self.label_fn(q, cands)
+        parsed = schema.model_validate({"items": [{"id": c["id"], "label": labels.get(c["id"], "irrelevant")} for c in cands]})
+        return Completion(text="", provider="fake", parsed=parsed, usage={"prompt_tokens": 10, "completion_tokens": 2})
+
+    async def open_stream(self, role, messages):
+        from agent.llm import AllProvidersFailed
+
+        raise AllProvidersFailed("answer")
+
+
+def run(qa, question, notice_ids=None):
+    from agent.agents.notice_qa import run_qa
+
+    async def go():
+        return [e async for e in run_qa(qa, {"question": question, "notice_ids": notice_ids})]
+
+    return asyncio.run(go())
+
+
+@unittest.skipUnless(HAS_DEPS, "openai·langgraph·pyyaml·numpy가 필요하다")
+class TestCragV2(unittest.TestCase):
+    def build(self, router, crag="v2"):
+        from agent.agents import build_notice_qa
+        from tests.test_orchestration import META, retriever
+
+        return build_notice_qa(retriever(), router, META.get, lambda: {"N1", "N2"}, crag=crag)
+
+    def test_relevant_plus_ambiguous_context_and_refined(self):
+        def labels(q, cands):
+            return {c["id"]: ("relevant" if "자금" in c["원문"] else "ambiguous" if "신청" in c["원문"] else "irrelevant") for c in cands}
+
+        ev = run(self.build(FakeRouter(labels)), "지원 자금은 얼마인가요?")
+        grade = next(e for e in ev if e["type"] == "grade")
+        self.assertIn("relevant", {x["label"] for x in grade["labels"]})
+        done = ev[-1]
+        self.assertIn("N1", done["notice_ids"])  # 관련(자금) + 모호(신청 방법) 둘 다 근거
+        self.assertIn("grade_evidence_llm", done["tools_used"])
+        self.assertIn("refine_knowledge", done["tools_used"])
+        self.assertNotIn("abstain", done["tools_used"])
+        self.assertNotIn("abstain_guide", done["tools_used"])  # 근거가 있으면 안내 문구 없이 답한다
+        text = " ".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertNotIn("확인되지 않았습니다", text)
+
+    def test_answer_with_evidence_has_no_guide_even_for_document_question(self):
+        ev = run(self.build(FakeRouter(lambda q, cands: {c["id"]: "relevant" for c in cands if "서류" in c["원문"]})),
+                 "제출 서류 뭐 내야 돼?", notice_ids=["N2"])  # N2에 제출 서류 문장이 있다
+        done = ev[-1]
+        self.assertNotEqual(done["reason_code"], "NO_EVIDENCE")
+        self.assertNotIn("abstain_guide", done["tools_used"])
+
+    def test_no_relevant_rewrites_then_abstains_with_links(self):
+        r = FakeRouter(lambda q, cands: {c["id"]: "ambiguous" for c in cands})  # 모호뿐이면 답하지 않는다
+        ev = run(self.build(r), "드론 자격증 학원비 지원")
+        done = ev[-1]
+        self.assertEqual((done["outcome"], done["reason_code"]), ("held", "NO_EVIDENCE"))
+        self.assertIn("rewrite_query", done["tools_used"])
+        self.assertEqual(r.calls.count("route"), 3)  # 판정 2회 + 재작성 1회
+        text = " ".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertIn("https://example.org/", text)  # 가까웠던 공고 원문 링크 안내
+
+    def test_model_failure_falls_back_to_rule_grade(self):
+        ev = run(self.build(FakeRouter(fail=True)), "신청 방법 온라인 접수", notice_ids=["N1"])
+        done = ev[-1]
+        self.assertFalse(any(e["type"] == "grade" for e in ev))
+        self.assertIn("grade_evidence", done["tools_used"])  # 규칙 grade
+        self.assertNotEqual(done["reason_code"], "NO_EVIDENCE")
+
+    def test_v1_default_unchanged_and_bad_mode(self):
+        import os
+
+        from agent.agents import build_notice_qa
+        from tests.test_orchestration import META, retriever
+
+        os.environ.pop("NOTICE_QA_CRAG", None)
+        qa = build_notice_qa(retriever(), FakeRouter(lambda q, c: {}), META.get, lambda: {"N1", "N2"})
+        ev = run(qa, "신청 방법 온라인 접수", notice_ids=["N1"])
+        self.assertFalse(any(e["type"] == "grade" for e in ev))  # v1은 모델 판정을 하지 않는다
+        with self.assertRaises(ValueError):
+            build_notice_qa(retriever(), None, META.get, lambda: set(), crag="v3")
+
+    def test_abstain_guide_for_named_kstartup_notice(self):
+        r = FakeRouter(lambda q, cands: {})  # 모두 무관 → 재작성 뒤 거절
+        ev = run(self.build(r), "제출 서류 뭐 내야 돼?", notice_ids=["N1"])
+        done = ev[-1]
+        self.assertEqual(done["reason_code"], "NO_EVIDENCE")
+        self.assertIn("abstain_guide", done["tools_used"])
+        text = " ".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertIn("K-Startup 공고는 제출서류", text)
+        self.assertIn("https://example.org/1", text)      # 지목한 공고 링크만
+        self.assertNotIn("https://example.org/2", text)
+        self.assertIn("한번 확인해 보세요", text)          # '없다'로 끝내지 않고 링크로 안내
+        self.assertNotIn("찾지 못했습니다", text)
+
+    def test_abstain_guide_rules(self):
+        from agent.agents.notice_qa import abstain_guide, abstain_topic
+
+        self.assertEqual(abstain_topic("신청서 양식 어디서 받아?"), "documents")
+        self.assertEqual(abstain_topic("지원금 최대 얼마야?"), "cost")
+        self.assertEqual(abstain_topic("참가비는 무료야?"), "cost")
+        self.assertEqual(abstain_topic("몇 개 기업이나 뽑아?"), "evaluation")
+        self.assertEqual(abstain_topic("세금 체납 중이면 신청 못 해?"), "eligibility")
+        self.assertEqual(abstain_topic("한 기업이 몇 번까지 상담받을 수 있어?"), "scale")
+        self.assertEqual(abstain_topic("발표는 언제 나?"), "schedule")
+        self.assertIsNone(abstain_topic("드론 자격증 학원비 지원"))
+        self.assertIn("첨부 공고문", abstain_guide("제출 서류 알려줘", ["BIZINFO"]))
+        self.assertIn("K-Startup", abstain_guide("제출 서류 알려줘", ["KSTARTUP"]))
+        self.assertIn("첨부 공고문", abstain_guide("자부담 비율은?", ["KSTARTUP"]))  # 출처별 문구가 없으면 공통 문구
+        self.assertIsNone(abstain_guide("이 사업 좋아?", ["KSTARTUP"]))
+
+    def test_refine_strips(self):
+        from agent.agents.notice_qa import refine_strips
+
+        text = "사업 개요. 지원 금액은 최대 1억 원이다. 신청은 온라인으로 한다."
+        self.assertIn("1억", refine_strips("지원 금액 얼마", text))
+        self.assertNotIn("온라인", refine_strips("지원 금액 얼마", text))
+        self.assertTrue(refine_strips("전혀 다른 말", text))  # 겹치는 문장이 없으면 앞 문장
+
+
+class TestEvalCragScore(unittest.TestCase):
+    def test_prf_and_score(self):
+        from tools.eval_crag import prf, score
+
+        self.assertEqual(prf(0, 0, 0)["f1"], 0.0)
+        qrels = {"Q1": {"A": 2, "B": 0, "C": 1}, "N1": {"D": 0}}
+        rows = [
+            {"qid": "Q1", "kind": "normal", "retrieved": ["A", "B", "C", "X"], "kept": ["A", "B"], "reason_code": None},
+            {"qid": "N1", "kind": "negative", "retrieved": ["D"], "kept": [], "reason_code": "NO_EVIDENCE"},
+        ]
+        m = score(rows, qrels)
+        self.assertEqual((m["evidence"]["tp"], m["evidence"]["fp"], m["evidence"]["fn"]), (1, 1, 1))  # A 맞음, B 틀림, C 놓침
+        self.assertEqual(m["evidence_strict"]["tp"], 1)
+        self.assertEqual(m["unjudged_candidates"], 1)  # X는 판정 없음
+        self.assertEqual(m["abstain"]["f1"], 1.0)
+
+    def test_split_is_stratified_and_stable(self):
+        from tools.eval_crag import make_split
+
+        a, b = make_split(), make_split()
+        self.assertEqual(a, b)
+        self.assertFalse(set(a["dev"]) & set(a["test"]))
+        self.assertTrue(any(q.startswith("N") for q in a["test"]) and any(q.startswith("N") for q in a["dev"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

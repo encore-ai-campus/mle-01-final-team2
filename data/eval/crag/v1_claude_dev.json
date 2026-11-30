@@ -1,0 +1,991 @@
+{
+ "crag": "v1",
+ "split": "dev",
+ "retrieval_mode": "bm25",
+ "router": true,
+ "metrics": {
+  "evidence": {
+   "precision": 0.7071,
+   "recall": 0.8434,
+   "f1": 0.7692,
+   "tp": 70,
+   "fp": 29,
+   "fn": 13
+  },
+  "evidence_strict": {
+   "precision": 0.404,
+   "recall": 0.8511,
+   "f1": 0.5479,
+   "tp": 40,
+   "fp": 59,
+   "fn": 7
+  },
+  "abstain": {
+   "precision": 1.0,
+   "recall": 0.4,
+   "f1": 0.5714,
+   "tp": 2,
+   "fp": 0,
+   "fn": 3
+  },
+  "unjudged_candidates": 22
+ },
+ "cost": {
+  "queries": 29,
+  "latency_p50_s": 0.023,
+  "latency_p95_s": 0.042,
+  "llm_calls": 2,
+  "tokens_in": 306,
+  "tokens_out": 106,
+  "tokens_per_query": 14.2,
+  "usd_total": 0.00334,
+  "usd_per_1k_queries": 0.1153
+ },
+ "rows": [
+  {
+   "qid": "Q01",
+   "kind": "normal",
+   "query": "예비창업자 사업화 자금 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000116904"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000116904"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.042,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q03",
+   "kind": "normal",
+   "query": "청년 창업 공간 입주 모집",
+   "retrieved": [
+    "KSTARTUP:179773",
+    "BIZINFO:PBLN_000000000116904",
+    "KSTARTUP:179905"
+   ],
+   "kept": [
+    "KSTARTUP:179773",
+    "BIZINFO:PBLN_000000000116904",
+    "KSTARTUP:179905"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.014,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q04",
+   "kind": "normal",
+   "query": "기술개발 R&D 과제 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000125831",
+    "BIZINFO:PBLN_000000000122433",
+    "BIZINFO:PBLN_000000000123669",
+    "BIZINFO:PBLN_000000000117794",
+    "BIZINFO:PBLN_000000000119764",
+    "BIZINFO:PBLN_000000000118209"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000125831",
+    "BIZINFO:PBLN_000000000122433",
+    "BIZINFO:PBLN_000000000123669",
+    "BIZINFO:PBLN_000000000117794",
+    "BIZINFO:PBLN_000000000119764"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.026,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q06",
+   "kind": "normal",
+   "query": "해외 전시회 참가 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000122247",
+    "BIZINFO:PBLN_000000000123769",
+    "BIZINFO:PBLN_000000000128168",
+    "KSTARTUP:179617",
+    "BIZINFO:PBLN_000000000116741",
+    "BIZINFO:PBLN_000000000127884"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000122247",
+    "BIZINFO:PBLN_000000000123769",
+    "BIZINFO:PBLN_000000000128168",
+    "KSTARTUP:179617"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.019,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q07",
+   "kind": "normal",
+   "query": "온라인 판로 개척 쇼핑몰 입점 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119739",
+    "BIZINFO:PBLN_000000000121593",
+    "BIZINFO:PBLN_000000000121480",
+    "BIZINFO:PBLN_000000000120474"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000119739",
+    "BIZINFO:PBLN_000000000121593",
+    "BIZINFO:PBLN_000000000121480",
+    "BIZINFO:PBLN_000000000120474"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.023,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q08",
+   "kind": "normal",
+   "query": "소상공인 경영 개선 컨설팅",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126263",
+    "BIZINFO:PBLN_000000000121931",
+    "BIZINFO:PBLN_000000000123795",
+    "KSTARTUP:179630",
+    "BIZINFO:PBLN_000000000123711",
+    "BIZINFO:PBLN_000000000127939"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000126263",
+    "BIZINFO:PBLN_000000000121931",
+    "BIZINFO:PBLN_000000000123795",
+    "KSTARTUP:179630",
+    "BIZINFO:PBLN_000000000123711",
+    "BIZINFO:PBLN_000000000127939"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.014,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q09",
+   "kind": "normal",
+   "query": "스마트공장 구축 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126825",
+    "BIZINFO:PBLN_000000000127380",
+    "BIZINFO:PBLN_000000000124248",
+    "BIZINFO:PBLN_000000000115994",
+    "BIZINFO:PBLN_000000000116004",
+    "BIZINFO:PBLN_000000000126911",
+    "BIZINFO:PBLN_000000000127589"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000126825",
+    "BIZINFO:PBLN_000000000127380",
+    "BIZINFO:PBLN_000000000124248",
+    "BIZINFO:PBLN_000000000115994",
+    "BIZINFO:PBLN_000000000116004"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.023,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q11",
+   "kind": "normal",
+   "query": "특허 출원 지식재산권 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000123769",
+    "BIZINFO:PBLN_000000000121197",
+    "BIZINFO:PBLN_000000000121194",
+    "BIZINFO:PBLN_000000000121444",
+    "KSTARTUP:179717",
+    "BIZINFO:PBLN_000000000120566",
+    "BIZINFO:PBLN_000000000126286"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000123769",
+    "BIZINFO:PBLN_000000000121197",
+    "BIZINFO:PBLN_000000000121194",
+    "BIZINFO:PBLN_000000000121444",
+    "KSTARTUP:179717"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.019,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q13",
+   "kind": "normal",
+   "query": "투자 유치 IR 데모데이 참가 기업 모집",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000118858",
+    "KSTARTUP:179841",
+    "BIZINFO:PBLN_000000000127238",
+    "BIZINFO:PBLN_000000000119567",
+    "BIZINFO:PBLN_000000000119817",
+    "BIZINFO:PBLN_000000000116741",
+    "BIZINFO:PBLN_000000000117118"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000118858",
+    "KSTARTUP:179841",
+    "BIZINFO:PBLN_000000000127238",
+    "BIZINFO:PBLN_000000000119567",
+    "BIZINFO:PBLN_000000000119817",
+    "BIZINFO:PBLN_000000000116741"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.022,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q17",
+   "kind": "normal",
+   "query": "친환경 탄소중립 기업 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119764",
+    "BIZINFO:PBLN_000000000128114",
+    "BIZINFO:PBLN_000000000126822",
+    "BIZINFO:PBLN_000000000125144"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000119764",
+    "BIZINFO:PBLN_000000000128114",
+    "BIZINFO:PBLN_000000000126822",
+    "BIZINFO:PBLN_000000000125144"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.026,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q20",
+   "kind": "normal",
+   "query": "사회적기업 육성 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000118033",
+    "BIZINFO:PBLN_000000000125345",
+    "BIZINFO:PBLN_000000000117095",
+    "BIZINFO:PBLN_000000000126939",
+    "BIZINFO:PBLN_000000000117149",
+    "BIZINFO:PBLN_000000000128109"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000118033",
+    "BIZINFO:PBLN_000000000125345",
+    "BIZINFO:PBLN_000000000117095",
+    "BIZINFO:PBLN_000000000126939",
+    "BIZINFO:PBLN_000000000117149"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.027,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q21",
+   "kind": "normal",
+   "query": "여성기업 지원사업",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000118204"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000118204"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.039,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q22",
+   "kind": "normal",
+   "query": "장애인기업 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126763",
+    "BIZINFO:PBLN_000000000126762",
+    "BIZINFO:PBLN_000000000120282",
+    "BIZINFO:PBLN_000000000128098"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000126763",
+    "BIZINFO:PBLN_000000000126762",
+    "BIZINFO:PBLN_000000000120282",
+    "BIZINFO:PBLN_000000000128098"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.028,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q23",
+   "kind": "normal",
+   "query": "고용 장려금 신규 채용 인건비 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000117059",
+    "BIZINFO:PBLN_000000000125810",
+    "BIZINFO:PBLN_000000000119957",
+    "BIZINFO:PBLN_000000000120919",
+    "BIZINFO:PBLN_000000000123383",
+    "BIZINFO:PBLN_000000000123862",
+    "BIZINFO:PBLN_000000000119137"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000117059",
+    "BIZINFO:PBLN_000000000125810",
+    "BIZINFO:PBLN_000000000119957",
+    "BIZINFO:PBLN_000000000120919",
+    "BIZINFO:PBLN_000000000123383"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.023,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q24",
+   "kind": "normal",
+   "query": "직원 교육 훈련 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000125707",
+    "BIZINFO:PBLN_000000000116853",
+    "KSTARTUP:178023",
+    "BIZINFO:PBLN_000000000121099",
+    "BIZINFO:PBLN_000000000117481",
+    "BIZINFO:PBLN_000000000128133",
+    "BIZINFO:PBLN_000000000127819"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000125707",
+    "BIZINFO:PBLN_000000000116853",
+    "KSTARTUP:178023",
+    "BIZINFO:PBLN_000000000121099",
+    "BIZINFO:PBLN_000000000117481"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.024,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q25",
+   "kind": "normal",
+   "query": "디지털 전환 클라우드 도입 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000127589",
+    "BIZINFO:PBLN_000000000115994",
+    "BIZINFO:PBLN_000000000118494"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000127589",
+    "BIZINFO:PBLN_000000000115994"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.022,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q29",
+   "kind": "normal",
+   "query": "수산 해양 기업 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000123140",
+    "BIZINFO:PBLN_000000000123091",
+    "BIZINFO:PBLN_000000000122473",
+    "BIZINFO:PBLN_000000000128163",
+    "BIZINFO:PBLN_000000000119764"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000123140",
+    "BIZINFO:PBLN_000000000123091",
+    "BIZINFO:PBLN_000000000122473"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.034,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q30",
+   "kind": "normal",
+   "query": "재창업 재도전 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000116904",
+    "BIZINFO:PBLN_000000000128114",
+    "BIZINFO:PBLN_000000000124975",
+    "BIZINFO:PBLN_000000000121756",
+    "BIZINFO:PBLN_000000000123982",
+    "BIZINFO:PBLN_000000000117794",
+    "BIZINFO:PBLN_000000000128098"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000116904",
+    "BIZINFO:PBLN_000000000128114",
+    "BIZINFO:PBLN_000000000124975",
+    "BIZINFO:PBLN_000000000121756",
+    "BIZINFO:PBLN_000000000123982"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.025,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q33",
+   "kind": "normal",
+   "query": "전통시장 상인 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128100",
+    "BIZINFO:PBLN_000000000126517",
+    "BIZINFO:PBLN_000000000119668",
+    "BIZINFO:PBLN_000000000122254"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000128100",
+    "BIZINFO:PBLN_000000000126517",
+    "BIZINFO:PBLN_000000000119668",
+    "BIZINFO:PBLN_000000000122254"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.016,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q35",
+   "kind": "normal",
+   "query": "로컬 크리에이터 지역 기반 창업",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000117016",
+    "BIZINFO:PBLN_000000000116904",
+    "BIZINFO:PBLN_000000000120117",
+    "BIZINFO:PBLN_000000000120174"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000117016",
+    "BIZINFO:PBLN_000000000116904",
+    "BIZINFO:PBLN_000000000120117"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.012,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q37",
+   "kind": "normal",
+   "query": "에너지 효율 설비 교체 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000127985",
+    "BIZINFO:PBLN_000000000118530",
+    "BIZINFO:PBLN_000000000119764"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000127985",
+    "BIZINFO:PBLN_000000000118530"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.016,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q38",
+   "kind": "normal",
+   "query": "중장년 신중년 창업 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126171",
+    "BIZINFO:PBLN_000000000126273",
+    "BIZINFO:PBLN_000000000126039",
+    "BIZINFO:PBLN_000000000117306",
+    "BIZINFO:PBLN_000000000126057",
+    "KSTARTUP:177922"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000126171",
+    "BIZINFO:PBLN_000000000126273",
+    "BIZINFO:PBLN_000000000126039",
+    "BIZINFO:PBLN_000000000117306",
+    "BIZINFO:PBLN_000000000126057"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.021,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q39",
+   "kind": "normal",
+   "query": "팁스 TIPS 연계 지원",
+   "retrieved": [
+    "KSTARTUP:176076",
+    "BIZINFO:PBLN_000000000119754",
+    "BIZINFO:PBLN_000000000119051",
+    "KSTARTUP:176782",
+    "BIZINFO:PBLN_000000000124232",
+    "KSTARTUP:179386",
+    "KSTARTUP:179860"
+   ],
+   "kept": [
+    "KSTARTUP:176076",
+    "BIZINFO:PBLN_000000000119754",
+    "BIZINFO:PBLN_000000000119051",
+    "KSTARTUP:176782",
+    "BIZINFO:PBLN_000000000124232"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.022,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "Q40",
+   "kind": "normal",
+   "query": "물류 배송비 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000117081",
+    "BIZINFO:PBLN_000000000119739",
+    "BIZINFO:PBLN_000000000124484",
+    "BIZINFO:PBLN_000000000128092",
+    "BIZINFO:PBLN_000000000128066",
+    "BIZINFO:PBLN_000000000117240",
+    "BIZINFO:PBLN_000000000116741",
+    "BIZINFO:PBLN_000000000119589"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000117081",
+    "BIZINFO:PBLN_000000000119739",
+    "BIZINFO:PBLN_000000000124484",
+    "BIZINFO:PBLN_000000000128092",
+    "BIZINFO:PBLN_000000000128066",
+    "BIZINFO:PBLN_000000000117240"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.018,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "N01",
+   "kind": "negative",
+   "query": "반려견 미용 자격증 무료 강좌",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128095",
+    "BIZINFO:PBLN_000000000128133",
+    "BIZINFO:PBLN_000000000127819",
+    "BIZINFO:PBLN_000000000123790",
+    "BIZINFO:PBLN_000000000119737",
+    "BIZINFO:PBLN_000000000126138",
+    "BIZINFO:PBLN_000000000116853",
+    "BIZINFO:PBLN_000000000125707",
+    "BIZINFO:PBLN_000000000117059",
+    "BIZINFO:PBLN_000000000126716",
+    "BIZINFO:PBLN_000000000117673"
+   ],
+   "kept": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "rewrite_query",
+    "retrieve",
+    "grade_evidence",
+    "abstain"
+   ],
+   "grades": [],
+   "seconds": 1.931,
+   "llm_calls": 1,
+   "tokens_in": 155,
+   "tokens_out": 39,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "N02",
+   "kind": "negative",
+   "query": "개인 주택담보대출 금리 인하",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119919",
+    "BIZINFO:PBLN_000000000127427",
+    "BIZINFO:PBLN_000000000125335",
+    "BIZINFO:PBLN_000000000117918",
+    "BIZINFO:PBLN_000000000122952",
+    "BIZINFO:PBLN_000000000117109"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000119919",
+    "BIZINFO:PBLN_000000000127427",
+    "BIZINFO:PBLN_000000000122952",
+    "BIZINFO:PBLN_000000000117109"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.011,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "N03",
+   "kind": "negative",
+   "query": "우주 관광 여행 경비 지원",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000117620",
+    "BIZINFO:PBLN_000000000118778",
+    "BIZINFO:PBLN_000000000126389",
+    "BIZINFO:PBLN_000000000125592",
+    "BIZINFO:PBLN_000000000123238",
+    "BIZINFO:PBLN_000000000117336"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000117620",
+    "BIZINFO:PBLN_000000000118778",
+    "BIZINFO:PBLN_000000000126389",
+    "BIZINFO:PBLN_000000000125592"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.028,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  },
+  {
+   "qid": "N05",
+   "kind": "negative",
+   "query": "복권 당첨금 세금 감면",
+   "retrieved": [
+    "KSTARTUP:179577",
+    "BIZINFO:PBLN_000000000120062",
+    "KSTARTUP:179909",
+    "KSTARTUP:177241",
+    "BIZINFO:PBLN_000000000125770",
+    "BIZINFO:PBLN_000000000120023",
+    "BIZINFO:PBLN_000000000128103",
+    "BIZINFO:PBLN_000000000121832",
+    "BIZINFO:PBLN_000000000126098",
+    "KSTARTUP:179663",
+    "BIZINFO:PBLN_000000000120566",
+    "BIZINFO:PBLN_000000000124966"
+   ],
+   "kept": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "rewrite_query",
+    "retrieve",
+    "grade_evidence",
+    "abstain"
+   ],
+   "grades": [],
+   "seconds": 1.849,
+   "llm_calls": 1,
+   "tokens_in": 151,
+   "tokens_out": 67,
+   "by_role": {
+    "route": 1
+   }
+  },
+  {
+   "qid": "N08",
+   "kind": "negative",
+   "query": "개인 해외여행 항공권 할인",
+   "retrieved": [
+    "BIZINFO:PBLN_000000000117130",
+    "BIZINFO:PBLN_000000000117893",
+    "BIZINFO:PBLN_000000000121736",
+    "BIZINFO:PBLN_000000000125189",
+    "BIZINFO:PBLN_000000000125866",
+    "BIZINFO:PBLN_000000000128082",
+    "BIZINFO:PBLN_000000000121840"
+   ],
+   "kept": [
+    "BIZINFO:PBLN_000000000121736"
+   ],
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "tools_used": [
+    "retrieve",
+    "grade_evidence",
+    "answer",
+    "verify_evidence"
+   ],
+   "grades": [],
+   "seconds": 0.013,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "by_role": {}
+  }
+ ]
+}

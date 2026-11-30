@@ -70,11 +70,15 @@ class OpenAICompatProvider:
 
     def __init__(self, name: str, base_url: str, model: str, api_key: str | None = None, timeout_s: float = 60.0,
                  data_policy: str = "self_hosted", json_schema: bool = False, http_client: Any = None,
-                 temperature: float = 0.2, max_tokens: int = 800):
+                 temperature: float | None = 0.2, max_tokens: int = 800, reasoning: bool = False,
+                 reasoning_effort: str | None = None):
+        """reasoning=True: OpenAI 추론 모델(gpt-6-luna 등) 직접 호출용. temperature를 보내지 않고 max_completion_tokens·
+        reasoning_effort를 쓴다(팀 도구들과 같은 방식). 기본값(False)은 vLLM·게이트웨이용 기존 요청 그대로다."""
         from openai import AsyncOpenAI  # 설치 안 된 환경에서도 패키지 import는 되게 한다
 
         self.name, self.model, self.data_policy = name, model, data_policy
         self.json_schema, self.temperature, self.max_tokens = json_schema, temperature, max_tokens
+        self.reasoning, self.reasoning_effort = reasoning, reasoning_effort
         # vLLM은 --api-key를 주지 않으면 키를 검사하지 않지만 SDK는 값이 필요하다
         self._client = AsyncOpenAI(base_url=base_url, api_key=api_key or "EMPTY", timeout=timeout_s, max_retries=0,
                                    http_client=http_client)
@@ -85,9 +89,14 @@ class OpenAICompatProvider:
     async def _create(self, **kw):
         import openai
 
+        if self.reasoning:
+            opts: dict[str, Any] = {"max_completion_tokens": self.max_tokens}
+            if self.reasoning_effort:
+                opts["reasoning_effort"] = self.reasoning_effort
+        else:
+            opts = {"temperature": self.temperature, "max_tokens": self.max_tokens}
         try:
-            return await self._client.chat.completions.create(model=self.model, temperature=self.temperature,
-                                                              max_tokens=self.max_tokens, **kw)
+            return await self._client.chat.completions.create(model=self.model, **opts, **kw)
         except (openai.APIConnectionError, openai.APITimeoutError, openai.AuthenticationError,
                 openai.PermissionDeniedError, openai.NotFoundError, openai.RateLimitError, openai.InternalServerError) as e:
             raise ProviderUnavailable(f"{self.name}: {type(e).__name__}") from e
