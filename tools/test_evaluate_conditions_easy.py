@@ -63,5 +63,16 @@ class EasyScoreTests(unittest.TestCase):
         self.assertEqual((d["easy"]["tp"], d["easy"]["fp"], d["easy"]["fn"]), (9, 0, 9))
 
 
+class CandidateStageTests(unittest.TestCase):
+    def test_rule_v5_age_candidates(self):
+        import report_candidate_stage as rc
+
+        r = rc.build()["extractors"]["rule_v5"]
+        self.assertEqual(r["all30"]["age"]["support"], 9)
+        self.assertEqual((r["all30"]["age"]["predicted"], r["all30"]["age"]["tp"]), (7, 7))
+        self.assertEqual({m["notice_id"] for m in r["missed_age"]}, {"KSTARTUP:178507", "KSTARTUP:177051"})
+        self.assertEqual(r["test6"]["strict_f1"], 0.3333)
+
+
 if __name__ == "__main__":
     unittest.main()
