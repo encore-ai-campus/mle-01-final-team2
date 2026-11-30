@@ -97,6 +97,23 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class PipelineTests(unittest.TestCase):
+    def test_pipeline_service_is_opt_in_and_writes_data(self):
+        comp = yaml.safe_load((ROOT / "deploy/aws/docker-compose.yml").read_text(encoding="utf-8"))
+        p = comp["services"]["pipeline"]
+        self.assertEqual(p["profiles"], ["pipeline"])  # 상주하지 않는다(pipeline.sh가 run --rm)
+        self.assertIn("../../data:/app/data", p["volumes"])  # 쓰기(ro 아님)
+        self.assertEqual(p["user"], "1000:1000")
+        self.assertNotIn("ports", p)
+        self.assertIn("../../data:/app/data:ro", comp["services"]["api"]["volumes"])  # API는 그대로 읽기 전용
+        sh = (ROOT / "deploy/aws/pipeline.sh").read_text(encoding="utf-8")
+        self.assertIn("flock", sh)
+        self.assertIn("--profile pipeline run --rm pipeline", sh)
+        docker = (ROOT / "api/Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("COPY tools/ tools/", docker)
+        self.assertIn("requirements-pipeline.txt", docker)
+
+
 class MonitoringTests(unittest.TestCase):
     def test_alloy_is_optional_and_has_no_secrets(self):
         comp = yaml.safe_load((ROOT / "deploy/aws/docker-compose.yml").read_text(encoding="utf-8"))

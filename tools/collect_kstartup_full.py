@@ -4,17 +4,18 @@
 왜 전체를 받나: 서버의 날짜 필터가 동작하지 않고, 공고 번호순(최신순)으로는 시작일이 최근인 오래된 번호의 공고를 놓친다
 (예: 168638). 그래서 전체를 받아 시작일로 직접 거른다.
 
-- 인증키는 .env의 `k_startup`에서 읽고 출력·저장하지 않는다.
+- 인증키는 환경변수 `KSTARTUP_API_KEY`(또는 `k_startup`), 없으면 .env의 `k_startup`에서 읽고 출력·저장하지 않는다(서버 컨테이너는 환경변수로 받는다).
 - 첨부 정보는 API에 없고, 공고 상세 페이지·첨부 경로는 robots.txt가 금지하므로 접근하지 않는다.
 - 출력(로컬 전용, Git 제외): data/kstartup/raw/<날짜>_full/announcements_all.jsonl, announcements_1y.jsonl, manifest.json
 
-사용: python tools/collect_kstartup_full.py [--since 2025-11-24] [--per-page 500] [--sleep 0.4]
+사용: python tools/collect_kstartup_full.py [--since YYYY-MM-DD(기본: 실행일에서 365일 전)] [--per-page 500] [--sleep 0.4]
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 import time
@@ -30,10 +31,19 @@ KST = timezone(timedelta(hours=9))
 
 
 def load_key() -> str:
-    m = re.search(r'^\s*k_startup\s*=\s*"?([^"\n\r]+)', (REPO / ".env").read_text(encoding="utf-8"), re.M)
+    for name in ("KSTARTUP_API_KEY", "k_startup"):
+        if os.environ.get(name, "").strip():
+            return os.environ[name].strip()
+    env = REPO / ".env"
+    m = re.search(r'^\s*k_startup\s*=\s*"?([^"\n\r]+)', env.read_text(encoding="utf-8"), re.MULTILINE) if env.exists() else None
     if not m:
-        sys.exit(".env에 k_startup 키가 없다")
+        sys.exit("K-Startup 인증키가 없다(환경변수 KSTARTUP_API_KEY 또는 .env의 k_startup)")
     return m.group(1).strip()
+
+
+def default_since(now: datetime | None = None) -> str:
+    """서비스 범위 = 접수 시작일 1년 이내. 날짜를 고정하지 않고 실행일에서 365일 전으로 굴린다."""
+    return f"{(now or datetime.now(KST)) - timedelta(days=365):%Y-%m-%d}"
 
 
 def fetch(key: str, page: int, per: int, retries: int = 5) -> dict:
@@ -51,7 +61,7 @@ def fetch(key: str, page: int, per: int, retries: int = 5) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--since", default="2025-11-24", help="접수 시작일 하한(YYYY-MM-DD)")
+    ap.add_argument("--since", default=default_since(), help="접수 시작일 하한(YYYY-MM-DD, 기본: 365일 전)")
     ap.add_argument("--per-page", type=int, default=500)
     ap.add_argument("--sleep", type=float, default=0.4)
     args = ap.parse_args()

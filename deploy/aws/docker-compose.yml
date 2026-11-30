@@ -76,6 +76,26 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  # 일일 데이터 파이프라인(선택 실행). 상주하지 않고 deploy/aws/pipeline.sh가 하루 한 번 `run --rm`으로 띄운다.
+  # API와 같은 이미지. data/를 쓰기로 붙이고, 서버 파일 주인(ubuntu, 1000)으로 돈다. 메모리 상한은 API 옆에서 2GB를 넘지 않게
+  pipeline:
+    image: ${API_IMAGE:-jiwongak-api:latest}
+    profiles: ["pipeline"]
+    env_file:
+      - path: ../../.env
+        required: true
+    environment:
+      APP_ENV: prod
+      HOME: /tmp
+      VLLM_DATA_POLICY: self_hosted
+      LLM_ALLOW_EXTERNAL_ANSWER: "0"
+    user: "1000:1000"
+    volumes:
+      - ../../data:/app/data
+    command: ["python", "-m", "tools.pipeline.daily", "--cleanup"]
+    mem_limit: 1200m
+    logging: *logging
+
 volumes:
   caddy_data:
   caddy_config:
