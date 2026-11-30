@@ -98,15 +98,18 @@ class TestBuild(unittest.TestCase):
         self.assertEqual((out[0]["value"], out[0]["unit"], out[0]["unit_raw"]), (300000000, "KRW", "억원"))
 
     def test_real_rule_extractor_gives_condition_phrase(self):
-        """실제 규칙 추출기: 조건 문구 위치는 문장 안의 좁은 위치이고, 법령 이름 속 규모 낱말은 후보가 아니다."""
+        """실제 규칙 추출기: 조건 문구 위치는 문장 안의 좁은 위치이고, 법령 이름 속 규모 낱말은 후보가 아니다.
+        규모 낱말 앞의 근거 법령("…에 따른")은 조건 문구에 같이 넣는다(정답 근거 범위와 맞춤)."""
         text = "「중소기업기본법」 제2조에 따른 중소기업 중 창업 7년 미만의 기업\n대표자 만 39세 이하"
         seg = {"section": "eligibility_api", "condition_type": "ELIGIBILITY", "start": 0, "end": len(text)}
         cands = {c["rule_id"]: c for c in Q.rule_prefill(NID, "BIZINFO", text, [seg])}
-        for rule, phrase in (("bage_years", "창업 7년 미만의 기업"), ("founder_age", "만 39세 이하"), ("company_size", "중소기업")):
+        for rule, phrase in (("bage_years", "창업 7년 미만의 기업"), ("founder_age", "만 39세 이하"), ("company_size", "「중소기업기본법」 제2조에 따른 중소기업")):
             ref = cands[rule]["condition_reference"]
             self.assertEqual(text[ref["start_char"]:ref["end_char"]], phrase)
             self.assertEqual(cands[rule]["condition_text"], phrase)
-        self.assertGreater(cands["company_size"]["condition_reference"]["start_char"], text.index("」"))  # 법령 이름 밖
+        self.assertEqual(len([c for c in Q.rule_prefill(NID, "BIZINFO", text, [seg]) if c["rule_id"] == "company_size"]), 1)  # 법령 이름 속 낱말은 따로 안 잡는다
+        docs = Q.rule_prefill(NID, "BIZINFO", "사업자등록증 사본 및 확인서 제출", [{**seg, "end": 19}])
+        self.assertFalse([c for c in docs if c["rule_id"] == "certification"])  # 서류 이름은 인증 조건이 아니다
 
     def test_priority_open_soon_first(self):
         k_soon, _ = Q.priority({**NOTICE, "deadline": "2026-11-30"}, True, "2026-11-24")

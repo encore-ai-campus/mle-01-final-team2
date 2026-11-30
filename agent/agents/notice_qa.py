@@ -76,6 +76,10 @@ QA_SYSTEM = """너는 정부지원사업 공고 원문을 근거로 질문에 �
 GRADE_TOP = 8          # 모델이 판정하는 상위 청크 수(호출 1회에 묶는다)
 GRADE_TEXT = int(os.environ.get("NOTICE_QA_GRADE_TEXT") or 500)  # 청크당 모델에 넘기는 글자 수(공개 공고 원문). 실험용 환경변수로 바꿀 수 있다
 STRIP_MAX = 6          # 지식 정제 뒤 청크당 남기는 문장 수
+# 근거 판정 반복 수(실험용, 기본 1 = 지금 서비스와 같음). 2 이상이면 같은 판정을 동시에 여러 번 받아 점수 평균으로 합친다.
+# 추론 모델(gpt-6-luna)은 temperature를 받지 않아 같은 질문에도 판정이 흔들린다(48문항 4번 실행에서 4문항의 거절 여부가 바뀜)
+GRADE_VOTES = max(1, int(os.environ.get("NOTICE_QA_GRADE_VOTES") or 1))
+LABEL_SCORE = {"relevant": 2, "ambiguous": 1, "irrelevant": 0}
 GRADE_SYSTEM = """정부지원사업 공고 질의응답의 근거 판정자다. 질문과 후보 원문 구역들을 보고 각 구역이 질문의 답이 되는지 판정한다.
 - relevant: 이 구역만으로 질문에 답하거나 답의 핵심을 담고 있다(질문이 찾는 바로 그 지원·내용)
 - ambiguous: 주제는 겹치지만 질문의 핵심 답이 없거나, 답의 일부만 있다
@@ -91,6 +95,16 @@ class GradeItem(BaseModel):
 
 class GradeOut(BaseModel):
     items: list[GradeItem] = Field(max_length=GRADE_TOP)
+
+
+def combine_votes(votes: list[dict[str, str]], ids: list[str]) -> dict[str, str]:
+    """여러 번 받은 판정을 점수(관련 2·모호 1·무관 0) 평균으로 합친다. 평균 1.5 이상 관련, 0.5 이상 모호.
+    두 번이면 관련+관련·관련+모호 → 관련, 관련+무관·모호+모호·모호+무관 → 모호, 무관+무관 → 무관."""
+    out = {}
+    for i in ids:
+        m = sum(LABEL_SCORE[v.get(i, "irrelevant")] for v in votes) / len(votes)
+        out[i] = "relevant" if m >= 1.5 else "ambiguous" if m >= 0.5 else "irrelevant"
+    return out
 
 
 _SENT = re.compile(r"(?<=[.!?。])\s+|(?<=다\.)\s*|\n+|(?<=\))\s+(?=[○◦•\-□■▶☞※])|\s+(?=[○◦•□■▶☞※])")
@@ -286,10 +300,17 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                   "원문": h["chunk"]["text"][:GRADE_TEXT]} for i, h in enumerate(hits)]
         messages = [{"role": "system", "content": GRADE_SYSTEM},
                     {"role": "user", "content": f"질문: {s.get('question', '')}\n<sources>{json.dumps(cands, ensure_ascii=False)}</sources>"}]
-        try:
+        async def _vote() -> dict[str, str]:
             c = await router.generate("route", messages, schema=GradeOut)
-            labels = {it.id: it.label for it in c.parsed.items}  # type: ignore[union-attr]
-        except (AllProvidersFailed, LLMError, AttributeError):
+            return {it.id: it.label for it in c.parsed.items}  # type: ignore[union-attr]
+
+        results = await asyncio.gather(*[_vote() for _ in range(GRADE_VOTES)], return_exceptions=True)
+        for r in results:
+            if isinstance(r, BaseException) and not isinstance(r, (AllProvidersFailed, LLMError, AttributeError)):
+                raise r
+        votes = [r for r in results if isinstance(r, dict)]
+        labels = votes[0] if len(votes) == 1 else combine_votes(votes, [f"c{i}" for i in range(len(hits))]) if votes else None
+        if labels is None:
             out = await n_grade(s)
             return {**out, "grade_method": "rule_fallback", "ambiguous": s.get("ambiguous", []),
                     "failures": {**s.get("failures", {}), "grade_llm": "fallback"}}

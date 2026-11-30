@@ -225,6 +225,26 @@ async def run(args) -> dict:
             "rows": rows}
 
 
+def aggregate(results: list[dict]) -> dict:
+    """같은 설정을 여러 번 돌린 결과 → 지표 평균·표준편차와 흔들림(실행마다 거절 여부가 바뀐 질의 비율)."""
+    keys = [("evidence", "f1"), ("evidence", "precision"), ("evidence", "recall"), ("evidence_strict", "f1"),
+            ("abstain", "f1"), ("abstain", "precision"), ("abstain", "recall")]
+    mean, sd = {}, {}
+    for blk, k in keys:
+        xs = [r["metrics"][blk][k] for r in results]
+        mean.setdefault(blk, {})[k] = round(statistics.mean(xs), 4)
+        sd.setdefault(blk, {})[k] = round(statistics.pstdev(xs), 4) if len(xs) > 1 else 0.0
+    by_q: dict[str, list] = {}
+    for r in results:
+        for row in r["rows"]:
+            by_q.setdefault(row["qid"], []).append((row["reason_code"] == "NO_EVIDENCE", frozenset(row["kept"])))
+    flips = sorted(q for q, xs in by_q.items() if len({a for a, _ in xs}) > 1)
+    kept_flip = sorted(q for q, xs in by_q.items() if len({k for _, k in xs}) > 1)
+    return {"repeat": len(results), "mean": mean, "sd": sd,
+            "stability": {"abstain_flip_share": round(len(flips) / len(by_q), 4) if by_q else 0.0, "abstain_flip_qids": flips,
+                          "kept_change_share": round(len(kept_flip) / len(by_q), 4) if by_q else 0.0}}
+
+
 def compare(paths: list[str]) -> None:
     runs = [json.loads(Path(p).read_text(encoding="utf-8")) for p in paths]
     print(f"{'지표':<22}" + "".join(f"{r['crag'] + '/' + r['split']:>16}" for r in runs))

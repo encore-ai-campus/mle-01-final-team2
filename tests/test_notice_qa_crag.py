@@ -97,6 +97,23 @@ class TestCragV2(unittest.TestCase):
         self.assertIn("grade_evidence", done["tools_used"])  # 규칙 grade
         self.assertNotEqual(done["reason_code"], "NO_EVIDENCE")
 
+    def test_grade_votes_combine_and_two_calls(self):
+        from agent.agents import notice_qa as nq
+
+        ids = ["c0", "c1", "c2", "c3"]
+        got = nq.combine_votes([{"c0": "relevant", "c1": "relevant", "c2": "relevant", "c3": "ambiguous"},
+                                {"c0": "relevant", "c1": "ambiguous", "c2": "irrelevant"}], ids)
+        self.assertEqual(got, {"c0": "relevant", "c1": "relevant", "c2": "ambiguous", "c3": "ambiguous"})  # c3: 모호+빠짐(무관)
+        old = nq.GRADE_VOTES
+        nq.GRADE_VOTES = 2
+        try:
+            r = FakeRouter(lambda q, cands: {c["id"]: "relevant" for c in cands if "자금" in c["원문"]})
+            done = run(self.build(r), "지원 자금은 얼마인가요?")[-1]
+            self.assertEqual(r.calls.count("route"), 2)  # 판정을 두 번 받는다(재작성 없음)
+            self.assertNotEqual(done["reason_code"], "NO_EVIDENCE")
+        finally:
+            nq.GRADE_VOTES = old
+
     def test_v1_default_unchanged_and_bad_mode(self):
         import os
 
@@ -163,6 +180,18 @@ class TestEvalCragScore(unittest.TestCase):
         self.assertEqual(m["evidence_strict"]["tp"], 1)
         self.assertEqual(m["unjudged_candidates"], 1)  # X는 판정 없음
         self.assertEqual(m["abstain"]["f1"], 1.0)
+
+    def test_aggregate_repeats(self):
+        from tools.eval_crag import aggregate
+
+        def res(f1, codes):
+            m = {"f1": f1, "precision": f1, "recall": f1}
+            return {"metrics": {"evidence": m, "evidence_strict": m, "abstain": m},
+                    "rows": [{"qid": q, "reason_code": c, "kept": []} for q, c in codes]}
+        a = aggregate([res(0.8, [("Q1", None), ("N1", "NO_EVIDENCE")]), res(0.6, [("Q1", "NO_EVIDENCE"), ("N1", "NO_EVIDENCE")])])
+        self.assertEqual(a["mean"]["abstain"]["f1"], 0.7)
+        self.assertEqual(a["sd"]["abstain"]["f1"], 0.1)
+        self.assertEqual((a["stability"]["abstain_flip_share"], a["stability"]["abstain_flip_qids"]), (0.5, ["Q1"]))
 
     def test_split_is_stratified_and_stable(self):
         from tools.eval_crag import make_split

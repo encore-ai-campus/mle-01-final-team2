@@ -690,6 +690,38 @@ def cmd_augment_qrels(a) -> int:
     return 0
 
 
+SHEET_COLS = ["qid", "query", "notice_id", "title", "summary", "a", "reason_a", "b", "reason_b", "label", "memo"]
+
+
+def augment_sheet_rows(pending: list[dict], pairs: dict, summ: dict, qtext: dict) -> list[dict]:
+    """판정이 엇갈린 쌍 → 사람이 채울 시트 행(두 판정의 이유와 공고 요약을 같이 보여 준다)."""
+    out = []
+    for r in pending:
+        k = (r["qid"], r["notice_id"])
+        p, s = pairs.get(k, {}), summ.get(r["notice_id"], {})
+        out.append({"qid": r["qid"], "query": qtext.get(r["qid"], ""), "notice_id": r["notice_id"], "title": s.get("title", ""),
+                    "summary": s.get("summary", ""), "a": p.get("a", ""), "reason_a": p.get("reason_a", ""),
+                    "b": p.get("b", ""), "reason_b": p.get("reason_b", ""), "label": "", "memo": ""})
+    return out
+
+
+def cmd_augment_sheet(a) -> int:
+    """엇갈린 쌍을 사람이 채울 human_labels.csv로 만든다. 이미 있으면 사람이 쓴 값을 지키려고 덮어쓰지 않는다(--force로만)."""
+    dst = OUT_AUG / "human_labels.csv"
+    if dst.exists() and not a.force:
+        print(f"{dst.relative_to(ROOT)}가 이미 있다. 사람이 채운 값을 지키려고 그대로 둔다(--force로 새로 만든다).")
+        return 1
+    pending = [r for r in _jsonl(OUT_AUG / "qrels.jsonl") if r.get("added_in") and r["source"] == "unresolved"]
+    qtext = {r["qid"]: r["query"] for r in _jsonl(OUT / "queries.jsonl")}
+    rows = augment_sheet_rows(pending, merge_llm(_jsonl(OUT_AUG / "judge_log.jsonl")), summaries(), qtext)
+    with dst.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=SHEET_COLS)
+        w.writeheader()
+        w.writerows(rows)
+    print(f"검수 시트 {len(rows)}쌍 → {dst.relative_to(ROOT)}")
+    return 0
+
+
 def cmd_claude(a) -> int:
     """다른 Claude 에이전트가 블라인드 시트를 따로 판정한 값(claude_sheet_labels.csv)과 LLM 판정의 일치도. 사람 판정이 아니다."""
     key = {r["pair_id"]: (r["qid"], r["notice_id"]) for r in _jsonl(OUT / "human_sheet_key.jsonl")}
@@ -738,10 +770,12 @@ def main(argv: list[str] | None = None) -> int:
     aj.add_argument("--workers", type=int, default=6)
     aj.add_argument("--model", default=JUDGE_MODEL)
     sub.add_parser("augment-qrels")
+    sh = sub.add_parser("augment-sheet")
+    sh.add_argument("--force", action="store_true", help="이미 있는 human_labels.csv를 새로 만든다(채운 값이 지워진다)")
     a = ap.parse_args(argv)
     return {"pool": cmd_pool, "judge": cmd_judge, "sheet": cmd_sheet, "qrels": cmd_qrels, "evaluate": cmd_evaluate,
             "ineligible": cmd_ineligible, "nomatch": cmd_nomatch, "claude": cmd_claude, "augment-pool": cmd_augment_pool,
-            "augment-judge": cmd_augment_judge, "augment-qrels": cmd_augment_qrels}[a.cmd](a)
+            "augment-judge": cmd_augment_judge, "augment-qrels": cmd_augment_qrels, "augment-sheet": cmd_augment_sheet}[a.cmd](a)
 
 
 if __name__ == "__main__":

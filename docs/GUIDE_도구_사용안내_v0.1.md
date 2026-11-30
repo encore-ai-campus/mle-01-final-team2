@@ -154,6 +154,11 @@ uv sync --group eval                     # mlflow(기본 설치에는 없음)
 - 2026-11-30 첨부 추출본 비교(`retrieval`, 같은 원본·같은 qrels): 서비스 검색(rrf) nDCG@10 0.676 → 0.698, 엄격 Recall@5 0.396 → 0.430, P@5 0.82 → 0.83(builtin → kordoc). 질의 40개 중 27개 좋아짐·13개 나빠짐, 짝지은 순열 검정 p 0.17이라 "나빠지지 않았고 조금 좋아졌다" 수준. 자세한 값은 `data/eval/retrieval_eval_v1_20261130_builtin_vs_kordoc.json`.
 - 같은 날 보강 판정(qrels v1.1, `data/eval/retrieval/v1_1/`)으로 다시 잼: rrf nDCG@10 0.648 → 0.671, 엄격 Recall@5 0.369 → 0.399. 벡터 단독 개선은 판정 없는 공고 효과였다(0.531 → 0.536). 검수 큐 규칙 후보 오탐 116 → 73(F1 0.050 → 0.062). CRAG v2는 두 번씩 돌려 평균이 근거 F1 0.809 대 0.803, 거절 F1 0.879 대 0.882로 실행 편차 안이다. 모아 둔 값: `data/eval/compare_attachments_builtin_kordoc_20261130.json`.
 - 정리층만 바꿔 끼워 비교할 때는 `EVAL_ATTACHMENT_ENGINE`로 실제 추출본을 적는다(파라미터 `attachment_engine`은 기본으로 추출 폴더를 읽는다).
+- `crag`는 `CRAG_REPEAT=3`이면 같은 설정을 세 번 돌려 평균 지표와 `sd.*`(표준편차), `stability.abstain_flip_share`(실행마다 거절 여부가 바뀐 질의 비율), `stability.kept_change_share`(근거로 고른 공고가 바뀐 비율)를 남긴다. `NOTICE_QA_GRADE_VOTES=2`는 근거 판정을 두 번 받아 합치는 실험 설정이다(기본 1).
+- 2026-12-01 결과:
+  - 검수 큐 규칙 후보는 서류 이름(등록증·확인서·인증서)을 인증 조건으로 잡지 않고, 근거 법령("「중소기업기본법」에 따른 중소기업")을 조건 문구에 넣게 고쳐 F1 0.062 → 0.110이 됐다(TP 6 → 10, 오탐 73 → 55).
+  - 검색 섞기 72가지·로컬 재정렬 모델은 nDCG@10 +0.013 이하라 기본값을 유지한다(`data/eval/retrieval/v1_1/tuning_20261201.json`).
+  - CRAG 판정 1번×3회: 근거 F1 0.814, 거절 F1 0.880(sd 0.007), 거절이 바뀐 질의 2/48. 판정 2번×3회: 0.821, 0.897(sd 0.031), 3/48에 입력 토큰 2배라 넣지 않았다.
 
 ## 6-2. 평가 회귀 게이트 (2026-11-29 추가, CI `tools-tests`의 한 단계)
 
