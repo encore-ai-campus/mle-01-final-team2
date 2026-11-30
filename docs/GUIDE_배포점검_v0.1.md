@@ -140,6 +140,21 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
    - Actions → deploy-aws → Run workflow(main)
    - `AUTO_DEPLOY=true`로 두면 API 코드가 main에 합쳐질 때마다 배포한다. 처음에는 수동 실행만 쓰는 것을 권한다
 
+**만든 리소스(2026-11-30, 서울, 사용자 승인 뒤 Claude가 AWS 커넥터로 생성)**. 모두 태그 `Project=jiwongak`이다. 지울 때는 이 목록을 거꾸로 지운다.
+
+| 리소스 | 이름·ID | 내용 |
+|---|---|---|
+| VPC | `jiwongak-vpc` (`vpc-09037617812052e59`) | `10.20.0.0/16`. 계정에 기본 VPC가 없어 새로 만들었다 |
+| 서브넷·게이트웨이·라우팅 | `jiwongak-public-2a`, `jiwongak-igw`, `jiwongak-public-rt` | 공개 서브넷 1개(`10.20.1.0/24`, 2a) |
+| 보안 그룹 | `jiwongak-api` (`sg-0bcbef607590ad2ac`) | 80·443만 연다. **22번은 열지 않았다**(Session Manager로 접속) |
+| EC2 | `jiwongak-api` (`i-037833ed9f607411c`) | t3.small, Ubuntu 24.04, gp3 20GB 암호화, IMDSv2 필수, 스왑 2GB, Docker 29.1·Compose 2.40, `~/jiwongak`에 저장소 |
+| 탄력적 IP | `52.78.78.0` | `API_DOMAIN=52-78-78-0.sslip.io`로 쓸 수 있다 |
+| 서버 역할 | `jiwongak-ec2-ssm` | `AmazonSSMManagedInstanceCore`만 붙였다 |
+| OIDC 공급자 | `token.actions.githubusercontent.com` | aud `sts.amazonaws.com` |
+| 배포 역할 | `jiwongak-gha-deploy` | `deploy/aws/iam/`의 두 정책 그대로 |
+
+예상 비용은 월 약 25달러다(서버 $0.026/h, 공인 IP, 디스크 20GB). 서버를 멈춰도 공인 IP와 디스크 비용은 계속 나온다.
+
 알아 둘 점:
 - 데이터(`data/`)는 이 워크플로가 바꾸지 않는다. 데이터가 바뀌면 §6의 3번을 따로 한다
 - 서버 저장소는 배포 뒤 해당 커밋에 detached 상태로 남는다. 손으로 업데이트할 때는 `git checkout main && git pull`부터 한다
