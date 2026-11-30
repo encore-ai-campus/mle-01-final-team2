@@ -217,7 +217,12 @@ API가 `GET /metrics`로 Prometheus 형식 지표를 낸다(`api/core/metrics.py
 - Caddy는 밖에서 오는 `/metrics`를 404로 막는다. 수집기는 같은 Docker 네트워크에서 `http://api:8000/metrics`로 읽는다
 - 확인: `docker compose -f deploy/aws/docker-compose.yml exec api python -c "import os,urllib.request as u;print(u.urlopen(u.Request('http://127.0.0.1:8000/metrics',headers={'Authorization':'Bearer '+os.environ['METRICS_TOKEN']})).read().decode()[:400])"`
 
-**저장·대시보드(제안, 아직 연결 안 함).** t3.small(2GB)에 Prometheus+Grafana를 함께 띄우면 빠듯하므로 Grafana Cloud 무료 등급에 보낸다.
-1. Grafana Cloud 계정을 만든다(사용자가 직접). Prometheus remote write 주소·사용자·토큰을 서버 `.env`에만 둔다
-2. compose에 Grafana Alloy(수집기) 컨테이너를 붙여 `api:8000/metrics`를 Bearer 토큰으로 긁고 remote write로 보낸다. 설정 파일은 계정을 만든 뒤 실제로 띄워 보며 저장소에 넣는다
-3. 대시보드: 요청률·오류율(5xx 비율)·p95 지연, 판정 분포, 데이터 신선도. 알림: `jiwongak_data_age_hours > 48`(X-3 수집 지연 한도와 같은 값), 5xx 비율 급증
+**저장·대시보드(Grafana Cloud 무료, 2026-11-30 붙임, 사용자 결정·팀 검토 전).** t3.small(2GB)에 Prometheus+Grafana를 함께 띄우면 빠듯해서 수집기만 서버에 두고 저장·화면은 Grafana Cloud를 쓴다.
+1. 👤 Grafana Cloud 무료 계정·스택을 만든다. Connections → Add new connection → **Hosted Prometheus metrics** → "Send metrics"에서
+   - Remote write 주소(`https://prometheus-…grafana.net/api/prom/push`), 사용자 번호(숫자), 토큰(**metrics:write** 범위 Access Policy 토큰)을 확인한다
+2. 👤 서버 `.env`에만 넣는다(채팅·git 금지): `COMPOSE_PROFILES=monitoring`, `GRAFANA_PROM_URL`, `GRAFANA_PROM_USER`, `GRAFANA_PROM_TOKEN`. `METRICS_TOKEN`은 이미 있다
+3. 다시 띄운다: 서버에서 `bash deploy/aws/deploy.sh "$(cat .deploy_image)"` 또는 Actions → deploy-aws. `alloy` 컨테이너가 같이 뜬다(`deploy/aws/alloy/config.alloy`, 30초마다 `api:8000/metrics`를 Bearer로 읽어 remote write)
+   - 확인: `docker compose --env-file .env -f deploy/aws/docker-compose.yml logs --tail 30 alloy`에 오류가 없고, Grafana → Explore에서 `jiwongak_http_requests_total`이 보인다
+   - 끄기: `.env`에서 `COMPOSE_PROFILES`를 비우고 `docker compose --env-file .env -f deploy/aws/docker-compose.yml rm -sf alloy`
+   - 수집기에는 `env_file`을 주지 않는다. Supabase·Neo4j 비밀 값이 수집기 컨테이너에 들어가지 않는다
+4. 대시보드: 요청률·5xx 비율·p95 지연, 판정 분포, 데이터 신선도. 알림: `jiwongak_data_age_hours > 48`(X-3 수집 지연 한도와 같은 값), 5xx 비율 급증

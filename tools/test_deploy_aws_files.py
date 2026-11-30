@@ -95,3 +95,18 @@ class DeployScriptTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MonitoringTests(unittest.TestCase):
+    def test_alloy_is_optional_and_has_no_secrets(self):
+        comp = yaml.safe_load((ROOT / "deploy/aws/docker-compose.yml").read_text(encoding="utf-8"))
+        alloy = comp["services"]["alloy"]
+        self.assertEqual(alloy["profiles"], ["monitoring"])  # 계정이 없을 때 배포를 막지 않는다
+        self.assertNotIn("ports", alloy)
+        self.assertNotIn("env_file", alloy)  # Supabase·Neo4j 비밀 값을 수집기에 주지 않는다
+        for v in alloy["environment"].values():
+            self.assertRegex(v, r"^\$\{[A-Z_]+:-\}$")  # :? 검사는 꺼진 프로필도 막는다
+        cfg = (ROOT / "deploy/aws/alloy/config.alloy").read_text(encoding="utf-8")
+        self.assertIn('sys.env("GRAFANA_PROM_TOKEN")', cfg)
+        self.assertNotRegex(cfg, r"glc_|grafana\.net")
+
