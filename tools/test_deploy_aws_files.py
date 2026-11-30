@@ -112,6 +112,11 @@ class PipelineTests(unittest.TestCase):
         docker = (ROOT / "api/Dockerfile").read_text(encoding="utf-8")
         self.assertIn("COPY tools/ tools/", docker)
         self.assertIn("requirements-pipeline.txt", docker)
+        self.assertIn("tools/kordoc/package-lock.json", docker)  # kordoc 버전 고정(npm ci)
+        self.assertIn("KORDOC_MODEL_CACHE=/opt/kordoc/models", docker)  # OCR 모델은 빌드 때 받아 둔다
+        pkg = json.loads((ROOT / "tools/kordoc/package.json").read_text(encoding="utf-8"))
+        from tools import kordoc_extract
+        self.assertEqual(pkg["dependencies"]["kordoc"], kordoc_extract.VERSION)
 
 
 class MonitoringTests(unittest.TestCase):

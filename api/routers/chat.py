@@ -35,12 +35,22 @@ async def chat(req: ChatRequest, graph=Depends(get_orchestrator), user: CurrentU
         limiter.record(user.user_id)
 
     async def stream():
-        try:
-            async for ev in run_events(graph, req.model_dump()):
-                yield sse(ev)
-        except Exception as e:  # 스트림 도중 예외는 error 이벤트로 알리고 끝낸다(내용은 남기지 않음)
-            log.exception("chat stream failed: %s", type(e).__name__)
-            yield sse({"type": "error", "code": "SERVICE_DEGRADED", "message": "일시적으로 답할 수 없습니다."})
+        from collections import Counter
+
+        from agent.observability import get_observer
+
+        kinds: Counter = Counter()
+        with get_observer().trace("chat", as_type="agent", input={"question": req.question}) as t:
+            try:
+                async for ev in run_events(graph, req.model_dump()):
+                    kinds[ev.get("type", "message")] += 1
+                    yield sse(ev)
+            except Exception as e:  # 스트림 도중 예외는 error 이벤트로 알리고 끝낸다(내용은 남기지 않음)
+                log.exception("chat stream failed: %s", type(e).__name__)
+                t.update(level="ERROR", status_message=type(e).__name__)
+                yield sse({"type": "error", "code": "SERVICE_DEGRADED", "message": "일시적으로 답할 수 없습니다."})
+            finally:
+                t.update(metadata={"events": dict(kinds)})
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

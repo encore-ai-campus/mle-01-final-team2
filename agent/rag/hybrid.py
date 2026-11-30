@@ -60,7 +60,17 @@ class HybridRetriever:
         return v
 
     def search_detailed(self, query: str, allowed_notices: Iterable[str] | None = None, top: int = 20) -> dict:
+        from agent.observability import get_observer
+
         allowed = set(allowed_notices) if allowed_notices is not None else None
+        with get_observer().child("rag.search", as_type="retriever", input=query) as o:
+            out = self._search_detailed(query, allowed, top)
+            o.update(metadata={"mode": out["mode"], "hits": len(out["hits"]), "top": top, "allowed_notices": None if allowed is None else len(allowed),
+                               "dense_ready": self.dense_ready, "dense_error": self.last_error,
+                               "notices": sorted({h["chunk"]["notice_id"] for h in out["hits"]})[:20]})
+            return out
+
+    def _search_detailed(self, query: str, allowed: set[str] | None, top: int) -> dict:
         bm = self.bm25.search(query, allowed, top=POOL)
         rows: dict[str, dict] = {}
         for rank, (s, c) in enumerate(bm, 1):

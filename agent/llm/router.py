@@ -13,6 +13,7 @@ import time
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -36,7 +37,7 @@ class _Breaker:
 
 @dataclass
 class StreamHandle:
-    """열린 스트림. provider·fallback_depth는 관측(Langfuse 태그 예정)과 화면 배너에 쓴다."""
+    """열린 스트림. provider·fallback_depth는 관측(Langfuse)과 화면 배너에 쓴다."""
     provider: str
     fallback_depth: int
     degraded: bool                       # 템플릿 단계까지 내려옴 = 설명 없음
@@ -44,13 +45,28 @@ class StreamHandle:
     usage: dict[str, int] = field(default_factory=dict)
     _first: str | None = None
     _rest: AsyncIterator[str] | None = None
+    _obs: Any = None                     # Langfuse 하위 관측(없으면 None). 스트림이 끝날 때 토큰 수를 적고 닫는다
 
     async def tokens(self) -> AsyncIterator[str]:
-        if self._first is not None:
-            yield self._first
-        if self._rest is not None:
-            async for t in self._rest:
-                yield t
+        n, failed = 0, None
+        try:
+            if self._first is not None:
+                n += 1
+                yield self._first
+            if self._rest is not None:
+                async for t in self._rest:
+                    n += 1
+                    yield t
+        except BaseException as e:
+            failed = type(e).__name__
+            raise
+        finally:
+            if self._obs is not None:
+                from agent.observability import usage_details
+                self._obs.update(usage_details=usage_details(self.usage), metadata={"chunks": n},
+                                 **({"level": "ERROR", "status_message": failed} if failed else {}))
+                self._obs.end()
+                self._obs = None
 
 
 class LLMRouter:
@@ -95,23 +111,44 @@ class LLMRouter:
 
     # ---------- 호출 ----------
     async def generate(self, role: str, messages: list[Message], schema: type[BaseModel] | None = None) -> Completion:
-        tried = []
-        for depth, p in enumerate(self.chain(role)):
-            if self._open(p.name):
-                continue
-            tried.append(p.name)
-            try:
-                c = await p.generate(messages, schema)
-                self._ok(p.name)
-                return c
-            except ProviderUnavailable:
-                self._fail(p.name)
-            except LLMOutputError:
-                self._ok(p.name)  # 서버는 살아 있다. 출력 문제는 호출한 쪽이 unparsed로 처리한다
-                raise
-        raise AllProvidersFailed(f"{role}: 시도 {tried or '없음'}")
+        from agent.observability import get_observer, usage_details
+
+        with get_observer().child(f"llm.{role}", as_type="generation", input=messages,
+                                  metadata={"role": role, "schema": schema.__name__ if schema else None}) as g:
+            tried = []
+            for depth, p in enumerate(self.chain(role)):
+                if self._open(p.name):
+                    continue
+                tried.append(p.name)
+                try:
+                    c = await p.generate(messages, schema)
+                    self._ok(p.name)
+                    g.update(model=c.model, output=c.text, usage_details=usage_details(c.usage),
+                             metadata={"provider": p.name, "fallback_depth": depth, "tried": tried, "parsed": c.parsed is not None})
+                    return c
+                except ProviderUnavailable:
+                    self._fail(p.name)
+                except LLMOutputError:
+                    self._ok(p.name)  # 서버는 살아 있다. 출력 문제는 호출한 쪽이 unparsed로 처리한다
+                    g.update(level="WARNING", status_message="LLMOutputError", metadata={"provider": p.name, "tried": tried})
+                    raise
+            g.update(level="ERROR", status_message="AllProvidersFailed", metadata={"tried": tried})
+            raise AllProvidersFailed(f"{role}: 시도 {tried or '없음'}")
 
     async def open_stream(self, role: str, messages: list[Message]) -> StreamHandle:
+        h = await self._open_stream(role, messages)
+        from agent.observability import get_observer
+
+        obs = get_observer().start_child(f"llm.{role}.stream", as_type="generation",
+                                         metadata={"role": role, "provider": h.provider, "fallback_depth": h.fallback_depth,
+                                                   "degraded": h.degraded, "tried": h.tried})
+        if h.degraded:
+            obs.end()
+        else:
+            h._obs = obs
+        return h
+
+    async def _open_stream(self, role: str, messages: list[Message]) -> StreamHandle:
         tried = []
         for depth, p in enumerate(self.chain(role)):
             if self._open(p.name):

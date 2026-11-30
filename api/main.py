@@ -52,6 +52,13 @@ def create_app() -> FastAPI:
     app.include_router(admin.router)
     app.include_router(reviews.router)
     app.include_router(reports.router)
+
+    @app.on_event("shutdown")
+    def _flush_langfuse() -> None:  # 남은 관측을 보내고 닫는다(키가 없으면 아무것도 안 함)
+        from agent.observability import get_observer
+
+        get_observer().shutdown()
+
     return app
 
 

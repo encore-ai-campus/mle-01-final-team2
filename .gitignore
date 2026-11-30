@@ -34,3 +34,6 @@ data/mlflow/
 # 학습 산출물(어댑터·체크포인트, tools/sft_train_qlora.py). 용량이 커서 git 제외
 outputs/
 .deploy_image
+
+# kordoc(노드 패키지)은 tools/kordoc에서 npm ci로 설치한다
+tools/kordoc/node_modules/

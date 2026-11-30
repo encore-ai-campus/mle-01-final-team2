@@ -258,13 +258,14 @@ API가 `GET /metrics`로 Prometheus 형식 지표를 낸다(`api/core/metrics.py
 |---|---|---|---|
 | 1 | 기업마당·K-Startup 수집(K-Startup은 실행일 기준 1년) | `collect_bizinfo.py`·`collect_kstartup_full.py` | 멈춤(어제 데이터 유지) |
 | 2 | 기업마당 파싱(이전 결과와 버전 비교) | `parse_bizinfo.py --prev` | 멈춤 |
-| 3 | 첨부: 새 공고 파일만 받고 새 파일만 읽음(OCR 없음) | `download_bizinfo_attachments.py --resume`·`extract_attachment_text.py --incremental` | 경고(API 본문으로 계속) |
+| 3 | 첨부: 새 공고 파일만 받고 새 파일만 **kordoc**으로 읽음(표는 GFM 표, 이미지·스캔 PDF는 kordoc OCR, DATA-4) | `download_bizinfo_attachments.py --resume`·`extract_attachment_text.py --incremental --ocr` | 경고(API 본문으로 계속) |
 | 4 | 정리층 만들기(LATEST는 아직 안 바꿈) | `preprocess_notices.py --no-latest` | 멈춤 |
 | 5 | 검증: 공고·청크 ID 중복, 공고 없는 청크, 모집 중 공고가 전날의 절반 밑 | `tools/pipeline/daily.py` | 멈춤 |
 | 6 | **마감 공고 분리**: 스냅숏에는 모집 중만, 마감은 `data/archive/closed/` | `tools/pipeline/archive.py` | 멈춤 |
 | 7 | `data/cleaned/LATEST` 교체 | | |
 | 8 | 그래프 내보내기 → Aura 적재(새로·바뀐 것만, 지우지 않음, `--with-rules`) | `graphrag/build.py export`·`sync_graph_neo4j.py --apply` | 경고 |
 | 9 | 요건 검수 큐 다시 만들기 → Supabase `review_queue`(검수한 행은 안 덮음) | `requirement_review_queue.py build`·`sync_review_queue_supabase.py --push` | 경고 |
+| 9-1 | **벡터 색인 다시 만들기**: 새 스냅숏 청크 중 내용이 바뀐 것만 임베딩(DATA-4). 임시 폴더에 쓴 뒤 바꿔 끼움 | `python -m agent.rag.build_index` | 경고(앞 색인 유지, 설정 없으면 건너뜀) |
 | 10 | 수집 기록 → Supabase `ingest_runs` | `record_ingest_runs.py --push` | 경고 |
 | 11 | 오래된 실행 폴더 정리(K-Startup 원본 3개, 기업마당 원본·파싱 14개, 정리층 5개, 실행 보고서 60개) | `daily.cleanup` | |
 | 12 | API 재시작 → `/health`·`/api/meta` 데이터 버전 확인, 안 맞으면 앞 스냅숏으로 되돌림 | `deploy/aws/pipeline.sh` | 되돌림 |
@@ -279,4 +280,29 @@ API가 `GET /metrics`로 Prometheus 형식 지표를 낸다(`api/core/metrics.py
    - `bash deploy/aws/pipeline.sh --install-cron` (매일 05:30 KST)
    - 시험: `bash deploy/aws/pipeline.sh -- --no-load`(Aura·Supabase에 안 씀), `-- --skip-collect`(받은 원본으로 다시)
 
-**하지 않는 것.** 임베딩(dense) 색인 갱신은 서버에 임베딩 엔드포인트가 없어 건너뛴다(새 청크는 BM25로 검색). OCR은 2GB 서버에서 돌리지 않는다. Aura에서 노드를 지우지 않는다(`--prune` 없음).
+**첨부 추출(kordoc, DATA-4).** 이미지에 노드와 kordoc(`tools/kordoc/package-lock.json`으로 고정)이 들어 있고 OCR 모델(PP-OCRv5 한국어)은 빌드 때 받아 둔다. `extract_attachment_text.py`가 내장 추출기로 형식·배포용 여부를 먼저 보고 본문은 kordoc으로 다시 읽는다. 배포용(복사 방지)·암호 hwp는 kordoc에 넘기지 않는다(지금처럼 저장된 미리보기만). kordoc 결과의 한글이 내장 결과의 80%보다 적으면 내장 결과를 쓴다(`KORDOC_FALLBACK`). OCR 결과는 `OK_OCR`·`OCR_LOW_TRUST`로 표시해 청크가 `ATTACHMENT_OCR`이 된다(검토 전에는 요건 근거로 쓰지 않음). 보고서 `extraction_report.json`의 `engines`·각 파일 `engine`에 어느 쪽으로 읽었는지 남는다. 예전 파일을 kordoc으로 다시 읽을 때(한 번): `extract_attachment_text.py --files <폴더> --ocr --incremental --redo-builtin --workers 4`.
+
+**벡터 색인(DATA-4).** 서버 `.env`에 `EMBED_BASE_URL`·`EMBED_MODEL`(text-embedding-3-small)·`EMBED_DIM`(512)·`EMBED_API_KEY`가 있으면 파이프라인이 색인을 다시 만들고, API는 재시작 때 새 색인을 읽어 BM25+벡터(RRF)로 검색한다. 같은 내용의 청크는 다시 임베딩하지 않아 매일 바뀐 청크만 비용이 든다(전체 3만여 청크를 처음부터 만들어도 1달러 아래). 임베딩 서버가 실패하면 검색은 BM25로 낮춘다. 확인: `/health/index`의 `dense`·`indexed`.
+
+**하지 않는 것.** Aura에서 노드를 지우지 않는다(`--prune` 없음). OCR로 읽은 첨부를 사람 검토 없이 요건 근거로 올리지 않는다.
+
+## 10. LLM 관측 (Langfuse Cloud, 2026-11-30, 사용자 결정·팀 검토 전, OBS-1)
+
+키(`LANGFUSE_PUBLIC_KEY`·`LANGFUSE_SECRET_KEY`·`LANGFUSE_BASE_URL`, 일본 리전)가 서버 `.env`에 있으면 API가 Langfuse로 관측을 보낸다. 코드는 `agent/observability.py`.
+
+| 무엇 | 어디서 | 보내는 것 |
+|---|---|---|
+| 트레이스 `api.eligibility` | `POST /api/eligibility` | 상위 N·마감 포함·출처, 판정 건수·결과 분포, 데이터 버전 |
+| 트레이스 `api.chat` | `POST /api/chat` | 이벤트 종류별 건수, 오류 종류 |
+| 하위 `rag.search`(retriever) | 트레이스 안의 검색 | 방식(bm25/hybrid), 후보 수, 공고 ID 20개, 벡터 오류 |
+| 하위 `llm.<역할>`(generation) | 트레이스 안의 LLM 호출 | 모델·제공자·대체 단계·토큰 수·출력 파싱 여부 |
+
+**무료 한도(Hobby 월 50,000 단위 = 트레이스 + 관측 + 점수) 지키기.**
+- 트레이스는 위 두 요청에서만 시작한다. 헬스 체크·메트릭·목록·평가 스크립트·파이프라인은 보내지 않는다(트레이스 밖의 검색·LLM 호출은 버림)
+- 월 상한 `LANGFUSE_MONTHLY_UNIT_CAP`=40,000(80%), 하루 상한 `LANGFUSE_DAILY_UNIT_CAP`=1,500. 사용량은 Langfuse 메트릭 API에서 30분마다 읽고 그 사이는 프로세스가 센다. 닿으면 새 관측을 만들지 않고(`dropped`) 다음 날·달(UTC)에 다시 보낸다
+- 표본 비율 `LANGFUSE_SAMPLE_RATE`(기본 1.0). 요청 한 번에 3~6단위라 하루 250~500건까지 상한 안이다
+- 끄기: `LANGFUSE_ENABLED=0`
+- 확인: 관리자 화면 상태(`GET /api/admin/status`의 `observability.langfuse`: 이번 달·오늘 단위, 상한, 버린 수)
+
+**보내지 않는 것.** 질문 원문·조건 값·답변 문장(answer 역할 데이터 정책과 같은 이유). 로컬 시험에서만 `LANGFUSE_CAPTURE_CONTENT=1`로 2,000자까지 보낸다.
+
