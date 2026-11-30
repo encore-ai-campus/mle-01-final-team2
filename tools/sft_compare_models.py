@@ -68,7 +68,8 @@ def row_of(arm: dict, summary: dict) -> dict:
     diag = sft.get("diagnostic_N1_N3") or {}
     return {"arm": arm["name"], "model": sft["model"], "tp": m.get("tp"), "fp": m.get("fp"), "fn": m.get("fn"),
             "precision": m.get("precision"), "recall": m.get("recall"), "f1": m.get("f1"),
-            "diag_f1_N1_N3": diag.get("f1"), "parse_ok_rate": sft["parse_ok_rate"], "failures": len(sft["failures"]),
+            "diag_f1_N1_N3": diag.get("f1"), "easy_f1": (summary.get("easy") or {}).get("f1"),
+            "easy_age_f1": ((summary.get("easy") or {}).get("focus") or {}).get("f1"), "parse_ok_rate": sft["parse_ok_rate"], "failures": len(sft["failures"]),
             "latency_p50_s": (sft.get("latency_s") or {}).get("p50"), "shots": sft["prompt"]["shot_notice_ids"]}
 
 
@@ -77,14 +78,17 @@ def _f(x) -> str:
 
 
 def to_markdown(split: str, rows: list[dict], reference: dict | None = None, policy: str = "1.1.0") -> str:
-    head = ["| 팔 | TP/FP/FN | 정밀도 | 재현율 | **F1** | 진단 F1(N1+N3) | JSON 성공률 | p50 지연(s) |",
-            "|---|---|---:|---:|---:|---:|---:|---:|"]
+    head = ["| 팔 | TP/FP/FN | 정밀도 | 재현율 | **엄격 F1** | 쉬운 F1 | 쉬운 F1(업력) | 진단 F1(N1+N3) | JSON 성공률 | p50 지연(s) |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     lines = [f"| {r['arm']} | {r['tp']}/{r['fp']}/{r['fn']} | {_f(r['precision'])} | {_f(r['recall'])} | **{_f(r['f1'])}** | "
+             f"{_f(r.get('easy_f1'))} | {_f(r.get('easy_age_f1'))} | "
              f"{_f(r['diag_f1_N1_N3'])} | {_f(r['parse_ok_rate'])} | {_f(r['latency_p50_s'])} |" for r in rows]
     ref = [f"| (참고) 규칙 최신판({'v4' if policy == '1.2.0' else 'v3'}) | {reference['tp']}/{reference['fp']}/{reference['fn']} | {_f(reference['precision'])} | "
-           f"{_f(reference['recall'])} | **{_f(reference['f1'])}** | – | – | – |"] if reference else []
+           f"{_f(reference['recall'])} | **{_f(reference['f1'])}** | {_f(reference.get('easy_f1'))} | {_f(reference.get('easy_age_f1'))} | – | – | – |"] if reference else []
     return "\n".join([f"# LLM 조건 추출 비교 · {split} · 정책 {policy} · {date.today().isoformat()}", "",
-                      "엄격 F1. 진단 F1은 닫힌 필드 목록으로 바꿔 잰 참고값이다(fields 팔만).", "", *head, *lines, *ref, ""])
+                      "엄격 F1이 공식 점수다. 쉬운 F1은 (공고, 필드)마다 그 필드 조건이 있는지만 본 참고값이다"
+                      "(`tools/evaluate_conditions_easy.py`). 진단 F1은 닫힌 필드 목록으로 바꿔 잰 참고값이다(fields 팔만).", "",
+                      *head, *lines, *ref, ""])
 
 
 def rules_reference(split: str, policy: str = "1.1.0") -> dict | None:
@@ -93,9 +97,26 @@ def rules_reference(split: str, policy: str = "1.1.0") -> dict | None:
         return None
     if policy == "1.2.0":
         files = sorted((ROOT / "data" / "eval").glob("rules_v4_*.json"))
-        return json.loads(files[-1].read_text(encoding="utf-8"))["scores_policy_1_2_0"]["v4"]["test6"] if files else None
+        ref = json.loads(files[-1].read_text(encoding="utf-8"))["scores_policy_1_2_0"]["v4"]["test6"] if files else None
+        return ref | rules_easy("rule_v4") if ref else None
     files = sorted((ROOT / "data" / "eval").glob("rules_v3_*.json"))
     return json.loads(files[-1].read_text(encoding="utf-8"))["scores"]["v3"].get("test6_heldout") if files else None
+
+
+def rules_easy(name: str, ids: str = "test6") -> dict:
+    """규칙 예측 파일이 있으면 같은 공고에서 쉬운 점수(필드 있음 판정)를 잰다."""
+    import evaluate_conditions_easy as easy
+    import evaluate_conditions_v12 as v12
+
+    path = ROOT / "data/evaluations/conditions/v1.2/20261129/development" / name / "development_conditions.jsonl"
+    if not path.exists():
+        return {}
+    gold, _ = v12.load_gold()
+    keep = v12.split_ids(ids, gold)
+    preds = v12.normalize_predictions([x for x in s.ev.read_jsonl(path) if x["notice_id"] in keep],
+                                      {r["notice_id"]: r["source_text"] for r in gold})
+    e = easy.score_easy(gold, preds, keep)
+    return {"easy_f1": e["f1"], "easy_age_f1": e["focus"]["f1"]}
 
 
 def compare(split: str, arms: list[dict], base_client, adapter_client=None, limit: int | None = None,

@@ -52,6 +52,7 @@
    python tools/sft_compare_models.py --split test --arms base,fields,qlora,qlora-fields --adapter-model qwen-cond-... --mlflow
    ```
 9. **은 라벨 비교**(여유 있으면): `--train train_plus_silver`로 한 번 더 학습해 같은 시험 셋에서 잰다
+   - 표에는 엄격 F1(공식)과 쉬운 F1(필드 있음 판정, 참고)·업력 쉬운 F1이 같이 나온다. 모델을 고를 때는 엄격 F1만 본다
 10. **기록**: `data/eval/sft_compare_test_<날짜>.json`·`.md`와 각 `run_manifest.json`을 모델 카드(`docs/cards/MODEL_CARD_template.md`)에 옮긴다. Pod는 끝나면 멈춘다(비용)
 
 ## 3. 기본값과 이유
