@@ -23,10 +23,10 @@ services:
         required: true
     environment:
       APP_ENV: prod
-      APP_DEV_AUTH: ""
+      APP_DEV_AUTH: "false"  # 빈 문자열은 bool로 못 읽어 API가 안 뜬다(2026-11-30 첫 배포)
       # RunPod vLLM은 .env의 VLLM_BASE_URL·VLLM_MODEL·VLLM_API_KEY. 외부 모델 금지는 풀지 않는다
       VLLM_DATA_POLICY: self_hosted
-      LLM_ALLOW_EXTERNAL_ANSWER: ""
+      LLM_ALLOW_EXTERNAL_ANSWER: "0"
       RAG_INDEX_DIR: /app/data/index
     volumes:
       - ../../data:/app/data:ro
