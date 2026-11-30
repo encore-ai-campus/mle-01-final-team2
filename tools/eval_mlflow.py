@@ -9,6 +9,9 @@
   - `extraction_queue`: 같은 정답으로 검수 큐 자동 후보(규칙·LLM)
   - `verdict`: 파일럿 라벨 B 대 서비스 판정 일치율(`tools/graphrag/pilot_verdict_eval.py`). 라벨이 로컬 전용이라 없으면 건너뛴다.
     라벨은 기록하지 않고 공고별 개수만 남긴다.
+  - `retrieval`: 검색 평가셋 v1(일반 40·부정 8 질의, qrels) 대비 bm25·dense·rrf(`tools/retrieval_eval.py`).
+    질의 임베딩에 `.env`의 OPEN_API를 쓴다(질의 48개, 비용 1센트 미만). 첨부 추출 엔진·정리층 스냅숏·색인 청크 수를
+    param으로 남겨 추출본(builtin·kordoc)별 run을 나란히 비교한다. 색인 폴더는 RAG_INDEX_DIR로 바꿀 수 있다.
 - 원문·첨부·사용자 조건은 기록하지 않는다. DagsHub처럼 밖에 있는 서버로 바꾸기 전에 기록 내용을 팀과 다시 본다.
 
 사용:
@@ -17,6 +20,7 @@
   python tools/eval_mlflow.py                       # 전부
   python tools/eval_mlflow.py --suite extraction --role baseline
   python tools/eval_mlflow.py --dry-run             # MLflow 없이 무엇을 남길지 출력
+  python tools/eval_mlflow.py --suite retrieval --label kordoc   # run 이름 끝에 붙는 구분 이름
 """
 from __future__ import annotations
 
@@ -34,7 +38,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 EXPERIMENT = "jiwongak-eval"
 DEFAULT_URI = "http://127.0.0.1:5000"
-SUITES = ("extraction", "extraction_queue", "verdict")
+SUITES = ("extraction", "extraction_queue", "verdict", "retrieval")
 
 
 def flatten(d: dict, prefix: str = "") -> dict[str, float]:
@@ -103,12 +107,45 @@ def _verdict() -> dict | None:
     }
 
 
-RUNNERS = {"extraction": lambda: _extraction("v1"), "extraction_queue": lambda: _extraction("queue"), "verdict": _verdict}
+def attachment_engine(root: Path = ROOT) -> str:
+    """정리층이 읽는 첨부 추출 폴더(이름순 마지막, 00_manual_ 제외)의 엔진 요약. 예: kordoc-4.25.33(kordoc 1399·builtin 5)."""
+    dirs = sorted(d for d in (root / "data/bizinfo/extracted").glob("*") if d.is_dir() and not d.name.startswith("00_manual_"))
+    if not dirs or not (dirs[-1] / "extraction_report.json").exists():
+        return "none"
+    rep = json.loads((dirs[-1] / "extraction_report.json").read_text(encoding="utf-8"))
+    engines = rep.get("engines") or {"builtin": rep.get("files", 0)}
+    head = f"kordoc-{rep['kordoc_version']}" if rep.get("kordoc_version") and engines.get("kordoc") else "builtin"
+    return f"{head}({'·'.join(f'{k} {v}' for k, v in sorted(engines.items()))})"
 
 
-def log_run(mlflow, suite: str, rec: dict, role: str, sha: str) -> str:
-    with mlflow.start_run(run_name=f"{suite}-{sha}") as run:
-        mlflow.log_params({"suite": suite, "git_sha": sha, **rec["params"]})
+def _retrieval() -> dict | None:
+    import retrieval_eval as rv
+    from graphrag.engine import Engine
+    from silver_labels import load_key
+
+    key = load_key()
+    rt = rv.Retrievers(Engine(), key)
+    if not rt.hybrid.dense_ready:
+        print("[retrieval] 벡터 색인이나 OPEN_API 키가 없어 건너뜀")
+        return None
+    summary, per_case = rv.evaluate(rt)
+    meta = json.loads((rv.index_dir() / f"dense_{rv.EMBED['model']}_{rv.EMBED['dim']}" / "meta.json").read_text(encoding="utf-8"))
+    return {
+        "params": {"system_variant": "hybrid_bm25_dense_rrf", "dataset": "retrieval_v1_qrels", "attachment_engine": attachment_engine(),
+                   "data_snapshot": (ROOT / "data/cleaned/LATEST").read_text(encoding="utf-8").strip(), "embed_model": f"{rv.EMBED['model']}/{rv.EMBED['dim']}",
+                   "index_chunks": meta.get("count") or meta.get("chunks") or len(rt.e.chunks), "open_notices": len(rt.open)},
+        "metrics": {**flatten(summary["methods"]), "case_count": float(len({c["qid"] for c in per_case}))},
+        "artifacts": {"summary.json": summary, "per_case.json": per_case},
+    }
+
+
+RUNNERS = {"extraction": lambda: _extraction("v1"), "extraction_queue": lambda: _extraction("queue"), "verdict": _verdict,
+           "retrieval": _retrieval}
+
+
+def log_run(mlflow, suite: str, rec: dict, role: str, sha: str, label: str | None = None) -> str:
+    with mlflow.start_run(run_name=f"{suite}-{sha}" + (f"-{label}" if label else "")) as run:
+        mlflow.log_params({"suite": suite, "git_sha": sha, **({"label": label} if label else {}), **rec["params"]})
         mlflow.log_metrics(rec["metrics"])
         mlflow.set_tags({"baseline_role": role, "status": "팀 검토 전"})
         for name, obj in rec["artifacts"].items():
@@ -122,6 +159,7 @@ def main(argv: list[str] | None = None, mlflow=None) -> int:
     ap.add_argument("--tracking-uri", default=os.environ.get("MLFLOW_TRACKING_URI", DEFAULT_URI))
     ap.add_argument("--experiment", default=os.environ.get("MLFLOW_EXPERIMENT_NAME", EXPERIMENT))
     ap.add_argument("--role", default="candidate", help="baseline_role 태그(baseline·candidate)")
+    ap.add_argument("--label", default=None, help="run 이름 끝에 붙일 구분 이름(예: builtin·kordoc)")
     ap.add_argument("--dry-run", action="store_true", help="MLflow에 쓰지 않고 남길 내용만 출력")
     a = ap.parse_args(argv)
     suites = [s.strip() for s in a.suite.split(",") if s.strip()]
@@ -143,7 +181,7 @@ def main(argv: list[str] | None = None, mlflow=None) -> int:
     mlflow.set_tracking_uri(a.tracking_uri)
     mlflow.set_experiment(a.experiment)
     for s, r in records.items():
-        rid = log_run(mlflow, s, r, a.role, sha)
+        rid = log_run(mlflow, s, r, a.role, sha, a.label)
         print(f"[{s}] run {rid}  지표 {len(r['metrics'])}개 → {a.tracking_uri} / {a.experiment}")
     return 0
 

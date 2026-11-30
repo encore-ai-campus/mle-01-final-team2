@@ -28,6 +28,7 @@ import argparse
 import csv
 import json
 import math
+import os
 import random
 import sys
 import time
@@ -137,7 +138,7 @@ class Retrievers:
 
         self.e = engine
         self.open = {n["notice_id"] for n in engine.notices if engine.is_open(n)}
-        cfg = EmbedConfig(EMBED["base_url"], EMBED["model"], key, EMBED["dim"], ROOT / "data/index")
+        cfg = EmbedConfig(EMBED["base_url"], EMBED["model"], key, EMBED["dim"], index_dir())
         dense = DenseIndex.load(cfg.index_path)
         self.hybrid = HybridRetriever(engine.chunks, engine.bm25, dense, Embedder(cfg) if key and dense is not None else None)
         self.by_chunk = {c["chunk_id"]: c for c in engine.chunks}
@@ -157,6 +158,11 @@ class Retrievers:
 
     def rrf(self, q: str, allowed: set[str] | None = None, top: int = 200):
         return self.hybrid.search(q, allowed if allowed is not None else self.open, top=top)
+
+
+def index_dir() -> Path:
+    """벡터 색인 폴더. RAG_INDEX_DIR가 있으면 그것(추출본별 색인을 따로 두고 비교할 때), 없으면 data/index."""
+    return Path(os.environ["RAG_INDEX_DIR"]) if os.environ.get("RAG_INDEX_DIR") else ROOT / "data/index"
 
 
 def summaries() -> dict[str, dict]:
@@ -451,10 +457,8 @@ def neg_false_hit(normal_top1: list[float], neg_top1: list[float], keep: float =
     return {"threshold": round(t, 4), "neg_false_hit_rate": round(sum(x >= t for x in neg_top1) / len(neg_top1), 4)}
 
 
-def cmd_evaluate(a) -> int:
-    from graphrag.engine import Engine
-    from silver_labels import load_key
-    rt = Retrievers(Engine(), load_key())
+def evaluate(rt) -> tuple[dict, list[dict]]:
+    """bm25/dense/rrf를 같은 qrels로 잰다. (요약, 질의별 지표) — 질의별 지표는 MLflow에서 run끼리 질의 단위로 비교할 때 쓴다."""
     qrels = defaultdict(dict)
     for r in _jsonl(OUT / "qrels.jsonl"):
         qrels[r["qid"]][r["notice_id"]] = r["rel"]
@@ -462,6 +466,7 @@ def cmd_evaluate(a) -> int:
     out = {"measured_at": date.today().isoformat(), "as_of_date": AS_OF, "qrels": "data/eval/retrieval/v1/qrels.jsonl",
            "note": "판정 없는 쌍은 0으로 보지 않고 순위에서 뺐다. 정답 풀은 bm25·dense 상위 20에서 만들어 rrf 상위에 판정 없는 공고가 있을 수 있다",
            "methods": {}}
+    per_case: list[dict] = []
     for name in ("bm25", "dense", "rrf"):
         fn = getattr(rt, name)
         per, n_top1, g_top1, neg_rel = [], [], [], []
@@ -470,6 +475,8 @@ def cmd_evaluate(a) -> int:
             ids = [n for n, _ in ranked]
             top1 = ranked[0][1] if ranked else 0.0
             m = metrics(ids, qrels[qr["qid"]])
+            per_case.append({"method": name, "qid": qr["qid"], "kind": qr["kind"], "top1_score": round(top1, 4), "top10": ids[:10],
+                             **{k: (round(v, 4) if isinstance(v, float) else v) for k, v in m.items()}})
             if qr["kind"] == "normal":
                 per.append(m)
                 n_top1.append(top1)
@@ -480,7 +487,14 @@ def cmd_evaluate(a) -> int:
                                 "negative_queries": len(g_top1), "neg_top5_has_relevant_share": _mean([float(x) for x in neg_rel]),
                                 **neg_false_hit(n_top1, g_top1)}
         print(name, json.dumps(out["methods"][name], ensure_ascii=False), flush=True)
-    _write_json(ROOT / f"data/eval/retrieval_eval_v1_{date.today():%Y%m%d}.json", out)
+    return out, per_case
+
+
+def cmd_evaluate(a) -> int:
+    from graphrag.engine import Engine
+    from silver_labels import load_key
+    out, _ = evaluate(Retrievers(Engine(), load_key()))
+    _write_json(Path(a.out) if a.out else ROOT / f"data/eval/retrieval_eval_v1_{date.today():%Y%m%d}.json", out)
     return 0
 
 
@@ -588,7 +602,8 @@ def main(argv: list[str] | None = None) -> int:
     q = sub.add_parser("qrels")
     q.add_argument("--price-in", type=float, default=None, help="입력 1M 토큰당 달러")
     q.add_argument("--price-out", type=float, default=None, help="출력 1M 토큰당 달러")
-    sub.add_parser("evaluate")
+    ev = sub.add_parser("evaluate")
+    ev.add_argument("--out", default=None, help="결과 파일(기본 data/eval/retrieval_eval_v1_<오늘>.json)")
     i = sub.add_parser("ineligible")
     i.add_argument("--profiles", type=int, default=100)
     sub.add_parser("nomatch")

@@ -1,0 +1,83 @@
+{
+  "measured_at": "2026-11-30",
+  "qrels": "data/eval/retrieval/v1/qrels.jsonl",
+  "setup": {
+    "data_snapshot": "20261130 (기업마당 raw 20261130_161449, K-Startup 20261130_full)",
+    "baseline": "builtin 추출본(data/archive/backup_extracted/20261124_101546_builtin), 청크 34,420",
+    "candidate": "kordoc 4.25.33 추출본(kordoc 1,399·builtin 5, OCR 304), 청크 35,186",
+    "same": "같은 원본·같은 정리 코드·같은 질의 48개·같은 qrels, 임베딩 text-embedding-3-small/512",
+    "mlflow": "로컬 jiwongak-eval 실험, run retrieval-035d694-builtin(baseline)·retrieval-035d694-kordoc(candidate)"
+  },
+  "note": "qrels는 11-29 builtin 텍스트로 만든 bm25·dense 상위 20 풀에서 판정했다. kordoc 텍스트가 새로 올린 공고는 판정이 없어 순위에서 빠진다(unjudged@10이 늘어난 이유). 일반 질의 40개라 차이는 작고, 짝지은 부호 순열 검정 p는 참고값이다",
+  "methods": {
+    "bm25": {
+      "builtin": {
+        "recall@5": 0.2555,
+        "recall@5_strict": 0.3743,
+        "p@5": 0.715,
+        "ndcg@10": 0.6372,
+        "unjudged@10": 0.0825
+      },
+      "kordoc": {
+        "recall@5": 0.243,
+        "recall@5_strict": 0.3679,
+        "p@5": 0.69,
+        "ndcg@10": 0.6446,
+        "unjudged@10": 0.1325
+      },
+      "paired_ndcg@10": {
+        "queries": 40,
+        "mean_diff": 0.0074,
+        "better": 20,
+        "worse": 16,
+        "sign_permutation_p": 0.461
+      }
+    },
+    "dense": {
+      "builtin": {
+        "recall@5": 0.2443,
+        "recall@5_strict": 0.275,
+        "p@5": 0.67,
+        "ndcg@10": 0.5533,
+        "unjudged@10": 0.085
+      },
+      "kordoc": {
+        "recall@5": 0.252,
+        "recall@5_strict": 0.3051,
+        "p@5": 0.685,
+        "ndcg@10": 0.5748,
+        "unjudged@10": 0.235
+      },
+      "paired_ndcg@10": {
+        "queries": 40,
+        "mean_diff": 0.0216,
+        "better": 24,
+        "worse": 11,
+        "sign_permutation_p": 0.08
+      }
+    },
+    "rrf": {
+      "builtin": {
+        "recall@5": 0.3142,
+        "recall@5_strict": 0.3963,
+        "p@5": 0.82,
+        "ndcg@10": 0.6762,
+        "unjudged@10": 0.1425
+      },
+      "kordoc": {
+        "recall@5": 0.3131,
+        "recall@5_strict": 0.4299,
+        "p@5": 0.83,
+        "ndcg@10": 0.6977,
+        "unjudged@10": 0.1625
+      },
+      "paired_ndcg@10": {
+        "queries": 40,
+        "mean_diff": 0.0215,
+        "better": 27,
+        "worse": 13,
+        "sign_permutation_p": 0.167
+      }
+    }
+  }
+}

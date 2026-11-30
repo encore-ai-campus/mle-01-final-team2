@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -49,7 +51,7 @@ class FakeMlflow:
 class EvalMlflowTest(unittest.TestCase):
     def setUp(self):
         self._runners = dict(em.RUNNERS)
-        em.RUNNERS.update({"extraction": lambda: REC, "extraction_queue": lambda: None, "verdict": lambda: REC})
+        em.RUNNERS.update({"extraction": lambda: REC, "extraction_queue": lambda: None, "verdict": lambda: REC, "retrieval": lambda: None})
 
     def tearDown(self):
         em.RUNNERS.clear()
@@ -83,6 +85,27 @@ class EvalMlflowTest(unittest.TestCase):
             em.main(["--dry-run"], mlflow=fake)
         self.assertEqual(fake.calls, [])
         self.assertIn('"suite": "extraction"', out.getvalue())
+
+    def test_label_goes_to_run_name_and_params(self):
+        fake = FakeMlflow()
+        with contextlib.redirect_stdout(io.StringIO()):
+            em.main(["--suite", "extraction", "--label", "kordoc"], mlflow=fake)
+        self.assertTrue(next(v for k, v in fake.calls if k == "run").endswith("-kordoc"))
+        self.assertEqual(next(v for k, v in fake.calls if k == "params")["label"], "kordoc")
+
+    def test_attachment_engine_reads_latest_extraction_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            self.assertEqual(em.attachment_engine(root), "none")
+            ext = root / "data/bizinfo/extracted"
+            for name, rep in (("20261124_094715", {"files": 3}),
+                              ("20261124_101546", {"files": 4, "engines": {"kordoc": 3, "builtin": 1}, "kordoc_version": "4.25.33"}),
+                              ("00_manual_x", {"files": 1})):
+                (ext / name).mkdir(parents=True)
+                (ext / name / "extraction_report.json").write_text(json.dumps(rep), encoding="utf-8")
+            self.assertEqual(em.attachment_engine(root), "kordoc-4.25.33(builtin 1·kordoc 3)")
+            (ext / "20261124_101546" / "extraction_report.json").write_text(json.dumps({"files": 4}), encoding="utf-8")
+            self.assertEqual(em.attachment_engine(root), "builtin(builtin 4)")
 
     def test_unknown_suite_is_rejected(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
