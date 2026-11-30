@@ -103,6 +103,49 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
 
 이미지 빌드는 PR마다 `images` 작업이 확인한다(올리지 않음). GHCR에 올리려면 Actions → images → Run workflow에서 push를 켠다. 그때 서버는 `API_IMAGE=ghcr.io/encore-ai-campus/mle-01-final-team2/api:latest`로 받아 빌드 없이 띄울 수 있다(`docker compose ... pull api && up -d --no-build`, 비공개 패키지면 서버에서 `docker login ghcr.io` 필요).
 
+## 6-1. 자동 배포 (GitHub Actions → OIDC → SSM, 사용자 결정 2026-11-30, 팀 검토 전)
+
+`.github/workflows/deploy-aws.yml`은 세 단계로 배포한다.
+1. 이미지를 GHCR에 올린다(`:<커밋>`, `:latest`)
+2. GitHub OIDC로 AWS 배포 역할을 몇 분만 맡는다
+3. SSM Run Command로 서버에서 `deploy/aws/deploy.sh`를 돌린다
+   - 이 스크립트는 `git checkout <커밋>` → 이미지 pull → `up -d --no-build` → 컨테이너 안 `/health` 확인 순서로 돈다
+   - **`/health`가 실패하면 앞 이미지로 되돌린다**
+
+저장소에 AWS 액세스 키나 SSH 키를 두지 않는다. 아래 1~5는 콘솔에서 사용자가 직접 한다. 역할 만들기는 권한을 바꾸는 일이라 Claude가 대신 하지 않는다.
+
+1. **OIDC 공급자**(IAM → Identity providers → Add provider, 계정에 한 번만 만든다)
+   - 종류: OpenID Connect
+   - URL: `https://token.actions.githubusercontent.com`
+   - Audience: `sts.amazonaws.com`
+2. **배포 역할**(IAM → Roles → Create role → Custom trust policy)
+   - 이름 예: `jiwongak-gha-deploy`
+   - 신뢰 정책: `deploy/aws/iam/github-oidc-trust.json`. `<ACCOUNT_ID>`를 바꿔 넣는다
+   - 인라인 권한 정책: `deploy/aws/iam/github-deploy-policy.json`. `<ACCOUNT_ID>`·`<REGION>`을 바꿔 넣는다
+   - 다른 정책은 붙이지 않는다
+3. **서버 쪽**
+   - EC2에 인스턴스 역할(관리형 정책 `AmazonSSMManagedInstanceCore`)을 붙인다
+   - EC2에 태그 `Project=jiwongak`를 단다
+   - Ubuntu 24.04 공식 AMI에는 SSM 에이전트가 들어 있다. Systems Manager → Fleet Manager에 서버가 보이면 된다
+   - 그다음 보안 그룹의 22번(SSH)을 닫아도 배포·접속(Session Manager)이 된다
+4. **서버에서 한 번**
+   - §6의 2·3·4번(저장소 받기, 데이터 올리기, `.env`)을 먼저 한다
+   - GHCR 패키지가 비공개면 `read:packages` 권한만 있는 토큰으로 `docker login ghcr.io`를 한다. 토큰은 사용자가 서버에서 직접 넣는다
+   - 패키지를 공개로 바꾸면 로그인이 필요 없다
+5. **GitHub 저장소 Variables**(Settings → Secrets and variables → Actions → **Variables**. 비밀 값이 아니다)
+   - `AWS_ROLE_ARN`, `AWS_REGION`(`ap-northeast-2`), `EC2_INSTANCE_ID`
+   - 선택: `API_DOMAIN`(밖에서 `/health` 확인), `DEPLOY_USER`, `DEPLOY_DIR`, `AUTO_DEPLOY`
+   - 배포 승인을 사람이 하게 하려면 Settings → Environments → `production`에 Required reviewers를 건다
+6. **실행**
+   - Actions → deploy-aws → Run workflow(main)
+   - `AUTO_DEPLOY=true`로 두면 API 코드가 main에 합쳐질 때마다 배포한다. 처음에는 수동 실행만 쓰는 것을 권한다
+
+알아 둘 점:
+- 데이터(`data/`)는 이 워크플로가 바꾸지 않는다. 데이터가 바뀌면 §6의 3번을 따로 한다
+- 서버 저장소는 배포 뒤 해당 커밋에 detached 상태로 남는다. 손으로 업데이트할 때는 `git checkout main && git pull`부터 한다
+- 손으로 배포·되돌리기를 할 때도 같은 스크립트를 쓴다. 예: `bash deploy/aws/deploy.sh ghcr.io/encore-ai-campus/mle-01-final-team2/api:<커밋>`
+- 지금 떠 있는 이미지는 서버 `~/jiwongak/.deploy_image`에 적힌다
+
 ## 7. Supabase·Aura 새 계정 만들기 (2026-11-30 예정, 사용자 결정 2026-11-29, 팀 검토 전)
 
 §6의 4번(비밀 값)보다 먼저 한다. 계정 만들기·로그인·키 복사는 사용자가 직접 한다.
