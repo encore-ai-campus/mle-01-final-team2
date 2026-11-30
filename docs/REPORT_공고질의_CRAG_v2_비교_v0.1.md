@@ -6,7 +6,7 @@
 - 코드
   - CRAG v2: [`agent/agents/notice_qa.py`](../agent/agents/notice_qa.py) (`build_notice_qa(..., crag="v2")`)
   - 평가 도구: [`tools/eval_crag.py`](../tools/eval_crag.py)
-  - Claude provider(실험용): [`agent/llm/providers.py`](../agent/llm/providers.py) `AnthropicProvider`, 설정 [`config/models.eval_claude.yaml`](../config/models.eval_claude.yaml)
+  - 모델 설정: 이 실험은 Claude로 했다(당시 OpenAI 지출 한도). 이후 OpenAI로 일원화하며 Claude 연결 코드·설정은 지웠고, 다시 돌릴 때는 [`config/models.eval_openai.yaml`](../config/models.eval_openai.yaml)(gpt-6-luna)을 쓴다(§7)
   - 시험: [`tests/test_notice_qa_crag.py`](../tests/test_notice_qa_crag.py)
 - 결과 파일: `data/eval/crag/`
 - 갱신(같은 날): 사람 판정 150쌍을 qrels에 반영해 다시 채점하고 부트스트랩으로 차이를 확인했다(§3.4). 전체 고도화 작업 정리는 [`REPORT_에이전트_고도화_작업정리_v0.1.md`](REPORT_에이전트_고도화_작업정리_v0.1.md)
@@ -154,13 +154,14 @@ v1 < v2 < v2.1 순서는 그대로이고, 차이는 조금 커졌다. 질문 단
 
 ```powershell
 uv run python tools/eval_crag.py split
-$env:MODELS_CONFIG="config/models.eval_claude.yaml"; $env:CLAUDE_MODEL="claude-opus-5-5"; $env:CLAUDE_EFFORT="low"
-uv run --with anthropic python tools/eval_crag.py run --crag v1 --split test --price-in 4 --price-out 20 --out data/eval/crag/v1_claude_test.json
-uv run --with anthropic python tools/eval_crag.py run --crag v2 --split test --price-in 4 --price-out 20 --out data/eval/crag/v2_claude_test.json
-uv run python tools/eval_crag.py compare data/eval/crag/v1_claude_test.json data/eval/crag/v2_claude_test.json
+$env:MODELS_CONFIG="config/models.eval_openai.yaml"
+uv run python tools/eval_crag.py run --crag v1 --split test --out data/eval/crag/v1_gpt_test.json
+uv run python tools/eval_crag.py run --crag v2 --split test --out data/eval/crag/v2_gpt_test.json
+uv run python tools/eval_crag.py compare data/eval/crag/v1_gpt_test.json data/eval/crag/v2_gpt_test.json
 ```
 
-- 키는 `.env`의 `ANTHROPIC_API_KEY`를 쓴다(값은 출력·기록하지 않는다). `anthropic` 패키지는 서비스 의존성에 넣지 않아 `--with anthropic`으로 붙인다.
+- 키는 `.env`의 `OPENAI_API_KEY`를 쓴다(값은 출력·기록하지 않는다). 비용을 달러로 적으려면 `--price-in`·`--price-out`(1M 토큰당 달러)을 붙인다.
+- 위 §3의 숫자는 Claude Opus 5.5로 낸 것이다(`data/eval/crag/*_claude_*.json`). gpt-6-luna로 다시 재면 숫자가 달라질 수 있다.
 - 모델 없이(규칙만) 기준선: `--no-router`(`data/eval/crag/v1_rule_*.json`).
 - 이번 실험 전체 비용: 약 $2.7(개발 5회 + 시험 3회).
 - 같은 설정도 모델 응답이 실행마다 조금 달라 점수가 ±0.01~0.03 흔들린다. 결론을 굳히려면 같은 설정을 2~3번 돌려 평균을 낸다.

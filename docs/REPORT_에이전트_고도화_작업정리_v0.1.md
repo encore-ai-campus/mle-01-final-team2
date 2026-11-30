@@ -14,7 +14,7 @@
 | 평가 체계 | v1·v2 비교 평가 도구, 공고 내용 질의 골든셋 160문항(사람 검수) | 실제 쓰임(공고 하나를 정해 두고 묻기)에 맞는 평가셋 확보 |
 | 정답 신뢰도 | 검색 평가셋 사람 판정 150쌍을 qrels에 반영 | 판정 없는 쌍 198 → 123, 사람-LLM 일치도 측정 |
 | 사용자 경험 | 거절할 때 질문 종류별 안내 + 공고 링크, 예·아니요 결론 먼저 | 사람 검수 피드백 반영(시험 통과, 실제 모델 확인은 남음) |
-| 모델 연결 | Claude 연결(실험용), OpenAI 추론 모델 옵션, 평가 전용 설정 2개 | 서비스 설정(`config/models.yaml`)은 그대로 |
+| 모델 연결 | OpenAI 추론 모델 옵션, 평가 전용 설정(OpenAI). 실험 중 쓴 Claude 연결은 OpenAI로 일원화하며 제거 | 서비스 설정(`config/models.yaml`)은 그대로 |
 
 파일별로 무엇을 바꿨는지는 §9에 정리했다.
 
@@ -111,11 +111,11 @@
 
 | 파일 | 내용 |
 |---|---|
-| [`agent/llm/providers.py`](../agent/llm/providers.py) | `AnthropicProvider`(Claude, 공식 SDK). `OpenAICompatProvider`에 추론 모델 옵션(`reasoning`: temperature 없이 `max_completion_tokens`·`reasoning_effort`, 팀 도구들과 같은 방식). 기본값은 기존 요청 그대로 |
-| [`agent/llm/router.py`](../agent/llm/router.py) | `type: anthropic` 읽기, OpenAI 설정에 기본 주소·모델·추론 옵션 읽기 |
+| [`agent/llm/providers.py`](../agent/llm/providers.py) | `OpenAICompatProvider`에 추론 모델 옵션(`reasoning`: temperature 없이 `max_completion_tokens`·`reasoning_effort`, 팀 도구들과 같은 방식). 기본값은 기존 요청 그대로 |
+| [`agent/llm/router.py`](../agent/llm/router.py) | OpenAI 설정에 기본 주소·모델·추론 옵션 읽기 |
 | [`config/models.eval_openai.yaml`](../config/models.eval_openai.yaml) | **평가 기본**: gpt-6-luna 직접 호출(`OPENAI_API_KEY`) |
-| [`config/models.eval_claude.yaml`](../config/models.eval_claude.yaml) | OpenAI 지출 한도 동안 쓴 Claude 설정 |
 
+- **OpenAI로 일원화(2026-11-30).** OpenAI 지출 한도 동안 Claude(`AnthropicProvider`, `config/models.eval_claude.yaml`)로 실험했고, 이후 팀이 쓰는 GPT만 쓰기로 해서 Claude 연결 코드와 설정은 지웠다. 그때 낸 결과(`data/eval/crag/*_claude_*.json`, 골든셋 초안)는 기록으로 남긴다.
 - 외부 모델은 설명(answer) 역할에 쓰지 않는다. 로컬 시험에서만 `LLM_ALLOW_EXTERNAL_ANSWER=1`로 허용(11-28 결정).
 - 서비스 설정(`config/models.yaml`, 자체 Qwen/vLLM 예정)은 바꾸지 않았다.
 
@@ -182,14 +182,12 @@ uv run python -m unittest tests.test_notice_qa_crag tests.test_orchestration tes
 |---|---|---|
 | `OpenAICompatProvider.__init__` | `temperature`, `max_tokens` | `reasoning`, `reasoning_effort` 인자 추가(기본 꺼짐) |
 | `OpenAICompatProvider._create` | 늘 `temperature`·`max_tokens`로 요청 | `reasoning=True`면 `max_completion_tokens`·`reasoning_effort`로 요청(gpt-6-luna 등 추론 모델). 꺼져 있으면 예전과 같음 |
-| 새 클래스 `AnthropicProvider` | — | Claude 연결(공식 `anthropic` SDK, 필요할 때만 import). 시스템 메시지 분리, 노력 수준, 오류를 기존 분류(`ProviderUnavailable`/`LLMError`)로 변환, 구조화 출력은 JSON 프롬프트 + 검증 1회 재시도 |
 
 **[`agent/llm/router.py`](../agent/llm/router.py)** (설정 읽기)
 
 | 위치 | 전 | 후 |
 |---|---|---|
 | `load_router` openai_compat | 주소·모델을 환경변수에서만 읽음 | 환경변수가 없으면 설정 파일의 `base_url`·`model` 기본값을 씀. `reasoning: true`면 추론 모델 옵션(`max_tokens`, `reasoning_effort`/`reasoning_effort_env`) 전달 |
-| `load_router` 새 type | — | `type: anthropic` 읽기(`model_env`, `api_key_env`, `effort_env`, `timeout_s`, `data_policy`) |
 
 **데이터 정답**
 
@@ -203,7 +201,6 @@ uv run python -m unittest tests.test_notice_qa_crag tests.test_orchestration tes
 | 파일 | 내용 |
 |---|---|
 | `config/models.eval_openai.yaml` | 평가 전용: gpt-6-luna 직접 호출 |
-| `config/models.eval_claude.yaml` | 평가 전용: Claude |
 | `tools/eval_crag.py` | v1·v2 비교 평가(분할, 근거·거절 F1, 비용) |
 | `tools/build_notice_qa_set.py` | 공고 질의 골든셋 만들기(select·draft·sheet·merge) |
 | `tests/test_notice_qa_crag.py` | 시험 10개 |

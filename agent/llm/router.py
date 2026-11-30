@@ -176,16 +176,6 @@ def load_router(config_path: str | Path | None = None, env: Mapping[str, str] | 
                 name, base_url=base_url, model=model, api_key=env.get(p.get("api_key_env", "")) or None, timeout_s=timeout,
                 data_policy=env.get(p.get("data_policy_env", "")) or p.get("data_policy", "self_hosted"), json_schema=bool((p.get("capabilities") or {}).get("json_schema")),
                 http_client=http_client, **extra)
-        elif p["type"] == "anthropic":  # Claude(실험·평가용, 사용자 결정 2026-11-30, 팀 검토 전)
-            model = env.get(p.get("model_env", ""))
-            if not model:
-                continue
-            from .providers import AnthropicProvider
-
-            timeout = float(env.get(p.get("timeout_s_env", ""), "") or p.get("timeout_s", 60))
-            providers[name] = AnthropicProvider(
-                name, model=model, api_key=env.get(p.get("api_key_env", "")) or None, timeout_s=timeout,
-                data_policy=p.get("data_policy", "external"), effort=env.get(p.get("effort_env", "")) or p.get("effort"))
         else:
             raise ValueError(f"알 수 없는 provider type: {p['type']} ({name})")
     roles = {r: [v["primary"], *v.get("fallbacks", [])] for r, v in (cfg.get("roles") or {}).items()}
