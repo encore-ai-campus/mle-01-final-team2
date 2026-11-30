@@ -59,6 +59,12 @@ class KeepaliveTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             ping_supabase({"SUPABASE_URL": "u", "SUPABASE_SECRET_KEY": "k"}, get=lambda *a, **k: FakeResponse(401))
 
+    def test_supabase_rest_url_from_dashboard_is_not_doubled(self):
+        seen = {}
+        for raw in ("https://x.supabase.co/rest/v1/", "https://x.supabase.co/rest/v1", " https://x.supabase.co/auth/v1 "):
+            ping_supabase({"SUPABASE_URL": raw, "SUPABASE_SECRET_KEY": "k"}, get=lambda url, **kw: seen.update(url=url) or FakeResponse(200))
+            self.assertEqual(seen["url"], "https://x.supabase.co/rest/v1/ingest_runs")
+
     def test_neo4j_runs_a_read_query(self):
         calls = []
         ping_neo4j({"NEO4J_URI": "neo4j+s://x", "NEO4J_USERNAME": "u", "NEO4J_PASSWORD": "p"},
