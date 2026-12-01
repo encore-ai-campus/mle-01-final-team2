@@ -345,16 +345,22 @@ def validate(notices: list[dict], chunks: list[dict], kraw: Path, report: dict) 
 
 
 def carry_closed(prev_dir: Path | None, notices: list[dict], chunks: list[dict]) -> tuple[list[dict], list[dict], dict]:
-    """이전 정리층의 기업마당 공고 중 이번에 없는 것을 CLOSED로 이어 붙인다. 이전 값은 그대로 두고 상태만 바꾼다."""
+    """이전 정리층 공고 중 이번 수집에 없는 것을 CLOSED로 이어 붙인다. 이전 값은 그대로 두고 상태만 바꾼다.
+
+    기업마당은 API가 모집 중 공고만 주므로 사라지면 마감(NOT_IN_CURRENT_API)이다. K-Startup은 수집 범위가 "접수 시작일 1년 이내"라
+    오래된 공고가 범위 밖으로 빠진다(OUT_OF_COLLECTION_WINDOW). 2026-12-01 전에는 기업마당만 이어 붙여, 11-30 수집에서 범위를 벗어난
+    K-Startup 마감 공고 45개가 스냅숏과 보관소 어디에도 남지 않았다(Aura에만 남음).
+    """
     if not prev_dir or not (prev_dir / "notices.jsonl").exists():
         return [], [], {"from": None, "notices": 0}
     have = {n["notice_id"] for n in notices}
     rows = [json.loads(l) for l in (prev_dir / "notices.jsonl").read_text(encoding="utf-8").split("\n") if l.strip()]
     carried = []
     for r in rows:
-        if r["source_system"] != "BIZINFO" or r["notice_id"] in have:
+        if r["notice_id"] in have:
             continue
-        r = {**r, "is_open": False, "period_status": "CLOSED", "closed_reason": r.get("closed_reason") or "NOT_IN_CURRENT_API",
+        why = "NOT_IN_CURRENT_API" if r["source_system"] == "BIZINFO" else "OUT_OF_COLLECTION_WINDOW"
+        r = {**r, "is_open": False, "period_status": "CLOSED", "closed_reason": r.get("closed_reason") or why,
              "closed_detected_at": r.get("closed_detected_at") or TODAY}
         carried.append(r)
     ids = {r["notice_id"] for r in carried}
@@ -374,7 +380,7 @@ def main() -> None:
     latest = REPO / "data" / "cleaned" / "LATEST"
     prev = latest.read_text(encoding="utf-8").strip() if latest.exists() else None
     ap.add_argument("--no-latest", action="store_true", help="data/cleaned/LATEST를 바꾸지 않는다(파이프라인이 검증·마감 분리 뒤에 바꾼다)")
-    ap.add_argument("--carry-closed-from", default=prev, help="이번 수집에 없는 기업마당 공고를 이어 올 이전 정리층 폴더 이름(기본: 지금 LATEST). none이면 안 함")
+    ap.add_argument("--carry-closed-from", default=prev, help="이번 수집에 없는 공고(기업마당·K-Startup)를 이어 올 이전 정리층 폴더 이름(기본: 지금 LATEST). none이면 안 함")
     args = ap.parse_args()
     global TODAY
     TODAY = args.today
@@ -387,7 +393,7 @@ def main() -> None:
     if carry_name is None and args.carry_closed_from == TODAY.replace("-", ""):  # 같은 날 다시 돌리면 이전 보고서의 출처를 쓴다
         old = REPO / "data" / "cleaned" / args.carry_closed_from / "cleaning_report.json"
         carry_name = (json.loads(old.read_text(encoding="utf-8")).get("carried_closed") or {}).get("from") if old.exists() else None
-    cn, cc, carried = carry_closed(REPO / "data" / "cleaned" / carry_name if carry_name else None, bn, bc)
+    cn, cc, carried = carry_closed(REPO / "data" / "cleaned" / carry_name if carry_name else None, bn + kn, bc + kc)
     notices, chunks = bn + cn + kn, bc + cc + kc
     rel = related_groups(notices)
     out = REPO / "data" / "cleaned" / TODAY.replace("-", "")

@@ -81,6 +81,22 @@ class SplitTests(unittest.TestCase):
         self.assertEqual([c["chunk_id"] for c in read(self.arch / "chunks.jsonl")], ["K:2#1"])
 
 
+class BackfillTests(unittest.TestCase):
+    def test_backfill_adds_only_missing_and_is_idempotent(self):
+        tmp = Path(tempfile.mkdtemp())
+        old, cur, arch = tmp / "20261129", tmp / "20261130", tmp / "arch"
+        write(old, [notice("K:1", is_open=False), notice("K:2"), notice("K:3", is_open=False)], [chunk("K:1"), chunk("K:3")])
+        write(cur, [notice("K:2")], [chunk("K:2")])
+        write(arch, [notice("K:3", is_open=False)], [])
+        s = A.backfill(old, cur, "2026-12-01", arch)
+        self.assertEqual((s["added"], s["ids"], s["archive_total"]), (1, ["K:1"], 2))
+        r = {x["notice_id"]: x for x in read(arch / "notices.jsonl")}["K:1"]
+        self.assertEqual((r["is_open"], r["closed_reason"], r["backfilled_from"]), (False, "OUT_OF_COLLECTION_WINDOW", "20261129"))
+        self.assertEqual([c["notice_id"] for c in read(arch / "chunks.jsonl")], ["K:1"])
+        self.assertEqual(A.backfill(old, cur, "2026-12-01", arch)["added"], 0)  # 다시 돌려도 같다
+        self.assertEqual({x["notice_id"] for x in read(cur / "notices.jsonl")}, {"K:2"})  # 지금 스냅숏은 그대로
+
+
 class ArchiveReadTests(unittest.TestCase):
     def test_raw_rows_adds_archived_not_in_snapshot(self):
         tmp = Path(tempfile.mkdtemp())

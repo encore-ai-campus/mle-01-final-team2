@@ -317,3 +317,5 @@ python tools/check_graph_neo4j.py --compare before.json                     # �
 | 복구 | 다음 서버 일일 실행(12-02 05:30)이 최신 값으로 다시 쓴다. 바로 고치려면 서버에서 `bash deploy/aws/pipeline.sh` 한 번 |
 | 예방 | `sync_graph_neo4j.py`가 파일과 DB의 공고 수집일을 비교한다(`older_than_db`). 파일 최신 수집일이 DB보다 앞서고 뒤로 가는 공고가 있으면 `--apply`를 멈춘다(종료 코드 3). 비교만 할 때는 경고. 로컬 Neo4j에서 공고 5개를 12-01로 바꿔 멈춤(3)과 `--allow-older` 통과를 확인했다 |
 | 같이 찾은 것 | Aura에만 있는 K-Startup 공고 58개: 45개는 수집 범위(접수 시작일 1년 이내)를 벗어나 원본에서 사라졌는데 보관소(`data/archive/closed/`)로 옮겨지지 않은 마감 공고(보관 단계는 그날 받은 공고만 본다). 13개는 서버가 12-01에 받은 새 공고. 둘 다 지우지 않았다 |
+| 보관 수정(같은 날) | 원인: 정리층(`preprocess_notices.carry_closed`)이 이번 수집에 없는 공고를 기업마당만 이어 붙였다. 이제 K-Startup도 이어 붙인다(`closed_reason=OUT_OF_COLLECTION_WINDOW`, 수집 범위 '접수 시작일 1년 이내' 밖). 이미 빠진 45개는 `python -m tools.pipeline.archive data/cleaned/20261130 --backfill-from data/cleaned/20261129`로 로컬 보관소에 넣었다(3,751 → 3,796). 다시 만든 그래프 파일은 이 45개와 요건·조건이 Aura와 같고, Aura에만 있는 것은 서버가 12-01에 받은 새 공고 13개뿐이다 |
+| 서버 | 서버 보관소에도 45개가 없을 수 있다. 서버에 11-29 이전 스냅숏이 남아 있으면 같은 `--backfill-from` 명령을 한 번 돌린다. 없으면 다음 수집부터는 새 규칙으로 빠지지 않는다 |
