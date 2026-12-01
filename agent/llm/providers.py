@@ -53,6 +53,15 @@ class Provider(Protocol):
 
 
 _JSON_BLOCK = re.compile(r"\{.*\}", re.S)
+STRUCTURED_MODES = ("json_schema", "guided_json", "off")
+
+
+def structured_mode(value: Any) -> str:
+    """구조화 출력 방식. True·"json_schema" → json_schema, "guided_json" → guided_json, 그 밖(False·None·"off") → off."""
+    if value is True:
+        return "json_schema"
+    v = str(value or "").strip().lower()
+    return v if v in ("json_schema", "guided_json") else "off"
 
 
 def _json_instruction(schema: type[BaseModel]) -> str:
@@ -69,7 +78,7 @@ class OpenAICompatProvider:
     kind = "openai_compat"
 
     def __init__(self, name: str, base_url: str, model: str, api_key: str | None = None, timeout_s: float = 60.0,
-                 data_policy: str = "self_hosted", json_schema: bool = False, http_client: Any = None,
+                 data_policy: str = "self_hosted", json_schema: bool | str = False, http_client: Any = None,
                  temperature: float | None = 0.2, max_tokens: int = 800, reasoning: bool = False,
                  reasoning_effort: str | None = None):
         """reasoning=True: OpenAI 추론 모델(gpt-6-luna 등) 직접 호출용. temperature를 보내지 않고 max_completion_tokens·
@@ -107,9 +116,12 @@ class OpenAICompatProvider:
         msgs = list(messages)
         kw: dict[str, Any] = {}
         if schema is not None:
-            if self.json_schema:
+            mode = structured_mode(self.json_schema)
+            if mode == "json_schema":  # vLLM 최근판·OpenAI 공통 형식
                 kw["response_format"] = {"type": "json_schema",
                                          "json_schema": {"name": schema.__name__, "schema": schema.model_json_schema()}}
+            elif mode == "guided_json":  # vLLM 옛 확장 필드(요청 본문 맨 위). 게이트웨이(OpenAI 경로)는 이 필드를 뺀다
+                kw["extra_body"] = {"guided_json": schema.model_json_schema()}
             else:
                 msgs = [{"role": "system", "content": _json_instruction(schema)}, *msgs]
         last_err: Exception | None = None
