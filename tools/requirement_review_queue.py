@@ -23,6 +23,7 @@ import argparse
 import base64
 import hashlib
 import json
+import re
 import sys
 from collections import Counter
 from datetime import date, datetime
@@ -118,14 +119,52 @@ def rule_prefill(notice_id: str, source: str, source_text: str, segments: list[d
                 at = seg["start"] + c["phrase_start"]
                 if source_text[at:at + len(c["phrase_text"])] == c["phrase_text"]:
                     phrase = {"start_char": at, "end_char": at + len(c["phrase_text"])}
-            out.append({"candidate_id": f"RULE:{source_hash(json.dumps([notice_id, c['rule_id'], span], ensure_ascii=False))}",
+            out.append({"_seg": seg["start"], "candidate_id": f"RULE:{source_hash(json.dumps([notice_id, c['rule_id'], span], ensure_ascii=False))}",
                         "extraction_method": "rule", "rule_id": c["rule_id"], "condition_type": seg["condition_type"],
                         "attribute": c["attribute"], "operator": c["operator"], "value": c["value"], "concept": c.get("concept"),
                         "ambiguous": bool(c.get("ambiguous")), "raw_text": c["evidence_text"],
                         "evidence_reference": {"start_char": span[0], "end_char": span[1]},
                         "condition_reference": phrase, "condition_text": c.get("phrase_text") if phrase else None,
                         "review_status": "UNREVIEWED", "decision_possible": False})
-    return out
+    return drop_repeats(out)
+
+
+TERM_ATTRS = {"business_type", "company_size", "certification"}
+_NORM = re.compile(r"[\s「」｢｣『』ㆍ·・]")
+
+
+def _labels(value) -> set[str]:
+    if not isinstance(value, dict):
+        return set()
+    return set(value.get("labels") or ([value["label"]] if value.get("label") else []))
+
+
+def drop_repeats(cands: list[dict]) -> list[dict]:
+    """한 공고 안에서 되풀이된 규칙 후보를 뺀다(사용자 결정 2026-12-01, 팀 검토 전).
+
+    - 같은 속성·값·조건 문구가 다시 나오면(공고 요약과 첨부에 같은 문장) 처음 것만 남긴다. 구역 종류가 달라도 같다
+    - 사업 형태·규모·인증 낱말이 같은 조건 종류에서 **앞 구역**이 잡은 목록 안의 값뿐이면(「…」에 따른 중소기업 → 뒤의 "중소기업",
+      "중소ㆍ중견기업" → 뒤의 "중견기업") 같은 조건의 되풀이로 본다
+    """
+    kept, seen, terms = [], set(), {}
+    for c in cands:
+        seg = c.pop("_seg", None)
+        if c.get("extraction_method") != "rule":
+            kept.append(c)
+            continue
+        text = _NORM.sub("", c.get("condition_text") or c.get("raw_text") or "")
+        key = (c["attribute"], json.dumps(c.get("value"), ensure_ascii=False, sort_keys=True), text)
+        if key in seen:
+            continue
+        labels = _labels(c.get("value"))
+        tkey = (c["attribute"], c["condition_type"])
+        if c["attribute"] in TERM_ATTRS and labels and any(labels <= v for sg, v in terms.get(tkey, {}).items() if sg != seg):
+            continue
+        seen.add(key)
+        if c["attribute"] in TERM_ATTRS:
+            terms.setdefault(tkey, {}).setdefault(seg, set()).update(labels)
+        kept.append(c)
+    return kept
 
 
 # 모델 후보 단위 표기 → 정답셋 단위 코드(임시 기본값 2026-11-28, 팀 검토 전). 금액은 원 단위로 바꾼다
