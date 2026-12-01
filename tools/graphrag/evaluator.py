@@ -50,7 +50,8 @@ class RuleOptions:
     d2_gold_strength: str = "by_attribute"          # D-2(결정 ③) 검수 조건 강도: by_attribute(구조화 필드와 같은 규칙, 업력만 hard) | soft
     e2_sales_margin: str = "unknown_5pct"           # E-2(결정 ②) 중소기업 매출 기준 ±5%: unknown_5pct | exact
     f1_scope_varies: str = "needs_check"            # F-1(사용자 결정 2026-11-29, 팀 검토 전) '세부 사업별 상이' 공고의 hard 불충족: needs_check | off(그대로 제외)
-    g1_kstartup_age_unreviewed: str = "soft"        # G-1(사용자 결정 2026-12-01, 팀 검토 전) 본문 검수 전 K-Startup 구조화 업력 강도: soft | hard
+    g1_kstartup_age_unreviewed: str = "conditional" # G-1(사용자 결정 2026-12-01, 팀 검토 전) 본문 검수 전 K-Startup 구조화 업력 강도:
+                                                    #   conditional(본문 업력 문구가 선택지와 어긋날 때만 soft, text_guard.age_mismatch) | soft | hard
                                                     #   API 업력 선택지와 본문 업력이 달라 잘못 거르던 문제(정답 30건 판정 7,200건 중 438건, docs/REPORT_중간점검_검증_v0.1.md §3-5)
 
 
@@ -60,7 +61,7 @@ OPTION_CHOICES = {"c1_pre_founder_not_in_options": ("unsat", "unknown"), "c2_bus
                   "c6_bizinfo_org_region": ("drop", "soft"), "a1_kstartup_region": ("soft", "hard"),
                   "a3_pre_founder_missing_with_age": ("unsat", "unknown"), "a6_unreviewed_group": ("unknown", "flag"),
                   "body_priority": ("on", "off"), "d2_gold_strength": ("by_attribute", "soft"), "e2_sales_margin": ("unknown_5pct", "exact"),
-                  "f1_scope_varies": ("needs_check", "off"), "g1_kstartup_age_unreviewed": ("soft", "hard")}
+                  "f1_scope_varies": ("needs_check", "off"), "g1_kstartup_age_unreviewed": ("conditional", "soft", "hard")}
 STRUCTURED_HARD = {"business_age"}  # A-1: 구조화 필드 중 hard는 업력뿐이다. D-2 ③으로 검수 조건도 같은 규칙을 쓴다
 SME_STATUSES = {"certified", "expected"}  # E-5: 중소기업확인서 보유 / 중소기업 예정(확인서 미보유)
 ALL_AGE_RANGES = sorted(AGE_OPTION_RANGES.values())
@@ -492,7 +493,8 @@ def apply_condition_options(notice: dict, opts: RuleOptions) -> list[dict]:
     conds = notice.get("conditions", [])
     body = body_attributes(notice) if opts.body_priority == "on" else set()
     src = notice.get("source")
-    age_soft = (opts.g1_kstartup_age_unreviewed == "soft" and src == "KSTARTUP" and notice.get("text_requirements", "unparsed") != "reviewed")
+    age_soft = (src == "KSTARTUP" and notice.get("text_requirements", "unparsed") != "reviewed"
+                and (opts.g1_kstartup_age_unreviewed == "soft" or (opts.g1_kstartup_age_unreviewed == "conditional" and bool(notice.get("age_mismatch")))))
     if (opts.c2_business_age_all_options != "drop" and opts.c6_bizinfo_org_region == "soft" and opts.a1_kstartup_region == "soft"
             and not body and not age_soft):
         return conds

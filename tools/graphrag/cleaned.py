@@ -16,7 +16,7 @@ from pathlib import Path
 
 from .evaluator import parse_age_options, parse_applicant_options, parse_business_age_options
 from .regions import REPO, RegionGraph
-from .text_guard import fingerprint, varies_hit
+from .text_guard import age_mismatch_hit, fingerprint, varies_hit
 
 CLEANED = REPO / "data" / "cleaned"
 ARCHIVE = REPO / "data" / "archive" / "closed"
@@ -98,7 +98,9 @@ def load_cleaned(rg: RegionGraph | None = None, archive: Path | None = None) -> 
                         "text_sources": {"api": True, "attachment": bool((r.get("attachments") or {}).get("text_extracted"))},
                         "related_group_id": r.get("related_group_id"),
                         "eligibility_sha256": fingerprint(r.get("eligibility_text")),
-                        "scope_varies": varies_hit(r.get("eligibility_text"), r.get("body_text"))})
+                        "scope_varies": varies_hit(r.get("eligibility_text"), r.get("body_text")),
+                        "age_mismatch": age_mismatch_hit(st.get("business_age_raw"), r.get("eligibility_text"), r.get("body_text"))
+                        if r["source_system"] == "KSTARTUP" else None})
     chunks = [{**c, "source": c["source_system"]} for c in _jsonl(d / "chunks.jsonl")]
     if archived:
         keep = _archived_chunk_ids(archived, d.name, int(os.environ.get("ARCHIVE_CHUNK_DAYS", "90")))
