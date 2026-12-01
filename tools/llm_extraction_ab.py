@@ -74,8 +74,8 @@ ONTOLOGY = COMMON + """
 - APPLICANT_ADDRESS 신청자(개인) 주소·거주지. 표기는 BUSINESS_LOCATION과 같다
 - BUSINESS_AGE 업력(창업·개업 후 경과). value 숫자, unit "YEAR". "7년 이내"→LTE 7, "7년 미만"→LT 7, "3년 이상"→GTE 3
 - REPRESENTATIVE_AGE 대표자 나이. APPLICANT_AGE 그 밖의 신청자(개인·팀원) 나이. 만 나이 숫자, unit "YEAR", 범위는 BETWEEN [하한, 상한]
-- BUSINESS_TYPE 기업 형태·규모(중소기업, 소상공인, 중견기업, 사회적기업, 예비사회적기업, 마을기업, 자활기업, 협동조합, 사회적협동조합, 소셜벤처기업, 영리법인 등). value 원문 명칭, 여러 개면 IN
-- CERTIFICATION 보유 인증·지정(벤처기업 확인, 이노비즈, 메인비즈, 기업부설연구소 인정, 여성기업 확인 등). value 원문 명칭
+- BUSINESS_TYPE 기업 형태·규모(중소기업, 소상공인, 중견기업, 협동조합, 사회적협동조합, 소셜벤처기업, 영리법인 등). value 원문 명칭, 여러 개면 IN
+- CERTIFICATION 보유 인증·지정(벤처기업 확인, 이노비즈, 메인비즈, 기업부설연구소 인정, 여성기업 확인, 사회적기업·예비사회적기업·마을기업·예비마을기업·자활기업 등). value 원문 명칭
 - APPLICANT_TYPE 신청 주체 구분(예비창업자, 개인, 대학생, 일반기업 등)
 - INDUSTRY 업종·분야. REVENUE 매출액(value 원 단위 숫자, unit "KRW"). EMPLOYEE_COUNT 상시 근로자 수(unit "PERSON")
 - 그 밖에 허용 필드: """ + ", ".join(FIELDS) + f""". 맞는 필드가 없으면 UNCLASSIFIED.

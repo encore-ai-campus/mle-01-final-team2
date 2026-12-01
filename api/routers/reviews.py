@@ -32,7 +32,7 @@ FIELDS = [
     {"field": "BUSINESS_TYPE", "label": "기업 유형(중소기업 등)", "kind": "labels", "unit": None, "evaluated": True},
     {"field": "CERTIFICATION", "label": "인증·확인서", "kind": "labels", "unit": None, "evaluated": False},
     {"field": "INDUSTRY", "label": "업종", "kind": "labels", "unit": None, "evaluated": False},
-    {"field": "APPLICANT_TYPE", "label": "신청자 유형(사회적기업 등)", "kind": "labels", "unit": None, "evaluated": False},
+    {"field": "APPLICANT_TYPE", "label": "신청자 유형(예비창업자·대학 등)", "kind": "labels", "unit": None, "evaluated": False},
     {"field": "EMPLOYEE_COUNT", "label": "상시 근로자 수", "kind": "number", "unit": "PERSON", "evaluated": False},
     {"field": "REVENUE_FINANCIAL", "label": "매출·재무", "kind": "number", "unit": None, "evaluated": False},
     {"field": "QUALITATIVE_QUALIFICATION", "label": "정성 자격(초격차 기업 등)", "kind": "text", "unit": None, "evaluated": False},

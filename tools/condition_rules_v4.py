@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import build_gold_v12 as g12  # noqa: E402
 import condition_recall_analysis as ra  # noqa: E402
 import condition_rules_v3 as r3  # noqa: E402
+from graphrag.social_economy import social_economy_field  # noqa: E402
 import evaluate_conditions_v12 as v12  # noqa: E402
 
 v2 = r3.v2
@@ -138,6 +139,7 @@ def c1_conventions(row, preds):
     fm, text, out = ra.field_map(), row["raw_text"], []
     for c in preds:
         field = fm.get(c["field"], fm["__default__"]) if c.get("field") else None
+        field = social_economy_field(field, c.get("value"))  # 결정 시트 1-2 ①: 사회적경제 기업은 인증(2026-12-01)
         s, e = r3._loc(c)
         ns, ne, _ = g12.respan(text, s, e, field)
         value = ra.n1_range(c.get("value")) if c.get("operator") == "BETWEEN" else c.get("value")

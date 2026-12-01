@@ -26,9 +26,9 @@ class ApplicantProfile(BaseModel):
         default=None, description="certified=중소기업확인서 보유, expected=중소기업 예정(확인서 없음) (E-5)")
     sme_facts: dict | None = Field(default=None, description="중소기업 상세 입력(선택): 업종 코드·평균매출액·자산총액·독립성 등")
     business_types: list[str] | None = Field(default=None, max_length=20,
-                                             description="사업 형태(사회적기업·협동조합 등). 하나라도 맞으면 충족, 빈 목록은 '해당 없음'(G-2)")
+                                             description="사업 형태(협동조합·소셜벤처기업 등). 하나라도 맞으면 충족, 빈 목록은 '해당 없음'(G-2)")
     certifications: list[str] | None = Field(default=None, max_length=20,
-                                             description="보유 인증·확인(벤처기업·이노비즈·기업부설연구소 등). 빈 목록은 '해당 없음'(G-2)")
+                                             description="보유 인증·확인(벤처기업·이노비즈·기업부설연구소, 사회적기업·마을기업·자활기업과 그 예비 등). 빈 목록은 '해당 없음'(G-2)")
     employees: int | None = Field(default=None, ge=0, description="상시 근로자 수(G-2)")
     revenue_krw: float | None = Field(default=None, ge=0, description="최근 결산연도 매출액(원)(G-2)")
 

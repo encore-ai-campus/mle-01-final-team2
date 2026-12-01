@@ -18,6 +18,7 @@ from datetime import date
 
 from .condition_schema import requirement_groups
 from .regions import RegionGraph
+from .social_economy import SOCIAL_ECONOMY
 
 SAT, UNSAT, UNK = "SATISFIED", "UNSATISFIED", "UNKNOWN"
 ELIGIBLE, NOT_ELIGIBLE, NEEDS_CHECK = "ELIGIBLE", "NOT_ELIGIBLE", "NEEDS_CHECK"
@@ -80,8 +81,9 @@ class Profile:
     business_start_date: date | str | None = None  # A-2: 사업 개시일을 넣으면 업력을 기준일로 정확히 계산한다
     birth_date: date | str | None = None  # A-4·D-5: 대표자 생년월일을 넣으면 만 나이를 기준일로 계산한다
     # G-2(사용자 결정 2026-12-01, 팀 검토 전): 판정 가능한 속성 확대. None은 '모름', 빈 목록은 '해당 없음'
-    business_types: list[str] | None = None  # 사업 형태(사회적기업·협동조합·소셜벤처기업 등). 하나라도 맞으면 충족
-    certifications: list[str] | None = None   # 보유 인증·확인(벤처기업·이노비즈·기업부설연구소 등)
+    business_types: list[str] | None = None  # 사업 형태(협동조합·소셜벤처기업 등). 하나라도 맞으면 충족
+    # 보유 인증·확인(벤처기업·이노비즈·기업부설연구소, 사회적기업·마을기업·자활기업과 그 예비 등). 사회적경제 기업은 결정 시트 1-2 ①
+    certifications: list[str] | None = None
     employees: int | None = None              # 상시 근로자 수
     revenue_krw: float | None = None          # 최근 결산연도 매출액(원)
 
@@ -394,13 +396,25 @@ SME_LABEL = "중소기업"
 
 
 def _certification(labels: list[str], prof: Profile) -> tuple[str, str]:
-    """G-2: 인증·확인 조건. 입력한 인증 이름이 조건 낱말에 들어 있으면(기업부설연구소 ⊂ 기업부설연구소 인정서) 충족."""
+    """G-2: 인증·확인 조건. 입력한 인증 이름이 조건 낱말에 들어 있으면(기업부설연구소 ⊂ 기업부설연구소 인정서) 충족.
+
+    사회적경제 기업(1-2 ①, 사용자 결정 2026-12-01, 팀 검토 전)은 이름이 같아야 충족이다(사회적기업 ⊂ 예비사회적기업이라 포함으로 보면 틀린다).
+    예전에 사업 형태(business_types)로 저장한 사회적경제 기업도 인증으로 본다."""
     have = _declared(prof.certifications)
-    if have is None:
+    old = {x.strip() for x in prof.business_types or [] if x and x.strip() in SOCIAL_ECONOMY}
+    if have is None and not old:
         return UNK, f"보유 인증({', '.join(labels)}) 미입력"
-    hit = sorted({x for x in labels for h in have if h and (h in x or x in h)})
+    have = (have or set()) | old
+
+    def same(h: str, x: str) -> bool:
+        if h in SOCIAL_ECONOMY or x in SOCIAL_ECONOMY:
+            return h == x
+        return h in x or x in h
+    hit = sorted({x for x in labels for h in have if h and same(h, x)})
     if hit:
         return SAT, f"인증 {', '.join(hit)} 보유(입력)"
+    if prof.certifications is None:  # 사업 형태에 사회적경제 기업만 있고 인증은 입력하지 않았다
+        return UNK, f"보유 인증({', '.join(labels)}) 미입력"
     return UNSAT, f"입력한 인증({', '.join(sorted(have)) or '해당 없음'})에 {', '.join(labels)} 없음"
 
 

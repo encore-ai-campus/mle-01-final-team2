@@ -4,7 +4,7 @@
   "status": "초안, 사용자 결정(2026-11-29, 팀 검토 전). 조건·값은 v1.2와 같고 alternate_evidence·review_note만 더했다. 공식 채점은 v1.2",
   "source": {
     "dir": "data/goldsets/conditions/v1.2/20261129/final30/development",
-    "reviewed_condition_gold.jsonl": "fce945a628d541a3b302c80ac770c03b2498023be2f5715f7648a5a871440767",
+    "reviewed_condition_gold.jsonl": "28453679c121dcbe0af85220790204a7f83224b9ccb93c1bbbd70977badfc988",
     "reviewed_logic_gold.jsonl": "e74adee73086cf1304ecee9d06f988c0f6af86c4149a9c7eb439e6a9509e08e3"
   },
   "notices": 30,
