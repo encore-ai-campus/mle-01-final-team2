@@ -178,6 +178,25 @@ class TestBuild(unittest.TestCase):
         self.assertLess(k_open, k_closed)
         self.assertIn("마감·상태 미상", reasons)
 
+    def test_service_order_nearest_deadline_then_views_then_recent(self):
+        rows = [{"notice_id": n, "is_open": True, "deadline": None} for n in ("A", "B", "C", "D", "E", "F")]
+        info = {"A": {"is_open": True, "deadline": "2026-12-20", "fetched_at": "2026-11-30T10:00:00+09:00"},
+                "B": {"is_open": True, "deadline": "2026-12-03", "fetched_at": "2026-11-29T10:00:00+09:00"},
+                "C": {"is_open": True, "deadline": None, "fetched_at": "2026-11-28T10:00:00+09:00"},
+                "D": {"is_open": True, "deadline": None, "fetched_at": "2026-11-30T10:00:00+09:00"},
+                "E": {"is_open": False, "deadline": "2026-12-05", "fetched_at": "2026-11-30T10:00:00+09:00"},
+                "F": {"is_open": True, "deadline": "2026-11-20", "fetched_at": "2026-11-30T10:00:00+09:00"}}  # 마감 지남
+        got = Q.service_order(rows, info, "2026-12-01")
+        self.assertEqual([r["notice_id"] for r in got], ["B", "A", "D", "C", "E", "F"])
+        self.assertEqual(got[0]["d_day"], 2)
+        self.assertFalse(got[-1]["is_open"])  # 엔진 스냅샷 뒤 마감이 지나면 모집 중으로 보지 않는다
+        self.assertNotIn("d_day", rows[0])  # 원래 행은 그대로
+
+    def test_service_order_uses_view_count_when_present(self):
+        rows = [{"notice_id": "A", "is_open": True, "deadline": None, "fetched_at": "2026-11-30"},
+                {"notice_id": "B", "is_open": True, "deadline": None, "fetched_at": "2026-11-01", "view_count": 50}]
+        self.assertEqual([r["notice_id"] for r in Q.service_order(rows, None, "2026-12-01")], ["B", "A"])
+
     def test_pilot_notice_goes_first(self):
         k_pilot, reasons = Q.priority(NOTICE, False, "2026-11-24", focus=True)
         k_soon, _ = Q.priority({**NOTICE, "deadline": "2026-11-30"}, True, "2026-11-24")

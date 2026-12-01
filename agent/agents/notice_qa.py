@@ -25,6 +25,15 @@ CRAG 판정 방식(crag 인자, 기본은 환경변수 NOTICE_QA_CRAG, 없으면
 
 리랭커(reranker 인자, 기본은 agent.rag.rerank.from_env() = RERANKER_MODEL, 없으면 끔)
 - 켜면 하이브리드 검색 상위 RERANK_POOL개를 Cross-Encoder로 다시 정렬해 TOP_K개만 grade로 넘긴다.
+
+메타 답·의도별 추출형 답·지시 공고 안내(2026-12-01, 팀 검토 전. 운영에서 모델이 내려갔을 때 본 문제)
+- 메타 답: 범위 공고가 있고 마감·신청 기간·주관 기관·원문 링크·문의처만 물으면(is_meta_question) 검색 없이 공고 정형 정보
+  (meta(notice_id)의 deadline·start·apply_status_kind·org·detail_url·apply_url·contact_*)로 "공고 원문 기준으로 …" 답한다.
+  인용은 그 공고의 요약 청크(title_summary·title_body)이고 retrieval(mode=metadata)로 함께 낸다. 모델 유무와 무관하다.
+- 추출형 답(모델 없음·장애): 질문 의도(QA_INTENTS: 나이·지역·업력·대상·제외·서류·신청 방법·기간·지원 내용·평가·문의)마다
+  구역과 낱말이 맞는 청크 하나를 골라 그 대목을 보여 준다(여러 의도면 의도마다). 범위 공고의 다른 청크에서 보충할 수 있고,
+  검색 결과 밖에서 고른 청크는 retrieval(mode=intent)로 낸다. 의도가 없으면 예전처럼 근거 상위 3개.
+- 오케스트레이터가 지시어 후보 여럿 중 하나를 골랐으면(assumed) 답 앞에 "첫 번째 공고「…」 기준으로 답합니다." 한 줄.
 """
 from __future__ import annotations
 
@@ -60,7 +69,45 @@ OVERLAP_MIN = 0.50
 # 사용자가 공고를 지목했거나 판정 결과로 범위가 좁혀졌으면 주제는 이미 정해졌다. 그 공고 안에서는 기준을 낮춘다
 # (실측: 지목 공고의 '신청 방법' 구역 0.47 — 짧은 구역은 유사도가 낮게 나온다)
 SCOPED_DENSE_MIN = 0.30
-# 질문 의도 → 먼저 볼 구역(원문 구역 이름은 tools/graphrag/data.py)
+# 질문 의도(2026-12-01, 팀 검토 전). (이름, 화면 표시, 질문 패턴, 먼저 볼 구역, 원문에서 찾을 낱말)
+# 구역 이름은 tools/graphrag/data.py·cleaned 청크(apply_method, eligibility_api, att_eligibility, att_exclusion, att_benefit,
+# support_details, att_method, att_period, evaluation, att_criterion, title_body, title_summary). 여러 의도를 함께 물으면 의도마다 답한다.
+# 규칙 grade(의도 구역을 앞으로)와 모델 없는 추출형 답(의도마다 가장 맞는 청크 하나)이 함께 쓴다.
+# 신청 기간·마감을 묻는 말. 맨 '기간·일정'은 앞에 다른 명사(체류·상환·입주 기간 등)가 없을 때만 본다
+APPLY_PERIOD = (r"마감|기한|언제\s*까지|며칠\s*까지|까지\s*(?:야|인가|예요|에요|죠|지)(?![가-힣])|(신청|접수|모집|공고)\s*(기간|일정|일|날|시작)|시작일"
+                r"|언제|(?:^|공고|사업|거기|그거)\s*(?:의\s*)?(?:기간|일정)")
+QA_INTENTS: list[tuple[str, str, re.Pattern, tuple[str, ...], re.Pattern]] = [
+    ("age", "나이(연령)", re.compile(r"나이|연령|몇\s*살|\d+\s*세|만\s*\d+|년생|청년\s*(기준|나이|만)"),
+     ("eligibility_api", "att_eligibility", "att_exclusion"),
+     re.compile(r"만\s*\d+\s*세|\d+\s*세\s*(이상|이하|미만|초과|까지|~)|\d+\s*~\s*\d+\s*세|연령|나이|\d{2}\s*~\s*\d{2}\s*년생|년생|청년")),
+    ("region", "지역", re.compile(r"지역|거주|소재|주소지|어느\s*(지역|시|도)|(?:시|도|군|구)\s*(사람|주민)|관내"),
+     ("eligibility_api", "att_eligibility"), re.compile(r"소재|거주|주소|관내|지역|주민등록")),
+    ("business_age", "업력", re.compile(r"업력|창업\s*한\s*지|\d+\s*년\s*(됐|되었|차)|설립\s*(일|연도|년)|개업|창업\s*(\d+|몇)\s*년|몇\s*년\s*(이내|차|된)|예비\s*창업"),
+     ("eligibility_api", "att_eligibility"), re.compile(r"업력|설립|개업|창업\s*\d+\s*년|\d+\s*년\s*(이내|미만|이하)|예비\s*창업|기\s*창업")),
+    ("target", "신청 대상", re.compile(r"자격|대상|요건|누가|누구|조건|신청\s*(돼|되|가능|할\s*수)|해당\s*(돼|되)"),
+     ("eligibility_api", "att_eligibility", "att_exclusion"), re.compile(r"대상|자격|요건|신청\s*가능")),
+    ("exclusion", "제외 대상", re.compile(r"제외|배제|중복\s*(신청|지원|수혜)|참여\s*제한|불가"),
+     ("att_exclusion", "eligibility_api", "att_eligibility"), re.compile(r"제외|배제|중복|불가|제한")),
+    ("documents", "제출 서류", re.compile(r"서류|첨부|신청\s*양식|서식|증빙|사업계획서|신청서"),
+     ("att_method", "apply_method", "att_documents", "title_body"),
+     re.compile(r"서류|사본|증명서|확인서|신청서|계획서|등본|동의서|서약서|제출")),
+    ("apply_method", "신청 방법", re.compile(r"신청\s*방법|접수(?!\s*(기간|일정|마감|일|날|시작))|어떻게\s*(신청|접수|지원)|어디(서|로|에)\s*(신청|접수|제출)"
+                                             r"|제출\s*(방법|처)|방문|온라인|우편"),
+     ("apply_method", "att_method"), re.compile(r"신청|접수|방문|온라인|우편|이메일|누리집|홈페이지")),
+    ("period", "신청 기간", re.compile(APPLY_PERIOD),
+     ("att_period", "apply_method", "title_body"),
+     re.compile(r"\d{4}\s*[.\-년]\s*\d{1,2}|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\.\s*\d{1,2}\.?\s*\(|기간|까지|마감")),
+    ("benefit", "지원 내용", re.compile(r"지원\s*(내용|금액|규모|한도|범위|항목)|얼마|금액|자금|지원\s*받|혜택|보조(금|율)|무엇을\s*지원|뭘\s*지원|뭐\s*지원"),
+     ("support_details", "att_benefit"), re.compile(r"\d[\d,]*\s*(만|억|천)?\s*원|지원|보조|한도|\d+\s*%")),
+    ("evaluation", "평가·선정", re.compile(r"평가|심사|선정\s*(절차|기준|방법)|배점|가점|선발"),
+     ("evaluation", "att_criterion", "att_evaluation"), re.compile(r"평가|심사|배점|선정|가점")),
+    ("contact", "문의처", re.compile(r"문의|연락처|전화|담당(자|부서)?|이메일"),
+     ("title_body", "apply_method", "title_summary", "att_method"),
+     re.compile(r"문의|☎|전화|\d{2,4}-\d{3,4}-\d{4}|담당|연락처")),
+]
+INTENT_LABEL = {name: label for name, label, *_ in QA_INTENTS}
+# 규칙 grade가 쓰는 질문 의도 → 먼저 볼 구역(예전 그대로 둔다: 모델 경로의 근거 고르기·거절 비율을 바꾸지 않으려고.
+# 위 QA_INTENTS로 바꾸면 BM25 규칙 grade에서 답 없는 질문의 거절이 0.80→0.60으로 줄었다, 골든셋 160문항 2026-12-01)
 INTENT_SECTIONS = [
     (re.compile(r"신청\s*방법|접수|어떻게\s*신청|제출|서류"), ("apply_method", "att_method", "att_documents")),
     (re.compile(r"지원\s*(내용|금액|규모|한도)|얼마|금액|자금"), ("support_details", "att_benefit")),
@@ -68,6 +115,20 @@ INTENT_SECTIONS = [
     (re.compile(r"자격|대상|요건|제외"), ("eligibility_api", "att_eligibility", "att_exclusion")),
     (re.compile(r"기간|일정|마감|언제"), ("att_period", "apply_method")),
 ]
+# 공고 정형 정보(메타)로 바로 답하는 질문: 마감·기간, 주관 기관, 공고 링크. 모델 없이도 답한다(원문 청크 검색보다 정확하다)
+META_INTENTS: list[tuple[str, re.Pattern]] = [
+    ("deadline", re.compile(APPLY_PERIOD)),
+    ("org", re.compile(r"주관|주최|어느\s*기관|어디\s*(기관|에서\s*(하|주관|운영|진행))|운영\s*기관|시행\s*기관|소관")),
+    ("url", re.compile(r"링크|url|URL|홈페이지|사이트|원문\s*(어디|주소|링크|보)|공고문\s*(어디|보)")),
+    ("contact", re.compile(r"문의|연락처|전화|담당(자|부서)")),
+]
+# 신청 기간이 아닌 다른 기간·일정(발표·협약·사업 기간 등)은 메타(신청 마감)로 답하지 않는다
+NOT_APPLY_PERIOD = re.compile(r"발표|결과|선정|심사|평가|협약|교육|행사|설명회|사업\s*기간|운영\s*기간|지원\s*기간|수행\s*기간|입주|정산|상환|체류|거치|의무")
+# 메타로 답하지 않는 다른 의도가 섞이면(예: "마감이랑 서류") 메타만으로 끝내지 않는다
+_NON_META_INTENTS = ("age", "region", "business_age", "target", "exclusion", "documents", "apply_method", "benefit", "evaluation")
+STATUS_KO = {"UNTIL_BUDGET_EXHAUSTED": "예산 소진 시까지", "ALWAYS_OPEN": "상시 모집", "UNTIL_FILLED": "모집 인원이 찰 때까지",
+             "VARIES_OR_TBD": "공고마다 다르거나 추후 안내", "FIRST_COME": "선착순"}
+SUMMARY_SECTIONS = ("title_summary", "title_body")  # 메타 답의 인용 청크(공고 요약)
 MAX_REWRITE = 1
 # 2026-12-01 측정(골든셋 160문항, CRAG v2·hybrid·gpt-6-luna, 1회): 확장이 실제로 걸린 문항은 10개뿐이고(근거 구역 대부분이 한 청크)
 # 전체 지표는 그대로(근거 적중 0.825=0.825, 인용 적중 0.723→0.720, 거절 F1 0.949→0.950). 걸린 답 있는 9문항의 RAGAS는
@@ -206,6 +267,8 @@ class QAState(TypedDict, total=False):
     failures: dict
     rail_flags: int         # 검색 레일이 청크에서 뺀 지시문 문장 수(재검색 포함 누적)
     history: list[dict]     # 입력 가드를 통과한 최근 턴(오케스트레이터가 넘김). 질의 재작성에만 쓴다
+    assumed: dict           # 지시어 후보가 여럿이라 하나를 골랐을 때 {how: first|ordinal, position, candidates}(오케스트레이터)
+    noted: bool             # assumed 안내 줄을 이미 내보냈는지
 
 
 def _emit(kind: str, **data) -> None:
@@ -216,6 +279,138 @@ def _tokens(text: str) -> set[str]:
     from tools.graphrag.search import tokenize
 
     return set(tokenize(text))
+
+
+# ---- 질문 의도·메타 답·추출형 답(모델 없이도 쓰는 규칙) ----
+def detect_intents(question: str) -> list[str]:
+    """질문에서 찾은 의도 이름을 질문에 나온 순서로. 나이·지역·업력처럼 구체적인 자격 의도가 있으면 넓은 '신청 대상'은 뺀다."""
+    q = question or ""
+    found = sorted((m.start(), name) for name, _, pat, _, _ in QA_INTENTS if (m := pat.search(q)))
+    names = list(dict.fromkeys(n for _, n in found))
+    if any(n in names for n in ("age", "region", "business_age")) and "target" in names:
+        names.remove("target")
+    if "period" in names and NOT_APPLY_PERIOD.search(q):
+        names.remove("period")  # 발표·입주·사업 기간 등은 신청 기간이 아니다
+    return names
+
+
+def meta_kinds(question: str) -> list[str]:
+    """공고 정형 정보로 답할 수 있는 항목(deadline·org·url·contact)을 질문에서 찾는다."""
+    q = question or ""
+    kinds = [k for k, pat in META_INTENTS if pat.search(q)]
+    if "deadline" in kinds and NOT_APPLY_PERIOD.search(q):
+        kinds.remove("deadline")
+    return kinds
+
+
+def is_meta_question(question: str) -> bool:
+    """메타만으로 끝낼 질문인가(마감·기관·링크·문의만 묻고 서류·자격 같은 다른 내용은 묻지 않음)."""
+    return bool(meta_kinds(question)) and not any(i in _NON_META_INTENTS for i in detect_intents(question))
+
+
+def _contact(m: dict) -> str | None:
+    return m.get("contact_text") or m.get("contact_phone_raw") or m.get("contact")
+
+
+def meta_sentences(m: dict, kinds: list[str], today: str | None = None) -> list[str] | None:
+    """메타(공고 정형 정보)로 만든 답 문장들. 물은 항목 중 하나라도 메타에 없으면 None(원문 검색으로 넘긴다)."""
+    import datetime as _dt
+
+    today = today or _dt.date.today().isoformat()
+    out: list[str] = []
+    for k in kinds:
+        if k == "deadline":
+            end, start, kind = m.get("deadline") or m.get("application_end"), m.get("start") or m.get("application_start"), m.get("apply_status_kind")
+            if end:
+                end = str(end)[:10]
+                sent = f"신청 기간은 {str(start)[:10]} ~ {end}입니다" if start else f"신청 마감일은 {end}입니다"
+                if end < today:
+                    sent += "(마감일이 지났습니다)"
+                out.append(sent + ".")
+            elif kind in STATUS_KO:
+                out.append(f"신청 기한은 따로 정해진 날짜 없이 '{STATUS_KO[kind]}'로 되어 있습니다.")
+            else:
+                return None
+        elif k == "org":
+            orgs = [x for x in (m.get("org"), m.get("executor")) if x]
+            if not orgs:
+                return None
+            sent = f"주관 기관은 {orgs[0]}입니다" + (f"(수행 기관 {orgs[1]})" if len(orgs) > 1 and orgs[1] != orgs[0] else "")
+            out.append(sent + ".")
+        elif k == "url":
+            if not m.get("detail_url"):
+                return None
+            sent = f"공고 원문은 {m['detail_url']} 에서 볼 수 있습니다."
+            if m.get("apply_url") and m["apply_url"] != m["detail_url"]:
+                sent += f" 신청 페이지는 {m['apply_url']} 입니다."
+            out.append(sent)
+        elif k == "contact":
+            c = _contact(m)
+            if not c:
+                return None
+            out.append(f"문의처는 {str(c).strip()[:200]}입니다.")
+    return out or None
+
+
+def _norm_space(t: str) -> str:
+    return re.sub(r"\s+", " ", t or "").strip()
+
+
+def snippet(text: str, kw: re.Pattern | None, width: int = 200) -> str:
+    """원문에서 낱말이 나온 자리 앞뒤를 잘라 보여 준다(없으면 앞부분)."""
+    t = _norm_space(text)
+    m = kw.search(t) if kw else None
+    start = max(0, m.start() - 40) if m else 0
+    out = t[start:start + width]
+    return ("…" if start else "") + out + ("…" if start + width < len(t) else "")
+
+
+def pick_for_intent(intent: str, chunks: list[dict]) -> tuple[dict, re.Match | None] | None:
+    """의도 하나에 가장 맞는 청크. 우선순위: 의도 구역이면서 낱말이 있음 > 구역만 > 낱말만(다른 구역). 같으면 구역 우선순위, 그다음 후보 순서.
+    맞는 게 없으면 None."""
+    spec = next((x for x in QA_INTENTS if x[0] == intent), None)
+    if spec is None:
+        return None
+    _, _, _, secs, kw = spec
+    best, best_key = None, None
+    for order, c in enumerate(chunks):
+        sec = c["section"].split("@")[0]
+        rank = secs.index(sec) if sec in secs else None
+        m = kw.search(c.get("text") or "")
+        tier = 3 if (m and rank is not None) else 2 if rank is not None else 1 if m else 0
+        if tier == 0:
+            continue
+        key = (-tier, rank if rank is not None else 99, order)
+        if best_key is None or key < best_key:
+            best, best_key = (c, m), key
+    return best
+
+
+ORDINAL_KO = {1: "첫", 2: "두", 3: "세", 4: "네", 5: "다섯"}
+
+
+def assumed_note(assumed: dict | None, title: str | None) -> str | None:
+    """여러 공고 중 하나를 골라 답할 때 앞에 붙이는 한 줄. assumed = {how: first|ordinal, position, candidates}."""
+    if not assumed or assumed.get("how") not in ("first", "ordinal"):
+        return None
+    pos = int(assumed.get("position") or 1)
+    name = f"「{title}」" if title else ""
+    head = f"{ORDINAL_KO.get(pos, str(pos))} 번째 공고{name} 기준으로 답합니다."
+    if assumed.get("how") == "first":
+        head += " 다른 공고라면 카드의 '이 공고에 질문'을 눌러 주세요."
+    return head
+
+
+ATT_KO = {"eligibility": "신청 자격", "exclusion": "제외 대상", "criterion": "선정 기준", "benefit": "지원 내용", "period": "기간",
+          "method": "신청 방법", "evaluation": "선정·평가", "documents": "제출 서류"}
+
+
+def display_section(section: str) -> str:
+    """추출형 답에 보이는 구역 이름(첨부 구역도 한국어로). 모델에 넘기는 이름(section_label)은 그대로 둔다."""
+    if section.startswith("att_"):
+        name = section[4:].split("@")[0]
+        return "첨부 " + ATT_KO.get(name, name)
+    return section_label(section)
 
 
 def section_label(section: str) -> str:
@@ -357,6 +552,33 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             _smap.update(section_map(retriever.chunks))
         return _smap
 
+    _by_notice: dict[str, list[dict]] = {}
+
+    def notice_chunks(nid: str) -> list[dict]:
+        """그 공고의 청크 전부(검색기 청크 순서). 메타 답의 인용 청크와 추출형 답의 보충 후보로 쓴다."""
+        if not _by_notice and getattr(retriever, "chunks", None):
+            for c in retriever.chunks:
+                _by_notice.setdefault(c["notice_id"], []).append(c)
+        return _by_notice.get(nid, [])
+
+    def summary_chunk(nid: str) -> dict | None:
+        cs = notice_chunks(nid)
+        for sec in SUMMARY_SECTIONS:
+            c = next((c for c in cs if c["section"].split("@")[0] == sec), None)
+            if c:
+                return c
+        return cs[0] if cs else None
+
+    def _note(s: QAState) -> dict:
+        """여러 공고 중 하나를 골라 답하면 답 앞에 '어느 공고 기준인지' 한 줄(한 번만)."""
+        if s.get("noted") or not s.get("assumed") or not s.get("notice_ids"):
+            return {}
+        text = assumed_note(s["assumed"], (meta(s["notice_ids"][0]) or {}).get("title"))
+        if not text:
+            return {}
+        _emit("token", agent="notice_qa", source="template", text=text + "\n")
+        return {"noted": True}
+
     def _chunk_view(h: dict) -> dict:
         c = h["chunk"]
         m = meta(c["notice_id"]) or {}
@@ -366,6 +588,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 "text": c["text"][:300]}
 
     async def n_retrieve(s: QAState) -> dict:
+        noted = _note(s)
         query = s.get("query") or s.get("question", "")
         scope = s.get("notice_ids")
         allowed = set(scope) if scope else (None if s.get("include_closed") else open_ids())
@@ -373,7 +596,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             res = await asyncio.to_thread(retriever.search_detailed, query, allowed, RERANK_POOL if reranker else TOP_K)
         except Exception as e:  # 검색 장애: 근거 없이 답하지 않는다
             return {"hits": [], "mode": "error", "failures": {**s.get("failures", {}), "retrieve": type(e).__name__},
-                    "tools_used": ["retrieve"]}
+                    "tools_used": ["retrieve"], **noted}
         hits, flagged = rail_hits(res["hits"])
         used = ["retrieve"] + (["retrieval_rail"] if flagged else [])
         if reranker and hits:
@@ -381,7 +604,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             used.append("rerank")
         _emit("retrieval", agent="notice_qa", query=query, rewritten=s.get("rewrites", 0) > 0, mode=res["mode"],
               scope=len(scope) if scope else None, chunks=[_chunk_view(h) for h in hits])
-        out = {"hits": hits, "mode": res["mode"], "query": query, "tools_used": used}
+        out = {"hits": hits, "mode": res["mode"], "query": query, "tools_used": used, **noted}
         if flagged:
             out["rail_flags"] = s.get("rail_flags", 0) + len(flagged)
         return out
@@ -531,14 +754,103 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
               text="수집한 공고 원문에서 이 질문의 근거를 찾지 못했습니다. 공고를 지목하거나 질문을 바꿔 보시고, 정확한 내용은 공고 원문과 주관 기관에 확인해 주세요.")
         return {"outcome": "held", "reason_code": "NO_EVIDENCE", "tools_used": ["abstain"]}
 
+    def _meta_lines(s: QAState, kinds: list[str]) -> list[tuple[str, dict]] | None:
+        """범위 공고(최대 3개)마다 메타 답 한 줄과 인용 청크. 한 공고라도 답할 수 없거나 인용할 청크가 없으면 None."""
+        ids = list(dict.fromkeys(s.get("notice_ids") or []))[:3]
+        if not ids or not kinds:
+            return None
+        out = []
+        for nid in ids:
+            m = meta(nid) or {}
+            sents, c = meta_sentences(m, kinds), summary_chunk(nid)
+            if not sents or c is None:
+                return None
+            name = f"「{m.get('title') or nid}」의 "
+            out.append((f"공고 원문 기준으로 {name}{' '.join(sents)} [{c['chunk_id']}]", _railed(c)))
+        return out
+
+    def meta_route(s: QAState) -> str:
+        q = s.get("question", "")
+        return "meta" if is_meta_question(q) and _meta_lines(s, meta_kinds(q)) else "retrieve"
+
+    async def n_meta(s: QAState) -> dict:
+        """마감·기간·주관 기관·원문 링크·문의처처럼 공고 정형 정보로 답할 질문은 원문 검색 없이 메타로 답한다(모델 유무와 무관).
+        인용은 그 공고의 요약 청크(title_summary·title_body)로 하고, 화면이 인용을 보이도록 그 청크를 retrieval 이벤트로 낸다."""
+        noted = _note(s)
+        lines = _meta_lines(s, meta_kinds(s.get("question", ""))) or []
+        hits = [{"chunk": c, "score": 0.0} for _, c in lines]
+        _emit("retrieval", agent="notice_qa", query=s.get("question", ""), rewritten=False, mode="metadata",
+              scope=len(s.get("notice_ids") or []) or None, chunks=[_chunk_view(h) for h in hits])
+        text = "\n".join(t for t, _ in lines) + "\n자세한 내용은 공고 원문에서 확인해 주세요."
+        _emit("token", agent="notice_qa", source="template", text=text)
+        return {"relevant": hits, "hits": hits, "mode": "metadata", "answer_text": text, "outcome": "answered",
+                "cited": [c["chunk_id"] for _, c in lines], "tools_used": ["answer_metadata"], **noted}
+
+    def _intent_pool(s: QAState) -> list[dict]:
+        """추출형 답의 후보 청크: 근거(relevant) → 범위가 있으면 검색 결과 전체 → 범위 공고의 나머지 청크(검색 레일을 거친 사본)."""
+        scoped = bool(s.get("notice_ids"))
+        cands = [c for h in s.get("relevant", []) for c in context_chunks(h)]
+        if scoped:
+            cands += [h["chunk"] for h in s.get("hits", [])]
+            cands += [_railed(c) for nid in list(dict.fromkeys(s.get("notice_ids") or []))[:3] for c in notice_chunks(nid)]
+        seen, pool = set(), []
+        for c in cands:
+            if c["chunk_id"] not in seen:
+                seen.add(c["chunk_id"])
+                pool.append(c)
+        return pool
+
     def _extractive(s: QAState, why: str) -> dict:
+        """모델 없이 쓰는 추출형 답. 질문 의도(나이·서류·신청 방법 등)마다 가장 맞는 원문 청크 하나를 골라 그 대목을 보여 준다.
+        범위 공고가 있으면 마감·기관·문의처 같은 메타 항목은 메타로 답한다. 의도가 없거나 하나도 못 고르면 예전처럼 근거 상위 3개."""
         _emit("banner", code="SERVICE_DEGRADED", text="설명 모델을 쓸 수 없어 검색된 원문 구역만 보여 드립니다.")
-        lines = []
-        for h in s.get("relevant", [])[:3]:
-            v = _chunk_view(h)
-            lines.append(f"「{v['title'] or v['notice_id']}」 {v['section']}: {h['chunk']['text'][:160].strip()}… [{v['chunk_id']}]")
+        q, rel = s.get("question", ""), s.get("relevant", [])
+        lines: list[str] = []
+        picked: list[dict] = []          # 인용할 청크(순서대로, 중복 없이)
+        intents = detect_intents(q)
+        kinds = meta_kinds(q) if s.get("notice_ids") else []
+        mlines = _meta_lines(s, kinds) if kinds else None
+        if mlines:
+            for t, c in mlines:
+                lines.append(t)
+                picked.append(c)
+            covered = {"period" if k == "deadline" else k for k in kinds}
+            intents = [i for i in intents if i not in covered]
+        found = 0
+        if intents:
+            pool = _intent_pool(s)
+            # "~도 신청할 수 있어?"(신청 대상)는 제외 조건이 답인 경우가 많다. 근거(relevant)에 제외 구역이 잡혔으면 함께 보여 준다
+            if "target" in intents and "exclusion" not in intents:
+                ex = pick_for_intent("exclusion", [c for h in rel for c in context_chunks(h) if c["section"].startswith("att_exclusion")])
+                if ex is not None and ex[1] is not None:
+                    intents = [*intents, "exclusion"]
+            for it in intents:
+                got = pick_for_intent(it, pool)
+                if got is None:
+                    lines.append(f"· {INTENT_LABEL[it]}: 검색된 원문에서 찾지 못했습니다. 공고 원문에서 한번 확인해 보세요.")
+                    continue
+                c = got[0]
+                found += 1
+                kw = next(x[4] for x in QA_INTENTS if x[0] == it)
+                title = (meta(c["notice_id"]) or {}).get("title") or c["notice_id"]
+                lines.append(f"· {INTENT_LABEL[it]}: 「{title}」 {display_section(c['section'])}: {snippet(c['text'], kw)} [{c['chunk_id']}]")
+                if all(p["chunk_id"] != c["chunk_id"] for p in picked):
+                    picked.append(c)
+        if not mlines and not found:  # 의도가 없거나 하나도 못 골랐다 → 예전 방식(근거 상위 3개)
+            lines, picked = [], []
+            for h in rel[:3]:
+                v = _chunk_view(h)
+                lines.append(f"「{v['title'] or v['notice_id']}」 {v['section']}: {h['chunk']['text'][:160].strip()}… [{v['chunk_id']}]")
+                picked.append(h["chunk"])
+        hit_ids = {h["chunk"]["chunk_id"] for h in s.get("hits", [])}
+        new = [{"chunk": c, "score": 0.0} for c in picked if c["chunk_id"] not in hit_ids]
+        if new:  # 검색 결과 밖에서 고른 청크(공고 요약·공고의 다른 구역)도 화면이 인용을 보이도록 낸다
+            _emit("retrieval", agent="notice_qa", query=q, rewritten=False, mode="intent", scope=len(s.get("notice_ids") or []) or None,
+                  chunks=[_chunk_view(h) for h in new])
         _emit("token", agent="notice_qa", source="template", text="\n".join(lines) + "\n원문과 주관 기관 안내를 확인해 주세요.")
-        return {"outcome": "degraded", "reason_code": "SERVICE_DEGRADED", "cited": [h["chunk"]["chunk_id"] for h in s.get("relevant", [])[:3]],
+        known = set(context_ids(rel))
+        return {"outcome": "degraded", "reason_code": "SERVICE_DEGRADED", "cited": [c["chunk_id"] for c in picked],
+                "relevant": rel + [h for h in new if h["chunk"]["chunk_id"] not in known],
                 "failures": {**s.get("failures", {}), "answer": why}, "tools_used": ["answer"]}
 
     async def n_answer(s: QAState) -> dict:
@@ -634,7 +946,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         nodes.append(("expand", n_expand))
     for name, fn in nodes:
         g.add_node(name, fn)
-    g.add_edge(START, "retrieve")
+    g.add_node("meta", n_meta)
+    g.add_conditional_edges(START, meta_route, {"meta": "meta", "retrieve": "retrieve"})
+    g.add_edge("meta", "reflect")
     g.add_edge("retrieve", "grade")
     if crag == "v2":
         nxt = "expand" if expand else "refine"  # 확장은 refine 앞
@@ -662,5 +976,7 @@ async def run_qa(graph, request: dict[str, Any]):
                       "include_closed": request.get("include_closed", False), "rewrites": 0, "tools_used": [], "failures": {}}
     if request.get("history"):
         state["history"] = request["history"]
+    if request.get("assumed"):
+        state["assumed"] = request["assumed"]
     async for ev in graph.astream(state, stream_mode="custom", config={"recursion_limit": 20}):
         yield ev
