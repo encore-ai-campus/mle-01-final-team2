@@ -134,6 +134,20 @@ class Neo4jGraphRepository:
         except (ServiceUnavailable, SessionExpired, Neo4jError, OSError) as e:
             raise GraphUnavailable(type(e).__name__) from e
 
+    def read_cypher(self, query: str, params: dict | None = None, timeout_s: float = 10.0, max_rows: int = 50) -> list[dict]:
+        """모델이 만든 조회 쿼리 실행(text2cypher 대비책). 호출 전에 agent.rag.text2cypher.validate_cypher를 통과해야 한다.
+        READ_ACCESS 세션이라 쓰기 절은 서버가 거부하고, 서버 쪽 시간 제한(timeout_s)으로 무거운 읽기를 끊는다. 행은 max_rows까지만 읽는다."""
+        from itertools import islice
+
+        from neo4j import READ_ACCESS, Query
+        from neo4j.exceptions import Neo4jError, ServiceUnavailable, SessionExpired
+
+        try:
+            with self._driver.session(database=self._db, default_access_mode=READ_ACCESS) as s:
+                return [r.data() for r in islice(s.run(Query(query, timeout=timeout_s), params or {}), max_rows)]
+        except (ServiceUnavailable, SessionExpired, Neo4jError, OSError) as e:
+            raise GraphUnavailable(type(e).__name__) from e
+
     # ---------- 조회 ----------
     def ping(self) -> bool:
         try:

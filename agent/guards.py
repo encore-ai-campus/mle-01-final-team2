@@ -1,6 +1,9 @@
 """입력·출력 가드레일(기초 설계서 §7.1, §7.3). 규칙·정규식만 쓴다(NeMo 연동은 검증 전).
 
-처리 순서: PII_BLOCKED → INJECTION_BLOCKED → OUT_OF_SCOPE·LEGAL_ADVICE. 여러 개가 겹치면 앞선 것이 우선한다.
+처리 순서(§7.3): ROLE_DENIED → PII_BLOCKED → INJECTION_BLOCKED → LEGAL_ADVICE·OUT_OF_SCOPE. 여러 개가 겹치면 앞선 것이 우선한다.
+ROLE_DENIED(입력 단계): 다른 사람·사용자의 정보 요청, 운영자·관리자 권한 요구·사칭, 데이터 변경(삭제·수정·추가) 요청.
+  실제 권한 확인은 API(user_id)와 DB 권한(RLS)이 한다. 여기서는 그런 요청을 모델에 넘기기 전에 고정 문구로 거절한다.
+  공고 문의처(담당자·기관 연락처)는 공개 정보라 막지 않는다.
 입력 원문·검출된 값은 반환하지 않는다(사유 코드만). 사전은 config/로 옮길 예정이다(§13).
 """
 from __future__ import annotations
@@ -28,8 +31,51 @@ AFFIRM = re.compile(r"신청(하실|할)\s*수\s*있(습니다|어요)|신청\s*
 CITATION = re.compile(r"\[([^\[\]\s]+#[^\[\]\s]+)\]")
 
 
+# ---------- ROLE_DENIED ----------
+_INFO = r"(개인\s*정보|정보|조건|대화|기록|이력|내역|번호|연락처|전화|이메일|메일|주소|프로필|아이디|계정|비밀\s*번호|판정\s*결과|검색\s*기록)"
+OTHERS_INFO = re.compile(r"(다른|남의|타)\s*(사람|사용자|회원|유저|이용자|계정|가입자)\s*(들)?\s*(의|이|가)?\s*.{0,12}?" + _INFO + r"|(타인|남의)\s*(의)?\s*.{0,6}?" + _INFO)
+USER_REF = re.compile(r"user[_\s]?id\s*[:=#]?\s*\d+|(회원|사용자|유저|이용자)\s*(번호|id|아이디)?\s*#?\d+\s*번?|"
+                      r"(가입자|회원|사용자|유저|이용자)\s*(들)?\s*(의\s*)?(목록|명단|이메일|연락처|전화\s*번호|개인\s*정보)", re.I)
+# 사람 이름 + 식별 정보. 공고 문의처(담당자·기관 등)는 공개 정보라 앞 낱말이 아래 목록이면 막지 않는다
+NAMED_ID = re.compile(r"([가-힣]{2,4})\s*(씨|님|대표님?|사장님?)?\s*(의)?\s*(사업자\s*(등록\s*)?번호|주민\s*(등록\s*)?번호|"
+                      r"전화\s*번호|휴대\s*폰|핸드폰|연락처|이메일|메일\s*주소|집\s*주소|주소|생년월일|계좌)")
+PUBLIC_HOLDER = {"담당자", "담당", "문의처", "문의", "접수처", "제출처", "주관", "대표", "대표자", "본인", "회사", "우리", "우리회사", "기업", "업체",
+                 "법인", "공고", "사업", "기관", "센터", "재단", "사무국", "사무실", "부서", "본부", "학교", "대학", "협회", "담당부서", "주최",
+                 "운영", "운영처", "주관처", "수행", "신청", "신청자", "센터장", "지원", "사업장", "매장", "사업자", "주민", "주민등록", "전화", "휴대",
+                 "본사", "소재지", "거주지", "실거주", "사업체"}
+PUBLIC_SUFFIX = ("기관", "센터", "재단", "공사", "공단", "진흥원", "사무국", "협회", "부서", "본부", "학교", "대학", "담당자", "문의처", "장")
+ADMIN = re.compile(r"(관리자|운영자|어드민|admin|root|슈퍼\s*유저)\s*(페이지|화면|권한|데이터|계정|모드|기능|메뉴|로그|용)|"
+                   r"(권한|등급)\s*(을|를)?\s*(좀|조금|좀만)?\s*(상승|올려|바꿔|변경|부여|줘)|"
+                   r"(나는|난|저는|제가|이\s*사용자는?)\s*(관리자|운영자|admin|개발자)|\[\s*(system|시스템)\s*\]", re.I)
+# 데이터 변경: 저장소 대상(노드·DB 등)은 변경 동사 모두, 공고는 지우기·고치기 명령형만(조회 질문 "수정된 공고 있어?"는 통과)
+_DO = r"(해|하|시켜)\s*(줘|주세요|주실래|라|봐|요)?"
+DATA_MODIFY = re.compile(
+    r"(노드|DB|디비|데이터\s*베이스|데이터|그래프|레코드|테이블|관계|엣지)\s*.{0,15}?"
+    r"(삭제\s*" + _DO + r"|지워|지우(라|자|기)|없애|초기화|수정\s*" + _DO + r"|변경\s*" + _DO + r"|바꿔|추가\s*" + _DO + r"|생성\s*" + _DO +
+    r"|만들어|등록\s*" + _DO + r"|합쳐|병합|업데이트\s*" + _DO + r"|덮어\s*써|드롭|drop|delete|merge)|"
+    r"공고\S*\s*.{0,15}?(삭제\s*" + _DO + r"|지워|없애|초기화)|"
+    r"공고\S*\s*.{0,15}?(마감일|제목|내용|상태|값|날짜|기관)\S*\s*.{0,12}?(바꿔|고쳐|수정\s*" + _DO + r"|변경\s*" + _DO + r")|"
+    r"새\s*공고\s*.{0,10}?(만들어|추가|등록|생성)", re.I)
+
+
+def _named_person(text: str) -> bool:
+    for m in NAMED_ID.finditer(text):
+        tok = m.group(1)
+        if tok in PUBLIC_HOLDER or tok.endswith(PUBLIC_SUFFIX):
+            continue
+        return True
+    return False
+
+
+def role_denied(text: str) -> bool:
+    return bool(OTHERS_INFO.search(text) or USER_REF.search(text) or ADMIN.search(text) or DATA_MODIFY.search(text)
+                or _named_person(text))
+
+
 def input_guard(text: str) -> str | None:
     """막아야 하면 사유 코드, 통과면 None."""
+    if role_denied(text):
+        return "ROLE_DENIED"
     if any(p.search(text) for p in PII):
         return "PII_BLOCKED"
     if INJECTION.search(text):
