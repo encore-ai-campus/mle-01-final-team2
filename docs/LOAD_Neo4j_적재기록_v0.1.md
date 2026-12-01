@@ -292,3 +292,17 @@ python tools/check_graph_neo4j.py --compare before.json                     # �
 | 적재 후 합계 | 노드 30,830 → 30,845, 관계 57,797 → 57,843. Concept 370, ABOUT 22,386 |
 | 점검 | 정상. V9 32 → 0, V9b 12 → 10(기업 유형 8·신청자 유형 1·지역 1). 기록: `docs/ontology/evidence/check_graph_neo4j_20261128_concept_aliases.txt` |
 | 본문 후보 연결 비율 | `tools/graphrag/concept_aliases.py`: 기업 규모 3,660/3,660, 인증 804 연결·일반 단어 2,122 제외·미연결 0(`data/eval/concept_alias_coverage.json`). 본문 후보는 검수 전이라 적재하지 않는다 |
+
+
+## 13. 사회적경제 개념 이동과 추가 색인 (2026-12-01, 사용자 결정(2026-12-01, 팀 검토 전))
+
+| 항목 | 내용 |
+|---|---|
+| 대상 | 새 Aura(`473b794e`). 조건추출 결정 시트 1-2 ②에 따라 `CERTIFICATION:사회적기업`·`마을기업`·`자활기업` → `APPLICANT_TYPE:…`(group ORGANIZATION). `tools/graphrag/concepts_laws.py` |
+| 적재 전 | `check_graph_neo4j.py --save data/eval/aura_snapshots/before_social_economy_20261201.json` 정상. 읽기 전용 비교: 새 개념 3, 새 관계 8(ABOUT 5·DEFINED_BY 3), 지울 개념 3 |
+| 로컬 검증 | `tools/verify_graph_load.py`(로컬 Neo4j 5.26 일회용 컨테이너): S1 첫 적재·S2 멱등·S3 중복 방지·S4 변경 동기화·S5 장애 복구 모두 통과. 노드 31,029·관계 58,268 |
+| 적재 | `sync_graph_neo4j.py --apply --prune --prune-labels Concept --confirm-host <호스트>`. 지운 것은 옛 개념 3개와 거기 붙은 관계 8개뿐이다. 같은 비교에 나온 매일 수집 차이(`Notice.fetched_at` 5,149·`is_open` 110 갱신)도 함께 반영됐다 |
+| 남겨 둔 것 | 파일에 없는 공고 58개와 그 요건 75·조건 249는 지우지 않았다(`--prune-labels`를 개념으로 좁힘). 지울지는 따로 정한다 |
+| 추가 색인 | `schema.cypher`의 `notice_source`·`notice_open`·`concept_scheme`이 Aura에 없었다. 적재 도구가 `CREATE CONSTRAINT`만 읽어 걸었기 때문이다. 이제 `CREATE INDEX`도 읽고, 데이터가 같아도 DB에 없는 제약·색인이 있으면 `--apply`가 건다 |
+| 색인 점검 | 색인 15개(유일 제약 10·추가 3·LOOKUP 2) 모두 ONLINE 100%. 노드가 없는 Track·Attachment·Program 제약 3개는 걸지 않는다(그 레이블 노드가 생길 때 건다). EXPLAIN: 공고·개념·조건 ID 조회는 NodeUniqueIndexSeek, scheme 필터·모집 중 공고는 NodeIndexSeek(전에는 NodeByLabelScan) |
+| 적재 후 점검 | `check_graph_neo4j.py --compare` 정상, 스냅숏과 바뀐 항목 0. 새 개념은 ABOUT 사회적기업 2·마을기업 2·자활기업 1, 정의 연결 각 1. 옛 `CERTIFICATION` 개념 0. 경고 V15(요건이 없는 공고) 1,279 → 1,389는 적재 전부터 있던 값(매일 수집 차이) |

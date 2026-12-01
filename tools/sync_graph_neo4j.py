@@ -262,18 +262,30 @@ def in_scope(nodes: list[dict], edges: list[dict], scopes: Iterable[str]) -> tup
 
 
 def constraints_for(labels: set[str]) -> list[str]:
-    """schema.cypher의 CREATE CONSTRAINT 중 해당 레이블 것.
+    """schema.cypher의 CREATE CONSTRAINT·CREATE INDEX 중 해당 레이블 것.
 
     제약은 제출 문서(schema.cypher) 한 곳에만 두고 여기서 읽는다. `IF NOT EXISTS`라 여러 번 걸어도 된다.
     유일 제약은 MERGE를 빠르게 하는 인덱스 역할도 하므로 노드보다 먼저 건다.
+    검색·필터용 추가 색인(notice_source·notice_open·concept_scheme)도 같이 건다. 2026-12-01 전에는 제약만 걸어 Aura에 이 셋이 없었다.
     """
     out = []
     if SCHEMA.exists():
         for line in SCHEMA.read_text(encoding="utf-8").split("\n"):
-            m = re.match(r"CREATE CONSTRAINT\s+\w+\s+IF NOT EXISTS FOR \(\w+:(\w+)\)", line.strip())
+            m = re.match(r"CREATE (?:CONSTRAINT|INDEX)\s+\w+\s+IF NOT EXISTS FOR \(\w+:(\w+)\)", line.strip())
             if m and m.group(1) in labels:
                 out.append(line.strip())
     return out
+
+
+def schema_name(stmt: str) -> str:
+    """'CREATE CONSTRAINT notice_id IF NOT EXISTS …' -> 'notice_id'."""
+    return stmt.split()[2]
+
+
+def missing_schema(session, labels: set[str]) -> list[str]:
+    """DB에 아직 없는 제약·색인 문장(이름으로 비교). 데이터가 같아도 이것이 있으면 --apply가 건다."""
+    have = {r["name"] for r in session.run("SHOW INDEXES YIELD name")} | {r["name"] for r in session.run("SHOW CONSTRAINTS YIELD name")}
+    return [c for c in constraints_for(labels) if schema_name(c) not in have]
 
 
 # ----------------------------------------------------------------------------- 비교
@@ -690,11 +702,14 @@ def main(argv: list[str] | None = None) -> int:
         with driver.session(database=db_name, default_access_mode=READ_ACCESS, notifications_min_severity="OFF") as s:
             db = read_db(s, a.scope)
             before = CHK.collect(s)
+            schema_todo = missing_schema(s, scope_labels)
         d = diff_graph(nodes, edges, db, a.prune_labels, a.drop_extra_props)
         report["diff"] = summary(d)
         report["host"] = host
         print(f"\nDB 비교({host}, 읽기 전용): DB 범위 안 노드 {len(db['nodes']):,}, 관계 {len(db['edges']):,}")
         print_diff(d, db, a.show)
+        if schema_todo:
+            print(f"  DB에 없는 제약·색인: {', '.join(schema_name(c) for c in schema_todo)}")
         # ---- 4. 멈출 조건(충돌·삭제 한도) → 이미 같음 → 비교만 → 호스트 확인 순서로 본다
         stop = list(d["conflicts"])
         n_delete = delete_count(d) if a.prune else 0
@@ -707,7 +722,7 @@ def main(argv: list[str] | None = None) -> int:
             print("\n문제(쓰지 않는다):", *stop[:30], sep="\n  - ")
             return 3
         # 비교만 할 때(--apply 없음)는 지울 것까지 따져 "같다"고 말한다. --apply만 줬으면 지울 것은 따지지 않는다
-        if is_synced(d, a.prune or not a.apply):
+        if is_synced(d, a.prune or not a.apply) and not schema_todo:
             print("\nDB가 이미 파일과 같다. 쓸 것이 없다.")
             return 0
         if a.apply and not a.prune and (d["stale_nodes"] or d["stale_edges"]):
