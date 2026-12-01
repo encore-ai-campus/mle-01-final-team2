@@ -679,7 +679,18 @@ class MeetingDecisionTests(unittest.TestCase):
 
     def test_g1_unreviewed_kstartup_age_is_soft(self):
         """G-1(사용자 결정 2026-12-01, 팀 검토 전): 본문 검수 전 K-Startup API 업력 불충족은 '불가'가 아니라 '확인 필요'."""
-        n = {"notice_id": "KSTARTUP:1", "source": "KSTARTUP", "text_requirements": "unparsed", "conditions": [age_cond("1년미만,3년미만")]}
+        from graphrag.text_guard import age_mismatch_hit
+        self.assertEqual(age_mismatch_hit("7년미만", "예비창업자 또는 창업 7년 미만의 기업"), "예비창업자")
+        self.assertEqual(age_mismatch_hit("2년미만,7년미만", "- 업력 만 1년 이상"), "업력 만 1년 이상")
+        self.assertEqual(age_mismatch_hit("3년미만", "창업 10년 이내 기업"), "창업 10년 이내")
+        self.assertIsNone(age_mismatch_hit("예비창업자,3년미만", "예비창업자 또는 창업 3년 이내 기업"))  # 선택지와 맞으면 없음
+        self.assertIsNone(age_mismatch_hit("3년미만", "예비창업자 제외"))
+        plain = {"notice_id": "KSTARTUP:1", "source": "KSTARTUP", "text_requirements": "unparsed", "conditions": [age_cond("1년미만,3년미만")]}
+        # 조건부 soft(기본): 본문 업력 문구가 선택지와 어긋날 때만 soft
+        self.assertEqual(evaluate_notice(plain, Profile(business_age_years=5, pre_founder=False), RG)["verdict"], NOT_ELIGIBLE)
+        allsoft = evaluate_notice(plain, Profile(business_age_years=5, pre_founder=False), RG, replace(DEFAULT_OPTIONS, g1_kstartup_age_unreviewed="soft"))
+        self.assertEqual(allsoft["verdict"], NEEDS_CHECK)
+        n = {**plain, "age_mismatch": "창업 7년 이내"}
         r = evaluate_notice(n, Profile(business_age_years=5, pre_founder=False), RG)
         self.assertEqual(r["verdict"], NEEDS_CHECK)
         self.assertIn("SOFT_CONDITION_UNSATISFIED", r["reasons"])

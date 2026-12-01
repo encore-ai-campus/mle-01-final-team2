@@ -10,6 +10,7 @@
 비교하는 판정(모두 같은 공고의 구조화 필드 조건은 함께 쓴다)
   structured_only        구조화 필드만. 서비스 안전장치(REQ_UNPARSED)대로 본문 요건이 없으면 '가능'을 내지 않는다 = 지금 서비스(검수 전 공고)
   structured_only_g1_hard 같은 것인데 G-1(검수 전 K-Startup 업력 soft)을 끈 경우 — G-1 손익 비교
+  structured_only_g1_soft 같은 것인데 G-1을 전부 soft로 둔 경우(12-01 첫 결정). 기본은 조건부 soft(본문 업력 문구가 선택지와 어긋날 때만)
   structured_unguarded   구조화 필드만인데 안전장치를 끈 가정(본문 요건을 무시하고 확정한다면) — 안전장치가 막는 위험의 크기
   auto_before            자동 추출 후보(규칙+LLM, 검수 큐 파일 = 12-01 수정 전 규칙)를 검수 없이 조건으로 쓴 경우(논리는 AND 가정)
   auto_after             같은 방식, 지금 규칙 코드(12-01 필드 경계·지역 목록·되풀이 제거 수정 후)
@@ -156,8 +157,9 @@ def main(argv: list[str] | None = None) -> int:
     by_id = {n["notice_id"]: n for n in engine.notices}
     today = date.fromisoformat(TODAY)
     profs = profiles()
-    systems = ["structured_only", "structured_only_g1_hard", "structured_unguarded", *auto]
-    opts = {"structured_only_g1_hard": dataclasses.replace(DEFAULT_OPTIONS, g1_kstartup_age_unreviewed="hard")}
+    systems = ["structured_only", "structured_only_g1_hard", "structured_only_g1_soft", "structured_unguarded", *auto]
+    opts = {"structured_only_g1_hard": dataclasses.replace(DEFAULT_OPTIONS, g1_kstartup_age_unreviewed="hard"),
+            "structured_only_g1_soft": dataclasses.replace(DEFAULT_OPTIONS, g1_kstartup_age_unreviewed="soft")}
     pairs: dict[str, list[tuple[str, str]]] = {s: [] for s in systems}
     per_notice, missing = {}, []
     for nid, g in sorted(gold.items()):
@@ -170,6 +172,7 @@ def main(argv: list[str] | None = None) -> int:
             "reference": variant(base, g["requirements"], "reviewed"),
             "structured_only": variant(base, None, raw),
             "structured_only_g1_hard": variant(base, None, raw),
+            "structured_only_g1_soft": variant(base, None, raw),
             "structured_unguarded": variant(base, None, "reviewed"),
             **{k: variant(base, preds_as_requirements(nid, [p for p in v if p["notice_id"] == nid], logic.get(k, {}).get(nid)), "reviewed")
                for k, v in auto.items()},

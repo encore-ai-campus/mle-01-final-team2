@@ -16,7 +16,7 @@ from pathlib import Path
 
 from .evaluator import parse_age_options, parse_applicant_options, parse_business_age_options
 from .regions import REPO, RegionGraph
-from .text_guard import fingerprint, varies_hit
+from .text_guard import age_mismatch_hit, fingerprint, varies_hit
 
 BIZ = REPO / "data" / "bizinfo"
 KST = REPO / "data" / "kstartup" / "processed" / "kstartup_cleaned.jsonl"
@@ -136,7 +136,8 @@ def load_kstartup(rg: RegionGraph, skipped: Counter) -> tuple[list[dict], list[d
                         "fetched_at": "2026-11-24", "conditions": conds, "text_requirements": "unparsed",
                         "text_sources": {"api": True, "attachment": False},
                         "eligibility_sha256": fingerprint(r.get("eligibility_text")),
-                        "scope_varies": varies_hit(r.get("eligibility_text"), r.get("announcement_body"))})
+                        "scope_varies": varies_hit(r.get("eligibility_text"), r.get("announcement_body")),
+                        "age_mismatch": age_mismatch_hit(r.get("business_age_raw"), r.get("eligibility_text"), r.get("announcement_body"))})
         t = r["title"] + "\n" + (r.get("announcement_body") or "")
         chunks += _chunk(nid, "KSTARTUP", "title_body", "API", t)
         for field, sec in (("eligibility_text", "eligibility_api"), ("support_details", "support_details"), ("evaluation_criteria", "evaluation")):
