@@ -26,7 +26,7 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
 from . import templates
-from .guards import input_guard, sentence_guard, split_sentences
+from .guards import input_guard, retrieval_rail, sentence_guard, split_sentences
 from .llm import AllProvidersFailed, LLMError, LLMRouter
 
 PROMPT_VERSION = "answer-v0.3"
@@ -63,6 +63,7 @@ class AgentState(TypedDict, total=False):
     fallback_depth: int | None
     tools_used: Annotated[list[str], operator.add]
     failures: dict
+    rail_flags: int                    # 검색 레일이 미해석 요건 원문에서 뺀 지시문 문장 수
 
 
 SYSTEM_PROMPT = """너는 정부지원사업 공고의 자격 판정 결과를 설명하는 도우미다.
@@ -172,6 +173,21 @@ def _context(results: list[dict], definitions: list[dict] | None = None) -> dict
     return {"notices": notices}
 
 
+def rail_results(results: list[dict]) -> tuple[list[dict], list[str]]:
+    """검색 레일(수업자료 검토 #5): 판정 결과에 딸린 미해석 요건 원문(unparsed_text)은 공고 청크라 설명 모델 컨텍스트로 간다.
+    지시문으로 보이는 문장을 뺀 사본과 걸린 규칙 ID 목록을 돌려준다(원래 dict는 바꾸지 않는다)."""
+    out, flags = [], []
+    for r in results:
+        units = r.get("unparsed_text") or []
+        cleaned = []
+        for u in units:
+            text, f = retrieval_rail(u.get("text") or "")
+            flags += f
+            cleaned.append({**u, "text": text} if f else u)
+        out.append({**r, "unparsed_text": cleaned} if any(c is not u for c, u in zip(cleaned, units)) else r)
+    return out, flags
+
+
 def cite_ids(results: list[dict]) -> set[str]:
     """설명이 인용해도 되는 id: 조건 id와 프롬프트에 넣은 미해석 요건 원문 id."""
     ids = {c["cond_id"] for r in results for c in r.get("conditions", [])}
@@ -220,7 +236,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
             return {"reason_code": "SERVICE_DEGRADED", "outcome": "failed", "results": [],
                     "failures": {**s.get("failures", {}), "search_candidates": type(e).__name__},
                     "tools_used": ["search_candidates"]}
-        results = res.get("results", [])
+        results, flagged = rail_results(res.get("results", []))
         for r in results:
             _emit("verdict", notice_id=r["notice_id"], title=r.get("title"), verdict=r["verdict"], reasons=r.get("reasons", []),
                   unknown=[c["cond_id"] for c in r.get("conditions", []) if c["status"] == "UNKNOWN"],
@@ -230,7 +246,10 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                 _emit("requirement", notice_id=r["notice_id"], **{k: c.get(k) for k in
                       ("cond_id", "attribute", "status", "strength", "reason", "evidence", "flags")})
         update: dict = {"results": results, "evaluated": res.get("evaluated", 0),
-                        "tools_used": ["search_candidates", "expand_concepts", "evaluate_requirements"]}
+                        "tools_used": ["search_candidates", "expand_concepts", "evaluate_requirements"]
+                        + (["retrieval_rail"] if flagged else [])}
+        if flagged:
+            update["rail_flags"] = len(flagged)
         if not results:
             update.update(reason_code="NO_MATCH", outcome="held")
         return update
@@ -384,7 +403,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         outcome = s.get("outcome") or ("answered" if s.get("results") else "held")
         _emit("done", outcome=outcome, reason_code=s.get("reason_code"), tools_used=s.get("tools_used", []),
               provider=s.get("provider"), fallback_depth=s.get("fallback_depth"), prompt_version=PROMPT_VERSION,
-              disclaimer=templates.DISCLAIMER)
+              disclaimer=templates.DISCLAIMER, rail_flags=s.get("rail_flags", 0))
         return {"outcome": outcome}
 
     # ---------- 연결 ----------

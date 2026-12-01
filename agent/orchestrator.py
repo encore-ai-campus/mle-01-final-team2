@@ -244,6 +244,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
         _emit("agent", name=name, status="end", step=step + 1, outcome=outcome, reason_code=done.get("reason_code"))
         run = {"name": name, "outcome": outcome, "reason_code": done.get("reason_code"), "provider": done.get("provider"),
                "fallback_depth": done.get("fallback_depth"), "prompt_version": done.get("prompt_version")}
+        if done.get("rail_flags"):  # 검색 레일이 뺀 지시문 문장 수(최종 done의 runs로 나간다)
+            run["rail_flags"] = done["rail_flags"]
         return {"last": {**run, "asked": asked, "verdicts": len(verdicts)}, "runs": [run], "carry": carry,
                 "tools_used": [f"{name}:{t}" for t in done.get("tools_used", [])]}
 
