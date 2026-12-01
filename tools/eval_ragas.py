@@ -112,7 +112,7 @@ async def judge(args) -> dict:
         targets = targets[: args.limit]
     need = {c for r in targets for c in r["context"]}
     chunk_text = {}
-    with CHUNKS.open(encoding="utf-8") as f:
+    with Path(args.chunks or CHUNKS).open(encoding="utf-8") as f:  # 실행에 쓴 정리층과 같은 청크 파일을 준다
         for line in f:
             c = json.loads(line)
             if c["chunk_id"] in need:
@@ -123,10 +123,15 @@ async def judge(args) -> dict:
     sem = asyncio.Semaphore(args.workers)
     judged = await asyncio.gather(*[judge_one(router, r, gold[r["qid"]], chunk_text, sem) for r in targets])
     model = router.inner.chain("extract")[0].model
-    return {"made_at": datetime.now().isoformat(timespec="seconds"), "run": str(Path(args.run).resolve().relative_to(ROOT)),
+    return {"made_at": datetime.now().isoformat(timespec="seconds"), "run": _rel(args.run), "chunks": _rel(args.chunks or CHUNKS),
             "run_crag": run.get("crag"), "run_qa_prompt": run.get("qa_prompt"), "judge_model": model,
             "summary": summarize(run["rows"], judged), "judge_tokens": {"in": router.tokens_in, "out": router.tokens_out},
             "judged": judged}
+
+
+def _rel(p) -> str:
+    p = Path(p).resolve()
+    return p.relative_to(ROOT).as_posix() if p.is_relative_to(ROOT) else str(p)
 
 
 def compare(paths: list[str]) -> None:
@@ -148,6 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     j.add_argument("--out", default=None)
     j.add_argument("--limit", type=int, default=None)
     j.add_argument("--workers", type=int, default=4)
+    j.add_argument("--chunks", default=None, help="근거 원문을 찾을 chunks.jsonl(기본 data/cleaned/20261129). 실행 때 정리층과 맞춘다")
     c = sub.add_parser("compare")
     c.add_argument("paths", nargs="+")
     a = ap.parse_args(argv)
