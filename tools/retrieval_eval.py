@@ -17,7 +17,8 @@
   python tools/retrieval_eval.py judge [--workers 6]  # A/B 판정(외부 API, 토큰·비용 기록)
   python tools/retrieval_eval.py sheet                # 사람 확인 시트·불일치 큐
   python tools/retrieval_eval.py qrels                # 합치기·일치도
-  python tools/retrieval_eval.py evaluate             # bm25/dense/rrf 평가
+  python tools/retrieval_eval.py evaluate             # bm25/dense/rrf 평가(RERANKER_MODEL이 있으면 rrf+rerank도)
+  python tools/retrieval_eval.py rrf-grid             # RRF 가중치(w_bm25·w_dense ∈ 0.5/1/2)·k(10/60) 격자, nDCG@10·Recall@5로 고른다
   python tools/retrieval_eval.py ineligible           # 서비스 지표
   python tools/retrieval_eval.py nomatch              # '맞는 공고 없음' 문턱(개발 48 + 보류 24 질의)
   python tools/retrieval_eval.py claude               # 다른 Claude의 블라인드 판정과 LLM 판정 비교(사람 아님)
@@ -151,6 +152,8 @@ class Retrievers:
         dense = DenseIndex.load(cfg.index_path)
         self.hybrid = HybridRetriever(engine.chunks, engine.bm25, dense, Embedder(cfg) if key and dense is not None else None)
         self.by_chunk = {c["chunk_id"]: c for c in engine.chunks}
+        from agent.rag.rerank import from_env as reranker_from_env
+        self.reranker = reranker_from_env()  # RERANKER_MODEL이 없거나 로컬 모델이 없으면 None(내려받지 않는다)
 
     def bm25(self, q: str, allowed: set[str] | None = None, top: int = 200):
         return self.e.bm25.search(q, allowed if allowed is not None else self.open, top=top)
@@ -167,6 +170,16 @@ class Retrievers:
 
     def rrf(self, q: str, allowed: set[str] | None = None, top: int = 200):
         return self.hybrid.search(q, allowed if allowed is not None else self.open, top=top)
+
+    def rrf_rerank(self, q: str, allowed: set[str] | None = None, top: int = 200):
+        """rrf 상위 RERANK_POOL 청크를 리랭커로 다시 정렬한 뒤, 그 아래는 rrf 순서 그대로 잇는다. 리랭커가 없으면 rrf와 같다."""
+        from agent.rag.rerank import RERANK_POOL, rerank_hits
+        hits = self.hybrid.search_detailed(q, allowed if allowed is not None else self.open, top)["hits"]
+        if self.reranker is None:
+            return [(h["score"], h["chunk"]) for h in hits]
+        head = rerank_hits(self.reranker, q, hits[:RERANK_POOL], RERANK_POOL)
+        # 공고 순위는 점수가 아니라 순서로 만든다(notice_rank). 점수 자리에는 순위 역수를 둔다
+        return [(1.0 / (i + 1), h["chunk"]) for i, h in enumerate(head + hits[RERANK_POOL:])]
 
 
 def index_dir() -> Path:
@@ -471,8 +484,11 @@ def neg_false_hit(normal_top1: list[float], neg_top1: list[float], keep: float =
     return {"threshold": round(t, 4), "neg_false_hit_rate": round(sum(x >= t for x in neg_top1) / len(neg_top1), 4)}
 
 
-def evaluate(rt) -> tuple[dict, list[dict]]:
-    """bm25/dense/rrf를 같은 qrels로 잰다. (요약, 질의별 지표) — 질의별 지표는 MLflow에서 run끼리 질의 단위로 비교할 때 쓴다."""
+def evaluate(rt, methods: list[str] | None = None) -> tuple[dict, list[dict]]:
+    """bm25/dense/rrf(+리랭커가 있으면 rrf+rerank)를 같은 qrels로 잰다. (요약, 질의별 지표)
+    질의별 지표는 MLflow에서 run끼리 질의 단위로 비교할 때 쓴다."""
+    if methods is None:
+        methods = ["bm25", "dense", "rrf"] + (["rrf+rerank"] if getattr(rt, "reranker", None) is not None else [])
     qrels = defaultdict(dict)
     qd = qrels_dir()
     for r in _jsonl(qd / "qrels.jsonl"):
@@ -483,8 +499,8 @@ def evaluate(rt) -> tuple[dict, list[dict]]:
            "note": "판정 없는 쌍은 0으로 보지 않고 순위에서 뺐다. 정답 풀은 bm25·dense 상위 20에서 만들어 rrf 상위에 판정 없는 공고가 있을 수 있다",
            "methods": {}}
     per_case: list[dict] = []
-    for name in ("bm25", "dense", "rrf"):
-        fn = getattr(rt, name)
+    for name in methods:
+        fn = getattr(rt, name.replace("+", "_"))
         per, n_top1, g_top1, neg_rel = [], [], [], []
         for qr in queries:
             ranked = notice_rank(fn(qr["query"]), 50)
@@ -511,6 +527,51 @@ def cmd_evaluate(a) -> int:
     from silver_labels import load_key
     out, _ = evaluate(Retrievers(Engine(), load_key()))
     _write_json(Path(a.out) if a.out else ROOT / f"data/eval/retrieval_eval_v1_{date.today():%Y%m%d}.json", out)
+    return 0
+
+
+GRID_W = (0.5, 1.0, 2.0)
+GRID_K = (10, 60)
+
+
+def rrf_grid(rt, weights=GRID_W, ks=GRID_K) -> dict:
+    """RRF 가중치·k 격자를 같은 qrels로 잰다(질의 임베딩은 검색기 캐시를 같이 써서 질의당 한 번만 부른다).
+    고르는 기준: nDCG@10이 가장 높은 조합, 같으면 Recall@5. 기준선(1:1, k=60)과의 차이를 같이 적는다."""
+    h = rt.hybrid
+    old = (h.k, h.w_bm25, h.w_dense)
+    rows = []
+    try:
+        for k in ks:
+            for wb in weights:
+                for wd in weights:
+                    h.k, h.w_bm25, h.w_dense = k, wb, wd
+                    res, _ = evaluate(rt, ["rrf"])
+                    m = res["methods"]["rrf"]
+                    rows.append({"k": k, "w_bm25": wb, "w_dense": wd, **{x: m[x] for x in ("ndcg@10", "recall@5", "recall@5_strict", "p@5",
+                                                                                         "unjudged@10", "neg_false_hit_rate")}})
+    finally:
+        h.k, h.w_bm25, h.w_dense = old
+    base = next(r for r in rows if (r["k"], r["w_bm25"], r["w_dense"]) == (60, 1.0, 1.0))
+    best = max(rows, key=lambda r: ((r["ndcg@10"] or 0), (r["recall@5"] or 0)))
+    # 같은 비율(예: 2:2와 1:1)은 k만 같으면 순위가 같다. 표에는 그대로 둔다
+    return {"rows": rows, "baseline": base, "best": best,
+            "delta_best_vs_baseline": {x: round((best[x] or 0) - (base[x] or 0), 4) for x in ("ndcg@10", "recall@5", "recall@5_strict")}}
+
+
+def cmd_rrf_grid(a) -> int:
+    from graphrag.engine import Engine
+    from silver_labels import load_key
+    rt = Retrievers(Engine(), load_key())
+    if not rt.hybrid.dense_ready:
+        print("벡터 색인이나 OPEN_API 키가 없어 rrf를 잴 수 없다", file=sys.stderr)
+        return 1
+    qd = qrels_dir()
+    out = {"measured_at": date.today().isoformat(), "qrels": str(qd), "index": str(index_dir()),
+           "note": "일반 질의 40개 평균. 판정 없는 쌍은 순위에서 뺐다(evaluate와 같다)", **rrf_grid(rt)}
+    for r in out["rows"]:
+        print(json.dumps(r, ensure_ascii=False), flush=True)
+    print("best", json.dumps(out["best"], ensure_ascii=False), "delta", json.dumps(out["delta_best_vs_baseline"]))
+    _write_json(Path(a.out) if a.out else ROOT / f"data/eval/rrf_grid_{date.today():%Y%m%d}.json", out)
     return 0
 
 
@@ -760,6 +821,8 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("--price-out", type=float, default=None, help="출력 1M 토큰당 달러")
     ev = sub.add_parser("evaluate")
     ev.add_argument("--out", default=None, help="결과 파일(기본 data/eval/retrieval_eval_v1_<오늘>.json)")
+    gr = sub.add_parser("rrf-grid")
+    gr.add_argument("--out", default=None, help="결과 파일(기본 data/eval/rrf_grid_<오늘>.json)")
     i = sub.add_parser("ineligible")
     i.add_argument("--profiles", type=int, default=100)
     sub.add_parser("nomatch")
@@ -773,7 +836,7 @@ def main(argv: list[str] | None = None) -> int:
     sh = sub.add_parser("augment-sheet")
     sh.add_argument("--force", action="store_true", help="이미 있는 human_labels.csv를 새로 만든다(채운 값이 지워진다)")
     a = ap.parse_args(argv)
-    return {"pool": cmd_pool, "judge": cmd_judge, "sheet": cmd_sheet, "qrels": cmd_qrels, "evaluate": cmd_evaluate,
+    return {"pool": cmd_pool, "judge": cmd_judge, "sheet": cmd_sheet, "qrels": cmd_qrels, "evaluate": cmd_evaluate, "rrf-grid": cmd_rrf_grid,
             "ineligible": cmd_ineligible, "nomatch": cmd_nomatch, "claude": cmd_claude, "augment-pool": cmd_augment_pool,
             "augment-judge": cmd_augment_judge, "augment-qrels": cmd_augment_qrels, "augment-sheet": cmd_augment_sheet}[a.cmd](a)
 

@@ -107,6 +107,8 @@ flowchart LR
 | `Organization` | `org_id` = `ORG:{해시 12자리}` | `name` | 공고 기관 필드 |
 | `SupportCategory` | `category_id` = `CAT:{출처}:{해시}` | `name`, `source_system` | 공고 분류 필드 |
 
+적재 이력(모든 노드·관계 공통, 2026-12-01): 적재 도구(`tools/sync_graph_neo4j.py`)가 쓸 때 `first_run`(처음 만든 실행 ID)과 `last_run`(마지막으로 쓴 실행 ID)을 붙인다. 실행 ID는 일일 파이프라인 실행 폴더 이름(`YYYYMMDD_HHMMSS`, KST)이다. 그래프 파일에는 없고 비교에서 빼므로 이 둘만 다르면 쓰지 않는다. 이력 도입 전에 올린 것에는 없다. 쓰임: 새로 생긴 것 조회(`--new-since`), 실행분 되돌리기(`--rollback-run`). 자세한 내용은 `docs/LOAD_Neo4j_적재기록_v0.1.md` §16
+
 ### 3.2 조건 속성값 분포 (판정 대상)
 
 | attribute | 건수 | operator | ABOUT 대상 | strength |

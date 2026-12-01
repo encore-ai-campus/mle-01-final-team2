@@ -17,6 +17,7 @@ providers:
     data_policy_env: VLLM_DATA_POLICY # 로컬 게이트웨이(gpt-6-luna, 외부 모델)를 쓸 때 external로 둔다
     capabilities:
       json_schema: false              # vLLM 구조화 출력은 PoC 전(§6.4). false면 프롬프트 JSON + Pydantic 검증 + 1회 재시도
+    structured_output_env: VLLM_STRUCTURED_OUTPUT  # json_schema|guided_json|off. vLLM 경로(self_hosted)에서만 받는다. 기본 off(측정 전, GUIDE_Qwen §2-5a)
   vllm_alt:
     type: openai_compat
     base_url_env: VLLM_ALT_BASE_URL   # 대체 호스트(Plan B). 비워 두면 꺼짐
@@ -26,6 +27,7 @@ providers:
     data_policy: self_hosted
     capabilities:
       json_schema: false
+    structured_output_env: VLLM_STRUCTURED_OUTPUT
   rule_template:
     type: template                    # 모델 없이 판정·요건 목록만(설명 없음, outcome=degraded)
     data_policy: self_hosted

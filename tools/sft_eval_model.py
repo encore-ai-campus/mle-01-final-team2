@@ -7,6 +7,9 @@
 - `--oracle`: 모델 대신 정답(assistant 문자열)을 그대로 예측으로 쓴다. 변환·채점 경로 점검용(점수 상한)
 - `--fields`: 닫힌 필드 목록(configs/condition_field_map_v1.json)을 시스템 지시에 붙인다. `--fewshot k`: 학습 묶음
   (test → train_all, cv/fold_k/eval → 같은 겹 train)에서만 짧은 예시 k개를 넣는다. 평가 공고와 ID·원문이 같은 예시는 뺀다
+- `--structured json_schema|guided_json|off`(기본 off, 측정 전): vLLM 구조화 출력으로 조건 목록 JSON 모양을 강제한다.
+  json_schema는 `response_format`(vLLM 최근판·OpenAI 형식), guided_json은 요청 본문의 vLLM 확장 필드(옛 판, 0.10대까지).
+  스키마는 SFT 학습 답 모양(`condition_output_schema`)이고, 학습 답 필드가 닫힌 목록 안이거나 `--fields`면 필드를 그 목록으로 묶는다
 - 출력: `data/eval/sft_<label>_<split>_<날짜>.json`. `--mlflow`면 로컬 MLflow(`MLFLOW_TRACKING_URI`, 기본 http://127.0.0.1:5000)에도 남긴다
 
 사용: python tools/sft_eval_model.py --split test --label base [--limit 3] [--mlflow]
@@ -35,6 +38,12 @@ import evaluate_conditions_v12 as v12  # noqa: E402
 
 SFT = ROOT / "data" / "sft" / "conditions_v1"
 ENV_KEYS = ("VLLM_BASE_URL", "VLLM_MODEL", "VLLM_API_KEY")
+STRUCTURED = ("off", "json_schema", "guided_json")
+# SFT 학습 답(data/sft/conditions_v*)의 조건 모양. 유형·연산자는 schemas/conditions/condition-vocabularies-v1.schema.json,
+# 단위는 학습 답에 나온 값. 값(value)은 문자열·수·참거짓·문자열 목록·BETWEEN의 {lower, upper}({value, inclusive})·null
+CONDITION_TYPES = ["ELIGIBILITY", "EXCLUSION", "PREFERENCE", "UNCLASSIFIED"]
+OPERATORS = ["EQ", "NEQ", "GT", "GTE", "LT", "LTE", "IN", "NOT_IN", "BETWEEN", "EXISTS", "NOT_EXISTS"]
+UNITS = ["YEAR", "MONTH", "PERSON", "COUNT", "PERCENT", "KRW", "USD", "KRW_PER_COMPANY", "DUTY"]
 
 
 def load_env(env_file: Path = ROOT / ".env") -> dict[str, str]:
@@ -48,15 +57,71 @@ def load_env(env_file: Path = ROOT / ".env") -> dict[str, str]:
     return out
 
 
+def condition_output_schema(closed_fields: bool = True) -> dict:
+    """SFT 답 {"conditions": [...]}의 JSON 스키마. closed_fields면 field·category를 닫힌 18개 목록(+미분류)으로 묶는다."""
+    m = json.loads(ra.FIELD_MAP.read_text(encoding="utf-8"))
+    names = list(m["fields"])
+    nullable_str = {"type": ["string", "null"]}
+    field = {"enum": [*names, None]} if closed_fields else nullable_str
+    category = {"enum": [*names, "UNCLASSIFIED", None]} if closed_fields else nullable_str
+    scalar = [{"type": "string"}, {"type": "number"}, {"type": "boolean"}, {"type": "null"}]
+    bound = {"anyOf": [{"type": "object", "properties": {"value": {"type": ["number", "string"]}, "inclusive": {"type": "boolean"}},
+                        "required": ["value", "inclusive"], "additionalProperties": False}, {"type": "null"}]}
+    value = {"anyOf": [*scalar, {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "number"}]}},
+                       {"type": "object", "properties": {"lower": bound, "upper": bound},  # BETWEEN
+                        "required": ["lower", "upper"], "additionalProperties": False}]}
+    cond = {"type": "object",
+            "properties": {"condition_type": {"enum": CONDITION_TYPES}, "category": category, "field": field,
+                           "operator": {"enum": [*OPERATORS, None]}, "value": value, "unit": {"enum": [*UNITS, None]},
+                           "raw_text": {"type": "string"}},
+            "required": ["condition_type", "category", "field", "operator", "value", "unit", "raw_text"],
+            "additionalProperties": False}
+    return {"type": "object", "properties": {"conditions": {"type": "array", "items": cond}},
+            "required": ["conditions"], "additionalProperties": False}
+
+
+def structured_body(mode: str, schema: dict) -> dict:
+    """요청 본문에 더할 구조화 출력 필드. json_schema: response_format(vLLM 최근판·OpenAI), guided_json: vLLM 옛 확장 필드."""
+    if mode == "json_schema":
+        return {"response_format": {"type": "json_schema", "json_schema": {"name": "condition_list", "schema": schema, "strict": True}}}
+    if mode == "guided_json":
+        return {"guided_json": schema}
+    if mode == "off":
+        return {}
+    raise ValueError(f"모르는 구조화 출력 방식: {mode} ({'|'.join(STRUCTURED)})")
+
+
+def closed_fields_in(examples: list[dict]) -> bool:
+    """학습 답의 field가 모두 닫힌 목록(또는 null) 안이면 True(conditions_v2). v1처럼 열린 이름이 있으면 False."""
+    allowed = set(json.loads(ra.FIELD_MAP.read_text(encoding="utf-8"))["fields"]) | {None}
+    for e in examples:
+        try:
+            conds = json.loads(e["messages"][2]["content"]).get("conditions", [])
+        except (json.JSONDecodeError, IndexError, KeyError, AttributeError):
+            continue
+        if any(c.get("field") not in allowed for c in conds if isinstance(c, dict)):
+            return False
+    return True
+
+
 class OpenAICompatClient:
-    def __init__(self, base_url: str, model: str, api_key: str | None = None, timeout_s: float = 120, max_tokens: int = 1024):
+    def __init__(self, base_url: str, model: str, api_key: str | None = None, timeout_s: float = 120, max_tokens: int = 1024,
+                 structured: str = "off"):
         self.url, self.model, self.key, self.timeout, self.max_tokens = base_url.rstrip("/") + "/chat/completions", model, api_key, timeout_s, max_tokens
+        structured_body(structured, {})  # 모르는 방식이면 여기서 멈춘다
+        self.structured = structured
 
     def __repr__(self) -> str:  # 주소·키를 남기지 않는다
-        return f"OpenAICompatClient(model={self.model!r})"
+        return f"OpenAICompatClient(model={self.model!r}, structured={self.structured!r})"
 
-    def complete(self, messages: list[dict]) -> str:
-        body = json.dumps({"model": self.model, "messages": messages, "temperature": 0, "max_tokens": self.max_tokens}).encode()
+    def request_body(self, messages: list[dict], schema: dict | None = None) -> dict:
+        body = {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": self.max_tokens}
+        if self.structured != "off":
+            body |= structured_body(self.structured, schema or condition_output_schema())
+        return body
+
+    def complete(self, messages: list[dict], schema: dict | None = None) -> str:
+        body = json.dumps(self.request_body(messages, schema), ensure_ascii=False).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if self.key:
             headers["Authorization"] = f"Bearer {self.key}"
@@ -161,6 +226,12 @@ def run(split: str, client=None, oracle: bool = False, limit: int | None = None,
     gold = [r for r in ev.read_jsonl(gold_dir / "reviewed_condition_gold.jsonl") if r["notice_id"] in ids]
     logic = [r for r in ev.read_jsonl(gold_dir / "reviewed_logic_gold.jsonl") if r["notice_id"] in ids]
     by_id = {r["notice_id"]: r for r in gold}
+    structured = "off" if oracle else getattr(client, "structured", "off")
+    schema = None
+    if structured != "off":  # 학습 답 모양에 맞춘다: 시험·검증은 학습 묶음, 그 밖은 같은 분할의 답으로 필드가 닫혔는지 본다
+        pool = shot_pool(split, sft_dir)
+        closed = with_fields or closed_fields_in(ev.read_jsonl(pool) if pool and pool.exists() else examples)
+        schema = condition_output_schema(closed)
     preds, failures, latencies = [], [], []
     for e in examples:
         nid = e["metadata"]["notice_id"]
@@ -170,7 +241,7 @@ def run(split: str, client=None, oracle: bool = False, limit: int | None = None,
         else:
             t0 = time.perf_counter()
             try:
-                text = client.complete(msgs)
+                text = client.complete(msgs, schema) if schema is not None else client.complete(msgs)
             except Exception as exc:  # 네트워크·서버 오류는 그 공고를 실패로 세고 계속한다
                 failures.append({"notice_id": nid, "reason": type(exc).__name__})
                 continue
@@ -193,6 +264,8 @@ def run(split: str, client=None, oracle: bool = False, limit: int | None = None,
     summary["sft"] = {"split": split, "model": model, "examples": len(examples), "failures": failures,
                       "parse_ok_rate": round(1 - len(failures) / len(examples), 4) if examples else None,
                       "latency_s": {"p50": round(lat[len(lat) // 2], 3), "max": round(lat[-1], 3)} if lat else None,
+                      "structured": structured,
+                      "schema_fields": None if schema is None else ("closed" if "enum" in schema["properties"]["conditions"]["items"]["properties"]["field"] else "open"),
                       "prompt": {"fields_hint": with_fields, "fewshot": len(shots),
                                  "shot_notice_ids": [s["metadata"]["notice_id"] for s in shots]}}
     if with_fields:  # 닫힌 목록으로 답하게 했으니 정답도 같은 목록으로 바꾼 진단 점수를 함께 낸다(공식 점수는 위 micro)
@@ -209,7 +282,7 @@ def log_mlflow(summary: dict, label: str) -> None:
     m = summary["common"]["micro"]
     with mlflow.start_run(run_name=f"{label}:{summary['sft']['split']}"):
         mlflow.log_params({"label": label, "split": summary["sft"]["split"], "model": summary["sft"]["model"],
-                           "policy_version": summary["policy_version"]})
+                           "policy_version": summary["policy_version"], "structured": summary["sft"].get("structured", "off")})
         mlflow.log_metrics({k: float(m[k]) for k in ("precision", "recall", "f1") if m.get(k) is not None}
                            | {"parse_ok_rate": float(summary["sft"]["parse_ok_rate"] or 0)}
                            | {f"easy_{k}": float(v) for k, v in summary.get("easy", {}).items() if k in ("precision", "recall", "f1") and v is not None}
@@ -228,6 +301,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fewshot", type=int, default=0, help="학습 묶음에서만 뽑은 예시 수")
     ap.add_argument("--policy", default="1.1.0", choices=("1.1.0", "1.2.0"), help="1.2.0이면 정답 v1.2·예측 정규화")
     ap.add_argument("--sft-dir", type=Path, default=SFT, help="SFT 묶음(정책 1.2.0이면 data/sft/conditions_v2 권장)")
+    ap.add_argument("--structured", default="off", choices=STRUCTURED,
+                    help="vLLM 구조화 출력. json_schema(최근판 response_format)·guided_json(옛 판 확장 필드)·off(기본, 측정 전)")
     a = ap.parse_args(argv)
     client = None
     if not a.oracle:
@@ -235,9 +310,10 @@ def main(argv: list[str] | None = None) -> int:
         if not (env.get("VLLM_BASE_URL") and env.get("VLLM_MODEL")):
             print("VLLM_BASE_URL·VLLM_MODEL이 비어 있다(.env 또는 환경 변수). --oracle로 경로만 점검할 수 있다", file=sys.stderr)
             return 2
-        client = OpenAICompatClient(env["VLLM_BASE_URL"], env["VLLM_MODEL"], env.get("VLLM_API_KEY"))
+        client = OpenAICompatClient(env["VLLM_BASE_URL"], env["VLLM_MODEL"], env.get("VLLM_API_KEY"), structured=a.structured)
     s = run(a.split, client, a.oracle, a.limit, sft_dir=a.sft_dir, with_fields=a.fields, fewshot=a.fewshot, policy=a.policy)
-    label = ("oracle" if a.oracle else a.label) + ("-fields" if a.fields else "") + (f"-shot{a.fewshot}" if a.fewshot else "")
+    label = ("oracle" if a.oracle else a.label) + ("-fields" if a.fields else "") + (f"-shot{a.fewshot}" if a.fewshot else "") \
+        + ("" if a.oracle or a.structured == "off" else f"-{a.structured}")
     out = a.out or ROOT / "data" / "eval" / f"sft_{label}_{a.split.replace('/', '-')}_{date.today():%Y%m%d}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(s, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -247,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps({"out": out.relative_to(ROOT).as_posix() if out.is_relative_to(ROOT) else str(out),
                       "f1": m.get("f1"), "precision": m.get("precision"), "recall": m.get("recall"),
                       "easy_f1": s["easy"]["f1"], "easy_age_f1": s["easy"]["focus"]["f1"],
-                      "parse_ok_rate": s["sft"]["parse_ok_rate"], "failures": len(s["sft"]["failures"])}, ensure_ascii=False))
+                      "parse_ok_rate": s["sft"]["parse_ok_rate"], "structured": s["sft"]["structured"], "failures": len(s["sft"]["failures"])}, ensure_ascii=False))
     return 0
 
 

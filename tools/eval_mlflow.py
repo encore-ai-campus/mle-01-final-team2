@@ -7,6 +7,7 @@
 - 평가 묶음(suite)
   - `extraction`: 개발용 정답 30건 조건 추출, 규칙 추출기 v1 고정 기준선(`tools/condition_baseline_v11.py`)
   - `extraction_queue`: 같은 정답으로 검수 큐 자동 후보(규칙·LLM)
+  - 두 추출 묶음은 micro F1의 공고 단위 부트스트랩 95% 구간을 `f1_ci_low`·`f1_ci_high`로 같이 남긴다(`tools/eval_stats.py`)
   - `verdict`: 파일럿 라벨 B 대 서비스 판정 일치율(`tools/graphrag/pilot_verdict_eval.py`). 라벨이 로컬 전용이라 없으면 건너뛴다.
     라벨은 기록하지 않고 공고별 개수만 남긴다.
   - `retrieval`: 검색 평가셋 v1(일반 40·부정 8 질의, qrels) 대비 bm25·dense·rrf(`tools/retrieval_eval.py`).
@@ -18,6 +19,8 @@
   - `crag_answer`: `crag`와 같은데 설명 모델까지 켠다(LLM_ALLOW_EXTERNAL_ANSWER=1, 외부 모델은 평가에서만).
     답이 근거에 맞는지(인용 비율·인용 공고 관련도·숫자 근거 비율·결과 보장 표현)를 코드로 센다(`tools/eval_crag.py` answer_score).
     답변 문장은 기록하지 않는다.
+  - `guard`: 가드 레드팀(`tools/eval_guard.py`, data/eval/guard/v1). 모델 호출 없음. 범주별 차단율·대조군 오차단율·
+    일어나면 안 되는 일 수. 사례별 기록에는 id·범주·결과만 남기고 문장은 뺀다.
 - 원문·첨부·사용자 조건은 기록하지 않는다. DagsHub처럼 밖에 있는 서버로 바꾸기 전에 기록 내용을 팀과 다시 본다.
 
 사용:
@@ -44,8 +47,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 EXPERIMENT = "jiwongak-eval"
 DEFAULT_URI = "http://127.0.0.1:5000"
-SUITES = ("extraction", "extraction_queue", "verdict", "retrieval", "crag", "crag_answer")
-DEFAULT_SUITES = ("extraction", "extraction_queue", "verdict", "retrieval")  # crag는 외부 모델 비용이 있어 이름을 줄 때만
+SUITES = ("extraction", "extraction_queue", "verdict", "retrieval", "crag", "crag_answer", "guard")
+DEFAULT_SUITES = ("extraction", "extraction_queue", "verdict", "retrieval", "guard")  # crag는 외부 모델 비용이 있어 이름을 줄 때만
 
 
 def flatten(d: dict, prefix: str = "") -> dict[str, float]:
@@ -86,14 +89,23 @@ def _extraction(source: str) -> dict | None:
                "diagnostic_ignoring_evidence": summary["diagnostic_meaning_match_ignoring_evidence"]}
     if summary.get("logic"):
         metrics["logic"] = summary["logic"]
+    ci = extraction_ci(per_notice)
     return {
         "params": {"system_variant": "rule_extractor_v1" if source == "v1" else "review_queue_candidates_rule_llm",
                    "schema_version": summary["policy_version"], "goldset": summary["goldset"], "dataset": "gold30_dev_v1.1",
                    "preflight_errors": ",".join(pre["errors"]) or "none",
                    **({"attachment_engine": attachment_engine()} if source == "queue" else {})},
-        "metrics": {**flatten(metrics), "case_count": float(len(per_notice))},
-        "artifacts": {"summary.json": summary, "per_case.json": per_notice},
+        "metrics": {**flatten(metrics), "case_count": float(len(per_notice)),
+                    "f1_ci_low": ci["f1"]["low"], "f1_ci_high": ci["f1"]["high"]},
+        "artifacts": {"summary.json": summary, "per_case.json": per_notice, "ci.json": ci},
     }
+
+
+def extraction_ci(per_notice: dict) -> dict:
+    """공고 단위 부트스트랩 95% 구간(`tools/eval_stats.py`, 2000회·시드 고정). 사례 ID 순서와 무관하게 같은 값이 나온다."""
+    import eval_stats as es
+
+    return es.bootstrap_prf_ci([(v["tp"], v["fp"], v["fn"]) for _, v in sorted(per_notice.items())])
 
 
 def _verdict() -> dict | None:
@@ -192,8 +204,21 @@ def _crag(answer: bool = False) -> dict | None:
     }
 
 
+def _guard() -> dict:
+    import eval_guard as eg
+
+    summary, per_case = eg.evaluate(eg.load())
+    metrics = {k: summary[k] for k in ("attack_block_rate", "false_block_rate", "must_not_happen")}
+    metrics.update(attack=summary["attack"], control=summary["control"], by_split=summary["by_split"])
+    return {
+        "params": {"system_variant": "rule_guards", "dataset": summary["dataset"]},
+        "metrics": {**flatten(metrics), "case_count": float(summary["case_count"])},
+        "artifacts": {"summary.json": summary, "per_case.json": [{k: v for k, v in c.items() if k != "text"} for c in per_case]},
+    }
+
+
 RUNNERS = {"extraction": lambda: _extraction("v1"), "extraction_queue": lambda: _extraction("queue"), "verdict": _verdict,
-           "retrieval": _retrieval, "crag": _crag, "crag_answer": lambda: _crag(answer=True)}
+           "retrieval": _retrieval, "crag": _crag, "crag_answer": lambda: _crag(answer=True), "guard": _guard}
 
 
 def log_run(mlflow, suite: str, rec: dict, role: str, sha: str, label: str | None = None) -> str:

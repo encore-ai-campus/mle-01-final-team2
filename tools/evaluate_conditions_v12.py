@@ -7,7 +7,7 @@
 - 근거 겹침 인정(N2)은 넣지 않는다. 근거는 여전히 정확히 같아야 TP다(진단 점수로만 따로 낸다)
 
 사용(모듈): from evaluate_conditions_v12 import score, load_gold
-     python tools/evaluate_conditions_v12.py --predictions <jsonl> [--ids test6|train24|all30]
+     python tools/evaluate_conditions_v12.py --predictions <jsonl> [--ids test6|train24|all30] [--ci]
 """
 from __future__ import annotations
 
@@ -59,7 +59,8 @@ def split_ids(name: str, gold: list[dict]) -> set[str]:
     return {"all30": ids, "test6": ids & test, "train24": ids - test}[name]
 
 
-def score(preds: list[dict], ids: set[str] | None = None, gold_dir: Path = GOLD_DIR) -> dict:
+def evaluate_detail(preds: list[dict], ids: set[str] | None = None, gold_dir: Path = GOLD_DIR) -> dict:
+    """정책 1.2.0으로 정규화한 뒤 팀 평가기(1.1.0) 원 결과(공고별 짝·지표 포함)를 돌려준다."""
     gold, logic = load_gold(gold_dir)
     if ids is not None:
         gold = [r for r in gold if r["notice_id"] in ids]
@@ -68,7 +69,29 @@ def score(preds: list[dict], ids: set[str] | None = None, gold_dir: Path = GOLD_
     texts = {r["notice_id"]: r["source_text"] for r in gold}
     p = normalize_predictions([x for x in preds if x["notice_id"] in keep], texts)
     # 결정 시트 1-1 ③(사용자 결정 2026-12-01, 팀 검토 전): 지역 값은 지역 개념 ID로 맞춰 비교한다
-    res = ev.evaluate_records(rc.canon_gold(gold), logic, rc.canon_preds(p), [])
+    return ev.evaluate_records(rc.canon_gold(gold), logic, rc.canon_preds(p), [])
+
+
+def notice_counts(notice: dict) -> tuple[int, int, int]:
+    c = notice["common"]
+    return c["tp"], c["fp"], c["fn"]
+
+
+def gold_hits(res: dict) -> dict[tuple[str, str], bool]:
+    """(공고, 정답 조건 ID) → 엄격 일치(TP)로 맞혔는가. McNemar 짝 비교용"""
+    out = {}
+    for n in res["notices"]:
+        for x in n["pairs"]:
+            out[(n["notice_id"], x["gold_id"])] = x["status"] == "EXACT_MATCH"
+        for g in n["false_negative_ids"]:
+            out.setdefault((n["notice_id"], g), False)
+    return out
+
+
+def score(preds: list[dict], ids: set[str] | None = None, gold_dir: Path = GOLD_DIR, ci: bool = False,
+          reps: int | None = None, seed: int | None = None) -> dict:
+    """ci=True면 공고 단위 부트스트랩 95% 구간(`tools/eval_stats.py`)을 `ci`에 더한다. 기본 출력은 그대로다."""
+    res = evaluate_detail(preds, ids, gold_dir)
     m = res["common"]["micro"]
     out = {k: (round(m[k], 4) if isinstance(m[k], float) else m[k]) for k in ("tp", "fp", "fn", "precision", "recall", "f1")}
     out["policy_version"] = POLICY_VERSION
@@ -78,6 +101,11 @@ def score(preds: list[dict], ids: set[str] | None = None, gold_dir: Path = GOLD_
     pr, rc_ = (t / pn if pn else 0.0), (t / gn if gn else 0.0)
     out["aux_ignoring_evidence"] = {"tp": t, "precision": round(pr, 4), "recall": round(rc_, 4),
                                     "f1": round(2 * pr * rc_ / (pr + rc_), 4) if pr + rc_ else 0.0}
+    if ci:
+        import eval_stats as es
+
+        out["ci"] = es.bootstrap_prf_ci([notice_counts(n) for n in res["notices"]], reps or es.DEFAULT_REPS,
+                                        es.DEFAULT_SEED if seed is None else seed)
     return out
 
 
@@ -85,9 +113,10 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--predictions", type=Path, required=True)
     ap.add_argument("--ids", default="all30", choices=("all30", "test6", "train24"))
+    ap.add_argument("--ci", action="store_true", help="공고 단위 부트스트랩 95% 신뢰구간도 낸다")
     a = ap.parse_args(argv)
     gold, _ = load_gold()
-    print(json.dumps(score(ev.read_jsonl(a.predictions), split_ids(a.ids, gold)), ensure_ascii=False))
+    print(json.dumps(score(ev.read_jsonl(a.predictions), split_ids(a.ids, gold), ci=a.ci), ensure_ascii=False))
     return 0
 
 

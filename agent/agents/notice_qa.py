@@ -17,6 +17,14 @@ CRAG 판정 방식(crag 인자, 기본은 환경변수 NOTICE_QA_CRAG, 없으면
     재작성 뒤에도 관련 없음 → abstain(모호 청크만으로는 답하지 않는다. 개발셋에서 부정 질의 3개가 모호 청크로 답했다)
     abstain은 검색된 상위 공고의 원문 링크를 함께 안내한다. 모델 판정이 실패하면 v1 규칙 grade로 내려간다.
   웹 검색 단계는 넣지 않는다(근거는 수집한 공고 원문뿐이라는 원칙). 평가: tools/eval_crag.py.
+
+근거 앞뒤 확장(expand 인자, 기본은 환경변수 NOTICE_QA_EXPAND, 없으면 EXPAND_DEFAULT. 수업 day19·46, 검토 문서 #2)
+- 근거로 고른 청크(chunk_id = 공고#구역:i)를 답변 전에(v2는 refine 앞, v1은 answer 앞) 같은 구역의 이웃 청크로 넓힌다.
+  같은 공고·구역 청크가 2개 이상 잡혔으면 그 구역 전체, 1개면 i-1·i+1을 붙인다. 한 묶음은 EXPAND_CHARS 글자까지.
+- 이웃 청크도 실제 chunk_id를 달고 따로 근거로 넘긴다(인용 가드는 그 id들만 받는다). 목록형 답이 청크 경계에서 잘리는 문제를 겨냥한다.
+
+리랭커(reranker 인자, 기본은 agent.rag.rerank.from_env() = RERANKER_MODEL, 없으면 끔)
+- 켜면 하이브리드 검색 상위 RERANK_POOL개를 Cross-Encoder로 다시 정렬해 TOP_K개만 grade로 넘긴다.
 """
 from __future__ import annotations
 
@@ -33,8 +41,10 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from .. import templates
-from ..guards import CITATION, sentence_guard, split_sentences
+from ..guards import CITATION, retrieval_rail, sentence_guard, split_sentences
+from ..history import contextual_query
 from ..llm import AllProvidersFailed, LLMError, LLMRouter
+from ..rag.rerank import RERANK_POOL, rerank_hits
 
 PROMPT_VERSION = "notice-qa-v0.4"  # v0.2(2026-11-30): 예·아니요 결론 먼저, 묻는 것만, 거절은 링크 안내형(사람 검수 피드백)
 # v0.3a(2026-12-01, 오현탁): 결론 문장을 포함해 공고 내용을 말한 모든 문장에 [id]를 붙이게 함(근거 표시 문장 비율 개선)
@@ -59,6 +69,11 @@ INTENT_SECTIONS = [
     (re.compile(r"기간|일정|마감|언제"), ("att_period", "apply_method")),
 ]
 MAX_REWRITE = 1
+# 2026-12-01 측정(골든셋 160문항, CRAG v2·hybrid·gpt-6-luna, 1회): 확장이 실제로 걸린 문항은 10개뿐이고(근거 구역 대부분이 한 청크)
+# 전체 지표는 그대로(근거 적중 0.825=0.825, 인용 적중 0.723→0.720, 거절 F1 0.949→0.950). 걸린 답 있는 9문항의 RAGAS는
+# Faithfulness 1.00→0.93, 정답도 0.78→0.72(틀림 0→1)로 조금 나빠 기본은 끔. 켜는 법 NOTICE_QA_EXPAND=1
+EXPAND_DEFAULT = False
+EXPAND_CHARS = 2400     # 확장 묶음(같은 공고·구역) 하나의 최대 글자 수. 청크 최대 900자라 2~3청크
 SECTION_KO = {"apply_method": "신청 방법", "eligibility_api": "신청 자격", "title_body": "공고 본문", "title_summary": "공고 요약",
               "evaluation": "선정·평가", "support_details": "지원 내용"}
 STOP = re.compile(r"(알려\s*줘|알려\s*주세요|뭐야|뭔가요|무엇인가요|있나요|있어|어떻게\s*돼|인가요|해\s*줘|주세요|좀|요)\s*[?？]*$")
@@ -189,6 +204,8 @@ class QAState(TypedDict, total=False):
     fallback_depth: int | None
     tools_used: Annotated[list[str], operator.add]
     failures: dict
+    rail_flags: int         # 검색 레일이 청크에서 뺀 지시문 문장 수(재검색 포함 누적)
+    history: list[dict]     # 입력 가드를 통과한 최근 턴(오케스트레이터가 넘김). 질의 재작성에만 쓴다
 
 
 def _emit(kind: str, **data) -> None:
@@ -215,12 +232,130 @@ def rule_rewrite(q: str) -> str:
     return out or q
 
 
-def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: Callable[[], set[str]], crag: str | None = None):
+def rail_hits(hits: list[dict]) -> tuple[list[dict], list[str]]:
+    """검색 레일(수업자료 검토 #5): 청크 원문에서 지시문으로 보이는 문장을 뺀 사본과 걸린 규칙 ID 목록.
+    grade·refine·answer가 모두 이 사본을 읽으므로 모델에 가는 원문은 한 곳에서 걸러진다. 원래 청크 dict는 바꾸지 않는다."""
+    out, flags = [], []
+    for h in hits:
+        clean, f = retrieval_rail(h["chunk"]["text"])
+        if f:
+            flags += f
+            h = {**h, "chunk": {**h["chunk"], "text": clean}, "rail_flags": f}
+        out.append(h)
+    return out, flags
+
+
+# ---- 근거 앞뒤 확장 ----
+def chunk_index(chunk_id: str) -> int | None:
+    """'공고#구역:i'의 i. 모양이 다르면 None."""
+    tail = chunk_id.rsplit(":", 1)
+    return int(tail[1]) if len(tail) == 2 and tail[1].isdigit() else None
+
+
+def section_map(chunks: list[dict]) -> dict[tuple[str, str], list[dict]]:
+    """(공고, 구역) → 그 구역 청크를 i 순서로. 짧은 청크를 건너뛰어 i에 빈 번호가 있어도 순서상 이웃을 이웃으로 본다."""
+    out: dict[tuple[str, str], dict[str, dict]] = {}
+    for c in chunks:
+        if chunk_index(c["chunk_id"]) is not None:
+            out.setdefault((c["notice_id"], c["section"]), {})[c["chunk_id"]] = c
+    return {k: sorted(v.values(), key=lambda c: chunk_index(c["chunk_id"])) for k, v in out.items()}  # type: ignore[arg-type,return-value]
+
+
+def expand_hits(hits: list[dict], smap: dict[tuple[str, str], list[dict]], cap: int = EXPAND_CHARS) -> list[dict]:
+    """근거 청크를 같은 구역 이웃으로 넓힌다. 같은 (공고, 구역)의 청크가 2개 이상이면 구역 전체, 1개면 i-1·i+1.
+    묶음은 처음 나온 청크 자리에 하나로 두고(뒤에 나온 같은 구역 청크는 흡수), hit["expanded"]에 구역 순서대로 청크를 담는다.
+    cap을 넘으면 잡힌 청크 범위에서 시작해 양옆으로 번갈아 넓히다 멈춘다. 넓힐 것이 없으면 hit를 그대로 둔다."""
+    groups: dict[tuple[str, str], list[dict]] = {}
+    for h in hits:
+        c = h["chunk"]
+        groups.setdefault((c["notice_id"], c["section"]), []).append(h)
+    out, done = [], set()
+    for h in hits:
+        key = (h["chunk"]["notice_id"], h["chunk"]["section"])
+        if key in done:
+            continue
+        done.add(key)
+        seq = smap.get(key) or []
+        pos = {c["chunk_id"]: i for i, c in enumerate(seq)}
+        members = groups[key]
+        idx = sorted({pos[m["chunk"]["chunk_id"]] for m in members if m["chunk"]["chunk_id"] in pos})
+        if not idx:
+            out += members if len(members) > 1 else [h]
+            continue
+        lo, hi = (0, len(seq) - 1) if len(idx) >= 2 else (max(0, idx[0] - 1), min(len(seq) - 1, idx[0] + 1))
+        size = lambda i: len(seq[i]["text"])  # noqa: E731
+        a, b = idx[0], idx[-1]
+        if sum(size(i) for i in range(a, b + 1)) > cap:  # 잡힌 청크 사이도 다 못 넣으면 잡힌 청크만(검색 순)
+            chosen, total = [], 0
+            for m in members:
+                i = pos.get(m["chunk"]["chunk_id"])
+                if i is not None and i not in chosen and (not chosen or total + size(i) <= cap):
+                    chosen.append(i)
+                    total += size(i)
+            picked = sorted(chosen)
+        else:
+            total = sum(size(i) for i in range(a, b + 1))
+            grew = True
+            while grew:
+                grew = False
+                for nxt in (a - 1, b + 1):
+                    if lo <= nxt <= hi and total + size(nxt) <= cap:
+                        total += size(nxt)
+                        a, b = min(a, nxt), max(b, nxt)
+                        grew = True
+            picked = list(range(a, b + 1))
+        ext = [_railed(seq[i]) for i in picked]  # 이웃 청크도 검색 레일을 거친 사본으로
+        if len(ext) == 1 and ext[0]["chunk_id"] == h["chunk"]["chunk_id"]:
+            out.append(h)
+        else:
+            out.append({**h, "expanded": ext, "expand": "section" if len(idx) >= 2 else "neighbors"})
+    return out
+
+
+def _railed(c: dict) -> dict:
+    clean, f = retrieval_rail(c["text"])
+    return {**c, "text": clean} if f else c
+
+
+def context_chunks(h: dict) -> list[dict]:
+    """답변에 넘기는 청크들(확장했으면 이웃 포함, 아니면 그 청크 하나)."""
+    return h.get("expanded") or [h["chunk"]]
+
+
+def context_ids(hits: list[dict]) -> list[str]:
+    return list(dict.fromkeys(c["chunk_id"] for h in hits for c in context_chunks(h)))
+
+
+def expand_enabled(expand: bool | None = None) -> bool:
+    if expand is not None:
+        return expand
+    v = (os.environ.get("NOTICE_QA_EXPAND") or "").strip().lower()
+    return EXPAND_DEFAULT if not v else v in ("1", "true", "on", "yes")
+
+
+_NO_RERANKER = object()
+
+
+def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: Callable[[], set[str]], crag: str | None = None,
+                    expand: bool | None = None, reranker=_NO_RERANKER):
     """retriever: agent.rag.HybridRetriever. meta(notice_id) -> {title, source, detail_url, fetched_at} 또는 None.
-    crag: "v1"(규칙 grade, 기본) 또는 "v2"(모델 3단계 grade·모호 경로·지식 정제). 비우면 NOTICE_QA_CRAG 환경변수."""
+    crag: "v1"(규칙 grade, 기본) 또는 "v2"(모델 3단계 grade·모호 경로·지식 정제). 비우면 NOTICE_QA_CRAG 환경변수.
+    expand: 근거 앞뒤 확장. None이면 NOTICE_QA_EXPAND 환경변수(없으면 EXPAND_DEFAULT).
+    reranker: agent.rag.rerank.Reranker 또는 None(끔). 주지 않으면 RERANKER_MODEL 환경변수로 만든다(없으면 끔)."""
     crag = (crag or os.environ.get("NOTICE_QA_CRAG") or "v1").strip().lower()
     if crag not in ("v1", "v2"):
         raise ValueError(f"crag must be v1 or v2: {crag}")
+    expand = expand_enabled(expand)
+    if reranker is _NO_RERANKER:
+        from ..rag.rerank import from_env as reranker_from_env
+
+        reranker = reranker_from_env()
+    _smap: dict = {}
+
+    def smap() -> dict:
+        if not _smap and getattr(retriever, "chunks", None):
+            _smap.update(section_map(retriever.chunks))
+        return _smap
 
     def _chunk_view(h: dict) -> dict:
         c = h["chunk"]
@@ -235,14 +370,21 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         scope = s.get("notice_ids")
         allowed = set(scope) if scope else (None if s.get("include_closed") else open_ids())
         try:
-            res = await asyncio.to_thread(retriever.search_detailed, query, allowed, TOP_K)
+            res = await asyncio.to_thread(retriever.search_detailed, query, allowed, RERANK_POOL if reranker else TOP_K)
         except Exception as e:  # 검색 장애: 근거 없이 답하지 않는다
             return {"hits": [], "mode": "error", "failures": {**s.get("failures", {}), "retrieve": type(e).__name__},
                     "tools_used": ["retrieve"]}
-        hits = res["hits"]
+        hits, flagged = rail_hits(res["hits"])
+        used = ["retrieve"] + (["retrieval_rail"] if flagged else [])
+        if reranker and hits:
+            hits = await asyncio.to_thread(rerank_hits, reranker, query, hits, TOP_K)
+            used.append("rerank")
         _emit("retrieval", agent="notice_qa", query=query, rewritten=s.get("rewrites", 0) > 0, mode=res["mode"],
               scope=len(scope) if scope else None, chunks=[_chunk_view(h) for h in hits])
-        return {"hits": hits, "mode": res["mode"], "query": query, "tools_used": ["retrieve"]}
+        out = {"hits": hits, "mode": res["mode"], "query": query, "tools_used": used}
+        if flagged:
+            out["rail_flags"] = s.get("rail_flags", 0) + len(flagged)
+        return out
 
     async def n_grade(s: QAState) -> dict:
         text = s.get("query") or s.get("question", "")
@@ -266,16 +408,18 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 
     async def n_rewrite(s: QAState) -> dict:
         q = s.get("question", "")
+        # 대화 이력이 있으면 지시어("그 공고")를 떼고, 범위가 안 정해진 이어 묻기면 앞 질문을 붙여 재작성한다(이력이 없으면 q 그대로)
+        qc = contextual_query(q, s.get("history"), bool(s.get("notice_ids")))
         new = None
         if router is not None:
             try:
-                c = await router.generate("route", [{"role": "system", "content": REWRITE_SYSTEM}, {"role": "user", "content": q}])
+                c = await router.generate("route", [{"role": "system", "content": REWRITE_SYSTEM}, {"role": "user", "content": qc}])
                 new = (c.text or "").strip().splitlines()[0].strip(' "\'') if c.text else None
             except (AllProvidersFailed, LLMError):
                 new = None
-        new = new or rule_rewrite(q)
+        new = new or rule_rewrite(qc)
         if new == (s.get("query") or q):
-            new = rule_rewrite(q) + " 공고"
+            new = rule_rewrite(qc) + " 공고"
         return {"query": new[:200], "rewrites": s.get("rewrites", 0) + 1, "tools_used": ["rewrite_query"]}
 
     # ---------------- CRAG v2 ----------------
@@ -342,9 +486,20 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         v0.3(2026-12-01): 짧은 청크는 통째로 넘긴다. 근거 청크는 대부분 1,200자 이하(중앙 161자)인데 문장을 골라내다
         목록형 지원 내용·일정을 잘라 답이 빠지는 일이 많았다(골든셋 부분 정답 40건의 주원인)."""
         q = s.get("question", "")
-        rel = [{**h, "strip": h["chunk"]["text"] if len(h["chunk"]["text"]) <= CONTEXT_CHARS else refine_strips(q, h["chunk"]["text"])}
+        # 확장한 묶음은 청크(최대 900자)마다 따로 넘기고 자르지 않는다(묶음 크기는 EXPAND_CHARS로 이미 막았다)
+        rel = [h if h.get("expanded") else
+               {**h, "strip": h["chunk"]["text"] if len(h["chunk"]["text"]) <= CONTEXT_CHARS else refine_strips(q, h["chunk"]["text"])}
                for h in s.get("relevant", [])]
         return {"relevant": rel, "tools_used": ["refine_knowledge"]}
+
+    async def n_expand(s: QAState) -> dict:
+        """근거 앞뒤 확장: 같은 구역 청크가 2개 이상이면 구역 전체, 1개면 i±1(실제 chunk_id 그대로 근거에 더한다)."""
+        rel = expand_hits(s.get("relevant", []), smap())
+        groups = [{"chunk_id": h["chunk"]["chunk_id"], "mode": h["expand"], "chunk_ids": [c["chunk_id"] for c in h["expanded"]]}
+                  for h in rel if h.get("expanded")]
+        if groups:
+            _emit("expand", agent="notice_qa", groups=groups)
+        return {"relevant": rel, "tools_used": ["expand_context"] if groups else []}
 
     async def n_abstain_v2(s: QAState) -> dict:
         # 지목한 공고가 있으면 그 공고 링크를 먼저(공고 상세의 '이 공고에 질문하기'), 없으면 검색에서 가까웠던 공고
@@ -390,8 +545,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         rel = s.get("relevant", [])
         if router is None:
             return _extractive(s, "no_router")
-        sources = [{"id": h["chunk"]["chunk_id"], "공고": (meta(h["chunk"]["notice_id"]) or {}).get("title"),
-                    "구역": section_label(h["chunk"]["section"]), "원문": (h.get("strip") or h["chunk"]["text"])[:CONTEXT_CHARS]} for h in rel]
+        sources = [{"id": c["chunk_id"], "공고": (meta(c["notice_id"]) or {}).get("title"), "구역": section_label(c["section"]),
+                    "원문": (c["text"] if h.get("expanded") else (h.get("strip") or c["text"]))[:CONTEXT_CHARS]}
+                   for h in rel for c in context_chunks(h)]
         messages = [{"role": "system", "content": QA_SYSTEM},
                     {"role": "user", "content": f"<sources>{json.dumps(sources, ensure_ascii=False)}</sources>\n질문: {s.get('question', '')}"}]
         try:
@@ -400,7 +556,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             return _extractive(s, type(e).__name__)
         if h.degraded:
             return _extractive(s, "template")
-        known = {x["chunk"]["chunk_id"] for x in rel}
+        known = set(context_ids(rel))
         buf, shown, blocked = "", [], None
         try:
             async for piece in h.tokens():
@@ -433,8 +589,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 
     async def n_reflect(s: QAState) -> dict:
         """자기 점검: 답이 실제 검색 결과를 인용했는지 코드로 확인한다. 인용이 없으면 근거 목록을 붙여 보이게 한다."""
-        known = {h["chunk"]["chunk_id"] for h in s.get("relevant", [])}
-        cited = [c for c in dict.fromkeys(CITATION.findall(s.get("answer_text", ""))) if c in known] or s.get("cited", [])
+        known = set(context_ids(s.get("relevant", [])))
+        cited =[c for c in dict.fromkeys(CITATION.findall(s.get("answer_text", ""))) if c in known] or s.get("cited", [])
         if s.get("outcome") == "answered" and not cited:
             _emit("banner", code="EVIDENCE_MISSING", text="답변에 근거 표시가 없어 검색된 원문 구역을 함께 보여 드립니다.")
             cited = [h["chunk"]["chunk_id"] for h in s.get("relevant", [])[:3]]
@@ -447,7 +603,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
               provider=s.get("provider"), fallback_depth=s.get("fallback_depth"), prompt_version=PROMPT_VERSION,
               disclaimer=templates.DISCLAIMER, cited=s.get("cited", []), notice_ids=list(dict.fromkeys(
                   h["chunk"]["notice_id"] for h in s.get("relevant", []))),
-              context=[h["chunk"]["chunk_id"] for h in s.get("relevant", [])])  # 답변에 넘긴 근거 청크(관측·평가용)
+              context=context_ids(s.get("relevant", [])),  # 답변에 넘긴 근거 청크(확장한 이웃 포함, 관측·평가용)
+              rail_flags=s.get("rail_flags", 0))
         return {"outcome": outcome}
 
     def after_grade(s: QAState) -> str:
@@ -473,16 +630,25 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
     else:
         nodes = [("retrieve", n_retrieve), ("grade", n_grade), ("rewrite", n_rewrite), ("abstain", n_abstain),
                  ("answer", n_answer), ("reflect", n_reflect), ("finalize", n_finalize)]
+    if expand:
+        nodes.append(("expand", n_expand))
     for name, fn in nodes:
         g.add_node(name, fn)
     g.add_edge(START, "retrieve")
     g.add_edge("retrieve", "grade")
     if crag == "v2":
-        g.add_conditional_edges("grade", after_grade_v2)
-        g.add_edge("use_ambiguous", "refine")
+        nxt = "expand" if expand else "refine"  # 확장은 refine 앞
+        g.add_conditional_edges("grade", after_grade_v2, {"refine": nxt, "rewrite": "rewrite", "abstain": "abstain",
+                                                          "use_ambiguous": "use_ambiguous"})
+        g.add_edge("use_ambiguous", nxt)
+        if expand:
+            g.add_edge("expand", "refine")
         g.add_edge("refine", "answer")
     else:
-        g.add_conditional_edges("grade", after_grade)
+        g.add_conditional_edges("grade", after_grade, {"answer": "expand" if expand else "answer", "rewrite": "rewrite",
+                                                       "abstain": "abstain"})
+        if expand:
+            g.add_edge("expand", "answer")
     g.add_edge("rewrite", "retrieve")
     g.add_edge("answer", "reflect")
     g.add_edge("reflect", "finalize")
@@ -494,5 +660,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 async def run_qa(graph, request: dict[str, Any]):
     state: QAState = {"question": request.get("question", ""), "notice_ids": request.get("notice_ids"),
                       "include_closed": request.get("include_closed", False), "rewrites": 0, "tools_used": [], "failures": {}}
+    if request.get("history"):
+        state["history"] = request["history"]
     async for ev in graph.astream(state, stream_mode="custom", config={"recursion_limit": 20}):
         yield ev
