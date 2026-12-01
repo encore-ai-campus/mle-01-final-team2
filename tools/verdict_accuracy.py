@@ -9,11 +9,15 @@
 
 비교하는 판정(모두 같은 공고의 구조화 필드 조건은 함께 쓴다)
   structured_only        구조화 필드만. 서비스 안전장치(REQ_UNPARSED)대로 본문 요건이 없으면 '가능'을 내지 않는다 = 지금 서비스(검수 전 공고)
+  structured_only_g1_hard 같은 것인데 G-1(검수 전 K-Startup 업력 soft)을 끈 경우 — G-1 손익 비교
   structured_unguarded   구조화 필드만인데 안전장치를 끈 가정(본문 요건을 무시하고 확정한다면) — 안전장치가 막는 위험의 크기
   auto_before            자동 추출 후보(규칙+LLM, 검수 큐 파일 = 12-01 수정 전 규칙)를 검수 없이 조건으로 쓴 경우(논리는 AND 가정)
   auto_after             같은 방식, 지금 규칙 코드(12-01 필드 경계·지역 목록·되풀이 제거 수정 후)
 
-프로필: 판정기가 읽는 값(사업장 지역·업력·예비창업 여부·대표 나이·중소기업 여부)을 격자로 만든 240개(지역 8 × 업력 5 × 나이 3 × 중소기업 2).
+프로필: 판정기가 읽는 값(사업장 지역·업력·예비창업 여부·대표 나이·중소기업 여부, G-2 기업 형태·인증·근로자·매출)을 격자로 만든
+720개(지역 8 × 업력 5 × 나이 3 × 중소기업(확인서·예정·모름) 3 × G-2 입력(신청 대상 포함) 2).
+12-01 첫 측정은 중소기업 2·G-2 없이 240개였고, 확인서 보유·신청 대상 입력이 없어 정답 '가능'이 나올 수 없었다.
+--extra 이름=예측.jsonl[,논리.jsonl] 로 다른 추출 결과(예: tools/llm_extraction_ab.py 예측)를 같은 방식(검수 없이 AND 가정)으로 더한다.
 지표: 정확도·κ, 혼동행렬, 위험 지표
   unsafe_eligible      정답 '불가'인데 '가능'(잘못된 신청 유도, 가장 나쁨)
   overclaim_eligible   정답이 '가능'이 아닌데 '가능'(정답은 확인 필요인 요건이 남아 있는데 가능이라 함)
@@ -39,27 +43,31 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from graphrag import gold_bridge
 from graphrag.engine import TODAY, Engine
-from graphrag.evaluator import ELIGIBLE, NEEDS_CHECK, NOT_ELIGIBLE, Profile, evaluate_notice
+import dataclasses
+
+from graphrag.evaluator import DEFAULT_OPTIONS, ELIGIBLE, NEEDS_CHECK, NOT_ELIGIBLE, Profile, evaluate_notice
 from graphrag.label_eval import resolve_region
 
 VERDICTS = [ELIGIBLE, NOT_ELIGIBLE, NEEDS_CHECK]
 REGIONS = ["서울 성동구", "부산 해운대구", "대구 중구", "경남 진주시", "경기 수원시", "강원 춘천시", "울산 남구", "인천 남동구"]
 AGES = [0, 1, 3, 6, 9]  # 0 = 예비창업자
 FOUNDER = [29, 38, 52]
-SME = ["expected", None]
+SME = ["certified", "expected", None]
+# G-2(사용자 결정 2026-12-01, 팀 검토 전): 기업 형태·인증·근로자·매출을 모르는 경우와 입력한 경우(일반 중소기업 예시)
+G2 = [None, {"business_types": [], "certifications": ["벤처기업"], "employees": 8, "revenue_krw": 5e8, "applicant_type": ["일반기업"]}]
 
 
 def profiles() -> list[tuple[str, Profile]]:
     out = []
-    for reg, age, fa, sme in itertools.product(REGIONS, AGES, FOUNDER, SME):
+    for reg, age, fa, sme, g2 in itertools.product(REGIONS, AGES, FOUNDER, SME, G2):
         rid = resolve_region(reg)[0]
-        out.append((f"{reg}|{age}|{fa}|{sme}", Profile(region=rid, business_age_years=None if age == 0 else age, pre_founder=age == 0,
-                                                        founder_age=fa, sme_status=sme)))
+        out.append((f"{reg}|{age}|{fa}|{sme}|{'g2' if g2 else '-'}", Profile(region=rid, business_age_years=None if age == 0 else age,
+                                                                             pre_founder=age == 0, founder_age=fa, sme_status=sme, **(g2 or {}))))
     return out
 
 
-def preds_as_requirements(nid: str, preds: list[dict]) -> list[dict]:
-    """자동 추출 예측 → 판정기 요건(검수 없이 그대로 믿는다고 가정, 논리는 AND)."""
+def preds_as_requirements(nid: str, preds: list[dict], roots: list[dict] | None = None) -> list[dict]:
+    """자동 추출 예측 → 판정기 요건(검수 없이 그대로 믿는다고 가정). 논리 트리(roots)가 없으면 AND 가정."""
     conds = []
     for p in preds:
         g = {"gold_condition_id": p["condition_id"], "review_status": "VERIFIED", "condition_type": p["condition_type"],
@@ -70,9 +78,26 @@ def preds_as_requirements(nid: str, preds: list[dict]) -> list[dict]:
             conds.append(c)
     if not conds:
         return []
+    if roots:  # 예측 논리 트리(온톨로지 추출). 옮기지 않은 조건(우대 등)을 가리키는 잎은 뺀다
+        known = {c["cond_id"] for c in conds}
+
+        def keep(n):
+            if n["node_type"] == "CONDITION_REF":
+                return n if n["condition_id"] in known else None
+            kids = [k for k in (keep(ch) for ch in n["children"]) if k]
+            return {**n, "children": kids} if kids else None
+        kids = [k for k in (keep(r) for r in roots) if k]
+        used = {x for k in kids for x in _leaves(k)}
+        kids += [{"node_type": "CONDITION_REF", "condition_id": c["cond_id"]} for c in conds if c["cond_id"] not in used]
+        tree = {"node_type": "LOGICAL_GROUP", "group_id": f"{nid}#P", "operator": "AND", "children": kids}
+        return [{"req_id": f"{nid}#P1", "logic_tree": tree, "logic_basis": "predicted", "conditions": conds}]
     tree = {"node_type": "LOGICAL_GROUP", "group_id": f"{nid}#A", "operator": "AND",
             "children": [{"node_type": "CONDITION_REF", "condition_id": c["cond_id"]} for c in conds]}
     return [{"req_id": f"{nid}#A1", "logic_tree": tree, "logic_basis": "assumed", "conditions": conds}]
+
+
+def _leaves(n: dict) -> list[str]:
+    return [n["condition_id"]] if n["node_type"] == "CONDITION_REF" else [x for c in n["children"] for x in _leaves(c)]
 
 
 def variant(base: dict, reqs: list[dict] | None, text_req: str) -> dict:
@@ -108,6 +133,7 @@ def score(pairs: list[tuple[str, str]]) -> dict:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--extra", nargs="*", default=[], help="이름=예측.jsonl (평가기 예측 모양)")
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -117,13 +143,21 @@ def main(argv: list[str] | None = None) -> int:
     cfg = json.loads(ev.DEFAULT_CONFIG.read_text(encoding="utf-8"))
     gold_rows = ev.read_jsonl(ROOT / cfg["gold_dir"] / "reviewed_condition_gold.jsonl")
     auto = {"auto_before": cea.predictions(gold_rows, fresh_rules=False), "auto_after": cea.predictions(gold_rows, fresh_rules=True)}
+    logic: dict[str, dict[str, list]] = {}
+    for spec in a.extra:
+        name, paths = spec.split("=", 1)
+        path, _, lpath = paths.partition(",")
+        auto[name] = [json.loads(x) for x in Path(path).read_text(encoding="utf-8").splitlines() if x.strip()]
+        if lpath:
+            logic[name] = {r["notice_id"]: r["logical_roots"] for r in map(json.loads, Path(lpath).read_text(encoding="utf-8").splitlines()) if r}
     gold = gold_bridge.load()
     engine = Engine()
     gold_bridge.detach(engine.notices)  # 서비스 그래프에 붙은 검수 요건을 떼고 '검수 전' 공고로 시작한다
     by_id = {n["notice_id"]: n for n in engine.notices}
     today = date.fromisoformat(TODAY)
     profs = profiles()
-    systems = ["structured_only", "structured_unguarded", "auto_before", "auto_after"]
+    systems = ["structured_only", "structured_only_g1_hard", "structured_unguarded", *auto]
+    opts = {"structured_only_g1_hard": dataclasses.replace(DEFAULT_OPTIONS, g1_kstartup_age_unreviewed="hard")}
     pairs: dict[str, list[tuple[str, str]]] = {s: [] for s in systems}
     per_notice, missing = {}, []
     for nid, g in sorted(gold.items()):
@@ -135,8 +169,10 @@ def main(argv: list[str] | None = None) -> int:
         notices = {
             "reference": variant(base, g["requirements"], "reviewed"),
             "structured_only": variant(base, None, raw),
+            "structured_only_g1_hard": variant(base, None, raw),
             "structured_unguarded": variant(base, None, "reviewed"),
-            **{k: variant(base, preds_as_requirements(nid, [p for p in v if p["notice_id"] == nid]), "reviewed") for k, v in auto.items()},
+            **{k: variant(base, preds_as_requirements(nid, [p for p in v if p["notice_id"] == nid], logic.get(k, {}).get(nid)), "reviewed")
+               for k, v in auto.items()},
         }
         row = {s: Counter() for s in systems}
         ref_dist = Counter()
@@ -144,7 +180,7 @@ def main(argv: list[str] | None = None) -> int:
             ref = evaluate_notice(notices["reference"], prof, engine.rg, today=today)["verdict"]
             ref_dist[ref] += 1
             for s in systems:
-                got = evaluate_notice(notices[s], prof, engine.rg, today=today)["verdict"]
+                got = evaluate_notice(notices[s], prof, engine.rg, opts.get(s, DEFAULT_OPTIONS), today=today)["verdict"]
                 pairs[s].append((ref, got))
                 row[s]["agree" if got == ref else "disagree"] += 1
         per_notice[nid] = {"reference": dict(ref_dist), **{s: round(row[s]["agree"] / len(profs), 3) for s in systems}}

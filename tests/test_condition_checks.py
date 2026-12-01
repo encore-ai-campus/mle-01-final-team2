@@ -39,6 +39,15 @@ class ChecksTest(unittest.TestCase):
         self.assertEqual(my_value("business_age", {"business_age_years": 3, "business_start_date": "2020-01-01"})["source"], "INPUT")
         self.assertEqual(my_value("business_type", {"sme_status": "certified"}), {"value": "certified", "source": "DERIVED", "field": "sme_status"})
 
+    def test_g2_empty_list_means_none_only_for_types(self):
+        from api.services.condition_checks import my_value
+
+        self.assertEqual(my_value("certification", {"certifications": []})["source"], "INPUT")  # '해당 없음'
+        self.assertEqual(my_value("certification", {"certifications": None})["source"], "MISSING")
+        self.assertEqual(my_value("business_type", {"business_types": ["협동조합"], "sme_status": "certified"})["source"], "INPUT")
+        self.assertEqual(my_value("applicant_type", {"applicant_type": []})["source"], "MISSING")
+        self.assertEqual(my_value("revenue", {"revenue_krw": 3e8})["source"], "INPUT")
+
 
 @unittest.skipUnless(HAS_DEPS, "fastapi·httpx·pydantic-settings가 설치되지 않았다(uv sync)")
 class ChecksApiTest(unittest.TestCase):

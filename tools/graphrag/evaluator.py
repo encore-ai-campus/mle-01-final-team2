@@ -50,6 +50,8 @@ class RuleOptions:
     d2_gold_strength: str = "by_attribute"          # D-2(결정 ③) 검수 조건 강도: by_attribute(구조화 필드와 같은 규칙, 업력만 hard) | soft
     e2_sales_margin: str = "unknown_5pct"           # E-2(결정 ②) 중소기업 매출 기준 ±5%: unknown_5pct | exact
     f1_scope_varies: str = "needs_check"            # F-1(사용자 결정 2026-11-29, 팀 검토 전) '세부 사업별 상이' 공고의 hard 불충족: needs_check | off(그대로 제외)
+    g1_kstartup_age_unreviewed: str = "soft"        # G-1(사용자 결정 2026-12-01, 팀 검토 전) 본문 검수 전 K-Startup 구조화 업력 강도: soft | hard
+                                                    #   API 업력 선택지와 본문 업력이 달라 잘못 거르던 문제(정답 30건 판정 7,200건 중 438건, docs/REPORT_중간점검_검증_v0.1.md §3-5)
 
 
 DEFAULT_OPTIONS = RuleOptions()
@@ -58,7 +60,7 @@ OPTION_CHOICES = {"c1_pre_founder_not_in_options": ("unsat", "unknown"), "c2_bus
                   "c6_bizinfo_org_region": ("drop", "soft"), "a1_kstartup_region": ("soft", "hard"),
                   "a3_pre_founder_missing_with_age": ("unsat", "unknown"), "a6_unreviewed_group": ("unknown", "flag"),
                   "body_priority": ("on", "off"), "d2_gold_strength": ("by_attribute", "soft"), "e2_sales_margin": ("unknown_5pct", "exact"),
-                  "f1_scope_varies": ("needs_check", "off")}
+                  "f1_scope_varies": ("needs_check", "off"), "g1_kstartup_age_unreviewed": ("soft", "hard")}
 STRUCTURED_HARD = {"business_age"}  # A-1: 구조화 필드 중 hard는 업력뿐이다. D-2 ③으로 검수 조건도 같은 규칙을 쓴다
 SME_STATUSES = {"certified", "expected"}  # E-5: 중소기업확인서 보유 / 중소기업 예정(확인서 미보유)
 ALL_AGE_RANGES = sorted(AGE_OPTION_RANGES.values())
@@ -76,6 +78,11 @@ class Profile:
     sme_status: str | None = None         # E-5 ②: certified(중소기업확인서 보유) | expected(중소기업 예정, 확인서 없음)
     business_start_date: date | str | None = None  # A-2: 사업 개시일을 넣으면 업력을 기준일로 정확히 계산한다
     birth_date: date | str | None = None  # A-4·D-5: 대표자 생년월일을 넣으면 만 나이를 기준일로 계산한다
+    # G-2(사용자 결정 2026-12-01, 팀 검토 전): 판정 가능한 속성 확대. None은 '모름', 빈 목록은 '해당 없음'
+    business_types: list[str] | None = None  # 사업 형태(사회적기업·협동조합·소셜벤처기업 등). 하나라도 맞으면 충족
+    certifications: list[str] | None = None   # 보유 인증·확인(벤처기업·이노비즈·기업부설연구소 등)
+    employees: int | None = None              # 상시 근로자 수
+    revenue_krw: float | None = None          # 최근 결산연도 매출액(원)
 
     def types(self) -> set[str]:
         t = self.applicant_type
@@ -273,6 +280,29 @@ def evaluate_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: RuleOpt
 
 
 CMP = {"LT": lambda a, b: a < b, "LTE": lambda a, b: a <= b, "GT": lambda a, b: a > b, "GTE": lambda a, b: a >= b, "EQ": lambda a, b: a == b}
+TYPE_IMPLIES = {"사회적협동조합": {"협동조합"}}  # 사회적협동조합은 협동조합기본법상 협동조합의 한 종류다
+NUMERIC_ATTRS = {"employee_count": ("employees", "상시 근로자 수", "명"), "revenue": ("revenue_krw", "매출액", "원")}
+
+
+def _cmp(op: str, x: float, v: dict) -> bool:
+    if op == "BETWEEN":
+        lo_ok = x >= v["lo"] if v.get("lo_inc", True) else x > v["lo"]
+        hi_ok = x <= v["hi"] if v.get("hi_inc", True) else x < v["hi"]
+        return lo_ok and hi_ok
+    return CMP[op](x, v["value"])
+
+
+def _shown(op: str, v: dict) -> str:
+    return f"{v['lo']:g}~{v['hi']:g}" if op == "BETWEEN" else f"{op} {v['value']:g}"
+
+
+def _declared(values: list[str] | None) -> set[str] | None:
+    if values is None:
+        return None
+    out = {x.strip() for x in values if x and x.strip()}
+    for x in list(out):
+        out |= TYPE_IMPLIES.get(x, set())
+    return out
 INVERT = {SAT: UNSAT, UNSAT: SAT, UNK: UNK}
 
 
@@ -283,7 +313,7 @@ def gold_strength(attribute: str, opts: RuleOptions = DEFAULT_OPTIONS) -> str:
 
 def _gold_years(a: str, v: dict, prof: Profile, refs: list[date]) -> tuple[str, str]:
     """검수 조건의 업력·연령 비교. 사업 개시일·생년월일이 있으면 기준일마다 계산한다(A-2·A-4)."""
-    n, op = v["value"], v["op"]
+    n, op = v.get("value"), v["op"]
     if a == "business_age":
         start = _as_date(prof.business_start_date)
         if start is not None and float(n).is_integer():
@@ -305,11 +335,11 @@ def _gold_years(a: str, v: dict, prof: Profile, refs: list[date]) -> tuple[str, 
     xs = [full_age(birth, r) for r in refs] if birth is not None else ([prof.founder_age] if prof.founder_age is not None else [])
     if not xs:
         return UNK, "대표자 연령 미입력"
-    st = _same([SAT if CMP[op](x, n) else UNSAT for x in xs])
+    st = _same([SAT if _cmp(op, x, v) else UNSAT for x in xs])
     shown = "~".join(str(x) for x in sorted(set(xs)))
     if st == UNK:
-        return UNK, f"기준일에 따라 만 {shown}세라 {op} {n:g} 경계에 걸림"
-    return st, f"{shown} {op} {n:g}: " + ("충족" if st == SAT else "불충족")
+        return UNK, f"기준일에 따라 만 {shown}세라 {_shown(op, v)} 경계에 걸림"
+    return st, f"{shown} {_shown(op, v)}: " + ("충족" if st == SAT else "불충족")
 
 
 def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: RuleOptions = DEFAULT_OPTIONS,
@@ -330,6 +360,16 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
     elif a == "business_type" and v.get("labels"):
         status, reason, extra = _business_type(v["labels"], prof, opts)
         base["flags"] = base["flags"] + extra
+    elif a == "certification" and v.get("labels"):
+        status, reason = _certification(v["labels"], prof)
+    elif a in NUMERIC_ATTRS:
+        field, label, unit = NUMERIC_ATTRS[a]
+        x = getattr(prof, field)
+        if x is None:
+            reason = f"{label} 미입력"
+        else:
+            ok = _cmp(v["op"], float(x), v)
+            status, reason = (SAT if ok else UNSAT), f"{label} {x:,.0f}{unit} {_shown(v['op'], v)}: " + ("충족" if ok else "불충족")
     elif a == "region":
         if v["unresolved"] or not v["concept_ids"]:
             reason = f"지역 표기를 개념으로 확정하지 못함({', '.join(v['unresolved']) or '없음'})"
@@ -342,6 +382,8 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
                 reason = f"{rg.name(prof.region)} → {rg.name(hit)}"
             else:
                 reason = H3_REASON if status == UNK else f"{rg.name(prof.region)}은(는) {', '.join(v['labels'])}에 속하지 않음"
+            if v.get("exclude"):  # NOT_IN("수도권 제외"): 목록 안이면 불충족
+                status, reason = INVERT[status], f"제외 지역({', '.join(v['labels'])}) 기준: " + reason
     if cond.get("negate"):
         status, reason = INVERT[status], "제외 조건: " + reason
     return CondResult(**base, status=status, reason=reason, path=path)
@@ -350,14 +392,33 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
 SME_LABEL = "중소기업"
 
 
+def _certification(labels: list[str], prof: Profile) -> tuple[str, str]:
+    """G-2: 인증·확인 조건. 입력한 인증 이름이 조건 낱말에 들어 있으면(기업부설연구소 ⊂ 기업부설연구소 인정서) 충족."""
+    have = _declared(prof.certifications)
+    if have is None:
+        return UNK, f"보유 인증({', '.join(labels)}) 미입력"
+    hit = sorted({x for x in labels for h in have if h and (h in x or x in h)})
+    if hit:
+        return SAT, f"인증 {', '.join(hit)} 보유(입력)"
+    return UNSAT, f"입력한 인증({', '.join(sorted(have)) or '해당 없음'})에 {', '.join(labels)} 없음"
+
+
 def _business_type(labels: list[str], prof: Profile, opts: RuleOptions = DEFAULT_OPTIONS) -> tuple[str, str, list[str]]:
     """기업 유형 조건. 법령 판정 기준(rule_json)이 있는 중소기업만 판정하고 나머지 유형은 UNKNOWN이다.
     여러 유형 중 하나(IN)면 중소기업 충족일 때만 충족이고, 불충족이어도 다른 유형을 몰라 UNKNOWN이다.
 
     E-5 ②: 중소기업확인서 보유가 먼저다. 기준(별표)은 해마다 바뀔 수 있어 확인서를 우선하고, 상세 입력은 확인서가 없을 때만 쓴다.
     '중소기업 예정'(확인서 없음)은 상세 입력이 없으면 확인 필요다."""
+    declared = _declared(prof.business_types)
+    others = [x for x in labels if x != SME_LABEL]
+    hit = sorted(set(others) & declared) if declared is not None else []
+    if hit:  # G-2: 사용자가 입력한 사업 형태
+        return SAT, f"기업 유형 {', '.join(hit)} 해당(입력)", ["business_type_input"]
+    others_unsat = bool(others) and declared is not None  # 사업 형태를 입력했고(해당 없음 포함) 목록 유형이 없다
     if SME_LABEL not in labels:
-        return UNK, f"판정 기준이 없는 기업 유형({', '.join(labels)})", []
+        if others_unsat:
+            return UNSAT, f"입력한 기업 유형({', '.join(sorted(declared)) or '해당 없음'})이 {', '.join(labels)}에 없음", ["business_type_input"]
+        return UNK, f"기업 유형({', '.join(labels)}) 미입력", []
     if prof.sme_status == "certified":
         return SAT, "중소기업확인서 보유(E-5)", ["sme_certificate"]
     from .definition_rules import evaluate_sme, load_rule
@@ -372,8 +433,8 @@ def _business_type(labels: list[str], prof: Profile, opts: RuleOptions = DEFAULT
     r = evaluate_sme(rule, prof.sme_facts, sales_margin=0.05 if opts.e2_sales_margin == "unknown_5pct" else 0.0)
     detail = "; ".join(f"{s['id']} {s['status']}" for s in r["steps"])
     flags = (["draft_rule"] if rule.get("status") == "draft" else []) + expected
-    if r["status"] == UNSAT and len(labels) > 1:
-        return UNK, f"중소기업 아님({detail}). 다른 유형({', '.join(x for x in labels if x != SME_LABEL)})은 판정 기준 없음", flags
+    if r["status"] == UNSAT and others and not others_unsat:
+        return UNK, f"중소기업 아님({detail}). 다른 유형({', '.join(others)})은 입력 없음", flags
     return r["status"], f"중소기업 판정 {r['status']} ({r['rule_id']}: {detail})", flags
 
 
@@ -430,10 +491,12 @@ def apply_condition_options(notice: dict, opts: RuleOptions) -> list[dict]:
     """
     conds = notice.get("conditions", [])
     body = body_attributes(notice) if opts.body_priority == "on" else set()
+    src = notice.get("source")
+    age_soft = (opts.g1_kstartup_age_unreviewed == "soft" and src == "KSTARTUP" and notice.get("text_requirements", "unparsed") != "reviewed")
     if (opts.c2_business_age_all_options != "drop" and opts.c6_bizinfo_org_region == "soft" and opts.a1_kstartup_region == "soft"
-            and not body):
+            and not body and not age_soft):
         return conds
-    out, src = [], notice.get("source")
+    out = []
     for c in conds:
         a = c["attribute"]
         if a in body:
@@ -444,6 +507,8 @@ def apply_condition_options(notice: dict, opts: RuleOptions) -> list[dict]:
             continue
         if a == "region" and src == "KSTARTUP" and opts.a1_kstartup_region == "hard":
             c = {**c, "strength": "hard"}
+        if a == "business_age" and age_soft:  # G-1: 본문이 업력을 확인해 주기 전까지 API 업력 불충족은 '확인 필요'
+            c = {**c, "strength": "soft"}
         out.append(c)
     return out
 

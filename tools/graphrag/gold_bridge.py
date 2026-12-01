@@ -23,7 +23,9 @@ GOLD_ROOT = Path(__file__).resolve().parents[2] / "data" / "goldsets" / "conditi
 # 서비스 검수 큐(tools/requirement_review_queue.py ingest) 결과. 골든셋과 따로 두고 평가 정답으로 쓰지 않는다
 SERVICE_ROOT = Path(__file__).resolve().parents[2] / "data" / "reviews" / "requirements"
 NUMERIC = {"LT", "LTE", "GT", "GTE", "EQ"}
-FIELD_ATTR = {"BUSINESS_AGE": "business_age", "REPRESENTATIVE_AGE": "founder_age", "BUSINESS_LOCATION": "region"}
+FIELD_ATTR = {"BUSINESS_AGE": "business_age", "REPRESENTATIVE_AGE": "founder_age", "BUSINESS_LOCATION": "region",
+              # G-2(사용자 결정 2026-12-01, 팀 검토 전): 신청자 나이는 대표자 나이로 본다(팀원 나이는 입력이 없다)
+              "APPLICANT_AGE": "founder_age", "EMPLOYEE_COUNT": "employee_count", "REVENUE": "revenue"}
 
 
 def _read(path: Path) -> list[dict]:
@@ -44,18 +46,51 @@ def to_condition(g: dict, notice_id: str, resolve_region) -> dict | None:
             "negate": g["condition_type"] == "EXCLUSION", "operator": op, "unit": g.get("unit"), "raw_value": val,
             "source_field": g["source_field"], "evidence": g["raw_text"], "reference_date_type": g.get("reference_date_type"),
             "review_comment": g.get("review_comment")}
-    if attr in ("business_age", "founder_age") and op in NUMERIC and isinstance(val, (int, float)) and not isinstance(val, bool):
-        cond["value"] = {"op": op, "value": float(val), "unit": g.get("unit") or "YEAR"}
+    between = _between(val) if op == "BETWEEN" else None
+    if attr in ("business_age", "founder_age", "employee_count", "revenue") and op in NUMERIC and _num(val):
+        cond["value"] = {"op": op, "value": float(val), "unit": g.get("unit") or ("YEAR" if attr in ("business_age", "founder_age") else None)}
+    elif attr in ("founder_age", "employee_count", "revenue") and between:
+        cond["value"] = {"op": "BETWEEN", **between, "unit": g.get("unit")}
+    elif attr == "certification" and op in ("EQ", "IN", "EXISTS") and val:
+        labels = val if isinstance(val, list) else [val]
+        cond["value"] = {"labels": [str(x).strip() for x in labels]}
     elif attr == "business_type" and op in ("EQ", "IN") and val:
         labels = val if isinstance(val, list) else [val]
         cond["value"] = {"labels": [str(x).strip() for x in labels]}  # 판정 기준이 있는 유형(중소기업)만 평가기가 본다
-    elif attr == "region" and op in ("EQ", "IN") and val:
+    elif attr == "region" and op in ("EQ", "IN", "NOT_IN") and val:
         labels = val if isinstance(val, list) else [val]
         ids = [resolve_region(str(x))[0] for x in labels]
         cond["value"] = {"concept_ids": [i for i in ids if i], "labels": [str(x) for x in labels], "unresolved": [str(x) for x, i in zip(labels, ids, strict=True) if not i]}
+        if op == "NOT_IN":
+            cond["value"]["exclude"] = True
     else:
         cond["value"] = {"unsupported": True}  # 평가 규칙이 없거나 값 모양이 다르다 → 평가기에서 UNKNOWN
+    if attr == "revenue" and not cond["value"].get("unsupported"):  # 매출은 원으로 맞춘다. 모르는 단위면 판정하지 않는다
+        k = REVENUE_SCALE.get(str(g.get("unit") or "KRW"))
+        if k is None:
+            cond["value"] = {"unsupported": True}
+        else:
+            cond["value"] = {**cond["value"], **{x: cond["value"][x] * k for x in ("value", "lo", "hi") if x in cond["value"]}, "unit": "KRW"}
     return cond
+
+
+REVENUE_SCALE = {"KRW": 1, "원": 1, "천원": 1e3, "만원": 1e4, "백만원": 1e6, "억원": 1e8}
+
+
+def _num(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def _between(val) -> dict | None:
+    """BETWEEN 값 두 모양: [19, 39] 또는 {"lower": {"value", "inclusive"}, "upper": {...}}."""
+    if isinstance(val, list) and len(val) == 2 and all(_num(x) for x in val):
+        return {"lo": float(val[0]), "hi": float(val[1]), "lo_inc": True, "hi_inc": True}
+    if isinstance(val, dict) and isinstance(val.get("lower"), dict) and isinstance(val.get("upper"), dict):
+        lo, hi = val["lower"], val["upper"]
+        if _num(lo.get("value")) and _num(hi.get("value")):
+            return {"lo": float(lo["value"]), "hi": float(hi["value"]), "lo_inc": lo.get("inclusive", True) is not False,
+                    "hi_inc": hi.get("inclusive", True) is not False}
+    return None
 
 
 def _prune(node: dict, known: set[str]) -> dict | None:

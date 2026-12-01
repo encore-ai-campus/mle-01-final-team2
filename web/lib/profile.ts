@@ -10,6 +10,10 @@ export type ProfileForm = {
   pre_founder: string;
   sme_status: string;
   applicant_type: string[];
+  business_types: string[]; // '해당 없음'만 고르면 빈 목록(= 해당 유형 없음)으로 보낸다
+  certifications: string[];
+  employees: string;
+  revenue_million: string; // 매출액(백만원). API에는 원으로 보낸다
 };
 
 export const EMPTY_PROFILE: ProfileForm = {
@@ -21,10 +25,20 @@ export const EMPTY_PROFILE: ProfileForm = {
   pre_founder: "",
   sme_status: "",
   applicant_type: [],
+  business_types: [],
+  certifications: [],
+  employees: "",
+  revenue_million: "",
 };
 
 // K-Startup 신청 대상 값(구조화 필드)
 export const APPLICANT_TYPES = ["일반기업", "1인 창조기업", "일반인", "대학생", "대학", "연구기관", "청소년"];
+// G-2(사용자 결정 2026-12-01, 팀 검토 전): 판정 가능한 속성 확대
+export const NONE = "해당 없음";
+export const BUSINESS_TYPES = ["사회적기업", "예비사회적기업", "마을기업", "예비마을기업", "자활기업", "협동조합", "사회적협동조합", "소셜벤처기업", "중견기업", "소상공인", NONE];
+export const CERTIFICATIONS = ["벤처기업", "이노비즈", "메인비즈", "기업부설연구소", "여성기업", "장애인기업", NONE];
+/** 체크 목록 → API. 아무것도 안 고르면 null(모름), '해당 없음'이면 빈 목록 */
+const picks = (xs: string[]) => (xs.length === 0 ? null : xs.filter((x) => x !== NONE));
 
 const KEY = "jiwongak.profile.v1";
 const n = (v: string) => (v.trim() === "" ? null : Number(v));
@@ -40,6 +54,10 @@ export function toApiProfile(f: ProfileForm) {
     pre_founder: f.pre_founder === "" ? null : f.pre_founder === "yes",
     sme_status: f.sme_status || null,
     applicant_type: f.applicant_type.length ? f.applicant_type : null,
+    business_types: picks(f.business_types),
+    certifications: picks(f.certifications),
+    employees: n(f.employees),
+    revenue_krw: f.revenue_million.trim() === "" ? null : Number(f.revenue_million) * 1_000_000,
   };
 }
 

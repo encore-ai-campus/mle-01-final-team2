@@ -12,6 +12,9 @@ export const ATTR: Record<string, string> = {
   pre_founder: "예비창업자",
   applicant_type: "신청 대상",
   business_type: "기업 유형",
+  certification: "보유 인증",
+  employee_count: "상시 근로자 수",
+  revenue: "매출액",
 };
 export const REASON: Record<string, string> = {
   REQ_UNPARSED: "본문·첨부 자격 요건을 자동으로 해석하지 못함",
