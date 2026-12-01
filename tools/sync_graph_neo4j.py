@@ -282,6 +282,23 @@ def schema_name(stmt: str) -> str:
     return stmt.split()[2]
 
 
+def older_than_db(nodes: list[dict], db: dict, examples: int = 3) -> dict | None:
+    """파일이 DB보다 오래된 수집이면 요약, 아니면 None.
+
+    2026-12-01 사고: 서버 일일 파이프라인이 12-01 수집을 Aura에 올린 뒤, 로컬 11-30 파일로 다시 적재해 공고 5,149개의 fetched_at·
+    is_open 110개를 하루 전 값으로 되돌렸다. 파일 쪽 최신 수집일이 DB 최신 수집일보다 앞서고, 공고의 fetched_at이 뒤로 가는 것이 있으면 알린다.
+    """
+    file_at = {n["notice_id"]: (n.get("fetched_at") or "")[:10] for n in nodes if n.get("label") == "Notice"}  # 날짜만(형식 차이로 같은 날을 오래됐다고 보지 않게)
+    db_at = {k: (p.get("fetched_at") or "")[:10] for (label, k), p in db["nodes"].items() if label == "Notice"}
+    if not file_at or not db_at:
+        return None
+    f_max, d_max = max(file_at.values()), max(db_at.values())
+    back = sorted(i for i, v in file_at.items() if db_at.get(i, "") > v)
+    if d_max <= f_max or not back:
+        return None
+    return {"file_latest": f_max, "db_latest": d_max, "notices_going_back": len(back), "examples": back[:examples]}
+
+
 def missing_schema(session, labels: set[str]) -> list[str]:
     """DB에 아직 없는 제약·색인 문장(이름으로 비교). 데이터가 같아도 이것이 있으면 --apply가 건다."""
     have = {r["name"] for r in session.run("SHOW INDEXES YIELD name")} | {r["name"] for r in session.run("SHOW CONSTRAINTS YIELD name")}
@@ -650,6 +667,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--prune-labels", nargs="+", choices=sorted(KEY), default=list(PRUNE_DEFAULT))
     ap.add_argument("--max-delete", type=int, default=MAX_DELETE, help="지울 노드·관계 합계 상한")
     ap.add_argument("--drop-extra-props", action="store_true", help="파일에 없는 노드 속성을 DB에서 지운다(속성을 파일과 똑같이)")
+    ap.add_argument("--allow-older", action="store_true",
+                    help="파일의 공고 수집일(fetched_at)이 DB보다 오래돼도 쓴다. 기본은 멈춘다(서버가 올린 새 데이터를 덮지 않게, 2026-12-01)")
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # Windows 콘솔(cp949)에서 한글이 깨지지 않게
@@ -712,6 +731,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  DB에 없는 제약·색인: {', '.join(schema_name(c) for c in schema_todo)}")
         # ---- 4. 멈출 조건(충돌·삭제 한도) → 이미 같음 → 비교만 → 호스트 확인 순서로 본다
         stop = list(d["conflicts"])
+        older = older_than_db(nodes, db)
+        report["older_than_db"] = older
+        if older:
+            msg = (f"파일이 DB보다 오래된 수집이다: 공고 수집일 파일 최신 {older['file_latest']}, DB 최신 {older['db_latest']}. "
+                   f"공고 {older['notices_going_back']:,}개의 fetched_at이 뒤로 간다(예: {', '.join(older['examples'])}). "
+                   "다른 곳(서버 일일 파이프라인)이 더 새 데이터를 올렸을 수 있다. 최신 수집으로 파일을 다시 만들거나, 일부러 되돌릴 때만 --allow-older")
+            if a.apply and not a.allow_older:
+                stop.append(msg)
+            else:
+                print("\n경고:", msg)
         n_delete = delete_count(d) if a.prune else 0
         if n_delete > a.max_delete:
             stop.append(f"지울 노드·관계 {n_delete:,}개가 --max-delete {a.max_delete:,}를 넘는다")
