@@ -34,6 +34,7 @@ from pydantic import BaseModel, Field
 
 from .. import templates
 from ..guards import CITATION, sentence_guard, split_sentences
+from ..history import contextual_query
 from ..llm import AllProvidersFailed, LLMError, LLMRouter
 
 PROMPT_VERSION = "notice-qa-v0.4"  # v0.2(2026-11-30): 예·아니요 결론 먼저, 묻는 것만, 거절은 링크 안내형(사람 검수 피드백)
@@ -189,6 +190,7 @@ class QAState(TypedDict, total=False):
     fallback_depth: int | None
     tools_used: Annotated[list[str], operator.add]
     failures: dict
+    history: list[dict]     # 입력 가드를 통과한 최근 턴(오케스트레이터가 넘김). 질의 재작성에만 쓴다
 
 
 def _emit(kind: str, **data) -> None:
@@ -266,16 +268,18 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 
     async def n_rewrite(s: QAState) -> dict:
         q = s.get("question", "")
+        # 대화 이력이 있으면 지시어("그 공고")를 떼고, 범위가 안 정해진 이어 묻기면 앞 질문을 붙여 재작성한다(이력이 없으면 q 그대로)
+        qc = contextual_query(q, s.get("history"), bool(s.get("notice_ids")))
         new = None
         if router is not None:
             try:
-                c = await router.generate("route", [{"role": "system", "content": REWRITE_SYSTEM}, {"role": "user", "content": q}])
+                c = await router.generate("route", [{"role": "system", "content": REWRITE_SYSTEM}, {"role": "user", "content": qc}])
                 new = (c.text or "").strip().splitlines()[0].strip(' "\'') if c.text else None
             except (AllProvidersFailed, LLMError):
                 new = None
-        new = new or rule_rewrite(q)
+        new = new or rule_rewrite(qc)
         if new == (s.get("query") or q):
-            new = rule_rewrite(q) + " 공고"
+            new = rule_rewrite(qc) + " 공고"
         return {"query": new[:200], "rewrites": s.get("rewrites", 0) + 1, "tools_used": ["rewrite_query"]}
 
     # ---------------- CRAG v2 ----------------
@@ -494,5 +498,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 async def run_qa(graph, request: dict[str, Any]):
     state: QAState = {"question": request.get("question", ""), "notice_ids": request.get("notice_ids"),
                       "include_closed": request.get("include_closed", False), "rewrites": 0, "tools_used": [], "failures": {}}
+    if request.get("history"):
+        state["history"] = request["history"]
     async for ev in graph.astream(state, stream_mode="custom", config={"recursion_limit": 20}):
         yield ev

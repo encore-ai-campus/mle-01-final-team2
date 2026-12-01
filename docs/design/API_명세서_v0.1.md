@@ -486,8 +486,16 @@
 요청:
 ```json
 { "question": "수원 장안구 소기업인데 지금 신청할 수 있는 공고 있어?", "profile": { "region": "REGION:4111100000" },
-  "notice_id": null, "top": 5, "include_closed": false, "ask_count": 0, "agent": "auto" }
+  "notice_id": null, "top": 5, "include_closed": false, "ask_count": 0, "agent": "auto",
+  "history": [{ "role": "user", "text": "수원 창업 지원사업 알려줘" }, { "role": "assistant", "text": "「…」 공고가 있습니다. [KSTARTUP:179814#apply_method:0]" }],
+  "last_notice_ids": ["KSTARTUP:179814"] }
 ```
+
+대화 이력(2026-12-01 추가, 팀 검토 전, 수업자료 적용 검토 1위). `history`·`last_notice_ids`는 선택이고, 없으면 전과 똑같이 동작한다.
+- `history`: 앞 대화 `[{role: user|assistant, text}]`(오래된 것부터). 최근 6개 메시지(3턴)만, 메시지당 500자까지 쓰고 넘으면 자른다. `role`이 둘 밖이면 422. 사용자 턴에도 입력 가드를 걸어 걸린 턴은 조용히 버린다(이번 질문은 막지 않는다).
+- `last_notice_ids`: 앞 답변이 가리킨 공고 id(인용 → 판정 후보 → 지목 공고 순, 최대 10개 받고 3개 씀).
+- 쓰는 곳은 셋뿐이다. ① 계획·경로: 질문의 지시어(그·이·해당 공고/사업, 거기, 그거)를 `last_notice_ids`(없으면 앞 답변의 `[공고id#구역]` 인용)로 풀어 공고를 지목한 것처럼 계획하고, 모델 분류가 필요할 때 앞 사용자 질문 한 줄을 덧붙인다. ② 공고 질의 검색 범위: 푼 공고로 좁힌다(하나면 판정도 그 공고). ③ 공고 질의 재작성: 지시어를 떼고, 범위가 없는 이어 묻기("그럼 서류는?")면 앞 질문을 붙인다. 모델 호출은 늘지 않는다.
+- 지시어를 풀었으면 `route` 이벤트에 `resolved_notice_ids`, `done.tools_used`에 `resolve_reference`가 붙는다. 이력은 저장하지 않는다(대화 저장은 H-02).
 
 `conversation_id`·`profile_id`는 대화 저장(H-02)·조건 저장(P-01)이 붙을 때 더한다. `agent`는 `auto`(오케스트레이터가 고름) / `eligibility` / `notice_qa` / `definition`.
 
@@ -495,7 +503,7 @@
 
 | 이벤트 | 데이터 | 설명 |
 |---|---|---|
-| `route` | `{plan, method, intent}` | 계획(Router). `method`: `rule` / `llm` / `forced` / `replan` |
+| `route` | `{plan, method, intent, resolved_notice_ids?}` | 계획(Router). `method`: `rule` / `llm` / `forced` / `replan` |
 | `agent` | `{name, status: start/end, step, outcome, reason_code}` | 하위 에이전트 시작·끝 |
 | `ask` | `{questions, ask_count}` | 되묻기. 사용자가 답하면 `ask_count`를 올려 다시 `POST` |
 | `verdict` | `{notice_id, verdict, conditions, …}` | 규칙 평가기 판정(버튼 E-01과 같은 파이프라인). 설명 토큰보다 먼저 나간다 |

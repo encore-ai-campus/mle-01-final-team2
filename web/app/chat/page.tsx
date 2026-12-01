@@ -1,11 +1,12 @@
 "use client";
 // SCR-04 챗봇(/chat): 조건 폼 + 대화 패널. 질문마다 /api/chat(SSE)로 멀티 에이전트를 부르고, 턴마다 오케스트레이션·판정 카드·검색 근거·정의·설명을 보인다.
 // 판정은 규칙 평가기가 하고, 모델은 설명만 한다.
+// 최근 3턴 이력과 마지막 답이 가리킨 공고를 같이 보내 "그 공고 마감은?" 같은 이어 묻기를 푼다(대화 지우기로 비운다).
 import { useEffect, useRef, useState } from "react";
 
 import ChatResult from "@/components/ChatResult";
 import RegionSelect from "@/components/RegionSelect";
-import { streamChat, type AgentMode, type ChatBody } from "@/lib/chat";
+import { chatContext, streamChat, type AgentMode, type ChatBody } from "@/lib/chat";
 import { AGENT, num, PII_WARNING } from "@/lib/labels";
 import { loadProfile } from "@/lib/profile";
 import type { AgentEvent } from "@/lib/sse";
@@ -48,12 +49,15 @@ export default function ChatPage() {
     const ctl = new AbortController();
     abort.current = ctl;
     const id = `t${++seq}`;
+    const ctx = chatContext(turns); // 이번 턴을 더하기 전의 끝난 턴들
     setTurns((ts) => [...ts, { id, question: q, mode: m, noticeId, askCount, events: [], running: true, error: "" }]);
     const body: ChatBody = {
       question: q,
       agent: m,
       notice_id: noticeId || null,
       ask_count: askCount,
+      history: ctx.history,
+      last_notice_ids: ctx.last_notice_ids,
       profile: {
         region: form.region || null,
         business_age_years: num(form.business_age_years),
