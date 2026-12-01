@@ -61,6 +61,7 @@ python tools/check_graph_neo4j.py --save after.json --check-definitions         
 - 기본은 비교만 하고 쓰지 않는다. `--apply`에는 접속 대상 호스트를 `--confirm-host`로 다시 입력해야 한다(다르면 종료 코드 4).
 - 지우기는 `--prune`일 때만, `--prune-labels`(기본 Requirement·Condition)의 노드만 지운다. 검수 요건(`reviewed=true` 또는 `status=reviewed_excerpt`)은 지우지 않는다. 지울 노드·관계 합계가 `--max-delete`(기본 5,000)를 넘거나 같은 키를 다른 레이블이 쓰면 쓰지 않고 종료 코드 3.
 - DB에만 있는 속성은 기본으로 남기고 건수만 보고한다. `--drop-extra-props`를 주면 속성까지 파일과 똑같이 바꾼다.
+- 파일의 공고 수집일(`fetched_at`, 날짜)이 DB보다 오래돼 공고 값이 뒤로 가면 `--apply`가 멈춘다(종료 코드 3). 일부러 되돌릴 때만 `--allow-older`(2026-12-01, §14).
 - 쓴 뒤 DB를 다시 읽어 비교하고 V0~V25 점검을 돌린다. 아직 다르거나 0이어야 하는 점검이 실패하면 종료 코드 5.
 - 옛 도구로 하던 단계 적재(`--stage`)와 일부 적재(`--select`)는 `--scope`와 비교 결과로 대신한다. 같은 파일을 다시 넣어도 결과가 같다(멱등).
 
@@ -306,3 +307,13 @@ python tools/check_graph_neo4j.py --compare before.json                     # �
 | 추가 색인 | `schema.cypher`의 `notice_source`·`notice_open`·`concept_scheme`이 Aura에 없었다. 적재 도구가 `CREATE CONSTRAINT`만 읽어 걸었기 때문이다. 이제 `CREATE INDEX`도 읽고, 데이터가 같아도 DB에 없는 제약·색인이 있으면 `--apply`가 건다 |
 | 색인 점검 | 색인 15개(유일 제약 10·추가 3·LOOKUP 2) 모두 ONLINE 100%. 노드가 없는 Track·Attachment·Program 제약 3개는 걸지 않는다(그 레이블 노드가 생길 때 건다). EXPLAIN: 공고·개념·조건 ID 조회는 NodeUniqueIndexSeek, scheme 필터·모집 중 공고는 NodeIndexSeek(전에는 NodeByLabelScan) |
 | 적재 후 점검 | `check_graph_neo4j.py --compare` 정상, 스냅숏과 바뀐 항목 0. 새 개념은 ABOUT 사회적기업 2·마을기업 2·자활기업 1, 정의 연결 각 1. 옛 `CERTIFICATION` 개념 0. 경고 V15(요건이 없는 공고) 1,279 → 1,389는 적재 전부터 있던 값(매일 수집 차이) |
+
+## 14. 사고: 로컬 적재가 서버의 새 데이터를 덮음 (2026-12-01) — 예방 장치 추가
+
+| 항목 | 내용 |
+|---|---|
+| 무슨 일 | §13 재적재를 로컬 11-30 그래프 파일로 했다. Aura에는 서버 일일 파이프라인(`deploy/aws/pipeline.sh`, 매일 05:30 KST)이 12-01 수집을 이미 올려 두었다. 그래서 공고 5,149개의 `fetched_at`과 110개의 `is_open`이 하루 전 값으로 돌아갔다 |
+| 영향 | 판정·검색은 API 서버의 파일을 읽어 영향 없음. API 그래프 경로(`api/repositories/graph.py`)는 Aura의 `is_open`·`fetched_at`을 쓰므로 공고 110개의 모집 여부가 하루 늦은 값으로 보일 수 있다 |
+| 복구 | 다음 서버 일일 실행(12-02 05:30)이 최신 값으로 다시 쓴다. 바로 고치려면 서버에서 `bash deploy/aws/pipeline.sh` 한 번 |
+| 예방 | `sync_graph_neo4j.py`가 파일과 DB의 공고 수집일을 비교한다(`older_than_db`). 파일 최신 수집일이 DB보다 앞서고 뒤로 가는 공고가 있으면 `--apply`를 멈춘다(종료 코드 3). 비교만 할 때는 경고. 로컬 Neo4j에서 공고 5개를 12-01로 바꿔 멈춤(3)과 `--allow-older` 통과를 확인했다 |
+| 같이 찾은 것 | Aura에만 있는 K-Startup 공고 58개: 45개는 수집 범위(접수 시작일 1년 이내)를 벗어나 원본에서 사라졌는데 보관소(`data/archive/closed/`)로 옮겨지지 않은 마감 공고(보관 단계는 그날 받은 공고만 본다). 13개는 서버가 12-01에 받은 새 공고. 둘 다 지우지 않았다 |

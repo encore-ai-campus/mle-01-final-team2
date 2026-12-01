@@ -121,6 +121,18 @@ class FileTests(unittest.TestCase):
 
 
 class DiffTests(unittest.TestCase):
+    def test_older_file_than_db_is_detected(self):
+        """2026-12-01: 로컬 11-30 파일로 서버가 올린 12-01 데이터를 덮지 않게 알린다."""
+        f = [{"label": "Notice", "notice_id": "A", "fetched_at": "2026-11-30"}, {"label": "Notice", "notice_id": "B", "fetched_at": "2026-11-30"},
+             {"label": "Concept", "concept_id": "X"}]
+        db = {"nodes": {("Notice", "A"): {"fetched_at": "2026-12-01"}, ("Notice", "B"): {"fetched_at": "2026-11-29"},
+                        ("Notice", "C"): {"fetched_at": "2026-12-01"}}}
+        o = G.older_than_db(f, db)
+        self.assertEqual((o["file_latest"], o["db_latest"], o["notices_going_back"], o["examples"]), ("2026-11-30", "2026-12-01", 1, ["A"]))
+        db["nodes"][("Notice", "A")] = {"fetched_at": "2026-11-30"}
+        self.assertIsNone(G.older_than_db(f, db))  # DB에만 있는 새 공고(C)만으로는 멈추지 않는다
+        self.assertIsNone(G.older_than_db(f, {"nodes": {}}))
+
     def test_empty_db_means_everything_is_new(self):
         d = G.diff_graph(NODES, EDGES, EMPTY)
         s = G.summary(d)
