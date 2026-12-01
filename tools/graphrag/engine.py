@@ -11,6 +11,7 @@ from datetime import date
 from . import cleaned, gold_bridge
 from .data import load_all
 from .evaluator import DEFAULT_OPTIONS, NOT_ELIGIBLE, Profile, RuleOptions, evaluate_notice
+from .region_filter import is_other_region, short_name, sido_of
 from .search import BM25
 
 
@@ -65,20 +66,34 @@ class Engine:
         return out
 
     def query(self, prof: Profile, question: str = "", top: int = 10, include_closed: bool = False, source: str | None = None,
-              search=None, match_check=None) -> dict:
+              search=None, match_check=None, include_other_regions: bool = False) -> dict:
         """search: (질문, 허용 공고 id 집합, top) -> [(점수, 청크)]. 비우면 BM25. 하이브리드(BM25+벡터 RRF)는 agent.rag가 준다.
 
         match_check: (질문, 허용 공고 id 집합) -> {..., "no_match": bool}. 주면 질문 주제에 맞는 공고가 없을 때 결과를 비우고
-        `no_match`에 신호를 남긴다(`no_match.py`). 비우면 늘 검색 결과를 낸다."""
+        `no_match`에 신호를 남긴다(`no_match.py`). 비우면 늘 검색 결과를 낸다.
+
+        지역 검색 필터(결정 C-6 ②, region_filter.py): 프로필 지역이 있으면 다른 특정 시도 공고를 판정 뒤에 뺀다(판정은 그대로).
+        include_other_regions=True면 빼지 않고 결과 맨 뒤로 보내며 `other_region=True`로 표시한다. 전국·지역 모름 공고는 늘 남긴다.
+        counts·candidates는 필터 뒤 수이고, 뺀 수는 `region_filter`에 남긴다."""
         ev = self.evaluate_all(prof, include_closed)
         if source:
             ev = [e for e in ev if self.by_id[e["notice_id"]]["source"] == source]
+        user_sidos = sido_of(prof.region, self.rg) if prof.region else set()
+        other = {e["notice_id"] for e in ev if is_other_region(self.by_id[e["notice_id"]], user_sidos, self.rg)}
+        region_filter = {"applied": bool(user_sidos), "user_sido": sorted(user_sidos),
+                         "user_sido_label": "·".join(short_name(s, self.rg) for s in sorted(user_sidos)) or None,
+                         "include_other_regions": include_other_regions, "other_region": len(other),
+                         "other_region_counts": dict(Counter(e["verdict"] for e in ev if e["notice_id"] in other)),
+                         "excluded_other_region": 0 if include_other_regions else len(other)}
+        if not include_other_regions:
+            ev = [e for e in ev if e["notice_id"] not in other]
         counts = Counter(e["verdict"] for e in ev)
         cand = {e["notice_id"]: e for e in ev if e["verdict"] != NOT_ELIGIBLE}
         ranked: list[dict] = []
         signals = match_check(question, set(cand)) if (match_check and question.strip() and cand) else None
         if signals and signals.get("no_match"):
-            return {"counts": dict(counts), "evaluated": len(ev), "candidates": len(cand), "results": [], "no_match": signals}
+            return {"counts": dict(counts), "evaluated": len(ev), "candidates": len(cand), "results": [], "no_match": signals,
+                    "region_filter": region_filter}
         if question.strip():
             hits = (search or self.bm25.search)(question, set(cand), top=top * 20)
             best: dict[str, tuple[float, list]] = {}
@@ -86,15 +101,16 @@ class Engine:
                 b = best.setdefault(c["notice_id"], (s, []))
                 if len(b[1]) < 3:
                     b[1].append(c)
-            # 구조 조건을 통과(PASS)한 공고를 먼저, 그다음 UNKNOWN. 같은 그룹 안에서는 검색 점수 순
+            # 구조 조건을 통과(PASS)한 공고를 먼저, 그다음 UNKNOWN. 같은 그룹 안에서는 검색 점수 순. 다른 지역 공고(포함할 때만)는 맨 뒤
             order = {"PASS": 0, "UNKNOWN": 1}
-            ordered = sorted(best.items(), key=lambda x: (order.get(cand[x[0]]["structured"], 2), -x[1][0]))[:top]
+            ordered = sorted(best.items(), key=lambda x: (x[0] in other, order.get(cand[x[0]]["structured"], 2), -x[1][0]))[:top]
             for nid, (s, cs) in ordered:
-                ranked.append({"score": round(s, 2), "chunks": cs, **cand[nid]})
+                ranked.append({"score": round(s, 2), "chunks": cs, **cand[nid], "other_region": nid in other})
         else:
-            for e in list(cand.values())[:top]:
-                ranked.append({"score": None, "chunks": [], **e})
-        return {"counts": dict(counts), "evaluated": len(ev), "candidates": len(cand), "results": ranked, "no_match": signals}
+            for e in sorted(cand.values(), key=lambda e: e["notice_id"] in other)[:top]:  # 안정 정렬: 원래 순서 유지
+                ranked.append({"score": None, "chunks": [], **e, "other_region": e["notice_id"] in other})
+        return {"counts": dict(counts), "evaluated": len(ev), "candidates": len(cand), "results": ranked, "no_match": signals,
+                "region_filter": region_filter}
 
     def show(self, res: dict) -> str:
         lines = [f"평가 {res['evaluated']}건 → " + ", ".join(f"{k} {v}" for k, v in res["counts"].items()) + f" | 후보 {res['candidates']}건"]

@@ -97,6 +97,14 @@ def load_cleaned(rg: RegionGraph | None = None, archive: Path | None = None) -> 
                         "detail_url": r["detail_url"], "fetched_at": r["fetched_at"], "conditions": conds, "text_requirements": "unparsed",
                         "text_sources": {"api": True, "attachment": bool((r.get("attachments") or {}).get("text_extracted"))},
                         "related_group_id": r.get("related_group_id"),
+                        # 검색 필터(결정 C-6 ②, region_filter.py)와 목록 정렬용. 판정에는 쓰지 않는다
+                        "region_concept_ids": r.get("region_concept_ids") or [], "region_scope_hint": r.get("region_scope_hint"),
+                        "region_tags_hint": r.get("region_tags_hint") or [], "published_at": r.get("published_at"),
+                        "application_start": r.get("application_start"),
+                        # 에이전트 메타 답변(접수 기간·문의처)과 목록 카드의 지원 대상용. 판정에는 쓰지 않는다
+                        "start": r.get("application_start"), "apply_url": r.get("apply_url"), "contact_text": r.get("contact_text"),
+                        "contact_phone_raw": r.get("contact_phone_raw"),
+                        "target": st.get("target_group_text") or st.get("applicant_target_raw"),
                         "eligibility_sha256": fingerprint(r.get("eligibility_text")),
                         "scope_varies": varies_hit(r.get("eligibility_text"), r.get("body_text")),
                         "age_mismatch": age_mismatch_hit(st.get("business_age_raw"), r.get("eligibility_text"), r.get("body_text"))

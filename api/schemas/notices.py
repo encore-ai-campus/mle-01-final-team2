@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from .common import ResponseMeta
@@ -22,6 +24,14 @@ class NoticeSummary(BaseModel):
     is_open: bool = Field(description="모집 중 여부(기준일 기준)")
     detail_url: str | None = Field(default=None, description="원천 상세 페이지")
     fetched_at: str | None = Field(default=None, description="수집 시각")
+    region_label: str | None = Field(default=None, description="공고 지역 표시 이름: 전국 / 서울 / 대구·경북 …. 모르면 null")
+    region_scope: Literal["NATIONWIDE", "SIDO", "UNKNOWN"] | None = Field(
+        default=None, description="NATIONWIDE=전국(전 시도 태그), SIDO=특정 시도, UNKNOWN=지역 정보 없음")
+    region_sido_ids: list[str] = Field(default=[], description="공고 시도 개념 ID(region_scope=SIDO일 때)")
+    d_day: int | None = Field(default=None, description="마감까지 남은 날(기준일=판정 기준일). 0=오늘 마감, 음수=지남, 마감일 없으면 null")
+    related_group_id: str | None = Field(default=None, description="비슷한 공고 묶음 ID(차수·추가 모집 등). GET /api/notices/{id}/related")
+    published_at: str | None = Field(default=None, description="게시 시각(기업마당). K-Startup은 없어 null")
+    target: str | None = Field(default=None, description="지원 대상 원문(기업마당 지원 대상 분류 / K-Startup 신청 대상 목록)")
 
 
 class NoticeListResponse(BaseModel):
@@ -29,6 +39,7 @@ class NoticeListResponse(BaseModel):
     page: int
     size: int
     total: int = Field(description="필터를 적용한 뒤 전체 공고 수")
+    excluded_other_region: int = Field(default=0, description="region을 줬을 때 다른 시도 공고라 뺀 수")
     meta: ResponseMeta | None = Field(default=None, description="명세 §2.1 공통 meta")
 
 class NoticeSection(BaseModel):
@@ -52,4 +63,15 @@ class NoticeDetail(NoticeSummary):
     contact_text: str | None = Field(default=None, description="담당 기관·연락처(공개 정보, 가리지 않음)")
     attachments: dict | None = Field(default=None, description="첨부 상태: count, text_extracted, preview_only, note")
     requirements_status: str = Field(description="본문 요건 정규화 상태: parsed / partial / unparsed")
+    related_count: int = Field(default=0, description="같은 묶음의 다른 공고 수(마감 보관 포함)")
     sections: list[NoticeSection]
+
+
+class NoticeRelatedResponse(BaseModel):
+    """N-04 비슷한 공고(같은 related_group_id). 묶음이 없으면 items=[]·related_group_id=null."""
+
+    notice_id: str
+    related_group_id: str | None
+    items: list[NoticeSummary]
+    total: int
+    meta: ResponseMeta | None = Field(default=None, description="명세 §2.1 공통 meta")

@@ -20,6 +20,8 @@
 - 대화 이력(history, 2026-12-01, 팀 검토 전): 최근 3턴을 입력 가드로 거른 뒤 ① 지시어 해소("그 공고 마감은?" → 앞 답변의 공고를
   지목한 것처럼 계획하고 그 공고로 검색 범위를 정함) ② 모델 분류에 앞 질문 한 줄 ③ notice_qa 질의 재작성에만 쓴다.
   모델 호출은 늘지 않는다. history가 없으면 전과 같다(agent/history.py).
+  지시어 후보가 여럿이면 첫 번째 공고 하나로 범위를 잡고("두 번째 공고"면 그 공고) notice_qa에 assumed로 알려
+  답 앞에 어느 공고 기준인지 밝힌다. route 이벤트에 reference{how, position, candidates}를 싣는다(2026-12-01).
 """
 from __future__ import annotations
 
@@ -34,7 +36,7 @@ from pydantic import BaseModel, Field
 
 from . import templates
 from .guards import input_guard
-from .history import clean_history, last_user, resolve_references
+from .history import clean_history, last_user, reference_detail
 from .llm import AllProvidersFailed, LLMError, LLMRouter
 
 PROMPT_VERSION = "orchestrator-v0.1"
@@ -137,7 +139,8 @@ class OrchState(TypedDict, total=False):
     failures: dict
     history: list[dict]        # 입력 가드를 통과한 최근 턴(agent/history.py clean_history). 없으면 키가 없다
     last_notice_ids: list[str]  # 앞 답변이 가리킨 공고(화면이 보냄)
-    ref_ids: list[str]          # 지시어("그 공고")로 푼 공고 id
+    ref_ids: list[str]          # 지시어("그 공고")로 푼 공고 id(하나)
+    ref_how: dict               # 후보가 여럿일 때 고른 방식 {how: first|ordinal, position, candidates}
 
 
 def _emit(kind: str, **data) -> None:
@@ -191,7 +194,9 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
 
     async def n_plan(s: OrchState) -> dict:
         # 지시어("그 공고 마감은?")가 앞 답변의 공고를 가리키면 그 공고를 지목한 것처럼 계획한다. 이력이 없으면 빈 목록(전과 같음)
-        ref_ids = resolve_references(s.get("question", ""), s.get("history"), s.get("last_notice_ids"), s.get("notice_id"))
+        # 후보가 여럿이면 첫 번째(상위) 공고 하나, "두 번째 공고"처럼 순서를 말하면 그 공고 하나(agent/history.py)
+        ref = reference_detail(s.get("question", ""), s.get("history"), s.get("last_notice_ids"), s.get("notice_id"))
+        ref_ids = ref["ids"] if ref else []
         focus = s.get("notice_id") or (ref_ids[0] if ref_ids else None)
         forced = s.get("agent") or "auto"
         if forced in AGENTS:
@@ -214,8 +219,11 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                         why = "모델 분류 실패, 기본값"
         plan = plan[:MAX_STEPS]
         extra = {"resolved_notice_ids": ref_ids} if ref_ids else {}
+        if ref and ref["how"] != "single":
+            extra["reference"] = {k: ref[k] for k in ("how", "position", "candidates")}
         _emit("route", plan=plan, method=method, intent=intent, reason=why, **extra)
         return {"plan": plan, "route_method": method, "intent": intent, "step": 0, "ref_ids": ref_ids,
+                **({"ref_how": {k: ref[k] for k in ("how", "position", "candidates")}} if ref and ref["how"] != "single" else {}),
                 "tools_used": ["plan"] + (["resolve_reference"] if ref_ids else [])}
 
     def _request(s: OrchState, name: str) -> dict:
@@ -231,6 +239,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             req = {**base, "notice_ids": scope}
             if s.get("history"):
                 req["history"] = s["history"]  # 질의 재작성에만 쓴다
+            if ref and not s.get("notice_id") and s.get("ref_how"):
+                req["assumed"] = s["ref_how"]  # 여러 공고 중 하나를 골랐다: 답 앞에 어느 공고 기준인지 밝힌다
             return req
         return base
 

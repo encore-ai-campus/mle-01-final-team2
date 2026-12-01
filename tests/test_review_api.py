@@ -65,6 +65,20 @@ class ReviewApiTest(unittest.TestCase):
         self.assertEqual(self.c.get("/api/admin/reviews?source=KSTARTUP").json()["total"], 1)
         self.assertEqual(self.c.get("/api/admin/reviews?q=다른").json()["items"][0]["notice_id"], "KSTARTUP:2")
 
+    def test_list_sort_priority_and_rank(self):
+        self.engine.notices = [{"notice_id": NID, "is_open": True, "deadline": "2099-01-31", "fetched_at": "2026-11-30T10:00:00+09:00"},
+                               {"notice_id": "KSTARTUP:2", "is_open": True, "deadline": "2099-01-02", "fetched_at": "2026-11-30T10:00:00+09:00"}]
+        self.engine.is_open = lambda n: n["is_open"]
+        d = self.c.get("/api/admin/reviews").json()
+        self.assertEqual(d["sort"], "priority")
+        self.assertEqual([x["notice_id"] for x in d["items"]], ["KSTARTUP:2", NID])  # 마감이 가까운 공고 먼저
+        self.assertEqual([x["service_rank"] for x in d["items"]], [1, 2])
+        self.assertIsInstance(d["items"][0]["d_day"], int)
+        self.assertTrue(d["items"][0]["is_open"])  # 엔진의 최신 모집 여부를 쓴다(큐 행은 is_open=False)
+        r = self.c.get("/api/admin/reviews?sort=rank").json()
+        self.assertEqual([x["notice_id"] for x in r["items"]], [NID, "KSTARTUP:2"])
+        self.assertEqual(self.c.get("/api/admin/reviews?sort=nope").status_code, 422)
+
     def test_detail_has_source_and_catalog(self):
         d = self.c.get(URL).json()
         self.assertEqual(d["review"]["source_text"], self.row["source_text"])
