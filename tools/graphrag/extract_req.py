@@ -162,7 +162,28 @@ def size_span(line: str, m: re.Match) -> tuple[int, int]:
     return (p.start() if p else m.start()), m.end()
 
 
-def extract(text: str, notice_id: str, source: str, origin: str, section: str, kind: str) -> list[dict]:
+R_HOME = re.compile(r"(?<![가-힣])(?:도내|관내)|사업장을\s*둔")  # 지역 이름 없이 소관 기관 지역을 가리키는 말(결정 시트 1-3)
+_HOME: dict[str, str] | None = None
+
+
+def home_region(notice_id: str) -> str | None:
+    """기업마당 공고의 소관 기관 시도 개념 ID(REGION:…). 없으면 None. K-Startup은 소관 지역 필드가 없다."""
+    global _HOME
+    if _HOME is None:
+        _HOME = {}
+        try:
+            run = (BIZ / "raw" / "LATEST").read_text().strip()
+            for r in _jsonl(BIZ / "parsed" / run / "notices.jsonl"):
+                code = r.get("jurisdiction_sido_code")
+                if code and f"REGION:{code}" in RG.nodes:
+                    _HOME[r["notice_id"]] = f"REGION:{code}"
+        except OSError:
+            pass
+    return _HOME.get(notice_id)
+
+
+def extract(text: str, notice_id: str, source: str, origin: str, section: str, kind: str, home: str | None = None) -> list[dict]:
+    """home: 소관 기관 지역 개념 ID. 주면 지역 이름 없는 "도내·관내·사업장을 둔"을 그 지역 조건으로 낸다(사용자 결정 2026-12-01, 팀 검토 전)."""
     res = []
     seen: set[tuple[str, str]] = set()  # 한 구역에서 같은 규모·사업 형태 값은 처음 나온 곳 한 번만(같은 낱말이 설명 문장에 되풀이된다)
 
@@ -183,7 +204,13 @@ def extract(text: str, notice_id: str, source: str, origin: str, section: str, k
         for m in R_AGE.finditer(line):
             add("founder_age", "founder_age", OP[m.group(2)], {"value": int(m.group(1)), "unit": "YEAR"}, None, False, evid(line, m), pos,
                 (m.start(), m.end()))
-        for group in region_lists(line):
+        groups = region_lists(line)
+        if home and not groups and kind == "ELIGIBILITY" and home in RG.nodes:
+            m = R_HOME.search(line)
+            if m:
+                add("region_home", "region", "WITHIN", {"label": m.group(0), "name": RG.nodes[home]["name"]}, home, False, evid(line), pos,
+                    (m.start(), m.end()))
+        for group in groups:
             name, rid, amb, at = group[-1]
             a, b, reside = region_span(line, at, at + len(name))
             a = group[0][3]

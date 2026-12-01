@@ -163,7 +163,8 @@ def measure(source: str = "v1", methods: set[str] | None = None) -> tuple[dict, 
     if source == "queue":
         methods = methods or {"rule", "llm"}
         preds = queue_predictions(gold_rows, methods)
-        result = ev.evaluate_records(gold_rows, logic_rows, preds, [])
+        import region_canon as rc  # 결정 시트 1-1 ③: 지역은 개념 ID로 비교(사용자 결정 2026-12-01, 팀 검토 전)
+        result = ev.evaluate_records(rc.canon_gold(gold_rows), logic_rows, rc.canon_preds(preds), [])
         out = ROOT / "data" / "eval" / f"gold30_queue_candidates_{'_'.join(sorted(methods))}_{date.today():%Y%m%d}.json"
         summary = summarize(result, pre, f"검수 큐 자동 후보({', '.join(sorted(methods))}), {len(preds)}개", with_logic=False)
     else:

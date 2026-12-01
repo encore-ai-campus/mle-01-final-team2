@@ -33,6 +33,20 @@ class GoldV12Tests(unittest.TestCase):
         s, e, ch = g12.respan(t2, 0, len(t2), "BUSINESS_TYPE")
         self.assertEqual(t2[s:e], "「사회적기업 육성법」에 따른 사회적기업")  # 유형에는 S2·S3을 쓰지 않는다
 
+    def test_meeting_1201_transforms(self):
+        """결정 시트 1-1 ①·③, 3-1 ①(사용자 결정 2026-12-01, 팀 검토 전)."""
+        t = "- 「사회적기업 육성법」 제2조에 의한 사회적기업(비영리사업자 가능)"
+        s, e, ch = g12.respan(t, 0, len(t), "BUSINESS_TYPE")
+        self.assertEqual((t[s:e], ch), ("「사회적기업 육성법」 제2조에 의한 사회적기업", ["S1", "S4"]))
+        t2 = "제조업(스마트제조, 제조AI 등)"
+        self.assertEqual(g12.respan(t2, 0, len(t2), "INDUSTRY")[:2], (0, len(t2)))  # 업종 괄호는 값의 일부라 그대로
+        m = g12.build(write=False)
+        self.assertEqual((m["changed_conditions_by_transform"]["N4"], m["changed_conditions_by_transform"]["S4"]), (1, 3))
+        import region_canon as rc
+        self.assertEqual(rc.canon_value("강원도"), rc.canon_value("강원특별자치도"))
+        self.assertEqual(rc.canon_value(["경남", "서울특별시"]), [rc.canon_value("경상남도"), rc.canon_value("서울")])
+        self.assertEqual(rc.canon_value("도내"), "도내")  # 풀 수 없는 말은 그대로
+
     def test_built_gold_keeps_ids_and_source(self):
         m = g12.build(write=False)
         self.assertEqual((m["notices"], m["conditions"]), (30, 116))

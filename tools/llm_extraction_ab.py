@@ -170,7 +170,8 @@ def _pair_ops(roots: list[dict]) -> dict[frozenset, str]:
 
 
 def score(gold_rows: list[dict], logic_rows: list[dict], preds: list[dict], pred_logic: list[dict]) -> dict:
-    res = ev.evaluate_records(gold_rows, logic_rows, preds, pred_logic)
+    import region_canon as rc  # 결정 시트 1-1 ③: 지역은 개념 ID로 비교
+    res = ev.evaluate_records(rc.canon_gold(gold_rows), logic_rows, rc.canon_preds(preds), pred_logic)
     pairs = [p for n in res["notices"] for p in n["pairs"]]
     m = res["common"]["micro"]
     tp, fp, fn = m["tp"], m["fp"], m["fn"]

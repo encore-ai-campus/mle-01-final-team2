@@ -140,6 +140,20 @@ class TestBuild(unittest.TestCase):
         self.assertFalse([g for g in got if g[0] == "industry" and "기업" in g[2]["label"]])  # "…에 의한 중소기업" 목록 줄은 업종이 아니다
         self.assertEqual(len([g for g in got if g[2].get("label") == "중소기업" and g[1] == "IS_A"]), 1)  # 같은 구역의 같은 값은 한 번만
 
+    def test_home_region_for_unnamed_local_words(self):
+        """결정 시트 1-3 ①(사용자 결정 2026-12-01, 팀 검토 전): '도내'·'관내'·'사업장을 둔'은 소관 기관 지역으로."""
+        from tools.graphrag import extract_req as xr
+        home = xr.RG.find_by_name("경기도")[0]
+        seg = {"start": 0, "end": 20, "section": "eligibility_api", "condition_type": "ELIGIBILITY"}
+        text = "공고일 기준 도내 소재 중소기업"
+        got = [c for c in Q.rule_prefill(NID, "BIZINFO", text, [{**seg, "end": len(text)}], home=home) if c["attribute"] == "region"]
+        self.assertEqual([(c["value"]["name"], c["condition_text"]) for c in got], [(xr.RG.nodes[home]["name"], "도내")])
+        named = "서울 소재 기업(도내 이전 예정 포함)"
+        got = [c for c in Q.rule_prefill(NID, "BIZINFO", named, [{**seg, "end": len(named)}], home=home) if c["attribute"] == "region"]
+        self.assertNotIn(xr.RG.nodes[home]["name"], [c["value"].get("name") for c in got])  # 지역 이름이 있는 줄은 그 이름을 쓴다
+        self.assertEqual([c for c in Q.rule_prefill(NID, "BIZINFO", text, [{**seg, "end": len(text)}]) if c["attribute"] == "region"
+                          and c["value"].get("label") == "도내"], [])  # 소관 지역을 모르면(테스트 공고) 내지 않는다
+
     def test_repeats_and_region_lists(self):
         """되풀이 후보 제거·지역 나열 IN·낱말 속 형태 무시(사용자 결정 2026-12-01, 팀 검토 전)."""
         api = "「중소기업기본법」 제2조에 따른 중소기업, 중소ㆍ중견기업\n"

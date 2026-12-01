@@ -67,6 +67,8 @@ def predictions(gold_rows: list[dict], fresh_rules: bool) -> list[dict]:
 
 
 def analyse(gold_rows: list[dict], logic_rows: list[dict], preds: list[dict]) -> dict:
+    import region_canon as rc  # 결정 시트 1-1 ③: 지역은 개념 ID로 비교(사용자 결정 2026-12-01, 팀 검토 전)
+    gold_rows, preds = rc.canon_gold(gold_rows), rc.canon_preds(preds)
     res = ev.evaluate_records(gold_rows, logic_rows, preds, [])
     gold_by = {g["gold_condition_id"]: (r["notice_id"], g) for r in gold_rows for g in r["gold_conditions"] + r["missed_condition_candidates"]}
     pairs = [(n["notice_id"], p) for n in res["notices"] for p in n["pairs"]]
