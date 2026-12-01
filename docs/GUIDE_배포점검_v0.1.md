@@ -145,6 +145,8 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
    - Secret `VERCEL_TOKEN`은 사용자가 Vercel → Account Settings → Tokens에서 만들어 저장소 Settings → Secrets → Actions에 넣는다. 없으면 배포를 건너뛰고 빌드 검사만 한다
    - 수동으로 올릴 때: Actions → web → Run workflow(main)
 
+**테라폼(2026-12-01)**: 아래 리소스는 `infra/terraform/`에서 import로 가져와 코드로 관리한다(IAM은 읽기만). 순서는 `infra/terraform/README.md`, PR에서 plan 확인은 `.github/workflows/terraform.yml`.
+
 **만든 리소스(2026-11-30, 서울, 사용자 승인 뒤 Claude가 AWS 커넥터로 생성)**. 모두 태그 `Project=jiwongak`이다. 지울 때는 이 목록을 거꾸로 지운다.
 
 | 리소스 | 이름·ID | 내용 |
