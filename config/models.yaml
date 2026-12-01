@@ -42,7 +42,7 @@ roles:
     fallbacks: [vllm_alt]
 
 # 임베딩(RAG 벡터 검색, 기초 설계서 §3 "Embedder"). 비어 있으면 BM25 전문 검색만 쓴다.
-# 로컬: 게이트웨이의 /v1/embeddings(text-embedding-3-small, 512차원). 운영 모델(KURE-v1·bge-m3·e5)은 ADR-1로 정한다.
+# 로컬: 게이트웨이의 /v1/embeddings(text-embedding-3-small, 512차원). 운영 모델은 ADR-1(docs/ADR_001_임베딩모델_v0.1.md, 제안: KURE-v1 1024차원, 전체 재평가 뒤 확정)을 따른다.
 # 모델·차원을 바꾸면 색인을 다시 만든다(python -m agent.rag.build_index).
 embedding:
   base_url_env: EMBED_BASE_URL        # 비우면 VLLM_BASE_URL을 쓴다
