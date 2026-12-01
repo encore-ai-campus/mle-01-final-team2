@@ -32,14 +32,25 @@ EXCLUDE = re.compile(r"제외|지원\s*불가|신청\s*불가|참여\s*불가|�
 
 HEADER = re.compile(r"^[<\[〈【(].*[>\]〉】)]$|^(?:(?:\d{1,2}|[가-하])[.)]\s*)?(?:지원\s*|신청\s*|참여\s*)?제외\s*(?:대상|업종|기준)?\s*[:：]?$")
 FORM = re.compile(r"기재|\(\s*\)|☐")
+# 목차 줄: "8. 지원대상 제외 등 유의사항 11"처럼 번호로 시작해 쪽 번호로 끝나는 짧은 줄
+TOC = re.compile(r"^(?:\d{1,2}|[가-하]|[IVX]{1,4})[.)]\s*(?!.*(?:\d\s*세|이상|이하|미만|초과|[()]))\S.{0,40}?\s\d{1,3}$")
+
+
+def _clean(raw: str) -> str:
+    """표 줄(| 칸 | 칸 |)은 빈 칸·구분선을 빼고 ' · '로 잇고, <br>·제목 표시(#)를 지운다."""
+    s = re.sub(r"<br\s*/?>", " ", raw, flags=re.I)
+    if s.lstrip().startswith("|"):
+        cells = [c.strip() for c in s.strip().strip("|").split("|")]
+        s = " · ".join(dict.fromkeys(c for c in cells if c and not re.fullmatch(r"[-:\s]+", c)))
+    return re.sub(r"^#+\s*", "", s.strip())
 
 
 def _lines(text: str) -> list[str]:
     """구역 원문 → 문장(줄) 목록. 글머리표·공백을 정리하고, 제목줄(`<지원제외>`)·서식 칸·너무 짧은 줄은 버린다."""
     out = []
     for raw in re.split(r"[\n\r]+|(?<=[다음함됨])\.\s+", text or ""):
-        s = re.sub(r"\s+", " ", raw).strip(" -·•❍○◦▪■□※*ㆍ\t")
-        if len(re.sub(r"\s", "", s)) < 8 or HEADER.match(s) or FORM.search(s):
+        s = re.sub(r"\s+", " ", _clean(raw)).strip(" -·•❍○◦▪■□※*ㆍ\t")
+        if len(re.sub(r"\s", "", s)) < 8 or HEADER.match(s) or FORM.search(s) or TOC.match(s):
             continue
         out.append(s if len(s) <= MAX_TEXT else s[:MAX_TEXT].rstrip() + "…")
     return out
