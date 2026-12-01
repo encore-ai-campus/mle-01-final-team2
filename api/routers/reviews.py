@@ -1,6 +1,7 @@
 """요건 검수 큐 API(B-3 ②, 설계 docs/DESIGN_요건검수큐_v0.1.md). 관리자만 쓴다(`require_admin`).
 
-  GET  /api/admin/reviews                 큐 목록(상태·출처·모집 중·검색어 필터, 우선순위 순)
+  GET  /api/admin/reviews                 큐 목록(상태·출처·모집 중·검색어 필터). sort=priority(기본: 모집 중·마감 임박 →
+                                          조회수 → 최근 수집) 또는 rank(큐를 만들 때 정한 priority_rank)
   GET  /api/admin/reviews/{notice_id}     한 공고: 원문·구역·사전 채움·작성한 조건과 입력 목록
   PUT  /api/admin/reviews/{notice_id}     저장(action=save: 작업 중, verify: 검수 완료, reopen: 다시 작업)
   POST /api/admin/reviews/ingest          VERIFIED 공고를 판정 입력(gold_bridge)으로 내보내고 판정 엔진이 바로 다시 읽는다
@@ -63,8 +64,33 @@ class ReviewIn(BaseModel):
 
 def _summary(r: dict) -> dict:
     return {k: r.get(k) for k in ("notice_id", "title", "source_system", "is_open", "deadline", "priority_rank", "priority_reasons",
-                                  "review_status", "adjudication_status", "reviewer", "reviewed_at", "stale_source")} | {
+                                  "review_status", "adjudication_status", "reviewer", "reviewed_at", "stale_source", "d_day",
+                                  "fetched_at", "view_count", "service_rank")} | {
         "n_prefill": r.get("n_prefill", len(r.get("prefill_candidates") or [])), "n_conditions": len(r.get("gold_conditions", []))}
+
+
+def _notice_info(service) -> dict[str, dict] | None:
+    """엔진 공고의 최신 모집 여부·마감일·수집 시각·조회수(있으면). 엔진이 없으면 None(큐 행의 값만 쓴다)."""
+    engine = getattr(service, "_engine", None)
+    notices = getattr(engine, "notices", None)
+    if not isinstance(notices, list):
+        return None
+    is_open = getattr(engine, "is_open", None)
+    out = {}
+    for n in notices:
+        try:
+            open_ = bool(is_open(n)) if callable(is_open) else bool(n.get("is_open"))
+        except (KeyError, TypeError):
+            open_ = bool(n.get("is_open"))
+        out[n["notice_id"]] = {"is_open": open_, "deadline": n.get("deadline"), "fetched_at": n.get("fetched_at"),
+                               **({"view_count": n["view_count"]} if n.get("view_count") is not None else {})}
+    return out
+
+
+def _today() -> str:
+    from ..services.meta import KST
+
+    return datetime.now(KST).date().isoformat()
 
 
 def _store(store: ReviewQueueStore) -> ReviewQueueStore:
@@ -76,14 +102,24 @@ def _store(store: ReviewQueueStore) -> ReviewQueueStore:
 @router.get("")
 def list_reviews(status: str | None = Query(None, description="UNREVIEWED·NEEDS_REVIEW·VERIFIED"), source: str | None = None,
                  open_only: bool = False, q: str | None = None, offset: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=200),
-                 user: CurrentUser = Depends(require_admin), store: ReviewQueueStore = Depends(get_review_store)) -> dict:
+                 sort: Literal["priority", "rank"] = Query("priority", description="priority: 모집 중·마감 임박 → 조회수 → 최근 수집 순(기본). "
+                                                                                     "rank: 큐를 만들 때 정한 순위(priority_rank)"),
+                 user: CurrentUser = Depends(require_admin), store: ReviewQueueStore = Depends(get_review_store),
+                 service=Depends(get_eligibility_service)) -> dict:
+    from tools.requirement_review_queue import service_order
+
     rows = _store(store).rows()
     counts: dict[str, int] = {}
     for r in rows:
         counts[r.get("review_status", "UNREVIEWED")] = counts.get(r.get("review_status", "UNREVIEWED"), 0) + 1
-    sel = [r for r in rows if (not status or r.get("review_status") == status) and (not source or r.get("source_system") == source)
+    ordered = service_order(rows, _notice_info(service), _today())
+    for i, r in enumerate(ordered, 1):
+        r["service_rank"] = i
+    if sort == "rank":
+        ordered.sort(key=lambda r: (r.get("priority_rank") is None, r.get("priority_rank") or 0, r["notice_id"]))
+    sel = [r for r in ordered if (not status or r.get("review_status") == status) and (not source or r.get("source_system") == source)
            and (not open_only or r.get("is_open")) and (not q or q in (r.get("title") or "") or q in r["notice_id"])]
-    return {"total": len(sel), "counts": counts, "stale": sum(1 for r in rows if r.get("stale_source")),
+    return {"total": len(sel), "counts": counts, "stale": sum(1 for r in rows if r.get("stale_source")), "sort": sort,
             "items": [_summary(r) for r in sel[offset:offset + limit]]}
 
 

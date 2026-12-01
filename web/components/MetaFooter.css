@@ -1,0 +1,6 @@
+/* 바닥글: 넓은 화면에서는 화면 아래에 붙이고(면책 문구가 늘 보이게), 좁은 화면(휴대폰)에서는 붙이지 않고 페이지 끝에 둔다.
+   휴대폰에서 붙여 두면 챗봇 입력창과 겹쳐 대화가 보이는 칸이 크게 줄어든다(2026-12-01 실사용 점검). */
+@media (max-width: 640px) {
+  .site-foot { position: static; padding: 8px 12px; font-size: 11px; line-height: 1.5; }
+  .site-foot .data-asof { margin-top: 2px; }
+}
