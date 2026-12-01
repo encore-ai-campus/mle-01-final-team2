@@ -127,7 +127,7 @@ class TestBuild(unittest.TestCase):
         want = [
             ("region", "WITHIN", {"label": "경남", "name": "경상남도"}, "경남 도내에 소재하고 있는"),
             ("company_size", "IS_A", {"label": "소상공인"}, "「소상공인기본법」 제2조에 따른 소상공인"),
-            ("certification", "IN", {"label": "사회적기업", "labels": ["사회적기업", "예비사회적기업"]}, "「사회적기업 육성법」에 따른 (예비)사회적기업"),
+            ("business_type", "IN", {"label": "사회적기업", "labels": ["사회적기업", "예비사회적기업"]}, "「사회적기업 육성법」에 따른 (예비)사회적기업"),
             ("business_type", "IS_A", {"label": "협동조합"}, "「협동조합기본법」 제2조에 의한 협동조합"),
             ("company_size", "IN", {"label": "중소기업", "labels": ["중소기업", "중견기업"]}, "중소ㆍ중견기업"),
             ("industry", "IS_A", {"label": "핀테크"}, "핀테크 분야 사업을 영위하고"),
@@ -139,6 +139,21 @@ class TestBuild(unittest.TestCase):
             self.assertIn(w, got)
         self.assertFalse([g for g in got if g[0] == "industry" and "기업" in g[2]["label"]])  # "…에 의한 중소기업" 목록 줄은 업종이 아니다
         self.assertEqual(len([g for g in got if g[2].get("label") == "중소기업" and g[1] == "IS_A"]), 1)  # 같은 구역의 같은 값은 한 번만
+
+    def test_repeats_and_region_lists(self):
+        """되풀이 후보 제거·지역 나열 IN·낱말 속 형태 무시(사용자 결정 2026-12-01, 팀 검토 전)."""
+        api = "「중소기업기본법」 제2조에 따른 중소기업, 중소ㆍ중견기업\n"
+        att = ("「중소기업기본법」 제2조에 따른 중소기업\n나) 특별법 제2조제1호에따른중견기업\n"
+               "수도권(서울특별시, 인천광역시, 경기도)에 소재하는 기업\n* 일반협동조합은 사업 대상에서 제외됨\n")
+        text = api + att
+        segs = [{"section": "eligibility_api", "condition_type": "ELIGIBILITY", "start": 0, "end": len(api) - 1},
+                {"section": "att_eligibility@f0", "condition_type": "ELIGIBILITY", "start": len(api), "end": len(text)}]
+        got = Q.rule_prefill(NID, "BIZINFO", text, segs)
+        size = [(c["value"].get("labels") or [c["value"]["label"]]) for c in got if c["attribute"] == "company_size"]
+        self.assertEqual(size, [["중소기업"], ["중소기업", "중견기업"]])  # 첨부의 같은 문장·목록 안 "중견기업"은 되풀이
+        regions = [c for c in got if c["attribute"] == "region"]
+        self.assertEqual([(c["operator"], c["value"]["labels"]) for c in regions], [("IN", ["서울특별시", "인천광역시", "경기도"])])
+        self.assertFalse([c for c in got if c["attribute"] == "business_type"])  # "일반협동조합"은 협동조합 조건이 아니다
 
     def test_priority_open_soon_first(self):
         k_soon, _ = Q.priority({**NOTICE, "deadline": "2026-11-30"}, True, "2026-11-24")
