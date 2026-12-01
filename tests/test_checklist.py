@@ -64,5 +64,16 @@ class TestChecklist(unittest.TestCase):
         self.assertEqual(checklist([]), [])
 
 
+class TestLineCleanup(unittest.TestCase):
+    """목차 줄은 버리고, 표 줄은 칸을 잇고, 조건이 든 번호 줄은 남긴다(배포 웹 점검 2026-12-01)."""
+
+    def test_toc_table_heading(self):
+        from api.services.checklist import _lines
+        t = "\n".join(["8. 지원대상 제외 등 유의사항 11", "| 개최 기간<br>신청 불가 | B2B 박람회 참가 | |", "| --- | --- |",
+                       "### □", "1. 만 39세 이하 청년 창업자 (2026년 기준) 3", "2. 업력 7년 이하 기업 2"])
+        self.assertEqual(_lines(t), ["개최 기간 신청 불가 · B2B 박람회 참가",
+                                     "1. 만 39세 이하 청년 창업자 (2026년 기준) 3", "2. 업력 7년 이하 기업 2"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -310,6 +310,14 @@ export default function ChatPage() {
             rows={1}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
+            // 예시 질문이 들어 있으면 포커스 때 전체 선택해 입력하면 바뀌게 한다(이어 붙지 않게). Enter는 예시 그대로 보낸다.
+            onFocus={(e) => {
+              if (Object.values(EXAMPLES).includes(question)) e.currentTarget.select();
+            }}
+            onMouseUp={(e) => {
+              const t = e.currentTarget;
+              if (Object.values(EXAMPLES).includes(question) && t.selectionStart === 0 && t.selectionEnd === question.length) e.preventDefault();
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
