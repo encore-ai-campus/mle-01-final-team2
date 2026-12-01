@@ -10,7 +10,7 @@
 
 실행
   uv run python tools/eval_routing.py run --out data/eval/routing/v1/runs/rule.json            # 규칙만(모델 없음)
-  $env:MODELS_CONFIG="config/models.eval_openai.yaml"
+  $env:MODELS_CONFIG="config/models.eval.yaml"
   uv run python tools/eval_routing.py run --router --out data/eval/routing/v1/runs/rule_llm.json  # 애매한 것만 모델
   uv run python tools/eval_routing.py run --router --llm-all --out data/eval/routing/v1/runs/llm_all.json  # 전부 모델
 """
@@ -53,7 +53,11 @@ def term_checker():
 
 async def route_one(case: dict, is_term, router=None, llm_all: bool = False) -> dict:
     from agent.guards import input_guard
-    from agent.orchestrator import AGENTS, ROUTE_SYSTEM, RoutePlan, rule_plan
+    from agent.orchestrator import AGENTS, RoutePlan, rule_plan
+
+    orch = sys.modules["agent.orchestrator"]  # 비교 실험에서 옛 규칙 모듈로 바꿔 끼울 수 있게 모듈에서 꺼낸다
+    route_messages = getattr(orch, "route_messages", None)
+    default_plan = getattr(orch, "default_plan", lambda notice_id: ["eligibility"])  # v0.1에는 없음
 
     q = case["question"]
     code = input_guard(q)
@@ -63,16 +67,18 @@ async def route_one(case: dict, is_term, router=None, llm_all: bool = False) -> 
                                                                        NOTICE_ID if case["notice"] else None, is_term)
     if plan is not None:
         return {"plan": plan, "method": "rule", "intent": intent}
+    fallback = default_plan(NOTICE_ID if case["notice"] else None)
     if router is not None:
+        msgs = (route_messages(q, case["notice"], case["profile"]) if route_messages
+                else [{"role": "system", "content": orch.ROUTE_SYSTEM}, {"role": "user", "content": q}])
         try:
-            c = await router.generate("route", [{"role": "system", "content": ROUTE_SYSTEM}, {"role": "user", "content": q}],
-                                      schema=RoutePlan)
+            c = await router.generate("route", msgs, schema=RoutePlan)
             p = list(dict.fromkeys(c.parsed.agents))
             p.sort(key=lambda a: AGENTS.index(a))
             return {"plan": p, "method": "llm", "intent": "+".join(a.upper() for a in p)}
         except Exception as e:  # noqa: BLE001 - 서비스와 같이 기본값으로 내린다
-            return {"plan": ["eligibility"], "method": "default", "intent": "UNKNOWN", "error": type(e).__name__}
-    return {"plan": ["eligibility"], "method": "default", "intent": "UNKNOWN"}
+            return {"plan": fallback, "method": "default", "intent": "UNKNOWN", "error": type(e).__name__}
+    return {"plan": fallback, "method": "default", "intent": "UNKNOWN"}
 
 
 def score(rows: list[dict]) -> dict:
@@ -113,7 +119,7 @@ async def run(args) -> dict:
     for c in cases:
         res = await route_one(c, is_term, router, args.llm_all)
         rows.append({**c, **res})
-    out = {"made_at": datetime.now().isoformat(timespec="seconds"), "cases_file": str(Path(args.cases).relative_to(ROOT)),
+    out = {"made_at": datetime.now().isoformat(timespec="seconds"), "cases_file": str(Path(args.cases).resolve().relative_to(ROOT)),
            "mode": "llm_all" if args.llm_all else ("rule+llm" if args.router else "rule"), "terms": n_terms,
            "metrics": score(rows), "rows": rows}
     if router is not None:
