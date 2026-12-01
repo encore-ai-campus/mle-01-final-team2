@@ -1,7 +1,7 @@
 """임베딩 어댑터(기초 설계서 §3 "Embedder"). OpenAI 호환 /v1/embeddings만 쓴다.
 
 - 로컬: LLM 게이트웨이(deploy/llm_gateway)의 /v1/embeddings → text-embedding-3-small.
-- 운영: 임베딩 모델(KURE-v1·bge-m3·multilingual-e5 후보, ADR-1)을 vLLM·TEI 같은 OpenAI 호환 서버로 띄우면 주소만 바꾼다.
+- 운영: 임베딩 모델(ADR-1 제안: KURE-v1, docs/ADR_001_임베딩모델_v0.1.md)을 vLLM·TEI 같은 OpenAI 호환 서버로 띄우면 주소만 바꾼다.
 - 설정은 config/models.yaml의 embedding 절이 가리키는 환경변수에서 읽는다. 비어 있으면 None(→ BM25만).
 - 재시도는 하지 않는다(SDK 재시도도 끔). 실패하면 호출한 쪽이 BM25로 낮춘다.
 """
