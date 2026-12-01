@@ -1,9 +1,11 @@
 "use client";
-// 어시스턴트 한 턴: 오케스트레이션 타임라인 → 안내 배너 → 되묻기 → 판정 카드 → 정의 → 설명(인용) → 검색 근거.
+// 어시스턴트 한 턴: 안내 배너 → 되묻기 → 판정 카드 → 정의 → 설명(인용) → 검색 근거 → 처리 과정(접힘).
+// 내부 코드(의도·사유 코드·구역 키·검색 점수·모델 이름)는 사용자 화면에 그대로 내지 않고 '처리 과정 보기'(기본 접힘)에만 둔다.
 import { Fragment, useState } from "react";
 
 import type { AgentEvent } from "@/lib/sse";
 import { buildTurn, CITE_RE, UNPARSED, type Chunk, type NoticeView, type TurnView } from "@/lib/chat";
+import { OUTCOME, reasonText, sectionLabel } from "@/lib/chatLabels";
 import { AGENT, ATTR, day, REASON, ROUTE_METHOD, s, SOURCE, STATUS, VERDICT } from "@/lib/labels";
 
 type Props = {
@@ -12,9 +14,11 @@ type Props = {
   running?: boolean;
   onAskContinue?: () => void;
   showNoticeLink?: boolean;
+  /** 판정 카드의 '이 공고에 질문'. 다음 질문의 대상 공고(notice_id)를 이 공고로 정한다. */
+  onAskNotice?: (id: string, title: string) => void;
 };
 
-export default function ChatResult({ events, turnKey, running, onAskContinue, showNoticeLink = true }: Props) {
+export default function ChatResult({ events, turnKey, running, onAskContinue, showNoticeLink = true, onAskNotice }: Props) {
   const v = buildTurn(events);
   const [hit, setHit] = useState<string | null>(null);
 
@@ -25,11 +29,10 @@ export default function ChatResult({ events, turnKey, running, onAskContinue, sh
 
   return (
     <div className="turn">
-      <Timeline v={v} running={running} />
+      {running && <Progress v={v} />}
       {v.banners.map((b, i) => (
-        <div className="banner" key={i}>
-          {s(b.text ?? b.message)}
-          {b.code ? <span className="muted"> ({s(b.code)})</span> : null}
+        <div className="banner" key={i} title={b.code ? s(b.code) : undefined}>
+          {s(b.text ?? b.message) || reasonText(b.code) || "안내가 있습니다."}
         </div>
       ))}
       {v.ask && (
@@ -48,7 +51,7 @@ export default function ChatResult({ events, turnKey, running, onAskContinue, sh
         </div>
       )}
       {v.notices.map((n) => (
-        <VerdictCard key={n.id} n={n} showLink={showNoticeLink} turnKey={turnKey} hit={hit} />
+        <VerdictCard key={n.id} n={n} showLink={showNoticeLink} turnKey={turnKey} hit={hit} onAsk={onAskNotice} />
       ))}
       {v.definitions.map((d, i) => (
         <DefinitionCard key={i} d={d} />
@@ -65,26 +68,37 @@ export default function ChatResult({ events, turnKey, running, onAskContinue, sh
           {v.done && (
             <div className="meta">
               {s(v.done.disclaimer)}
-              {v.done.disclaimer ? <br /> : null}
-              결과: {s(v.done.outcome)}
-              {v.done.reason_code ? ` (${s(v.done.reason_code)})` : ""} · 설명 모델: {s(v.done.provider) || "없음"}
-              {v.usage ? ` · 토큰 ${s(v.usage.completion_tokens)}` : ""}
+              {v.done.outcome && s(v.done.outcome) !== "answered" ? (
+                <>
+                  {v.done.disclaimer ? <br /> : null}
+                  {OUTCOME[s(v.done.outcome)] ?? "처리 결과 확인 필요"}
+                  {reasonText(v.done.reason_code) ? ` · ${reasonText(v.done.reason_code)}` : ""}
+                </>
+              ) : null}
             </div>
           )}
         </div>
       )}
       {v.chunks.some((c) => c.agent !== UNPARSED) && <Retrieval v={v} turnKey={turnKey} hit={hit} />}
+      <Timeline v={v} running={running} />
     </div>
   );
+}
+
+/** 진행 중일 때만 보이는 한 줄(지금 어느 단계인지). 자세한 과정은 '처리 과정 보기'에. */
+function Progress({ v }: { v: TurnView }) {
+  const cur = [...v.steps].reverse().find((st) => st.started && !st.ended);
+  return <div className="muted">확인 중…{cur ? ` (${AGENT[cur.name] ?? "처리"})` : ""}</div>;
 }
 
 const chunkDom = (turnKey: string, chunkId: string) => `chunk-${turnKey}-${chunkId.replace(/[^A-Za-z0-9_-]/g, "_")}`;
 
 function Timeline({ v, running }: { v: TurnView; running?: boolean }) {
-  if (!v.route && v.steps.length === 0) return running ? <div className="muted">확인 중…</div> : null;
+  if (!v.route && v.steps.length === 0 && !v.done) return null;
   const plan = (v.route?.plan as string[] | undefined) ?? (v.done?.plan as string[] | undefined) ?? [];
   return (
-    <div className="timeline" aria-label="오케스트레이션">
+    <details className="timeline debug" aria-label="처리 과정">
+      <summary className="muted">처리 과정 보기{v.steps.length ? ` (${v.steps.length}단계)` : ""}</summary>
       <div className="tl-head">
         <strong>오케스트레이션</strong>
         {plan.length > 0 && <span> · 계획: {plan.map((p) => AGENT[p] ?? p).join(" → ")}</span>}
@@ -114,7 +128,15 @@ function Timeline({ v, running }: { v: TurnView; running?: boolean }) {
           );
         })}
       </ol>
-    </div>
+      {v.done && (
+        <div className="muted">
+          결과 코드: {s(v.done.outcome) || "-"}
+          {v.done.reason_code ? ` (${s(v.done.reason_code)})` : ""} · 설명 모델: {s(v.done.provider) || "없음"}
+          {v.usage ? ` · 토큰 ${s(v.usage.completion_tokens)}` : ""}
+        </div>
+      )}
+      {v.banners.some((b) => b.code) && <div className="muted">안내 코드: {v.banners.map((b) => s(b.code)).filter(Boolean).join(", ")}</div>}
+    </details>
   );
 }
 
@@ -128,11 +150,11 @@ function Cited({ text, chunks, onJump }: { text: string; chunks: Chunk[]; onJump
     const c = byId.get(m[1]);
     parts.push(
       c ? (
-        <button type="button" className="cite" key={idx} onClick={() => onJump(c.chunk_id)} title={`${s(c.title)} · ${s(c.section)}`}>
+        <button type="button" className="cite" key={idx} onClick={() => onJump(c.chunk_id)} title={`${s(c.title)} · ${sectionLabel(c.section)}`}>
           {c.n}
         </button>
       ) : (
-        <span className="cite missing" key={idx} title={`검색 결과에 없는 근거: ${m[1]}`}>
+        <span className="cite missing" key={idx} title="검색 결과에 없는 근거">
           ?
         </span>
       ),
@@ -158,9 +180,8 @@ function Retrieval({ v, turnKey, hit }: { v: TurnView; turnKey: string; hit: str
               </span>
               {v.cited.has(c.chunk_id) && <span className="badge SATISFIED">인용됨</span>}
             </div>
-            <div className="meta">
-              구역 {s(c.section)} · 출처 {SOURCE[s(c.source)] ?? (s(c.source) || "미상")}
-              {c.score != null ? ` · 점수 ${Number(c.score).toFixed(3)}` : ""}
+            <div className="meta" title={c.score != null ? `검색 점수 ${Number(c.score).toFixed(3)}` : undefined}>
+              {sectionLabel(c.section) || "공고 원문"} · 출처 {SOURCE[s(c.source)] ?? (s(c.source) || "미상")}
               {c.notice_id ? (
                 <>
                   {" · "}
@@ -184,9 +205,9 @@ function Retrieval({ v, turnKey, hit }: { v: TurnView; turnKey: string; hit: str
   );
 }
 
-type CardProps = { n: NoticeView; showLink?: boolean; turnKey?: string; hit?: string | null };
+type CardProps = { n: NoticeView; showLink?: boolean; turnKey?: string; hit?: string | null; onAsk?: (id: string, title: string) => void };
 
-export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null }: CardProps) {
+export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null, onAsk }: CardProps) {
   return (
     <section className="panel">
       <div className="card-head">
@@ -194,8 +215,7 @@ export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null }
         {n.verdict && <span className={`badge ${s(n.verdict.verdict)}`}>{VERDICT[s(n.verdict.verdict)] ?? s(n.verdict.verdict)}</span>}
       </div>
       <div className="meta">
-        {n.id}
-        {n.verdict?.source ? ` · 출처 ${SOURCE[s(n.verdict.source)] ?? s(n.verdict.source)}` : ""}
+        {n.verdict?.source ? `출처 ${SOURCE[s(n.verdict.source)] ?? s(n.verdict.source)}` : "출처 미상"}
         {n.verdict?.deadline ? ` · 마감 ${s(n.verdict.deadline)}` : ""}
         {` · 수집 ${n.verdict?.fetched_at ? day(n.verdict.fetched_at) : "미상"}`}
         {n.verdict?.detail_url ? (
@@ -213,11 +233,18 @@ export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null }
           </>
         )}
       </div>
+      {onAsk && (
+        <div className="row">
+          <button type="button" onClick={() => onAsk(n.id, s(n.verdict?.title) || n.id)} title="다음 질문을 이 공고에 대해 묻습니다">
+            이 공고에 질문
+          </button>
+        </div>
+      )}
       {((n.verdict?.reasons as string[] | undefined) ?? []).length > 0 && (
         <ul>
           {(n.verdict!.reasons as string[]).map((r, i) => (
             <li key={i}>
-              {REASON[r] ?? r} <span className="muted">({r})</span>
+              <span title={r}>{REASON[r] ?? (reasonText(r) || "확인이 필요한 조건이 있음")}</span>
             </li>
           ))}
         </ul>
@@ -230,7 +257,7 @@ export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null }
             {n.unparsed.map((c) => (
               <li key={c.chunk_id} id={chunkDom(turnKey, c.chunk_id)} className={`chunk${hit === c.chunk_id ? " hit" : ""}`}>
                 <div className="meta">
-                  <span className="cite static">{c.n}</span> {s(c.label) || s(c.section)}
+                  <span className="cite static">{c.n}</span> {s(c.label) || sectionLabel(c.section)}
                 </div>
                 <div className="chunk-text">{s(c.text)}</div>
               </li>

@@ -1,17 +1,21 @@
 "use client";
-// SCR-04 챗봇(/chat): 조건 폼 + 대화 패널. 질문마다 /api/chat(SSE)로 멀티 에이전트를 부르고, 턴마다 오케스트레이션·판정 카드·검색 근거·정의·설명을 보인다.
-// 판정은 규칙 평가기가 하고, 모델은 설명만 한다.
-// 최근 3턴 이력과 마지막 답이 가리킨 공고를 같이 보내 "그 공고 마감은?" 같은 이어 묻기를 푼다(대화 지우기로 비운다).
-import { useEffect, useRef, useState } from "react";
+// SCR-04 챗봇(/chat): 조건 폼 + 대화 패널. 질문마다 /api/chat(SSE)로 멀티 에이전트를 부르고, 턴마다 판정 카드·검색 근거·정의·설명을 보인다.
+// 판정은 규칙 평가기가 하고, 모델은 설명만 한다. 처리 과정(의도·계획·검색)은 답변 아래 '처리 과정 보기'에 접어 둔다.
+// 최근 3턴 이력과 마지막 답이 가리킨 공고를 같이 보내 "그 공고 마감은?" 같은 이어 묻기를 푼다('새 대화'로 비운다).
+// 대상 공고: /chat?notice=<id>로 들어오거나 판정 카드의 '이 공고에 질문'을 누르면 칩으로 보이고 notice_id로 보낸다.
+// 대화는 탭 안(sessionStorage)에 남겨 다른 화면에 갔다 와도 이어진다.
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import ChatResult from "@/components/ChatResult";
 import RegionSelect from "@/components/RegionSelect";
-import { chatContext, streamChat, type AgentMode, type ChatBody } from "@/lib/chat";
+import { chatContext, clearTurns, loadTurns, saveTurns, streamChat, type AgentMode, type ChatBody, type StoredTurn } from "@/lib/chat";
 import { AGENT, num, PII_WARNING } from "@/lib/labels";
 import { loadProfile } from "@/lib/profile";
 import type { AgentEvent } from "@/lib/sse";
+import "./chat.css";
 
-type Turn = { id: string; question: string; mode: AgentMode; noticeId: string; askCount: number; events: AgentEvent[]; running: boolean; error: string };
+type Turn = StoredTurn & { running: boolean };
+type Scope = { id: string; title: string };
 
 const MODES: AgentMode[] = ["auto", "eligibility", "notice_qa", "definition"];
 const EXAMPLES: Record<AgentMode, string> = {
@@ -20,37 +24,110 @@ const EXAMPLES: Record<AgentMode, string> = {
   notice_qa: "신청 방법과 제출 서류가 뭐야?",
   definition: "중소기업의 정의가 뭐야?",
 };
+const STOPPED = "화면을 떠나면서 답변이 중단됐습니다. 다시 시도를 눌러 주세요.";
+const MAX_INPUT_HEIGHT = 160;
 
-let seq = 0;
+const newId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const toStored = (ts: Turn[]): StoredTurn[] =>
+  ts.map((t) => ({
+    id: t.id,
+    question: t.question,
+    mode: t.mode,
+    noticeId: t.noticeId,
+    noticeTitle: t.noticeTitle,
+    askCount: t.askCount,
+    events: t.events,
+    error: t.running ? t.error || STOPPED : t.error,
+  }));
 
 export default function ChatPage() {
-  const [form, setForm] = useState({ region: "", business_age_years: "", founder_age: "", pre_founder: "", notice_id: "" });
+  const [form, setForm] = useState({ region: "", business_age_years: "", founder_age: "", pre_founder: "" });
   const [question, setQuestion] = useState(EXAMPLES.auto);
   const [mode, setMode] = useState<AgentMode>("auto");
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [scope, setScope] = useState<Scope | null>(null);
+  const [manualId, setManualId] = useState("");
+  const [condOpen, setCondOpen] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement | null>(null);
+  const input = useRef<HTMLTextAreaElement | null>(null);
+  const latest = useRef<Turn[]>([]);
+  latest.current = turns;
   const running = turns.some((t) => t.running);
+
+  /** 대상 공고를 정하고 제목을 불러온다(제목을 못 읽으면 id를 그대로 보인다). */
+  const pickNotice = useCallback((id: string, title?: string) => {
+    const nid = id.trim();
+    if (!nid) return;
+    setScope({ id: nid, title: title || nid });
+    if (title) return;
+    fetch(`/api/notices/${encodeURIComponent(nid)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const t = d && typeof d.title === "string" ? d.title : "";
+        if (t) setScope((cur) => (cur && cur.id === nid ? { ...cur, title: t } : cur));
+      })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     // 공고 찾기(SCR-01)에서 넣은 조건을 그대로 쓴다(같은 탭 안에서만)
     const p = loadProfile();
     if (p) setForm((f) => ({ ...f, region: p.region, business_age_years: p.business_age_years, founder_age: p.founder_age, pre_founder: p.pre_founder }));
-  }, []);
+    const saved = loadTurns();
+    if (saved.length) {
+      setTurns(saved.map((t) => ({ ...t, running: false })));
+      setQuestion("");
+      setCondOpen(false);
+    }
+    try {
+      const nid = new URLSearchParams(window.location.search).get("notice");
+      if (nid) {
+        pickNotice(nid);
+        setMode((m) => (m === "eligibility" || m === "definition" ? "auto" : m));
+        if (!saved.length) setQuestion(EXAMPLES.notice_qa);
+      }
+    } catch {
+      /* 주소를 읽지 못하면 대상 공고 없이 시작 */
+    }
+    setLoaded(true);
+  }, [pickNotice]);
+
+  // 답변이 끝날 때마다 저장(스트리밍 중에는 저장하지 않는다). 화면을 떠날 때도 저장하고 진행 중인 답변은 멈춘다
+  useEffect(() => {
+    if (loaded && !running) saveTurns(toStored(turns));
+  }, [turns, running, loaded]);
+  useEffect(
+    () => () => {
+      abort.current?.abort();
+      if (latest.current.length) saveTurns(toStored(latest.current));
+    },
+    [],
+  );
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [turns.length]);
 
+  const grow = () => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, MAX_INPUT_HEIGHT)}px`;
+  };
+  useEffect(grow, [question]);
+
   const patch = (id: string, f: (t: Turn) => Partial<Turn>) => setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, ...f(t) } : t)));
 
-  async function send(q: string, m: AgentMode, askCount: number, noticeId: string) {
+  async function send(q: string, m: AgentMode, askCount: number, noticeId: string, noticeTitle?: string) {
     abort.current?.abort();
     const ctl = new AbortController();
     abort.current = ctl;
-    const id = `t${++seq}`;
+    const id = newId();
     const ctx = chatContext(turns); // 이번 턴을 더하기 전의 끝난 턴들
-    setTurns((ts) => [...ts, { id, question: q, mode: m, noticeId, askCount, events: [], running: true, error: "" }]);
+    setTurns((ts) => [...ts, { id, question: q, mode: m, noticeId, noticeTitle, askCount, events: [], running: true, error: "" }]);
+    setCondOpen(false); // 첫 질문 뒤에는 조건 칸을 접어 대화가 보이게 한다
     const body: ChatBody = {
       question: q,
       agent: m,
@@ -65,29 +142,62 @@ export default function ChatPage() {
         pre_founder: form.pre_founder === "" ? null : form.pre_founder === "yes",
       },
     };
-    const err = await streamChat(body, (e) => patch(id, (t) => ({ events: [...t.events, e] })), ctl.signal);
+    const err = await streamChat(body, (e: AgentEvent) => patch(id, (t) => ({ events: [...t.events, e] })), ctl.signal);
     patch(id, () => ({ running: false, error: err }));
   }
 
   function submit(ev: React.FormEvent) {
     ev.preventDefault();
     if (!question.trim() || running) return;
-    send(question.trim(), mode, 0, form.notice_id.trim());
+    send(question.trim(), mode, 0, scope?.id ?? "", scope?.title);
     setQuestion("");
+  }
+
+  function dropScope() {
+    setScope(null);
+    try {
+      const u = new URL(window.location.href);
+      if (u.searchParams.has("notice")) {
+        u.searchParams.delete("notice");
+        window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+      }
+    } catch {
+      /* 주소를 못 바꿔도 칩은 지운다 */
+    }
+  }
+
+  function askAbout(id: string, title: string) {
+    pickNotice(id, title);
+    if (!question.trim() || Object.values(EXAMPLES).includes(question)) setQuestion(EXAMPLES.notice_qa);
+    input.current?.focus();
+  }
+
+  function newChat() {
+    abort.current?.abort();
+    setTurns([]);
+    clearTurns();
+    setCondOpen(true);
   }
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
-    <main>
-      <h1>챗봇</h1>
-      <div className="muted">
+    <main className="chat-page">
+      <div className="card-head">
+        <h1>챗봇</h1>
+        {turns.length > 0 && (
+          <button type="button" onClick={newChat} disabled={running}>
+            새 대화
+          </button>
+        )}
+      </div>
+      <div className="muted chat-intro">
         조건과 질문을 넣으면 규칙 평가기가 판정하고, 모델은 그 근거를 설명만 합니다. 판정 결과는 신청 가능 여부를 보장하지 않습니다.{" "}
         <a href="/">공고 찾기(버튼 판정)</a>
       </div>
 
-      <details className="panel" open>
+      <details className="panel" open={condOpen} onToggle={(e) => setCondOpen((e.currentTarget as HTMLDetailsElement).open)}>
         <summary>
           <strong>내 조건</strong> <span className="muted">(비워 둔 칸은 &lsquo;모름&rsquo;이며 &lsquo;제한 없음&rsquo;으로 보지 않습니다)</span>
         </summary>
@@ -110,22 +220,38 @@ export default function ChatPage() {
                 <option value="no">아니오</option>
               </select>
             </label>
-            <label>
-              공고 ID(선택)
-              <input value={form.notice_id} onChange={set("notice_id")} placeholder="예: KSTARTUP:179814" />
-            </label>
           </div>
         </form>
+        <details className="advanced">
+          <summary className="muted">고급</summary>
+          <div className="row">
+            <label className="grow">
+              공고 ID 직접 지정
+              <input value={manualId} onChange={(e) => setManualId(e.target.value)} placeholder="공고 상세 주소의 ID" />
+            </label>
+            <button
+              type="button"
+              disabled={!manualId.trim()}
+              onClick={() => {
+                pickNotice(manualId);
+                setManualId("");
+              }}
+            >
+              대상으로 지정
+            </button>
+          </div>
+          <div className="muted">보통은 공고 카드의 &lsquo;이 공고에 질문&rsquo;이나 공고 상세에서 챗봇으로 들어오면 자동으로 정해집니다.</div>
+        </details>
       </details>
 
       <div className="chat">
-        {turns.length === 0 && <div className="muted empty">아래에 질문을 입력하세요. 에이전트를 고르지 않으면 질문을 보고 자동으로 나눕니다.</div>}
+        {turns.length === 0 && <div className="muted empty">아래에 질문을 입력하세요. 질문 종류를 고르지 않으면 질문을 보고 자동으로 나눕니다.</div>}
         {turns.map((t, i) => (
           <div key={t.id}>
             <div className="msg user">
               <div className="msg-meta">
                 나 · {AGENT[t.mode]}
-                {t.noticeId ? ` · 공고 ${t.noticeId}` : ""}
+                {t.noticeId ? ` · 공고: ${t.noticeTitle || t.noticeId}` : ""}
                 {t.askCount ? ` · 되묻기 ${t.askCount}회 뒤` : ""}
               </div>
               {t.question}
@@ -136,12 +262,13 @@ export default function ChatPage() {
                 events={t.events}
                 turnKey={t.id}
                 running={t.running}
-                onAskContinue={i === turns.length - 1 ? () => send(t.question, t.mode, t.askCount + 1, t.noticeId) : undefined}
+                onAskContinue={i === turns.length - 1 ? () => send(t.question, t.mode, t.askCount + 1, t.noticeId, t.noticeTitle) : undefined}
+                onAskNotice={askAbout}
               />
               {t.error && (
                 <div className="banner">
                   {t.error}{" "}
-                  <button type="button" className="link" onClick={() => send(t.question, t.mode, t.askCount, t.noticeId)} disabled={running}>
+                  <button type="button" className="link" onClick={() => send(t.question, t.mode, t.askCount, t.noticeId, t.noticeTitle)} disabled={running}>
                     다시 시도
                   </button>
                 </div>
@@ -153,51 +280,57 @@ export default function ChatPage() {
       </div>
 
       <form className="panel composer" onSubmit={submit}>
-        <div className="row modes" role="radiogroup" aria-label="에이전트 선택">
-          {MODES.map((m) => (
-            <label className="check" key={m}>
-              <input
-                type="radio"
-                name="mode"
-                checked={mode === m}
-                onChange={() => {
-                  setMode(m);
-                  if (!question.trim() || Object.values(EXAMPLES).includes(question)) setQuestion(EXAMPLES[m]);
-                }}
-              />{" "}
-              {AGENT[m]}
-            </label>
-          ))}
-        </div>
-        <textarea
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              (e.currentTarget.form as HTMLFormElement).requestSubmit();
-            }
-          }}
-          maxLength={1000}
-          aria-label="질문"
-          placeholder="질문을 입력하세요 (Enter 보내기, Shift+Enter 줄바꿈)"
-        />
-        <div className="row">
-          <button className="primary" disabled={running || !question.trim()}>
-            {running ? "확인 중…" : "보내기"}
-          </button>
-          {running && (
+        {scope && (
+          <div className="scope-chip" title={scope.id}>
+            <span className="muted">대상 공고</span> <span className="chip-title">{scope.title}</span>
+            <button type="button" className="chip-x" onClick={dropScope} aria-label="대상 공고 지우기">
+              ×
+            </button>
+          </div>
+        )}
+        <div className="composer-row">
+          <select
+            className="mode-select"
+            value={mode}
+            aria-label="질문 종류"
+            onChange={(e) => {
+              const m = e.target.value as AgentMode;
+              setMode(m);
+              if (!question.trim() || Object.values(EXAMPLES).includes(question)) setQuestion(EXAMPLES[m]);
+            }}
+          >
+            {MODES.map((m) => (
+              <option key={m} value={m}>
+                {AGENT[m]}
+              </option>
+            ))}
+          </select>
+          <textarea
+            ref={input}
+            rows={1}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                (e.currentTarget.form as HTMLFormElement).requestSubmit();
+              }
+            }}
+            maxLength={1000}
+            aria-label="질문"
+            placeholder={scope ? "이 공고에 대해 물어보세요 (식별 정보는 넣지 마세요)" : "질문을 입력하세요 (식별 정보는 넣지 마세요)"}
+          />
+          {running ? (
             <button type="button" onClick={() => abort.current?.abort()}>
               중지
             </button>
-          )}
-          {turns.length > 0 && !running && (
-            <button type="button" className="link" onClick={() => setTurns([])}>
-              대화 지우기
+          ) : (
+            <button className="primary" disabled={!question.trim()}>
+              보내기
             </button>
           )}
-          <span className="muted">{PII_WARNING}</span>
         </div>
+        <div className="muted composer-hint">Enter 보내기 · Shift+Enter 줄바꿈 · {PII_WARNING}</div>
       </form>
     </main>
   );

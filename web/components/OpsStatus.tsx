@@ -10,7 +10,7 @@ import { SOURCE, day, errorMessage } from "@/lib/labels";
 
 type Src = {
   source: string;
-  in_service: number;
+  in_service: boolean | number; // API는 서비스 중 공고가 있는지(bool)를 준다
   last_success_at: string | null;
   last_run: { run_id: string | null; status: string | null; fetched: number | null; new: number | null; changed: number | null; failed: number | null } | null;
   stale: boolean;
@@ -27,6 +27,9 @@ type Status = {
 
 const PERIOD: Record<string, string> = { open_with_deadline: "모집 중(마감일 있음)", open_no_date: "모집 중(상시·미정)", closed: "마감", other: "기타" };
 const v = (x: number | null | undefined) => (x == null ? "연결 전" : x.toLocaleString());
+// 서비스 중 여부: bool이면 예/아니오, 숫자(건수)면 0건을 아니오로 본다. 날 값(true)을 그대로 보이지 않는다
+const inService = (x: boolean | number | null | undefined) =>
+  typeof x === "number" ? (x > 0 ? `예 (${x.toLocaleString()}건)` : "아니오") : x ? "예" : "아니오";
 
 export default function OpsStatus() {
   const [st, setSt] = useState<Status | null>(null);
@@ -112,7 +115,7 @@ export default function OpsStatus() {
               {st.sources.map((x) => (
                 <tr key={x.source}>
                   <td>{SOURCE[x.source] ?? x.source}</td>
-                  <td>{x.in_service.toLocaleString()}</td>
+                  <td>{inService(x.in_service)}</td>
                   <td>{x.last_success_at ? day(x.last_success_at) : "기록 없음"}</td>
                   <td>{x.last_run?.run_id ?? "—"}</td>
                   <td>{v(x.last_run?.fetched)}</td>
