@@ -106,6 +106,17 @@
 - 초안은 Claude가 공고 청크만 보고 만들었다($1.00). 근거는 청크 ID, 인용문이 원문에 글자 그대로 있는지 자동 검사(160개 통과).
 - **사람 검수 완료**: 통과 153 · 수정 7. 판정 기준은 원문 사이트가 아니라 **에이전트가 보는 데이터(청크)**. 수정 답은 `answer_final`에 들어간다.
 - 쓰임: 공고를 지목하고 내용을 묻는 실제 사용 방식 그대로, 근거 청크·거절·답변 말투를 잰다.
+- 채점 도구: [`tools/eval_notice_qa.py`](../tools/eval_notice_qa.py). 주 지표는 **근거 적중률**(답변에 넘긴 근거 청크에 정답 청크가 있는 비율). 이를 위해 `notice_qa`의 `done` 이벤트에 `context`(답변에 넘긴 근거 청크 ID) 칸을 더했다(다른 칸은 그대로).
+- 모델 없는 v1 기준선(BM25, `runs/v1_rule.json`): 검색 적중률 0.867인데 근거 적중률 0.275, **답 있는 질문의 72%를 잘못 거절**, 답 없는 질문 올바른 거절 0.80, 거절 F1 0.405. 정답 청크는 검색되지만 v1 규칙 판정(낱말 겹침 50%)이 대화체 질문에서 대부분 버린다. v2(모델 판정)는 이 부분을 겨냥한다.
+
+### 5.4 슈퍼바이저 라우팅 평가(새로 만듦, 사람 검수 완료: 90문항 모두 맞음)
+
+- 위치: `data/eval/routing/v1/`(데이터 카드 포함) · 도구: [`tools/eval_routing.py`](../tools/eval_routing.py)(run·sheet·merge)
+- 90문항(범위 안 83 · 잡담·범위 밖 7), 질문마다 상황(공고 지목, 조건 입력)과 정답 에이전트 순서. 서비스와 같은 순서(입력 차단 → 규칙 → 모델 분류 또는 기본값)로 판단한다.
+- 규칙만(모델 없음) 결과: **정확도 0.711**, 첫 에이전트 0.771, 규칙이 직접 정한 비율 0.880.
+- 가장 큰 문제: **공고를 지목한 내용 질문 14개 중 10개가 자격 판정으로 감**("뭘 준비해야 돼?", "자부담 있어?", "이 공고 요약해줘"). 공고 상세의 질문 상자는 에이전트를 직접 지정해 영향이 없고, 챗봇에서 공고 ID를 넣고 자동 모드로 물을 때 생긴다.
+- 그 밖: 용어 뜻 질문의 말투("뜻 알려줘"), 두 가지를 같이 묻는 질문, 잡담도 자격 판정으로 감.
+- 다음: 모델 분류(애매한 것만 / 전부)와 비교 → 규칙 보완(공고 지목 + 판정 키워드 없음 → 공고 질의 등).
 
 ## 6. 모델 연결(실험·평가용)
 
@@ -113,7 +124,7 @@
 |---|---|
 | [`agent/llm/providers.py`](../agent/llm/providers.py) | `OpenAICompatProvider`에 추론 모델 옵션(`reasoning`: temperature 없이 `max_completion_tokens`·`reasoning_effort`, 팀 도구들과 같은 방식). 기본값은 기존 요청 그대로 |
 | [`agent/llm/router.py`](../agent/llm/router.py) | OpenAI 설정에 기본 주소·모델·추론 옵션 읽기 |
-| [`config/models.eval_openai.yaml`](../config/models.eval_openai.yaml) | **평가 기본**: gpt-6-luna 직접 호출(`OPENAI_API_KEY`) |
+| [`config/models.eval.yaml`](../config/models.eval.yaml) | **평가 기본**: OpenAI(gpt-6-luna·text-embedding-3-small). 파일은 그대로 두고 환경변수 값만 바꾸면 로컬 LLM으로 바뀐다(`EVAL_LLM_BASE_URL`·`EVAL_LLM_MODEL`·`EVAL_LLM_API_KEY`·`EVAL_LLM_REASONING=0`·`EVAL_LLM_DATA_POLICY=self_hosted`, 임베딩은 `EVAL_EMBED_*`) |
 
 - **OpenAI로 일원화(2026-11-30).** OpenAI 지출 한도 동안 Claude(`AnthropicProvider`, `config/models.eval_claude.yaml`)로 실험했고, 이후 팀이 쓰는 GPT만 쓰기로 해서 Claude 연결 코드와 설정은 지웠다. 그때 낸 결과(`data/eval/crag/*_claude_*.json`, 골든셋 초안)는 기록으로 남긴다.
 - 외부 모델은 설명(answer) 역할에 쓰지 않는다. 로컬 시험에서만 `LLM_ALLOW_EXTERNAL_ANSWER=1`로 허용(11-28 결정).
@@ -123,7 +134,7 @@
 
 확인한 것
 
-- 시험: `tests/test_notice_qa_crag.py` 10개(CRAG v2, 거절 안내, 근거 있으면 안내 없음, 평가 도구) 포함 관련 시험 통과. 전체 484개 중 오류 1개(`test_condition_llm_norm_v2_runner`)는 main에도 있는 기존 문제.
+- 시험: `tests/test_notice_qa_crag.py` 12개(CRAG v2, 거절 안내, 근거 있으면 안내 없음, 평가 도구 2종) 포함 관련 시험 통과. 전체 484개 중 오류 1개(`test_condition_llm_norm_v2_runner`)는 main에도 있는 기존 문제.
 - OpenAI 설정이 보내는 요청 형식을 가짜 서버로 확인(`gpt-6-luna`, `reasoning_effort=low`, `max_completion_tokens=8000`; 기존 vLLM은 `temperature`·`max_tokens` 그대로).
 
 남은 것(OpenAI 한도가 풀리면)
@@ -142,13 +153,18 @@
 
 ```powershell
 # CRAG 비교(OpenAI)
-$env:MODELS_CONFIG="config/models.eval_openai.yaml"
+$env:MODELS_CONFIG="config/models.eval.yaml"
 uv run python tools/eval_crag.py run --crag v1 --split test --out data/eval/crag/v1_gpt_test.json
 uv run python tools/eval_crag.py run --crag v2 --split test --out data/eval/crag/v2_gpt_test.json
 uv run python tools/eval_crag.py compare data/eval/crag/v1_gpt_test.json data/eval/crag/v2_gpt_test.json
 
 # 검색 평가셋 정답 다시 만들기(사람 판정 반영, 모델 호출 없음)
 uv run python tools/retrieval_eval.py qrels
+
+# 공고 내용 질의 골든셋 채점(OpenAI). 설명까지 재려면 $env:LLM_ALLOW_EXTERNAL_ANSWER="1"(로컬 시험 전용)
+uv run python tools/eval_notice_qa.py run --crag v1 --out data/eval/notice_qa/v1/runs/v1_gpt.json
+uv run python tools/eval_notice_qa.py run --crag v2 --out data/eval/notice_qa/v1/runs/v2_gpt.json
+uv run python tools/eval_notice_qa.py compare data/eval/notice_qa/v1/runs/v1_rule.json data/eval/notice_qa/v1/runs/v1_gpt.json data/eval/notice_qa/v1/runs/v2_gpt.json
 
 # 공고 내용 질의 골든셋: 검수 엑셀 반영
 uv run --with openpyxl python tools/build_notice_qa_set.py merge --xlsx <검수 엑셀 경로>
@@ -172,6 +188,7 @@ uv run python -m unittest tests.test_notice_qa_crag tests.test_orchestration tes
 | `build_notice_qa(...)` | 인자 4개, 그래프 하나 | `crag` 인자 추가(없으면 환경변수 `NOTICE_QA_CRAG`, 기본 `v1`). `v1`이면 기존 그래프 그대로, `v2`면 CRAG v2 그래프. 그 밖의 값은 `ValueError` |
 | `QAState` | — | `ambiguous`(모호 청크), `grade_method`(llm/rule) 칸 추가 |
 | `n_answer` | 청크 원문 | 지식 정제된 문장(`strip`)이 있으면 그것을 근거로 넘김 |
+| `n_finalize`(`done` 이벤트) | outcome·cited·notice_ids 등 | `context`(답변에 넘긴 근거 청크 ID) 칸 추가. 평가·관측용이고 다른 칸은 그대로 |
 | 새 상수·함수 | — | `GRADE_TOP=8`, `GRADE_TEXT=500`, `STRIP_MAX=6`, `GRADE_SYSTEM`(근거 판정 프롬프트), `GradeItem`·`GradeOut`(판정 출력 형식), `refine_strips`(문장 정제), `ABSTAIN_TOPICS`·`ABSTAIN_GUIDE`·`abstain_topic`·`abstain_guide`(거절 안내) |
 | 새 노드(v2 전용) | — | `n_grade_v2`(모델 판정, 실패 시 규칙 판정), `n_use_ambiguous`, `n_refine`, `n_abstain_v2`(질문 종류별 안내 + 링크, 지목 공고 우선), `after_grade_v2`(분기), `_merge`·`_diverse`(공고마다 1개씩 고르기) |
 | v1 노드 | — | **바꾸지 않음**(`n_grade`, `n_abstain`, `after_grade`). 비교 기준으로 둔다 |
@@ -200,10 +217,13 @@ uv run python -m unittest tests.test_notice_qa_crag tests.test_orchestration tes
 
 | 파일 | 내용 |
 |---|---|
-| `config/models.eval_openai.yaml` | 평가 전용: gpt-6-luna 직접 호출 |
+| `config/models.eval.yaml` | 평가 전용 모델 설정(기본 OpenAI, 환경변수 값만 바꾸면 로컬 LLM·로컬 임베딩) |
 | `tools/eval_crag.py` | v1·v2 비교 평가(분할, 근거·거절 F1, 비용) |
 | `tools/build_notice_qa_set.py` | 공고 질의 골든셋 만들기(select·draft·sheet·merge) |
-| `tests/test_notice_qa_crag.py` | 시험 10개 |
+| `tools/eval_notice_qa.py` | 공고 질의 골든셋 채점(근거 적중률·잘못 거절·올바른 거절·결론 먼저·비용) |
+| `tools/eval_routing.py` | 슈퍼바이저 라우팅 평가(규칙·모델 분류 정확도, 검수 시트·반영) |
+| `data/eval/routing/v1/` | 라우팅 평가셋 90문항(사람 검수 완료) + 규칙 결과 + 데이터 카드 |
+| `tests/test_notice_qa_crag.py` | 시험 12개 |
 | `data/eval/crag/` | 비교 실행 결과(개발·시험, v1·v2·v2b·v2c·300자 시험) |
 | `data/eval/notice_qa/v1/` | 공고 질의 골든셋 160문항 + 데이터 카드(README) |
 | `docs/REPORT_공고질의_CRAG_v2_비교_v0.1.md` | CRAG 실험 보고 |

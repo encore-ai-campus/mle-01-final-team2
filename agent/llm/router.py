@@ -206,11 +206,17 @@ def load_router(config_path: str | Path | None = None, env: Mapping[str, str] | 
                 continue
             timeout = float(env.get(p.get("timeout_s_env", ""), "") or p.get("timeout_s", 60))
             extra = {}
-            if p.get("reasoning"):  # OpenAI 추론 모델 직접 호출(max_completion_tokens·reasoning_effort)
+            # 추론 모델 옵션: 설정값(reasoning)을 환경변수(reasoning_env, 1/0)로 덮어쓸 수 있다. 로컬 vLLM으로 바꿀 때 0으로 끈다
+            reasoning = p.get("reasoning", False)
+            if env.get(p.get("reasoning_env", ""), "").strip() != "":
+                reasoning = env[p["reasoning_env"]].strip().lower() in ("1", "true", "yes", "on")
+            if reasoning:  # OpenAI 추론 모델 직접 호출(max_completion_tokens·reasoning_effort)
                 extra = {"reasoning": True, "max_tokens": int(p.get("max_tokens", 8000)),
                          "reasoning_effort": env.get(p.get("reasoning_effort_env", "")) or p.get("reasoning_effort")}
+            # 키: api_key_env가 비어 있으면 api_key_fallback_env(예: OPENAI_API_KEY)를 쓴다
+            api_key = env.get(p.get("api_key_env", "")) or env.get(p.get("api_key_fallback_env", "")) or None
             providers[name] = OpenAICompatProvider(
-                name, base_url=base_url, model=model, api_key=env.get(p.get("api_key_env", "")) or None, timeout_s=timeout,
+                name, base_url=base_url, model=model, api_key=api_key, timeout_s=timeout,
                 data_policy=env.get(p.get("data_policy_env", "")) or p.get("data_policy", "self_hosted"), json_schema=bool((p.get("capabilities") or {}).get("json_schema")),
                 http_client=http_client, **extra)
         else:

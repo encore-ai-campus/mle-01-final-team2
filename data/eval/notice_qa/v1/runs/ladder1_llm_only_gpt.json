@@ -1,0 +1,4513 @@
+{
+ "made_at": "2026-12-01T09:31:25",
+ "gold": "data\\eval\\notice_qa\\v1\\questions.jsonl",
+ "crag": "llm_only",
+ "qa_prompt": "llm_only",
+ "retrieval_mode": "bm25",
+ "router": true,
+ "note": "기준선: 거절은 답변 첫 문장이 '확인하지 못했다·모른다' 류이면 거절로 셌다",
+ "answer_model": true,
+ "metrics": {
+  "questions": 160,
+  "answerable": 120,
+  "unanswerable": 40,
+  "answerable_metrics": {
+   "context_hit": 0.0,
+   "context_recall": 0.0,
+   "context_precision": null,
+   "retrieval_hit": 0.0,
+   "false_abstain": 0.9667,
+   "citation_hit": 0.0,
+   "model_answered": 4
+  },
+  "unanswerable_metrics": {
+   "abstain_rate": 1.0,
+   "with_guide": 0.0,
+   "with_link": 0.0
+  },
+  "abstain": {
+   "precision": 0.2564,
+   "recall": 1.0,
+   "f1": 0.4082,
+   "tp": 40,
+   "fp": 116,
+   "fn": 0
+  },
+  "style": {
+   "yes_no_answered_by_model": 4,
+   "conclusion_first": 0.0
+  },
+  "errors": 0,
+  "by_stratum": {
+   "BIZINFO_API": {
+    "n": 48,
+    "context_hit": 0.0,
+    "abstain_rate_unanswerable": 1.0
+   },
+   "BIZINFO_ATT": {
+    "n": 52,
+    "context_hit": 0.0,
+    "abstain_rate_unanswerable": 1.0
+   },
+   "KSTARTUP": {
+    "n": 60,
+    "context_hit": 0.0,
+    "abstain_rate_unanswerable": 1.0
+   }
+  }
+ },
+ "cost": {
+  "queries": 160,
+  "latency_p50_s": 28.974,
+  "latency_p95_s": 54.363,
+  "llm_calls": 160,
+  "tokens_in": 18608,
+  "tokens_out": 9374,
+  "tokens_per_query": 174.9
+ },
+ "rows": [
+  {
+   "qid": "Q001",
+   "notice_id": "KSTARTUP:179884",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 2년 됐는데 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179884#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "창업 2년 기업의 신청 가능 여부는 공고의 업력 기준을 확인해야 합니다. 공고 원문이 없어 기준을 단정하기 어려우니, 모집 공고에서 신청 자격과 업력 산정 기준을 확인해 주세요. 원문을 보내주시면 함께 확인해 드릴게요.",
+   "error": null,
+   "seconds": 2.374,
+   "llm_calls": 1,
+   "tokens_in": 116,
+   "tokens_out": 72
+  },
+  {
+   "qid": "Q002",
+   "notice_id": "KSTARTUP:179884",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "입주하면 사무실 책상이나 의자도 줘?",
+   "chunk_ids": [
+    "KSTARTUP:179884#support_details:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 책상이나 의자 제공 여부는 확인할 수 없습니다. 모집 공고의 시설·입주 혜택 항목을 확인하거나 센터에 문의해 보세요.",
+   "error": null,
+   "seconds": 1.549,
+   "llm_calls": 1,
+   "tokens_in": 116,
+   "tokens_out": 46
+  },
+  {
+   "qid": "Q003",
+   "notice_id": "KSTARTUP:179884",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "특허 있으면 가산점 받을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179884#evaluation:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문을 확인할 수 없어 특허 보유 시 가산점이 있는지는 알 수 없습니다. 모집 공고의 평가 기준이나 가점 항목을 확인해 주세요.",
+   "error": null,
+   "seconds": 1.279,
+   "llm_calls": 1,
+   "tokens_in": 112,
+   "tokens_out": 43
+  },
+  {
+   "qid": "Q004",
+   "notice_id": "KSTARTUP:179884",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "입주 기간은 최대 몇 년까지 가능해?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 최대 입주 기간은 확인할 수 없습니다. 공고문을 보내주시면 확인해드릴게요.",
+   "error": null,
+   "seconds": 1.424,
+   "llm_calls": 1,
+   "tokens_in": 112,
+   "tokens_out": 33
+  },
+  {
+   "qid": "Q005",
+   "notice_id": "KSTARTUP:177922",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "나이 제한 있어? 몇 살부터 신청돼?",
+   "chunk_ids": [
+    "KSTARTUP:177922#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 정확한 나이 제한을 확인하기 어렵습니다. ‘중장년’ 대상 사업이지만, 몇 살부터 신청 가능한지는 공고문에서 확인해야 하니 원문이나 지원기관을 알려주시면 함께 살펴볼게요.",
+   "error": null,
+   "seconds": 2.83,
+   "llm_calls": 1,
+   "tokens_in": 117,
+   "tokens_out": 60
+  },
+  {
+   "qid": "Q006",
+   "notice_id": "KSTARTUP:177922",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "예전에 임대사업자로 등록한 적 있는데 그래도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177922#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 과거 임대사업자 등록 이력이 신청 자격에 영향을 주는지 확인할 수 없습니다. 공고의 ‘생애 최초’ 기준이 사업자등록 전체 이력을 보는지, 임대사업자 등록도 포함하는지 주관기관에 확인해 보세요.",
+   "error": null,
+   "seconds": 2.904,
+   "llm_calls": 1,
+   "tokens_in": 123,
+   "tokens_out": 68
+  },
+  {
+   "qid": "Q007",
+   "notice_id": "KSTARTUP:177922",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "이 사업 선정되면 어떤 지원 받을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177922#title_body:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 선정 후 지원 내용이나 지원 규모는 확인할 수 없습니다. 사업명으로는 경영안정화 교육 지원이 중심으로 보이지만, 교육 과정·비용 지원 여부 등은 공고문을 확인해야 합니다. 공고 내용을 보내주시면 선정 시 받을 수 있는 지원을 정리해 드릴게요.",
+   "error": null,
+   "seconds": 3.541,
+   "llm_calls": 1,
+   "tokens_in": 117,
+   "tokens_out": 166
+  },
+  {
+   "qid": "Q008",
+   "notice_id": "KSTARTUP:177922",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "창업자금은 최대 얼마까지 지원돼?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 창업자금 지원 한도는 확인할 수 없습니다. 공고문이나 지원사업 안내 링크를 보내주시면 확인해드릴게요.",
+   "error": null,
+   "seconds": 2.82,
+   "llm_calls": 1,
+   "tokens_in": 117,
+   "tokens_out": 41
+  },
+  {
+   "qid": "Q009",
+   "notice_id": "KSTARTUP:177432",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "이거 참여하면 뭘 지원받을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177432#support_details:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 구체적인 지원 내용을 확인하기 어렵습니다. 제목상 스타트업과 중견·대기업 간 비즈니스 매칭과 홍보를 지원하는 사업으로 보이지만, 매칭 방식이나 홍보 범위·비용 지원 여부는 공고문을 확인해야 합니다. 공고문을 보내주시면 지원 내용을 정리해 드릴게요.",
+   "error": null,
+   "seconds": 4.315,
+   "llm_calls": 1,
+   "tokens_in": 117,
+   "tokens_out": 87
+  },
+  {
+   "qid": "Q010",
+   "notice_id": "KSTARTUP:177432",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어디로 하면 돼?",
+   "chunk_ids": [
+    "KSTARTUP:177432#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 신청처를 확인할 수 없습니다. 공고문에서 접수 링크나 담당 기관의 신청 안내를 확인해 주세요. 해당 부분을 보내주시면 신청처를 찾아드릴게요.",
+   "error": null,
+   "seconds": 4.078,
+   "llm_calls": 1,
+   "tokens_in": 112,
+   "tokens_out": 50
+  },
+  {
+   "qid": "Q011",
+   "notice_id": "KSTARTUP:177432",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "아직 창업 안 한 예비창업자도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177432#title_body:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 예비창업자의 신청 가능 여부를 확인할 수 없습니다. 공고문에서 신청 자격과 사업자등록 요건을 확인해야 하며, 원문을 보내주시면 해당 내용을 찾아드릴게요.",
+   "error": null,
+   "seconds": 4.119,
+   "llm_calls": 1,
+   "tokens_in": 120,
+   "tokens_out": 56
+  },
+  {
+   "qid": "Q012",
+   "notice_id": "KSTARTUP:177432",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "평가·선정",
+   "question": "신청하면 다 되는 거야, 아니면 심사해서 뽑아?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 선정 방식이 심사인지 선착순인지 확인할 수 없습니다. 공고 원문에서 선정 절차와 평가 기준을 확인해야 하며, 원문을 보내 주시면 해당 내용을 찾아드릴게요.",
+   "error": null,
+   "seconds": 4.757,
+   "llm_calls": 1,
+   "tokens_in": 121,
+   "tokens_out": 55
+  },
+  {
+   "qid": "Q013",
+   "notice_id": "KSTARTUP:179866",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "아직 사업자 등록 안 했는데 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179866#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 미등록 상태로 신청 가능한지는 확인하기 어렵습니다. 공고의 신청 자격에서 사업자등록 여부와 입주 전 등록 가능 여부를 확인하거나, 안양대학교 창업보육센터에 문의해 주세요.",
+   "error": null,
+   "seconds": 5.385,
+   "llm_calls": 1,
+   "tokens_in": 114,
+   "tokens_out": 56
+  },
+  {
+   "qid": "Q014",
+   "notice_id": "KSTARTUP:179866",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "선정은 어떤 절차로 진행돼?",
+   "chunk_ids": [
+    "KSTARTUP:179866#evaluation:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 선정 절차를 확인하기 어렵습니다. 공고문이나 신청 안내를 보내 주시면 서류심사·발표심사 여부와 평가 일정을 확인해 드릴게요.",
+   "error": null,
+   "seconds": 5.311,
+   "llm_calls": 1,
+   "tokens_in": 111,
+   "tokens_out": 49
+  },
+  {
+   "qid": "Q015",
+   "notice_id": "KSTARTUP:179866",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "입주하면 어떤 지원을 받을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179866#support_details:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 구체적인 지원 내용은 확인할 수 없습니다. 일반적으로 창업보육센터는 사무공간과 창업 상담·교육, 사업화 연계 등을 지원할 수 있지만, 안양대학교 창업보육센터의 이번 모집에서 제공하는 항목은 공고문을 확인해야 합니다. 원문을 보내주시면 지원 내용을 정리해 드릴게요.",
+   "error": null,
+   "seconds": 5.61,
+   "llm_calls": 1,
+   "tokens_in": 112,
+   "tokens_out": 90
+  },
+  {
+   "qid": "Q016",
+   "notice_id": "KSTARTUP:179866",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "입주하면 임대료나 관리비는 얼마 내야 돼?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 임대료와 관리비가 얼마인지는 확인할 수 없습니다. 모집 공고의 비용 안내를 확인하거나 안양대학교 창업보육센터에 문의해 주세요.",
+   "error": null,
+   "seconds": 6.101,
+   "llm_calls": 1,
+   "tokens_in": 118,
+   "tokens_out": 46
+  },
+  {
+   "qid": "Q017",
+   "notice_id": "KSTARTUP:176497",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "유럽 전시회 나가면 얼마까지 지원돼?",
+   "chunk_ids": [
+    "KSTARTUP:176497#support_details:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 유럽 전시회 참가 시 지원 한도는 확인할 수 없습니다. 정정 공고의 지원금액·지원비율 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 6.52,
+   "llm_calls": 1,
+   "tokens_in": 120,
+   "tokens_out": 43
+  },
+  {
+   "qid": "Q018",
+   "notice_id": "KSTARTUP:176497",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 8년 됐는데 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:176497#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청 가능 여부를 확인하기 어렵습니다. 창업 8년 기업의 신청 가능 여부는 공고의 업력 요건과 예외 기준을 확인해야 하니, 정정 공고문을 보내주시면 함께 확인해 드릴게요.",
+   "error": null,
+   "seconds": 6.85,
+   "llm_calls": 1,
+   "tokens_in": 122,
+   "tokens_out": 63
+  },
+  {
+   "qid": "Q019",
+   "notice_id": "KSTARTUP:176497",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "심사는 언제 어떻게 해?",
+   "chunk_ids": [
+    "KSTARTUP:176497#evaluation:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 심사 일정과 방식은 확인할 수 없습니다. 정정 공고문에서 심사 일정·절차 항목을 확인해 주세요. 해당 내용을 보내주시면 정리해 드리겠습니다.",
+   "error": null,
+   "seconds": 6.664,
+   "llm_calls": 1,
+   "tokens_in": 113,
+   "tokens_out": 51
+  },
+  {
+   "qid": "Q020",
+   "notice_id": "KSTARTUP:176497",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "신청방법·서류",
+   "question": "신청할 때 어떤 서류 내야 돼?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 제공되지 않아 정확한 제출서류 목록은 확인할 수 없습니다. 정정 공고문에서 ‘신청 방법·제출서류’ 항목을 확인해 주세요. 공고문을 보내 주시면 필요한 서류를 정리해 드릴게요.",
+   "error": null,
+   "seconds": 7.568,
+   "llm_calls": 1,
+   "tokens_in": 118,
+   "tokens_out": 65
+  },
+  {
+   "qid": "Q021",
+   "notice_id": "KSTARTUP:179806",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "대학원생도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179806#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 대학원생의 신청 가능 여부는 확인할 수 없습니다. 모집 대상과 자격 요건을 공고문에서 확인해 주세요.",
+   "error": null,
+   "seconds": 7.791,
+   "llm_calls": 1,
+   "tokens_in": 104,
+   "tokens_out": 38
+  },
+  {
+   "qid": "Q022",
+   "notice_id": "KSTARTUP:179806",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어디서 해?",
+   "chunk_ids": [
+    "KSTARTUP:179806#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청처를 확인할 수 없습니다. 모집 공고의 신청 안내나 접수 링크를 확인해 주세요.",
+   "error": null,
+   "seconds": 7.777,
+   "llm_calls": 1,
+   "tokens_in": 101,
+   "tokens_out": 32
+  },
+  {
+   "qid": "Q023",
+   "notice_id": "KSTARTUP:179806",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "이 프로그램은 뭘 하는 거야?",
+   "chunk_ids": [
+    "KSTARTUP:179806#title_body:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 구체적인 교육 내용이나 운영 방식을 확인하기 어렵습니다. 이름으로 보아 제조공정 관련 교육·실습 프로그램일 가능성은 있지만, 정확한 내용은 공고문을 확인해야 합니다. 공고문을 보내주시면 핵심 내용을 정리해 드릴게요.",
+   "error": null,
+   "seconds": 8.135,
+   "llm_calls": 1,
+   "tokens_in": 105,
+   "tokens_out": 72
+  },
+  {
+   "qid": "Q024",
+   "notice_id": "KSTARTUP:179806",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "참가비는 무료야?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 참가비가 무료인지 확인할 수 없습니다. 공고의 참가비 안내나 모집 페이지를 확인해 주세요.",
+   "error": null,
+   "seconds": 8.713,
+   "llm_calls": 1,
+   "tokens_in": 101,
+   "tokens_out": 33
+  },
+  {
+   "qid": "Q025",
+   "notice_id": "KSTARTUP:177721",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 4년 됐는데 들을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177721#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 창업 4년 차도 수강할 수 있는지 확인하기 어렵습니다. 신청 대상에 업력 제한이 있는지 공고문을 확인하거나 주관기관에 문의해 주세요.",
+   "error": null,
+   "seconds": 9.032,
+   "llm_calls": 1,
+   "tokens_in": 120,
+   "tokens_out": 50
+  },
+  {
+   "qid": "Q026",
+   "notice_id": "KSTARTUP:177721",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "신청하면 다 듣는 거야? 선정은 어떻게 해?",
+   "chunk_ids": [
+    "KSTARTUP:177721#evaluation:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 신청자 전원이 참여할 수 있는지, 별도 선정 절차가 있는지 확인하기 어렵습니다. 공고문에서 모집 인원과 선정 기준을 확인하거나 주관기관에 문의해 보세요.",
+   "error": null,
+   "seconds": 8.968,
+   "llm_calls": 1,
+   "tokens_in": 118,
+   "tokens_out": 54
+  },
+  {
+   "qid": "Q027",
+   "notice_id": "KSTARTUP:177721",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "강의는 오프라인이야? 돈 내야 돼?",
+   "chunk_ids": [
+    "KSTARTUP:177721#title_body:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명에 ‘비대면 줌’이라고 되어 있어 온라인 강의로 보입니다. ‘무료특강’이므로 참가비는 없는 것으로 보입니다.",
+   "error": null,
+   "seconds": 10.473,
+   "llm_calls": 1,
+   "tokens_in": 120,
+   "tokens_out": 39
+  },
+  {
+   "qid": "Q028",
+   "notice_id": "KSTARTUP:177721",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "특강 몇 시간 정도 진행돼?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 특강 진행 시간을 확인할 수 없습니다. 공고문이나 신청 안내에 기재된 일정을 확인해 주세요.",
+   "error": null,
+   "seconds": 9.729,
+   "llm_calls": 1,
+   "tokens_in": 113,
+   "tokens_out": 34
+  },
+  {
+   "qid": "Q029",
+   "notice_id": "KSTARTUP:176286",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "선정되면 원래 국적은 포기해야 돼?",
+   "chunk_ids": [
+    "KSTARTUP:176286#support_details:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 원래 국적을 포기해야 하는지 확인할 수 없습니다. 특별귀화자는 일정 요건을 갖추면 외국 국적을 유지할 수 있는 경우도 있으나, 적용 여부와 이행 절차는 개인 상황 및 관련 법령에 따라 달라질 수 있으니 공고 원문이나 법무부 안내를 확인하세요.",
+   "error": null,
+   "seconds": 10.359,
+   "llm_calls": 1,
+   "tokens_in": 129,
+   "tokens_out": 84
+  },
+  {
+   "qid": "Q030",
+   "notice_id": "KSTARTUP:176286",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "심사는 어떤 순서로 진행돼?",
+   "chunk_ids": [
+    "KSTARTUP:176286#evaluation:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 제공되지 않아 정확한 심사 순서는 확인할 수 없습니다. 공고문에서 ‘선정 절차’ 또는 ‘심사 방법’ 항목을 확인해 주세요. 해당 내용을 보내 주시면 단계별로 정리해 드리겠습니다.",
+   "error": null,
+   "seconds": 10.247,
+   "llm_calls": 1,
+   "tokens_in": 124,
+   "tokens_out": 60
+  },
+  {
+   "qid": "Q031",
+   "notice_id": "KSTARTUP:176286",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어디서 해?",
+   "chunk_ids": [
+    "KSTARTUP:176286#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청처를 확인할 수 없습니다. 공고문에 안내된 접수기관이나 담당 부서의 연락처를 확인해 주세요.",
+   "error": null,
+   "seconds": 10.949,
+   "llm_calls": 1,
+   "tokens_in": 121,
+   "tokens_out": 38
+  },
+  {
+   "qid": "Q032",
+   "notice_id": "KSTARTUP:176286",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "신청자격",
+   "question": "국내 체류 기간이 몇 년 이상이어야 신청 가능해?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 제공되지 않아 국내 체류 기간 요건은 확인할 수 없습니다. 공고문이나 관련 법무부 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 11.461,
+   "llm_calls": 1,
+   "tokens_in": 129,
+   "tokens_out": 37
+  },
+  {
+   "qid": "Q033",
+   "notice_id": "KSTARTUP:177563",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "컨설팅 받으면 구체적으로 뭘 해줘?",
+   "chunk_ids": [
+    "KSTARTUP:177563#support_details:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 지원 범위와 구체적인 컨설팅 항목을 확인할 수 없습니다. 공고문을 보내주시면 ESG 진단, 공급망 실사 대응, 개선계획 수립 등 어떤 서비스를 제공하는지 확인해드릴게요.",
+   "error": null,
+   "seconds": 11.869,
+   "llm_calls": 1,
+   "tokens_in": 116,
+   "tokens_out": 62
+  },
+  {
+   "qid": "Q034",
+   "notice_id": "KSTARTUP:177563",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "수출 안 하는 대기업도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177563#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 신청 자격을 확정할 수 없습니다. 다만 사업명이 ‘수출 중소·중견기업’을 대상으로 하므로, 수출하지 않는 대기업은 대상이 아닐 가능성이 높습니다. 정확한 자격은 공고문에서 신청 대상과 제외 대상을 확인해 주세요.",
+   "error": null,
+   "seconds": 12.399,
+   "llm_calls": 1,
+   "tokens_in": 114,
+   "tokens_out": 72
+  },
+  {
+   "qid": "Q035",
+   "notice_id": "KSTARTUP:177563",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "선정은 어떻게 해? 몇 개 회사 뽑아?",
+   "chunk_ids": [
+    "KSTARTUP:177563#evaluation:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 선정 기준과 선정 규모는 확인할 수 없습니다. 공고문을 보내 주시면 평가 방식과 선발 기업 수를 확인해 드릴게요.",
+   "error": null,
+   "seconds": 12.405,
+   "llm_calls": 1,
+   "tokens_in": 115,
+   "tokens_out": 42
+  },
+  {
+   "qid": "Q036",
+   "notice_id": "KSTARTUP:177563",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "참여하려면 기업이 내야 하는 비용 있어?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 기업 부담 비용이 있는지 확인할 수 없습니다. 공고의 지원내용·기업 부담금 항목을 보내주시면 확인해드릴게요.",
+   "error": null,
+   "seconds": 12.753,
+   "llm_calls": 1,
+   "tokens_in": 113,
+   "tokens_out": 42
+  },
+  {
+   "qid": "Q037",
+   "notice_id": "KSTARTUP:179894",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "예비창업자도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179894#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 예비창업자의 신청 가능 여부를 확인하기 어렵습니다. 공고문에서 지원 대상과 신청 자격을 확인해야 하며, 원문을 보내 주시면 해당 내용을 찾아드릴게요.",
+   "error": null,
+   "seconds": 13.302,
+   "llm_calls": 1,
+   "tokens_in": 117,
+   "tokens_out": 53
+  },
+  {
+   "qid": "Q038",
+   "notice_id": "KSTARTUP:179894",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "선정은 어떻게 심사해?",
+   "chunk_ids": [
+    "KSTARTUP:179894#evaluation:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 선정 심사 기준이나 절차는 확인할 수 없습니다. 공고문에서 ‘선정평가’ 또는 ‘지원대상 선정’ 항목을 확인해 주세요. 해당 내용을 보내 주시면 핵심을 정리해 드리겠습니다.",
+   "error": null,
+   "seconds": 13.611,
+   "llm_calls": 1,
+   "tokens_in": 113,
+   "tokens_out": 61
+  },
+  {
+   "qid": "Q039",
+   "notice_id": "KSTARTUP:179894",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어디서 해?",
+   "chunk_ids": [
+    "KSTARTUP:179894#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청처를 확인할 수 없습니다. 공고문에서 신청 방법과 접수처를 확인해 주세요.",
+   "error": null,
+   "seconds": 13.683,
+   "llm_calls": 1,
+   "tokens_in": 112,
+   "tokens_out": 32
+  },
+  {
+   "qid": "Q040",
+   "notice_id": "KSTARTUP:179894",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "특허 등록 비용은 얼마까지 지원돼? 자부담 있어?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 특허 등록 비용의 지원 한도와 자부담 여부를 확인할 수 없습니다. 공고문이나 지원 내용 부분을 보내주시면 해당 항목을 확인해 드릴게요.",
+   "error": null,
+   "seconds": 14.328,
+   "llm_calls": 1,
+   "tokens_in": 121,
+   "tokens_out": 92
+  },
+  {
+   "qid": "Q041",
+   "notice_id": "KSTARTUP:179813",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 8년 됐는데 신청 가능해?",
+   "chunk_ids": [
+    "KSTARTUP:179813#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 창업 8년 차 기업의 신청 가능 여부를 확인할 수 없습니다. 모집공고의 지원 자격에서 업력 기준과 기준일을 확인해야 하며, 공고 원문을 보내주시면 함께 확인해드릴게요.",
+   "error": null,
+   "seconds": 14.948,
+   "llm_calls": 1,
+   "tokens_in": 112,
+   "tokens_out": 119
+  },
+  {
+   "qid": "Q042",
+   "notice_id": "KSTARTUP:179813",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "입주하면 어떤 지원 받을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179813#support_details:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 입주기업 지원 내용을 확인할 수 없습니다. 공고문에 지원 항목이 기재되어 있을 텐데, 원문이나 링크를 보내주시면 입주 공간, 사업화 지원, 투자·멘토링 등 구체적인 내용을 정리해 드릴게요.",
+   "error": null,
+   "seconds": 15.146,
+   "llm_calls": 1,
+   "tokens_in": 107,
+   "tokens_out": 69
+  },
+  {
+   "qid": "Q043",
+   "notice_id": "KSTARTUP:179813",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "선정 절차는 어떻게 진행돼?",
+   "chunk_ids": [
+    "KSTARTUP:179813#evaluation:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 정확한 선정 절차는 확인할 수 없습니다. 모집 공고에서 서류심사·발표심사 여부와 평가 항목, 일정, 최종 선정 방식을 확인해 주세요. 원문을 보내주시면 절차를 간단히 정리해 드릴게요.",
+   "error": null,
+   "seconds": 14.978,
+   "llm_calls": 1,
+   "tokens_in": 106,
+   "tokens_out": 70
+  },
+  {
+   "qid": "Q044",
+   "notice_id": "KSTARTUP:179813",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "입주하면 임대료나 관리비 따로 내야 해?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 임대료나 관리비가 별도로 부과되는지는 확인할 수 없습니다. 모집 공고의 입주 비용 안내를 확인하거나 운영기관에 문의해 주세요.",
+   "error": null,
+   "seconds": 15.452,
+   "llm_calls": 1,
+   "tokens_in": 113,
+   "tokens_out": 45
+  },
+  {
+   "qid": "Q045",
+   "notice_id": "KSTARTUP:177944",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "벤처투자회사도 여기 입점 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177944#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 벤처투자회사의 신청 가능 여부를 확인하기 어렵습니다. 공고문에서 업무지원시설의 **입주 대상 업종·신청 자격**을 확인해야 하며, 해당 기준에 벤처투자회사가 포함되는지 LH에 문의하는 것이 가장 정확합니다.",
+   "error": null,
+   "seconds": 16.839,
+   "llm_calls": 1,
+   "tokens_in": 131,
+   "tokens_out": 140
+  },
+  {
+   "qid": "Q046",
+   "notice_id": "KSTARTUP:177944",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "첫날 대기자가 여러 명이면 순서는 어떻게 정해?",
+   "chunk_ids": [
+    "KSTARTUP:177944#evaluation:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 첫날 대기자 간 순서를 어떻게 정하는지는 확인할 수 없습니다. 접수 시각순인지, 추첨 등 별도 기준이 있는지 LH 공고문이나 담당 부서에 확인해 주세요.",
+   "error": null,
+   "seconds": 16.49,
+   "llm_calls": 1,
+   "tokens_in": 130,
+   "tokens_out": 55
+  },
+  {
+   "qid": "Q047",
+   "notice_id": "KSTARTUP:177944",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "계약하러 어디로 가면 돼?",
+   "chunk_ids": [
+    "KSTARTUP:177944#apply_method:0",
+    "KSTARTUP:177944#evaluation:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 계약 장소를 확인할 수 없습니다. 공고문에서 계약 장소나 담당 부서를 확인해 주세요. 공고문을 보내주시면 찾아드릴게요.",
+   "error": null,
+   "seconds": 16.825,
+   "llm_calls": 1,
+   "tokens_in": 126,
+   "tokens_out": 44
+  },
+  {
+   "qid": "Q048",
+   "notice_id": "KSTARTUP:177944",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "임대보증금이랑 월 임대료는 얼마야?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 임대보증금과 월 임대료를 확인할 수 없습니다. 공고문이나 신청하려는 호실의 정보를 보내주시면 금액을 확인해 드릴게요.",
+   "error": null,
+   "seconds": 16.836,
+   "llm_calls": 1,
+   "tokens_in": 131,
+   "tokens_out": 49
+  },
+  {
+   "qid": "Q049",
+   "notice_id": "KSTARTUP:176090",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "소상공인은 최대 얼마까지 빌릴 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:176090#support_details:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 소상공인 대출 한도는 확인할 수 없습니다. 공고문을 보내주시면 최대 지원 금액을 찾아드릴게요.",
+   "error": null,
+   "seconds": 17.547,
+   "llm_calls": 1,
+   "tokens_in": 108,
+   "tokens_out": 41
+  },
+  {
+   "qid": "Q050",
+   "notice_id": "KSTARTUP:176090",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "용산구로 이사 온 지 3개월 됐는데 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:176090#eligibility_api:0",
+    "KSTARTUP:176090#title_body:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청 가능 여부를 단정하기 어렵습니다. 용산구 거주 요건과 기준일(신청일 또는 사업 공고일 기준), 최소 거주기간을 확인해야 하니 공고문을 보내주시면 살펴봐 드릴게요.",
+   "error": null,
+   "seconds": 18.629,
+   "llm_calls": 1,
+   "tokens_in": 114,
+   "tokens_out": 122
+  },
+  {
+   "qid": "Q051",
+   "notice_id": "KSTARTUP:176090",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어디로 가서 해?",
+   "chunk_ids": [
+    "KSTARTUP:176090#apply_method:0",
+    "KSTARTUP:176090#evaluation:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 신청 장소나 접수 방법을 확인할 수 없습니다. 공고문을 보내주시면 신청처를 찾아드릴게요.",
+   "error": null,
+   "seconds": 17.954,
+   "llm_calls": 1,
+   "tokens_in": 103,
+   "tokens_out": 37
+  },
+  {
+   "qid": "Q052",
+   "notice_id": "KSTARTUP:176090",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "융자 금리는 몇 퍼센트고 상환기간은 얼마나 돼?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 금리와 상환기간을 확인할 수 없습니다. 공고문이나 신청 안내를 보내주시면 해당 내용을 찾아드릴게요.",
+   "error": null,
+   "seconds": 18.21,
+   "llm_calls": 1,
+   "tokens_in": 113,
+   "tokens_out": 39
+  },
+  {
+   "qid": "Q053",
+   "notice_id": "KSTARTUP:179841",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "작년에 초기창업패키지 졸업했는데 참가할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179841#eligibility_api:0",
+    "KSTARTUP:179841#title_body:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 작년 초기창업패키지 졸업기업의 참가 가능 여부를 확인할 수 없습니다. 해당 회차의 참가 자격과 제외 대상에 ‘초기창업패키지 졸업기업’ 관련 기준이 있는지 공고문을 확인하거나 주관기관에 문의해 주세요.",
+   "error": null,
+   "seconds": 18.865,
+   "llm_calls": 1,
+   "tokens_in": 127,
+   "tokens_out": 74
+  },
+  {
+   "qid": "Q054",
+   "notice_id": "KSTARTUP:179841",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "참가하면 어떤 지원을 받을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179841#support_details:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 참가기업에 제공되는 구체적인 지원 내용을 확인할 수 없습니다. 공고문에서 지원 항목(예: IR 피칭·투자자 연계·상금 등)을 확인해야 하며, 원문을 보내주시면 핵심 내용을 정리해드릴게요.",
+   "error": null,
+   "seconds": 19.538,
+   "llm_calls": 1,
+   "tokens_in": 118,
+   "tokens_out": 70
+  },
+  {
+   "qid": "Q055",
+   "notice_id": "KSTARTUP:179841",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "참가기업은 어떤 절차로 선정돼?",
+   "chunk_ids": [
+    "KSTARTUP:179841#evaluation:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 제공되지 않아 선정 절차를 확인할 수 없습니다. 공고문에서 ‘선정 방법’ 또는 ‘평가 절차’ 항목을 확인해 주세요. 해당 내용을 보내 주시면 단계별로 정리해 드리겠습니다.",
+   "error": null,
+   "seconds": 20.007,
+   "llm_calls": 1,
+   "tokens_in": 119,
+   "tokens_out": 58
+  },
+  {
+   "qid": "Q056",
+   "notice_id": "KSTARTUP:179841",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "신청방법·서류",
+   "question": "이메일로 낼 때 사업계획서 말고 다른 서류도 첨부해야 해?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 사업계획서 외에 이메일로 함께 제출해야 할 서류가 있는지 확인할 수 없습니다. 공고문의 제출서류·신청방법 항목이나 첨부 양식을 확인해 주세요.",
+   "error": null,
+   "seconds": 21.087,
+   "llm_calls": 1,
+   "tokens_in": 130,
+   "tokens_out": 53
+  },
+  {
+   "qid": "Q057",
+   "notice_id": "KSTARTUP:177681",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "아직 충남에 회사가 없는데 신청 가능해?",
+   "chunk_ids": [
+    "KSTARTUP:177681#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문을 확인할 수 없어, 충남에 회사가 없어도 신청 가능한지는 알 수 없습니다. 신청 자격에 본점 소재지 요건이나 선정 후 충남 이전 조건이 있는지 공고문 또는 담당 기관에 확인해 주세요.",
+   "error": null,
+   "seconds": 20.257,
+   "llm_calls": 1,
+   "tokens_in": 111,
+   "tokens_out": 58
+  },
+  {
+   "qid": "Q058",
+   "notice_id": "KSTARTUP:177681",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "선정되면 어떤 지원을 받을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177681#support_details:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 선정기업이 받는 구체적인 지원 내용을 확인하기 어렵습니다. 공고문을 보내주시면 지원 항목과 범위를 정리해드릴게요.",
+   "error": null,
+   "seconds": 21.19,
+   "llm_calls": 1,
+   "tokens_in": 109,
+   "tokens_out": 45
+  },
+  {
+   "qid": "Q059",
+   "notice_id": "KSTARTUP:177681",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "선정 절차는 어떻게 돼?",
+   "chunk_ids": [
+    "KSTARTUP:177681#evaluation:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 선정 절차를 확인할 수 없습니다. 공고문이나 신청 안내를 보내 주시면 심사 단계와 기준을 확인해 드릴게요.",
+   "error": null,
+   "seconds": 21.1,
+   "llm_calls": 1,
+   "tokens_in": 107,
+   "tokens_out": 41
+  },
+  {
+   "qid": "Q060",
+   "notice_id": "KSTARTUP:177681",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "몇 개 기업이나 뽑아?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 모집 기업 수를 확인할 수 없습니다. 공고문이나 모집 안내를 보내주시면 확인해드릴게요.",
+   "error": null,
+   "seconds": 21.408,
+   "llm_calls": 1,
+   "tokens_in": 108,
+   "tokens_out": 35
+  },
+  {
+   "qid": "Q061",
+   "notice_id": "BIZINFO:PBLN_000000000125778",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "시제품 제작이랑 시험평가 지원은 얼마 정도 해줘? 현금으로 주는 거야?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000125778#title_summary:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-508:0",
+    "BIZINFO:PBLN_000000000125778#att_benefit@f0-744:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 시제품 제작·시험평가 지원 한도나 지원 방식(현금 지급인지, 기관이 서비스를 제공하는 방식인지)까지 확인할 수 없습니다. 공고문에서 지원 항목·한도·기업부담금 부분을 확인해야 하니, 원문이나 첨부파일을 보내주시면 해당 내용을 찾아드릴게요.",
+   "error": null,
+   "seconds": 22.845,
+   "llm_calls": 1,
+   "tokens_in": 133,
+   "tokens_out": 83
+  },
+  {
+   "qid": "Q062",
+   "notice_id": "BIZINFO:PBLN_000000000125778",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "기업부설연구소 없으면 신청 못 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000125778#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 기업부설연구소 보유가 필수인지 확인할 수 없습니다. 공고의 신청자격이나 제출서류에 해당 요건이 있는지 확인해야 하며, 원문을 보내주시면 함께 살펴보겠습니다.",
+   "error": null,
+   "seconds": 22.569,
+   "llm_calls": 1,
+   "tokens_in": 122,
+   "tokens_out": 60
+  },
+  {
+   "qid": "Q063",
+   "notice_id": "BIZINFO:PBLN_000000000125778",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 접수해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000125778#apply_method:0",
+    "BIZINFO:PBLN_000000000125778#att_method@f0-2582:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청 접수 방법은 확인할 수 없습니다. 공고문에서 접수처, 제출서류, 접수 기간 및 이메일·온라인 시스템 여부를 확인해 주세요. 해당 부분을 보내 주시면 접수 절차를 정리해 드릴게요.",
+   "error": null,
+   "seconds": 22.719,
+   "llm_calls": 1,
+   "tokens_in": 117,
+   "tokens_out": 64
+  },
+  {
+   "qid": "Q064",
+   "notice_id": "BIZINFO:PBLN_000000000125778",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "선정되면 기업 자부담금 내야 해?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 선정 후 자부담금이 발생하는지 확인할 수 없습니다. 지원금액과 기업 부담 비율은 공고문이나 신청 안내에서 확인해야 합니다.",
+   "error": null,
+   "seconds": 22.871,
+   "llm_calls": 1,
+   "tokens_in": 122,
+   "tokens_out": 44
+  },
+  {
+   "qid": "Q065",
+   "notice_id": "BIZINFO:PBLN_000000000127061",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 5년 된 회사도 참가할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0",
+    "BIZINFO:PBLN_000000000127061#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 창업 5년 된 기업의 참가 가능 여부를 확인하기 어렵습니다. 공고의 신청 자격이나 제외 대상 내용을 보내 주시면 확인해 드릴게요.",
+   "error": null,
+   "seconds": 23.915,
+   "llm_calls": 1,
+   "tokens_in": 117,
+   "tokens_out": 46
+  },
+  {
+   "qid": "Q066",
+   "notice_id": "BIZINFO:PBLN_000000000127061",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "채용 조건 같은 거 따로 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000127061#att_exclusion@f0-1197:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 채용 조건이 따로 있는지는 확인하기 어렵습니다. 모집 대상, 채용 직무·고용 형태, 채용 예정 인원 등의 조건은 공고문이나 주관기관 안내에서 확인해 주세요.",
+   "error": null,
+   "seconds": 24.257,
+   "llm_calls": 1,
+   "tokens_in": 111,
+   "tokens_out": 55
+  },
+  {
+   "qid": "Q067",
+   "notice_id": "BIZINFO:PBLN_000000000127061",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "참가비 내야 돼? 신청은 어디서 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0",
+    "BIZINFO:PBLN_000000000127061#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 참가비가 있는지와 신청처를 확인할 수 없습니다. 공고문이나 모집 안내 링크를 보내주시면 해당 내용을 확인해드릴게요.",
+   "error": null,
+   "seconds": 23.808,
+   "llm_calls": 1,
+   "tokens_in": 115,
+   "tokens_out": 43
+  },
+  {
+   "qid": "Q068",
+   "notice_id": "BIZINFO:PBLN_000000000127061",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "온라인 채용관은 언제부터 언제까지 운영돼?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 온라인 채용관 운영 기간은 확인할 수 없습니다. 공고문이나 첨부파일을 보내주시면 운영 기간을 찾아드릴게요.",
+   "error": null,
+   "seconds": 23.976,
+   "llm_calls": 1,
+   "tokens_in": 114,
+   "tokens_out": 42
+  },
+  {
+   "qid": "Q069",
+   "notice_id": "BIZINFO:PBLN_000000000120389",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "컨설팅 신청은 어떻게 하면 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000120389#apply_method:0",
+    "BIZINFO:PBLN_000000000120389#att_method@f0-401:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청 방법이나 제출처를 확인할 수 없습니다. 공고문에서 ‘신청방법·접수기간·제출서류’ 항목을 확인해 주세요. 해당 내용을 보내주시면 신청 절차를 정리해 드릴게요.",
+   "error": null,
+   "seconds": 25.284,
+   "llm_calls": 1,
+   "tokens_in": 117,
+   "tokens_out": 104
+  },
+  {
+   "qid": "Q070",
+   "notice_id": "BIZINFO:PBLN_000000000120389",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "시흥 말고 다른 지역 회사도 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000120389#title_summary:0",
+    "BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 시흥시 외 지역 기업의 신청 가능 여부를 확인할 수 없습니다. 공고문에서 지원 대상과 소재지 요건을 확인해야 하며, 원문을 보내주시면 함께 살펴보겠습니다.",
+   "error": null,
+   "seconds": 25.079,
+   "llm_calls": 1,
+   "tokens_in": 119,
+   "tokens_out": 54
+  },
+  {
+   "qid": "Q071",
+   "notice_id": "BIZINFO:PBLN_000000000120389",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "어떤 분야로 상담받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000120389#att_benefit@f0-263:0",
+    "BIZINFO:PBLN_000000000120389#att_method@f0-401:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 상담 가능한 분야를 확인할 수 없습니다. 공고문이나 신청 안내를 보내주시면 수출·수입 상담 분야를 확인해 드릴게요.",
+   "error": null,
+   "seconds": 25.18,
+   "llm_calls": 1,
+   "tokens_in": 116,
+   "tokens_out": 43
+  },
+  {
+   "qid": "Q072",
+   "notice_id": "BIZINFO:PBLN_000000000120389",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "컨설팅 받는 데 비용이 들어? 무료야?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 컨설팅이 무료인지, 자부담 비용이 있는지 확인하기 어렵습니다. 공고 원문에서 ‘지원내용’과 ‘기업부담금·자부담’ 항목을 확인해 주세요. 원문을 보내주시면 비용 여부를 확인해 드릴게요.",
+   "error": null,
+   "seconds": 25.814,
+   "llm_calls": 1,
+   "tokens_in": 120,
+   "tokens_out": 120
+  },
+  {
+   "qid": "Q073",
+   "notice_id": "BIZINFO:PBLN_000000000123743",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "홍보물 제작비만 따로 지원받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000123743#att_benefit@f0-917:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 홍보물 제작비만 별도로 지원되는지는 확인할 수 없습니다. 지원 대상 비용과 신청 조건은 공고문에서 확인하거나 포천시 담당 부서에 문의해 주세요.",
+   "error": null,
+   "seconds": 26.82,
+   "llm_calls": 1,
+   "tokens_in": 125,
+   "tokens_out": 49
+  },
+  {
+   "qid": "Q074",
+   "notice_id": "BIZINFO:PBLN_000000000123743",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "지방세 체납 처분 받은 적 있으면 신청 못 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 지방세 체납 처분 이력이 신청 제한 사유인지 확인할 수 없습니다. 모집 공고의 신청 제외 대상·자격 제한 항목을 확인하거나 포천시 담당 부서에 문의해 주세요.",
+   "error": null,
+   "seconds": 26.724,
+   "llm_calls": 1,
+   "tokens_in": 125,
+   "tokens_out": 54
+  },
+  {
+   "qid": "Q075",
+   "notice_id": "BIZINFO:PBLN_000000000123743",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청서류는 어떤 파일로 내면 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000123743#att_method@f0-2583:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 제출 파일 형식(PDF, 한글 등)을 확인할 수 없습니다. 모집 공고문이나 신청서 양식의 제출 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 26.411,
+   "llm_calls": 1,
+   "tokens_in": 123,
+   "tokens_out": 42
+  },
+  {
+   "qid": "Q076",
+   "notice_id": "BIZINFO:PBLN_000000000123743",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "평가·선정",
+   "question": "평가 점수는 어떤 항목으로 매기는 거야?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 평가 점수 항목과 배점은 확인할 수 없습니다. 공고문에서 ‘평가 기준’ 또는 ‘선정 평가표’를 확인해 주세요. 원문을 보내주시면 항목별로 정리해 드리겠습니다.",
+   "error": null,
+   "seconds": 27.07,
+   "llm_calls": 1,
+   "tokens_in": 124,
+   "tokens_out": 60
+  },
+  {
+   "qid": "Q077",
+   "notice_id": "BIZINFO:PBLN_000000000126464",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "자부담은 얼마나 내야 돼? 안 낼 수도 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126464#att_benefit@f0-597:0",
+    "BIZINFO:PBLN_000000000126464#att_benefit@f0-724:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 자부담 금액이나 면제 여부를 확인할 수 없습니다. 공고문에 지원 비율·자부담 조건이 안내돼 있을 테니, 원문을 보내주시면 확인해드릴게요.",
+   "error": null,
+   "seconds": 27.488,
+   "llm_calls": 1,
+   "tokens_in": 131,
+   "tokens_out": 56
+  },
+  {
+   "qid": "Q078",
+   "notice_id": "BIZINFO:PBLN_000000000126464",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "프랜차이즈 가맹점도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126464#att_exclusion@f0-361:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 프랜차이즈 가맹점의 신청 가능 여부는 확인할 수 없습니다. 가맹점도 소상공인 요건을 충족하면 신청 가능한지, 공고의 지원 대상·제외 대상 항목을 확인하거나 담당 기관에 문의해 주세요.",
+   "error": null,
+   "seconds": 27.858,
+   "llm_calls": 1,
+   "tokens_in": 130,
+   "tokens_out": 68
+  },
+  {
+   "qid": "Q079",
+   "notice_id": "BIZINFO:PBLN_000000000126464",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "온라인으로 신청하려면 어디로 들어가?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126464#att_method@f0-1156:0",
+    "BIZINFO:PBLN_000000000126464#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 정확한 신청 사이트를 확인할 수 없습니다. 공고문에 안내된 신청 링크나 전남지식재산센터 홈페이지의 사업 공고·신청 메뉴를 확인해 주세요.",
+   "error": null,
+   "seconds": 29.026,
+   "llm_calls": 1,
+   "tokens_in": 125,
+   "tokens_out": 49
+  },
+  {
+   "qid": "Q080",
+   "notice_id": "BIZINFO:PBLN_000000000126464",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "예전에 이 사업으로 상표출원 지원받았는데 또 신청해도 돼?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 기존 수혜자의 재신청 가능 여부를 확인할 수 없습니다. 해당 공고의 신청 자격이나 지원 제한에 ‘기존 수혜자 제외’ 규정이 있는지 확인하거나, 공고문에 기재된 담당 기관에 문의해 주세요.",
+   "error": null,
+   "seconds": 28.311,
+   "llm_calls": 1,
+   "tokens_in": 135,
+   "tokens_out": 65
+  },
+  {
+   "qid": "Q081",
+   "notice_id": "BIZINFO:PBLN_000000000125144",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "인턴 인건비 얼마나 지원돼? 모자라는 건 누가 내?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-346:0",
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0",
+    "BIZINFO:PBLN_000000000125144#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 인턴 인건비 지원액과 기업 부담분을 확인할 수 없습니다. 공고문이나 지원내용을 보내주시면 지원액과 부족분 부담 주체를 확인해 드릴게요.",
+   "error": null,
+   "seconds": 28.921,
+   "llm_calls": 1,
+   "tokens_in": 129,
+   "tokens_out": 52
+  },
+  {
+   "qid": "Q082",
+   "notice_id": "BIZINFO:PBLN_000000000125144",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "본사는 서울인데 공장이 경기도에 있어도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000125144#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-908:0",
+    "BIZINFO:PBLN_000000000125144#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청 가능 여부를 단정하기 어렵습니다. 모집 요건에서 기업 소재지를 본사 기준으로 보는지, 경기도 내 사업장·공장 보유도 인정하는지 확인해야 합니다. 공고문을 보내 주시면 해당 기준을 확인해 드릴게요.",
+   "error": null,
+   "seconds": 29.292,
+   "llm_calls": 1,
+   "tokens_in": 128,
+   "tokens_out": 68
+  },
+  {
+   "qid": "Q083",
+   "notice_id": "BIZINFO:PBLN_000000000125144",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어디로 하고 뭘 내야 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000125144#apply_method:0",
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청처와 제출서류를 확인할 수 없습니다. 공고문이나 신청 링크를 보내주시면 접수 방법과 제출서류를 정리해드릴게요.",
+   "error": null,
+   "seconds": 29.794,
+   "llm_calls": 1,
+   "tokens_in": 125,
+   "tokens_out": 47
+  },
+  {
+   "qid": "Q084",
+   "notice_id": "BIZINFO:PBLN_000000000125144",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "기업 한 곳당 인턴 몇 명까지 받을 수 있어?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 기업 한 곳당 배정 가능한 인턴 인원은 확인할 수 없습니다. 모집 공고의 인턴십 운영·지원 조건을 확인해 주세요.",
+   "error": null,
+   "seconds": 30.518,
+   "llm_calls": 1,
+   "tokens_in": 125,
+   "tokens_out": 42
+  },
+  {
+   "qid": "Q085",
+   "notice_id": "BIZINFO:PBLN_000000000128138",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "개인이면 최대 얼마까지 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:0",
+    "BIZINFO:PBLN_000000000128138#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 개인 신청자의 최대 지원액은 확인할 수 없습니다. 공고문에서 지급 단가와 개인별 상한을 확인해야 합니다.",
+   "error": null,
+   "seconds": 30.302,
+   "llm_calls": 1,
+   "tokens_in": 113,
+   "tokens_out": 38
+  },
+  {
+   "qid": "Q086",
+   "notice_id": "BIZINFO:PBLN_000000000128138",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "혼자서 개인으로 신청해도 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 개인 단독 신청이 가능한지는 확인할 수 없습니다. 수산자원보호 직불제는 신청 자격과 단체 참여 요건이 공고별로 다를 수 있으니, 수영구 담당 부서에 확인해 주세요.",
+   "error": null,
+   "seconds": 30.532,
+   "llm_calls": 1,
+   "tokens_in": 115,
+   "tokens_out": 62
+  },
+  {
+   "qid": "Q087",
+   "notice_id": "BIZINFO:PBLN_000000000128138",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "감척 대상 어선도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128138#att_eligibility@f0-511:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 감척 대상 어선의 신청 가능 여부는 확인할 수 없습니다. 공고문에서 신청 자격과 제외 대상 항목을 확인하거나 수영구 담당 부서에 문의해 주세요.",
+   "error": null,
+   "seconds": 31.16,
+   "llm_calls": 1,
+   "tokens_in": 115,
+   "tokens_out": 50
+  },
+  {
+   "qid": "Q088",
+   "notice_id": "BIZINFO:PBLN_000000000128138",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "올해 선정되면 다른 정부 어업 지원사업이랑 같이 받을 수 있어?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 다른 어업 지원사업과의 중복 수급 가능 여부는 확인할 수 없습니다. 사업별로 중복 제한 기준이 다를 수 있으니, 공고의 ‘중복지원 제한’ 항목이나 수영구 담당 부서에 확인해야 합니다. 어떤 지원사업과 함께 받으려는지 알려주시면 확인할 사항을 정리해 드릴게요.",
+   "error": null,
+   "seconds": 32.28,
+   "llm_calls": 1,
+   "tokens_in": 121,
+   "tokens_out": 184
+  },
+  {
+   "qid": "Q089",
+   "notice_id": "BIZINFO:PBLN_000000000128102",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "이자 지원 최대 얼마까지 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-403:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 이자 지원 최대 금액은 확인할 수 없습니다. 공고문이나 사업 담당 부서에 문의해 확인해 주세요.",
+   "error": null,
+   "seconds": 31.64,
+   "llm_calls": 1,
+   "tokens_in": 116,
+   "tokens_out": 36
+  },
+  {
+   "qid": "Q090",
+   "notice_id": "BIZINFO:PBLN_000000000128102",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "양식 안 하는 어업인도 신청돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128102#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128102#att_eligibility@f0-259:0",
+    "BIZINFO:PBLN_000000000128102#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문을 확인할 수 없어 양식업을 하지 않는 어업인도 신청 가능한지는 알 수 없습니다. 모집 대상과 지원 요건을 확인하려면 공고문이나 군산시 담당 부서에 문의해 주세요.",
+   "error": null,
+   "seconds": 31.914,
+   "llm_calls": 1,
+   "tokens_in": 117,
+   "tokens_out": 54
+  },
+  {
+   "qid": "Q091",
+   "notice_id": "BIZINFO:PBLN_000000000128102",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "온라인으로 신청 가능해? 어디로 가야 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128102#apply_method:0",
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-437:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 온라인 신청 가능 여부와 신청 사이트를 확인할 수 없습니다. 군산시청 또는 군산시 담당 부서의 공고문에서 신청 방법과 접수처를 확인해 주세요.",
+   "error": null,
+   "seconds": 32.224,
+   "llm_calls": 1,
+   "tokens_in": 119,
+   "tokens_out": 49
+  },
+  {
+   "qid": "Q092",
+   "notice_id": "BIZINFO:PBLN_000000000128102",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "신청방법·서류",
+   "question": "신청할 때 어떤 서류 챙겨가야 해?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 필수 제출서류를 정확히 확인할 수 없습니다. 공고문에 신청서, 어업경영체 등록 확인서, 어업 관련 증빙서류, 사업비 지출 증빙 등이 안내돼 있는지 확인해 주세요. 공고문을 보내주시면 필요한 서류만 추려드릴게요.",
+   "error": null,
+   "seconds": 33.271,
+   "llm_calls": 1,
+   "tokens_in": 119,
+   "tokens_out": 79
+  },
+  {
+   "qid": "Q093",
+   "notice_id": "BIZINFO:PBLN_000000000119669",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "컨설팅 비용은 얼마까지 지원되고 우리 회사가 내야 하는 돈도 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119669#att_benefit@f0-727:0",
+    "BIZINFO:PBLN_000000000119669#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 지원 한도와 기업 부담금이 있는지 확인할 수 없습니다. 공고문이나 신청 안내를 보내주시면 해당 내용을 확인해 드릴게요.",
+   "error": null,
+   "seconds": 33.094,
+   "llm_calls": 1,
+   "tokens_in": 124,
+   "tokens_out": 43
+  },
+  {
+   "qid": "Q094",
+   "notice_id": "BIZINFO:PBLN_000000000119669",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "공장등록증이 없는 수출 초보 기업도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문을 확인할 수 없어 공장등록증이 없는 수출 초보 기업의 신청 가능 여부는 단정하기 어렵습니다. 모집 대상과 필수 제출서류에 공장등록증이 포함되는지 공고문이나 담당 기관에 확인해 주세요.",
+   "error": null,
+   "seconds": 33.681,
+   "llm_calls": 1,
+   "tokens_in": 122,
+   "tokens_out": 62
+  },
+  {
+   "qid": "Q095",
+   "notice_id": "BIZINFO:PBLN_000000000119669",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 해? 컨설턴트는 직접 골라야 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119669#att_method@f0-820:0",
+    "BIZINFO:PBLN_000000000119669#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청 방법과 컨설턴트 선정 방식은 확인할 수 없습니다. 공고문에서 접수처·신청서 제출 방법과 컨설턴트 배정 여부를 확인하거나, 공고 담당 기관에 문의해 주세요.",
+   "error": null,
+   "seconds": 33.989,
+   "llm_calls": 1,
+   "tokens_in": 121,
+   "tokens_out": 58
+  },
+  {
+   "qid": "Q096",
+   "notice_id": "BIZINFO:PBLN_000000000119669",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "평가·선정",
+   "question": "신청 기업이 많으면 어떤 기준으로 선정해?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청 기업이 많을 때의 선정 기준은 확인할 수 없습니다. 공고문에서 선정 기준과 우선지원 대상 항목을 확인해 주세요.",
+   "error": null,
+   "seconds": 34.398,
+   "llm_calls": 1,
+   "tokens_in": 116,
+   "tokens_out": 42
+  },
+  {
+   "qid": "Q097",
+   "notice_id": "BIZINFO:PBLN_000000000117624",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "보증 한도 얼마까지고 수수료는 몇 %야?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000117624#att_benefit@f0-429:0",
+    "BIZINFO:PBLN_000000000117624#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 보증 한도와 수수료율을 확인할 수 없습니다. 공고문을 보내주시면 해당 내용을 찾아드릴게요.",
+   "error": null,
+   "seconds": 34.295,
+   "llm_calls": 1,
+   "tokens_in": 118,
+   "tokens_out": 39
+  },
+  {
+   "qid": "Q098",
+   "notice_id": "BIZINFO:PBLN_000000000117624",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "세금 밀린 게 있으면 신청 못 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 세금 체납이 신청 제한 사유인지 확인할 수 없습니다. 공고의 지원 제외 대상이나 신청 자격을 확인하거나 속초시 담당 부서에 문의해 주세요.",
+   "error": null,
+   "seconds": 34.957,
+   "llm_calls": 1,
+   "tokens_in": 114,
+   "tokens_out": 48
+  },
+  {
+   "qid": "Q099",
+   "notice_id": "BIZINFO:PBLN_000000000117624",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떤 순서로 하면 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000117624#att_method@f0-669:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-597:0",
+    "BIZINFO:PBLN_000000000117624#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 정확한 신청 순서는 확인할 수 없습니다. 공고문에서 접수처와 절차를 확인하거나, 속초시 담당 부서 또는 보증기관에 문의해 주세요.",
+   "error": null,
+   "seconds": 35.135,
+   "llm_calls": 1,
+   "tokens_in": 113,
+   "tokens_out": 48
+  },
+  {
+   "qid": "Q100",
+   "notice_id": "BIZINFO:PBLN_000000000117624",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "보증받으면 대출 금리는 몇 %야?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 보증부 대출 금리는 확인할 수 없습니다. 금리는 취급 금융기관이나 지원 조건에 따라 달라질 수 있으니 공고문 또는 속초시 담당 부서에 확인해 주세요.",
+   "error": null,
+   "seconds": 35.628,
+   "llm_calls": 1,
+   "tokens_in": 115,
+   "tokens_out": 53
+  },
+  {
+   "qid": "Q101",
+   "notice_id": "BIZINFO:PBLN_000000000124501",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "청년 한 명 받으면 지원금 얼마씩 나와?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 청년 1명당 지원금을 확인할 수 없습니다. 공고문이나 사업 안내 자료를 보내주시면 금액과 지급 조건을 확인해드릴게요.",
+   "error": null,
+   "seconds": 35.515,
+   "llm_calls": 1,
+   "tokens_in": 123,
+   "tokens_out": 46
+  },
+  {
+   "qid": "Q102",
+   "notice_id": "BIZINFO:PBLN_000000000124501",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "사회적기업인데 다른 국비 일경험 사업도 하고 있으면 신청 못 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 다른 국비 일경험 사업 참여기업의 신청 제한 여부는 확인할 수 없습니다. 공고의 ‘신청 제외 대상’이나 ‘중복 참여 제한’ 조항을 확인하거나, 담당 기관에 문의해 보세요.",
+   "error": null,
+   "seconds": 36.344,
+   "llm_calls": 1,
+   "tokens_in": 129,
+   "tokens_out": 58
+  },
+  {
+   "qid": "Q103",
+   "notice_id": "BIZINFO:PBLN_000000000124501",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "우리 회사에서 청년 몇 명까지 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 기업당 청년 배정 인원을 확인할 수 없습니다. 공고문에서 ‘참여기업 지원 규모’나 ‘기업별 배정 인원’ 항목을 확인해 주세요.",
+   "error": null,
+   "seconds": 36.286,
+   "llm_calls": 1,
+   "tokens_in": 122,
+   "tokens_out": 49
+  },
+  {
+   "qid": "Q104",
+   "notice_id": "BIZINFO:PBLN_000000000124501",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "신청방법·서류",
+   "question": "신청할 때 어떤 서류 내야 돼?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 제출서류를 정확히 확인할 수 없습니다. 공고문이나 신청서류 안내를 보내주시면 필수 서류와 제출 방법을 정리해 드릴게요.",
+   "error": null,
+   "seconds": 36.969,
+   "llm_calls": 1,
+   "tokens_in": 121,
+   "tokens_out": 48
+  },
+  {
+   "qid": "Q105",
+   "notice_id": "BIZINFO:PBLN_000000000128035",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "지원금 한 달에 얼마씩 받아?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128035#title_summary:0",
+    "BIZINFO:PBLN_000000000128035#att_benefit@f0-1056:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 월 지원금 액수는 확인할 수 없습니다. 공고문이나 신청 안내를 보내주시면 지급액과 지급 기간을 확인해 드릴게요.",
+   "error": null,
+   "seconds": 36.956,
+   "llm_calls": 1,
+   "tokens_in": 116,
+   "tokens_out": 43
+  },
+  {
+   "qid": "Q106",
+   "notice_id": "BIZINFO:PBLN_000000000128035",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "부모님 어업 도와서 같이 하고 있는데 신청 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "부모님 어업을 돕고 있다는 사실만으로 신청 가능 여부를 판단하기는 어렵습니다. 공고 원문이 없어 연령·독립경영 여부와 가족 어업 승계 관련 기준을 확인할 수 없으니, 장흥군 담당 부서에 본인 명의의 어업경영체 등록 및 실제 경영 참여가 신청 요건에 맞는지 문의해 보세요.",
+   "error": null,
+   "seconds": 38.162,
+   "llm_calls": 1,
+   "tokens_in": 121,
+   "tokens_out": 92
+  },
+  {
+   "qid": "Q107",
+   "notice_id": "BIZINFO:PBLN_000000000128035",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "선정은 어떻게 해? 면접도 봐?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128035#att_criterion@f0-2525:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 선정 절차와 면접 여부는 확인할 수 없습니다. 장흥군 담당 부서에 문의하거나 공고문을 보내주시면 선정 기준과 면접 여부를 확인해 드릴게요.",
+   "error": null,
+   "seconds": 37.778,
+   "llm_calls": 1,
+   "tokens_in": 118,
+   "tokens_out": 52
+  },
+  {
+   "qid": "Q108",
+   "notice_id": "BIZINFO:PBLN_000000000128035",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "신청방법·서류",
+   "question": "신청할 때 어떤 서류 챙겨가야 해?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 제출서류를 정확히 확인하기 어렵습니다. 보통 신청서와 사업계획서, 주민등록·어업경영 관련 증빙서류 등을 요구할 수 있지만, 이 공고의 필수 서류라고 단정할 수는 없습니다. 장흥군 담당 부서나 공고문 첨부 서식을 확인해 준비하세요.",
+   "error": null,
+   "seconds": 38.601,
+   "llm_calls": 1,
+   "tokens_in": 120,
+   "tokens_out": 84
+  },
+  {
+   "qid": "Q109",
+   "notice_id": "BIZINFO:PBLN_000000000128120",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "시설농업 하면 최대 얼마까지 지원돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128120#att_benefit@f0-531:0",
+    "BIZINFO:PBLN_000000000128120#att_eligibility@f0-407:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 시설농업 지원 한도는 확인할 수 없습니다. 공고문을 보내주시면 최대 지원 금액을 확인해드릴게요.",
+   "error": null,
+   "seconds": 38.162,
+   "llm_calls": 1,
+   "tokens_in": 116,
+   "tokens_out": 40
+  },
+  {
+   "qid": "Q110",
+   "notice_id": "BIZINFO:PBLN_000000000128120",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "농기계나 트럭 사는 데도 쓸 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 농기계나 트럭 구입비로 사용할 수 있는지는 확인하기 어렵습니다. 지원 가능 품목과 자부담·구입 제한은 공고문이나 거제시 담당 부서에 확인해 주세요.",
+   "error": null,
+   "seconds": 39.857,
+   "llm_calls": 1,
+   "tokens_in": 121,
+   "tokens_out": 56
+  },
+  {
+   "qid": "Q111",
+   "notice_id": "BIZINFO:PBLN_000000000128120",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "농업회사법인도 신청 가능해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128120#att_eligibility@f0-623:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 농업회사법인의 신청 가능 여부는 확인할 수 없습니다. 신청 자격에 법인 신청이 허용되는지, 청년 창업농 요건을 법인 대표자에게 적용하는지 공고문이나 거제시 담당 부서에 확인해 주세요.",
+   "error": null,
+   "seconds": 39.832,
+   "llm_calls": 1,
+   "tokens_in": 116,
+   "tokens_out": 67
+  },
+  {
+   "qid": "Q112",
+   "notice_id": "BIZINFO:PBLN_000000000128120",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "신청방법·서류",
+   "question": "신청할 때 어떤 서류 챙겨가야 해?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청서류를 정확히 확인할 수 없습니다. 공고문에 첨부된 신청서·구비서류 목록을 확인해 준비해 주세요. 공고문을 보내주시면 필요한 서류를 정리해 드릴게요.",
+   "error": null,
+   "seconds": 39.832,
+   "llm_calls": 1,
+   "tokens_in": 119,
+   "tokens_out": 62
+  },
+  {
+   "qid": "Q113",
+   "notice_id": "BIZINFO:PBLN_000000000126265",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "어떤 분야 상담을 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126265#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 상담 가능한 세부 분야를 확인할 수 없습니다. 공고 원문이나 안내 페이지를 보내주시면 분야를 확인해 드릴게요.",
+   "error": null,
+   "seconds": 40.13,
+   "llm_calls": 1,
+   "tokens_in": 101,
+   "tokens_out": 40
+  },
+  {
+   "qid": "Q114",
+   "notice_id": "BIZINFO:PBLN_000000000126265",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "소상공인도 상담받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126265#title_summary:0",
+    "BIZINFO:PBLN_000000000126265#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문을 확인할 수 없어 소상공인도 상담 대상인지 단정하기 어렵습니다. 공고의 지원 대상이나 신청 자격을 확인해 주세요. 해당 부분을 보내 주시면 함께 확인해 드릴게요.",
+   "error": null,
+   "seconds": 41.367,
+   "llm_calls": 1,
+   "tokens_in": 104,
+   "tokens_out": 54
+  },
+  {
+   "qid": "Q115",
+   "notice_id": "BIZINFO:PBLN_000000000126265",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "상담 신청은 어떻게 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126265#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청 방법을 확인하기 어렵습니다. 대한상공회의소 공식 홈페이지에서 해당 공고를 찾아 신청 안내와 접수처를 확인하거나, 공고 담당 부서에 문의해 주세요.",
+   "error": null,
+   "seconds": 41.121,
+   "llm_calls": 1,
+   "tokens_in": 99,
+   "tokens_out": 50
+  },
+  {
+   "qid": "Q116",
+   "notice_id": "BIZINFO:PBLN_000000000126265",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "한 기업이 몇 번까지 상담받을 수 있어?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 상담 횟수 제한은 확인할 수 없습니다. 공고문이나 사업 안내를 보내주시면 확인해드릴게요.",
+   "error": null,
+   "seconds": 40.952,
+   "llm_calls": 1,
+   "tokens_in": 105,
+   "tokens_out": 37
+  },
+  {
+   "qid": "Q117",
+   "notice_id": "BIZINFO:PBLN_000000000109049",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "어떤 분야 상담을 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000109049#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 상담 분야를 확인하기 어렵습니다. 공고문이나 관련 링크를 보내주시면 상담 가능한 분야를 확인해 드릴게요.",
+   "error": null,
+   "seconds": 41.566,
+   "llm_calls": 1,
+   "tokens_in": 103,
+   "tokens_out": 38
+  },
+  {
+   "qid": "Q118",
+   "notice_id": "BIZINFO:PBLN_000000000109049",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "아직 의료기기 회사 아닌 개인도 상담 신청돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000109049#eligibility_api:0",
+    "BIZINFO:PBLN_000000000109049#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 개인 신청이 가능한지는 확인하기 어렵습니다. 공고의 신청 자격을 확인하거나 의료기기산업 종합지원센터에 문의해 보세요.",
+   "error": null,
+   "seconds": 42.388,
+   "llm_calls": 1,
+   "tokens_in": 107,
+   "tokens_out": 43
+  },
+  {
+   "qid": "Q119",
+   "notice_id": "BIZINFO:PBLN_000000000109049",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "상담 신청은 어디서 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000109049#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 정확한 신청 경로는 확인하기 어렵습니다. 공고문에 안내된 신청 링크나 의료기기산업 종합지원센터 공식 홈페이지를 확인해 주세요.",
+   "error": null,
+   "seconds": 42.403,
+   "llm_calls": 1,
+   "tokens_in": 102,
+   "tokens_out": 45
+  },
+  {
+   "qid": "Q120",
+   "notice_id": "BIZINFO:PBLN_000000000109049",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "상담 받는 데 비용 들어?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 상담 비용이 발생하는지 확인할 수 없습니다. 공고 원문이나 의료기기산업 종합지원센터에 문의해 확인해 주세요.",
+   "error": null,
+   "seconds": 42.693,
+   "llm_calls": 1,
+   "tokens_in": 102,
+   "tokens_out": 41
+  },
+  {
+   "qid": "Q121",
+   "notice_id": "BIZINFO:PBLN_000000000119309",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "인턴 기간에는 한 명당 얼마나 지원돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119309#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 인턴 기간 중 1인당 지원액을 확인할 수 없습니다. 공고문이나 지원 내용 부분을 보내주시면 정확히 확인해드릴게요.",
+   "error": null,
+   "seconds": 43.624,
+   "llm_calls": 1,
+   "tokens_in": 119,
+   "tokens_out": 138
+  },
+  {
+   "qid": "Q122",
+   "notice_id": "BIZINFO:PBLN_000000000119309",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "어떤 회사가 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119309#eligibility_api:0",
+    "BIZINFO:PBLN_000000000119309#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청 가능한 회사의 구체적인 자격은 확인하기 어렵습니다. 일반적으로 시니어인턴십은 고령자 채용을 계획하는 기업을 대상으로 하지만, 업종·고용보험 가입 여부 등 세부 요건은 이 공고의 모집 안내를 확인해야 합니다.",
+   "error": null,
+   "seconds": 43.623,
+   "llm_calls": 1,
+   "tokens_in": 116,
+   "tokens_out": 71
+  },
+  {
+   "qid": "Q123",
+   "notice_id": "BIZINFO:PBLN_000000000119309",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 해? 연락처 알려줘",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119309#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청 절차와 위더스 담당자 연락처는 확인할 수 없습니다. 공고문에서 신청 방법·접수처를 확인하거나, 위더스 공식 홈페이지의 사업 담당 부서에 문의해 주세요.",
+   "error": null,
+   "seconds": 43.628,
+   "llm_calls": 1,
+   "tokens_in": 117,
+   "tokens_out": 55
+  },
+  {
+   "qid": "Q124",
+   "notice_id": "BIZINFO:PBLN_000000000119309",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "제외대상",
+   "question": "사업주 가족을 채용해도 지원금 받을 수 있어?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문을 확인할 수 없어 가족 채용이 지원 대상인지 단정하기 어렵습니다. 사업별로 사업주와의 친족 관계에 따른 제외 기준이 있을 수 있으니, 공고의 참여 제외 대상·지원 제외 요건을 확인하거나 위더스에 문의해 주세요.",
+   "error": null,
+   "seconds": 44.125,
+   "llm_calls": 1,
+   "tokens_in": 122,
+   "tokens_out": 67
+  },
+  {
+   "qid": "Q125",
+   "notice_id": "BIZINFO:PBLN_000000000126507",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "참여하면 어떤 혜택 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126507#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 구체적인 참여기업 혜택을 확인할 수 없습니다. 사업 특성상 특성화고 학생의 현장실습·채용 연계나 인력양성 지원이 포함될 수 있지만, 실제 지원 내용과 조건은 공고문을 확인해야 합니다. 공고문을 보내 주시면 혜택과 신청 요건을 정리해 드릴게요.",
+   "error": null,
+   "seconds": 45.357,
+   "llm_calls": 1,
+   "tokens_in": 111,
+   "tokens_out": 91
+  },
+  {
+   "qid": "Q126",
+   "notice_id": "BIZINFO:PBLN_000000000126507",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "우리 회사는 디자인 쪽인데 참여할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126507#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126507#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 디자인 업종의 참여 가능 여부를 확인하기 어렵습니다. 사업별·학교별 모집 분야나 기업 요건에 따라 달라질 수 있으니, 공고문에서 참여 가능 업종과 신청 자격을 확인해야 합니다. 공고문을 보내주시면 해당 내용을 살펴드릴게요.",
+   "error": null,
+   "seconds": 45.148,
+   "llm_calls": 1,
+   "tokens_in": 113,
+   "tokens_out": 75
+  },
+  {
+   "qid": "Q127",
+   "notice_id": "BIZINFO:PBLN_000000000126507",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126507#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 정확한 신청 경로와 절차는 확인하기 어렵습니다. 공고문에서 신청 기간·접수 시스템·제출 서류를 확인하거나, 공고를 게시한 기관에 문의해 주세요. 공고문을 보내주시면 신청 방법을 정리해 드릴게요.",
+   "error": null,
+   "seconds": 45.149,
+   "llm_calls": 1,
+   "tokens_in": 106,
+   "tokens_out": 71
+  },
+  {
+   "qid": "Q128",
+   "notice_id": "BIZINFO:PBLN_000000000126507",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "제외대상",
+   "question": "직원 몇 명 이하여야 한다는 기준 있어?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문을 확인할 수 없어 직원 수 기준이 있는지는 확답하기 어렵습니다. 공고문에서 ‘참여기업 자격’ 또는 ‘신청자격’ 항목을 확인해 주세요. 원문을 보내 주시면 기준을 찾아드릴게요.",
+   "error": null,
+   "seconds": 45.358,
+   "llm_calls": 1,
+   "tokens_in": 112,
+   "tokens_out": 63
+  },
+  {
+   "qid": "Q129",
+   "notice_id": "BIZINFO:PBLN_000000000126995",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "이 사업 선정되면 뭘 지원해줘?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126995#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 선정 기업에 제공되는 구체적인 지원 내용과 금액을 확인할 수 없습니다. 공고 원문이나 사업 공고 링크를 보내주시면 지원 항목과 대상 요건을 확인해 드릴게요.",
+   "error": null,
+   "seconds": 46.299,
+   "llm_calls": 1,
+   "tokens_in": 131,
+   "tokens_out": 56
+  },
+  {
+   "qid": "Q130",
+   "notice_id": "BIZINFO:PBLN_000000000126995",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "석유화학 협력업체도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126995#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126995#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 석유화학 협력업체의 신청 가능 여부를 확인하기 어렵습니다. 공고문에서 지원 대상과 협력업체 포함 여부를 확인해야 하며, 원문을 보내주시면 함께 살펴보겠습니다.",
+   "error": null,
+   "seconds": 46.339,
+   "llm_calls": 1,
+   "tokens_in": 134,
+   "tokens_out": 59
+  },
+  {
+   "qid": "Q131",
+   "notice_id": "BIZINFO:PBLN_000000000126995",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어디로 하면 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126995#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청처를 확인하기 어렵습니다. 공고문에서 신청 방법과 접수처를 확인해 주세요.",
+   "error": null,
+   "seconds": 46.309,
+   "llm_calls": 1,
+   "tokens_in": 127,
+   "tokens_out": 32
+  },
+  {
+   "qid": "Q132",
+   "notice_id": "BIZINFO:PBLN_000000000126995",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "기업당 지원 금액이나 지원 횟수는 얼마나 돼?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 기업당 지원 금액이나 지원 횟수를 확인할 수 없습니다. 공고문 원문이나 사업 안내 자료를 보내주시면 해당 내용을 확인해 드릴게요.",
+   "error": null,
+   "seconds": 46.582,
+   "llm_calls": 1,
+   "tokens_in": 134,
+   "tokens_out": 46
+  },
+  {
+   "qid": "Q133",
+   "notice_id": "BIZINFO:PBLN_000000000120715",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "보증 한도는 최대 얼마고 이자 지원은 어떻게 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000120715#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 보증 한도와 이자 지원 조건은 확인할 수 없습니다. 공고문이나 관련 안내 링크를 보내주시면 정확히 확인해 드릴게요.",
+   "error": null,
+   "seconds": 47.925,
+   "llm_calls": 1,
+   "tokens_in": 123,
+   "tokens_out": 44
+  },
+  {
+   "qid": "Q134",
+   "notice_id": "BIZINFO:PBLN_000000000120715",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "신용점수가 몇 점 이상이어야 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000120715#title_summary:0",
+    "BIZINFO:PBLN_000000000120715#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청 가능한 신용점수 기준은 확인할 수 없습니다. 공고문이나 광주신용보증재단의 안내에서 자격 요건을 확인해 주세요.",
+   "error": null,
+   "seconds": 47.606,
+   "llm_calls": 1,
+   "tokens_in": 121,
+   "tokens_out": 46
+  },
+  {
+   "qid": "Q135",
+   "notice_id": "BIZINFO:PBLN_000000000120715",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어디서 해? 앱으로도 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000120715#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청처와 앱 신청 가능 여부를 확인하기 어렵습니다. 광주신용보증재단이나 광주광역시의 공고 원문에서 접수 방법을 확인해 주세요.",
+   "error": null,
+   "seconds": 47.938,
+   "llm_calls": 1,
+   "tokens_in": 119,
+   "tokens_out": 50
+  },
+  {
+   "qid": "Q136",
+   "notice_id": "BIZINFO:PBLN_000000000120715",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "제외대상",
+   "question": "세금 체납 중이면 신청 못 해?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 세금 체납이 신청 제한 사유인지 확인할 수 없습니다. 공고의 신청 제외 대상·보증 제한 조건을 확인하거나 광주신용보증재단에 문의해 보세요.",
+   "error": null,
+   "seconds": 47.926,
+   "llm_calls": 1,
+   "tokens_in": 117,
+   "tokens_out": 52
+  },
+  {
+   "qid": "Q137",
+   "notice_id": "BIZINFO:PBLN_000000000124379",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "대기업도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000124379#title_summary:0",
+    "BIZINFO:PBLN_000000000124379#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 대기업의 신청 가능 여부를 확인하기 어렵습니다. 공고 원문에서 지원 대상과 기업 규모 제한을 확인해야 하며, 원문을 보내주시면 함께 살펴봐 드릴게요.",
+   "error": null,
+   "seconds": 48.532,
+   "llm_calls": 1,
+   "tokens_in": 108,
+   "tokens_out": 53
+  },
+  {
+   "qid": "Q138",
+   "notice_id": "BIZINFO:PBLN_000000000124379",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "어떤 컨설팅을 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000124379#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 지원 가능한 컨설팅의 구체적인 종류를 확인하기 어렵습니다. 공고 원문이나 신청 안내를 보내 주시면 지원 분야와 내용을 정리해 드릴게요.",
+   "error": null,
+   "seconds": 49.492,
+   "llm_calls": 1,
+   "tokens_in": 109,
+   "tokens_out": 48
+  },
+  {
+   "qid": "Q139",
+   "notice_id": "BIZINFO:PBLN_000000000124379",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000124379#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청 기간·접수처·제출서류는 확인할 수 없습니다. 공고문에서 ‘신청 방법’ 또는 ‘접수’ 항목을 확인해 주세요. 공고문을 보내주시면 신청 절차를 정리해 드릴게요.",
+   "error": null,
+   "seconds": 49.169,
+   "llm_calls": 1,
+   "tokens_in": 105,
+   "tokens_out": 66
+  },
+  {
+   "qid": "Q140",
+   "notice_id": "BIZINFO:PBLN_000000000124379",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "컨설팅 받으면 비용은 기업이 얼마나 부담해야 돼?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 기업 부담액이나 지원 비율은 확인할 수 없습니다. 공고문에서 ‘지원 내용·기업 부담금’ 항목을 확인해야 하며, 해당 내용을 보내주시면 부담액을 함께 살펴보겠습니다.",
+   "error": null,
+   "seconds": 49.128,
+   "llm_calls": 1,
+   "tokens_in": 115,
+   "tokens_out": 56
+  },
+  {
+   "qid": "Q141",
+   "notice_id": "BIZINFO:PBLN_000000000122497",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "참여하면 기업한테 뭘 지원해줘?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000122497#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 기업 지원 내용은 정확히 확인하기 어렵습니다. 공고명만으로는 지원금 지급 여부나 지원 항목을 단정할 수 없으니, 공고문을 보내주시면 기업이 받는 지원을 정리해드릴게요.",
+   "error": null,
+   "seconds": 49.744,
+   "llm_calls": 1,
+   "tokens_in": 121,
+   "tokens_out": 64
+  },
+  {
+   "qid": "Q142",
+   "notice_id": "BIZINFO:PBLN_000000000122497",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "직원 몇 명 이상이어야 신청 가능해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000122497#title_summary:0",
+    "BIZINFO:PBLN_000000000122497#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청 가능한 최소 직원 수를 확인할 수 없습니다. 공고문이나 신청 자격 부분을 보내주시면 확인해드릴게요.",
+   "error": null,
+   "seconds": 50.295,
+   "llm_calls": 1,
+   "tokens_in": 119,
+   "tokens_out": 39
+  },
+  {
+   "qid": "Q143",
+   "notice_id": "BIZINFO:PBLN_000000000122497",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000122497#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 정확한 신청 절차와 제출 서류는 확인할 수 없습니다. 공고문에서 접수처와 신청 기간을 확인하거나, 주관기관의 공식 안내를 보내주시면 신청 방법을 정리해 드릴게요.",
+   "error": null,
+   "seconds": 50.754,
+   "llm_calls": 1,
+   "tokens_in": 114,
+   "tokens_out": 59
+  },
+  {
+   "qid": "Q144",
+   "notice_id": "BIZINFO:PBLN_000000000122497",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "신청방법·서류",
+   "question": "이메일로 신청할 때 어떤 서류를 내야 돼?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 이메일 신청 시 제출해야 하는 서류를 확인할 수 없습니다. 공고문에서 ‘신청 방법·제출 서류’ 항목을 확인하거나, 공고문을 보내주시면 필요한 서류를 정리해드릴게요.",
+   "error": null,
+   "seconds": 50.878,
+   "llm_calls": 1,
+   "tokens_in": 123,
+   "tokens_out": 62
+  },
+  {
+   "qid": "Q145",
+   "notice_id": "BIZINFO:PBLN_000000000128049",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128049#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 신청 방법을 확인할 수 없습니다. 공고 원문이나 접수 링크를 보내 주시면 신청 절차와 제출 서류를 확인해 드릴게요.",
+   "error": null,
+   "seconds": 51.097,
+   "llm_calls": 1,
+   "tokens_in": 103,
+   "tokens_out": 44
+  },
+  {
+   "qid": "Q146",
+   "notice_id": "BIZINFO:PBLN_000000000128049",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "어떤 기업이 참여할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128049#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128049#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 참여 자격을 확인할 수 없습니다. 모집 대상이 제주 소재 기업인지, 업종·규모 제한이 있는지는 공고문에서 확인해야 합니다. 공고문을 보내주시면 자격 요건을 정리해 드릴게요.",
+   "error": null,
+   "seconds": 51.906,
+   "llm_calls": 1,
+   "tokens_in": 106,
+   "tokens_out": 63
+  },
+  {
+   "qid": "Q147",
+   "notice_id": "BIZINFO:PBLN_000000000128049",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "전시는 어디서 하고 어떤 식으로 홍보해줘?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128049#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 전시장 위치와 홍보 방식은 확인할 수 없습니다. 공고문을 보내주시면 해당 내용을 찾아 정리해 드릴게요.",
+   "error": null,
+   "seconds": 53.031,
+   "llm_calls": 1,
+   "tokens_in": 111,
+   "tokens_out": 40
+  },
+  {
+   "qid": "Q148",
+   "notice_id": "BIZINFO:PBLN_000000000128049",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "평가·선정",
+   "question": "참여 업체는 몇 곳 뽑고 어떤 기준으로 선정해?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 참여 업체 모집 규모와 선정 기준은 확인할 수 없습니다. 공고문이나 링크를 보내주시면 해당 내용을 찾아 정리해 드릴게요.",
+   "error": null,
+   "seconds": 52.192,
+   "llm_calls": 1,
+   "tokens_in": 113,
+   "tokens_out": 42
+  },
+  {
+   "qid": "Q149",
+   "notice_id": "BIZINFO:PBLN_000000000119489",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "기업 지원금은 얼마씩 나와?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119489#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 기업 지원금 액수는 확인할 수 없습니다. 지원금은 인턴 운영 방식이나 참여 인원 등에 따라 달라질 수 있으니, 공고문 또는 주관기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 52.633,
+   "llm_calls": 1,
+   "tokens_in": 110,
+   "tokens_out": 54
+  },
+  {
+   "qid": "Q150",
+   "notice_id": "BIZINFO:PBLN_000000000119489",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "직원 몇 명 이상이어야 참여할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119489#title_summary:0",
+    "BIZINFO:PBLN_000000000119489#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 정확한 인원 기준은 확인할 수 없습니다. 공고문을 보내주시면 참여 가능 인원 기준과 예외 조건까지 확인해 드릴게요.",
+   "error": null,
+   "seconds": 54.364,
+   "llm_calls": 1,
+   "tokens_in": 112,
+   "tokens_out": 230
+  },
+  {
+   "qid": "Q151",
+   "notice_id": "BIZINFO:PBLN_000000000119489",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 하면 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119489#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 정확한 신청 방법은 확인하기 어렵습니다. 모집 공고에서 신청 기간·접수처·제출서류를 확인해 주세요. 공고문을 보내주시면 신청 절차를 정리해 드릴게요.",
+   "error": null,
+   "seconds": 53.544,
+   "llm_calls": 1,
+   "tokens_in": 108,
+   "tokens_out": 58
+  },
+  {
+   "qid": "Q152",
+   "notice_id": "BIZINFO:PBLN_000000000119489",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "평가·선정",
+   "question": "참여기업은 어떤 기준으로 뽑아?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 참여기업 선정 기준을 정확히 확인할 수 없습니다. 공고문이나 신청 안내 자료를 보내주시면 기준을 찾아 정리해 드릴게요.",
+   "error": null,
+   "seconds": 53.854,
+   "llm_calls": 1,
+   "tokens_in": 112,
+   "tokens_out": 43
+  },
+  {
+   "qid": "Q153",
+   "notice_id": "BIZINFO:PBLN_000000000126763",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "이 사업에서 어떤 걸 지원해줘?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126763#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명만으로는 구체적인 지원 항목을 확인하기 어렵습니다. 사업 안내문이나 공고 링크를 보내주시면 지원 내용과 대상, 신청 조건을 확인해 드릴게요.",
+   "error": null,
+   "seconds": 54.363,
+   "llm_calls": 1,
+   "tokens_in": 108,
+   "tokens_out": 47
+  },
+  {
+   "qid": "Q154",
+   "notice_id": "BIZINFO:PBLN_000000000126763",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "사업자등록 안 돼 있어도 신청 가능해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126763#title_summary:0",
+    "BIZINFO:PBLN_000000000126763#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 사업자등록이 없어도 신청 가능한지는 확인할 수 없습니다. 공고의 신청자격이나 제출서류에 사업자등록증이 필수로 적혀 있는지 확인해 주세요.",
+   "error": null,
+   "seconds": 54.739,
+   "llm_calls": 1,
+   "tokens_in": 111,
+   "tokens_out": 50
+  },
+  {
+   "qid": "Q155",
+   "notice_id": "BIZINFO:PBLN_000000000126763",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 접수해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126763#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 접수 방법을 확인할 수 없습니다. 공고문에서 접수처, 온라인·방문·우편 여부와 제출기한을 확인해 주세요. 공고문을 보내 주시면 접수 방법을 찾아 정리해 드릴게요.",
+   "error": null,
+   "seconds": 55.084,
+   "llm_calls": 1,
+   "tokens_in": 106,
+   "tokens_out": 63
+  },
+  {
+   "qid": "Q156",
+   "notice_id": "BIZINFO:PBLN_000000000126763",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "기업당 최대 얼마까지 지원받을 수 있어?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 기업당 최대 지원금은 확인하기 어렵습니다. 공고문이나 지원사업 안내 페이지를 보내주시면 확인해 드릴게요.",
+   "error": null,
+   "seconds": 55.329,
+   "llm_calls": 1,
+   "tokens_in": 110,
+   "tokens_out": 39
+  },
+  {
+   "qid": "Q157",
+   "notice_id": "BIZINFO:PBLN_000000000127602",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "참여하면 어떤 혜택 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000127602#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 제공되지 않아 참여기업 혜택을 정확히 확인할 수 없습니다. 공고문을 보내주시면 지원 내용과 혜택을 정리해드릴게요.",
+   "error": null,
+   "seconds": 55.5,
+   "llm_calls": 1,
+   "tokens_in": 105,
+   "tokens_out": 46
+  },
+  {
+   "qid": "Q158",
+   "notice_id": "BIZINFO:PBLN_000000000127602",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "숙박업체도 참여할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000127602#eligibility_api:0",
+    "BIZINFO:PBLN_000000000127602#title_summary:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문을 확인할 수 없어 숙박업체의 참여 가능 여부는 단정하기 어렵습니다. 공고의 참여 대상·업종 기준을 확인하거나 원문을 보내주시면 함께 확인해드릴게요.",
+   "error": null,
+   "seconds": 55.857,
+   "llm_calls": 1,
+   "tokens_in": 105,
+   "tokens_out": 53
+  },
+  {
+   "qid": "Q159",
+   "notice_id": "BIZINFO:PBLN_000000000127602",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000127602#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 신청 기간·접수처·제출서류는 확인할 수 없습니다. 공고문에서 신청 방법과 접수 링크를 확인하거나, 주관기관의 공식 안내 페이지에서 ‘2027년 코리아그랜드세일 참여기업 모집’을 검색해 주세요.",
+   "error": null,
+   "seconds": 56.34,
+   "llm_calls": 1,
+   "tokens_in": 100,
+   "tokens_out": 66
+  },
+  {
+   "qid": "Q160",
+   "notice_id": "BIZINFO:PBLN_000000000127602",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "참여하려면 참가비 내야 해?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "llm_only"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 원문이 없어 참가비가 있는지는 확인할 수 없습니다. 공고문에서 참가비·수수료 항목을 확인하거나 주관기관에 문의해 주세요.",
+   "error": null,
+   "seconds": 56.452,
+   "llm_calls": 1,
+   "tokens_in": 104,
+   "tokens_out": 42
+  }
+ ]
+}

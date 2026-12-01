@@ -70,6 +70,8 @@ class TestCragV2(unittest.TestCase):
         self.assertIn("refine_knowledge", done["tools_used"])
         self.assertNotIn("abstain", done["tools_used"])
         self.assertNotIn("abstain_guide", done["tools_used"])  # 근거가 있으면 안내 문구 없이 답한다
+        self.assertTrue(done["context"])                         # 답변에 넘긴 근거 청크(평가용)
+        self.assertTrue(any(c.startswith("N1#support_details") for c in done["context"]))  # 관련(자금) 청크가 근거에 있다
         text = " ".join(e.get("text", "") for e in ev if e["type"] == "token")
         self.assertNotIn("확인되지 않았습니다", text)
 
@@ -238,6 +240,69 @@ class TestEvalCragScore(unittest.TestCase):
         self.assertEqual(a, b)
         self.assertFalse(set(a["dev"]) & set(a["test"]))
         self.assertTrue(any(q.startswith("N") for q in a["test"]) and any(q.startswith("N") for q in a["dev"]))
+
+
+class TestEvalNoticeQaScore(unittest.TestCase):
+    """골든셋 채점(tools/eval_notice_qa.py). 모델·데이터 없이 손으로 만든 행으로 계산을 확인한다."""
+
+    @staticmethod
+    def row(qid, kind, gold, ctx=(), retrieved=(), reason=None, outcome="answered", provider=None, text="", tools=(),
+            question="지원 금액은?", stratum="KSTARTUP"):
+        return {"qid": qid, "kind": kind, "chunk_ids": list(gold), "context": list(ctx), "retrieved": list(retrieved),
+                "cited": [], "reason_code": reason, "outcome": outcome, "provider": provider, "text": text,
+                "tools_used": list(tools), "question": question, "stratum": stratum}
+
+    def test_score_counts(self):
+        from tools.eval_notice_qa import score
+
+        rows = [
+            self.row("Q1", "answerable", ["a", "b"], ctx=["a", "x"], retrieved=["a", "b", "x"]),          # 적중, 재현 1/2, 정밀 1/2
+            self.row("Q2", "answerable", ["c"], ctx=["y"], retrieved=["c", "y"]),                          # 빗나감(검색엔 있음)
+            self.row("Q3", "answerable", ["d"], reason="NO_EVIDENCE", outcome="held"),                     # 잘못 거절
+            self.row("N1", "unanswerable", [], reason="NO_EVIDENCE", outcome="held", text="… https://x",
+                     tools=["abstain", "abstain_guide"]),                                                    # 올바른 거절 + 안내 + 링크
+            self.row("N2", "unanswerable", [], ctx=["z"]),                                                 # 답 없는데 답함
+        ]
+        m = score(rows)
+        a, u = m["answerable_metrics"], m["unanswerable_metrics"]
+        self.assertEqual(a["context_hit"], round(1 / 3, 4))
+        self.assertEqual(a["retrieval_hit"], round(2 / 3, 4))
+        self.assertEqual(a["context_recall"], round((0.5 + 0 + 0) / 3, 4))
+        self.assertEqual(a["context_precision"], round((0.5 + 0) / 2, 4))
+        self.assertEqual(a["false_abstain"], round(1 / 3, 4))
+        self.assertEqual((u["abstain_rate"], u["with_guide"], u["with_link"]), (0.5, 1.0, 1.0))
+        self.assertEqual((m["abstain"]["tp"], m["abstain"]["fp"], m["abstain"]["fn"]), (1, 1, 1))
+
+    def test_style_only_counts_model_answers(self):
+        from tools.eval_notice_qa import CONCLUSION_FIRST, is_yes_no, score
+
+        self.assertTrue(is_yes_no("벤처투자회사도 여기 입점 신청할 수 있어?"))
+        self.assertTrue(is_yes_no("시흥 말고 다른 지역 회사도 받을 수 있어?"))
+        self.assertFalse(is_yes_no("지원 금액은 얼마야?"))
+        self.assertFalse(is_yes_no("유럽 전시회 나가면 얼마까지 지원돼?"))   # 의문사가 있으면 예·아니요 질문이 아니다
+        self.assertFalse(is_yes_no("이거 참여하면 뭘 지원받을 수 있어?"))
+        self.assertTrue(CONCLUSION_FIRST.search("아니요, 지원 대상은 시흥시 소재 중소기업입니다."))
+        self.assertTrue(CONCLUSION_FIRST.search("공고 내용만으로는 단정하기 어렵습니다. …"))
+        self.assertFalse(CONCLUSION_FIRST.search("지원 대상은 시흥시 소재 중소기업이므로 받을 수 없습니다."))
+        q = "다른 지역 회사도 받을 수 있어?"
+        rows = [self.row("Q1", "answerable", ["a"], ctx=["a"], provider="gpt", text="아니요, 시흥시 소재여야 합니다.", question=q),
+                self.row("Q2", "answerable", ["b"], ctx=["b"], provider="gpt", text="시흥시 소재여야 합니다.", question=q),
+                self.row("Q3", "answerable", ["c"], ctx=["c"], provider=None, text="「공고」 …", question=q)]  # 템플릿 답은 뺀다
+        st = score(rows)["style"]
+        self.assertEqual((st["yes_no_answered_by_model"], st["conclusion_first"]), (2, 0.5))
+
+
+class TestRagasSummary(unittest.TestCase):
+    def test_clean_and_summarize(self):
+        from tools.eval_ragas import clean_answer, summarize
+
+        self.assertEqual(clean_answer("네, 대상입니다.[N1#a:0] 자세한 내용은 공고 원문에서 확인해 주세요."), "네, 대상입니다.")
+        rows = [{"kind": "answerable", "reason_code": None, "provider": "gpt"}, {"kind": "answerable", "reason_code": "NO_EVIDENCE"},
+                {"kind": "unanswerable", "reason_code": "NO_EVIDENCE"}]
+        judged = [{"qid": "Q1", "faithfulness": 0.5, "relevancy": 1.0, "correctness": 1.0, "correctness_label": "correct"}]
+        s = summarize(rows, judged)
+        self.assertEqual((s["faithfulness"], s["answer_correctness"], s["answer_correctness_all"]), (0.5, 1.0, 0.5))
+        self.assertEqual(s["not_judged_abstained"], 1)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,101 @@
+{
+ "made_at": "2026-12-01T09:32:49",
+ "run": "data\\eval\\notice_qa\\v1\\runs\\ladder1_llm_only_gpt.json",
+ "run_crag": "llm_only",
+ "run_qa_prompt": "llm_only",
+ "judge_model": "gpt-6-luna",
+ "summary": {
+  "answerable": 120,
+  "judged": 4,
+  "judge_errors": 0,
+  "not_judged_abstained": 116,
+  "not_judged_no_model_answer": 0,
+  "faithfulness": 0.0,
+  "answer_relevancy": 0.625,
+  "answer_correctness": 0.375,
+  "answer_correctness_all": 0.0125,
+  "correctness_labels": {
+   "correct": 1,
+   "partial": 1,
+   "incorrect": 2
+  }
+ },
+ "judge_tokens": {
+  "in": 2611,
+  "out": 1283
+ },
+ "judged": [
+  {
+   "qid": "Q001",
+   "faithfulness": 0.0,
+   "claims": [
+    {
+     "claim": "창업 2년 기업의 신청 가능 여부는 공고의 업력 기준을 확인해야 한다.",
+     "supported": false
+    },
+    {
+     "claim": "공고 원문이 없어 기준을 단정하기 어렵다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 0.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "신청 가능 여부를 답하지 않고 공고 확인을 안내했으며, 정답에 제시된 신청 조건도 빠져 있다."
+  },
+  {
+   "qid": "Q027",
+   "faithfulness": 0.0,
+   "claims": [
+    {
+     "claim": "강의는 온라인으로 진행됩니다.",
+     "supported": false
+    },
+    {
+     "claim": "참가비는 없습니다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "사람이 확인한 정답과 비교하면 온라인 강의이며 무료라는 답변의 핵심이 일치합니다. 다만 제공된 근거가 없어 두 주장은 근거로 뒷받침되지 않습니다."
+  },
+  {
+   "qid": "Q034",
+   "faithfulness": 0.0,
+   "claims": [
+    {
+     "claim": "공고명만으로는 신청 자격을 확정할 수 없다.",
+     "supported": false
+    },
+    {
+     "claim": "사업명이 ‘수출 중소·중견기업’을 대상으로 하므로, 수출하지 않는 대기업은 대상이 아닐 가능성이 높다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.0,
+   "correctness_label": "incorrect",
+   "reason": "정답은 ESG 경영에 관심 있는 국내 모든 규모의 기업이 대상이라 신청할 수 있다고 했지만, 답변은 신청할 수 없을 가능성이 높다고 했다. 근거가 제공되지 않아 답변의 주장도 뒷받침되지 않는다."
+  },
+  {
+   "qid": "Q106",
+   "faithfulness": 0.0,
+   "claims": [
+    {
+     "claim": "부모님 어업을 돕고 있다는 사실만으로는 신청 가능 여부를 판단하기 어렵다.",
+     "supported": false
+    },
+    {
+     "claim": "공고 원문이 없어 연령·독립경영 여부와 가족 어업 승계 관련 기준을 확인할 수 없다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 0.5,
+   "correctness": 0.0,
+   "correctness_label": "incorrect",
+   "reason": "정답은 부모 등 경영주와 함께 수산업을 경영해 독립경영이 아닌 경우 선정 제외라고 명시하지만, 답변은 신청할 수 없다는 결론을 제시하지 않았다."
+  }
+ ]
+}

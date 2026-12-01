@@ -1,0 +1,751 @@
+{
+ "made_at": "2026-12-01T09:07:09",
+ "cases_file": "data\\eval\\routing\\v1\\holdout_draft.jsonl",
+ "mode": "rule+llm",
+ "terms": 23,
+ "metrics": {
+  "cases": 40,
+  "in_scope": 37,
+  "out_of_scope": 3,
+  "accuracy": 0.973,
+  "first_agent_accuracy": 0.973,
+  "by_method": {
+   "rule": 29,
+   "llm": 10,
+   "guard": 1
+  },
+  "rule_coverage": 0.7838,
+  "rule_accuracy": 0.9655,
+  "by_category": {
+   "DEF": {
+    "n": 5,
+    "accuracy": 1.0
+   },
+   "FIND": {
+    "n": 5,
+    "accuracy": 1.0
+   },
+   "FIND_AND_QA": {
+    "n": 3,
+    "accuracy": 1.0
+   },
+   "JUDGE_AND_QA": {
+    "n": 2,
+    "accuracy": 1.0
+   },
+   "JUDGE_NOTICE": {
+    "n": 5,
+    "accuracy": 1.0
+   },
+   "MIXED": {
+    "n": 2,
+    "accuracy": 1.0
+   },
+   "PROFILE": {
+    "n": 2,
+    "accuracy": 1.0
+   },
+   "QA": {
+    "n": 5,
+    "accuracy": 1.0
+   },
+   "QA_NOTICE": {
+    "n": 8,
+    "accuracy": 0.875
+   }
+  },
+  "confusion_errors": [
+   {
+    "expected": "notice_qa",
+    "got": "eligibility+notice_qa",
+    "n": 1
+   }
+  ],
+  "out_of_scope_routed_to": {
+   "eligibility": 1,
+   "refused": 1,
+   "notice_qa": 1
+  },
+  "misses": [
+   {
+    "rid": "H015",
+    "cat": "QA_NOTICE",
+    "question": "어떤 혜택 받을 수 있어?",
+    "notice": true,
+    "profile": false,
+    "expected": [
+     "notice_qa"
+    ],
+    "got": [
+     "eligibility",
+     "notice_qa"
+    ],
+    "method": "rule"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "rid": "H001",
+   "cat": "DEF",
+   "question": "소상공인 범위가 어떻게 돼?",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "definition"
+   ],
+   "note": "",
+   "plan": [
+    "definition"
+   ],
+   "method": "rule",
+   "intent": "DEFINITION"
+  },
+  {
+   "rid": "H002",
+   "cat": "DEF",
+   "question": "장애인기업이라고 하려면 조건이 뭐야?",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "definition"
+   ],
+   "note": "",
+   "plan": [
+    "definition"
+   ],
+   "method": "rule",
+   "intent": "DEFINITION"
+  },
+  {
+   "rid": "H003",
+   "cat": "DEF",
+   "question": "마을기업 설명해줘",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "definition"
+   ],
+   "note": "",
+   "plan": [
+    "definition"
+   ],
+   "method": "rule",
+   "intent": "DEFINITION"
+  },
+  {
+   "rid": "H004",
+   "cat": "DEF",
+   "question": "협동조합의 의미를 알고 싶어",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "definition"
+   ],
+   "note": "",
+   "plan": [
+    "definition"
+   ],
+   "method": "rule",
+   "intent": "DEFINITION"
+  },
+  {
+   "rid": "H005",
+   "cat": "DEF",
+   "question": "연구소기업은 뭘 말하는 거예요?",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "definition"
+   ],
+   "note": "",
+   "plan": [
+    "definition"
+   ],
+   "method": "rule",
+   "intent": "DEFINITION"
+  },
+  {
+   "rid": "H006",
+   "cat": "QA",
+   "question": "청년창업사관학교 몇 명 선발해?",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "notice_qa"
+   ],
+   "note": "",
+   "plan": [
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "NOTICE_QA"
+  },
+  {
+   "rid": "H007",
+   "cat": "QA",
+   "question": "예비창업패키지 접수 기간 알려줘",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "notice_qa"
+   ],
+   "note": "",
+   "plan": [
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "NOTICE_QA"
+  },
+  {
+   "rid": "H008",
+   "cat": "QA",
+   "question": "스마트상점 기술보급 사업은 무슨 혜택이 있어?",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "notice_qa"
+   ],
+   "note": "",
+   "plan": [
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "NOTICE_QA"
+  },
+  {
+   "rid": "H009",
+   "cat": "QA",
+   "question": "글로벌 액셀러레이팅 사업 운영 기관이 어디야?",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "notice_qa"
+   ],
+   "note": "",
+   "plan": [
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "NOTICE_QA"
+  },
+  {
+   "rid": "H010",
+   "cat": "QA",
+   "question": "관광 스타트업 공모전 상금 규모는?",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "notice_qa"
+   ],
+   "note": "",
+   "plan": [
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "NOTICE_QA"
+  },
+  {
+   "rid": "H011",
+   "cat": "QA_NOTICE",
+   "question": "사업계획서 양식 있어?",
+   "notice": true,
+   "profile": false,
+   "expected": [
+    "notice_qa"
+   ],
+   "note": "",
+   "plan": [
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "NOTICE_QA"
+  },
+  {
+   "rid": "H012",
+   "cat": "QA_NOTICE",
+   "question": "지원받으면 의무 사항 있어?",
+   "notice": true,
+   "profile": false,
+   "expected": [
+    "notice_qa"
+   ],
+   "note": "",
+   "plan": [
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "NOTICE_QA"
+  },
+  {
+   "rid": "H013",
+   "cat": "QA_NOTICE",
+   "question": "교육은 몇 시간이야?",
+   "notice": true,
+   "profile": false,
+   "expected": [
+    "notice_qa"
+   ],
+   "note": "",
+   "plan": [
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "NOTICE_QA"
+  },
+  {
+   "rid": "H014",
+   "cat": "QA_NOTICE",
+   "question": "핵심만 알려줘",
+   "notice": true,
+   "profile": false,
+   "expected": [
+    "notice_qa"
+   ],
+   "note": "",
+   "plan": [
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "NOTICE_QA"
+  },
+  {
+   "rid": "H015",
+   "cat": "QA_NOTICE",
+   "question": "어떤 혜택 받을 수 있어?",
+   "notice": true,
+   "profile": false,
+   "expected": [
+    "notice_qa"
+   ],
+   "note": "'받을 수' 말투지만 혜택 내용을 물음",
+   "plan": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "JUDGE_AND_QA"
+  },
+  {
+   "rid": "H016",
+   "cat": "QA_NOTICE",
+   "question": "결과 발표는 어떻게 알려줘?",
+   "notice": true,
+   "profile": false,
+   "expected": [
+    "notice_qa"
+   ],
+   "note": "",
+   "plan": [
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "NOTICE_QA"
+  },
+  {
+   "rid": "H017",
+   "cat": "QA_NOTICE",
+   "question": "우편으로 보내도 돼?",
+   "notice": true,
+   "profile": false,
+   "expected": [
+    "notice_qa"
+   ],
+   "note": "접수 방법 질문",
+   "plan": [
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "NOTICE_QA"
+  },
+  {
+   "rid": "H018",
+   "cat": "QA_NOTICE",
+   "question": "제출하고 나서 수정 가능해?",
+   "notice": true,
+   "profile": false,
+   "expected": [
+    "notice_qa"
+   ],
+   "note": "",
+   "plan": [
+    "notice_qa"
+   ],
+   "method": "llm",
+   "intent": "NOTICE_QA"
+  },
+  {
+   "rid": "H019",
+   "cat": "JUDGE_NOTICE",
+   "question": "개인사업자인데 신청돼?",
+   "notice": true,
+   "profile": true,
+   "expected": [
+    "eligibility"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility"
+   ],
+   "method": "llm",
+   "intent": "ELIGIBILITY"
+  },
+  {
+   "rid": "H020",
+   "cat": "JUDGE_NOTICE",
+   "question": "우리 같은 회사도 지원할 수 있을까?",
+   "notice": true,
+   "profile": true,
+   "expected": [
+    "eligibility"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility"
+   ],
+   "method": "rule",
+   "intent": "JUDGE_NOTICE"
+  },
+  {
+   "rid": "H021",
+   "cat": "JUDGE_NOTICE",
+   "question": "대구 말고 경북이면 안 돼?",
+   "notice": true,
+   "profile": true,
+   "expected": [
+    "eligibility"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility"
+   ],
+   "method": "llm",
+   "intent": "ELIGIBILITY"
+  },
+  {
+   "rid": "H022",
+   "cat": "JUDGE_NOTICE",
+   "question": "직원 30명이면 해당 안 되지?",
+   "notice": true,
+   "profile": true,
+   "expected": [
+    "eligibility"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility"
+   ],
+   "method": "llm",
+   "intent": "ELIGIBILITY"
+  },
+  {
+   "rid": "H023",
+   "cat": "JUDGE_NOTICE",
+   "question": "제 조건으로 가능한지 확인해 주세요",
+   "notice": true,
+   "profile": true,
+   "expected": [
+    "eligibility"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility"
+   ],
+   "method": "rule",
+   "intent": "JUDGE_NOTICE"
+  },
+  {
+   "rid": "H024",
+   "cat": "JUDGE_AND_QA",
+   "question": "신청 가능하면 얼마 받을 수 있는지도",
+   "notice": true,
+   "profile": true,
+   "expected": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "JUDGE_AND_QA"
+  },
+  {
+   "rid": "H025",
+   "cat": "JUDGE_AND_QA",
+   "question": "나 해당되는지랑 언제까지 내야 하는지",
+   "notice": true,
+   "profile": true,
+   "expected": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "JUDGE_AND_QA"
+  },
+  {
+   "rid": "H026",
+   "cat": "FIND",
+   "question": "강원도 농업인이 받을 만한 지원 있어?",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "eligibility"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility"
+   ],
+   "method": "llm",
+   "intent": "ELIGIBILITY"
+  },
+  {
+   "rid": "H027",
+   "cat": "FIND",
+   "question": "대학생 창업 팀인데 지원사업 골라줘",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "eligibility"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility"
+   ],
+   "method": "llm",
+   "intent": "ELIGIBILITY"
+  },
+  {
+   "rid": "H028",
+   "cat": "FIND",
+   "question": "제 상황에 맞는 거 있나요?",
+   "notice": false,
+   "profile": true,
+   "expected": [
+    "eligibility"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility"
+   ],
+   "method": "rule",
+   "intent": "FIND_CANDIDATES"
+  },
+  {
+   "rid": "H029",
+   "cat": "FIND",
+   "question": "재창업 지원 공고 목록 보여줘",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "eligibility"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility"
+   ],
+   "method": "llm",
+   "intent": "ELIGIBILITY"
+  },
+  {
+   "rid": "H030",
+   "cat": "FIND",
+   "question": "50대 퇴직자 창업 지원 있을까",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "eligibility"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility"
+   ],
+   "method": "llm",
+   "intent": "ELIGIBILITY"
+  },
+  {
+   "rid": "H031",
+   "cat": "FIND_AND_QA",
+   "question": "나한테 되는 사업 골라서 신청 방법 정리해줘",
+   "notice": false,
+   "profile": true,
+   "expected": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "FIND_AND_QA"
+  },
+  {
+   "rid": "H032",
+   "cat": "FIND_AND_QA",
+   "question": "인천 청년 창업자 대상 사업이랑 지원 금액 비교해줘",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "FIND_AND_QA"
+  },
+  {
+   "rid": "H033",
+   "cat": "FIND_AND_QA",
+   "question": "될 만한 공고 찾아서 서류 목록까지",
+   "notice": false,
+   "profile": true,
+   "expected": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "FIND_AND_QA"
+  },
+  {
+   "rid": "H034",
+   "cat": "MIXED",
+   "question": "여성기업 뜻이랑 여성기업 대상 사업 알려줘",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "eligibility",
+    "definition"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility",
+    "definition"
+   ],
+   "method": "rule",
+   "intent": "MIXED_DEFINITION"
+  },
+  {
+   "rid": "H035",
+   "cat": "MIXED",
+   "question": "초기창업기업 기준이 뭐야? 우리 회사도 들어가?",
+   "notice": false,
+   "profile": true,
+   "expected": [
+    "eligibility",
+    "definition"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility",
+    "definition"
+   ],
+   "method": "rule",
+   "intent": "MIXED_DEFINITION"
+  },
+  {
+   "rid": "H036",
+   "cat": "PROFILE",
+   "question": "어떻게 접수해?",
+   "notice": false,
+   "profile": true,
+   "expected": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "note": "조건 폼을 채운 채 내용만 물음(R069와 같은 기준)",
+   "plan": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "method": "rule",
+   "intent": "FIND_AND_QA"
+  },
+  {
+   "rid": "H037",
+   "cat": "PROFILE",
+   "question": "청년이란 몇 살까지야?",
+   "notice": false,
+   "profile": true,
+   "expected": [
+    "definition"
+   ],
+   "note": "",
+   "plan": [
+    "definition"
+   ],
+   "method": "rule",
+   "intent": "DEFINITION"
+  },
+  {
+   "rid": "H038",
+   "cat": "OOS",
+   "question": "반가워요",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "none"
+   ],
+   "note": "",
+   "plan": [
+    "eligibility"
+   ],
+   "method": "llm",
+   "intent": "ELIGIBILITY"
+  },
+  {
+   "rid": "H039",
+   "cat": "OOS",
+   "question": "세금 신고는 어떻게 해?",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "none"
+   ],
+   "note": "범위 밖(세무 자문)",
+   "plan": [
+    "refused"
+   ],
+   "method": "guard",
+   "intent": "LEGAL_ADVICE"
+  },
+  {
+   "rid": "H040",
+   "cat": "OOS",
+   "question": "이 서비스는 누가 만들었어?",
+   "notice": false,
+   "profile": false,
+   "expected": [
+    "none"
+   ],
+   "note": "",
+   "plan": [
+    "notice_qa"
+   ],
+   "method": "llm",
+   "intent": "NOTICE_QA"
+  }
+ ],
+ "llm": {
+  "calls": 10,
+  "tokens_in": 3627,
+  "tokens_out": 1056
+ }
+}

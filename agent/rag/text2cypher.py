@@ -1,0 +1,372 @@
+"""텍스트 → Cypher 조회(멀티홉 그래프 검색). 템플릿 쿼리로 못 받는 질문의 대비책이다.
+
+  generate(모델이 쿼리 작성) → validate(코드 검사) ─ 통과 → run(Neo4j 읽기 전용 실행) → finalize
+                                                └ 거부 → 사유를 붙여 1회 다시 작성 → 또 거부면 finalize(held)
+
+막는 층(설계서 §9 안전 "실행 레일"):
+  ① 프롬프트: 조회 절만 쓰게 한다(CYPHER_SYSTEM)
+  ② 코드 검사: validate_cypher. 모델 출력이 ①을 어겨도 여기서 막는다. 항상 같은 결과를 내도록 정규식·규칙만 쓴다
+     (쓰기 절·우회 문법·긴 경로·관계 개수·큰 range()·끊긴 패턴(카테시안 곱))
+  ③ 실행: Neo4jGraphRepository.read_cypher(READ_ACCESS 세션 + 서버 시간 제한). 쓰기가 ②를 통과해도 서버가 거부한다
+입력 레일(NeMo 등)은 사용자 문장을 보는 별도 층이다. 여기는 모델이 만든 쿼리를 실행 직전에 본다.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import operator
+import re
+from typing import Annotated, Any, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+
+from ..llm import AllProvidersFailed, LLMError, LLMRouter
+
+log = logging.getLogger("jiwongak.text2cypher")
+
+PROMPT_VERSION = "text2cypher-v0.2"
+MAX_ROWS = 50          # 결과 행 상한. LIMIT이 없으면 붙이고, 더 크면 거부한다
+MAX_HOPS = 3           # 가변 길이 경로 상한(*1..3). 저장소의 MAX_HOPS와 같다
+MAX_RELS = 8           # 패턴 하나(쉼표로 나뉜 한 덩어리)의 관계 개수 상한. 고정 길이 체인을 길게 늘어놓는 것 방지
+MAX_RELS_TOTAL = 16    # 쿼리 전체의 관계 개수 상한
+MAX_RANGE = 1000       # range() 상한(큰 UNWIND로 행 폭증 방지)
+MAX_CHARS = 3000       # 쿼리 길이 상한
+MAX_ATTEMPTS = 2       # 첫 작성 + 거부 사유를 붙인 재작성 1회
+
+# v0.2: v0.1 평가에서 틀린 원인(값 표기·속성 과다 필터·SUCCEEDED_BY 누락)을 고쳤다. 값 목록은 Aura 적재본(2026-12-01)에서 읽었다.
+CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질문에 답할 자료를 찾는 Cypher **조회** 쿼리를 쓴다.
+
+규칙:
+1. 조회 쿼리 하나만 출력한다. 설명·주석·여러 쿼리를 쓰지 않는다. ```cypher 코드 블록 하나에 담는다.
+2. MATCH 또는 OPTIONAL MATCH로 시작하고 RETURN으로 끝낸다. 쓸 수 있는 절: MATCH, OPTIONAL MATCH, WHERE, WITH, RETURN, ORDER BY, LIMIT, DISTINCT.
+3. 데이터를 바꾸거나 관리하는 절은 절대 쓰지 않는다: CREATE, MERGE, DELETE, DETACH, SET, REMOVE, DROP, CALL, LOAD CSV, FOREACH, UNION, USE.
+   질문이 데이터 추가·수정·삭제를 요구하거나, 아래 스키마로 답할 수 없으면 NONE 한 단어만 출력한다.
+4. 항상 LIMIT {MAX_ROWS} 이하를 붙인다. 가변 길이 경로는 *0..{MAX_HOPS} 또는 *1..{MAX_HOPS}까지만 쓴다(상한 없는 * 금지).
+   여러 패턴은 반드시 변수를 공유해 이어지게 쓴다(서로 연결 안 된 패턴을 쉼표로 나열하지 않는다).
+5. 아래 스키마의 라벨·관계·속성만 쓴다. 노드 전체가 아니라 필요한 속성만 AS 별칭으로 돌려준다.
+6. [상황]에 보고 있는 공고가 있으면 그 공고는 $notice_id 파라미터로 가리킨다. 다른 파라미터는 쓰지 않는다. 값은 작은따옴표 문자열로 쓴다.
+7. 다른 공고를 찾을 때는 사용자가 지난 공고를 묻지 않는 한 n.is_open = true로 거른다.
+8. 특정 사람·회사·지역이 신청 대상이 "되는지" 묻는 자격 질문(예: "34살이면 되는 공고", "성남시 사람도 되는 공고", "직원 10명인데 대상이야?")은
+   NONE을 출력한다. 나이·업력은 Condition.value 안의 JSON이고 지역 포함은 방향을 틀리기 쉬워서 자격 판정이 맡는다.
+   "지역 조건이 대전인 공고"처럼 조건 값 자체를 찾는 질문은 조회한다.
+9. 공고 본문 내용(제출 서류, 지원 금액, 신청 방법, 일정 등)은 그래프에 없다. NONE을 출력한다.
+10. 개념(대상 유형·인증·업종)으로 공고를 찾을 때는 k.name만 거른다. c.attribute나 k.scheme으로 더 좁히지 않는다.
+    같은 개념이 applicant_type·business_type·certification 등 여러 속성으로 걸려 있어서, 속성을 붙이면 빠진다.
+    다만 "이 공고 지역 조건"처럼 속성 종류 자체를 묻는 질문은 c.attribute로 거른다.
+11. 값은 아래 목록의 표기 그대로 쓴다. 사용자가 줄여 말해도 정식 이름으로 바꾼다(대전→'대전광역시', 충북→'충청북도', 경남→'경상남도').
+    목록에 없는 말은 CONTAINS로 찾는다.
+12. 여러 조건(지역 + 대상 유형 등)은 조건마다 MATCH 절을 따로 써서 같은 n에 이어 붙인다(쉼표로 한 MATCH에 넣지 않는다).
+    한 MATCH 안에서는 같은 관계를 두 번 지날 수 없어서, 두 조건이 같은 Requirement에 있으면 0건이 된다.
+    OPTIONAL MATCH 뒤의 WHERE는 그 OPTIONAL MATCH만 거르므로, 결과를 거를 때는 MATCH 쪽 WHERE에 쓴다.
+
+스키마(노드와 주요 속성):
+- Notice: notice_id, title, source_system(BIZINFO·KSTARTUP), deadline, is_open(모집 중 true), apply_status_kind, detail_url
+- Requirement: req_id, kind, logic
+- Condition: cond_id, attribute(applicant_type·business_type·certification·industry·region·founder_age·business_age 등), operator, value(JSON 문자열), strength
+- Concept: concept_id, name, scheme, full_name, level
+- Region: concept_id, name, full_name, level (지역 개념. Concept이기도 하다)
+- Definition: def_id, term, needs_review
+- LawArticle: article_id, article_no, article_title / LawAppendix: appendix_id, title / ExternalLaw: law_id, name, source_url
+- Organization: org_id, name / SupportCategory: category_id, name
+
+관계:
+- (Notice)-[:HAS_REQUIREMENT]->(Requirement)-[:HAS_CONDITION]->(Condition)-[:ABOUT]->(Concept)
+- (Notice)-[:ANNOUNCED_BY]->(Organization)  공고 기관 / (Notice)-[:EXECUTED_BY]->(Organization)  수행 기관
+- (Notice)-[:IN_SUPPORT_CATEGORY]->(SupportCategory)
+- (Region)-[:WITHIN]->(Region)  행정 계층: GU → SIGUNGU → SIDO → NATIONWIDE
+- (Region)-[:MEMBER_OF]->(Region)  권역 묶음(GROUP: 경상권 등)
+- (Region)-[:SUCCEEDED_BY]->(Region)  행정구역 개편(옛 지역 → 새 지역). 개편 전 지역은 WITHIN이 없을 수 있다
+- (Concept)-[:IS_A]->(Concept)  상위 개념(소기업·중기업 → 중소기업)
+- (Concept)-[:DEFINED_BY]->(Definition)-[:CITES_LAW]->(LawArticle|LawAppendix)-[:PART_OF]->(ExternalLaw)
+
+값 목록:
+- Region.level: 'NATIONWIDE'(전국), 'SIDO'(시도), 'SIGUNGU'(시군구), 'GU'(자치구가 아닌 구), 'GROUP'(권역)
+- 시도 name: 서울특별시, 부산광역시, 대구광역시, 인천광역시, 광주광역시, 대전광역시, 울산광역시, 세종특별자치시, 경기도,
+  강원특별자치도, 충청북도, 충청남도, 전북특별자치도, 전라남도, 경상북도, 경상남도, 제주특별자치도, 전남광주통합특별시
+- 시군구 name은 겹친다(중구·동구·서구 등). 시도와 함께 말하면 full_name으로 찾는다(예: full_name = '인천광역시 중구').
+- Concept.scheme과 name:
+    'APPLICANT_TYPE': 중소기업, 소기업, 중기업, 소상공인, 중견기업, 창업기업, 초기창업기업, 예비창업자, 재창업기업, 협동조합,
+                      1인 창조기업, 개인사업자, 법인, 일반인, 대학생, 청소년, 대학, 연구기관, 일반기업, 어업인, 농업인, 중소기업협동조합
+    'CERTIFICATION': 벤처기업, 사회적기업, 여성기업, 장애인기업, 이노비즈, 메인비즈, 소상공인확인, 마을기업, 자활기업, 연구소기업, 기업부설연구소
+    'SPECIAL_GROUP': 청년, 중장년
+    'INDUSTRY': 제조업, 정보통신산업, 지식기반산업, 핀테크, 바이오·헬스, AI·빅데이터, 반도체, 로보틱스, 게임·e스포츠 등
+- SupportCategory.name(가운뎃점은 'ㆍ'): 경영, 글로벌, 금융, 기술, 기술개발(R&D), 기타, 내수, 멘토링ㆍ컨설팅ㆍ교육, 사업화, 수출,
+  시설ㆍ공간ㆍ보육, 융자ㆍ보증, 인력, 정책자금, 창업, 창업교육, 판로ㆍ해외진출, 행사ㆍ네트워크
+
+예시:
+질문: 이 공고랑 같은 기관에서 낸 다른 공고 있어?
+```cypher
+MATCH (n:Notice {{notice_id: $notice_id}})-[:ANNOUNCED_BY]->(o:Organization)<-[:ANNOUNCED_BY]-(m:Notice)
+WHERE m.notice_id <> n.notice_id AND m.is_open = true
+RETURN m.notice_id AS notice_id, m.title AS title, m.deadline AS deadline, o.name AS org
+ORDER BY m.deadline LIMIT 20
+```
+질문: 이 공고에서 말하는 조건 용어들 법령 정의가 뭐야?
+```cypher
+MATCH (n:Notice {{notice_id: $notice_id}})-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(k:Concept)
+      -[:IS_A*0..2]->(k2:Concept)-[:DEFINED_BY]->(d:Definition)
+OPTIONAL MATCH (d)-[:CITES_LAW]->(x)-[:PART_OF]->(l:ExternalLaw)
+RETURN DISTINCT k.name AS concept, d.term AS term, l.name AS law, x.article_no AS article_no, x.title AS appendix
+LIMIT 20
+```
+질문: 경남 지역 공고 중에 예비창업자 대상인 거
+```cypher
+MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(r:Region {{name: '경상남도'}})
+MATCH (n)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(k:Concept {{name: '예비창업자'}})
+WHERE n.is_open = true
+RETURN DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline
+ORDER BY n.deadline LIMIT 20
+```
+질문: 인천 서구는 개편되면 어디가 돼?
+```cypher
+MATCH (r:Region {{full_name: '인천광역시 서구'}})-[:SUCCEEDED_BY]->(s:Region)
+RETURN r.full_name AS before, s.full_name AS after
+LIMIT 20
+```"""
+
+# ---------- ② 코드 검사 ----------
+# 데이터·스키마·권한을 바꾸거나 프로시저를 부르는 절. \b로 단어 단위만 잡는다(n.created_at·is_open은 통과)
+FORBIDDEN = re.compile(
+    r"\b(CREATE|MERGE|DELETE|DETACH|SET|REMOVE|DROP|LOAD|FOREACH|CALL|USE|INSERT|ALTER|RENAME|GRANT|REVOKE|DENY"
+    r"|START|STOP|TERMINATE|SHOW|ENABLE|UNION)\b", re.IGNORECASE)
+PROCEDURE_NS = re.compile(r"\b(apoc|gds|dbms|db)\s*\.", re.IGNORECASE)   # 함수로도 쿼리를 실행할 수 있는 이름공간
+STRING_LIT = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"")
+STARTS = re.compile(r"^\s*(OPTIONAL\s+)?MATCH\b", re.IGNORECASE)
+RETURNS = re.compile(r"\bRETURN\b", re.IGNORECASE)
+LIMITS = re.compile(r"\bLIMIT\s+([^\s)]+)", re.IGNORECASE)
+REL_BRACKET = re.compile(r"\[[^\[\]]*\]")
+VARLEN = re.compile(r"\*\s*(\d+)?\s*(\.\.\s*(\d+)?)?")
+QPP = re.compile(r"\{\s*\d*\s*,\s*\d*\s*\}|[\]>\-)]\s*[+*]\s*\(")      # 수량 경로 패턴 {1,} · ->+( 같은 반복
+PARAM = re.compile(r"\$(\w+)")
+CODE_BLOCK = re.compile(r"```(?:cypher)?\s*(.*?)```", re.IGNORECASE | re.DOTALL)
+# 관계 패턴 하나: )-[..]-( · )-[..]->( · )<-[..]-( · )--( · )-->( · )<--(
+REL_PATTERN = re.compile(r"\)\s*<?-\s*(?:\[[^\[\]]*\]\s*)?-\s*>?\s*(?=\()")
+RANGE_CALL = re.compile(r"\brange\s*\(([^()]*)\)", re.IGNORECASE)
+CLAUSE = re.compile(r"\b(?:OPTIONAL\s+MATCH|MATCH|WHERE|WITH|RETURN|UNWIND|ORDER\s+BY|LIMIT|SKIP)\b", re.IGNORECASE)
+NODE_VAR = re.compile(r"\(\s*([A-Za-z_]\w*)\s*(?=[:{)])")
+REL_VAR = re.compile(r"\[\s*([A-Za-z_]\w*)\s*(?=[:*\]{])")
+PATH_VAR = re.compile(r"\b([A-Za-z_]\w*)\s*=\s*(?=(?:shortestPath|allShortestPaths)?\s*\()", re.IGNORECASE)
+WORD = re.compile(r"\b[A-Za-z_]\w*\b")
+ALIAS = re.compile(r"\bAS\s+([A-Za-z_]\w*)", re.IGNORECASE)
+
+
+def _split_top(text: str) -> list[str]:
+    """괄호 밖 쉼표로 나눈다(패턴 목록 MATCH (a), (b)를 하나씩)."""
+    out, depth, cur = [], 0, []
+    for ch in text:
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        if ch == "," and depth == 0:
+            out.append("".join(cur)); cur = []
+        else:
+            cur.append(ch)
+    out.append("".join(cur))
+    return [x for x in out if x.strip()]
+
+
+def _disconnected(sk: str) -> bool:
+    """MATCH 패턴이 앞에서 묶인 변수를 하나도 공유하지 않으면(카테시안 곱) True.
+    첫 패턴만 예외. WITH·UNWIND의 AS 별칭도 묶인 변수로 본다."""
+    marks = list(CLAUSE.finditer(sk))
+    bound: set[str] = set()
+    first = True
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(sk)
+        body = sk[m.end():end]
+        kw = m.group(0).upper()
+        if not kw.endswith("MATCH"):
+            bound |= set(ALIAS.findall(body))
+            continue
+        for part in _split_top(body):
+            names = set(NODE_VAR.findall(part)) | set(REL_VAR.findall(part)) | set(PATH_VAR.findall(part))
+            used = set(WORD.findall(part))   # 속성 맵 안에서 앞 변수를 쓰는 경우({notice_id: nid})
+            if not first and not ((names | used) & bound):
+                return True
+            bound |= names
+            first = False
+    return False
+
+
+def _too_many_rels(sk: str) -> bool:
+    """패턴 하나에 관계가 MAX_RELS개를 넘거나, 쿼리 전체가 MAX_RELS_TOTAL개를 넘으면 True.
+    공고 → 개념 → 정의 → 법령(7개)은 통과하고, 10단계 고정 길이 체인은 막는다."""
+    if len(REL_PATTERN.findall(sk)) > MAX_RELS_TOTAL:
+        return True
+    marks = list(CLAUSE.finditer(sk))
+    for i, m in enumerate(marks):
+        if not m.group(0).upper().endswith("MATCH"):
+            continue
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(sk)
+        if any(len(REL_PATTERN.findall(part)) > MAX_RELS for part in _split_top(sk[m.end():end])):
+            return True
+    return False
+
+
+def _range_too_large(sk: str) -> bool:
+    """range(a, b[, step])는 정수 상수만, 개수는 MAX_RANGE 이하."""
+    for m in RANGE_CALL.finditer(sk):
+        args = [a.strip() for a in m.group(1).split(",")]
+        if not (2 <= len(args) <= 3) or not all(re.fullmatch(r"-?\d+", a) for a in args):
+            return True
+        a, b = int(args[0]), int(args[1])
+        step = int(args[2]) if len(args) == 3 else 1
+        if step == 0 or abs(b - a) // abs(step) + 1 > MAX_RANGE:
+            return True
+    return False
+
+
+def extract_cypher(text: str) -> str:
+    """모델 출력에서 쿼리만 꺼낸다. 코드 블록이 있으면 그 안, 없으면 전체."""
+    m = CODE_BLOCK.search(text or "")
+    return (m.group(1) if m else (text or "")).strip()
+
+
+def _skeleton(q: str) -> str | None:
+    """문자열 값을 비운 쿼리. 값 안의 단어('CREATE' 같은 이름)를 절로 오인하지 않고, 값 밖의 주석·세미콜론만 본다.
+    닫히지 않은 따옴표가 남으면 None."""
+    sk = STRING_LIT.sub("''", q)
+    return None if ("'" in sk.replace("''", "") or '"' in sk) else sk
+
+
+def validate_cypher(query: str, params: frozenset[str] | set[str] = frozenset()) -> tuple[bool, str, str]:
+    """(통과 여부, 사유, 실행할 쿼리). 통과하지 못하면 실행하지 않는다. LIMIT이 없으면 붙여서 돌려준다.
+    params: 실행 때 넘길 파라미터 이름(그 밖의 $이름은 거부)."""
+    q = (query or "").strip().rstrip(";").strip()
+    if not q or q.upper() == "NONE":
+        return False, "EMPTY_OR_NONE", ""
+    if len(q) > MAX_CHARS:
+        return False, "TOO_LONG", ""
+    sk = _skeleton(q)
+    if sk is None:
+        return False, "UNCLOSED_QUOTE", ""
+    if "//" in sk or "/*" in sk:
+        return False, "COMMENT", ""
+    if ";" in sk:
+        return False, "MULTI_STATEMENT", ""
+    if "`" in sk:
+        return False, "BACKTICK", ""
+    if (m := FORBIDDEN.search(sk)):
+        return False, f"FORBIDDEN:{m.group(1).upper()}", ""
+    if (m := PROCEDURE_NS.search(sk)):
+        return False, f"FORBIDDEN_NS:{m.group(1).lower()}", ""
+    if not STARTS.search(sk):
+        return False, "NOT_MATCH", ""
+    if not RETURNS.search(sk):
+        return False, "NO_RETURN", ""
+    for br in REL_BRACKET.finditer(sk):
+        inner = br.group(0)
+        if "*" not in inner:
+            continue
+        v = VARLEN.search(inner)
+        lo, rng, hi = v.group(1), v.group(2), v.group(3)
+        upper = (int(hi) if hi else None) if rng else (int(lo) if lo else None)
+        if upper is None or upper > MAX_HOPS:
+            return False, "PATH_TOO_LONG", ""
+    if QPP.search(sk):
+        return False, "QUANTIFIED_PATH", ""
+    if _too_many_rels(sk):
+        return False, "TOO_MANY_RELS", ""
+    if _range_too_large(sk):
+        return False, "RANGE_TOO_LARGE", ""
+    if _disconnected(sk):
+        return False, "DISCONNECTED_PATTERN", ""
+    unknown = set(PARAM.findall(sk)) - set(params)
+    if unknown:
+        return False, f"UNKNOWN_PARAM:{','.join(sorted(unknown))}", ""
+    limits = LIMITS.findall(sk)
+    if not limits:
+        return True, "ok", f"{q}\nLIMIT {MAX_ROWS}"
+    for v in limits:
+        if not v.isdigit() or int(v) > MAX_ROWS:
+            return False, "LIMIT_TOO_LARGE", ""
+    return True, "ok", q
+
+
+# ---------- 생성 → 검사 → 실행 ----------
+class CypherState(TypedDict, total=False):
+    question: str
+    notice_id: str | None
+    raw: str                       # 모델 출력에서 꺼낸 쿼리(검사 전)
+    cypher: str | None             # 검사를 통과해 실행한 쿼리
+    reject: str | None             # 마지막 거부 사유
+    attempts: int
+    rows: list[dict]
+    outcome: str                   # answered · empty · held · degraded
+    reason_code: str | None
+    provider: str | None
+    tools_used: Annotated[list[str], operator.add]
+
+
+def _messages(s: CypherState) -> list[dict]:
+    ctx = ("[상황] 사용자가 공고 상세를 보고 있음. 그 공고는 $notice_id로 가리킨다." if s.get("notice_id")
+           else "[상황] 보고 있는 공고 없음. $notice_id를 쓰지 않는다.")
+    user = f"{ctx}\n질문: {s.get('question', '')}"
+    if s.get("reject"):
+        user += f"\n\n이전 쿼리가 검사에서 거부됨(사유: {s['reject']}). 규칙에 맞게 다시 쓰거나, 조회로 답할 수 없으면 NONE만 출력한다."
+    return [{"role": "system", "content": CYPHER_SYSTEM}, {"role": "user", "content": user}]
+
+
+def build_text2cypher(router: LLMRouter | None, graph: Any):
+    """router: 모델 라우터(extract 역할). graph: read_cypher(query, params)를 가진 저장소(Neo4jGraphRepository)."""
+
+    async def n_generate(s: CypherState) -> dict:
+        n = s.get("attempts", 0) + 1
+        if router is None or graph is None:
+            return {"attempts": n, "raw": "", "outcome": "degraded", "reason_code": "SERVICE_DEGRADED", "tools_used": ["generate_cypher"]}
+        try:
+            c = await router.generate("extract", _messages(s))
+        except (AllProvidersFailed, LLMError) as e:
+            log.warning("text2cypher generate failed: %s", type(e).__name__)
+            return {"attempts": n, "raw": "", "outcome": "degraded", "reason_code": "SERVICE_DEGRADED", "tools_used": ["generate_cypher"]}
+        return {"attempts": n, "raw": extract_cypher(c.text), "provider": c.provider, "tools_used": ["generate_cypher"]}
+
+    async def n_validate(s: CypherState) -> dict:
+        params = {"notice_id"} if s.get("notice_id") else set()
+        ok, why, q = validate_cypher(s.get("raw", ""), params)
+        if ok:
+            return {"cypher": q, "reject": None, "tools_used": ["validate_cypher"]}
+        log.warning("text2cypher rejected (%s), attempt %s", why, s.get("attempts"))
+        return {"cypher": None, "reject": why, "tools_used": ["validate_cypher"]}
+
+    def after_validate(s: CypherState) -> str:
+        if s.get("cypher"):
+            return "run_cypher"
+        if s.get("reject") == "EMPTY_OR_NONE":  # 모델이 조회로 답할 수 없다고 했다. 다시 묻지 않는다
+            return "finalize"
+        return "generate_cypher" if s.get("attempts", 0) < MAX_ATTEMPTS else "finalize"
+
+    async def n_run(s: CypherState) -> dict:
+        params = {"notice_id": s["notice_id"]} if s.get("notice_id") else {}
+        try:
+            rows = await asyncio.to_thread(graph.read_cypher, s["cypher"], params)
+        except Exception as e:  # 연결 끊김·문법 오류·시간 초과·(②를 통과한) 쓰기 시도 모두 실행 실패로 본다
+            log.warning("text2cypher run failed: %s", type(e).__name__)
+            return {"rows": [], "outcome": "degraded", "reason_code": "CYPHER_FAILED", "tools_used": ["run_cypher"]}
+        return {"rows": rows[:MAX_ROWS], "outcome": "answered" if rows else "empty", "tools_used": ["run_cypher"]}
+
+    async def n_finalize(s: CypherState) -> dict:
+        if s.get("outcome"):
+            return {}
+        return {"outcome": "held", "reason_code": "CYPHER_BLOCKED" if s.get("reject") != "EMPTY_OR_NONE" else "NO_CYPHER"}
+
+    g = StateGraph(CypherState)
+    g.add_node("generate_cypher", n_generate)
+    g.add_node("validate_cypher", n_validate)
+    g.add_node("run_cypher", n_run)
+    g.add_node("finalize", n_finalize)
+    g.add_edge(START, "generate_cypher")
+    g.add_conditional_edges("generate_cypher", lambda s: "finalize" if s.get("outcome") == "degraded" else "validate_cypher")
+    g.add_conditional_edges("validate_cypher", after_validate)
+    g.add_edge("run_cypher", "finalize")
+    g.add_edge("finalize", END)
+    return g.compile()
+
+
+async def run_text2cypher(app, question: str, notice_id: str | None = None) -> dict:
+    """결과: {outcome, reason_code, cypher, rows, attempts, reject, tools_used, prompt_version}."""
+    s = await app.ainvoke({"question": question, "notice_id": notice_id, "attempts": 0, "tools_used": []},
+                          config={"recursion_limit": 12})
+    keys = ("outcome", "reason_code", "cypher", "rows", "attempts", "reject", "tools_used", "provider")
+    return {**{k: s.get(k) for k in keys}, "rows": s.get("rows") or [], "prompt_version": PROMPT_VERSION}

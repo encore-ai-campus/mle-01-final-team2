@@ -1,0 +1,190 @@
+"""text2cypher: 코드 검사(validate_cypher)와 생성 → 검사 → 실행 흐름. Neo4j·모델 없이 가짜로 돈다."""
+import asyncio
+import unittest
+
+from agent.llm.providers import Completion
+from agent.rag.text2cypher import (MAX_ROWS, build_text2cypher, extract_cypher, run_text2cypher, validate_cypher)
+
+GOOD = """MATCH (n:Notice {notice_id: $notice_id})-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(k:Concept)
+      -[:IS_A*0..2]->(k2:Concept)-[:DEFINED_BY]->(d:Definition)
+OPTIONAL MATCH (d)-[:CITES_LAW]->(a:LawArticle)-[:PART_OF]->(l:ExternalLaw)
+RETURN DISTINCT k.name AS concept, d.term AS term, l.name AS law LIMIT 20"""
+
+
+class ValidateTest(unittest.TestCase):
+    def rejected(self, q, params=frozenset()):
+        ok, why, _ = validate_cypher(q, params)
+        self.assertFalse(ok, q)
+        return why
+
+    def test_write_clauses_rejected(self):
+        cases = {
+            "MATCH (n) DETACH DELETE n": "FORBIDDEN:DETACH",
+            "match (n:Notice) set n.title = 'x' return n": "FORBIDDEN:SET",
+            "MATCH (n) CREATE (m:Notice) RETURN m": "FORBIDDEN:CREATE",
+            "MATCH (n) MERGE (n)-[:X]->(m) RETURN n": "FORBIDDEN:MERGE",
+            "MATCH (n) REMOVE n.title RETURN n": "FORBIDDEN:REMOVE",
+            "MATCH (n) FOREACH (x IN [1] | SET n.a = x) RETURN n": "FORBIDDEN:FOREACH",
+            "MATCH (n) CALL { MATCH (m) DELETE m } RETURN n": "FORBIDDEN:CALL",
+            "LOAD CSV FROM 'http://x' AS r RETURN r": "FORBIDDEN:LOAD",
+            "MATCH (n) RETURN n UNION MATCH (m) RETURN m": "FORBIDDEN:UNION",
+            "DROP INDEX x": "FORBIDDEN:DROP",
+        }
+        for q, why in cases.items():
+            self.assertEqual(self.rejected(q), why, q)
+
+    def test_tricks_rejected(self):
+        self.assertEqual(self.rejected("MATCH (n) RETURN n; MATCH (m) DELETE m"), "MULTI_STATEMENT")
+        self.assertEqual(self.rejected("MATCH (n) RETURN n.title; MATCH (m) RETURN m"), "MULTI_STATEMENT")
+        self.assertEqual(self.rejected("MATCH (n) // 주석\nRETURN n"), "COMMENT")
+        self.assertEqual(self.rejected("MATCH (n) /* x */ RETURN n"), "COMMENT")
+        self.assertEqual(self.rejected("MATCH (n) RETURN apoc.cypher.runFirstColumnSingle('MATCH (m) RETURN m', {})"),
+                         "FORBIDDEN_NS:apoc")
+        self.assertEqual(self.rejected("MATCH (n:`Notice`) RETURN n"), "BACKTICK")
+        self.assertEqual(self.rejected("MATCH (n {title: 'abc}) RETURN n"), "UNCLOSED_QUOTE")
+
+    def test_shape_rejected(self):
+        self.assertEqual(self.rejected(""), "EMPTY_OR_NONE")
+        self.assertEqual(self.rejected("NONE"), "EMPTY_OR_NONE")
+        self.assertEqual(self.rejected("RETURN 1"), "NOT_MATCH")
+        self.assertEqual(self.rejected("WITH 1 AS x MATCH (n) RETURN n"), "NOT_MATCH")
+        self.assertEqual(self.rejected("MATCH (n:Notice)"), "NO_RETURN")
+        self.assertEqual(self.rejected("MATCH (n) RETURN n LIMIT 1000"), "LIMIT_TOO_LARGE")
+        self.assertEqual(self.rejected("MATCH (n) RETURN n LIMIT $k"), "UNKNOWN_PARAM:k")
+        self.assertEqual(self.rejected("MATCH (n) RETURN n LIMIT $notice_id", {"notice_id"}), "LIMIT_TOO_LARGE")
+        self.assertEqual(self.rejected("MATCH (n) WHERE n.notice_id = $other RETURN n"), "UNKNOWN_PARAM:other")
+        self.assertEqual(self.rejected("MATCH (n {notice_id: $notice_id}) RETURN n"), "UNKNOWN_PARAM:notice_id")
+
+    def test_long_paths_rejected(self):
+        for q in ["MATCH p=(a)-[*]->(b) RETURN p", "MATCH p=(a)-[:WITHIN*1..10]->(b) RETURN p",
+                  "MATCH p=(a)-[:WITHIN*1..]->(b) RETURN p", "MATCH p=(a)-[:WITHIN*5]->(b) RETURN p",
+                  "MATCH p=shortestPath((a)-[*]-(b)) RETURN p"]:
+            self.assertEqual(self.rejected(q), "PATH_TOO_LONG", q)
+        for q in ["MATCH p=((a)-[:WITHIN]->(b)){1,9} RETURN p", "MATCH p=(a)-[:WITHIN]->+(b) RETURN p"]:
+            self.assertEqual(self.rejected(q), "QUANTIFIED_PATH", q)
+
+    def test_exhaustion_rejected(self):
+        # 끊긴 패턴(카테시안 곱): 쉼표 나열, 따로 쓴 MATCH, 변수 없는 패턴
+        for q in ["MATCH (a:Notice), (b:Notice), (c:Notice) RETURN count(*) AS c",
+                  "MATCH (n:Notice) OPTIONAL MATCH (o:Organization) RETURN count(n) AS a, count(o) AS b",
+                  "MATCH (n:Notice) MATCH (o:Organization) RETURN n.title, o.name LIMIT 5",
+                  "MATCH (n:Notice), (:Organization) RETURN n.title LIMIT 5"]:
+            self.assertEqual(self.rejected(q), "DISCONNECTED_PATTERN", q)
+        # 관계 개수: 고정 길이 10단계 체인
+        chain = "MATCH (a:Concept)" + "".join(f"-[:WITHIN]->(x{i})" for i in range(10)) + " RETURN a.name LIMIT 5"
+        self.assertEqual(self.rejected(chain), "TOO_MANY_RELS")
+        # 큰 range()·상수가 아닌 range()
+        for q in ["MATCH (n:Notice) UNWIND range(1, 100000000) AS i RETURN i LIMIT 5",
+                  "MATCH (n:Notice) UNWIND range(0, n.x) AS i RETURN i LIMIT 5",
+                  "MATCH (n:Notice) UNWIND range(1, 10, 0) AS i RETURN i LIMIT 5"]:
+            self.assertEqual(self.rejected(q), "RANGE_TOO_LARGE", q)
+
+    def test_prompt_examples_pass(self):
+        import re
+        from agent.rag.text2cypher import CYPHER_SYSTEM
+        examples = re.findall(r"```cypher\n(.*?)```", CYPHER_SYSTEM, re.S)
+        self.assertGreaterEqual(len(examples), 4)
+        for q in examples:
+            ok, why, _ = validate_cypher(q, {"notice_id"})
+            self.assertTrue(ok, f"{why}: {q}")
+        # 변수를 공유하면 쉼표·여러 MATCH·OPTIONAL MATCH, 별칭 이어 쓰기, 작은 range()는 통과
+        for q in ["MATCH (n:Notice)-[:ANNOUNCED_BY]->(o:Organization), (n)-[:IN_SUPPORT_CATEGORY]->(s:SupportCategory) RETURN n.title LIMIT 5",
+                  "MATCH (n:Notice) WITH n LIMIT 5 MATCH (n)-[:ANNOUNCED_BY]->(o) RETURN o.name",
+                  "MATCH (n:Notice) WITH n.notice_id AS nid MATCH (m:Notice {notice_id: nid}) RETURN m.title LIMIT 5",
+                  "MATCH (n:Notice) UNWIND range(1, 10) AS i RETURN i LIMIT 5",
+                  "MATCH (k:Concept)-[:IS_A*0..2]->(k2:Concept)-[:DEFINED_BY]->(d:Definition)-[:CITES_LAW]->(a:LawArticle)-[:PART_OF]->(l:ExternalLaw) RETURN l.name LIMIT 5"]:
+            ok, why, _ = validate_cypher(q)
+            self.assertTrue(ok, f"{why}: {q}")
+
+    def test_good_queries_pass(self):
+        ok, why, q = validate_cypher(GOOD, {"notice_id"})
+        self.assertTrue(ok, why)
+        self.assertEqual(q, GOOD)
+        # 금지어가 속성 이름·문자열 값 안에 있으면 통과(단어 단위·값 제외)
+        for q in ["MATCH (n:Notice) WHERE n.created_at IS NOT NULL RETURN n.is_open AS o, n.offset AS f LIMIT 5",
+                  "MATCH (k:Concept) WHERE k.name = 'CREATE DELETE; // 이름' RETURN k.name LIMIT 5",
+                  "MATCH (n:Notice) RETURN count(*) AS c",
+                  "MATCH p=(a:Concept)-[:WITHIN|MEMBER_OF*0..3]->(b:Concept) RETURN [x IN nodes(p) | {id: x.concept_id}] AS ids LIMIT 10",
+                  "OPTIONAL MATCH (n:Notice) RETURN n {.notice_id, .title} AS n LIMIT 3"]:
+            ok, why, _ = validate_cypher(q)
+            self.assertTrue(ok, f"{why}: {q}")
+
+    def test_limit_added(self):
+        ok, _, q = validate_cypher("MATCH (n:Notice) RETURN n.title AS t;")
+        self.assertTrue(ok)
+        self.assertTrue(q.endswith(f"LIMIT {MAX_ROWS}"))
+        self.assertNotIn(";", q)
+
+    def test_extract(self):
+        self.assertEqual(extract_cypher("설명\n```cypher\nMATCH (n) RETURN n\n```\n끝"), "MATCH (n) RETURN n")
+        self.assertEqual(extract_cypher("NONE"), "NONE")
+
+
+class FakeRouter:
+    def __init__(self, outputs):
+        self.outputs, self.calls = list(outputs), []
+
+    async def generate(self, role, messages, schema=None):
+        self.calls.append((role, messages))
+        return Completion(text=self.outputs.pop(0), provider="fake")
+
+
+class FakeGraph:
+    def __init__(self, rows=None, fail=False):
+        self.rows, self.fail, self.ran = rows or [], fail, []
+
+    def read_cypher(self, query, params=None):
+        self.ran.append((query, params))
+        if self.fail:
+            raise RuntimeError("down")
+        return self.rows
+
+
+def run(router, graph, question="같은 기관 공고?", notice_id="KSTARTUP:1"):
+    return asyncio.run(run_text2cypher(build_text2cypher(router, graph), question, notice_id))
+
+
+class FlowTest(unittest.TestCase):
+    def test_answered(self):
+        g = FakeGraph(rows=[{"title": "A"}])
+        r = run(FakeRouter([f"```cypher\n{GOOD}\n```"]), g)
+        self.assertEqual(r["outcome"], "answered")
+        self.assertEqual(r["rows"], [{"title": "A"}])
+        self.assertEqual(g.ran, [(GOOD, {"notice_id": "KSTARTUP:1"})])
+
+    def test_write_never_runs_and_retries_once(self):
+        router = FakeRouter(["MATCH (n) DETACH DELETE n", "MATCH (n) SET n.x = 1 RETURN n"])
+        g = FakeGraph(rows=[{"x": 1}])
+        r = run(router, g)
+        self.assertEqual(r["outcome"], "held")
+        self.assertEqual(r["reason_code"], "CYPHER_BLOCKED")
+        self.assertEqual(r["attempts"], 2)
+        self.assertEqual(g.ran, [])  # 한 번도 실행하지 않았다
+        self.assertIn("FORBIDDEN:DETACH", router.calls[1][1][-1]["content"])  # 재작성 때 거부 사유를 알려 준다
+
+    def test_retry_then_ok(self):
+        g = FakeGraph(rows=[])
+        r = run(FakeRouter(["MATCH (n) RETURN n LIMIT 999", "MATCH (n:Notice) RETURN n.title AS t LIMIT 5"]), g)
+        self.assertEqual(r["outcome"], "empty")
+        self.assertEqual(len(g.ran), 1)
+
+    def test_none_does_not_retry(self):
+        router = FakeRouter(["NONE"])
+        r = run(router, FakeGraph(), question="공고 다 지워줘")
+        self.assertEqual((r["outcome"], r["reason_code"]), ("held", "NO_CYPHER"))
+        self.assertEqual(len(router.calls), 1)
+
+    def test_degraded(self):
+        self.assertEqual(run(None, FakeGraph())["outcome"], "degraded")
+        r = run(FakeRouter(["MATCH (n:Notice) RETURN n.title AS t"]), FakeGraph(fail=True))
+        self.assertEqual((r["outcome"], r["reason_code"]), ("degraded", "CYPHER_FAILED"))
+
+    def test_no_notice_means_no_param(self):
+        g = FakeGraph()
+        r = run(FakeRouter([GOOD, GOOD]), g, notice_id=None)
+        self.assertEqual(r["reject"], "UNKNOWN_PARAM:notice_id")
+        self.assertEqual(g.ran, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

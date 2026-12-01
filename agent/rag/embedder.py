@@ -46,14 +46,17 @@ def config_from_env(env: Mapping[str, str] | None = None, config_path: Path | No
     env = dict(env) if env is not None else _env_map(REPO / ".env")
     cfg = yaml.safe_load(Path(config_path or os.environ.get("MODELS_CONFIG") or DEFAULT_CONFIG).read_text(encoding="utf-8"))
     e = cfg.get("embedding") or {}
-    model = env.get(e.get("model_env", "EMBED_MODEL"))
-    base = env.get(e.get("base_url_env", "EMBED_BASE_URL")) or env.get("VLLM_BASE_URL")
+    # 환경변수가 우선이고, 없으면 설정 파일의 기본값(model·base_url·dim)을 쓴다(평가 전용 설정용. 서비스 설정에는 기본값이 없다)
+    model = env.get(e.get("model_env", "EMBED_MODEL")) or e.get("model")
+    base = env.get(e.get("base_url_env", "EMBED_BASE_URL")) or e.get("base_url") or env.get("VLLM_BASE_URL")
     if not model or not base:
         return None
-    dim = env.get(e.get("dim_env", "EMBED_DIM"))
+    dim = env.get(e.get("dim_env", "EMBED_DIM")) or e.get("dim")
     idx = env.get(e.get("index_dir_env", "RAG_INDEX_DIR"))
-    return EmbedConfig(base_url=base, model=model, api_key=env.get(e.get("api_key_env", "EMBED_API_KEY")) or env.get("VLLM_API_KEY") or None,
-                       dim=int(dim) if dim else None, index_dir=Path(idx) if idx else REPO / "data" / "index")
+    key = (env.get(e.get("api_key_env", "EMBED_API_KEY")) or env.get(e.get("api_key_fallback_env", "")) or env.get("VLLM_API_KEY")
+           or None)
+    return EmbedConfig(base_url=base, model=model, api_key=key, dim=int(dim) if dim else None,
+                       index_dir=Path(idx) if idx else REPO / "data" / "index")
 
 
 class Embedder:
