@@ -51,3 +51,52 @@ function rawErrorMessage(d: unknown, status: number): string {
   if (status === 401) return "로그인이 필요합니다.";
   return `요청 실패(${status})`;
 }
+
+// 원문 구역 이름(내부 키) → 화면 문구. 키 뒤의 '@f0-184' 같은 위치 표시는 떼고 본다(원래 키는 title 속성으로만 남긴다)
+export const SECTION: Record<string, string> = {
+  title_summary: "공고 요약",
+  title_body: "공고 본문",
+  generation_summary: "공고 요약",
+  eligibility_api: "신청 자격",
+  exclusion_api: "제외 대상",
+  preferred_api: "우대 사항",
+  support_details: "지원 내용",
+  evaluation: "선정·평가",
+  apply_method: "신청 방법",
+  att_eligibility: "신청 자격",
+  att_exclusion: "제외 대상",
+  att_criterion: "선정 기준",
+  att_benefit: "지원 내용",
+  att_period: "신청 기간",
+  att_method: "신청 방법",
+  att_evaluation: "선정·평가",
+  att_documents: "제출 서류",
+  att_preview: "첨부 미리보기",
+};
+export const ORIGIN: Record<string, string> = {
+  API: "공고 정보",
+  ATTACHMENT: "첨부 공고문",
+  ATTACHMENT_OCR: "첨부 공고문(스캔 인식)",
+  ATTACHMENT_PREVIEW: "첨부 미리보기",
+};
+/** 'att_method@f0-184' → '신청 방법'. 모르는 키는 '원문 구역'으로 보여 내부 키가 화면에 나오지 않게 한다 */
+export function sectionLabel(key: string): string {
+  const base = key.split("@")[0];
+  return SECTION[base] ?? SECTION[base.replace(/_\d+$/, "")] ?? (base.startsWith("att_") ? "첨부 공고문" : "원문 구역");
+}
+export const originLabel = (o: string) => ORIGIN[o] ?? (o.startsWith("ATTACHMENT") ? "첨부 공고문" : "공고 정보");
+
+/** 마감일까지 남은 날(오늘 = 0, 지난 마감은 음수). 날짜를 못 읽으면 null. 서버 d_day가 있으면 그것을 쓴다 */
+export function daysLeft(deadline: string | null | undefined, serverDday?: number | null, now: Date = new Date()): number | null {
+  if (typeof serverDday === "number" && Number.isFinite(serverDday)) return serverDday;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(deadline ?? "");
+  if (!m) return null;
+  const end = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((end - today) / 86_400_000);
+}
+export function dDayText(d: number): string {
+  return d < 0 ? "마감" : d === 0 ? "D-day" : `D-${d}`;
+}
+/** D-3 이내 빨강, D-7 이내 노랑, 그 밖은 회색 */
+export const dDayTone = (d: number) => (d < 0 ? "closed" : d <= 3 ? "urgent" : d <= 7 ? "soon" : "later");

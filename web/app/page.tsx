@@ -4,13 +4,17 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
+import { DdayBadge, DeadlineReminder, NewBadge, SaveStar } from "@/components/NoticeBits";
 import ProfileFields from "@/components/ProfileFields";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch } from "@/lib/auth";
 import { ATTR, REASON, SOURCE, VERDICT_MARK, day, errorMessage } from "@/lib/labels";
+import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
 import { EMPTY_PROFILE, hasPII, loadProfile, saveProfile, toApiProfile, type ProfileForm } from "@/lib/profile";
 
 type Cond = { cond_id: string; attribute: string; status: string; strength: string; reason: string };
+// 확인 필요 공고에서 사용자가 직접 볼 항목(백엔드가 주면 보인다)
+type CheckItem = { kind?: string; text: string; source_chunk_id?: string | null; user_value_hint?: string | null };
 type Result = {
   notice_id: string;
   verdict: string;
@@ -22,6 +26,11 @@ type Result = {
   detail_url: string | null;
   deadline: string | null;
   fetched_at: string | null;
+  published_at?: string | null;
+  application_start?: string | null;
+  d_day?: number | null;
+  region?: string | null;
+  checklist?: CheckItem[] | null;
 };
 type Hint = { field: string; label: string; candidates: number };
 type Resp = {
@@ -33,6 +42,8 @@ type Resp = {
   searched?: { notices: number; source: string; include_closed: boolean; with_question: boolean };
   relax_hints?: Hint[];
   reason_codes?: string[];
+  // 내 지역과 다른 지역 공고를 뺀 수(백엔드가 주면 보인다). include_other_regions=true로 다시 찾으면 포함한다
+  excluded_other_region?: number | null;
 };
 type Tab = "ALL" | "ELIGIBLE" | "NEEDS_CHECK" | "NOT_ELIGIBLE";
 
@@ -62,13 +73,39 @@ export default function FindPage() {
   const [error, setError] = useState<{ code: "PII_BLOCKED" | "SERVICE_DEGRADED" | null; message: string }>({ code: null, message: "" });
   const [tab, setTab] = useState<Tab>("ALL");
   const [sort, setSort] = useState<"relevance" | "deadline">("relevance");
+  const [includeOther, setIncludeOther] = useState(false);
+  const [condNote, setCondNote] = useState("");
+  const [hasSavedCond, setHasSavedCond] = useState(false);
+  const baseline = useVisitBaseline();
 
   useEffect(() => {
     const p = loadProfile();
     if (p) setForm(p);
+    setHasSavedCond(loadCondition() != null);
   }, []);
 
-  async function find(ev?: React.FormEvent, question: string = query) {
+  // 저장 조건: 사용자 결정(2026-12-01, 팀 검토 전). 이 기기 브라우저(localStorage)에만 두고 서버로 보내지 않는다(Supabase 표 없음)
+  function storeCondition() {
+    const ok = saveCondition(form);
+    if (ok) setHasSavedCond(true);
+    setCondNote(ok ? "이 기기 브라우저에 조건을 저장했습니다." : "이 브라우저에서는 저장할 수 없습니다(사생활 보호 모드 등).");
+  }
+  function restoreCondition() {
+    const c = loadCondition();
+    if (!c) {
+      setCondNote("저장된 조건이 없습니다.");
+      return;
+    }
+    setForm(c.form);
+    setCondNote(`${day(c.saved_at)}에 저장한 조건을 불러왔습니다.`);
+  }
+  function forgetCondition() {
+    clearCondition();
+    setHasSavedCond(false);
+    setCondNote("저장한 조건을 지웠습니다.");
+  }
+
+  async function find(ev?: React.FormEvent, question: string = query, withOther: boolean = includeOther) {
     ev?.preventDefault();
     if (hasPII(query)) {
       setError({ code: "PII_BLOCKED", message: "" });
@@ -81,7 +118,14 @@ export default function FindPage() {
       const r = await apiFetch("/api/eligibility", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ profile: toApiProfile(form), question, top: TOP, include_closed: includeClosed, source: source || null }),
+        body: JSON.stringify({
+          profile: toApiProfile(form),
+          question,
+          top: TOP,
+          include_closed: includeClosed,
+          source: source || null,
+          include_other_regions: withOther,
+        }),
       });
       const d = await r.json().catch(() => null);
       if (!r.ok) {
@@ -113,11 +157,13 @@ export default function FindPage() {
         <Link href="/chat">챗봇으로 묻기</Link>
       </div>
 
+      <DeadlineReminder />
+
       <div className="row tabs" role="tablist" aria-label="공고 유형">
         <button type="button" role="tab" aria-selected="true" className="tab on">
           지원사업
         </button>
-        <button type="button" role="tab" aria-selected="false" className="tab" disabled title="나라장터 입찰공고 판정은 P1(SCR-01-1)입니다">
+        <button type="button" role="tab" aria-selected="false" className="tab" disabled title="입찰공고 판정은 준비 중입니다">
           입찰공고(준비 중)
         </button>
       </div>
@@ -126,18 +172,30 @@ export default function FindPage() {
         <div className="card-head">
           <h2>내 기업 조건</h2>
           <span className="row" style={{ marginTop: 0 }}>
-            <button type="button" className="link" disabled title="조건 저장은 저장 동의·저장소(P-01)가 정해진 뒤 붙습니다">
+            <button type="button" className="link" onClick={restoreCondition} disabled={!hasSavedCond} title={hasSavedCond ? "이 기기에 저장한 조건을 불러옵니다" : "저장한 조건이 없습니다"}>
               저장 조건 불러오기
             </button>
-            <button type="button" className="link" disabled title="조건 저장은 저장 동의·저장소(P-01)가 정해진 뒤 붙습니다">
+            <button type="button" className="link" onClick={storeCondition}>
               이 조건 저장
             </button>
+            {hasSavedCond && (
+              <button type="button" className="link" onClick={forgetCondition}>
+                저장 조건 지우기
+              </button>
+            )}
             <button type="button" className="link" onClick={() => setForm(EMPTY_PROFILE)}>
               비우기
             </button>
           </span>
         </div>
-        <div className="muted">비워 둔 칸은 &lsquo;모름&rsquo;입니다. 조건은 이 브라우저 탭에만 남고 서버에 저장하지 않습니다.</div>
+        <div className="muted">
+          비워 둔 칸은 &lsquo;모름&rsquo;입니다. 조건은 이 브라우저 탭에만 남고 서버에 저장하지 않습니다. &lsquo;이 조건 저장&rsquo;은 이 기기 브라우저에만 저장하며 서버로 보내지 않습니다.
+        </div>
+        {condNote && (
+          <div className="muted" role="status">
+            {condNote}
+          </div>
+        )}
         <ProfileFields form={form} onChange={setForm} />
         <div className="grid">
           <label>
@@ -152,8 +210,8 @@ export default function FindPage() {
               <option value="KSTARTUP">K-Startup</option>
             </select>
           </label>
-          <label className="check">
-            <input type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} /> 마감 공고 포함
+          <label className="check" htmlFor="find-include-closed">
+            <input id="find-include-closed" type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} /> 마감 공고 포함
           </label>
         </div>
         <div className="row">
@@ -215,6 +273,43 @@ export default function FindPage() {
               ? `아래에는 관련도가 높은 ${resp.results.length}건을 보입니다(최대 ${TOP}건). 신청 불가 공고는 판정 사유만 보입니다.`
               : "보여 드릴 공고가 없습니다. 아래 안내를 보세요."}
           </div>
+          {!!resp.excluded_other_region && resp.excluded_other_region > 0 && !includeOther && (
+            <div className="banner info">
+              다른 지역 공고 {resp.excluded_other_region.toLocaleString()}건은 제외했습니다.{" "}
+              <button
+                type="button"
+                className="link"
+                disabled={running}
+                onClick={() => {
+                  setIncludeOther(true);
+                  void find(undefined, query, true);
+                }}
+              >
+                포함해서 보기
+              </button>
+            </div>
+          )}
+          {includeOther && (
+            <div className="muted">
+              다른 지역 공고도 함께 보고 있습니다.{" "}
+              <button
+                type="button"
+                className="link"
+                disabled={running}
+                onClick={() => {
+                  setIncludeOther(false);
+                  void find(undefined, query, false);
+                }}
+              >
+                내 지역만 보기
+              </button>
+            </div>
+          )}
+          {resp.results.length >= TOP && (
+            <div className="muted">
+              결과가 많아 관련도가 높은 {TOP}건만 보입니다. 검색어(예: 수출, 시제품, 채용)를 넣거나 조건을 더 채우면 좁혀집니다.
+            </div>
+          )}
           <div className="row" role="tablist" aria-label="판정 결과">
             {TABS.map((t) => (
               <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`tab ${tab === t.key ? "on" : ""}`} onClick={() => setTab(t.key)}>
@@ -223,7 +318,7 @@ export default function FindPage() {
             ))}
             <label className="check" style={{ marginLeft: "auto" }}>
               정렬
-              <select value={sort} onChange={(e) => setSort(e.target.value as "relevance" | "deadline")}>
+              <select aria-label="결과 정렬" value={sort} onChange={(e) => setSort(e.target.value as "relevance" | "deadline")}>
                 <option value="relevance">관련순</option>
                 <option value="deadline">마감순</option>
               </select>
@@ -276,16 +371,25 @@ export default function FindPage() {
           const bad = c.filter((x) => x.status === "UNSATISFIED").length;
           const unk = c.filter((x) => x.status === "UNKNOWN").length;
           const href = (t: string) => `/notices/${encodeURIComponent(r.notice_id)}?tab=${t}`;
+          const title = r.title || "제목 없는 공고";
+          const checklist = (r.checklist ?? []).filter((x) => x && x.text);
           return (
             <section className="panel notice-card" key={r.notice_id}>
               <div className="card-head">
                 <h2>
-                  <Link href={href("source")}>{r.title || r.notice_id}</Link>
+                  <Link href={href("source")} title={`공고 번호 ${r.notice_id}`}>
+                    {title}
+                  </Link>{" "}
+                  {isNewSince(baseline, r.published_at, r.application_start, r.fetched_at) && <NewBadge />}
                 </h2>
-                <span className={`badge ${r.verdict}`}>{VERDICT_MARK[r.verdict] ?? r.verdict}</span>
+                <span className="row" style={{ marginTop: 0 }}>
+                  <DdayBadge deadline={r.deadline} dDay={r.d_day} />
+                  <span className={`badge ${r.verdict}`}>{VERDICT_MARK[r.verdict] ?? r.verdict}</span>
+                  <SaveStar compact notice={{ notice_id: r.notice_id, title, deadline: r.deadline, source: r.source }} />
+                </span>
               </div>
               <div className="meta">
-                출처 {SOURCE[r.source ?? ""] ?? r.source ?? "미상"} · 수집 {r.fetched_at ? day(r.fetched_at) : "미상"} · 마감 {r.deadline ?? "기간 확인"}
+                {r.region ? `지역 ${r.region} · ` : ""}출처 {SOURCE[r.source ?? ""] ?? r.source ?? "미상"} · 수집 {r.fetched_at ? day(r.fetched_at) : "미상"} · 마감 {r.deadline ?? "기간 확인"}
                 {r.detail_url && (
                   <>
                     {" · "}
@@ -305,11 +409,33 @@ export default function FindPage() {
                   ))}
                 </ul>
               )}
-              <div className="row">
-                <Link href={href("source")}>원문 보기</Link>
+              {r.verdict === "NEEDS_CHECK" && checklist.length > 0 && (
+                <div className="checklist">
+                  <strong>직접 확인할 항목</strong>
+                  <ul>
+                    {checklist.map((x, i) => (
+                      <li key={i}>
+                        {x.text}
+                        {x.user_value_hint && <span className="muted"> — {x.user_value_hint}</span>}
+                        {x.source_chunk_id && (
+                          <>
+                            {" "}
+                            <Link href={`/notices/${encodeURIComponent(r.notice_id)}?tab=source&chunk=${encodeURIComponent(x.source_chunk_id)}`}>근거 원문</Link>
+                          </>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="row card-actions">
+                <Link href={href("source")}>공고 상세</Link>
                 <Link href={href("verify")}>조건별 검증</Link>
                 <Link href={href("reasoning")}>추론 과정</Link>
-                <button type="button" className="link" disabled title={r.verdict === "NOT_ELIGIBLE" ? "조건 미충족 공고는 신청 문서를 만들 수 없습니다" : "신청 문서 초안(SCR-03)은 P1입니다"}>
+                <Link className="btn" href={`/chat?notice=${encodeURIComponent(r.notice_id)}`}>
+                  이 공고에 질문
+                </Link>
+                <button type="button" className="link" disabled title={r.verdict === "NOT_ELIGIBLE" ? "조건 미충족 공고는 신청 문서를 만들 수 없습니다" : "신청 문서 초안 기능은 준비 중입니다"}>
                   신청 문서 작성
                 </button>
               </div>

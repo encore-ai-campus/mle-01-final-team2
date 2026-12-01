@@ -1,63 +1,82 @@
 "use client";
-// 사업장 소재지 선택. 목록은 GET /api/concepts?scheme=region(그래프가 없으면 내장 지역 사전).
-// 이 API는 로그인이 필요하다(API 명세). 로그인 전이면 안내를 띄우고, 로그인하면 다시 불러온다.
+// 사업장 소재지 선택: 시도 → 시군구 두 단계. 값은 지역 개념 ID 하나다(시도만 고르면 시도 ID = '시도 전체').
+// 목록은 GET /api/concepts?scheme=region(그래프가 없으면 내장 지역 사전). 이 API는 로그인이 필요하다(API 명세).
+// 로그인 전이면 안내를 띄우고, 로그인하면 다시 불러온다. 바꿀 때마다 select의 change 이벤트를 그대로 넘긴다(부르는 쪽은 e.target.value만 본다).
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { apiFetch, useAuth } from "@/lib/auth";
+import { useEffect, useId, useMemo, useState } from "react";
 
-type Region = { id: string; name: string; full_name: string | null; level: string | null };
+import { useAuth } from "@/lib/auth";
+import { groupRegions, loadRegions, regionName, sidoOf, type Region } from "@/lib/regions";
 
-export default function RegionSelect({ value, onChange }: { value: string; onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void }) {
+type Props = {
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
+  label?: string;
+  emptyLabel?: string;
+};
+
+export default function RegionSelect({ value, onChange, label = "사업장 소재지", emptyLabel = "모름" }: Props) {
   const { ready, session } = useAuth();
   const [regions, setRegions] = useState<Region[]>([]);
   const [source, setSource] = useState("");
   const token = session?.access_token ?? "";
+  const uid = useId();
 
   useEffect(() => {
     if (!ready) return;
     let alive = true;
-    apiFetch("/api/concepts?scheme=region")
-      .then(async (r) => {
-        if (r.status === 401) return { login: true };
-        if (!r.ok) throw new Error(String(r.status));
-        return r.json();
-      })
-      .then((d) => {
-        if (!alive) return;
-        if (d.login) {
-          setRegions([]);
-          setSource("login");
-          return;
-        }
-        setRegions((d.items ?? []).filter((r: Region) => r.level !== "GROUP"));
-        setSource(d.source ?? "");
-      })
-      .catch(() => alive && setSource("unavailable"));
+    loadRegions(token).then((d) => {
+      if (!alive) return;
+      setRegions(d.items);
+      setSource(d.source);
+    });
     return () => {
       alive = false;
     };
   }, [ready, token]);
 
-  const note =
-    source === "neo4j" ? "그래프" : source === "local" ? "내장 사전" : source === "login" ? null : source ? "불러오기 실패" : null;
+  const groups = useMemo(() => groupRegions(regions), [regions]);
+  const sido = value ? (sidoOf(value) ?? "") : "";
+  const group = groups.find((g) => g.sido.id === sido);
+  // 목록에 없는 값(묶음 지역·예전 값, 목록을 아직 못 받은 경우)도 지우지 않고 보여 준다
+  const orphan = value && !group ? (regionName(regions, value) ?? "저장된 지역") : null;
 
   return (
-    <label>
-      사업장 소재지 {note && <span>({note})</span>}
+    <div className="region-pick" role="group" aria-labelledby={`${uid}-l`}>
+      <span id={`${uid}-l`} className="region-label">
+        {label}
+      </span>
       {source === "login" && (
         <span className="muted">
-          {" "}
-          — 지역 목록은 <Link href="/login">로그인</Link> 후에 나옵니다
+          지역 목록은 <Link href="/login">로그인</Link> 후에 나옵니다
         </span>
       )}
-      <select value={value} onChange={onChange}>
-        <option value="">모름</option>
-        {regions.map((r) => (
-          <option key={r.id} value={r.id}>
-            {r.full_name ?? r.name}
-          </option>
-        ))}
-      </select>
-    </label>
+      {source === "unavailable" && <span className="muted">지역 목록을 불러오지 못했습니다</span>}
+      <div className="region-selects">
+        <select aria-label={`${label}: 시도`} value={orphan ? value : sido} onChange={onChange}>
+          <option value="">{emptyLabel}</option>
+          {orphan && <option value={value}>{orphan}</option>}
+          {groups.map((g) => (
+            <option key={g.sido.id} value={g.sido.id}>
+              {g.sido.full_name ?? g.sido.name}
+            </option>
+          ))}
+        </select>
+        <select aria-label={`${label}: 시군구`} value={group ? value : ""} onChange={onChange} disabled={!group || group.children.length === 0}>
+          {group ? (
+            <>
+              <option value={group.sido.id}>전체({group.sido.name})</option>
+              {group.children.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </>
+          ) : (
+            <option value="">시도를 먼저 고르세요</option>
+          )}
+        </select>
+      </div>
+    </div>
   );
 }
