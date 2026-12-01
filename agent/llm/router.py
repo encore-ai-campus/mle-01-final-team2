@@ -18,7 +18,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from .providers import (Completion, LLMError, LLMOutputError, Message, OpenAICompatProvider, Provider, ProviderUnavailable,
-                        TemplateProvider)
+                        STRUCTURED_MODES, TemplateProvider)
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = REPO / "config" / "models.yaml"
@@ -184,6 +184,18 @@ def _env_map(env_file: Path | None) -> dict[str, str]:
     return env
 
 
+def _structured_output(p: Mapping, env: Mapping[str, str], data_policy: str) -> bool | str:
+    """구조화 출력 방식. 설정 capabilities.json_schema가 기본이고, structured_output_env(json_schema|guided_json|off)로 덮어쓴다.
+    환경변수는 vLLM 경로(data_policy=self_hosted)에서만 받는다. 게이트웨이(OpenAI 경로, external)는 guided_json을 빼므로 켜지 않는다."""
+    base = bool((p.get("capabilities") or {}).get("json_schema"))
+    raw = env.get(p.get("structured_output_env", ""), "").strip().lower()
+    if not raw or data_policy != "self_hosted":
+        return base
+    if raw not in STRUCTURED_MODES:
+        raise ValueError(f"{p['structured_output_env']}는 {'|'.join(STRUCTURED_MODES)} 중 하나여야 한다: {raw}")
+    return False if raw == "off" else raw
+
+
 def load_router(config_path: str | Path | None = None, env: Mapping[str, str] | None = None,
                 env_file: Path | None = REPO / ".env", http_client=None) -> LLMRouter:
     """config/models.yaml을 읽어 라우터를 만든다. base_url·model 환경변수가 비어 있는 provider는 등록하지 않는다."""
@@ -215,9 +227,10 @@ def load_router(config_path: str | Path | None = None, env: Mapping[str, str] | 
                          "reasoning_effort": env.get(p.get("reasoning_effort_env", "")) or p.get("reasoning_effort")}
             # 키: api_key_env가 비어 있으면 api_key_fallback_env(예: OPENAI_API_KEY)를 쓴다
             api_key = env.get(p.get("api_key_env", "")) or env.get(p.get("api_key_fallback_env", "")) or None
+            data_policy = env.get(p.get("data_policy_env", "")) or p.get("data_policy", "self_hosted")
             providers[name] = OpenAICompatProvider(
                 name, base_url=base_url, model=model, api_key=api_key, timeout_s=timeout,
-                data_policy=env.get(p.get("data_policy_env", "")) or p.get("data_policy", "self_hosted"), json_schema=bool((p.get("capabilities") or {}).get("json_schema")),
+                data_policy=data_policy, json_schema=_structured_output(p, env, data_policy),
                 http_client=http_client, **extra)
         else:
             raise ValueError(f"알 수 없는 provider type: {p['type']} ({name})")

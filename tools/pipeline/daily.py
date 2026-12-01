@@ -261,8 +261,9 @@ def main(argv: list[str] | None = None) -> int:
             if graph_ok and host:
                 # 바뀐 공고에서 사라진 요건·조건은 지운다(--prune, 2026-12-01). 사람이 검수한 노드는 도구가 보호하고,
                 # 파싱 실패 등으로 한꺼번에 많이 지워지는 것을 막으려고 하루 삭제 상한을 둔다(넘으면 아무것도 쓰지 않고 경고)
+                # 실행 폴더 이름을 실행 ID로 넘겨 노드·관계에 first_run·last_run을 남긴다(--rollback-run으로 이 실행분만 되돌린다)
                 run.sh("aura_sync", ["tools/sync_graph_neo4j.py", "--apply", "--prune", "--max-delete", str(DAILY_MAX_DELETE),
-                                     "--confirm-host", host, "--with-rules",
+                                     "--confirm-host", host, "--with-rules", "--run-id", run.out.name,
                                      "--report", str(run.out / "aura_plan.json")], timeout=1800, fatal=False)
             else:
                 run.step("aura_sync", "warn", reason="그래프 내보내기 실패" if not graph_ok else "NEO4J_URI 없음")

@@ -2,7 +2,7 @@
 
 - 작성일: 2026-11-30 · 상태: 사용자 결정(2026-11-30, 팀 검토 전). 기본 하이퍼파라미터와 순서는 팀 검토에서 바뀔 수 있다
 - 근거: 기초 설계 §6.1(모델 트랙)·§6.2(학습 데이터)·§6.5(변형 비교), 데이터 카드 `docs/cards/DATA_CARD_sft_conditions_v2.md`(이 안내가 쓰는 v2) · `DATA_CARD_sft_conditions_v1.md`(정답 v1.1)
-- 도구: `tools/sft_train_qlora.py`(학습) · `tools/sft_compare_models.py`(비교) · `tools/sft_eval_model.py`(채점)
+- 도구: `tools/sft_train_qlora.py`(학습) · `tools/sft_compare_models.py`(비교) · `tools/sft_eval_model.py`(채점) · `tools/measure_llm_serving.py`(서빙 벤치마크)
 
 ## 1. 무엇을 학습하나
 
@@ -42,6 +42,28 @@
    export VLLM_BASE_URL=http://localhost:8000/v1 VLLM_MODEL=<모델 ID> VLLM_API_KEY=<임의 키>
    python tools/sft_compare_models.py --split test --arms base,fields,fields-shot2 --mlflow
    ```
+   - **5a. 구조화 출력 비교**(같은 서버, 끈 것과 켠 것): 조건 목록 JSON 스키마(`sft_eval_model.condition_output_schema`, 필드 18개·연산자·조건 유형 enum)를 요청에 실어 JSON 파싱 실패가 없어지는지, F1이 떨어지지 않는지 본다
+     ```bash
+     pip show vllm | grep Version   # 판에 따라 방식을 고른다
+     python tools/sft_compare_models.py --split test --arms base,fields --structured off --mlflow
+     python tools/sft_compare_models.py --split test --arms base,fields --structured json_schema --mlflow
+     # vLLM 0.10대 이하(response_format json_schema가 안 먹는 옛 판)면: --structured guided_json
+     ```
+     - json_schema는 `response_format: {type: json_schema}`(vLLM 최근판·OpenAI 형식), guided_json은 요청 본문 맨 위의 vLLM 확장 필드다(옛 판. 최근판은 받지 않거나 무시한다)
+     - 결과 `data/eval/sft_compare_test_p120_json_schema_<날짜>.json`의 `parse_ok_rate`·엄격 F1·`latency_p50_s`를 off 결과와 견준다. 파싱 성공률이 오르고 엄격 F1이 떨어지지 않을 때만 켠다
+     - 켜기로 하면 API 서버 `.env`에 `VLLM_STRUCTURED_OUTPUT=json_schema`(또는 guided_json)를 넣는다(`config/models.yaml`). vLLM 경로(`VLLM_DATA_POLICY`가 self_hosted)에서만 먹고, 로컬 게이트웨이(OpenAI 경로)는 guided_json을 빼므로 켜지 않는다. 기본은 off(측정 전)
+   - **5b. 서빙 벤치마크**(선택, KPI P-01·P-05·P-06): prefix caching 끈 서버와 켠 서버를 같은 GPU에 나눠 띄우고 동시 요청 1·4·16에서 TTFT·TPOT·ITL·goodput·출력 100만 토큰당 비용을 잰다. 조건 추출 프롬프트는 시스템 지시(+필드 목록)가 길고 같아 캐시 효과가 클 수 있다
+     ```bash
+     # 최근 vLLM(V1 엔진)은 prefix caching이 기본으로 켜져 있어 끈 쪽은 명시해 끈다. 두 서버가 GPU를 나눠 쓰게 0.45씩
+     vllm serve <모델 ID> --port 8000 --api-key <임의 키> --no-enable-prefix-caching --gpu-memory-utilization 0.45 &
+     vllm serve <모델 ID> --port 8001 --api-key <임의 키> --enable-prefix-caching --gpu-memory-utilization 0.45 &
+     python tools/measure_llm_serving.py --base-url http://localhost:8000/v1 --model <모델 ID> --label cache-off \
+         --compare-base-url http://localhost:8001/v1 --compare-label cache-on --fields --concurrency 1,4,16 \
+         --slo-ttft-ms 2000 --slo-tpot-ms 100 --gpu-hourly-usd <Pod 시간당 요금> --mlflow
+     ```
+     - GPU 메모리가 모자라면 한 번에 하나씩 띄워 `--label`·`--out`을 달리해 두 번 재고 `--compare-files A.json B.json`으로 견준다
+     - 결과: `data/eval/llm_serving_<날짜>.json`(단계별 p50·p95, `comparison`의 B/A 비율, `/metrics`에서 읽은 prefix cache 적중률). 시험 공고가 6건이라 프롬프트를 돌려 쓰므로 캐시 적중률이 실제보다 높게 나올 수 있다. 다양한 프롬프트로 보려면 `--split train_plus_silver2`(148건)도 잰다
+     - 비용은 `시간당 요금 ÷ (출력 토큰/초 × 3600) × 100만`으로 계산한 값이다(청구액 아님). 첫 요청 영향은 `warmup`에 따로 남는다
 6. **하이퍼파라미터 고르기**(선택): `--train fold0`~`fold3`로 돌려 검증 손실(`eval_loss_by_epoch`)을 본다. 바꿔 볼 것은 `--epochs`·`--lr`·`--r` 정도
 7. **최종 학습**
    ```bash
