@@ -40,6 +40,8 @@
   python tools/sync_graph_neo4j.py --offline                     # DB 없이 파일 검증과 건수만(CI·로컬에서 먼저 확인)
   python tools/sync_graph_neo4j.py --scope laws --show 10        # 법령 층만 비교
   python tools/sync_graph_neo4j.py --with-rules                  # 정의 판정 기준(rule_json)까지 비교
+  python tools/sync_graph_neo4j.py --new-since 20261201_000000   # 그 실행부터 새로 생긴 노드·관계 수(읽기 전용, 아래 4-1)
+  python tools/sync_graph_neo4j.py --rollback-run <실행 ID>       # 그 실행이 만든 것 되돌리기 계획(건수만). 지우기는 --apply --confirm-host
 
   빈 DB에 처음 올릴 때도 ④의 첫 줄과 같다. DB가 비어 있으면 모두 "새로"로 나오고, 제약부터 건다.
   전체(30,678 노드·57,631 관계) 첫 적재는 로컬에서 약 44초, Aura 비교는 약 30초 걸렸다(2026-11-27).
@@ -80,6 +82,17 @@
     `--drop-extra-props`를 주면 바뀌는 노드의 속성을 파일과 똑같이 바꾼다(`SET n = 속성`, 키·레이블은 유지).
   - Cypher에 넣는 레이블·관계·키 이름은 모두 이 파일의 상수에서 오고, `IDENT` 정규식으로 한 번 더 확인한다. 값은 파라미터로만 넘긴다.
 
+  4-1. 적재 이력과 실행분 되돌리기(2026-12-01, docs/LOAD_Neo4j_적재기록_v0.1.md §16)
+  - 쓸 때 노드·관계에 `first_run`(처음 만든 실행, ON CREATE SET)과 `last_run`(마지막으로 쓴 실행)을 남긴다.
+    실행 ID는 `--run-id`(기본 지금 시각 YYYYMMDD_HHMMSS, KST). 일일 파이프라인은 실행 폴더 이름(data/pipeline/runs/<이름>)을 넘긴다.
+  - 이 두 속성은 파일에 없고 비교에서 뺀다. 그래서 이력만 다르면 "같음"이고 쓰지 않는다(last_run은 실제로 쓴 것만 바뀐다).
+    `--drop-extra-props`로 속성을 파일과 똑같이 바꿀 때도 first_run은 지키고 last_run만 새로 쓴다.
+  - `--new-since RUN_ID`: first_run이 RUN_ID 이상인 노드·관계를 레이블·실행별로 센다(읽기 전용).
+  - `--rollback-run RUN_ID`: first_run = RUN_ID인 관계 전부와, 그 관계를 지운 뒤 관계가 하나도 남지 않는 first_run = RUN_ID 노드를 지운다.
+    기본은 건수만 보이고, `--apply --confirm-host <호스트>`일 때만 지운다. `--max-delete`를 넘으면 종료 코드 3.
+    다른 실행이 붙인 관계가 남은 노드, 사람이 검수한 노드는 남긴다. 그 실행이 속성만 바꾼 것·지운 것은 옛 값이 없어 되돌리지 못한다
+    (이전 그래프 파일로 다시 맞춘다). 이력 도입 전에 올린 노드·관계(first_run 없음)는 어떤 실행으로도 지워지지 않는다.
+
 ======================================================================================================
 5. 시험 방법
 ======================================================================================================
@@ -114,6 +127,7 @@ import os
 import re
 import sys
 from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -149,6 +163,18 @@ SIGNATURE = {"ANNOUNCED_BY": [("Notice", "Organization")], "EXECUTED_BY": [("Not
 # 공고·개념·법령은 다른 데이터(정답셋·API 응답)가 가리키므로 기본으로 지우지 않는다.
 PRUNE_DEFAULT = ("Requirement", "Condition")
 IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")  # Cypher에 문자열로 넣는 이름 확인용(파라미터로 넘길 수 없는 부분)
+# 적재 이력(2026-12-01, 수업자료 검토 7번). 쓸 때 노드·관계에 남기는 속성이다. 파일에는 없고 DB에만 있으므로
+# 비교(diff)에서 빼서 "바뀜"·"DB에만 있는 속성"으로 잡히지 않게 한다. 이 둘만 다르면 쓰지 않는다.
+#   first_run  그 노드·관계를 처음 만든 실행(ON CREATE SET). 실행분 되돌리기(--rollback-run)의 기준
+#   last_run   마지막으로 쓴(만들거나 속성을 바꾼) 실행. 바뀐 것이 없으면 쓰지 않으므로 그대로 남는다
+RUN_PROPS = ("first_run", "last_run")
+RUN_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")  # 실행 ID 형식(일일 파이프라인은 실행 폴더 이름 YYYYMMDD_HHMMSS)
+KST = timezone(timedelta(hours=9))
+
+
+def default_run_id() -> str:
+    """--run-id를 안 주면 지금 시각(KST)을 일일 파이프라인 실행 폴더와 같은 형식으로 쓴다. 같은 형식이라 --new-since가 시간 순으로 비교된다."""
+    return f"{datetime.now(KST):%Y%m%d_%H%M%S}"
 
 
 # ----------------------------------------------------------------------------- 파일
@@ -170,7 +196,7 @@ def props(record: dict, drop: Iterable[str]) -> dict[str, Any]:
     """
     out: dict[str, Any] = {}
     for k, v in record.items():
-        if k in drop or v is None or k.startswith("_"):
+        if k in drop or k in RUN_PROPS or v is None or k.startswith("_"):
             continue
         if isinstance(v, dict) or (isinstance(v, list) and any(isinstance(x, (dict, list)) for x in v)):
             v = json.dumps(v, ensure_ascii=False)
@@ -325,7 +351,7 @@ def diff_graph(nodes: list[dict], edges: list[dict], db: dict, prune_labels: Ite
       protected        DB에만 있지만 사람이 검수해 남기는 노드
       stale_edges      DB에만 있고 따로 지울 관계(지울 노드에 붙은 관계는 detached_edges로 센다)
       kept_edges       남기는 노드에 붙어 있어 지우지 않는 관계
-      extra_props      DB에만 있는 속성 이름별 건수
+      extra_props      DB에만 있는 속성 이름별 건수(적재 이력 first_run·last_run은 세지 않는다)
       conflicts        하나라도 있으면 쓰지 않는다(키 없는 DB 노드, 같은 키의 다른 레이블)
     """
     prune_labels = set(prune_labels)
@@ -350,7 +376,7 @@ def diff_graph(nodes: list[dict], edges: list[dict], db: dict, prune_labels: Ite
             continue
         want = node_props(n)
         keys = sorted(x for x, v in want.items() if cur.get(x) != v)              # 값이 다르거나 DB에 없는 속성
-        extra = sorted(x for x in cur if x not in want and x != KEY[n["label"]])  # DB에만 있는 속성(옛 판정 기준의 흔적)
+        extra = sorted(x for x in cur if x not in want and x != KEY[n["label"]] and x not in RUN_PROPS)  # DB에만 있는 속성(옛 판정 기준의 흔적). 적재 이력은 뺀다
         out["extra_props"].update(f"{n['label']}.{x}" for x in extra)
         if drop_extra:
             keys += [f"-{x}" for x in extra]  # 지울 속성은 앞에 '-'
@@ -420,43 +446,53 @@ def is_synced(d: dict, prune: bool) -> bool:
 
 
 # ----------------------------------------------------------------------------- Cypher
-def node_upserts(nodes: list[dict], replace: bool = False) -> list[tuple[str, str, list[dict]]]:
+def node_upserts(nodes: list[dict], replace: bool = False, run_id: str | None = None) -> list[tuple[str, str, list[dict]]]:
     """새로·바뀐 노드를 쓰는 문장. 반환은 (설명, cypher, 행) 목록이고 레이블별로 한 문장씩이다.
 
     MERGE (n:레이블 {키: row.id})  — 키로 찾고 없으면 만든다. 같은 파일을 몇 번 넣어도 결과가 같다(멱등).
-    SET n += row.props           — 파일의 속성을 덮어쓰고, DB에만 있는 속성은 그대로 둔다(기본).
-    SET n = row.props            — replace=True(--drop-extra-props). 속성을 파일과 똑같이 바꾼다. 이때 키도 지워지지 않게 행에 넣는다.
+    ON CREATE SET n.first_run    — 처음 만들 때만 실행 ID를 남긴다. 이미 있던 노드는 first_run이 바뀌지 않는다.
+    SET n += row.props           — 파일의 속성을 덮어쓰고, DB에만 있는 속성은 그대로 둔다(기본). last_run은 이번 실행으로.
+    SET n = row.props            — replace=True(--drop-extra-props). 속성을 파일과 똑같이 바꾼다. 이때 키도 지워지지 않게 행에 넣고,
+                                   first_run은 바꾸기 전 값을 잡아 두었다가 다시 넣는다(적재 이력은 파일 속성이 아니다).
     REGION 개념에는 보조 레이블 Region을 붙인다(설계서 D-2, 지역 조회용).
+    실행 ID는 행마다 row.run으로 넘긴다(값은 파라미터로만). run_id가 None이면 null이 되어 속성을 만들지 않는다.
     """
     groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
     for n in nodes:
         label, key = n["label"], KEY[n["label"]]
         suffix = ":Region" if label == "Concept" and n.get("scheme") == "REGION" else ""
-        groups[(label + suffix, key)].append({"id": n[key], "props": {key: n[key], **node_props(n)} if replace else node_props(n)})
+        groups[(label + suffix, key)].append({"id": n[key], "props": {key: n[key], **node_props(n)} if replace else node_props(n),
+                                              "run": run_id})
     out = []
     for (labels, key), rows in sorted(groups.items()):
         assert all(IDENT.match(x) for x in labels.split(":") + [key])
-        op = "=" if replace else "+="
-        out.append((f"노드 {labels} {len(rows)}개", f"UNWIND $rows AS row MERGE (n:{labels} {{{key}: row.id}}) SET n {op} row.props", rows))
+        head = f"UNWIND $rows AS row MERGE (n:{labels} {{{key}: row.id}}) ON CREATE SET n.first_run = row.run "
+        if replace:
+            body = "WITH n, row, n.first_run AS fr SET n = row.props SET n.first_run = fr, n.last_run = row.run"
+        else:
+            body = "SET n += row.props, n.last_run = row.run"
+        out.append((f"노드 {labels} {len(rows)}개", head + body, rows))
     return out
 
 
-def edge_upserts(edges: list[dict], label_of: dict[str, str]) -> list[tuple[str, str, list[dict]]]:
+def edge_upserts(edges: list[dict], label_of: dict[str, str], run_id: str | None = None) -> list[tuple[str, str, list[dict]]]:
     """새로·바뀐 관계를 쓰는 문장. (타입, 시작 레이블, 끝 레이블)별로 한 문장씩이다.
 
     끝점을 레이블+키로 MATCH해야 유일 제약 인덱스를 탄다. 레이블 없이 찾으면 전체 노드를 훑어 느려진다.
     label_of는 id -> 레이블. 범위 밖 노드(예: requirements 범위의 ABOUT 끝점 Concept)도 찾을 수 있게 전체 파일과 DB에서 만든다.
     끝점이 DB에 없으면 MATCH가 실패해 그 행은 조용히 빠진다. 그래서 쓴 뒤 다시 비교해 "아직 다름"을 잡는다.
+    적재 이력은 노드와 같다(ON CREATE SET r.first_run, 쓸 때마다 r.last_run).
     """
     groups: dict[tuple[str, str, str], list[dict]] = defaultdict(list)
     for e in edges:
-        groups[(e["type"], label_of[e["from"]], label_of[e["to"]])].append({"from": e["from"], "to": e["to"], "props": edge_props(e)})
+        groups[(e["type"], label_of[e["from"]], label_of[e["to"]])].append({"from": e["from"], "to": e["to"], "props": edge_props(e),
+                                                                         "run": run_id})
     out = []
     for (t, a, b), rows in sorted(groups.items()):
         assert all(IDENT.match(x) for x in (t, a, b))
         out.append((f"관계 {t} ({a}->{b}) {len(rows)}개",
                     f"UNWIND $rows AS row MATCH (a:{a} {{{KEY[a]}: row.from}}) MATCH (b:{b} {{{KEY[b]}: row.to}}) "
-                    f"MERGE (a)-[r:{t}]->(b) SET r += row.props", rows))
+                    f"MERGE (a)-[r:{t}]->(b) ON CREATE SET r.first_run = row.run SET r += row.props, r.last_run = row.run", rows))
     return out
 
 
@@ -490,7 +526,7 @@ def node_deletes(stale: list[tuple[str, str]]) -> list[tuple[str, str, list[dict
 
 
 def write_plan(d: dict, all_nodes: list[dict], db: dict, prune: bool, scope_labels: set[str],
-               replace_props: bool = False) -> list[tuple[str, str, list[dict]]]:
+               replace_props: bool = False, run_id: str | None = None) -> list[tuple[str, str, list[dict]]]:
     """쓰는 순서대로 문장 목록: 제약 → 노드 → 관계 → (prune) 관계 삭제 → 노드 삭제.
 
     노드가 먼저 있어야 관계가 끝점을 찾는다. 지우기를 마지막에 두면 중간에 실패해도 "추가는 됐고 덜 지운" 상태로만 남아,
@@ -500,8 +536,8 @@ def write_plan(d: dict, all_nodes: list[dict], db: dict, prune: bool, scope_labe
     label_of = {i: next(x for x in ls if x in KEY) for i, ls in db["labels"].items() if any(x in KEY for x in ls)}
     label_of.update({node_id(n): n["label"] for n in all_nodes})
     out = [("제약", c, []) for c in constraints_for(scope_labels)]
-    out += node_upserts(d["nodes"]["new"] + [n for n, _ in d["nodes"]["changed"]], replace_props)
-    out += edge_upserts(d["edges"]["new"] + d["edges"]["changed"], label_of)
+    out += node_upserts(d["nodes"]["new"] + [n for n, _ in d["nodes"]["changed"]], replace_props, run_id)
+    out += edge_upserts(d["edges"]["new"] + d["edges"]["changed"], label_of, run_id)
     if prune:
         out += edge_deletes(d["stale_edges"], db["edge_labels"]) + node_deletes(d["stale_nodes"])
     return out
@@ -606,6 +642,143 @@ def run_writes(driver, db, stmts: list[tuple[str, str, list[dict]]]) -> None:
             print(f"  {desc} ({len(rows):,}행, 묶음 {len(chunks)}개)")
 
 
+# ----------------------------------------------------------------------------- 적재 이력 조회·되돌리기
+def run_counts(session, scopes: Iterable[str], since: str) -> dict:
+    """first_run이 since 이상(문자열 비교, 실행 ID가 같은 형식이면 시간 순)인 노드·관계를 (레이블·타입, 실행)별로 센다. 읽기 전용.
+
+    "오늘 새로 생긴 요건"처럼 어떤 실행부터 새로 생긴 것을 본다. first_run이 없는 노드(이력 도입 전 적재)는 세지 않는다.
+    """
+    labels, types = scope_sets(scopes)
+    out: dict[str, dict[str, dict[str, int]]] = {"nodes": {}, "relationships": {}}
+    for label in sorted(labels):
+        assert IDENT.match(label)
+        for r in session.run(f"MATCH (n:{label}) WHERE n.first_run >= $since RETURN n.first_run AS run, count(n) AS c", since=since):
+            out["nodes"].setdefault(label, {})[r["run"]] = r["c"]
+    for t in sorted(types):
+        assert IDENT.match(t)
+        for r in session.run(f"MATCH ()-[r:{t}]->() WHERE r.first_run >= $since RETURN r.first_run AS run, count(r) AS c", since=since):
+            out["relationships"].setdefault(t, {})[r["run"]] = r["c"]
+    return out
+
+
+def rollback_plan(session, scopes: Iterable[str], run_id: str) -> dict:
+    """실행 run_id가 만든 것 중 되돌릴 것(읽기 전용으로 센다).
+
+    - 관계: first_run = run_id인 범위 안 관계 전부
+    - 노드: first_run = run_id이고, 위 관계를 지운 뒤 남는 관계가 없는 노드. 다른 실행이 붙인 관계가 남아 있으면 지우지 않는다(kept_nodes)
+            사람이 검수한 노드(reviewed=true, status=reviewed_excerpt)도 지우지 않는다(protected)
+    - 이 실행이 속성만 바꾼 노드(last_run = run_id, first_run ≠ run_id)는 옛 값이 없어 되돌릴 수 없다. 건수만 알린다(changed_only)
+    """
+    labels, types = scope_sets(scopes)
+    out: dict[str, Any] = {"run_id": run_id, "relationships": {}, "nodes": {}, "kept_nodes": {}, "protected": {}, "changed_only": {}}
+    for t in sorted(types):
+        assert IDENT.match(t)
+        c = session.run(f"MATCH ()-[r:{t}]->() WHERE r.first_run = $run RETURN count(r) AS c", run=run_id).single()["c"]
+        if c:
+            out["relationships"][t] = c
+    for label in sorted(labels):
+        assert IDENT.match(label)
+        r = session.run(
+            f"MATCH (n:{label}) WHERE n.first_run = $run "
+            "WITH n, (coalesce(n.reviewed, false) = true OR coalesce(n.status, '') = 'reviewed_excerpt') AS prot, "
+            "EXISTS { MATCH (n)-[x]-() WHERE x.first_run IS NULL OR x.first_run <> $run } AS other "
+            "RETURN sum(CASE WHEN NOT prot AND NOT other THEN 1 ELSE 0 END) AS del, "
+            "sum(CASE WHEN other AND NOT prot THEN 1 ELSE 0 END) AS kept, sum(CASE WHEN prot THEN 1 ELSE 0 END) AS prot", run=run_id).single()
+        for k, v in (("nodes", r["del"]), ("kept_nodes", r["kept"]), ("protected", r["prot"])):
+            if v:
+                out[k][label] = v
+        ch = session.run(f"MATCH (n:{label}) WHERE n.last_run = $run AND coalesce(n.first_run, '') <> $run RETURN count(n) AS c",
+                         run=run_id).single()["c"]
+        if ch:
+            out["changed_only"][label] = ch
+    out["delete_total"] = sum(out["relationships"].values()) + sum(out["nodes"].values())
+    return out
+
+
+def rollback_writes(scopes: Iterable[str]) -> list[tuple[str, str]]:
+    """되돌리기 문장(설명, cypher). 관계 먼저, 그다음 관계가 하나도 남지 않은 노드. 각 문장은 BATCH_SIZE개씩 지우고 지운 수를 돌려주므로
+    0이 나올 때까지 되풀이한다(Aura 트랜잭션 메모리 한도). 실행 ID는 $run 파라미터로만 넘긴다."""
+    labels, types = scope_sets(scopes)
+    out = []
+    for t in sorted(types):
+        assert IDENT.match(t)
+        out.append((f"관계 {t}", f"MATCH ()-[r:{t}]->() WHERE r.first_run = $run WITH r LIMIT {BATCH_SIZE} DELETE r RETURN count(*) AS c"))
+    for label in sorted(labels):
+        assert IDENT.match(label)
+        out.append((f"노드 {label}", f"MATCH (n:{label}) WHERE n.first_run = $run AND NOT EXISTS {{ (n)--() }} "
+                    "AND NOT (coalesce(n.reviewed, false) = true OR coalesce(n.status, '') = 'reviewed_excerpt') "
+                    f"WITH n LIMIT {BATCH_SIZE} DELETE n RETURN count(*) AS c"))
+    return out
+
+
+def run_rollback(driver, db, scopes: Iterable[str], run_id: str) -> dict[str, int]:
+    """rollback_writes를 실행한다. 묶음마다 관리 트랜잭션 하나(execute_write)."""
+    done: dict[str, int] = {}
+    with driver.session(database=db) as s:
+        for desc, cypher in rollback_writes(scopes):
+            total = 0
+            while True:
+                c = s.execute_write(lambda tx, q=cypher: tx.run(q, run=run_id).single()["c"])
+                total += c
+                if c == 0:
+                    break
+            if total:
+                done[desc] = total
+                print(f"  {desc} {total:,}개 삭제")
+    return done
+
+
+def history_main(a) -> int:
+    """--new-since·--rollback-run. 그래프 파일은 읽지 않고 DB만 본다. 쓰기는 --rollback-run --apply --confirm-host일 때만."""
+    from neo4j import READ_ACCESS
+    driver, db_name, host = connect()
+    try:
+        with driver.session(database=db_name, default_access_mode=READ_ACCESS, notifications_min_severity="OFF") as s:
+            if a.new_since:
+                got = run_counts(s, a.scope, a.new_since)
+                print(f"first_run >= {a.new_since} ({host}, 읽기 전용)")
+                for kind, name in (("nodes", "노드"), ("relationships", "관계")):
+                    total = sum(sum(v.values()) for v in got[kind].values())
+                    print(f"  {name} {total:,}: " + (json.dumps(got[kind], ensure_ascii=False) if total else "없음"))
+                if a.report:
+                    a.report.write_text(json.dumps({"host": host, "new_since": a.new_since, **got}, ensure_ascii=False, indent=2) + "\n",
+                                        encoding="utf-8")
+                if not a.rollback_run:
+                    return 0
+            plan = rollback_plan(s, a.scope, a.rollback_run)
+        print(f"\n실행 {a.rollback_run} 되돌리기 계획({host}, 읽기 전용)")
+        print(f"  지울 관계(first_run = 이 실행): {plan['relationships'] or '없음'}")
+        print(f"  지울 노드(first_run = 이 실행, 남는 관계 없음): {plan['nodes'] or '없음'}")
+        if plan["kept_nodes"]:
+            print(f"  이 실행이 만들었지만 다른 실행의 관계가 붙어 남기는 노드: {plan['kept_nodes']}")
+        if plan["protected"]:
+            print(f"  이 실행이 만들었지만 사람이 검수해 남기는 노드: {plan['protected']}")
+        if plan["changed_only"]:
+            print(f"  이 실행이 속성만 바꾼 노드(옛 값이 없어 되돌리지 못한다. 이전 파일로 다시 맞춘다): {plan['changed_only']}")
+        if a.report and not a.new_since:
+            a.report.write_text(json.dumps({"host": host, **plan}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        if plan["delete_total"] > a.max_delete:
+            print(f"\n문제(쓰지 않는다): 지울 노드·관계 {plan['delete_total']:,}개가 --max-delete {a.max_delete:,}를 넘는다")
+            return 3
+        if not a.apply:
+            print("\n되돌리기 계획만 봤다. 아무것도 쓰지 않았다. 지우려면 --apply --confirm-host <호스트>")
+            return 0
+        if a.confirm_host != host:
+            print(f"중단: --confirm-host가 접속 대상 호스트({host})와 같아야 한다.")
+            return 4
+        if not plan["delete_total"]:
+            print("\n지울 것이 없다.")
+            return 0
+        print("\n되돌리기 시작")
+        run_rollback(driver, db_name, a.scope, a.rollback_run)
+        with driver.session(database=db_name, default_access_mode=READ_ACCESS, notifications_min_severity="OFF") as s:
+            left = rollback_plan(s, a.scope, a.rollback_run)
+    finally:
+        driver.close()
+    print(f"\n남은 것: 관계 {left['relationships'] or 0}, 노드 {left['nodes'] or 0}")
+    return 0 if not left["delete_total"] else 5
+
+
 # ----------------------------------------------------------------------------- 출력
 def print_options() -> dict:
     """그래프 파일을 만든 판정 기준(선택지)을 출력한다. 실행 기록에 "어느 기준으로 올렸는지"가 남게 하려는 것이다.
@@ -651,6 +824,14 @@ def print_diff(d: dict, db: dict, show: int) -> None:
 
 
 # ----------------------------------------------------------------------------- 실행
+def _manifest_built(graph_dir: Path) -> str | None:
+    """그래프 파일을 만든 날(manifest.json의 built). 보고서에 실행 ID와 함께 남긴다. 없으면 None."""
+    try:
+        return json.loads((graph_dir / "manifest.json").read_text(encoding="utf-8")).get("built")
+    except (OSError, ValueError):
+        return None
+
+
 def main(argv: list[str] | None = None) -> int:
     """명령행 진입점. 반환값이 종료 코드다(모듈 설명 3의 표)."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -669,11 +850,26 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--drop-extra-props", action="store_true", help="파일에 없는 노드 속성을 DB에서 지운다(속성을 파일과 똑같이)")
     ap.add_argument("--allow-older", action="store_true",
                     help="파일의 공고 수집일(fetched_at)이 DB보다 오래돼도 쓴다. 기본은 멈춘다(서버가 올린 새 데이터를 덮지 않게, 2026-12-01)")
+    ap.add_argument("--run-id", help="이번 적재의 실행 ID(노드·관계의 first_run·last_run). 기본은 지금 시각 YYYYMMDD_HHMMSS(KST). "
+                                     "일일 파이프라인은 실행 폴더 이름을 넘긴다")
+    ap.add_argument("--new-since", metavar="RUN_ID", help="first_run이 RUN_ID 이상인 노드·관계 수만 본다(읽기 전용, 그래프 파일을 읽지 않음)")
+    ap.add_argument("--rollback-run", metavar="RUN_ID",
+                    help="그 실행이 처음 만든 관계와, 그 뒤 관계가 남지 않는 노드를 지운다. 기본은 건수만 보고, --apply --confirm-host일 때 지운다")
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # Windows 콘솔(cp949)에서 한글이 깨지지 않게
     if a.apply and a.offline:
         ap.error("--apply와 --offline은 함께 쓸 수 없다")
+    for v in (a.run_id, a.new_since, a.rollback_run):
+        if v is not None and not RUN_ID.match(v):
+            ap.error(f"실행 ID 형식이 아니다(영문·숫자·_.:- 64자 이내): {v!r}")
+    if (a.new_since or a.rollback_run) and (a.offline or a.build or a.prune or a.drop_extra_props or a.run_id):
+        ap.error("--new-since·--rollback-run은 --offline·--build·--prune·--drop-extra-props·--run-id와 함께 쓸 수 없다")
+    if a.new_since or a.rollback_run:
+        if a.apply and not a.rollback_run:
+            ap.error("--new-since는 읽기 전용이다(--apply는 --rollback-run과만)")
+        return history_main(a)
+    run_id = a.run_id or default_run_id()
     if a.prune and not a.apply:
         print("참고: --prune은 --apply와 함께일 때만 지운다. 지금은 지울 대상을 보여 주기만 한다.")
 
@@ -706,7 +902,8 @@ def main(argv: list[str] | None = None) -> int:
     for limit, name in (("nodes", "노드"), ("relationships", "관계")):
         used = len(all_nodes) if limit == "nodes" else len(all_edges)
         print(f"  Aura Free 한도 {name}: {used:,} / {AURA_FREE_LIMITS[limit]:,} ({used / AURA_FREE_LIMITS[limit]:.1%})")
-    report: dict[str, Any] = {"scope": a.scope, "options": options, "file": {"nodes": len(nodes), "relationships": len(edges)}}
+    report: dict[str, Any] = {"scope": a.scope, "options": options, "file": {"nodes": len(nodes), "relationships": len(edges)},
+                              "run_id": run_id, "graph_built": _manifest_built(a.graph_dir)}
     if a.offline:
         if a.report:
             a.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -763,8 +960,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"중단: --confirm-host가 접속 대상 호스트({host})와 같아야 한다.")
             return 4
         # ---- 5. 쓰기. 쓴 뒤 같은 방식으로 다시 읽는다
-        print("\n쓰기 시작")
-        run_writes(driver, db_name, write_plan(d, all_nodes, db, a.prune, scope_labels, a.drop_extra_props))
+        print(f"\n쓰기 시작(실행 ID {run_id}: 새로 만드는 것은 first_run, 쓰는 것은 last_run에 남긴다)")
+        run_writes(driver, db_name, write_plan(d, all_nodes, db, a.prune, scope_labels, a.drop_extra_props, run_id))
         with driver.session(database=db_name, default_access_mode=READ_ACCESS, notifications_min_severity="OFF") as s:
             after_db = read_db(s, a.scope)
             after = CHK.collect(s)
