@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from .social_economy import social_economy_field
 from .text_guard import fingerprint
 
 # 개발용 정답 v1.1 최종 30건(조건 116개, 2026-11-26 확정). 예전 v1/20261125는 검수 반영 0건이었다
@@ -38,9 +39,10 @@ def to_condition(g: dict, notice_id: str, resolve_region) -> dict | None:
     """정답 조건 하나 -> 평가기 조건. 옮기지 않는 조건은 None."""
     if g.get("review_status") != "VERIFIED" or g["condition_type"] not in ("ELIGIBILITY", "EXCLUSION"):
         return None
-    field = g.get("field") or g.get("category")
-    attr = FIELD_ATTR.get(field, (field or "unclassified").lower())
     op, val = g.get("operator"), g.get("value")
+    # 1-2 ①(사용자 결정 2026-12-01, 팀 검토 전): 정답 v1.1이 기업 유형으로 적은 사회적경제 기업은 인증으로 묻는다
+    field = social_economy_field(g.get("field") or g.get("category"), val)
+    attr = FIELD_ATTR.get(field, (field or "unclassified").lower())
     from .evaluator import gold_strength
     cond = {"cond_id": g["gold_condition_id"], "notice_id": notice_id, "attribute": attr, "strength": gold_strength(attr), "gold": True,
             "negate": g["condition_type"] == "EXCLUSION", "operator": op, "unit": g.get("unit"), "raw_value": val,

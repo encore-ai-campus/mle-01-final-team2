@@ -319,3 +319,10 @@ python tools/check_graph_neo4j.py --compare before.json                     # �
 | 같이 찾은 것 | Aura에만 있는 K-Startup 공고 58개: 45개는 수집 범위(접수 시작일 1년 이내)를 벗어나 원본에서 사라졌는데 보관소(`data/archive/closed/`)로 옮겨지지 않은 마감 공고(보관 단계는 그날 받은 공고만 본다). 13개는 서버가 12-01에 받은 새 공고. 둘 다 지우지 않았다 |
 | 보관 수정(같은 날) | 원인: 정리층(`preprocess_notices.carry_closed`)이 이번 수집에 없는 공고를 기업마당만 이어 붙였다. 이제 K-Startup도 이어 붙인다(`closed_reason=OUT_OF_COLLECTION_WINDOW`, 수집 범위 '접수 시작일 1년 이내' 밖). 이미 빠진 45개는 `python -m tools.pipeline.archive data/cleaned/20261130 --backfill-from data/cleaned/20261129`로 로컬 보관소에 넣었다(3,751 → 3,796). 다시 만든 그래프 파일은 이 45개와 요건·조건이 Aura와 같고, Aura에만 있는 것은 서버가 12-01에 받은 새 공고 13개뿐이다 |
 | 서버 | 서버 보관소에도 45개가 없을 수 있다. 서버에 11-29 이전 스냅숏이 남아 있으면 같은 `--backfill-from` 명령을 한 번 돌린다. 없으면 다음 수집부터는 새 규칙으로 빠지지 않는다 |
+
+## 15. 사회적경제 개념을 인증으로 되돌림 (2026-12-01) — Aura 반영 대기
+
+| 항목 | 내용 |
+|---|---|
+| 무엇 | 조건추출 결정 시트 1-2가 ②(기업 형태)에서 ①(인증)로 바뀌어(사용자 결정(2026-12-01, 팀 검토 전)) §13에서 옮긴 개념 3개를 되돌린다. `APPLICANT_TYPE:사회적기업`·`마을기업`·`자활기업` → `CERTIFICATION:…`. `tools/graphrag/concepts_laws.py` |
+| 상태 | 코드와 로컬 그래프 파일만 바꿨다. Aura(`473b794e`)는 아직 §13 상태다. 반영은 사용자 승인 뒤 §13과 같은 방법(`tools/sync_graph_neo4j.py --build` 비교 → `--apply --confirm-host 473b794e.databases.neo4j.io`, 옛 개념 3개는 `--prune`)으로 한다. 서버 일일 실행이 파일 날짜를 앞서므로 §14 예방 장치가 멈추면 서버 실행 뒤 다시 만든 파일로 한다 |

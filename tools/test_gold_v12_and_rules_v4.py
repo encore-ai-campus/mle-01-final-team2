@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import build_gold_v12 as g12  # noqa: E402
+import condition_rules_v3 as r3  # noqa: E402
 import condition_rules_v4 as r4  # noqa: E402
 import evaluate_conditions_v12 as v12  # noqa: E402
 import silver_labels as sl  # noqa: E402
@@ -69,12 +70,39 @@ class GoldV12Tests(unittest.TestCase):
         for r in gold:
             for i, c in enumerate(r["gold_conditions"]):
                 ref = c["evidence_reference"]
+                # N5(1-2 ①)는 이름 바꾸기가 아니라 분류를 바꾼 것이라 예측도 인증으로 내야 맞는다
+                old = c.get("field_v11", c["field"]) if "N5" not in c.get("v12_changes", []) else c["field"]
                 preds.append({"condition_id": f"P{i}", "notice_id": r["notice_id"], "condition_type": c["condition_type"],
-                              "category_id": c["field_v11"] if "field_v11" in c else c["category"],
-                              "field": c.get("field_v11", c["field"]), "operator": c["operator"], "value": c["value"], "unit": c["unit"],
+                              "category_id": old if "field_v11" in c else c["category"],
+                              "field": old, "operator": c["operator"], "value": c["value"], "unit": c["unit"],
                               "raw_text": c["raw_text"], "source": {"source_field": c["source_field"], "location": dict(ref),
                                                                     "evidence_text": c["raw_text"]}})
         self.assertEqual(v12.score(preds)["f1"], 1.0)  # 옛 필드 이름으로 내도 정책 1.2.0은 같은 목록으로 바꿔 잰다
+
+
+class SocialEconomyTests(unittest.TestCase):
+    """결정 시트 1-2 ①(사용자 결정 2026-12-01, 팀 검토 전): 사회적경제 기업은 인증(CERTIFICATION)."""
+
+    def test_field_rule(self):
+        from graphrag.social_economy import social_economy_field as f
+        self.assertEqual(f("BUSINESS_TYPE", "사회적기업"), "CERTIFICATION")
+        self.assertEqual(f("BUSINESS_TYPE", ["예비마을기업", "마을기업"]), "CERTIFICATION")
+        self.assertEqual(f("BUSINESS_TYPE", ["협동조합", "자활기업"]), "CERTIFICATION")  # 섞인 목록도 인증(평가용 20건 표기)
+        self.assertEqual(f("BUSINESS_TYPE", ["협동조합", "사회적협동조합"]), "BUSINESS_TYPE")
+        self.assertEqual(f("INDUSTRY", "사회적기업"), "INDUSTRY")
+
+    def test_gold_v12_n5(self):
+        gold, _ = v12.load_gold()
+        n5 = [c for r in gold for c in r["gold_conditions"] if "N5" in c.get("v12_changes", [])]
+        self.assertEqual(len(n5), 7)
+        self.assertTrue(all(c["field"] == c["category"] == "CERTIFICATION" and c["field_v11"] == "BUSINESS_TYPE" for c in n5))
+        coop = [c for r in gold for c in r["gold_conditions"] if c.get("value") == "사회적협동조합"]
+        self.assertEqual([c["field"] for c in coop], ["BUSINESS_TYPE"])  # 협동조합은 기업 형태 그대로
+
+    def test_rules_v4_emit_certification(self):
+        rw = row("「사회적기업 육성법」에 따른 (예비)사회적기업")
+        got = r4.c1_conventions(rw, r3.r2_social(rw, []))
+        self.assertEqual([(c["field"], c["value"]) for c in got], [("CERTIFICATION", ["사회적기업", "예비사회적기업"])])
 
 
 class RulesV4Tests(unittest.TestCase):

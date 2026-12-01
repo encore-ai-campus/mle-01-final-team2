@@ -9,7 +9,8 @@
   S3  수량 조건 근거 뒤의 일반 명사("기업", "의 기업", "인 기업", "초기 기업")를 뺀다
   N4  지역 값을 행정표준코드 현재 이름으로(강원도 → 강원특별자치도, 전라북도 → 전북특별자치도). 결정 시트 1-1 ①
   S4  유형·인증 조건 근거 끝의 괄호 단서("(비영리사업자 가능)")를 뺀다. 결정 시트 3-1 ①
-  (N4·S4는 사용자 결정 2026-12-01, 팀 검토 전)
+  N5  사회적경제 기업(사회적기업·마을기업·자활기업과 그 예비) 기업 유형 → 인증(CERTIFICATION). 결정 시트 1-2 ①
+  (N4·S4·N5는 사용자 결정 2026-12-01, 팀 검토 전)
 조건 ID·논리 정답은 그대로다(근거 범위만 바뀌므로 논리 구조는 같다).
 
 사용: python tools/build_gold_v12.py [--check]
@@ -29,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import condition_recall_analysis as ra  # noqa: E402
+from graphrag.social_economy import social_economy_field  # noqa: E402
 
 SRC = ROOT / "data/goldsets/conditions/v1.1/20261126/final30/development"
 OUT = ROOT / "data/goldsets/conditions/v1.2/20261129/final30/development"
@@ -93,6 +95,12 @@ def convert(row: dict, fm: dict[str, str]) -> tuple[dict, list[dict]]:
                 c["field_v11"], c["category_v11"] = c["field"], c.get("category")
                 c["field"] = c["category"] = new
                 changes.append("N3")
+        new = social_economy_field(c.get("field"), c.get("value"))
+        if new != c.get("field"):
+            c.setdefault("field_v11", c["field"])
+            c.setdefault("category_v11", c.get("category"))
+            c["field"] = c["category"] = new
+            changes.append("N5")
         if c.get("field") in REGION_FIELDS:
             v = c.get("value")
             new_v = [OLD_REGION_NAMES.get(x, x) for x in v] if isinstance(v, list) else OLD_REGION_NAMES.get(v, v)
@@ -133,10 +141,10 @@ def build(src: Path = SRC, out: Path = OUT, write: bool = True) -> dict:
             for ch in c.get("v12_changes", []):
                 counts[ch] = counts.get(ch, 0) + 1
     manifest = {"version": "1.2", "created_at": date.today().isoformat(),
-                "status": "사용자 결정(2026-11-29, N4·S4는 2026-12-01, 팀 검토 전). v1.1을 기계적으로 바꾼 판이며 사람 재검수는 하지 않았다",
+                "status": "사용자 결정(2026-11-29, N4·S4·N5는 2026-12-01, 팀 검토 전). v1.1을 기계적으로 바꾼 판이며 사람 재검수는 하지 않았다",
                 "source": {"dir": src.relative_to(ROOT).as_posix(), "reviewed_condition_gold.jsonl": sha(src / "reviewed_condition_gold.jsonl"),
                            "reviewed_logic_gold.jsonl": sha(src / "reviewed_logic_gold.jsonl")},
-                "field_map": ra.FIELD_MAP.relative_to(ROOT).as_posix(), "transforms": ["N1", "N3", "S1", "S2", "S3", "N4", "S4"],
+                "field_map": ra.FIELD_MAP.relative_to(ROOT).as_posix(), "transforms": ["N1", "N3", "S1", "S2", "S3", "N4", "S4", "N5"],
                 "notices": len(new_rows), "conditions": sum(len(r["gold_conditions"]) for r in new_rows),
                 "changed_conditions_by_transform": counts, "span_changes": span_log,
                 "decisions": "docs/DECISIONS_조건정답_v1.2_정책1.2.0_v0.1.md"}

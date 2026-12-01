@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from graphrag.data import BIZ, _jsonl, KST  # noqa: E402
 from graphrag.evaluator import parse_business_age_options  # noqa: E402
 from graphrag.regions import REPO, RegionGraph  # noqa: E402
+from graphrag.social_economy import SOCIAL_ECONOMY  # noqa: E402
 
 OUT = REPO / "data" / "graph"
 RG = RegionGraph()
@@ -33,10 +34,9 @@ R_EXCL = re.compile(r"제외|신청\s*불가|지원\s*불가|참여\s*제한|결
 # 등록증·확인서·인증서처럼 서류 이름만 있는 것은 인증 조건이 아니다(개발용 정답 30건에서 오탐 27개 중 다수, 사용자 결정 2026-12-01, 팀 검토 전)
 R_CERT = re.compile(r"벤처기업|이노비즈|메인비즈|소상공인\s*확인")
 # 인증·확인서를 발급받아야 성립하는 지위는 certification(CERTIFICATION)이다(설계서 4.3 분류 원칙 O-07, 검토목록 B-7).
-# 단, 사회적경제 기업(사회적기업·마을기업·자활기업과 그 예비)은 정답 v1.1대로 사업 형태(BUSINESS_TYPE)로 낸다
-# (사용자 결정 2026-12-01, 팀 검토 전 — docs/MEETING_조건추출_채점규칙_결정시트_2026-12-01.md 1-2 ②)
-CERTIFIED_STATUS = {"사회적기업", "예비사회적기업", "여성기업", "장애인기업", "마을기업", "예비마을기업", "자활기업"}
-SOCIAL_ECONOMY = {"사회적기업", "예비사회적기업", "마을기업", "예비마을기업", "자활기업"}
+# 사회적경제 기업(사회적기업·마을기업·자활기업과 그 예비)도 지정·인정을 받아야 성립하므로 인증이다
+# (사용자 결정 2026-12-01, 팀 검토 전 — docs/MEETING_조건추출_채점규칙_결정시트_2026-12-01.md 1-2 ①. 같은 날 ②에서 바꿈)
+CERTIFIED_STATUS = {"여성기업", "장애인기업"} | SOCIAL_ECONOMY
 SIZE_TERMS = {"중소기업", "소상공인", "중견기업", "소기업", "중기업"}  # 규모(company_size)
 # 규모·인증이 아닌 사업 형태(business_type). 정답 v1.1의 BUSINESS_TYPE 값 표기를 따른다(사용자 결정 2026-12-01, 팀 검토 전)
 # "창업기업"은 거의 모든 창업 공고에 나오는 일반 낱말이라 뺐다(개발용 30건에서 맞힘 1, 오탐 2)
@@ -245,9 +245,9 @@ def extract(text: str, notice_id: str, source: str, origin: str, section: str, k
             seen.add(("size", "|".join(labels)))
             value = {"label": label, "labels": labels} if len(labels) > 1 else {"label": label}
             op = "IN" if len(labels) > 1 else "IS_A"
-            if label in CERTIFIED_STATUS and label not in SOCIAL_ECONOMY:
+            if label in CERTIFIED_STATUS:
                 add("certification", "certification", "EXISTS" if op == "IS_A" else op, value, None, False, evid(line, m), pos, size_span(line, m))
-            elif label in BUSINESS_TERMS or label in SOCIAL_ECONOMY:
+            elif label in BUSINESS_TERMS:
                 add("business_type", "business_type", op, value, None, False, evid(line, m), pos, size_span(line, m))
             else:
                 add("company_size", "company_size", op, value, None, False, evid(line, m), pos, size_span(line, m))

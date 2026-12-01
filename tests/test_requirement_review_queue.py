@@ -127,7 +127,8 @@ class TestBuild(unittest.TestCase):
         want = [
             ("region", "WITHIN", {"label": "경남", "name": "경상남도"}, "경남 도내에 소재하고 있는"),
             ("company_size", "IS_A", {"label": "소상공인"}, "「소상공인기본법」 제2조에 따른 소상공인"),
-            ("business_type", "IN", {"label": "사회적기업", "labels": ["사회적기업", "예비사회적기업"]}, "「사회적기업 육성법」에 따른 (예비)사회적기업"),
+            # 사회적경제 기업은 인증(결정 시트 1-2 ①, 사용자 결정 2026-12-01, 팀 검토 전)
+            ("certification", "IN", {"label": "사회적기업", "labels": ["사회적기업", "예비사회적기업"]}, "「사회적기업 육성법」에 따른 (예비)사회적기업"),
             ("business_type", "IS_A", {"label": "협동조합"}, "「협동조합기본법」 제2조에 의한 협동조합"),
             ("company_size", "IN", {"label": "중소기업", "labels": ["중소기업", "중견기업"]}, "중소ㆍ중견기업"),
             ("industry", "IS_A", {"label": "핀테크"}, "핀테크 분야 사업을 영위하고"),

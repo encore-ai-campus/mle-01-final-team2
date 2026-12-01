@@ -35,8 +35,10 @@ export const EMPTY_PROFILE: ProfileForm = {
 export const APPLICANT_TYPES = ["일반기업", "1인 창조기업", "일반인", "대학생", "대학", "연구기관", "청소년"];
 // G-2(사용자 결정 2026-12-01, 팀 검토 전): 판정 가능한 속성 확대
 export const NONE = "해당 없음";
-export const BUSINESS_TYPES = ["사회적기업", "예비사회적기업", "마을기업", "예비마을기업", "자활기업", "협동조합", "사회적협동조합", "소셜벤처기업", "중견기업", "소상공인", NONE];
-export const CERTIFICATIONS = ["벤처기업", "이노비즈", "메인비즈", "기업부설연구소", "여성기업", "장애인기업", NONE];
+export const BUSINESS_TYPES = ["협동조합", "사회적협동조합", "소셜벤처기업", "중견기업", "소상공인", NONE];
+// 사회적경제 기업(사회적기업·마을기업·자활기업과 그 예비)은 지정·인정을 받아야 성립해 인증으로 묻는다(결정 시트 1-2 ①, 2026-12-01)
+export const CERTIFICATIONS = ["벤처기업", "이노비즈", "메인비즈", "기업부설연구소", "여성기업", "장애인기업",
+  "사회적기업", "예비사회적기업", "마을기업", "예비마을기업", "자활기업", NONE];
 /** 체크 목록 → API. 아무것도 안 고르면 null(모름), '해당 없음'이면 빈 목록 */
 const picks = (xs: string[]) => (xs.length === 0 ? null : xs.filter((x) => x !== NONE));
 
