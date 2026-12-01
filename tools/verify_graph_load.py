@@ -140,7 +140,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--graph-dir", type=Path, default=ROOT / "data" / "graph")
     ap.add_argument("--out", type=Path, help="결과 JSON(건수·통과 여부만)")
-    ap.add_argument("--fail-after", type=int, default=12, help="S5에서 몇 번째 묶음 뒤에 실패를 넣을지")
+    ap.add_argument("--fail-after", type=int, default=15, help="S5에서 몇 번째 묶음 뒤에 실패를 넣을지(제약 10·추가 색인 3 다음 노드 묶음 2개 뒤)")
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")

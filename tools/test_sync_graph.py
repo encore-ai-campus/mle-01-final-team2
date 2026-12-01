@@ -110,9 +110,14 @@ class FileTests(unittest.TestCase):
 
     def test_constraints_come_from_schema_cypher(self):
         cs = G.constraints_for({"Notice", "Concept"})
-        self.assertEqual(len(cs), 2)
-        self.assertTrue(all(c.startswith("CREATE CONSTRAINT") and "IF NOT EXISTS" in c for c in cs))
-        self.assertEqual(len(G.constraints_for(set(G.KEY))), 13)
+        self.assertEqual(len(cs), 5)  # 유일 제약 2 + 추가 색인 3(notice_source·notice_open·concept_scheme)
+        self.assertTrue(all(c.startswith(("CREATE CONSTRAINT", "CREATE INDEX")) and "IF NOT EXISTS" in c for c in cs))
+        self.assertEqual(len(G.constraints_for(set(G.KEY))), 16)
+
+        class S:
+            def run(self, q):
+                return [{"name": "notice_id"}, {"name": "concept_id"}] if "CONSTRAINTS" in q else [{"name": "notice_open"}]
+        self.assertEqual(sorted(G.schema_name(c) for c in G.missing_schema(S(), {"Notice", "Concept"})), ["concept_scheme", "notice_source"])
 
 
 class DiffTests(unittest.TestCase):

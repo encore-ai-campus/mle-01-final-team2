@@ -114,8 +114,11 @@ class ConceptsAndLawsTests(unittest.TestCase):
         cls.dnodes, cls.dedges, cls.notes = C.definitions(cls.by_label, cls.index)
 
     def test_certified_statuses_are_certification_not_applicant_type(self):
-        for name in ("벤처기업", "사회적기업", "여성기업", "장애인기업", "이노비즈", "메인비즈", "소상공인확인"):
+        for name in ("벤처기업", "여성기업", "장애인기업", "이노비즈", "메인비즈", "소상공인확인"):
             self.assertEqual(self.by_label[name], f"CERTIFICATION:{name}")
+        for name in ("사회적기업", "마을기업", "자활기업"):  # 사회적경제 기업은 기업 형태(1-2 ②, 사용자 결정 2026-12-01, 팀 검토 전)
+            self.assertEqual(self.by_label[name], f"APPLICANT_TYPE:{name}")
+        self.assertFalse({"CERTIFICATION:사회적기업", "CERTIFICATION:마을기업", "CERTIFICATION:자활기업"} & {n["concept_id"] for n in self.cnodes})
         self.assertEqual(self.by_label["소상공인"], "APPLICANT_TYPE:소상공인")  # 규모 개념은 신청자 유형에 남는다
         self.assertNotIn("APPLICANT_TYPE:벤처기업", {n["concept_id"] for n in self.cnodes})
 
@@ -454,7 +457,9 @@ class ConceptAliasTests(unittest.TestCase):
     def test_resolve_normalizes_spacing_and_dots_only(self):
         from graphrag.concept_aliases import resolve, resolve_all
         self.assertEqual(resolve("소상공인 확인"), "CERTIFICATION:소상공인확인")
-        self.assertEqual(resolve("사회적 기업"), "CERTIFICATION:사회적기업")  # term_standard 별칭
+        self.assertEqual(resolve("사회적 기업"), "APPLICANT_TYPE:사회적기업")  # term_standard 별칭. 기업 형태(1-2 ②, 2026-12-01)
+        self.assertEqual((resolve("마을기업"), resolve("자활기업"), resolve("벤처기업")),
+                         ("APPLICANT_TYPE:마을기업", "APPLICANT_TYPE:자활기업", "CERTIFICATION:벤처기업"))
         self.assertEqual(resolve("바이오ㆍ헬스"), "INDUSTRY:바이오·헬스")  # 가운뎃점 변이
         self.assertEqual(resolve("전문·과학·기술 서비스업 등"), "INDUSTRY:전문, 과학 및 기술 서비스업")
         self.assertIsNone(resolve("인증"))  # 일반 단어는 개념이 아니다
@@ -479,7 +484,7 @@ class ConceptAliasTests(unittest.TestCase):
         self.assertEqual(ids, ["REGION:1100000000"])
         self.assertEqual(missing, ["상주올래 입주공간"])
         bt = {"attribute": "business_type", "value": {"labels": ["사회적기업", "예비사회적기업"]}, "raw_value": ["사회적기업", "예비사회적기업"]}
-        self.assertEqual(build.gold_about(bt), (["CERTIFICATION:사회적기업"], ["예비사회적기업"]))
+        self.assertEqual(build.gold_about(bt), (["APPLICANT_TYPE:사회적기업"], ["예비사회적기업"]))
         self.assertEqual(build.gold_about({"attribute": "revenue", "value": {"unsupported": True}, "raw_value": 3}), ([], []))
 
 
