@@ -16,7 +16,8 @@ UNPARSED_SECTIONS = (("eligibility_api", "신청 자격(공고 요약)"), ("att_
 MAX_UNPARSED = 3
 RELAX_LABEL = {"region": "지역", "business_age_years": "업력", "business_start_date": "사업 개시일", "founder_age": "대표자 나이",
                "birth_date": "생년월일", "pre_founder": "예비창업자", "applicant_type": "신청 대상", "sme_status": "중소기업 여부",
-               "sme_facts": "중소기업 상세"}
+               "sme_facts": "중소기업 상세", "business_types": "사업 형태", "certifications": "보유 인증", "employees": "상시 근로자 수",
+               "revenue_krw": "매출액"}
 UNPARSED_CHARS = 600
 
 

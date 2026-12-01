@@ -1,12 +1,30 @@
 "use client";
 // 내 기업 조건 입력칸(SCR-01-02). 공고 찾기와 공고 상세가 같이 쓴다. 비워 둔 칸은 '모름'이고 '제한 없음'으로 보지 않는다.
 import RegionSelect from "@/components/RegionSelect";
-import { APPLICANT_TYPES, type ProfileForm } from "@/lib/profile";
+import { APPLICANT_TYPES, BUSINESS_TYPES, CERTIFICATIONS, NONE, type ProfileForm } from "@/lib/profile";
 
 export default function ProfileFields({ form, onChange, compact = false }: { form: ProfileForm; onChange: (f: ProfileForm) => void; compact?: boolean }) {
   const set = (k: keyof ProfileForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onChange({ ...form, [k]: e.target.value });
   const toggle = (t: string) =>
     onChange({ ...form, applicant_type: form.applicant_type.includes(t) ? form.applicant_type.filter((x) => x !== t) : [...form.applicant_type, t] });
+  // '해당 없음'은 다른 항목과 함께 고를 수 없다
+  const pick = (k: "business_types" | "certifications", t: string) => {
+    const cur = form[k];
+    const next = cur.includes(t) ? cur.filter((x) => x !== t) : t === NONE ? [NONE] : [...cur.filter((x) => x !== NONE), t];
+    onChange({ ...form, [k]: next });
+  };
+  const checks = (k: "business_types" | "certifications", items: string[], legend: string) => (
+    <fieldset className="plain">
+      <legend className="muted">{legend}</legend>
+      <div className="row">
+        {items.map((t) => (
+          <label className="check" key={t}>
+            <input type="checkbox" checked={form[k].includes(t)} onChange={() => pick(k, t)} /> {t}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
   return (
     <>
       <div className="grid">
@@ -47,6 +65,14 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
             <option value="expected">중소기업 예정(확인서 없음)</option>
           </select>
         </label>
+        <label>
+          상시 근로자 수(명)
+          <input type="number" min={0} step="1" value={form.employees} onChange={set("employees")} placeholder="모름" />
+        </label>
+        <label>
+          최근 매출액(백만원)
+          <input type="number" min={0} step="1" value={form.revenue_million} onChange={set("revenue_million")} placeholder="모름" />
+        </label>
       </div>
       <fieldset className="plain">
         <legend className="muted">신청 대상(여러 개 선택, 하나라도 맞으면 충족)</legend>
@@ -58,6 +84,8 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
           ))}
         </div>
       </fieldset>
+      {checks("business_types", BUSINESS_TYPES, "기업 형태(여러 개 선택, 안 고르면 모름)")}
+      {checks("certifications", CERTIFICATIONS, "보유 인증·확인(여러 개 선택, 안 고르면 모름)")}
     </>
   );
 }

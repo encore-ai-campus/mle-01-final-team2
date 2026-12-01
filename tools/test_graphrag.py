@@ -424,6 +424,25 @@ class GoldBridgeTests(unittest.TestCase):
         n = self.notice(conds, [grp("OR", grp("AND", ref("GOLD:F"), ref("GOLD:S")), grp("AND", ref("GOLD:N"), ref("GOLD:S")))])
         self.assertEqual([c["cond_id"] for c in n["gold_requirements"][0]["conditions"]], ["GOLD:F", "GOLD:S", "GOLD:N"])
 
+    def test_g2_judgeable_attributes(self):
+        """G-2(사용자 결정 2026-12-01, 팀 검토 전): 기업 형태·인증·근로자 수·매출·신청자 나이 범위·제외 지역."""
+        n = self.notice([gold("GOLD:T", "ELIGIBILITY", "BUSINESS_TYPE", "EQ", "협동조합", "협동조합"),
+                         gold("GOLD:C", "ELIGIBILITY", "CERTIFICATION", "EQ", "기업부설연구소 인정서", "연구소 인정서 보유"),
+                         gold("GOLD:E", "ELIGIBILITY", "EMPLOYEE_COUNT", "GTE", 5, "5인 이상", "PERSON"),
+                         gold("GOLD:V", "ELIGIBILITY", "REVENUE", "GTE", 3, "매출 3억 이상", "억원"),
+                         gold("GOLD:A", "ELIGIBILITY", "APPLICANT_AGE", "BETWEEN", [19, 39], "19~39세", "YEAR"),
+                         gold("GOLD:X", "ELIGIBILITY", "BUSINESS_LOCATION", "NOT_IN", ["서울특별시"], "서울 제외")])
+        seoul, busan = RG.find_by_name("성동구")[0], RG.find_by_name("해운대구")[0]
+
+        def st(**kw):
+            return {c.cond_id: c.status for c in evaluate_notice(n, Profile(**kw), RG)["conditions"]}
+
+        self.assertEqual(st(business_types=["사회적협동조합"], certifications=["기업부설연구소"], employees=10, revenue_krw=4e8, founder_age=30, region=busan),
+                         {"GOLD:T": SAT, "GOLD:C": SAT, "GOLD:E": SAT, "GOLD:V": SAT, "GOLD:A": SAT, "GOLD:X": SAT})
+        self.assertEqual(st(business_types=[], certifications=[], employees=3, revenue_krw=2e8, founder_age=40, region=seoul),
+                         {"GOLD:T": UNSAT, "GOLD:C": UNSAT, "GOLD:E": UNSAT, "GOLD:V": UNSAT, "GOLD:A": UNSAT, "GOLD:X": UNSAT})
+        self.assertEqual(set(st().values()), {UNK})  # 입력하지 않으면 모두 모름
+
     def test_no_reviewed_gold_changes_nothing(self):
         from graphrag import gold_bridge
         self.assertEqual(gold_bridge.load(Path("does-not-exist")), {})
@@ -655,8 +674,21 @@ class MeetingDecisionTests(unittest.TestCase):
         self.assertEqual(r["overridden_by_body"], ["c2"])  # API 업력(3년 미만) 대신 본문(7년 미만)
         self.assertEqual([c.cond_id for c in r["conditions"]], ["GOLD:A"])
         self.assertNotEqual(r["verdict"], NOT_ELIGIBLE)
-        off = evaluate_notice(n, Profile(business_age_years=5), RG, replace(DEFAULT_OPTIONS, body_priority="off"))
+        off = evaluate_notice(n, Profile(business_age_years=5), RG, replace(DEFAULT_OPTIONS, body_priority="off", g1_kstartup_age_unreviewed="hard"))
         self.assertEqual(off["verdict"], NOT_ELIGIBLE)
+
+    def test_g1_unreviewed_kstartup_age_is_soft(self):
+        """G-1(사용자 결정 2026-12-01, 팀 검토 전): 본문 검수 전 K-Startup API 업력 불충족은 '불가'가 아니라 '확인 필요'."""
+        n = {"notice_id": "KSTARTUP:1", "source": "KSTARTUP", "text_requirements": "unparsed", "conditions": [age_cond("1년미만,3년미만")]}
+        r = evaluate_notice(n, Profile(business_age_years=5, pre_founder=False), RG)
+        self.assertEqual(r["verdict"], NEEDS_CHECK)
+        self.assertIn("SOFT_CONDITION_UNSATISFIED", r["reasons"])
+        hard = evaluate_notice(n, Profile(business_age_years=5, pre_founder=False), RG, replace(DEFAULT_OPTIONS, g1_kstartup_age_unreviewed="hard"))
+        self.assertEqual(hard["verdict"], NOT_ELIGIBLE)
+        done = evaluate_notice({**n, "text_requirements": "reviewed"}, Profile(business_age_years=5, pre_founder=False), RG)
+        self.assertEqual(done["verdict"], NOT_ELIGIBLE)  # 공고 전체 검수가 끝났으면 API 업력도 그대로 hard
+        biz = evaluate_notice({**n, "notice_id": "BIZINFO:1", "source": "BIZINFO"}, Profile(business_age_years=5, pre_founder=False), RG)
+        self.assertEqual(biz["verdict"], NOT_ELIGIBLE)  # 기업마당은 바꾸지 않는다
 
     def test_c5_structured_and_is_explicit(self):
         from graphrag.condition_schema import requirement_groups

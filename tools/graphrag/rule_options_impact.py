@@ -28,7 +28,8 @@ OUT = Path(__file__).resolve().parents[2] / "data" / "eval" / "rule_options_impa
 LABEL = {"c1_pre_founder_not_in_options": "C-1", "c2_business_age_all_options": "C-2", "c3_age_all_options": "C-3",
          "c4_applicant_all_options": "C-4", "c6_bizinfo_org_region": "C-6", "a1_kstartup_region": "A-1",
          "a3_pre_founder_missing_with_age": "A-3", "a6_unreviewed_group": "A-6", "body_priority": "본문 우선", "d2_gold_strength": "D-2",
-         "e2_sales_margin": "E-2", "f1_scope_varies": "F-1"}
+         "e2_sales_margin": "E-2", "f1_scope_varies": "F-1",
+         "g1_kstartup_age_unreviewed": "G-1"}
 # 2026-11-27 회의 전 기본값. `--decision`은 이 값과 회의 결정(DEFAULT_OPTIONS)을 비교한다
 BEFORE_MEETING = RuleOptions(c2_business_age_all_options="unknown", c6_bizinfo_org_region="soft", a6_unreviewed_group="flag",
                              body_priority="off", d2_gold_strength="soft", e2_sales_margin="exact")

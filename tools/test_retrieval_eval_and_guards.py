@@ -94,12 +94,13 @@ class GuardTests(unittest.TestCase):
 
     def test_varies_turns_hard_fail_into_needs_check(self):
         prof = Profile(business_age_years=5.0, pre_founder=False)
-        plain = evaluate_notice(_kstartup_notice(), prof, RG)
+        hard = dataclasses.replace(DEFAULT_OPTIONS, g1_kstartup_age_unreviewed="hard")  # F-1만 보려고 G-1(검수 전 업력 soft)은 끈다
+        plain = evaluate_notice(_kstartup_notice(), prof, RG, hard)
         self.assertEqual(plain["verdict"], NOT_ELIGIBLE)
-        varied = evaluate_notice(_kstartup_notice(scope_varies="트랙별 상이"), prof, RG)
+        varied = evaluate_notice(_kstartup_notice(scope_varies="트랙별 상이"), prof, RG, hard)
         self.assertEqual(varied["verdict"], NEEDS_CHECK)
         self.assertIn("SCOPE_VARIES", varied["reasons"])
-        off = dataclasses.replace(DEFAULT_OPTIONS, f1_scope_varies="off")
+        off = dataclasses.replace(hard, f1_scope_varies="off")
         self.assertEqual(evaluate_notice(_kstartup_notice(scope_varies="트랙별 상이"), prof, RG, off)["verdict"], NOT_ELIGIBLE)
 
     def test_stale_review_is_not_attached(self):

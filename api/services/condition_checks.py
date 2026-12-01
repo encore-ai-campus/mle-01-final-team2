@@ -17,13 +17,20 @@ FIELDS: dict[str, tuple[str | None, str | None]] = {
     "founder_age": ("founder_age", "birth_date"),
     "pre_founder": ("pre_founder", None),
     "applicant_type": ("applicant_type", None),
-    "business_type": (None, "sme_status"),
+    "business_type": ("business_types", "sme_status"),
+    "certification": ("certifications", None),
+    "employee_count": ("employees", None),
+    "revenue": ("revenue_krw", None),
 }
+
+
+EMPTY_MEANS_NONE = {"business_types", "certifications"}  # 빈 목록 = '해당 없음'을 입력함(G-2)
 
 
 def my_value(attribute: str, profile: dict) -> dict:
     direct, derived_from = FIELDS.get(attribute, (None, None))
-    if direct and profile.get(direct) not in (None, "", []):
+    v = profile.get(direct) if direct else None
+    if direct and (v not in (None, "", []) or (v == [] and direct in EMPTY_MEANS_NONE)):
         return {"value": profile[direct], "source": "INPUT", "field": direct}
     if derived_from and profile.get(derived_from) not in (None, "", []):
         return {"value": profile[derived_from], "source": "DERIVED", "field": derived_from}
@@ -54,6 +61,9 @@ QUESTION: dict[str, tuple[str, str, str]] = {  # 속성 → (필드, 화면 문�
     "pre_founder": ("pre_founder", "예비창업자 여부", "BOOLEAN"),
     "applicant_type": ("applicant_type", "신청 대상 유형", "MULTI_SELECT"),
     "business_type": ("sme_status", "중소기업 여부", "SELECT"),
+    "certification": ("certifications", "보유 인증", "MULTI_SELECT"),
+    "employee_count": ("employees", "상시 근로자 수", "NUMBER"),
+    "revenue": ("revenue_krw", "최근 매출액", "NUMBER"),
 }
 MAX_QUESTIONS = 3
 
