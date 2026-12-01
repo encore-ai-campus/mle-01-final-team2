@@ -5,13 +5,29 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import ChatResult from "@/components/ChatResult";
+import { DdayBadge, SaveStar } from "@/components/NoticeBits";
 import PathGraph from "@/components/PathGraph";
 import ProfileFields from "@/components/ProfileFields";
 import ErrorReport from "@/components/ErrorReport";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
-import { apiFetch } from "@/lib/auth";
+import { apiFetch, useAuth } from "@/lib/auth";
 import { streamChat, type AgentMode, type ChatProfile } from "@/lib/chat";
-import { ATTR, DISCLAIMER, PII_WARNING, REASON, SOURCE, STATUS_MARK, VALUE_SOURCE, VERDICT_MARK, day, errorMessage, s } from "@/lib/labels";
+import {
+  ATTR,
+  DISCLAIMER,
+  PII_WARNING,
+  REASON,
+  SOURCE,
+  STATUS_MARK,
+  VALUE_SOURCE,
+  VERDICT_MARK,
+  day,
+  errorMessage,
+  originLabel,
+  s,
+  sectionLabel,
+} from "@/lib/labels";
+import { loadRegions, regionName, type Region } from "@/lib/regions";
 import { EMPTY_PROFILE, loadProfile, saveProfile, toApiProfile, toChatProfile, type ProfileForm } from "@/lib/profile";
 import type { AgentEvent } from "@/lib/sse";
 
@@ -34,6 +50,26 @@ type Detail = {
   attachments: { count?: number; text_extracted?: number | boolean; preview_only?: number | boolean; note?: string } | null;
   requirements_status: string;
   sections: Section[];
+  // 백엔드가 붙이면 보인다
+  region?: string | null;
+  region_label?: string | null;
+  d_day?: number | null;
+  target?: string | null;
+  related_group_id?: string | null;
+};
+// GET /api/notices/{id}/related(백엔드 추가 예정). 모양이 정해지기 전이라 칸 이름을 넓게 받는다
+type Related = {
+  notice_id: string;
+  title?: string | null;
+  organization?: string | null;
+  deadline?: string | null;
+  d_day?: number | null;
+  is_open?: boolean | null;
+  region?: string | null;
+  region_label?: string | null;
+  target?: string | null;
+  applicant_target?: string | null;
+  category?: string | null;
 };
 type Check = {
   cond_id: string;
@@ -58,7 +94,7 @@ type Checks = {
 };
 type Run = { events: AgentEvent[]; running: boolean; error: string; key: number };
 
-const REQ_STATUS: Record<string, string> = { parsed: "요건 정규화 완료", partial: "요건 일부만 정규화", unparsed: "요건 미정규화(원문 확인 필요)" };
+const REQ_STATUS: Record<string, string> = { parsed: "자격 요건 자동 해석 완료", partial: "자격 요건 일부만 자동 해석", unparsed: "자격 요건 원문 확인 필요" };
 const TAB_LABEL: Record<DetailTab, string> = { source: "원문", verify: "조건별 검증", reasoning: "추론 과정" };
 const SME: Record<string, string> = { certified: "중소기업확인서 보유", expected: "중소기업 예정" };
 const FIELD_LABEL: Record<string, string> = { region: "지역", business_start_date: "사업 개시일", business_age_years: "업력", birth_date: "대표자 생년월일", founder_age: "대표자 나이", pre_founder: "예비창업자", sme_status: "중소기업 여부", applicant_type: "신청 대상" };
@@ -84,16 +120,21 @@ function useChatRun(noticeId: string, agent: AgentMode) {
   return { run, start, stop: () => abort.current?.abort() };
 }
 
-/** 내 값 표시. 지역은 개념 ID를 그대로 두되 접두어를 뗀다 */
-function shown(v: unknown, field: string | null): string {
+/** 내 값 표시. 지역은 개념 ID를 이름으로 바꾸고, 모르면 '선택한 지역'으로 둔다(내부 코드를 보이지 않는다) */
+function shown(v: unknown, field: string | null, regions: Region[] = []): string {
   if (v == null) return "—";
   if (Array.isArray(v)) return v.join(", ");
   if (typeof v === "boolean") return v ? "예" : "아니오";
   if (field === "sme_status") return SME[String(v)] ?? String(v);
   if (field === "business_age_years") return `${v}년`;
   if (field === "founder_age") return `만 ${v}세`;
-  return String(v).replace(/^REGION:/, "지역 코드 ");
+  const str = String(v);
+  if (field === "region" || str.startsWith("REGION:")) return regionName(regions, str) ?? "선택한 지역";
+  return str;
 }
+
+const relatedTarget = (r: { target?: string | null; applicant_target?: string | null; category?: string | null }) =>
+  r.target ?? r.applicant_target ?? r.category ?? "—";
 
 /** 원문에서 근거 문구를 <mark>로 표시한다. 4자 미만 문구는 너무 흔해서 표시하지 않는다 */
 function highlight(text: string, phrases: string[]): React.ReactNode {
@@ -116,6 +157,49 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   const [reportOpen, setReportOpen] = useState(false);
   const explain = useChatRun(id, "eligibility");
   const qa = useChatRun(id, "notice_qa");
+  const [related, setRelated] = useState<Related[] | null>(null);
+  const [focusChunk, setFocusChunk] = useState("");
+  const [regions, setRegions] = useState<Region[]>([]);
+  const { ready, session } = useAuth();
+  const token = session?.access_token ?? "";
+
+  // 지역 이름 표시용 목록(지역 선택칸과 같은 캐시)
+  useEffect(() => {
+    if (!ready) return;
+    let alive = true;
+    loadRegions(token).then((d) => alive && setRegions(d.items));
+    return () => {
+      alive = false;
+    };
+  }, [ready, token]);
+
+  // ?chunk=<원문 구역 ID>: 홈의 '직접 확인할 항목'에서 근거 원문으로 바로 온다
+  useEffect(() => {
+    try {
+      setFocusChunk(new URL(window.location.href).searchParams.get("chunk") ?? "");
+    } catch {
+      /* 주소를 못 읽으면 처음 두 구역만 펼친다 */
+    }
+  }, []);
+  useEffect(() => {
+    if (!focusChunk || !detail || tab !== "source") return;
+    const el = document.getElementById(`chunk-${focusChunk}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [focusChunk, detail, tab]);
+
+  // 관련 공고(같은 묶음 후보). 백엔드가 아직 없거나 실패하면 구역을 숨긴다
+  useEffect(() => {
+    const ctl = new AbortController();
+    apiFetch(`/api/notices/${encodeURIComponent(id)}/related`, { signal: ctl.signal })
+      .then(async (r) => {
+        if (!r.ok) return setRelated(null);
+        const d = (await r.json().catch(() => null)) as unknown;
+        const list = Array.isArray(d) ? d : ((d as { items?: unknown; related?: unknown } | null)?.items ?? (d as { related?: unknown } | null)?.related);
+        setRelated(Array.isArray(list) ? (list as Related[]).filter((x) => x && typeof x.notice_id === "string" && x.notice_id !== id) : null);
+      })
+      .catch(() => setRelated(null));
+    return () => ctl.abort();
+  }, [id]);
 
   const setTab = (t: DetailTab) => {
     setTabState(t);
@@ -211,7 +295,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
       </div>
       {loadError && (
         <>
-          <h1>{id}</h1>
+          <h1 title={`공고 번호 ${id}`}>공고</h1>
           <div className="banner">공고 정보를 불러오지 못했습니다: {loadError} 판정과 질문은 아래에서 그대로 쓸 수 있습니다.</div>
         </>
       )}
@@ -219,17 +303,20 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
       {detail && (
         <section className="panel">
           <div className="card-head">
-            <h1>{detail.title}</h1>
+            <h1 title={`공고 번호 ${detail.notice_id}`}>{detail.title}</h1>
             <span className="row" style={{ marginTop: 0 }}>
+              {detail.is_open && <DdayBadge deadline={detail.deadline} dDay={detail.d_day} />}
               <span className="ex-badge">{detail.is_open ? "모집 중" : "마감"}</span>
-              <span className="ex-badge">{REQ_STATUS[detail.requirements_status] ?? detail.requirements_status}</span>
+              <span className="ex-badge">{REQ_STATUS[detail.requirements_status] ?? "자격 요건 원문 확인 필요"}</span>
             </span>
           </div>
           <div className="meta">
             {detail.organization ?? "기관 미상"}
-            {detail.category ? ` · ${detail.category}` : ""} · 접수 {detail.application_start ?? "미상"} ~ {detail.deadline ?? "상시·미정"}
+            {detail.category ? ` · ${detail.category}` : ""}
+            {(detail.region_label ?? detail.region) ? ` · 지역 ${detail.region_label ?? detail.region}` : ""} · 접수 {detail.application_start ?? "미상"} ~{" "}
+            {detail.deadline ?? "상시·미정"}
             <br />
-            출처 {SOURCE[detail.source_system] ?? detail.source_system} · 수집 {detail.fetched_at ? day(detail.fetched_at) : "미상"} · {detail.notice_id}
+            출처 {SOURCE[detail.source_system] ?? detail.source_system} · 수집 {detail.fetched_at ? day(detail.fetched_at) : "미상"}
             {detail.detail_url && (
               <>
                 {" · "}
@@ -246,6 +333,18 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
                 </a>
               </>
             )}
+          </div>
+          <div className="row card-actions">
+            <SaveStar
+              notice={{ notice_id: detail.notice_id, title: detail.title, deadline: detail.deadline, source: detail.source_system, organization: detail.organization }}
+            />
+            <Link className="btn" href={`/chat?notice=${encodeURIComponent(detail.notice_id)}`}>
+              이 공고에 질문(챗봇)
+            </Link>
+            <details className="ids">
+              <summary>공고 번호</summary>
+              <code>{detail.notice_id}</code>
+            </details>
           </div>
         </section>
       )}
@@ -314,9 +413,14 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
           {detail?.contact_text && <div className="meta">문의: {detail.contact_text}</div>}
           {detail && detail.sections.length === 0 && <div className="muted">정리된 원문 구역이 없습니다. 공고 원문 링크에서 확인하세요.</div>}
           {detail?.sections.map((sec, i) => (
-            <details key={sec.chunk_id} open={i < 2}>
-              <summary>
-                {sec.section} <span className="muted">({sec.origin === "ATTACHMENT" ? "첨부" : "API"})</span>
+            <details
+              key={sec.chunk_id}
+              id={`chunk-${sec.chunk_id}`}
+              className={focusChunk === sec.chunk_id ? "chunk hit" : undefined}
+              open={i < 2 || focusChunk === sec.chunk_id}
+            >
+              <summary title={sec.section}>
+                {sectionLabel(sec.section)} <span className="muted">({originLabel(sec.origin)})</span>
               </summary>
               <div className="chunk-text">{highlight(sec.text, evidence)}</div>
             </details>
@@ -384,7 +488,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
                           {c.strength === "soft" && <span className="muted"> (참고)</span>}
                         </td>
                         <td>{c.required.label || "—"}</td>
-                        <td>{shown(c.my_value.value, c.my_value.field)}</td>
+                        <td>{shown(c.my_value.value, c.my_value.field, regions)}</td>
                         <td>
                           <span className={`src ${c.my_value.source}`}>{VALUE_SOURCE[c.my_value.source]}</span>
                         </td>
@@ -413,7 +517,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
               <div className="muted">
                 {Object.entries(toApiProfile(form))
                   .filter(([, v]) => v != null)
-                  .map(([k, v]) => `${FIELD_LABEL[k] ?? k} ${shown(v, k)}`)
+                  .map(([k, v]) => `${FIELD_LABEL[k] ?? k} ${shown(v, k, regions)}`)
                   .join(" · ") || "입력한 값이 없습니다(모두 모름)."}
               </div>
             </li>
@@ -474,6 +578,54 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
             <ChatResult events={explain.run.events} turnKey={`elig${explain.run.key}`} running={explain.run.running} showNoticeLink={false} />
           )}
           {explain.run.error && <div className="banner">{explain.run.error}</div>}
+        </section>
+      )}
+
+      {related && related.length > 0 && (
+        <section className="panel">
+          <h2>관련 공고</h2>
+          <div className="muted">제목·기관이 비슷한 공고 묶음 후보입니다. 같은 사업의 다른 차수이거나 지역판일 수 있으니 원문으로 확인하세요.</div>
+          <div className="table-wrap">
+            <table className="compare">
+              <thead>
+                <tr>
+                  <th>공고</th>
+                  <th>지역</th>
+                  <th>마감</th>
+                  <th>대상</th>
+                </tr>
+              </thead>
+              <tbody>
+                {detail && (
+                  <tr className="current">
+                    <td>
+                      {detail.title} <span className="muted">(이 공고)</span>
+                    </td>
+                    <td>{detail.region_label ?? detail.region ?? "—"}</td>
+                    <td>
+                      {detail.deadline ?? "상시·미정"} {detail.is_open && <DdayBadge deadline={detail.deadline} dDay={detail.d_day} />}
+                    </td>
+                    <td>{relatedTarget(detail)}</td>
+                  </tr>
+                )}
+                {related.map((r) => (
+                  <tr key={r.notice_id}>
+                    <td>
+                      <Link href={`/notices/${encodeURIComponent(r.notice_id)}`} title={`공고 번호 ${r.notice_id}`}>
+                        {r.title || "제목 없는 공고"}
+                      </Link>
+                      {r.organization && <div className="muted">{r.organization}</div>}
+                    </td>
+                    <td>{r.region_label ?? r.region ?? "—"}</td>
+                    <td>
+                      {r.deadline ?? "상시·미정"} {r.is_open !== false && <DdayBadge deadline={r.deadline} dDay={r.d_day} />}
+                    </td>
+                    <td>{relatedTarget(r)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 

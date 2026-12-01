@@ -1,9 +1,14 @@
 "use client";
 // 내 기업 조건 입력칸(SCR-01-02). 공고 찾기와 공고 상세가 같이 쓴다. 비워 둔 칸은 '모름'이고 '제한 없음'으로 보지 않는다.
+import { useId } from "react";
+
 import RegionSelect from "@/components/RegionSelect";
 import { APPLICANT_TYPES, BUSINESS_TYPES, CERTIFICATIONS, NONE, type ProfileForm } from "@/lib/profile";
 
 export default function ProfileFields({ form, onChange, compact = false }: { form: ProfileForm; onChange: (f: ProfileForm) => void; compact?: boolean }) {
+  // 체크박스마다 id와 label htmlFor를 짝지어 화면 읽기 프로그램이 항목 이름을 읽게 한다(같은 화면에 폼이 둘 있어도 id가 겹치지 않게 useId)
+  const uid = useId();
+  const cid = (group: string, i: number) => `${uid}-${group}-${i}`;
   const set = (k: keyof ProfileForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onChange({ ...form, [k]: e.target.value });
   const toggle = (t: string) =>
     onChange({ ...form, applicant_type: form.applicant_type.includes(t) ? form.applicant_type.filter((x) => x !== t) : [...form.applicant_type, t] });
@@ -17,9 +22,9 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
     <fieldset className="plain">
       <legend className="muted">{legend}</legend>
       <div className="row">
-        {items.map((t) => (
-          <label className="check" key={t}>
-            <input type="checkbox" checked={form[k].includes(t)} onChange={() => pick(k, t)} /> {t}
+        {items.map((t, i) => (
+          <label className="check" key={t} htmlFor={cid(k, i)}>
+            <input id={cid(k, i)} type="checkbox" aria-label={`${legend.split("(")[0]}: ${t}`} checked={form[k].includes(t)} onChange={() => pick(k, t)} /> {t}
           </label>
         ))}
       </div>
@@ -77,9 +82,9 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
       <fieldset className="plain">
         <legend className="muted">신청 대상(여러 개 선택, 하나라도 맞으면 충족)</legend>
         <div className="row">
-          {APPLICANT_TYPES.map((t) => (
-            <label className="check" key={t}>
-              <input type="checkbox" checked={form.applicant_type.includes(t)} onChange={() => toggle(t)} /> {t}
+          {APPLICANT_TYPES.map((t, i) => (
+            <label className="check" key={t} htmlFor={cid("applicant", i)}>
+              <input id={cid("applicant", i)} type="checkbox" aria-label={`신청 대상: ${t}`} checked={form.applicant_type.includes(t)} onChange={() => toggle(t)} /> {t}
             </label>
           ))}
         </div>

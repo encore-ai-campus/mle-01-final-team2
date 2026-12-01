@@ -61,9 +61,13 @@ export default function StatusScreen({ code, detail, action }: { code: Code; det
         <p className="status-sub">
           <strong>다음 행동:</strong> {t.next}
         </p>
-        <code className="status-code">
-          {t.ex} · {code}
-        </code>
+        {/* 예외 코드(EX-03 · REQ_UNPARSED 등)는 문의·오류 제보용이라 접어 둔다 */}
+        <details className="status-code-wrap">
+          <summary>자세히</summary>
+          <code className="status-code">
+            {t.ex} · {code}
+          </code>
+        </details>
         <div className="status-action">
           {action ??
             (code === "ROLE_DENIED" ? (

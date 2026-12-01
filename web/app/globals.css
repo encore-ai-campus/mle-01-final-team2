@@ -221,3 +221,50 @@ ol.steps > li { margin-top: 12px; }
 .report-status input { width: 100%; }
 .report-status-buttons { display: flex; flex-wrap: wrap; gap: 4px; }
 .report-status-buttons button { font-size: 12px; padding: 3px 8px; }
+
+/* 2026-12-01 공고 찾기·목록·상세 개선: 지역 두 단계 선택, D-day·새 공고·관심 공고 배지, 확인 항목, 관련 공고 비교표 */
+.region-pick { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; }
+.region-selects { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.region-selects select { min-width: 0; width: 100%; }
+.dday { display: inline-block; border-radius: 6px; padding: 0 7px; font-size: 12px; font-weight: 700; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.dday.urgent { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
+.dday.soon { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+.dday.closed { opacity: 0.7; }
+.new-badge { display: inline-block; vertical-align: middle; border-radius: 6px; padding: 0 6px; font-size: 11px; font-weight: 700; background: var(--accent); color: #fff; }
+button.star { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 2px 8px; cursor: pointer; color: var(--muted); display: inline-flex; gap: 4px; align-items: center; font-size: 14px; }
+button.star.on { color: #c78a00; border-color: #c78a00; }
+button.star span[aria-hidden] { font-size: 16px; line-height: 1; }
+.banner.info { background: var(--bg); color: var(--text); border: 1px solid var(--line); }
+.banner.reminder ul { margin: 4px 0; padding-left: 18px; }
+.checklist { margin-top: 8px; padding: 8px 10px; border: 1px dashed var(--warn); border-radius: 8px; font-size: 13px; }
+.checklist ul { margin: 4px 0 0; padding-left: 18px; }
+.card-actions a.btn { padding: 4px 12px; font-size: 13px; }
+details.ids { margin-top: 0; font-size: 12px; color: var(--muted); }
+details.ids code { margin-left: 6px; word-break: break-all; }
+details.status-code-wrap { margin-top: 8px; font-size: 12px; color: var(--muted); }
+table.compare tr.current td { background: var(--bg); }
+details.chunk.hit { padding: 6px 8px; }
+input[type="checkbox"] { width: 18px; height: 18px; padding: 0; }
+
+/* 휴대폰(375px): 가로 스크롤 없이, 누르기 쉬운 크기(44px 안팎) */
+@media (max-width: 600px) {
+  main { padding: 16px 12px 72px; }
+  .panel { padding: 12px; }
+  form .grid, .panel .grid { grid-template-columns: 1fr; }
+  input, select, textarea, button, a.btn { min-height: 44px; }
+  button.link { min-height: 44px; padding: 0 6px; }
+  button.tab { min-height: 44px; }
+  label.check { min-height: 44px; }
+  input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; }
+  button.star { min-height: 40px; min-width: 44px; justify-content: center; }
+  .card-actions { gap: 4px 12px; }
+  .card-actions > a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; }
+  a.btn { display: inline-flex; align-items: center; }
+  .card-head { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .notice-card h2 { font-size: 16px; word-break: keep-all; overflow-wrap: anywhere; }
+  .status-screen { padding: 20px 14px; }
+  .status-screen .status-title { font-size: 19px; }
+  .site-head nav { gap: 4px 14px; }
+  .site-head nav a { display: inline-flex; align-items: center; min-height: 40px; }
+  td.ev { max-width: none; }
+}
