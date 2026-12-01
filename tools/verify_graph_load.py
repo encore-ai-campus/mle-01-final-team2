@@ -8,6 +8,9 @@
   S4 변경 동기화   공고 하나의 조건 하나를 지우고 다른 조건 값을 바꾼 파일 → --prune으로 지운 조건이 사라지고 값이 바뀐다.
                    다른 노드는 그대로이고, 원래 파일로 되돌리면 원래 상태로 돌아온다
   S5 장애 복구     빈 DB에 올리다 중간 묶음에서 일부러 실패 → 일부만 들어간 상태 → 같은 명령을 다시 돌리면 S1과 같아진다
+  S6 적재 이력     (2026-12-01) 첫 적재(실행 r1)는 모든 노드·관계에 first_run=last_run=r1. 조건 하나를 바꾼 둘째 실행(r2)은
+                   바뀐 것의 last_run만 r2로 바꾸고 first_run은 r1 그대로. r2 되돌리기는 지울 것 0. 요건 하나(조건·관계 포함)를
+                   더한 셋째 실행(r3)을 되돌리면 그 요건만 사라지고 건수가 r3 전과 같다. 끝나면 원래 파일로 되돌린다
 
 안전장치: 로컬 Neo4j(localhost·127.0.0.1)에만 붙는다. 시작할 때 DB를 비우므로 운영·팀 Aura에는 절대 쓰지 않는다.
 
@@ -129,6 +132,33 @@ def changed_copy(src: Path, dst: Path) -> dict:
     return {"requirement": req, "removed_condition": gone, "changed_condition": changed, "new_strength": new_strength}
 
 
+def run_history(drv) -> dict:
+    """노드·관계를 (first_run, last_run)별로 센다(S6)."""
+    with drv.session() as s:
+        nodes = {f"{r['f']}|{r['l']}": r["c"] for r in s.run("MATCH (n) RETURN n.first_run AS f, n.last_run AS l, count(*) AS c")}
+        rels = {f"{r['f']}|{r['l']}": r["c"] for r in s.run("MATCH ()-[x]->() RETURN x.first_run AS f, x.last_run AS l, count(*) AS c")}
+    return {"nodes": nodes, "relationships": rels}
+
+
+def synthetic_copy(src: Path, dst: Path) -> dict:
+    """src 파일에 요건 하나(조건 하나, HAS_REQUIREMENT·HAS_CONDITION·ABOUT 관계)를 새 ID로 더한 그래프 파일을 만든다(S6)."""
+    import sync_graph_neo4j as SG
+    nodes, edges = SG.load_files(src)
+    by_id = {SG.node_id(n): n for n in nodes}
+    hc = next(e for e in edges if e["type"] == "HAS_CONDITION" and not by_id[e["to"]].get("reviewed")
+              and any(x["type"] == "ABOUT" and x["from"] == e["to"] for x in edges))
+    hr = next(e for e in edges if e["type"] == "HAS_REQUIREMENT" and e["to"] == hc["from"])
+    about = next(e for e in edges if e["type"] == "ABOUT" and e["from"] == hc["to"])
+    req, cond = "VERIFY_RUN#R1", "VERIFY_RUN#R1#C1"
+    nodes += [{**by_id[hc["from"]], "req_id": req}, {**by_id[hc["to"]], "cond_id": cond}]
+    edges += [{**hr, "to": req}, {**hc, "from": req, "to": cond}, {**about, "from": cond}]
+    dst.mkdir(parents=True, exist_ok=True)
+    for name, rows in (("nodes.jsonl", nodes), ("edges.jsonl", edges)):
+        (dst / name).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    shutil.copy(src / "definition_rules.json", dst / "definition_rules.json")
+    return {"requirement": req, "condition": cond, "added_nodes": 2, "added_relationships": 3}
+
+
 def cond_state(drv, cid: str) -> dict | None:
     with drv.session() as s:
         r = s.run("MATCH (c:Condition {cond_id: $id}) OPTIONAL MATCH (c)-[x]-() RETURN c.strength AS strength, count(x) AS rels",
@@ -228,6 +258,49 @@ def main(argv: list[str] | None = None) -> int:
     record("S5_failure_recovery", code_fail == -1 and 0 < partial["nodes"] < c1["nodes"] and code == 0 and c5 == c1,
            injected_after_batches=a.fail_after, partial_nodes=partial["nodes"], partial_relationships=partial["relationships"],
            rerun_exit_code=code, rerun_rows_written=w["rows"], rerun_seconds=round(time.time() - t, 1), recovered_equals_first_load=c5 == c1)
+
+    # S6 적재 이력과 실행분 되돌리기
+    wipe(drv)
+    r1, r2, r3 = "verify_r1", "verify_r2", "verify_r3"
+    code1, _, _ = sync(base + ["--run-id", r1], host)
+    h1 = run_history(drv)
+    with tempfile.TemporaryDirectory() as d2, tempfile.TemporaryDirectory() as d3:
+        info = changed_copy(a.graph_dir, Path(d2))
+        code2, w2, _ = sync(["--graph-dir", d2] + base[2:] + ["--run-id", r2], host)
+        with drv.session() as s:
+            ch = s.run("MATCH (c:Condition {cond_id: $id}) RETURN c.first_run AS f, c.last_run AS l", id=info["changed_condition"]).single()
+        h2 = run_history(drv)
+        code_rb2, _, log_rb2 = sync(["--rollback-run", r2, "--apply"], host)
+        c_after_rb2 = db_counts(drv)
+        syn = synthetic_copy(Path(d2), Path(d3))
+        code3, _, _ = sync(["--graph-dir", d3] + base[2:] + ["--run-id", r3], host)
+        c3 = db_counts(drv)
+        code_new, _, log_new = sync(["--new-since", r3], host)
+        code_dry, _, log_dry = sync(["--rollback-run", r3], host)
+        c_dry = db_counts(drv)
+        code_cap, _, _ = sync(["--rollback-run", r3, "--apply", "--max-delete", "1"], host)
+        code_rb3, _, log_rb3 = sync(["--rollback-run", r3, "--apply"], host)
+        c_rb3 = db_counts(drv)
+        with drv.session() as s:
+            synth_left = s.run("MATCH (n) WHERE n.req_id = $r OR n.cond_id = $c RETURN count(n) AS c", r=syn["requirement"], c=syn["condition"]).single()["c"]
+    code_back, _, _ = sync(base, host)
+    c6 = db_counts(drv)
+    only_r1 = set(h1["nodes"]) == {f"{r1}|{r1}"} and set(h1["relationships"]) == {f"{r1}|{r1}"}
+    changed_ok = bool(ch) and ch["f"] == r1 and ch["l"] == r2
+    no_new_first_in_r2 = not any(k.startswith(f"{r2}|") for k in list(h2["nodes"]) + list(h2["relationships"]))
+    rb2_nothing = code_rb2 == 0 and "지울 것이 없다" in log_rb2
+    added = (c3["nodes"] - c_after_rb2["nodes"], c3["relationships"] - c_after_rb2["relationships"])
+    ok6 = (code1 == 0 and only_r1 and code2 == 0 and changed_ok and no_new_first_in_r2 and rb2_nothing
+           and code3 in (0, 5) and added == (syn["added_nodes"], syn["added_relationships"]) and code_new == 0 and code_dry == 0
+           and c_dry == c3 and code_cap == 3 and code_rb3 == 0 and c_rb3 == c_after_rb2 and synth_left == 0 and code_back == 0
+           and c6["nodes"] == c1["nodes"] and c6["relationships"] == c1["relationships"])
+    record("S6_run_history_rollback", ok6, first_load_exit=code1, first_load_all_first_run_r1=only_r1,
+           second_run_rows_written=w2["rows"], changed_condition_first_last=[ch["f"], ch["l"]] if ch else None,
+           second_run_created_nothing=no_new_first_in_r2, history_after_r2={"nodes": h2["nodes"], "relationships": h2["relationships"]},
+           rollback_r2_exit=code_rb2, rollback_r2_deleted_nothing=rb2_nothing,
+           r3_exit=code3, r3_added=list(added), new_since_r3_exit=code_new, dry_run_unchanged=c_dry == c3, max_delete_exit=code_cap,
+           rollback_r3_exit=code_rb3, after_rollback_r3_equals_before_r3=c_rb3 == c_after_rb2, synthetic_left=synth_left,
+           restored_exit=code_back, restored_counts_equal_first_load=(c6["nodes"], c6["relationships"]) == (c1["nodes"], c1["relationships"]))
 
     out["db_after"] = {k: c1[k] for k in ("nodes", "relationships", "unique_constraints")}
     out["db_labels"] = c1["labels"]

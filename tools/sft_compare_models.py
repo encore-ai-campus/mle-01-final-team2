@@ -8,6 +8,8 @@
 - 외부 모델 막기: 모델 이름이 gpt·o1·o3·claude·gemini로 시작하면 멈춘다(기초 설계 §10 #11, 외부 LLM API 기본 비활성).
   사람이 승인했을 때만 `--allow-external`
 - `--dry-run`: 모델을 부르지 않고 팔마다 프롬프트 길이(글자 수)와 예시 공고 ID만 보여 준다
+- `--structured json_schema|guided_json|off`: 모든 팔에 vLLM 구조화 출력을 건다(`sft_eval_model.structured_body`). 끈 실행과
+  견주려면 한 번은 off(기본), 한 번은 json_schema로 돌린다. 파일 이름에 방식이 붙는다
 - 출력: `data/eval/sft_compare_<split>_<날짜>.json`과 같은 이름의 `.md` 표. `--mlflow`면 팔마다 MLflow 실행도 남긴다
 
 사용: python tools/sft_compare_models.py --dry-run
@@ -69,7 +71,7 @@ def row_of(arm: dict, summary: dict) -> dict:
     return {"arm": arm["name"], "model": sft["model"], "tp": m.get("tp"), "fp": m.get("fp"), "fn": m.get("fn"),
             "precision": m.get("precision"), "recall": m.get("recall"), "f1": m.get("f1"),
             "diag_f1_N1_N3": diag.get("f1"), "easy_f1": (summary.get("easy") or {}).get("f1"),
-            "easy_age_f1": ((summary.get("easy") or {}).get("focus") or {}).get("f1"), "parse_ok_rate": sft["parse_ok_rate"], "failures": len(sft["failures"]),
+            "easy_age_f1": ((summary.get("easy") or {}).get("focus") or {}).get("f1"), "parse_ok_rate": sft["parse_ok_rate"], "failures": len(sft["failures"]), "structured": sft.get("structured", "off"),
             "latency_p50_s": (sft.get("latency_s") or {}).get("p50"), "shots": sft["prompt"]["shot_notice_ids"]}
 
 
@@ -144,6 +146,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--allow-external", action="store_true", help="외부 모델 사용을 사람이 승인했을 때만")
     ap.add_argument("--policy", default="1.2.0", choices=("1.1.0", "1.2.0"))
     ap.add_argument("--sft-dir", type=Path, help="기본: 정책 1.2.0이면 data/sft/conditions_v2, 1.1.0이면 conditions_v1")
+    ap.add_argument("--structured", default="off", choices=s.STRUCTURED, help="vLLM 구조화 출력(기본 off, 측정 전)")
     a = ap.parse_args(argv)
     arms = arms_from(a.arms, a.adapter_model)
     sft_dir = a.sft_dir or (ROOT / "data/sft/conditions_v2" if a.policy == "1.2.0" else s.SFT)
@@ -159,10 +162,12 @@ def main(argv: list[str] | None = None) -> int:
     if not a.allow_external and any(EXTERNAL.match(n) for n in names):
         print(f"외부 모델로 보인다({', '.join(n for n in names if EXTERNAL.match(n))}). 승인 없이 부르지 않는다", file=sys.stderr)
         return 3
-    base = s.OpenAICompatClient(env["VLLM_BASE_URL"], env["VLLM_MODEL"], env.get("VLLM_API_KEY"))
-    adapter = s.OpenAICompatClient(env["VLLM_BASE_URL"], a.adapter_model, env.get("VLLM_API_KEY")) if a.adapter_model else None
+    base = s.OpenAICompatClient(env["VLLM_BASE_URL"], env["VLLM_MODEL"], env.get("VLLM_API_KEY"), structured=a.structured)
+    adapter = s.OpenAICompatClient(env["VLLM_BASE_URL"], a.adapter_model, env.get("VLLM_API_KEY"),
+                                   structured=a.structured) if a.adapter_model else None
     out = compare(a.split, arms, base, adapter, a.limit, sft_dir=sft_dir, mlflow=a.mlflow, policy=a.policy)
-    stem = ROOT / "data" / "eval" / f"sft_compare_{a.split.replace('/', '-')}_p{a.policy.replace('.', '')}_{date.today():%Y%m%d}"
+    stem = ROOT / "data" / "eval" / f"sft_compare_{a.split.replace('/', '-')}_p{a.policy.replace('.', '')}" \
+        f"{'' if a.structured == 'off' else '_' + a.structured}_{date.today():%Y%m%d}"
     stem.with_suffix(".json").write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     stem.with_suffix(".md").write_text(to_markdown(a.split, out["rows"], out["rules_v3_reference"], a.policy), encoding="utf-8", newline="\n")
     print("저장:", stem.with_suffix(".json").relative_to(ROOT).as_posix(), "·", stem.with_suffix(".md").name)

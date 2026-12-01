@@ -21,7 +21,36 @@ export type ChatBody = {
   include_closed?: boolean;
   ask_count?: number;
   agent?: AgentMode;
+  history?: HistoryTurn[]; // 최근 3턴(오래된 것부터). 서버도 입력 가드를 다시 건다
+  last_notice_ids?: string[]; // 앞 답변이 가리킨 공고. "그 공고"·"거기"를 이 공고로 푼다
 };
+
+export type HistoryTurn = { role: "user" | "assistant"; text: string };
+export const HISTORY_TURNS = 3; // 사용자·도우미 한 쌍이 1턴
+export const HISTORY_TEXT = 500; // 메시지당 글자 수 상한(서버와 같다)
+const REF_IDS = 3;
+
+/** 끝난 대화 턴들 → 최근 HISTORY_TURNS턴 이력과 마지막 답이 가리킨 공고 id(인용 → 판정 후보 → 지목 공고 순). */
+export function chatContext(
+  turns: { question: string; noticeId?: string; events: AgentEvent[]; running?: boolean }[],
+): { history: HistoryTurn[]; last_notice_ids: string[] } {
+  const done = turns.filter((t) => !t.running && t.events.length);
+  const history: HistoryTurn[] = [];
+  let ids: string[] = [];
+  for (const t of done.slice(-HISTORY_TURNS)) {
+    const v = buildTurn(t.events);
+    if (v.done?.outcome === "refused") continue; // 입력 가드에 걸린 턴은 보내지 않는다
+    const answer = v.segments.map((g) => g.text).join(" ").replace(/\s+/g, " ").trim();
+    history.push({ role: "user", text: t.question.slice(0, HISTORY_TEXT) });
+    if (answer) history.push({ role: "assistant", text: answer.slice(0, HISTORY_TEXT) });
+    const byChunk = new Map(v.chunks.map((c) => [c.chunk_id, c.notice_id]));
+    const cited = [...v.cited].map((c) => byChunk.get(c) || c.split("#")[0]);
+    const judged = v.notices.filter((n) => s(n.verdict?.verdict) !== "NOT_ELIGIBLE").map((n) => n.id);
+    const found = [...new Set([...cited, ...judged, ...(t.noticeId ? [t.noticeId] : [])].filter(Boolean))] as string[];
+    if (found.length) ids = found.slice(0, REF_IDS);
+  }
+  return { history, last_notice_ids: ids };
+}
 
 /** 스트림을 읽어 이벤트마다 onEvent를 부른다. 실패하면 사용자에게 보일 문구를 돌려준다. */
 export async function streamChat(body: ChatBody, onEvent: (e: AgentEvent) => void, signal: AbortSignal): Promise<string> {

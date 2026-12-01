@@ -326,3 +326,18 @@ python tools/check_graph_neo4j.py --compare before.json                     # �
 |---|---|
 | 무엇 | 조건추출 결정 시트 1-2가 ②(기업 형태)에서 ①(인증)로 바뀌어(사용자 결정(2026-12-01, 팀 검토 전)) §13에서 옮긴 개념 3개를 되돌린다. `APPLICANT_TYPE:사회적기업`·`마을기업`·`자활기업` → `CERTIFICATION:…`. `tools/graphrag/concepts_laws.py` |
 | 상태 | 코드와 로컬 그래프 파일만 바꿨다. Aura(`473b794e`)는 아직 §13 상태다. 반영은 사용자 승인 뒤 §13과 같은 방법(`tools/sync_graph_neo4j.py --build` 비교 → `--apply --confirm-host 473b794e.databases.neo4j.io`, 옛 개념 3개는 `--prune`)으로 한다. 서버 일일 실행이 파일 날짜를 앞서므로 §14 예방 장치가 멈추면 서버 실행 뒤 다시 만든 파일로 한다 |
+
+## 16. 적재 이력(`first_run`·`last_run`)과 실행분 되돌리기 (2026-12-01) — 로컬 검증, Aura 미적용
+
+수업자료 검토(`docs/REVIEW_수업자료_적용검토_v0.1.md`) 7번. §14 같은 사고가 나면 그 실행이 만든 것만 골라 지울 수 있게 한다.
+
+| 항목 | 내용 |
+|---|---|
+| 무엇 | `tools/sync_graph_neo4j.py`가 노드·관계를 쓸 때 `first_run`(처음 만든 실행, `ON CREATE SET`)과 `last_run`(마지막으로 쓴 실행)을 남긴다. 실행 ID는 `--run-id`(기본 지금 시각 `YYYYMMDD_HHMMSS`, KST). 일일 파이프라인(`tools/pipeline/daily.py`, 서버에서는 `deploy/aws/pipeline.sh`가 부른다)은 실행 폴더 이름(`data/pipeline/runs/<이름>`)을 넘긴다. 실행 폴더의 `aura_plan.json`에도 `run_id`가 남는다 |
+| 비교에서 뺌 | 두 속성은 그래프 파일에 없고 DB에만 있다. 비교(`diff_graph`)에서 "바뀐 속성"·"DB에만 있는 속성"으로 세지 않으므로 이력만 다르면 "같음"이고 쓰지 않는다. 그래서 `last_run`은 실제로 쓴(만들거나 값이 바뀐) 것만 바뀐다. `--drop-extra-props`(`SET n = 속성`)에서도 `first_run`은 지키고 `last_run`만 새로 쓴다. 공고 수집일 검사(`older_than_db`)·제약 확인(`missing_schema`)과는 관계없다(색인은 추가하지 않았다) |
+| 조회 | `python tools/sync_graph_neo4j.py --new-since <실행 ID>`: `first_run`이 그 실행 ID 이상인 노드·관계를 레이블·실행별로 센다(읽기 전용, 그래프 파일을 읽지 않음). 실행 ID는 문자열로 비교하므로 같은 형식(`YYYYMMDD_HHMMSS`)끼리 시간 순이다 |
+| 되돌리기 | `python tools/sync_graph_neo4j.py --rollback-run <실행 ID>`: 기본은 건수만 본다. `--apply --confirm-host <호스트>`일 때 ① `first_run`이 그 실행인 관계를 모두 지우고 ② `first_run`이 그 실행이면서 남은 관계가 없는 노드를 지운다(1,000개씩). 다른 실행이 붙인 관계가 남은 노드와 사람이 검수한 노드는 남긴다. 지울 합계가 `--max-delete`를 넘으면 종료 코드 3 |
+| 되돌리지 못하는 것 | 그 실행이 값만 바꾼 노드(`last_run`만 그 실행)와 `--prune`으로 지운 것은 옛 값이 없다. 계획 출력에 "속성만 바꾼 노드" 건수로 알린다. 이전 그래프 파일로 다시 `--apply`해 맞춘다. 이력 도입 전에 올린 노드·관계(지금 Aura 전부)는 `first_run`이 없어 어떤 실행으로도 지워지지 않는다 |
+| 로컬 검증 | Docker `jiwongak-neo4j-verify`(Neo4j 5.26, `bolt://localhost:17687`). `tools/verify_graph_load.py`에 S6을 더해 S1~S6 모두 통과(노드 31,334·관계 58,897). S6: ① 첫 적재(`verify_r1`)는 모든 노드·관계가 `first_run=last_run=verify_r1` ② 조건 하나를 바꾸고 하나를 지운 둘째 실행(`verify_r2`, 쓴 행 2)은 바뀐 조건만 `first_run=verify_r1, last_run=verify_r2`, 새로 만든 것 0 ③ `verify_r2` 되돌리기는 "지울 것이 없다"(종료 0) ④ 요건 하나(조건 1, 관계 3)를 더한 셋째 실행(`verify_r3`) 뒤 노드 +2·관계 +3. 되돌리기 계획(읽기 전용)은 DB를 바꾸지 않고, `--max-delete 1`이면 종료 코드 3, `--apply`로 되돌리면 그 요건·조건만 사라지고 건수가 셋째 실행 전과 같다 ⑤ 원래 파일로 다시 맞추면 첫 적재 건수와 같다. 따로 `--drop-extra-props`(`verify_r5`)로 조건 하나의 값·여분 속성을 고쳤을 때 `first_run=verify_r1`이 남고 `last_run=verify_r5`가 됐다 |
+| 시험 | `python -m unittest tools.test_sync_graph`(새 묶음 `RunHistoryTests` 5개: 이력은 비교에서 빠짐, 쓰기 문장의 `ON CREATE SET`·`last_run`, `--drop-extra-props`의 `first_run` 유지, 되돌리기 문장·계획 건수, 실행 ID 형식·옵션 충돌) |
+| Aura 반영 | 아직 하지 않았다. 코드가 병합되면 다음 서버 일일 실행부터 새로 쓰는 것에 이력이 붙는다(이력만으로는 아무것도 쓰지 않으므로 병합 자체로 Aura가 바뀌지 않는다). 손으로 올릴 때는 §2 절차대로 비교한 뒤 `python tools/sync_graph_neo4j.py --apply --with-rules --run-id <YYYYMMDD_HHMMSS> --confirm-host 473b794e.databases.neo4j.io`. 어떤 실행을 되돌릴 때는 `python tools/sync_graph_neo4j.py --rollback-run <실행 ID>`로 건수를 보고 승인 뒤 같은 명령에 `--apply --confirm-host 473b794e.databases.neo4j.io` |

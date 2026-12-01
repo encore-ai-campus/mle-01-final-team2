@@ -7,6 +7,7 @@
 - 평가 묶음(suite)
   - `extraction`: 개발용 정답 30건 조건 추출, 규칙 추출기 v1 고정 기준선(`tools/condition_baseline_v11.py`)
   - `extraction_queue`: 같은 정답으로 검수 큐 자동 후보(규칙·LLM)
+  - 두 추출 묶음은 micro F1의 공고 단위 부트스트랩 95% 구간을 `f1_ci_low`·`f1_ci_high`로 같이 남긴다(`tools/eval_stats.py`)
   - `verdict`: 파일럿 라벨 B 대 서비스 판정 일치율(`tools/graphrag/pilot_verdict_eval.py`). 라벨이 로컬 전용이라 없으면 건너뛴다.
     라벨은 기록하지 않고 공고별 개수만 남긴다.
   - `retrieval`: 검색 평가셋 v1(일반 40·부정 8 질의, qrels) 대비 bm25·dense·rrf(`tools/retrieval_eval.py`).
@@ -88,14 +89,23 @@ def _extraction(source: str) -> dict | None:
                "diagnostic_ignoring_evidence": summary["diagnostic_meaning_match_ignoring_evidence"]}
     if summary.get("logic"):
         metrics["logic"] = summary["logic"]
+    ci = extraction_ci(per_notice)
     return {
         "params": {"system_variant": "rule_extractor_v1" if source == "v1" else "review_queue_candidates_rule_llm",
                    "schema_version": summary["policy_version"], "goldset": summary["goldset"], "dataset": "gold30_dev_v1.1",
                    "preflight_errors": ",".join(pre["errors"]) or "none",
                    **({"attachment_engine": attachment_engine()} if source == "queue" else {})},
-        "metrics": {**flatten(metrics), "case_count": float(len(per_notice))},
-        "artifacts": {"summary.json": summary, "per_case.json": per_notice},
+        "metrics": {**flatten(metrics), "case_count": float(len(per_notice)),
+                    "f1_ci_low": ci["f1"]["low"], "f1_ci_high": ci["f1"]["high"]},
+        "artifacts": {"summary.json": summary, "per_case.json": per_notice, "ci.json": ci},
     }
+
+
+def extraction_ci(per_notice: dict) -> dict:
+    """공고 단위 부트스트랩 95% 구간(`tools/eval_stats.py`, 2000회·시드 고정). 사례 ID 순서와 무관하게 같은 값이 나온다."""
+    import eval_stats as es
+
+    return es.bootstrap_prf_ci([(v["tp"], v["fp"], v["fn"]) for _, v in sorted(per_notice.items())])
 
 
 def _verdict() -> dict | None:
