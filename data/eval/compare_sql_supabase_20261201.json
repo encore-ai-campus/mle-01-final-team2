@@ -1,0 +1,250 @@
+{
+  "measured_on": "2026-12-01 14:36",
+  "postgres_version": "17.12",
+  "where": {
+    "sql": "Supabase PostgreSQL(팀 프로젝트, 임시 스키마 bench, 측정 후 삭제)",
+    "graph": "Neo4j Aura(읽기 전용)",
+    "client": "개발 PC(같은 기기에서 두 원격 DB에 접속)"
+  },
+  "data": "Aura 그래프를 읽기 전용으로 내려받아 정규화 표 11개로 옮김(compare_query_size.EXPORT)",
+  "rows": {
+    "notice": 5295,
+    "requirement": 5064,
+    "condition": 16811,
+    "concept": 370,
+    "concept_edge": 321,
+    "condition_concept": 22807,
+    "definition": 23,
+    "concept_definition": 21,
+    "external_law": 44,
+    "law_article": 2325,
+    "definition_article": 23
+  },
+  "warmup_inputs": 3,
+  "repeats": 3,
+  "ping_roundtrip_ms": {
+    "supabase_sql": {
+      "n": 30,
+      "p50_ms": 10.96,
+      "p95_ms": 26.46
+    },
+    "aura_cypher": {
+      "n": 30,
+      "p50_ms": 81.75,
+      "p95_ms": 94.18
+    }
+  },
+  "queries": {
+    "Q0": {
+      "title": "공고의 요건·조건 목록 (재귀 없음, 기준선)",
+      "inputs": 20,
+      "result_rows": 88,
+      "mismatched_inputs": 0,
+      "lines": {
+        "sql": 4,
+        "cypher": 2,
+        "diff": -2
+      },
+      "tokens": {
+        "sql": 32,
+        "cypher": 40
+      },
+      "recursive_cte_sql": 0,
+      "roundtrip_ms": {
+        "supabase_sql": {
+          "n": 60,
+          "p50_ms": 14.22,
+          "p95_ms": 25.34
+        },
+        "aura_cypher": {
+          "n": 60,
+          "p50_ms": 84.54,
+          "p95_ms": 94.88
+        }
+      },
+      "server_ms": {
+        "supabase_sql": {
+          "n": 20,
+          "p50_ms": 0.05,
+          "p95_ms": 0.06
+        },
+        "aura_cypher": {
+          "n": 60,
+          "p50_ms": 1.0,
+          "p95_ms": 2.0
+        }
+      },
+      "verdict_roundtrip": "SQL이 빠름",
+      "verdict_server": "SQL이 빠름"
+    },
+    "Q1": {
+      "title": "사용자 지역으로 충족되는 공고 (지역 계층 ≤3 hop)",
+      "inputs": 32,
+      "result_rows": 69553,
+      "mismatched_inputs": 0,
+      "lines": {
+        "sql": 12,
+        "cypher": 3,
+        "diff": -9
+      },
+      "tokens": {
+        "sql": 101,
+        "cypher": 59
+      },
+      "recursive_cte_sql": 1,
+      "roundtrip_ms": {
+        "supabase_sql": {
+          "n": 96,
+          "p50_ms": 36.97,
+          "p95_ms": 61.64
+        },
+        "aura_cypher": {
+          "n": 96,
+          "p50_ms": 306.34,
+          "p95_ms": 475.46
+        }
+      },
+      "server_ms": {
+        "supabase_sql": {
+          "n": 32,
+          "p50_ms": 11.88,
+          "p95_ms": 13.2
+        },
+        "aura_cypher": {
+          "n": 96,
+          "p50_ms": 10.0,
+          "p95_ms": 16.0
+        }
+      },
+      "verdict_roundtrip": "SQL이 빠름",
+      "verdict_server": "비슷"
+    },
+    "Q2": {
+      "title": "공고 조건의 개념 → 정의 → 조문 → 법령 (IS_A ≤2 hop)",
+      "inputs": 40,
+      "result_rows": 58,
+      "mismatched_inputs": 0,
+      "lines": {
+        "sql": 18,
+        "cypher": 4,
+        "diff": -14
+      },
+      "tokens": {
+        "sql": 174,
+        "cypher": 90
+      },
+      "recursive_cte_sql": 1,
+      "roundtrip_ms": {
+        "supabase_sql": {
+          "n": 120,
+          "p50_ms": 8.94,
+          "p95_ms": 15.76
+        },
+        "aura_cypher": {
+          "n": 120,
+          "p50_ms": 79.78,
+          "p95_ms": 87.19
+        }
+      },
+      "server_ms": {
+        "supabase_sql": {
+          "n": 40,
+          "p50_ms": 0.64,
+          "p95_ms": 0.69
+        },
+        "aura_cypher": {
+          "n": 120,
+          "p50_ms": 1.0,
+          "p95_ms": 2.0
+        }
+      },
+      "verdict_roundtrip": "SQL이 빠름",
+      "verdict_server": "비슷"
+    },
+    "Q3": {
+      "title": "판정 근거 경로를 결과로 반환 (사용자 지역 → 조건 지역, 경로 노드 이름)",
+      "inputs": 40,
+      "result_rows": 42,
+      "mismatched_inputs": 0,
+      "lines": {
+        "sql": 14,
+        "cypher": 3,
+        "diff": -11
+      },
+      "tokens": {
+        "sql": 151,
+        "cypher": 84
+      },
+      "recursive_cte_sql": 1,
+      "roundtrip_ms": {
+        "supabase_sql": {
+          "n": 120,
+          "p50_ms": 8.18,
+          "p95_ms": 14.48
+        },
+        "aura_cypher": {
+          "n": 120,
+          "p50_ms": 79.62,
+          "p95_ms": 86.84
+        }
+      },
+      "server_ms": {
+        "supabase_sql": {
+          "n": 40,
+          "p50_ms": 0.14,
+          "p95_ms": 0.17
+        },
+        "aura_cypher": {
+          "n": 120,
+          "p50_ms": 2.0,
+          "p95_ms": 3.0
+        }
+      },
+      "verdict_roundtrip": "SQL이 빠름",
+      "verdict_server": "SQL이 빠름"
+    },
+    "Q4": {
+      "title": "조문이 바뀌면 영향받는 공고 (조문 → 정의 → 개념 ← IS_A ← 조건 ← 공고)",
+      "inputs": 18,
+      "result_rows": 4249,
+      "mismatched_inputs": 0,
+      "lines": {
+        "sql": 14,
+        "cypher": 3,
+        "diff": -11
+      },
+      "tokens": {
+        "sql": 113,
+        "cypher": 67
+      },
+      "recursive_cte_sql": 1,
+      "roundtrip_ms": {
+        "supabase_sql": {
+          "n": 54,
+          "p50_ms": 11.5,
+          "p95_ms": 34.77
+        },
+        "aura_cypher": {
+          "n": 54,
+          "p50_ms": 79.61,
+          "p95_ms": 348.13
+        }
+      },
+      "server_ms": {
+        "supabase_sql": {
+          "n": 18,
+          "p50_ms": 4.28,
+          "p95_ms": 6.61
+        },
+        "aura_cypher": {
+          "n": 54,
+          "p50_ms": 1.0,
+          "p95_ms": 14.0
+        }
+      },
+      "verdict_roundtrip": "SQL이 빠름",
+      "verdict_server": "그래프가 빠름"
+    }
+  },
+  "note": "Neo4j 서버 시간은 정수 ms(result_available_after + result_consumed_after). PostgreSQL은 EXPLAIN ANALYZE Execution Time"
+}
