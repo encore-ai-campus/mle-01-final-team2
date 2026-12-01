@@ -34,7 +34,6 @@ from pydantic import BaseModel, Field
 
 from .. import templates
 from ..guards import CITATION, retrieval_rail, sentence_guard, split_sentences
-from ..guards import CITATION, sentence_guard, split_sentences
 from ..history import contextual_query
 from ..llm import AllProvidersFailed, LLMError, LLMRouter
 
