@@ -264,6 +264,48 @@ def priority(notice: dict, is_open: bool, today: str, focus: bool = False) -> tu
     return (not focus, not is_open, not soon, deadline or "9999-99-99", notice["notice_id"]), reasons
 
 
+def days_left(deadline: str | None, today: str) -> int | None:
+    """마감까지 남은 날(D-day). 마감일이 없거나 읽지 못하면 None, 지났으면 음수."""
+    if not deadline:
+        return None
+    try:
+        return (date.fromisoformat(str(deadline)[:10]) - date.fromisoformat(today)).days
+    except ValueError:
+        return None
+
+
+def _ts(v: Any) -> float:
+    try:
+        return datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp() if v else 0.0
+    except ValueError:
+        return 0.0
+
+
+def service_order(rows: list[dict], info: dict[str, dict] | None, today: str) -> list[dict]:
+    """검수가 서비스에 빨리 보탬이 되는 순서(목록 API의 sort=priority, 2026-12-01 임시 기본값·팀 검토 전).
+
+    1) 모집 중이고 마감일이 남은 공고: 마감이 가까운 순 → 2) 모집 중·상시(마감일 없음) → 3) 마감·상태 미상.
+    같은 묶음 안에서는 조회수(view_count가 있을 때만, 많은 순) → 수집 시각(fetched_at) 늦은 순 → notice_id.
+    `info`는 공고 ID별 최신 값(엔진 공고의 is_open·deadline·fetched_at·view_count). 없으면 큐 행의 값을 쓴다.
+    행을 바꾸지 않고 `d_day`·`fetched_at`·`view_count`·`is_open`·`deadline`을 덧붙인 새 dict 목록을 돌려준다.
+    """
+    out = []
+    for r in rows:
+        n = (info or {}).get(r["notice_id"]) or {}
+        deadline = n.get("deadline", r.get("deadline"))
+        is_open = bool(n["is_open"] if "is_open" in n else r.get("is_open"))
+        left = days_left(deadline, today)
+        if is_open and left is not None and left < 0:
+            is_open = False  # 엔진 스냅샷 뒤 마감이 지난 공고
+        view = n.get("view_count", r.get("view_count"))
+        fetched = n.get("fetched_at", r.get("fetched_at"))
+        group = 0 if is_open and left is not None else 1 if is_open else 2
+        key = (group, left if group == 0 else 0, -(view if isinstance(view, (int, float)) else -1), -_ts(fetched), r["notice_id"])
+        out.append((key, {**r, "is_open": is_open, "deadline": deadline, "d_day": left, "view_count": view, "fetched_at": fetched}))
+    out.sort(key=lambda x: x[0])
+    return [r for _, r in out]
+
+
 # ---------- 큐 만들기 ----------
 def queue_row(notice: dict, chunks: list[dict], is_open: bool, today: str, proposals: list[dict] | None = None,
               extract=None, focus: bool = False) -> dict | None:

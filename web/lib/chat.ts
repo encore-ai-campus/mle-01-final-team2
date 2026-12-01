@@ -30,7 +30,9 @@ export const HISTORY_TURNS = 3; // 사용자·도우미 한 쌍이 1턴
 export const HISTORY_TEXT = 500; // 메시지당 글자 수 상한(서버와 같다)
 const REF_IDS = 3;
 
-/** 끝난 대화 턴들 → 최근 HISTORY_TURNS턴 이력과 마지막 답이 가리킨 공고 id(인용 → 판정 후보 → 지목 공고 순). */
+/** 끝난 대화 턴들 → 최근 HISTORY_TURNS턴 이력과 마지막 답이 가리킨 공고 id.
+ * 순서: 사용자가 직접 고른 공고(noticeId) → 답변이 인용한 공고 → 판정 카드(판정 순위 그대로, 1위가 먼저).
+ * 서버는 첫 id를 "그 공고"로 푸므로 맨 앞이 가장 그럴듯한 공고가 되게 한다. */
 export function chatContext(
   turns: { question: string; noticeId?: string; events: AgentEvent[]; running?: boolean }[],
 ): { history: HistoryTurn[]; last_notice_ids: string[] } {
@@ -45,8 +47,8 @@ export function chatContext(
     if (answer) history.push({ role: "assistant", text: answer.slice(0, HISTORY_TEXT) });
     const byChunk = new Map(v.chunks.map((c) => [c.chunk_id, c.notice_id]));
     const cited = [...v.cited].map((c) => byChunk.get(c) || c.split("#")[0]);
-    const judged = v.notices.filter((n) => s(n.verdict?.verdict) !== "NOT_ELIGIBLE").map((n) => n.id);
-    const found = [...new Set([...cited, ...judged, ...(t.noticeId ? [t.noticeId] : [])].filter(Boolean))] as string[];
+    const judged = v.notices.filter((n) => s(n.verdict?.verdict) !== "NOT_ELIGIBLE").map((n) => n.id); // buildTurn이 판정 순위대로 준다
+    const found = [...new Set([...(t.noticeId ? [t.noticeId] : []), ...cited, ...judged].filter(Boolean))] as string[];
     if (found.length) ids = found.slice(0, REF_IDS);
   }
   return { history, last_notice_ids: ids };
@@ -72,6 +74,7 @@ export async function streamChat(body: ChatBody, onEvent: (e: AgentEvent) => voi
 
 export type NoticeView = {
   id: string;
+  rank?: number; // 판정(verdict) 이벤트가 온 순서(0부터) = 판정 순위. 판정이 없으면 비어 있다
   verdict?: AgentEvent;
   requirements: AgentEvent[];
   paths: AgentEvent[];
@@ -125,6 +128,7 @@ export function buildTurn(events: AgentEvent[]): TurnView {
   const segments: Segment[] = [];
   const banners: AgentEvent[] = [];
   const view: Partial<TurnView> = {};
+  let verdictSeq = 0;
 
   for (const e of events) {
     const nid = s(e.notice_id);
@@ -155,6 +159,7 @@ export function buildTurn(events: AgentEvent[]): TurnView {
       case "verdict": {
         const nv = get(nid);
         nv.verdict = e;
+        if (nv.rank == null) nv.rank = verdictSeq++;
         for (const u of (e.unparsed_text as Omit<Chunk, "agent" | "n">[] | undefined) ?? []) {
           if (!u?.chunk_id || chunks.has(u.chunk_id)) continue;
           const c: Chunk = { ...u, notice_id: nid, title: s(e.title), agent: UNPARSED, n: chunks.size + 1 };
@@ -202,6 +207,8 @@ export function buildTurn(events: AgentEvent[]): TurnView {
     if (n.verdict || n.requirements.length) shown.push(n);
     else looseDefs.push(...n.definitions);
   }
+  // 정의·경로 이벤트가 판정보다 먼저 와도 카드는 판정 순위대로(판정 없는 카드는 뒤)
+  shown.sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
   return {
     ...view,
     steps: [...steps.values()].sort((a, b) => a.step - b.step),
@@ -217,3 +224,53 @@ export function buildTurn(events: AgentEvent[]): TurnView {
 
 /** 답변 문장의 [chunk_id] 표시를 찾는다. chunk_id는 `KS_123#apply_method:0`처럼 #을 품는다. */
 export const CITE_RE = /\[([^\[\]\s]+#[^\[\]\s]+)\]/g;
+
+// ---------- 대화 보관(탭 안에서만) ----------
+// 다른 화면으로 갔다 와도 대화가 남게 sessionStorage에 둔다(탭을 닫으면 사라진다). 저장 실패(사생활 보호 모드·용량)는 조용히 넘긴다.
+export type StoredTurn = {
+  id: string;
+  question: string;
+  mode: AgentMode;
+  noticeId: string;
+  noticeTitle?: string;
+  askCount: number;
+  events: AgentEvent[];
+  error: string;
+};
+const CHAT_KEY = "jiwongak.chat.v1";
+const MAX_TURNS = 12; // 최근 턴만 남긴다
+const MAX_BYTES = 1_500_000; // 대략 1.5MB(문자 수 기준). 넘으면 오래된 턴부터 버린다
+
+export function loadTurns(): StoredTurn[] {
+  try {
+    const raw = window.sessionStorage.getItem(CHAT_KEY);
+    const v = raw ? JSON.parse(raw) : [];
+    return Array.isArray(v) ? (v as StoredTurn[]).filter((t) => t && typeof t.id === "string" && Array.isArray(t.events)) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveTurns(turns: StoredTurn[]): void {
+  try {
+    let keep = turns.slice(-MAX_TURNS);
+    let raw = JSON.stringify(keep);
+    while (keep.length > 1 && raw.length > MAX_BYTES) {
+      keep = keep.slice(1);
+      raw = JSON.stringify(keep);
+    }
+    if (raw.length > MAX_BYTES) raw = "[]";
+    if (keep.length) window.sessionStorage.setItem(CHAT_KEY, raw);
+    else window.sessionStorage.removeItem(CHAT_KEY);
+  } catch {
+    /* 저장하지 못해도 화면 대화는 그대로 */
+  }
+}
+
+export function clearTurns(): void {
+  try {
+    window.sessionStorage.removeItem(CHAT_KEY);
+  } catch {
+    /* 무시 */
+  }
+}
