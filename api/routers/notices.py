@@ -11,9 +11,9 @@ from ..core.errors import api_error, guard_text
 from ..dependencies import get_eligibility_service, get_notice_service, get_response_meta
 from ..dependencies.auth import CurrentUser, get_current_user
 from ..schemas.common import ResponseMeta
-from ..schemas.notices import NoticeDetail, NoticeListResponse
+from ..schemas.notices import NoticeDetail, NoticeListResponse, NoticeRelatedResponse
 from ..services.eligibility import EligibilityService
-from ..services.notices import NoticeService
+from ..services.notices import InvalidRegion, NoticeService
 
 router = APIRouter(prefix="/api", tags=["notices"])
 
@@ -21,11 +21,22 @@ router = APIRouter(prefix="/api", tags=["notices"])
 @router.get("/notices", response_model=NoticeListResponse)
 def list_notices(q: str | None = Query(default=None, max_length=100), source: str | None = Query(default=None, max_length=20),
                  include_closed: bool = False, page: int = Query(default=1, ge=1), size: int = Query(default=20, ge=1, le=100),
+                 region: str | None = Query(default=None, max_length=40, description="지역 개념 ID. 그 시도 공고와 전국·지역 모름 공고만"),
+                 deadline_within_days: int | None = Query(default=None, ge=0, le=365, description="오늘부터 N일 안에 마감하는 공고만"),
+                 sort: str = Query(default="deadline", max_length=20,
+                                   description="deadline(기본) | recent·latest(최신 게시) | relevance(관련도). 모르는 값은 deadline"),
+                 include_text: bool = Query(default=False, description="검색어를 신청 자격 요약에서도 찾는다"),
                  user: CurrentUser = Depends(get_current_user),
                  service: NoticeService = Depends(get_notice_service), meta: ResponseMeta = Depends(get_response_meta)) -> NoticeListResponse:
-    """N-01 공고 목록·검색. 판정은 하지 않는다(판정은 E-01). 페이지는 page/size."""
+    """N-01 공고 목록·검색. 판정은 하지 않는다(판정은 E-01). 페이지는 page/size.
+    q는 낱말 AND(띄어쓰기 무시)로 제목·기관·분야에서 찾는다. sort=relevance는 q가 있을 때 관련도 순."""
     guard_text(q, user.user_id)
-    return service.list(q, source, include_closed, page, size).model_copy(update={"meta": meta})
+    try:
+        res = service.list(q, source, include_closed, page, size, region=region, deadline_within_days=deadline_within_days,
+                           sort=sort, include_text=include_text)
+    except InvalidRegion:
+        raise api_error(422, "INVALID_REGION", "알 수 없는 지역 ID입니다.", region=region) from None
+    return res.model_copy(update={"meta": meta})
 
 
 @router.get("/notices/{notice_id}", response_model=NoticeDetail)
@@ -36,6 +47,17 @@ def get_notice(notice_id: str, user: CurrentUser = Depends(get_current_user),
     if detail is None:
         raise api_error(404, "NOT_FOUND", "공고를 찾을 수 없습니다.", notice_id=notice_id)
     return detail.model_copy(update={"meta": meta})
+
+
+@router.get("/notices/{notice_id}/related", response_model=NoticeRelatedResponse)
+def get_related_notices(notice_id: str, user: CurrentUser = Depends(get_current_user),
+                        service: NoticeService = Depends(get_notice_service),
+                        meta: ResponseMeta = Depends(get_response_meta)) -> NoticeRelatedResponse:
+    """N-04 비슷한 공고: 같은 묶음(related_group_id, 차수·추가 모집 등)의 다른 공고. 모집 중·마감 가까운 순. 없으면 404."""
+    out = service.related(notice_id)
+    if out is None:
+        raise api_error(404, "NOT_FOUND", "공고를 찾을 수 없습니다.", notice_id=notice_id)
+    return NoticeRelatedResponse(**out, meta=meta)
 
 
 @router.get("/notices/{notice_id}/spans")

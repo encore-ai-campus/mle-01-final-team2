@@ -1,13 +1,20 @@
-"""공고 목록·검색(N-01)과 상세(N-02). 판정은 하지 않는다(판정은 E-01).
+"""공고 목록·검색(N-01)과 상세(N-02)·비슷한 공고(N-04). 판정은 하지 않는다(판정은 E-01).
 
 엔진(tools/graphrag/engine.py)이 읽어 둔 정리층 공고를 걸러서 페이지로 자르고, 상세는 원문 구역(청크)과
 정리층 원본의 접수 시작일·연락처·첨부 상태를 붙인다. DB에는 접근하지 않는다.
+
+검색어(q)는 낱말 AND: 띄어쓰기로 나눈 낱말이 제목·기관·분야(include_text면 신청 자격 요약까지) 어딘가에 모두 있어야 한다.
+낱말은 띄어쓰기를 지운 글에서도 찾는다("청년창업" ↔ "청년 창업", "창업 청년" ↔ "청년창업").
 """
 from __future__ import annotations
 
+import re
 from collections import defaultdict
+from datetime import date
 
 from ..schemas.notices import NoticeDetail, NoticeListResponse, NoticeSection, NoticeSummary
+
+SORTS = ("deadline", "recent", "latest", "relevance")  # latest = recent(웹 이름). 모르는 값은 deadline으로
 
 
 def load_cleaned_raw() -> dict[str, dict]:
@@ -19,14 +26,55 @@ def load_cleaned_raw() -> dict[str, dict]:
     return {r["notice_id"]: r for r in cleaned.raw_rows()}  # 마감 보관 공고도 ID로 찾는다
 
 
+def _norm(s: str | None) -> str:
+    return (s or "").lower()
+
+
+def tokens(q: str | None) -> list[str]:
+    """검색어 → 낱말(소문자, 중복 제거, 순서 유지)."""
+    out: list[str] = []
+    for t in re.split(r"\s+", _norm(q).strip()):
+        if t and t not in out:
+            out.append(t)
+    return out
+
+
+def _hit(tok: str, text: str) -> bool:
+    return bool(text) and (tok in text or tok in text.replace(" ", ""))
+
+
+class InvalidRegion(ValueError):
+    pass
+
+
 class NoticeService:
-    def __init__(self, engine, raw: dict[str, dict] | None = None):
+    def __init__(self, engine, raw: dict[str, dict] | None = None, today: str | None = None):
         self._engine = engine  # 판정 서비스와 같은 엔진을 같이 쓴다(데이터를 두 번 읽지 않게)
         self._raw = raw        # 정리층 원본. None이면 처음 상세를 볼 때 읽는다
         self._chunks = None    # 공고 ID → 원문 구역 목록. 처음 상세를 볼 때 만든다
-    
+        self._groups = None    # related_group_id → 공고 목록. 처음 비슷한 공고를 볼 때 만든다
+        self._elig = None      # 공고 ID → 신청 자격 요약(eligibility_api) 글. include_text 검색 때 만든다
+        if today is None:      # D-day 기준일 = 판정 기준일(정리층 스냅숏 날짜). 같은 데이터면 같은 값
+            from tools.graphrag.engine import TODAY as today
+        self._today = date.fromisoformat(today)
+
+    @property
+    def _rg(self):
+        return getattr(self._engine, "rg", None)
+
+    def _d_day(self, deadline: str | None) -> int | None:
+        try:
+            return (date.fromisoformat(deadline[:10]) - self._today).days if deadline else None
+        except ValueError:
+            return None
+
     def _summary(self, n: dict) -> NoticeSummary:
         """엔진 공고 dict → 명세 이름의 카드 1장."""
+        scope, label, sidos = (None, None, [])
+        if self._rg is not None:
+            from tools.graphrag.region_filter import region_label
+
+            scope, label, sidos = region_label(n, self._rg)
         return NoticeSummary(
             notice_id=n["notice_id"],
             source_system=n["source"],
@@ -37,25 +85,85 @@ class NoticeService:
             is_open=self._engine.is_open(n),
             detail_url=n.get("detail_url"),
             fetched_at=n.get("fetched_at"),
+            region_label=label,
+            region_scope=scope,
+            region_sido_ids=sidos,
+            d_day=self._d_day(n.get("deadline")),
+            related_group_id=n.get("related_group_id"),
+            published_at=n.get("published_at"),
+            target=n.get("target"),
         )
 
-    def list(self, q: str | None, source: str | None, include_closed: bool, page: int, size: int) -> NoticeListResponse:
+    def _elig_text(self, notice_id: str) -> str:
+        if self._elig is None:
+            by: dict[str, list[str]] = defaultdict(list)
+            for c in getattr(self._engine, "chunks", []):
+                if c["section"] == "eligibility_api":
+                    by[c["notice_id"]].append(c["text"])
+            self._elig = {k: _norm(" ".join(v)) for k, v in by.items()}
+        return self._elig.get(notice_id, "")
+
+    def _score(self, n: dict, toks: list[str], q_nospace: str, include_text: bool) -> int | None:
+        """낱말이 모두 어딘가에 있으면 관련도 점수(제목 3·기관/분야 2·자격 요약 1, 붙여 쓴 검색어가 제목에 있으면 +3). 하나라도 없으면 None."""
+        title = _norm(n.get("title"))
+        meta = _norm(" ".join(str(n.get(k) or "") for k in ("org", "executor", "category", "category_mid")))
+        score = 0
+        for t in toks:
+            if _hit(t, title):
+                score += 3
+            elif _hit(t, meta):
+                score += 2
+            elif include_text and _hit(t, self._elig_text(n["notice_id"])):
+                score += 1
+            else:
+                return None
+        if len(toks) > 1 and q_nospace in title.replace(" ", ""):
+            score += 3
+        return score
+
+    def list(self, q: str | None, source: str | None, include_closed: bool, page: int, size: int, region: str | None = None,
+             deadline_within_days: int | None = None, sort: str = "deadline", include_text: bool = False) -> NoticeListResponse:
         rows = self._engine.notices
 
         if not include_closed:                                     # ① 마감 거르기
             rows = [n for n in rows if self._engine.is_open(n)]
         if source:                                                 # ② 출처
             rows = [n for n in rows if n["source"] == source.upper()]
-        if q:                                                      # ③ 검색어
-            q = q.strip()
-            rows = [n for n in rows if q in (n.get("title") or "") or q in (n.get("org") or "")]
+        excluded = 0
+        if region:                                                 # ③ 지역: 그 시도 공고 + 전국·지역 모름 공고(결정 C-6 ②)
+            from tools.graphrag.region_filter import is_other_region, sido_of
 
-        # ④ 마감일 있는 것 먼저(가까운 순), 없는 것은 뒤로. 같으면 ID 순으로 고정
-        rows = sorted(rows, key=lambda n: (n.get("deadline") is None, n.get("deadline") or "", n["notice_id"]))
+            if self._rg is None or (region not in self._rg.nodes and region != "REGION:NATIONWIDE"):
+                raise InvalidRegion(region)
+            sidos = sido_of(region, self._rg)
+            kept = [n for n in rows if not is_other_region(n, sidos, self._rg)]
+            excluded, rows = len(rows) - len(kept), kept
+        if deadline_within_days is not None:                       # ④ 마감 임박: 오늘~N일 안에 마감
+            rows = [n for n in rows if (d := self._d_day(n.get("deadline"))) is not None and 0 <= d <= deadline_within_days]
+        scores: dict[str, int] = {}
+        toks = tokens(q)
+        if toks:                                                   # ⑤ 검색어(낱말 AND, 띄어쓰기 무시)
+            q_nospace = "".join(toks)
+            for n in rows:
+                s = self._score(n, toks, q_nospace, include_text)
+                if s is not None:
+                    scores[n["notice_id"]] = s
+            rows = [n for n in rows if n["notice_id"] in scores]
 
-        start = (page - 1) * size                                  # ⑤ 페이지
+        # ⑥ 정렬. deadline: 마감일 있는 것 먼저(가까운 순), 없는 것은 뒤로. recent: 게시일(K-Startup은 접수 시작일, 둘 다 없으면 수집일) 최신 순.
+        # relevance: 관련도 높은 순(검색어가 없으면 deadline과 같다). 같으면 앞 순서(마감 순)를 지킨다
+        by_deadline = sorted(rows, key=lambda n: (n.get("deadline") is None, n.get("deadline") or "", n["notice_id"]))
+        if sort in ("recent", "latest"):
+            rows = sorted(by_deadline, key=lambda n: (n.get("published_at") or n.get("application_start") or n.get("fetched_at") or "")[:10],
+                          reverse=True)
+        elif sort == "relevance" and scores:
+            rows = sorted(by_deadline, key=lambda n: -scores[n["notice_id"]])
+        else:
+            rows = by_deadline
+
+        start = (page - 1) * size                                  # ⑦ 페이지
         items = [self._summary(n) for n in rows[start:start + size]]
-        return NoticeListResponse(items=items, page=page, size=size, total=len(rows))
+        return NoticeListResponse(items=items, page=page, size=size, total=len(rows), excluded_other_region=excluded)
 
     def _sections_of(self, notice_id: str) -> list[dict]:
         if self._chunks is None:  # 청크 3만여 개를 공고별로 한 번만 묶어 둔다
@@ -75,13 +183,34 @@ class NoticeService:
         sections = [NoticeSection(chunk_id=c["chunk_id"], section=c["section"], origin=c["origin"], text=c["text"],
                                 source_span=c.get("source_span")) for c in self._sections_of(notice_id)]
         return NoticeDetail(
-            **self._summary(n).model_dump(),   # 카드 필드 9개는 N-01과 똑같이
+            **self._summary(n).model_dump(),   # 카드 필드는 N-01과 똑같이
             application_start=r.get("application_start"),
             period_status=r.get("period_status"),
             apply_url=r.get("apply_url"),
             contact_text=r.get("contact_text"),
             attachments=r.get("attachments"),
             requirements_status=n.get("text_requirements") or "unparsed",
+            related_count=max(len(self._group(n.get("related_group_id"))) - 1, 0),
             sections=sections,
         )
-    
+
+    def _group(self, gid: str | None) -> list[dict]:
+        if not gid:
+            return []
+        if self._groups is None:
+            self._groups = defaultdict(list)
+            for n in self._engine.notices:
+                if n.get("related_group_id"):
+                    self._groups[n["related_group_id"]].append(n)
+        return self._groups.get(gid, [])
+
+    def related(self, notice_id: str) -> dict | None:
+        """N-04 같은 묶음(related_group_id: 차수·추가 모집 등 정리층이 묶은 공고)의 다른 공고. 없는 ID면 None.
+        모집 중 먼저, 그 안에서 마감 가까운 순. 마감 보관 공고도 넣는다(is_open=false)."""
+        n = self._engine.by_id.get(notice_id)
+        if n is None:
+            return None
+        gid = n.get("related_group_id")
+        sib = [m for m in self._group(gid) if m["notice_id"] != notice_id]
+        sib.sort(key=lambda m: (not self._engine.is_open(m), m.get("deadline") is None, m.get("deadline") or "", m["notice_id"]))
+        return {"notice_id": notice_id, "related_group_id": gid, "items": [self._summary(m) for m in sib], "total": len(sib)}

@@ -380,9 +380,23 @@
 
 응답 `data`: `{ "items": [NoticeSummary], "next_cursor": "...", "counts": { "open": 1452, "open_no_date": 915 }  // 값은 예시 }`. 판정은 하지 않는다(판정은 E-01).
 
+**구현 (2026-12-01, `api/services/notices.py`)** 쿼리: `q`, `source`, `include_closed`, `page`, `size`, 그리고
+- `q`: 띄어쓰기로 나눈 낱말 **AND**. 낱말마다 제목·기관·분야에서 찾고, 띄어쓰기를 지운 글에서도 찾는다(`청년창업` = `청년 창업` = `창업 청년`). `include_text=true`면 신청 자격 요약(eligibility_api)에서도 찾는다.
+- `region`: 지역 개념 ID(시군구도 됨). 그 **시도** 공고 + 전국 공고 + 지역 모름 공고만(결정 C-6 ② 검색 필터, `tools/graphrag/region_filter.py`). 모르는 ID면 422 `INVALID_REGION`. 뺀 수는 응답 `excluded_other_region`.
+- `deadline_within_days`: 기준일(판정 기준일 = 정리층 스냅숏 날짜)부터 N일 안에 마감(0~365). 마감일 없는 공고는 빠진다.
+- `sort`: `deadline`(기본) / `recent`·`latest`(게시일, K-Startup은 접수 시작일) / `relevance`(q가 있을 때 관련도: 제목 3·기관/분야 2·자격 요약 1). 모르는 값은 `deadline`.
+- 카드(`NoticeSummary`)에 더한 필드: `region_label`(전국 / 서울 / 대구·경북 / null), `region_scope`(NATIONWIDE / SIDO / UNKNOWN), `region_sido_ids`, `d_day`(마감까지 남은 날, 마감일 없으면 null), `related_group_id`, `published_at`, `target`(지원 대상 원문).
+
 ### N-02 `GET /api/notices/{notice_id}`
 
 `NoticeDetail`. 대체된 버전을 요청하면 최신 버전 ID를 `superseded_by`로 알려 준다. 원문 파싱 실패 시 `requirements_status=unparsed`와 원본 링크, `reason_codes=["REQ_UNPARSED"]`.
+
+구현(2026-12-01): 카드 필드에 더해 `related_count`(같은 묶음의 다른 공고 수).
+
+### N-04b `GET /api/notices/{notice_id}/related` (구현 2026-12-01)
+
+비슷한 공고: 정리층이 묶은 같은 `related_group_id`(차수·추가 모집 등, `data/cleaned/<날짜>/related_groups.csv`)의 다른 공고. 모집 중 먼저, 그 안에서 마감 가까운 순. 마감 보관 공고도 넣는다(`is_open=false`). 로그인 필요, 없는 공고면 404.
+응답: `{notice_id, related_group_id(없으면 null), items: [NoticeSummary], total, meta}`.
 
 ### N-03 `GET /api/notices/{notice_id}/spans?evaluation_id=...`
 
@@ -436,6 +450,8 @@
 ```
 
 - 후보 0건이면 `outcome=held`, `reason_codes=["NO_MATCH"]`, `data.searched`(찾아본 범위)와 `data.relax_hints`(어느 조건을 풀면 후보가 생기는지)를 준다(EX-01). 질문 주제에 맞는 공고가 없어 비웠으면 `NO_TOPIC_MATCH`도 붙고 화면은 '질문에 맞는 공고 없음' 문구를 쓴다. 구현: 검색어·출처·마감 포함·입력한 조건을 하나씩 풀어 다시 판정하고 후보가 생기는 것만 `{field, label, candidates}`로 준다(값은 돌려주지 않음).
+- **지역 검색 필터(구현 2026-12-01, 결정 C-6 ②):** 프로필 `region`이 있으면 다른 특정 시도 공고(기업마당 지역 태그·제목 머리표 `[전북]`·소관 기관 시도·K-Startup 지원 지역)를 판정 **뒤에** 뺀다. 판정은 바꾸지 않고 자격 조건도 아니다. 전국·지역 모름 공고는 남긴다. 요청 `include_other_regions: true`면 빼지 않고 결과 맨 뒤로 보내며 행에 `other_region: true`. 응답 `excluded_other_region`(뺀 수)과 `region_filter: {applied, user_sido, user_sido_label, include_other_regions, other_region, other_region_counts, excluded_other_region}`. `counts`·`candidates`·`evaluated`는 필터 뒤 수. 후보 0건이고 필터로 뺀 공고 중 후보가 있으면 `relax_hints`에 `{field: "include_other_regions", label: "다른 지역 공고 포함"}`.
+- **결과 행 추가 필드(구현 2026-12-01):** `region_label`, `other_region`, `checklist`. `checklist`는 `REQ_UNPARSED` 공고의 자격·제외 원문에서 규칙으로 고른 '직접 확인할 항목' `[{kind(age/region/business_age/industry/company_size/exclusion), label, text, source_chunk_id, section, profile_field, user_value_hint, parsed, also}]`. 판정에 쓰지 않으며 `user_value_hint`는 입력값(또는 미입력 안내)일 뿐 충족 여부가 아니다. 나이는 `parsed={min, min_inclusive, max, max_inclusive}`.
 - 기간이 지난 공고는 기본 제외, 날짜 없는 공고는 `period_status=OPEN_NO_DATE_DEADLINE`로 표시한다.
 - `evaluation_id`의 규칙은 §5.0을 따른다.
 
@@ -728,3 +744,4 @@ RAGAS의 점수 계산도 판정용 LLM을 부른다. 외부 API를 쓸지, 우�
 | 2026-11-25 | v0.1 | 화면설계서 v3.5의 API 연계 예시를 기준으로 초안 작성. 응답 틀·사유 코드·자원 모델, 엔드포인트 26묶음(화면설계서 예시 전부 포함), `C-01`·`S-01` 추가 |
 | 2026-11-25 | v0.1.1 | 검토 반영: ① 입력 형식 확정(구간 코드와 경계 걸침 시 UNKNOWN, 세금 체납·동일 과제 수혜, 입찰 종류·물품분류·직접생산) ② 신청 문서 순서(작업 문서 → 양식 → 생성, `generate` 추가) ③ `evaluation_id` 스냅샷 규칙(재판정은 새 ID, 모든 탭이 같은 ID 사용) ④ 선택 동의 3개(조건·대화·신청 문서) ⑤ 판정 배지와 상태 배지 분리(`display_status`: 입력 처리 불가·접근 권한 없음), 관측·평가 절(§10.1, `O-01`·`O-02`) 추가 |
 | 2026-11-25 | v0.1.2 | 재검토 반영: 동일 과제 수혜를 공통 프로필에서 빼고 공고별 답변(`notice_answers`)으로 분리, 다른 공고에 자동 적용 금지. 동의 3항목은 화면설계서 반영 완료로 정리 |
+| 2026-12-01 | v0.1.x | 구현 반영: N-01 낱말 AND 검색·`region`·`deadline_within_days`·`sort`·카드 필드(`region_label`·`d_day`·`related_group_id` 등), N-04b 비슷한 공고, E-01 지역 검색 필터(`include_other_regions`·`excluded_other_region`·`region_filter`)와 확인 필요 공고의 `checklist` |
