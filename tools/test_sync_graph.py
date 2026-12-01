@@ -266,5 +266,33 @@ class CliTests(unittest.TestCase):
             G.main(["--offline", "--apply"])
 
 
+class RunWritesTests(unittest.TestCase):
+    """쓰기는 묶음마다 관리 트랜잭션(execute_write) 하나. 드라이버가 일시 오류를 다시 시도할 수 있게 한다."""
+
+    def test_each_batch_is_one_managed_transaction(self):
+        calls = []
+
+        class Tx:
+            def run(self, cypher, **kw):
+                calls.append((cypher, len(kw.get("rows") or [])))
+                return type("R", (), {"consume": lambda self: None})()
+
+        class Session:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def execute_write(self, fn, *args):
+                return fn(Tx(), *args)
+
+        drv = type("D", (), {"session": lambda self, database=None: Session()})()
+        rows = [{"id": i} for i in range(G.BATCH_SIZE * 2 + 5)]
+        with redirect_stdout(io.StringIO()):
+            G.run_writes(drv, None, [("제약", "CREATE CONSTRAINT x", []), ("노드", "UNWIND $rows AS row MERGE (n:N {k: row.id})", rows)])
+        self.assertEqual([n for _, n in calls], [0, G.BATCH_SIZE, G.BATCH_SIZE, 5])
+
+
 if __name__ == "__main__":
     unittest.main()
