@@ -9,7 +9,7 @@
 - **서비스 데이터는 검증을 통과해야만 바뀐다.** 수집이 불완전하거나, 정리층에 중복·고아 청크가 있거나,
   모집 중 공고가 이전보다 절반 넘게 줄면 멈추고 `data/cleaned/LATEST`는 그대로 둔다(어제 데이터로 계속 서비스)
 - 마감 공고는 지우지 않고 `data/archive/closed/`로 옮긴다(tools/pipeline/archive.py)
-- Aura는 새로·바뀐 것만 쓴다(`--prune` 없이, 지우지 않음). 사람이 검수한 노드는 도구가 보호한다
+- Aura는 새로·바뀐 것을 쓰고, 바뀐 공고에서 사라진 요건·조건은 지운다(`--prune`, 하루 삭제 상한 DAILY_MAX_DELETE). 사람이 검수한 노드는 도구가 보호한다
 - 검수 큐는 검수한 행을 덮어쓰지 않는다(원문이 바뀌면 stale_source). Supabase에서 지우지 않는다
 - 첨부는 새 공고 파일만 받아 kordoc으로 읽는다(표는 GFM 표). 이미지·스캔 PDF는 kordoc 내장 OCR(PP-OCRv5)로 읽고
   OCR_LOW_TRUST로 표시한다(검토 전에는 요건 근거로 쓰지 않음). kordoc이 없으면 내장 추출기, OCR은 Tesseract가 있을 때만.
@@ -49,6 +49,7 @@ DATA = REPO / "data"
 BIZ, KS, CLEANED = DATA / "bizinfo", DATA / "kstartup", DATA / "cleaned"
 RUNS = DATA / "pipeline" / "runs"
 MIN_OPEN_RATIO = 0.5  # 모집 중 공고가 이전 스냅숏의 이 비율 밑으로 줄면 멈춘다
+DAILY_MAX_DELETE = 500  # 하루 Aura 삭제(요건·조건 노드+관계) 상한. 넘으면 그날은 쓰지 않는다(사람이 확인 뒤 수동 실행)
 
 
 class Stop(Exception):
@@ -258,7 +259,10 @@ def main(argv: list[str] | None = None) -> int:
         else:
             host = aura_host()
             if graph_ok and host:
-                run.sh("aura_sync", ["tools/sync_graph_neo4j.py", "--apply", "--confirm-host", host, "--with-rules",
+                # 바뀐 공고에서 사라진 요건·조건은 지운다(--prune, 2026-12-01). 사람이 검수한 노드는 도구가 보호하고,
+                # 파싱 실패 등으로 한꺼번에 많이 지워지는 것을 막으려고 하루 삭제 상한을 둔다(넘으면 아무것도 쓰지 않고 경고)
+                run.sh("aura_sync", ["tools/sync_graph_neo4j.py", "--apply", "--prune", "--max-delete", str(DAILY_MAX_DELETE),
+                                     "--confirm-host", host, "--with-rules",
                                      "--report", str(run.out / "aura_plan.json")], timeout=1800, fatal=False)
             else:
                 run.step("aura_sync", "warn", reason="그래프 내보내기 실패" if not graph_ok else "NEO4J_URI 없음")

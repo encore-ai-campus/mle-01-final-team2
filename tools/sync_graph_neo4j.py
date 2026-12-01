@@ -555,16 +555,26 @@ def read_db(session, scopes: Iterable[str]) -> dict:
             "off_signature": off_signature, "bad_keys": bad_keys}
 
 
+def _write(tx, cypher: str, rows: list[dict] | None) -> None:
+    tx.run(cypher, rows=rows).consume() if rows is not None else tx.run(cypher).consume()
+
+
 def run_writes(driver, db, stmts: list[tuple[str, str, list[dict]]]) -> None:
-    """문장을 순서대로 실행한다. 행이 없는 문장(제약)은 한 번, 행이 있으면 묶음마다 한 번. 실패하면 예외로 멈춘다."""
+    """문장을 순서대로 실행한다. 행이 없는 문장(제약)은 한 번, 행이 있으면 묶음(BATCH_SIZE)마다 한 번.
+
+    묶음 하나가 트랜잭션 하나다(execute_write). 연결 끊김·잠금 충돌 같은 일시 오류는 드라이버가 다시 시도한다(기본 30초까지).
+    그래도 실패하면 예외로 멈춘다. 이미 커밋된 묶음은 남고, 같은 명령을 다시 돌리면 비교(diff)가 남은 것만 쓴다.
+    쓰기는 모두 MERGE·SET·DELETE라 같은 묶음을 두 번 실행해도 결과가 같다(2026-12-01 장애 복구 검증, docs/REPORT_중간점검_검증_v0.1.md).
+    """
     with driver.session(database=db) as s:
         for desc, cypher, rows in stmts:
             if not rows:
-                s.run(cypher).consume()
+                s.execute_write(_write, cypher, None)
                 continue
-            for chunk in batches(rows):
-                s.run(cypher, rows=chunk).consume()
-            print(f"  {desc}")
+            chunks = list(batches(rows))
+            for chunk in chunks:
+                s.execute_write(_write, cypher, chunk)
+            print(f"  {desc} ({len(rows):,}행, 묶음 {len(chunks)}개)")
 
 
 # ----------------------------------------------------------------------------- 출력

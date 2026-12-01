@@ -139,6 +139,13 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
 6. **실행**
    - Actions → deploy-aws → Run workflow(main)
    - `AUTO_DEPLOY=true`로 두면 API 코드가 main에 합쳐질 때마다 배포한다. 처음에는 수동 실행만 쓰는 것을 권한다
+   - **2026-12-01 `AUTO_DEPLOY=true`로 켰다**(사용자 결정, 팀 검토 전). `api/`·`agent/`·`config/`·`tools/`·`requirements*`·`deploy/aws/`가 main에 합쳐지면 자동 배포한다. 끄려면 변수를 지우거나 `false`로 둔다
+7. **웹 자동 배포(Vercel, 2026-12-01)**: 조직에 Vercel GitHub 앱이 없어 `.github/workflows/web.yml`의 `deploy` 작업이 main의 `web/` 변경을 Vercel 운영으로 올린다
+   - Variables `VERCEL_ORG_ID`·`VERCEL_PROJECT_ID`(값은 `web/.vercel/project.json`)는 넣어 두었다
+   - Secret `VERCEL_TOKEN`은 사용자가 Vercel → Account Settings → Tokens에서 만들어 저장소 Settings → Secrets → Actions에 넣는다. 없으면 배포를 건너뛰고 빌드 검사만 한다
+   - 수동으로 올릴 때: Actions → web → Run workflow(main)
+
+**테라폼(2026-12-01)**: 아래 리소스는 `infra/terraform/`에서 import로 가져와 코드로 관리한다(IAM은 읽기만). 순서는 `infra/terraform/README.md`, PR에서 plan 확인은 `.github/workflows/terraform.yml`.
 
 **만든 리소스(2026-11-30, 서울, 사용자 승인 뒤 Claude가 AWS 커넥터로 생성)**. 모두 태그 `Project=jiwongak`이다. 지울 때는 이 목록을 거꾸로 지운다.
 
@@ -147,7 +154,7 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
 | VPC | `jiwongak-vpc` (`vpc-09037617812052e59`) | `10.20.0.0/16`. 계정에 기본 VPC가 없어 새로 만들었다 |
 | 서브넷·게이트웨이·라우팅 | `jiwongak-public-2a`, `jiwongak-igw`, `jiwongak-public-rt` | 공개 서브넷 1개(`10.20.1.0/24`, 2a) |
 | 보안 그룹 | `jiwongak-api` (`sg-0bcbef607590ad2ac`) | 80·443만 연다. **22번은 열지 않았다**(Session Manager로 접속) |
-| EC2 | `jiwongak-api` (`i-037833ed9f607411c`) | t3.small, Ubuntu 24.04, gp3 20GB 암호화, IMDSv2 필수, 스왑 2GB, Docker 29.1·Compose 2.40, `~/jiwongak`에 저장소 |
+| EC2 | `jiwongak-api` (`i-037833ed9f607411c`) | t3.small, Ubuntu 24.04, gp3 20GB 암호화, IMDSv2 필수, 스왑 2GB, Docker 29.1·Compose 2.40, `~/jiwongak`에 저장소  월 비용(서울 온디맨드, 2026-12-01 가격표): 인스턴스 $0.026×730시간≈$18.98, gp3 20GB≈$1.82, 공인 IPv4(탄력적 IP) $0.005×730≈$3.65 → 약 $24.5. 크레딧 standard라 추가 CPU 요금 없음 |
 | 탄력적 IP | `52.78.78.0` | `API_DOMAIN=52-78-78-0.sslip.io`로 쓸 수 있다 |
 | 서버 역할 | `jiwongak-ec2-ssm` | `AmazonSSMManagedInstanceCore` + 인라인 `ecr-pull`(이 저장소 받기만) |
 | OIDC 공급자 | `token.actions.githubusercontent.com` | aud `sts.amazonaws.com` |

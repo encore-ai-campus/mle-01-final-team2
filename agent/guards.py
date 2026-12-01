@@ -103,11 +103,20 @@ def sentence_guard(sentence: str, known_ids: set[str], any_eligible: bool) -> st
     return None
 
 
-# 문장 끝 뒤에 오는 인용 표시([id#…])는 앞 문장에 붙이고, 인용 표시 뒤에서 끊는다
+# 문장 끝 뒤에 오는 인용 표시([id#…])는 앞 문장에 붙이고, 인용 표시 뒤에서 끊는다.
+# 「[부산] …」 같은 공고명 속 대괄호(# 없음) 뒤에서는 끊지 않는다(2026-12-01).
 _END = re.compile(r"(?<=[.!?。])\s+(?!\s|\[[^\[\]\s]+#)|(?<=\])\s+(?!\s)")
+_CITE_TAIL = re.compile(r"\[[^\[\]\s]+#[^\[\]\s]+\]$")
 
 
 def split_sentences(buffer: str) -> tuple[list[str], str]:
     """완성된 문장 목록과 아직 끝나지 않은 나머지를 돌려준다."""
-    parts = _END.split(buffer)
-    return [p for p in parts[:-1] if p.strip()], parts[-1]
+    out, start = [], 0
+    for m in _END.finditer(buffer):
+        head = buffer[start:m.start()]
+        if head.endswith("]") and not _CITE_TAIL.search(head):
+            continue  # 인용 표시가 아닌 대괄호 뒤
+        if head.strip():
+            out.append(head)
+        start = m.end()
+    return out, buffer[start:]

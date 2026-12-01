@@ -1,0 +1,66 @@
+# infra/terraform 검사. PR·main에서 fmt·validate는 항상, plan은 읽기 전용 역할이 있을 때만 돈다.
+# plan 역할: 저장소 Variable AWS_TF_PLAN_ROLE_ARN(deploy/aws/iam/github-tf-plan-*.json으로 사용자가 콘솔에서 만든다).
+# apply는 여기서 하지 않는다(사람이 로컬에서 plan을 보고 한다. infra/terraform/README.md). 사용자 결정(2026-12-01, 팀 검토 전)
+name: terraform
+
+on:
+  pull_request:
+    paths:
+      - "infra/terraform/**"
+      - ".github/workflows/terraform.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/terraform/**"
+      - ".github/workflows/terraform.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: infra/terraform
+    env:
+      TF_IN_AUTOMATION: "1"
+      TF_INPUT: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.2"
+          terraform_wrapper: false
+      - name: 형식
+        run: terraform fmt -check -recursive
+      - name: 초기화(백엔드 없이)
+        run: terraform init -backend=false -lockfile=readonly
+      - name: 검사
+        run: terraform validate
+      - name: plan 역할 확인
+        id: role
+        run: |
+          if [ -n "${{ vars.AWS_TF_PLAN_ROLE_ARN }}" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else
+            echo "::notice::AWS_TF_PLAN_ROLE_ARN이 없어 plan을 건너뜁니다(fmt·validate만)"; echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: steps.role.outputs.ok == 'true'
+        with:
+          role-to-assume: ${{ vars.AWS_TF_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: plan(바뀌는 것이 없어야 한다)
+        if: steps.role.outputs.ok == 'true'
+        run: |
+          terraform init -input=false -lockfile=readonly
+          terraform plan -no-color -input=false -lock=false -out=tfplan | tee plan.txt
+          summary="$(grep -E '^Plan:|No changes' plan.txt | tail -1)"
+          echo "### terraform plan: ${summary}" >> "$GITHUB_STEP_SUMMARY"
+          # 상태가 없는 첫 plan은 "N to import, 0 to add, 0 to change, 0 to destroy"여야 한다
+          if ! grep -qE 'No changes|0 to add, 0 to change, 0 to destroy' plan.txt; then
+            echo "::error::plan에 추가·변경·삭제가 있습니다. .tf를 실제 리소스에 맞추세요: ${summary}"; exit 1
+          fi
