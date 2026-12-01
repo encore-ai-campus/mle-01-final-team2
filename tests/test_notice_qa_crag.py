@@ -211,6 +211,25 @@ class TestEvalCragScore(unittest.TestCase):
         self.assertEqual(m["sentences"], 5)
         self.assertEqual(m["cited_sentence_share"], 0.6)
         self.assertEqual(m["guarantee_phrases"], 1)
+        spaced = [{**rows[0], "answer": "네, 창업 7년 이내 기업이 대상입니다. [A#elig:0] 자세한 내용은 공고 원문에서 확인해 주세요."}]
+        self.assertEqual(answer_score(spaced, qrels, chunks)["cited_sentence_share"], 1.0)  # 띄어 쓴 [id]도 앞 문장의 인용
+
+    def test_multi_citation_stays_with_its_sentence(self):
+        """notice-qa-v0.3은 근거가 둘이면 [id1][id2]로 잇게 한다. 서비스 문장 끊기와 평가가 둘 다 앞 문장에 붙여야 한다."""
+        from agent.guards import CITATION, split_sentences
+        from tools.eval_crag import answer_sentences
+
+        text = "아니요, 지원 대상은 시흥시 소재 기업입니다. [A#elig:0][A#elig:1] 지원금은 최대 1억 원입니다.[A#amt:0] 자세한 내용은 공고 원문에서 확인해 주세요."
+        sents = answer_sentences(text)
+        self.assertEqual(len(sents), 3)
+        self.assertEqual(CITATION.findall(sents[0]), ["A#elig:0", "A#elig:1"])
+        self.assertEqual(CITATION.findall(sents[1]), ["A#amt:0"])
+        done, rest = split_sentences(text)
+        self.assertEqual(done[0], sents[0])
+        titled = "해외 전시회 지원으로는 「[부산] 2026년 해외전시회 참가 지원」이 있습니다. [B#elig:0] 다음 문장"
+        done, rest = split_sentences(titled)  # 공고명 속 [부산] 뒤에서 끊지 않는다
+        self.assertEqual(done, ["해외 전시회 지원으로는 「[부산] 2026년 해외전시회 참가 지원」이 있습니다. [B#elig:0]"])
+        self.assertEqual(rest, "다음 문장")
 
     def test_split_is_stratified_and_stable(self):
         from tools.eval_crag import make_split

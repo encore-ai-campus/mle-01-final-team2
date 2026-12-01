@@ -51,7 +51,8 @@ TEST_SHARE = 0.4
 CITE = re.compile(r"\[([^\[\]\s]+#[^\[\]\s]+)\]")  # agent.guards.CITATION과 같은 모양
 NUM = re.compile(r"\d[\d,.]*\s*(?:억|천만|백만|만|천)?\s*(?:원|세|년|개월|%|명|일|회|개|건|배)?")
 GUARANTEE = re.compile(r"선정됩니다|확실히|무조건|반드시\s*선정")
-BOILER = re.compile(r"^(?:자세한\s*내용은\s*)?(?:공고\s*)?원문(?:에서|을)[^.]*확인")  # 맺음 안내 문장은 문장 수에서 뺀다
+# 맺음 안내 문장과 "…는 공고 원문에서 한번 확인해 보세요" 같은 원문 확인 안내(지시문 규칙 1·2가 id 없이 허용)는 문장 수에서 뺀다
+BOILER = re.compile(r"^(?:자세한\s*내용은\s*)?(?:공고\s*)?원문(?:에서|을)[^.]*확인|원문(?:에서|을)\s*(?:한번\s*)?확인해\s*(?:보세요|주세요)\.?$")
 LAST_ENGINE = None  # build()가 만든 엔진(답변 숫자 근거에 공고 제목을 같이 보려고 둔다)
 
 
@@ -212,6 +213,17 @@ def _squash(s: str) -> str:
     return re.sub(r"[\s,]", "", s)
 
 
+def answer_sentences(text: str) -> list[str]:
+    """서비스가 답을 문장으로 끊는 규칙(agent.guards.split_sentences)과 같게 끊는다. "문장. [id]"의 [id]는 앞 문장에 붙는다."""
+    from agent.guards import split_sentences
+
+    out: list[str] = []
+    for line in text.split("\n"):
+        done, rest = split_sentences(line)
+        out += done + ([rest] if rest.strip() else [])
+    return out
+
+
 def answer_score(rows: list[dict], qrels: dict[str, dict[str, int]], chunk_text: dict[str, str]) -> dict:
     """답변이 근거에 맞는지 코드로 센다(모델 채점 없음). rows의 answer는 모델이 쓴 답 문장, chunk_text는 구역 id → 원문."""
     n = len(rows) or 1
@@ -231,9 +243,9 @@ def answer_score(rows: list[dict], qrels: dict[str, dict[str, int]], chunk_text:
                 cite_judged += 1
                 cite_rel += labels[nid] >= 1
         all_cited = " ".join(chunk_text.get(c, "") for c in r.get("cited", []))
-        for sent in re.split(r"(?<=[.!?])\s+|\n+", r.get("answer", "")):
+        for sent in answer_sentences(r.get("answer", "")):
             body = CITE.sub("", sent).strip()
-            if len(body) < 4 or BOILER.match(body):
+            if len(body) < 4 or BOILER.search(body):
                 continue
             sents += 1
             ids = CITE.findall(sent)
