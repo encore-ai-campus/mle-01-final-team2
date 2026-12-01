@@ -300,7 +300,7 @@ class CypherState(TypedDict, total=False):
 
 
 def _messages(s: CypherState) -> list[dict]:
-    ctx = (f"[상황] 사용자가 공고 상세를 보고 있음. 그 공고는 $notice_id로 가리킨다." if s.get("notice_id")
+    ctx = ("[상황] 사용자가 공고 상세를 보고 있음. 그 공고는 $notice_id로 가리킨다." if s.get("notice_id")
            else "[상황] 보고 있는 공고 없음. $notice_id를 쓰지 않는다.")
     user = f"{ctx}\n질문: {s.get('question', '')}"
     if s.get("reject"):
