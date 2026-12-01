@@ -19,7 +19,7 @@
 720개(지역 8 × 업력 5 × 나이 3 × 중소기업(확인서·예정·모름) 3 × G-2 입력(신청 대상 포함) 2).
 12-01 첫 측정은 중소기업 2·G-2 없이 240개였고, 확인서 보유·신청 대상 입력이 없어 정답 '가능'이 나올 수 없었다.
 --extra 이름=예측.jsonl[,논리.jsonl] 로 다른 추출 결과(예: tools/llm_extraction_ab.py 예측)를 같은 방식(검수 없이 AND 가정)으로 더한다.
-지표: 정확도·κ, 혼동행렬, 위험 지표
+지표: 정확도(공고 단위 부트스트랩 95% 구간 accuracy_ci)·κ, 혼동행렬, 위험 지표
   unsafe_eligible      정답 '불가'인데 '가능'(잘못된 신청 유도, 가장 나쁨)
   overclaim_eligible   정답이 '가능'이 아닌데 '가능'(정답은 확인 필요인 요건이 남아 있는데 가능이라 함)
   missed_exclusion     정답 '불가'인데 '불가'가 아님(걸러야 할 공고를 못 거름)
@@ -119,7 +119,9 @@ def kappa(pairs: list[tuple[str, str]]) -> float | None:
     return None if pe == 1 else round((po - pe) / (1 - pe), 4)
 
 
-def score(pairs: list[tuple[str, str]]) -> dict:
+def score(pairs: list[tuple[str, str]], clusters: list[tuple[int, int]] | None = None) -> dict:
+    """clusters = 공고별 (맞은 수, 판정 수). 주면 공고 단위 부트스트랩 95% 정확도 구간(`tools/eval_stats.py`)을 더한다.
+    같은 공고의 프로필 720개 판정은 서로 묶여 있어 판정 단위(Wilson) 구간은 너무 좁다(참고로만 같이 낸다)."""
     conf = {h: {s: sum(1 for a, b in pairs if a == h and b == s) for s in VERDICTS} for h in VERDICTS}
     n = len(pairs)
     ref_ne = sum(conf[NOT_ELIGIBLE].values())
@@ -128,7 +130,16 @@ def score(pairs: list[tuple[str, str]]) -> dict:
             "unsafe_eligible": conf[NOT_ELIGIBLE][ELIGIBLE], "overclaim_eligible": conf[NOT_ELIGIBLE][ELIGIBLE] + conf[NEEDS_CHECK][ELIGIBLE], "missed_exclusion": ref_ne - conf[NOT_ELIGIBLE][NOT_ELIGIBLE],
             "exclusion_recall": round(conf[NOT_ELIGIBLE][NOT_ELIGIBLE] / ref_ne, 4) if ref_ne else None,
             "false_exclusion": conf[ELIGIBLE][NOT_ELIGIBLE] + conf[NEEDS_CHECK][NOT_ELIGIBLE],
-            "confusion_reference_to_system": conf}
+            "confusion_reference_to_system": conf,
+            **({"accuracy_ci": _accuracy_ci(clusters)} if clusters else {})}
+
+
+def _accuracy_ci(clusters: list[tuple[int, int]]) -> dict:
+    import eval_stats as es
+
+    r = es.bootstrap_accuracy_ci(clusters)
+    return {"low": r["accuracy"]["low"], "high": r["accuracy"]["high"], "se": r["accuracy"]["se"], "unit": "notice",
+            "clusters": r["clusters"], "reps": r["reps"], "seed": r["seed"], "wilson_iid": r["wilson_iid"]}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -162,6 +173,7 @@ def main(argv: list[str] | None = None) -> int:
             "structured_only_g1_soft": dataclasses.replace(DEFAULT_OPTIONS, g1_kstartup_age_unreviewed="soft")}
     pairs: dict[str, list[tuple[str, str]]] = {s: [] for s in systems}
     per_notice, missing = {}, []
+    clusters: dict[str, list[tuple[int, int]]] = {s: [] for s in systems}
     for nid, g in sorted(gold.items()):
         base = by_id.get(nid)
         if base is None:
@@ -187,6 +199,8 @@ def main(argv: list[str] | None = None) -> int:
                 pairs[s].append((ref, got))
                 row[s]["agree" if got == ref else "disagree"] += 1
         per_notice[nid] = {"reference": dict(ref_dist), **{s: round(row[s]["agree"] / len(profs), 3) for s in systems}}
+        for s in systems:
+            clusters[s].append((row[s]["agree"], len(profs)))
     ref_all = Counter(a for a, _ in pairs[systems[0]])
     conds = [c for g in gold.values() for r in g["requirements"] for c in r["conditions"]]
     support = Counter(c["attribute"] if not c["value"].get("unsupported") else "unsupported" for c in conds)
@@ -196,10 +210,11 @@ def main(argv: list[str] | None = None) -> int:
            "notices": len(per_notice), "notices_missing_in_engine": missing, "reference_distribution": dict(ref_all),
            "gold_conditions_judgeable": {"total": len(conds), "by_attribute": dict(support.most_common()),
                                          "notices_with_unjudgeable_condition": blocked},
-           "systems": {s: score(pairs[s]) for s in systems}, "per_notice_accuracy": per_notice}
+           "systems": {s: score(pairs[s], clusters[s]) for s in systems}, "per_notice_accuracy": per_notice}
     for s in systems:
         m = out["systems"][s]
-        print(f"{s:22s} acc {m['accuracy']:.3f} κ {m['kappa']}  unsafe {m['unsafe_eligible']} overclaim {m['overclaim_eligible']}  excl_recall {m['exclusion_recall']}  "
+        ci = m.get("accuracy_ci") or {}
+        print(f"{s:22s} acc {m['accuracy']:.3f} [{ci.get('low')}, {ci.get('high')}] κ {m['kappa']}  unsafe {m['unsafe_eligible']} overclaim {m['overclaim_eligible']}  excl_recall {m['exclusion_recall']}  "
               f"false_excl {m['false_exclusion']}  dist {m['system_distribution']}")
     print("reference", dict(ref_all), out["gold_conditions_judgeable"])
     if a.out:
