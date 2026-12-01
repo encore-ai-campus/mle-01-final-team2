@@ -1,0 +1,130 @@
+[
+ {
+  "tag": "A_old_rules_old_convert",
+  "tp": 10,
+  "fp": 55,
+  "fn": 106,
+  "precision": 0.154,
+  "recall": 0.086,
+  "f1": 0.11,
+  "macro_f1": 0.122,
+  "by_field_tp_fp_fn": {
+   "BUSINESS_LOCATION": [
+    0,
+    20,
+    14
+   ],
+   "BUSINESS_TYPE": [
+    6,
+    19,
+    26
+   ],
+   "CERTIFICATION": [
+    0,
+    13,
+    1
+   ],
+   "INDUSTRY": [
+    0,
+    0,
+    8
+   ]
+  }
+ },
+ {
+  "tag": "B_old_rules_new_convert",
+  "tp": 10,
+  "fp": 25,
+  "fn": 106,
+  "precision": 0.286,
+  "recall": 0.086,
+  "f1": 0.132,
+  "macro_f1": 0.137,
+  "by_field_tp_fp_fn": {
+   "BUSINESS_LOCATION": [
+    0,
+    12,
+    14
+   ],
+   "BUSINESS_TYPE": [
+    6,
+    6,
+    26
+   ],
+   "CERTIFICATION": [
+    0,
+    4,
+    1
+   ],
+   "INDUSTRY": [
+    0,
+    0,
+    8
+   ]
+  }
+ },
+ {
+  "tag": "C_new_rules_new_convert",
+  "tp": 28,
+  "fp": 37,
+  "fn": 88,
+  "precision": 0.431,
+  "recall": 0.241,
+  "f1": 0.309,
+  "macro_f1": 0.315,
+  "by_field_tp_fp_fn": {
+   "BUSINESS_LOCATION": [
+    5,
+    7,
+    9
+   ],
+   "BUSINESS_TYPE": [
+    14,
+    9,
+    18
+   ],
+   "CERTIFICATION": [
+    0,
+    13,
+    1
+   ],
+   "INDUSTRY": [
+    5,
+    2,
+    3
+   ]
+  }
+ },
+ {
+  "tag": "D_new_rules_social_as_business_type",
+  "tp": 30,
+  "fp": 35,
+  "fn": 86,
+  "precision": 0.462,
+  "recall": 0.259,
+  "f1": 0.331,
+  "macro_f1": 0.327,
+  "by_field_tp_fp_fn": {
+   "BUSINESS_LOCATION": [
+    5,
+    7,
+    9
+   ],
+   "BUSINESS_TYPE": [
+    16,
+    18,
+    16
+   ],
+   "CERTIFICATION": [
+    0,
+    2,
+    1
+   ],
+   "INDUSTRY": [
+    5,
+    2,
+    3
+   ]
+  }
+ }
+]

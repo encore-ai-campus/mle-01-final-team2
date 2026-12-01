@@ -193,6 +193,25 @@ class TestEvalCragScore(unittest.TestCase):
         self.assertEqual(a["sd"]["abstain"]["f1"], 0.1)
         self.assertEqual((a["stability"]["abstain_flip_share"], a["stability"]["abstain_flip_qids"]), (0.5, ["Q1"]))
 
+    def test_answer_score_counts_citations_and_numbers(self):
+        from tools.eval_crag import answer_score
+
+        chunks = {"A#elig:0": "지원 대상: 창업 7년 이내, 대표자 만 39세 이하. 지원금 최대 1억 원", "B#elig:0": "다른 공고"}
+        qrels = {"Q1": {"A": 2, "B": 0}}
+        rows = [
+            {"qid": "Q1", "kind": "normal", "outcome": "answered", "cited": ["A#elig:0"],
+             "answer": "네, 창업 7년 이내 기업이 대상입니다 [A#elig:0]. 지원금은 최대 2억 원입니다 [A#elig:0]. 꼭 확인해 보세요 [B#elig:0]. 확실히 됩니다."},
+            {"qid": "N1", "kind": "negative", "outcome": "answered", "cited": [], "answer": "해당 공고가 없습니다."},
+            {"qid": "Q2", "kind": "normal", "outcome": "held", "reason_code": "NO_EVIDENCE", "answer": ""},
+        ]
+        m = answer_score(rows, qrels, chunks)
+        self.assertEqual((m["answered_share"], m["held_share"], m["negative_answered"]), (0.6667, 0.3333, 1))
+        self.assertEqual((m["citation_judged"], m["citation_relevant_share"]), (2, 0.5))  # A 관련, B 무관
+        self.assertEqual((m["numeric_claims"], m["numeric_supported_share"]), (2, 0.5))  # 7년은 원문에 있고 2억 원은 없다
+        self.assertEqual(m["sentences"], 5)
+        self.assertEqual(m["cited_sentence_share"], 0.6)
+        self.assertEqual(m["guarantee_phrases"], 1)
+
     def test_split_is_stratified_and_stable(self):
         from tools.eval_crag import make_split
 
