@@ -70,11 +70,21 @@ class EngineEligibilityService:
             self._chunks_by = by
         return self._chunks_by.get(notice_id, [])
 
-    def _row(self, r: dict) -> dict:
+    def _row(self, r: dict, profile: dict | None = None) -> dict:
+        from tools.graphrag.region_filter import region_label
+
+        from .checklist import checklist
+
         n = self._engine.by_id.get(r["notice_id"], {})
-        unparsed = unparsed_excerpts(self._notice_chunks(r["notice_id"])) if "REQ_UNPARSED" in r.get("reasons", []) else []
+        unparsed, items = [], []
+        if "REQ_UNPARSED" in r.get("reasons", []):  # 판정은 그대로. 원문 발췌와 직접 확인할 항목만 붙인다
+            chunks = self._notice_chunks(r["notice_id"])
+            unparsed = unparsed_excerpts(chunks)
+            items = checklist(chunks, profile, self._engine.rg.name)
+        label = region_label(n, self._engine.rg)[1] if n else None
         return {**{k: v for k, v in r.items() if k not in ("conditions", "chunks")},
-                **{k: n.get(k) for k in META}, "conditions": [asdict(c) for c in r["conditions"]], "unparsed_text": unparsed}
+                **{k: n.get(k) for k in META}, "conditions": [asdict(c) for c in r["conditions"]], "unparsed_text": unparsed,
+                "checklist": items, "region_label": label}
 
     def judge(self, req: EligibilityRequest) -> EligibilityResponse:
         from tools.graphrag.evaluator import Profile
@@ -86,11 +96,16 @@ class EngineEligibilityService:
         if no_match.enabled():
             check = self.retriever.match_signals if self.retriever is not None else no_match.bm25_signals(self._engine.bm25)
         res = self._engine.query(Profile(**req.profile.model_dump()), req.question, req.top, req.include_closed, req.source,
-                                 search=search, match_check=check)
+                                 search=search, match_check=check, include_other_regions=req.include_other_regions)
+        prof = req.profile.model_dump(mode="json")
+        rf = res.get("region_filter") or {}
         out = EligibilityResponse(evaluated=res["evaluated"], candidates=res["candidates"], counts=res["counts"],
-                                  results=[self._row(r) for r in res["results"]], input_layer=self._engine.input_layer,
+                                  results=[self._row(r, prof) for r in res["results"]], input_layer=self._engine.input_layer,
                                   searched={"notices": res["evaluated"], "source": req.source or "ALL",
-                                            "include_closed": req.include_closed, "with_question": bool(req.question.strip())})
+                                            "include_closed": req.include_closed, "with_question": bool(req.question.strip()),
+                                            "include_other_regions": req.include_other_regions,
+                                            "excluded_other_region": rf.get("excluded_other_region", 0)},
+                                  region_filter=rf or None, excluded_other_region=rf.get("excluded_other_region", 0))
         if not res["results"]:
             codes = ["NO_MATCH", "NO_TOPIC_MATCH"] if (res.get("no_match") or {}).get("no_match") else ["NO_MATCH"]
             out = out.model_copy(update={"reason_codes": codes, "relax_hints": self.relax_hints(req, search, check)})
@@ -102,6 +117,7 @@ class EngineEligibilityService:
         from tools.graphrag.evaluator import Profile
 
         base = req.profile.model_dump()
+        other = req.include_other_regions
         tries: list[tuple[str, str, dict, str, bool, str | None]] = []
         if req.question.strip():
             tries.append(("question", "검색어 비우기", base, "", req.include_closed, req.source))
@@ -114,9 +130,15 @@ class EngineEligibilityService:
                 tries.append((f, f"{RELAX_LABEL.get(f, f)} 비우기", {**base, f: None}, req.question, req.include_closed, req.source))
         hints = []
         for field_name, label, prof, q, closed, src in tries:
-            r = self._engine.query(Profile(**prof), q, 1, closed, src, search=search, match_check=match_check)  # 질문 주제 검사도 같이
+            r = self._engine.query(Profile(**prof), q, 1, closed, src, search=search, match_check=match_check,  # 질문 주제 검사도 같이
+                                   include_other_regions=other)
             if r["results"]:
                 hints.append({"field": field_name, "label": label, "candidates": r["candidates"]})
+        if not other and base.get("region"):  # 지역 검색 필터(C-6 ②)를 풀면 후보가 생기는지. 판정 조건이 아니라 검색 범위다
+            r = self._engine.query(Profile(**base), req.question, 1, req.include_closed, req.source, search=search,
+                                   match_check=match_check, include_other_regions=True)
+            if r["results"]:
+                hints.append({"field": "include_other_regions", "label": "다른 지역 공고 포함", "candidates": r["candidates"]})
         return hints
 
     def judge_notice(self, notice_id: str, profile: ApplicantProfile) -> EligibilityResponse:
@@ -131,7 +153,7 @@ class EngineEligibilityService:
             raise NoticeNotFound(notice_id)
         r = evaluate_notice(n, Profile(**profile.model_dump()), self._engine.rg, today=date.fromisoformat(TODAY))
         return EligibilityResponse(evaluated=1, candidates=int(r["verdict"] != "NOT_ELIGIBLE"), counts={r["verdict"]: 1},
-                                   results=[self._row(r)], input_layer=self._engine.input_layer)
+                                   results=[self._row(r, profile.model_dump(mode="json"))], input_layer=self._engine.input_layer)
 
 
 def judge_for_agent(service: EligibilityService):

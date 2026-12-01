@@ -1,0 +1,149 @@
+"""지역 검색 필터(결정 C-6 ②, tools/graphrag/region_filter.py)와 엔진 query·판정 API의 다른 지역 공고 처리.
+
+판정(verdict)은 바꾸지 않고, 프로필 지역과 다른 특정 시도 공고만 목록에서 뺀다(또는 include_other_regions면 맨 뒤로).
+지역 코드표(data/사전/지역_코드표.csv)·묶음 사전(data/ref/region_groups.json)은 git에 있다.
+"""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from tools.graphrag.regions import RegionGraph  # noqa: E402
+
+RG = RegionGraph()
+SEOUL, GANGNAM, JEONBUK, GYEONGBUK, DAEGU = ("REGION:1100000000", "REGION:1168000000", "REGION:5200000000",
+                                            "REGION:4700000000", "REGION:2700000000")
+
+
+def notice(nid, title, ids=(), hint=None, tags=(), source="BIZINFO"):
+    return {"notice_id": nid, "source": source, "title": title, "org": None, "region_concept_ids": list(ids),
+            "region_scope_hint": hint, "region_tags_hint": list(tags), "conditions": [], "is_open": True, "deadline": "2026-12-20",
+            "apply_status_kind": "DATE_RANGE", "text_requirements": "unparsed", "detail_url": "u", "fetched_at": "2026-11-29T00:00:00"}
+
+
+NOTICES = [
+    notice("B:1", "[전북] 임실군 착한가격업소 모집", [JEONBUK], "SPECIFIC_SIDO_TAGGED", ["전북"]),
+    notice("B:2", "[서울] 강남구 청년 창업 지원", [SEOUL], "SPECIFIC_SIDO_TAGGED", ["서울"]),
+    notice("B:3", "2026년 수출 바우처", [], "ALL_SIDO_TAGGED", ["서울", "부산"]),
+    notice("B:4", "[대구ㆍ경북] 공동 지원사업", [], "SPECIFIC_SIDO_TAGGED", ["대구", "경북"]),
+    notice("B:5", "지역 정보 없는 공고"),
+    notice("B:6", "[광주] 기술 지원(전 시도 태그지만 머리표는 광주)", ["REGION:1200000000"], "ALL_SIDO_TAGGED", ["서울", "광주"]),
+    notice("K:7", "경북 창업 지원", [GYEONGBUK], source="KSTARTUP"),
+    notice("K:8", "전국 창업 지원", ["REGION:NATIONWIDE"], source="KSTARTUP"),
+]
+
+
+class TestRegionFilter(unittest.TestCase):
+    def test_sido_of_sigungu_and_group(self):
+        from tools.graphrag.region_filter import sido_of
+
+        self.assertEqual(sido_of(GANGNAM, RG), {SEOUL})
+        self.assertEqual(sido_of(SEOUL, RG), {SEOUL})
+        self.assertEqual(sido_of(RG.resolve_abbr("광주"), RG), {"REGION:1200000000"})  # 광주(구) 묶음 → 전남광주 통합시
+        self.assertEqual(sido_of("REGION:NATIONWIDE", RG), set())
+
+    def test_notice_region_scope(self):
+        from tools.graphrag.region_filter import region_label
+
+        by = {n["notice_id"]: n for n in NOTICES}
+        self.assertEqual(region_label(by["B:1"], RG)[:2], ("SIDO", "전북"))
+        self.assertEqual(region_label(by["B:3"], RG)[:2], ("NATIONWIDE", "전국"))
+        self.assertEqual(region_label(by["B:4"], RG)[1], "대구·경북")
+        self.assertEqual(region_label(by["B:5"], RG)[:2], ("UNKNOWN", None))
+        self.assertEqual(region_label(by["B:6"], RG)[0], "SIDO")  # 제목 머리표가 전 시도 태그보다 앞선다
+        self.assertEqual(region_label(by["K:8"], RG)[0], "NATIONWIDE")
+
+    def test_title_tag_must_be_all_sido(self):
+        from tools.graphrag.region_filter import title_sidos
+
+        self.assertEqual(title_sidos("[호남권] 공동 사업", RG), set())
+        self.assertEqual(title_sidos("[한양대학교] 창업 강좌", RG), set())
+        self.assertEqual(title_sidos("[대구ㆍ경북] 공동", RG), {DAEGU, GYEONGBUK})
+
+    def test_is_other_region(self):
+        from tools.graphrag.region_filter import is_other_region
+
+        kept = [n["notice_id"] for n in NOTICES if not is_other_region(n, {SEOUL}, RG)]
+        self.assertEqual(kept, ["B:2", "B:3", "B:5", "K:8"])
+        self.assertFalse(any(is_other_region(n, set(), RG) for n in NOTICES))  # 사용자 시도 모름 → 거르지 않음
+
+
+def fake_engine():
+    """데이터 적재 없이 Engine.query를 돌리는 최소 엔진."""
+    from tools.graphrag.engine import Engine
+    from tools.graphrag.search import BM25
+
+    e = Engine.__new__(Engine)
+    e.rg, e.notices, e.input_layer = RG, [dict(n) for n in NOTICES], "cleaned"
+    e.by_id = {n["notice_id"]: n for n in e.notices}
+    e.chunks = [{"chunk_id": f"{n['notice_id']}#title:0", "notice_id": n["notice_id"], "section": "title_body", "origin": "API",
+                 "text": n["title"] + " 창업 지원"} for n in e.notices]
+    e.bm25 = BM25(e.chunks)
+    return e
+
+
+class TestEngineQuery(unittest.TestCase):
+    def setUp(self):
+        from tools.graphrag.evaluator import Profile
+
+        self.e, self.P = fake_engine(), Profile
+
+    def test_seoul_profile_excludes_other_sido(self):
+        res = self.e.query(self.P(region=GANGNAM), "", top=50)
+        ids = [r["notice_id"] for r in res["results"]]
+        self.assertEqual(sorted(ids), ["B:2", "B:3", "B:5", "K:8"])
+        rf = res["region_filter"]
+        self.assertEqual((rf["applied"], rf["user_sido_label"], rf["excluded_other_region"]), (True, "서울", 4))
+        self.assertEqual(res["evaluated"], 4)
+
+    def test_include_other_regions_ranks_last_and_marks(self):
+        res = self.e.query(self.P(region=SEOUL), "창업", top=50, include_other_regions=True)
+        flags = [r["other_region"] for r in res["results"]]
+        self.assertEqual(flags, sorted(flags))  # False(같은 지역)가 모두 앞
+        self.assertTrue(any(flags))
+        self.assertEqual(res["region_filter"]["excluded_other_region"], 0)
+        self.assertEqual(res["region_filter"]["other_region"], 4)
+
+    def test_verdicts_unchanged_by_filter(self):
+        a = {r["notice_id"]: r["verdict"] for r in self.e.query(self.P(region=SEOUL), "", top=50, include_other_regions=True)["results"]}
+        b = {r["notice_id"]: r["verdict"] for r in self.e.query(self.P(region=SEOUL), "", top=50)["results"]}
+        self.assertTrue(b and all(a[k] == v for k, v in b.items()))
+
+    def test_no_region_no_filter(self):
+        res = self.e.query(self.P(), "", top=50)
+        self.assertEqual((len(res["results"]), res["region_filter"]["applied"]), (len(NOTICES), False))
+
+
+class TestEligibilityService(unittest.TestCase):
+    def service(self, notices):
+        from api.services.eligibility import EngineEligibilityService
+        from tools.graphrag.search import BM25
+
+        s = EngineEligibilityService.__new__(EngineEligibilityService)
+        e = fake_engine()
+        e.notices = [dict(n) for n in NOTICES if n["notice_id"] in notices]
+        e.by_id = {n["notice_id"]: n for n in e.notices}
+        e.chunks = [c for c in e.chunks if c["notice_id"] in notices]
+        e.bm25 = BM25(e.chunks)
+        s._engine, s.retriever, s._chunks_by = e, None, None
+        return s
+
+    def test_relax_hint_include_other_regions(self):
+        from api.schemas.eligibility import ApplicantProfile, EligibilityRequest
+
+        s = self.service({"B:1"})  # 전북 공고뿐인데 서울 프로필
+        out = s.judge(EligibilityRequest(profile=ApplicantProfile(region=SEOUL)))
+        self.assertEqual(out.results, [])
+        self.assertEqual((out.region_filter["excluded_other_region"], out.excluded_other_region), (1, 1))
+        fields = [h["field"] for h in out.relax_hints]
+        self.assertIn("include_other_regions", fields)
+        self.assertIn("region", fields)  # 지역을 비우면 필터가 꺼져 후보가 생긴다
+        again = s.judge(EligibilityRequest(profile=ApplicantProfile(region=SEOUL), include_other_regions=True))
+        self.assertEqual(([r.notice_id for r in again.results], again.results[0].other_region), (["B:1"], True))
+        self.assertEqual(again.results[0].region_label, "전북")
+
+
+if __name__ == "__main__":
+    unittest.main()

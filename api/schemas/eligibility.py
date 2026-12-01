@@ -39,6 +39,8 @@ class EligibilityRequest(BaseModel):
     top: int = Field(default=10, ge=1, le=50)
     include_closed: bool = False
     source: Literal["BIZINFO", "KSTARTUP"] | None = None
+    include_other_regions: bool = Field(default=False, description="지역 검색 필터(결정 C-6 ②)를 끄고 다른 시도 공고도 결과 맨 뒤에 넣는다. "
+                                        "기본은 프로필 지역과 다른 특정 시도 공고를 뺀다(판정은 그대로)")
 
 
 class ConditionResult(BaseModel):
@@ -59,6 +61,18 @@ class UnparsedExcerpt(BaseModel):
     text: str
 
 
+class ChecklistItem(BaseModel):
+    kind: Literal["age", "region", "business_age", "industry", "company_size", "exclusion"]
+    label: str = Field(description="화면 표시용 종류 이름(나이, 지역(소재지·거주지) …)")
+    text: str = Field(description="원문 문장(200자까지)")
+    source_chunk_id: str = Field(description="문장이 나온 원문 구역(청크) ID. N-02 sections의 chunk_id와 같다")
+    section: str
+    profile_field: str | None = Field(default=None, description="견줘 볼 프로필 필드 이름(founder_age, region …). 제외 대상은 null")
+    user_value_hint: str | None = Field(default=None, description="사용자가 입력한 값(또는 미입력 안내). 충족 여부가 아니다")
+    parsed: dict | None = Field(default=None, description="나이 범위를 읽었으면 {min, min_inclusive, max, max_inclusive}")
+    also: list[str] = Field(default=[], description="같은 문장이 함께 해당하는 다른 종류")
+
+
 class NoticeVerdict(BaseModel):
     notice_id: str
     verdict: Verdict
@@ -74,6 +88,10 @@ class NoticeVerdict(BaseModel):
     deadline: str | None = None
     # REQ_UNPARSED일 때 자동으로 해석하지 못한 자격 요건의 원문 구역(§7.3 #3). 판정에는 쓰지 않고 사용자가 직접 확인하도록 보인다
     unparsed_text: list[UnparsedExcerpt] = []
+    # REQ_UNPARSED일 때 원문에서 규칙으로 고른 '직접 확인할 항목'(나이·지역·업력·업종·기업 규모·제외 대상). 판정에는 쓰지 않는다
+    checklist: list[ChecklistItem] = []
+    region_label: str | None = Field(default=None, description="공고 지역 표시 이름(전국 / 서울 / 대구·경북 …). 모르면 null")
+    other_region: bool = Field(default=False, description="프로필 지역과 다른 시도 공고(include_other_regions=true일 때만 결과에 남는다)")
 
 
 class EligibilityResponse(BaseModel):
@@ -86,4 +104,8 @@ class EligibilityResponse(BaseModel):
     evaluation_id: str | None = Field(default=None, description="판정 ID(명세 §5.0). 공고ID 없이 프로필·데이터 버전으로 정해지는 결정적 ID")
     searched: dict | None = Field(default=None, description="찾아본 범위(명세 E-01): 판정한 공고 수·출처·마감 포함 여부")
     reason_codes: list[str] = Field(default=[], description="후보 0건이면 NO_MATCH(EX-01). 질문 주제에 맞는 공고가 없어 비웠으면 NO_TOPIC_MATCH도 붙는다")
-    relax_hints: list[dict] = Field(default=[], description="후보 0건일 때 풀면 후보가 생기는 조건: {field, label, candidates}")
+    relax_hints: list[dict] = Field(default=[], description="후보 0건일 때 풀면 후보가 생기는 조건: {field, label, candidates}. "
+                                    "지역 검색 필터로 비었으면 field=include_other_regions")
+    excluded_other_region: int = Field(default=0, description="지역 검색 필터로 뺀 다른 시도 공고 수(region_filter.excluded_other_region과 같다)")
+    region_filter: dict | None = Field(default=None, description="지역 검색 필터(C-6 ②): applied, user_sido, user_sido_label, "
+                                       "include_other_regions, other_region, other_region_counts, excluded_other_region")

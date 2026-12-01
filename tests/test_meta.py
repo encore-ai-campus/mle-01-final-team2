@@ -81,7 +81,7 @@ class MetaApiTest(unittest.TestCase):
         engine = SimpleNamespace(notices=NOTICES)
         svc = SimpleNamespace(_engine=engine, judge=lambda req: EligibilityResponse(evaluated=0, candidates=0, counts={}, results=[],
                                                                                     input_layer="cleaned"))
-        notices = SimpleNamespace(list=lambda *a: NoticeListResponse(items=[], page=1, size=20, total=0))
+        notices = SimpleNamespace(list=lambda *a, **k: NoticeListResponse(items=[], page=1, size=20, total=0))
         app = create_app()
         app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None)
         app.dependency_overrides[get_eligibility_service] = lambda: svc
