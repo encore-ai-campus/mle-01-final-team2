@@ -1,0 +1,72 @@
+# 실험·평가 전용 모델 레지스트리(사용: MODELS_CONFIG=config/models.eval.yaml). 서비스 설정(config/models.yaml)은 바꾸지 않는다.
+#
+# 기본값은 OpenAI(gpt-6-luna · text-embedding-3-small)다. 나중에 로컬 LLM(vLLM 등 OpenAI 호환 서버)으로 바꿀 때는
+# 이 파일은 그대로 두고 .env(또는 셸 환경변수)의 값만 바꾼다.
+#
+#   [LLM]                         OpenAI(기본)                     로컬 vLLM 예
+#   EVAL_LLM_BASE_URL             https://api.openai.com/v1       http://<호스트>:8000/v1
+#   EVAL_LLM_MODEL                gpt-6-luna                      Qwen/Qwen3-8B-Instruct 등
+#   EVAL_LLM_API_KEY              (비우면 OPENAI_API_KEY 사용)     vLLM --api-key 값(없으면 아무 값)
+#   EVAL_LLM_REASONING            1(추론 모델 옵션)                0(temperature·max_tokens로 요청)
+#   EVAL_LLM_EFFORT               low                             (무시됨)
+#   EVAL_LLM_DATA_POLICY          external                        self_hosted (설명 역할에도 바로 쓰인다)
+#
+#   [임베딩]                       OpenAI(기본)                     로컬 예
+#   EVAL_EMBED_BASE_URL           https://api.openai.com/v1       http://<호스트>:8000/v1
+#   EVAL_EMBED_MODEL              text-embedding-3-small          BAAI/bge-m3 등
+#   EVAL_EMBED_DIM                512                             모델 차원(바꾸면 색인을 다시 만든다)
+#   EVAL_EMBED_API_KEY            (비우면 OPENAI_API_KEY 사용)
+#
+# - external(외부 모델)은 설명(answer) 역할에 쓰이지 않는다. 로컬 시험에서만 LLM_ALLOW_EXTERNAL_ANSWER=1로 허용(11-28 결정).
+#   로컬 모델로 바꾸고 EVAL_LLM_DATA_POLICY=self_hosted로 두면 이 허용 없이도 설명까지 로컬 모델이 맡는다.
+# - 벡터 색인이 없으면 BM25만 쓴다. 색인: MODELS_CONFIG=config/models.eval.yaml python -m agent.rag.build_index --open-only
+# - 실행 예: MODELS_CONFIG=config/models.eval.yaml uv run python tools/eval_notice_qa.py run --crag v2 --out ...
+
+providers:
+  eval_llm:
+    type: openai_compat
+    base_url: https://api.openai.com/v1
+    base_url_env: EVAL_LLM_BASE_URL
+    model: gpt-6-luna
+    model_env: EVAL_LLM_MODEL
+    api_key_env: EVAL_LLM_API_KEY
+    api_key_fallback_env: OPENAI_API_KEY
+    timeout_s: 120
+    data_policy: external
+    data_policy_env: EVAL_LLM_DATA_POLICY
+    reasoning: true
+    reasoning_env: EVAL_LLM_REASONING
+    max_tokens: 8000
+    reasoning_effort: low
+    reasoning_effort_env: EVAL_LLM_EFFORT
+    capabilities:
+      json_schema: false   # 프롬프트 JSON + Pydantic 검증 + 1회 재시도(OpenAI·vLLM 모두 같은 경로)
+  rule_template:
+    type: template
+    data_policy: self_hosted
+
+roles:
+  answer:
+    primary: eval_llm
+    fallbacks: [rule_template]
+  extract:
+    primary: eval_llm
+    fallbacks: []
+  route:
+    primary: eval_llm
+    fallbacks: []
+
+embedding:
+  base_url: https://api.openai.com/v1
+  base_url_env: EVAL_EMBED_BASE_URL
+  model: text-embedding-3-small
+  model_env: EVAL_EMBED_MODEL
+  dim: 512
+  dim_env: EVAL_EMBED_DIM
+  api_key_env: EVAL_EMBED_API_KEY
+  api_key_fallback_env: OPENAI_API_KEY
+  index_dir_env: RAG_INDEX_DIR
+
+circuit_breaker:
+  failures: 3
+  cooldown_s: 30
