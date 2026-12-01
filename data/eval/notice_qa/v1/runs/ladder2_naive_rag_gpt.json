@@ -1,0 +1,5921 @@
+{
+ "made_at": "2026-12-01T09:32:43",
+ "gold": "data\\eval\\notice_qa\\v1\\questions.jsonl",
+ "crag": "naive_rag",
+ "qa_prompt": "notice-qa-v0.1",
+ "retrieval_mode": "bm25",
+ "router": true,
+ "note": "기준선: 거절은 답변 첫 문장이 '확인하지 못했다·모른다' 류이면 거절로 셌다",
+ "answer_model": true,
+ "metrics": {
+  "questions": 160,
+  "answerable": 120,
+  "unanswerable": 40,
+  "answerable_metrics": {
+   "context_hit": 0.7,
+   "context_recall": 0.6833,
+   "context_precision": 0.518,
+   "retrieval_hit": 0.8667,
+   "false_abstain": 0.275,
+   "citation_hit": 0.9655,
+   "model_answered": 87
+  },
+  "unanswerable_metrics": {
+   "abstain_rate": 0.875,
+   "with_guide": 0.0,
+   "with_link": 0.0
+  },
+  "abstain": {
+   "precision": 0.5147,
+   "recall": 0.875,
+   "f1": 0.6481,
+   "tp": 35,
+   "fp": 33,
+   "fn": 5
+  },
+  "style": {
+   "yes_no_answered_by_model": 30,
+   "conclusion_first": 0.0667
+  },
+  "errors": 0,
+  "by_stratum": {
+   "BIZINFO_API": {
+    "n": 48,
+    "context_hit": 0.6667,
+    "abstain_rate_unanswerable": 0.75
+   },
+   "BIZINFO_ATT": {
+    "n": 52,
+    "context_hit": 0.8462,
+    "abstain_rate_unanswerable": 0.9231
+   },
+   "KSTARTUP": {
+    "n": 60,
+    "context_hit": 0.6,
+    "abstain_rate_unanswerable": 0.9333
+   }
+  }
+ },
+ "cost": {
+  "queries": 160,
+  "latency_p50_s": 33.043,
+  "latency_p95_s": 64.665,
+  "llm_calls": 160,
+  "tokens_in": 147853,
+  "tokens_out": 20146,
+  "tokens_per_query": 1050.0
+ },
+ "rows": [
+  {
+   "qid": "Q001",
+   "notice_id": "KSTARTUP:179884",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 2년 됐는데 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179884#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179884#title_body:0",
+    "KSTARTUP:179884#evaluation:0",
+    "KSTARTUP:179884#eligibility_api:0",
+    "KSTARTUP:179884#support_details:0"
+   ],
+   "context": [
+    "KSTARTUP:179884#title_body:0",
+    "KSTARTUP:179884#evaluation:0",
+    "KSTARTUP:179884#eligibility_api:0",
+    "KSTARTUP:179884#support_details:0"
+   ],
+   "cited": [
+    "KSTARTUP:179884#eligibility_api:0",
+    "KSTARTUP:179884#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고에는 대구지역 소재 3년 미만 창업자가 신청 자격으로 안내되어 있어, 창업 2년 차는 해당 기간에 포함됩니다.[KSTARTUP:179884#eligibility_api:0] 다만 공고일 기준 대구광역시에 주민등록(또는 사업자등록)이 되어 있어야 하며, 기창업자는 입주 계약 후 1개월 이내 주사업장(본사) 이전이 가능해야 한다고 안내합니다.[KSTARTUP:179884#eligibility_api:0] 그 밖의 신청 자격 충족 여부는 판단할 수 없습니다. 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 3.446,
+   "llm_calls": 1,
+   "tokens_in": 1107,
+   "tokens_out": 147
+  },
+  {
+   "qid": "Q002",
+   "notice_id": "KSTARTUP:179884",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "입주하면 사무실 책상이나 의자도 줘?",
+   "chunk_ids": [
+    "KSTARTUP:179884#support_details:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179884#support_details:0",
+    "KSTARTUP:179884#evaluation:0",
+    "KSTARTUP:179884#title_body:0",
+    "KSTARTUP:179884#eligibility_api:0"
+   ],
+   "context": [
+    "KSTARTUP:179884#support_details:0",
+    "KSTARTUP:179884#evaluation:0",
+    "KSTARTUP:179884#title_body:0",
+    "KSTARTUP:179884#eligibility_api:0"
+   ],
+   "cited": [
+    "KSTARTUP:179884#support_details:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "네. 「2026년 달구벌여성창업보육센터 6차 입주기업 모집」은 사무실 집기(책상, 의자, 사물함 등)를 무상 제공한다고 안내합니다. [KSTARTUP:179884#support_details:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 1.696,
+   "llm_calls": 1,
+   "tokens_in": 1107,
+   "tokens_out": 83
+  },
+  {
+   "qid": "Q003",
+   "notice_id": "KSTARTUP:179884",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "특허 있으면 가산점 받을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179884#evaluation:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179884#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:179884#evaluation:0"
+   ],
+   "cited": [
+    "KSTARTUP:179884#evaluation:0",
+    "KSTARTUP:179884#evaluation:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 달구벌여성창업보육센터 6차 입주기업 모집」에서는 신청과제와 관련된 특허권 또는 실용신안권 등 지식재산권 보유자에게 가점을 부여한다고 안내합니다. [KSTARTUP:179884#evaluation:0] 각 1점이며, 해당 항목의 최대 가점은 3점입니다. [KSTARTUP:179884#evaluation:0] 세부 적용 여부는 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 2.002,
+   "llm_calls": 1,
+   "tokens_in": 563,
+   "tokens_out": 118
+  },
+  {
+   "qid": "Q004",
+   "notice_id": "KSTARTUP:179884",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "입주 기간은 최대 몇 년까지 가능해?",
+   "chunk_ids": [],
+   "retrieved": [
+    "KSTARTUP:179884#evaluation:0",
+    "KSTARTUP:179884#eligibility_api:0",
+    "KSTARTUP:179884#support_details:0",
+    "KSTARTUP:179884#title_body:0"
+   ],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 달구벌여성창업보육센터 6차 입주기업 모집」의 수집한 공고 원문에서는 입주 기간이나 최대 입주 연수를 확인하지 못했습니다. 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 1.295,
+   "llm_calls": 1,
+   "tokens_in": 1103,
+   "tokens_out": 61
+  },
+  {
+   "qid": "Q005",
+   "notice_id": "KSTARTUP:177922",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "나이 제한 있어? 몇 살부터 신청돼?",
+   "chunk_ids": [
+    "KSTARTUP:177922#eligibility_api:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "수집한 공고 원문에서 확인하지 못했습니다. 나이 제한이나 신청 가능한 나이에 관한 내용도 확인하지 못했습니다. 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 2.574,
+   "llm_calls": 1,
+   "tokens_in": 272,
+   "tokens_out": 44
+  },
+  {
+   "qid": "Q006",
+   "notice_id": "KSTARTUP:177922",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "예전에 임대사업자로 등록한 적 있는데 그래도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177922#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177922#eligibility_api:0",
+    "KSTARTUP:177922#title_body:0"
+   ],
+   "context": [
+    "KSTARTUP:177922#eligibility_api:0",
+    "KSTARTUP:177922#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:177922#eligibility_api:0",
+    "KSTARTUP:177922#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경기도 중장년 최초 창업 지원] 2026년 생애 최초 경영안정화 교육지원 사업」은 예비창업자의 사업자등록 이력이 없어야 한다고 안내하지만, 예외에 임대사업자가 포함되어 있습니다.[KSTARTUP:177922#eligibility_api:0] 따라서 임대사업자 등록 이력만으로 신청 자격 여부를 단정할 수는 없습니다. 공고일 기준 경기도 거주, 만 40세 이상 등 다른 자격 요건도 함께 확인해야 합니다.[KSTARTUP:177922#eligibility_api:0] 자세한 사항은 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 3.54,
+   "llm_calls": 1,
+   "tokens_in": 668,
+   "tokens_out": 149
+  },
+  {
+   "qid": "Q007",
+   "notice_id": "KSTARTUP:177922",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "이 사업 선정되면 어떤 지원 받을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177922#title_body:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177922#title_body:0",
+    "KSTARTUP:177922#eligibility_api:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:177922#title_body:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경기도 중장년 최초 창업 지원] 2026년 생애 최초 경영안정화 교육지원 사업」은 실습중심 창업 교육·컨설팅·창업자금·이자비 지원 등을 안내하고 있습니다.[KSTARTUP:177922#title_body:0] 각 지원의 구체적인 금액이나 조건은 수집한 공고 원문에서 확인하지 못했습니다. 자세한 내용은 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 3.337,
+   "llm_calls": 1,
+   "tokens_in": 662,
+   "tokens_out": 111
+  },
+  {
+   "qid": "Q008",
+   "notice_id": "KSTARTUP:177922",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "창업자금은 최대 얼마까지 지원돼?",
+   "chunk_ids": [],
+   "retrieved": [
+    "KSTARTUP:177922#title_body:0",
+    "KSTARTUP:177922#eligibility_api:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:177922#title_body:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 본문에는 실습중심 창업 교육·컨설팅·창업자금·이자비 지원 등을 지원한다고 안내되어 있지만, 창업자금의 최대 지원 금액은 명시되어 있지 않습니다.[KSTARTUP:177922#title_body:0] 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 3.273,
+   "llm_calls": 1,
+   "tokens_in": 662,
+   "tokens_out": 91
+  },
+  {
+   "qid": "Q009",
+   "notice_id": "KSTARTUP:177432",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "이거 참여하면 뭘 지원받을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177432#support_details:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177432#title_body:0",
+    "KSTARTUP:177432#support_details:0"
+   ],
+   "context": [
+    "KSTARTUP:177432#title_body:0",
+    "KSTARTUP:177432#support_details:0"
+   ],
+   "cited": [
+    "KSTARTUP:177432#support_details:0",
+    "KSTARTUP:177432#support_details:0",
+    "KSTARTUP:177432#support_details:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 스타트업-중견/대기업 비즈니스 매칭 및 홍보 지원 공고」는 기업 홍보와 거래처 확보를 무상으로 지원한다고 안내합니다. [KSTARTUP:177432#support_details:0] 온라인 전시장을 무상으로 제공해 서비스 소개서를 게시하고 잠재고객에게 상시 노출할 수 있으며, 고객 리스트도 상시 확인할 수 있습니다. [KSTARTUP:177432#support_details:0] 등록된 RFQ 공고에 직접 지원해 능동적으로 영업할 수 있고, 수요기업이 AI로 서비스를 검색할 때 기업 분석 데이터와 검색 내용이 적합하면 자동 추천됩니다. [KSTARTUP:177432#support_details:0] 자세한 내용은 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 4.321,
+   "llm_calls": 1,
+   "tokens_in": 575,
+   "tokens_out": 179
+  },
+  {
+   "qid": "Q010",
+   "notice_id": "KSTARTUP:177432",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어디로 하면 돼?",
+   "chunk_ids": [
+    "KSTARTUP:177432#apply_method:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177432#title_body:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:177432#title_body:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 스타트업-중견/대기업 비즈니스 매칭 및 홍보 지원 공고」에는 참여를 희망하는 창업팀이 안내에 따라 신청하라고 되어 있지만, 구체적인 신청처는 적혀 있지 않습니다.[KSTARTUP:177432#title_body:0] 수집한 공고 원문에서 신청처를 확인하지 못했습니다. 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 4.721,
+   "llm_calls": 1,
+   "tokens_in": 382,
+   "tokens_out": 99
+  },
+  {
+   "qid": "Q011",
+   "notice_id": "KSTARTUP:177432",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "아직 창업 안 한 예비창업자도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177432#title_body:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177432#title_body:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:177432#title_body:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 스타트업-중견/대기업 비즈니스 매칭 및 홍보 지원 공고」는 “기창업자”에게 공고한다고 되어 있습니다.[KSTARTUP:177432#title_body:0] 예비창업자의 신청 가능 여부는 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 4.654,
+   "llm_calls": 1,
+   "tokens_in": 390,
+   "tokens_out": 89
+  },
+  {
+   "qid": "Q012",
+   "notice_id": "KSTARTUP:177432",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "평가·선정",
+   "question": "신청하면 다 되는 거야, 아니면 심사해서 뽑아?",
+   "chunk_ids": [],
+   "retrieved": [
+    "KSTARTUP:177432#title_body:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:177432#title_body:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 스타트업-중견/대기업 비즈니스 매칭 및 홍보 지원 공고」에는 참여를 희망하는 창업팀이 안내에 따라 신청하라고 적혀 있습니다.[KSTARTUP:177432#title_body:0] 다만 심사 여부나 선정 방식은 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 5.041,
+   "llm_calls": 1,
+   "tokens_in": 391,
+   "tokens_out": 94
+  },
+  {
+   "qid": "Q013",
+   "notice_id": "KSTARTUP:179866",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "아직 사업자 등록 안 했는데 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179866#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179866#eligibility_api:0",
+    "KSTARTUP:179866#title_body:0"
+   ],
+   "context": [
+    "KSTARTUP:179866#eligibility_api:0",
+    "KSTARTUP:179866#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:179866#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[안양대학교 창업보육센터] 2026년 하반기 신규 입주기업 모집」에는 예비창업자도 신청 대상에 포함되어 있으며, 입주 후 6개월 이내 사업자 등록이 가능한 자라고 안내되어 있습니다. [KSTARTUP:179866#eligibility_api:0] 공고 원문에는 사업자 등록 전 신청에 관한 별도 절차나 요건은 확인되지 않습니다. 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 5.904,
+   "llm_calls": 1,
+   "tokens_in": 609,
+   "tokens_out": 110
+  },
+  {
+   "qid": "Q014",
+   "notice_id": "KSTARTUP:179866",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "선정은 어떤 절차로 진행돼?",
+   "chunk_ids": [
+    "KSTARTUP:179866#evaluation:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179866#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:179866#evaluation:0"
+   ],
+   "cited": [
+    "KSTARTUP:179866#evaluation:0",
+    "KSTARTUP:179866#evaluation:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[안양대학교 창업보육센터] 2026년 하반기 신규 입주기업 모집」은 1차 서류평가 후 2차 면담평가(발표평가) 순서로 진행됩니다. [KSTARTUP:179866#evaluation:0] 내·외부 심사위원 평가와 자격 요건 검토 등이 포함됩니다. [KSTARTUP:179866#evaluation:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 7.331,
+   "llm_calls": 1,
+   "tokens_in": 379,
+   "tokens_out": 116
+  },
+  {
+   "qid": "Q015",
+   "notice_id": "KSTARTUP:179866",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "입주하면 어떤 지원을 받을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179866#support_details:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179866#support_details:0",
+    "KSTARTUP:179866#title_body:0",
+    "KSTARTUP:179866#eligibility_api:0"
+   ],
+   "context": [
+    "KSTARTUP:179866#support_details:0",
+    "KSTARTUP:179866#title_body:0",
+    "KSTARTUP:179866#eligibility_api:0"
+   ],
+   "cited": [
+    "KSTARTUP:179866#support_details:0",
+    "KSTARTUP:179866#support_details:0",
+    "KSTARTUP:179866#support_details:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[안양대학교 창업보육센터] 2026년 하반기 신규 입주기업 모집」에서는 회의실 및 네트워킹 공간 이용, 분야별 전문가 멘토링과 교육 프로그램 연계를 지원합니다.[KSTARTUP:179866#support_details:0] 입주기업과 지역 내 기업 간 네트워킹, 본교 산학협력 및 공동 연구 연계도 지원 내용에 포함되어 있습니다.[KSTARTUP:179866#support_details:0] 본교 근로학생(현장실습 등) 연계 지원도 안내되어 있습니다.[KSTARTUP:179866#support_details:0] 세부 사항은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 6.179,
+   "llm_calls": 1,
+   "tokens_in": 738,
+   "tokens_out": 160
+  },
+  {
+   "qid": "Q016",
+   "notice_id": "KSTARTUP:179866",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "입주하면 임대료나 관리비는 얼마 내야 돼?",
+   "chunk_ids": [],
+   "retrieved": [
+    "KSTARTUP:179866#title_body:0",
+    "KSTARTUP:179866#eligibility_api:0",
+    "KSTARTUP:179866#support_details:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:179866#support_details:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[안양대학교 창업보육센터] 2026년 하반기 신규 입주기업 모집」 원문에서 임대료나 관리비 금액은 확인하지 못했습니다. 지원 내용에는 회의실·네트워킹 공간 이용, 멘토링·교육, 산학협력 연계 등이 안내되어 있습니다.[KSTARTUP:179866#support_details:0] 임대료와 관리비는 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 6.121,
+   "llm_calls": 1,
+   "tokens_in": 744,
+   "tokens_out": 107
+  },
+  {
+   "qid": "Q017",
+   "notice_id": "KSTARTUP:176497",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "유럽 전시회 나가면 얼마까지 지원돼?",
+   "chunk_ids": [
+    "KSTARTUP:176497#support_details:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:176497#support_details:0",
+    "KSTARTUP:176497#eligibility_api:0",
+    "KSTARTUP:176497#title_body:0",
+    "KSTARTUP:176497#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:176497#support_details:0",
+    "KSTARTUP:176497#eligibility_api:0",
+    "KSTARTUP:176497#title_body:0",
+    "KSTARTUP:176497#evaluation:0"
+   ],
+   "cited": [
+    "KSTARTUP:176497#support_details:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「『글로벌 교류·투자유치 지원사업』2026년 자율형 프로그램 참가 기업 모집 정정 공고」에 따르면, 유럽 지역은 기업당 최대 300만원까지 지원됩니다. 지원 항목에는 해외 전시회 부스비 등이 포함됩니다.[KSTARTUP:176497#support_details:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 6.217,
+   "llm_calls": 1,
+   "tokens_in": 835,
+   "tokens_out": 94
+  },
+  {
+   "qid": "Q018",
+   "notice_id": "KSTARTUP:176497",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 8년 됐는데 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:176497#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:176497#eligibility_api:0",
+    "KSTARTUP:176497#title_body:0"
+   ],
+   "context": [
+    "KSTARTUP:176497#eligibility_api:0",
+    "KSTARTUP:176497#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:176497#eligibility_api:0",
+    "KSTARTUP:176497#eligibility_api:0",
+    "KSTARTUP:176497#eligibility_api:0",
+    "KSTARTUP:176497#title_body:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고의 신청 자격은 부산시 소재 기술창업기업 중 공고일 기준 업력 7년 이내이며, 신산업분야는 10년 이내입니다.[KSTARTUP:176497#eligibility_api:0] 창업 8년인 경우 신산업분야에 해당하는지 여부에 따라 적용 기준이 다를 수 있지만, 신청 자격 충족 여부는 판단할 수 없습니다.[KSTARTUP:176497#eligibility_api:0] 그 밖에 부산시 소재 여부와 해외 프로그램 참가 예정 여부도 자격 요건으로 기재되어 있습니다.[KSTARTUP:176497#eligibility_api:0] 「『글로벌 교류·투자유치 지원사업』2026년 자율형 프로그램 참가 기업 모집 정정 공고」 원문과 주관 기관 안내를 확인하세요. [KSTARTUP:176497#title_body:0]",
+   "error": null,
+   "seconds": 8.148,
+   "llm_calls": 1,
+   "tokens_in": 541,
+   "tokens_out": 199
+  },
+  {
+   "qid": "Q019",
+   "notice_id": "KSTARTUP:176497",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "심사는 언제 어떻게 해?",
+   "chunk_ids": [
+    "KSTARTUP:176497#evaluation:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:176497#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:176497#evaluation:0"
+   ],
+   "cited": [
+    "KSTARTUP:176497#evaluation:0",
+    "KSTARTUP:176497#evaluation:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "서면평가로 심사하며, 심사 일정은 매월 첫째 주 예정입니다. [KSTARTUP:176497#evaluation:0] 글로벌 성장 가능성, 참여프로그램 적합성, 참여 준비 완성도, 타 지원사업 이력 등을 종합적으로 고려합니다. [KSTARTUP:176497#evaluation:0] 자세한 내용은 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 7.533,
+   "llm_calls": 1,
+   "tokens_in": 385,
+   "tokens_out": 93
+  },
+  {
+   "qid": "Q020",
+   "notice_id": "KSTARTUP:176497",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "신청방법·서류",
+   "question": "신청할 때 어떤 서류 내야 돼?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "수집한 공고 원문에서 제출해야 하는 서류를 확인하지 못했습니다. 제출 서류는 공고 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 7.635,
+   "llm_calls": 1,
+   "tokens_in": 272,
+   "tokens_out": 84
+  },
+  {
+   "qid": "Q021",
+   "notice_id": "KSTARTUP:179806",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "대학원생도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179806#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179806#eligibility_api:0",
+    "KSTARTUP:179806#title_body:0"
+   ],
+   "context": [
+    "KSTARTUP:179806#eligibility_api:0",
+    "KSTARTUP:179806#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:179806#eligibility_api:0",
+    "KSTARTUP:179806#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 제조공정 마스터 클래스」의 신청 자격에는 제조·설계·메이커 분야에 관심 있는 대학(원)생이 포함되어 있습니다.[KSTARTUP:179806#eligibility_api:0] 또한 시제품 제작 및 제조 기술 역량 강화를 희망하는 대학(원)생도 대상에 기재되어 있습니다.[KSTARTUP:179806#eligibility_api:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 9.093,
+   "llm_calls": 1,
+   "tokens_in": 505,
+   "tokens_out": 112
+  },
+  {
+   "qid": "Q022",
+   "notice_id": "KSTARTUP:179806",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어디서 해?",
+   "chunk_ids": [
+    "KSTARTUP:179806#apply_method:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179806#title_body:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:179806#title_body:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 제조공정 마스터 클래스」 신청은 충북Pro메이커센터에서 진행하는 프로그램의 참여 신청으로 안내되어 있습니다.[KSTARTUP:179806#title_body:0] 다만 구체적인 신청 장소나 온라인 신청 링크는 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 8.884,
+   "llm_calls": 1,
+   "tokens_in": 389,
+   "tokens_out": 84
+  },
+  {
+   "qid": "Q023",
+   "notice_id": "KSTARTUP:179806",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "이 프로그램은 뭘 하는 거야?",
+   "chunk_ids": [
+    "KSTARTUP:179806#title_body:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179806#title_body:0",
+    "KSTARTUP:179806#eligibility_api:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:179806#title_body:0",
+    "KSTARTUP:179806#eligibility_api:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 제조공정 마스터 클래스」는 디지털 제조 및 제조 공정 역량 강화를 위한 프로그램입니다.[KSTARTUP:179806#title_body:0] 제조·설계·메이커 분야에 관심 있는 사람이나 시제품 제작 및 제조 기술 역량 강화를 희망하는 (예비)창업자, 대학(원)생, 일반인 등이 참여 대상으로 안내되어 있습니다.[KSTARTUP:179806#eligibility_api:0] 구체적인 수업 내용은 수집한 공고 원문에서 확인하지 못했습니다. 자세한 내용은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 9.284,
+   "llm_calls": 1,
+   "tokens_in": 506,
+   "tokens_out": 141
+  },
+  {
+   "qid": "Q024",
+   "notice_id": "KSTARTUP:179806",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "참가비는 무료야?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "수집한 공고 원문에서 참가비가 무료인지 확인하지 못했습니다. 참가비와 관련된 안내를 확인하려면 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 9.446,
+   "llm_calls": 1,
+   "tokens_in": 267,
+   "tokens_out": 43
+  },
+  {
+   "qid": "Q025",
+   "notice_id": "KSTARTUP:177721",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 4년 됐는데 들을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177721#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177721#title_body:0",
+    "KSTARTUP:177721#eligibility_api:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:177721#eligibility_api:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「27년 창업지원사업대비 IR피칭 역량강화 무료특강(비대면 줌)」의 신청 자격은 예비~3년 미만의 창업가로 안내되어 있습니다.[KSTARTUP:177721#eligibility_api:0] 창업 4년인 경우에 대한 별도 안내는 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 10.2,
+   "llm_calls": 1,
+   "tokens_in": 489,
+   "tokens_out": 102
+  },
+  {
+   "qid": "Q026",
+   "notice_id": "KSTARTUP:177721",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "신청하면 다 듣는 거야? 선정은 어떻게 해?",
+   "chunk_ids": [
+    "KSTARTUP:177721#evaluation:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177721#title_body:0",
+    "KSTARTUP:177721#evaluation:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:177721#title_body:0",
+    "KSTARTUP:177721#evaluation:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「27년 창업지원사업대비 IR피칭 역량강화 무료특강(비대면 줌)」은 참여를 희망하는 팀이 안내에 따라 신청하도록 공고되어 있습니다.[KSTARTUP:177721#title_body:0] 다만 신청한 모든 팀이 참여할 수 있는지는 수집한 공고 원문에서 확인하지 못했습니다. 선정은 제출한 온라인 폼을 기준으로 진행하며, 개별 연락할 예정이라고 안내되어 있습니다.[KSTARTUP:177721#evaluation:0] 자세한 내용은 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 10.707,
+   "llm_calls": 1,
+   "tokens_in": 487,
+   "tokens_out": 136
+  },
+  {
+   "qid": "Q027",
+   "notice_id": "KSTARTUP:177721",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "강의는 오프라인이야? 돈 내야 돼?",
+   "chunk_ids": [
+    "KSTARTUP:177721#title_body:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177721#evaluation:0",
+    "KSTARTUP:177721#apply_method:0"
+   ],
+   "context": [
+    "KSTARTUP:177721#evaluation:0",
+    "KSTARTUP:177721#apply_method:0"
+   ],
+   "cited": [
+    "KSTARTUP:177721#evaluation:0",
+    "KSTARTUP:177721#evaluation:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고명은 「27년 창업지원사업대비 IR피칭 역량강화 무료특강(비대면 줌)」입니다. 공고명에 ‘비대면 줌’이라고 적혀 있어 온라인 강의로 안내되어 있습니다. [KSTARTUP:177721#evaluation:0] 공고명에는 ‘무료특강’이라고 되어 있어 비용을 받는다는 내용은 확인되지 않습니다. [KSTARTUP:177721#evaluation:0] 자세한 사항은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 10.69,
+   "llm_calls": 1,
+   "tokens_in": 440,
+   "tokens_out": 122
+  },
+  {
+   "qid": "Q028",
+   "notice_id": "KSTARTUP:177721",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "특강 몇 시간 정도 진행돼?",
+   "chunk_ids": [],
+   "retrieved": [
+    "KSTARTUP:177721#title_body:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:177721#title_body:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「27년 창업지원사업대비 IR피칭 역량강화 무료특강(비대면 줌)」의 진행 시간이나 소요 시간은 수집한 공고 원문에서 확인하지 못했습니다.[KSTARTUP:177721#title_body:0] 정확한 일정은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 10.645,
+   "llm_calls": 1,
+   "tokens_in": 394,
+   "tokens_out": 79
+  },
+  {
+   "qid": "Q029",
+   "notice_id": "KSTARTUP:176286",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "선정되면 원래 국적은 포기해야 돼?",
+   "chunk_ids": [
+    "KSTARTUP:176286#support_details:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:176286#support_details:0"
+   ],
+   "context": [
+    "KSTARTUP:176286#support_details:0"
+   ],
+   "cited": [
+    "KSTARTUP:176286#support_details:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「민간기업 분야 우수인재 특별귀화 추천 신청 모집 공고」의 지원 내용에는 외국 국적 포기 대신 복수국적이 허용된다고 되어 있습니다. [KSTARTUP:176286#support_details:0] 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 11.517,
+   "llm_calls": 1,
+   "tokens_in": 383,
+   "tokens_out": 69
+  },
+  {
+   "qid": "Q030",
+   "notice_id": "KSTARTUP:176286",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "심사는 어떤 순서로 진행돼?",
+   "chunk_ids": [
+    "KSTARTUP:176286#evaluation:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:176286#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:176286#evaluation:0"
+   ],
+   "cited": [
+    "KSTARTUP:176286#evaluation:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「민간기업 분야 우수인재 특별귀화 추천 신청 모집 공고」에 따르면 심사는 요건검토 → 발표평가 → 심사위원회 순서로 진행됩니다. [KSTARTUP:176286#evaluation:0] 자세한 내용은 원문과 주관 기관 안내를 확인하시기 바랍니다.",
+   "error": null,
+   "seconds": 12.081,
+   "llm_calls": 1,
+   "tokens_in": 373,
+   "tokens_out": 73
+  },
+  {
+   "qid": "Q031",
+   "notice_id": "KSTARTUP:176286",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어디서 해?",
+   "chunk_ids": [
+    "KSTARTUP:176286#apply_method:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:176286#title_body:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:176286#title_body:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「민간기업 분야 우수인재 특별귀화 추천 신청 모집 공고」에는 민간기업 분야 특별귀화 추천 신청자를 모집한다고 안내되어 있습니다.[KSTARTUP:176286#title_body:0] 신청 장소나 접수 방법은 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 12.144,
+   "llm_calls": 1,
+   "tokens_in": 451,
+   "tokens_out": 82
+  },
+  {
+   "qid": "Q032",
+   "notice_id": "KSTARTUP:176286",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "신청자격",
+   "question": "국내 체류 기간이 몇 년 이상이어야 신청 가능해?",
+   "chunk_ids": [],
+   "retrieved": [
+    "KSTARTUP:176286#title_body:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:176286#title_body:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「민간기업 분야 우수인재 특별귀화 추천 신청 모집 공고」 본문에는 국내 체류 기간 요건이 기재되어 있지 않습니다.[KSTARTUP:176286#title_body:0] 따라서 필요한 체류 기간은 수집한 공고 원문에서 확인하지 못했습니다. 자세한 요건은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 12.041,
+   "llm_calls": 1,
+   "tokens_in": 459,
+   "tokens_out": 86
+  },
+  {
+   "qid": "Q033",
+   "notice_id": "KSTARTUP:177563",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "컨설팅 받으면 구체적으로 뭘 해줘?",
+   "chunk_ids": [
+    "KSTARTUP:177563#support_details:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177563#title_body:0",
+    "KSTARTUP:177563#support_details:0"
+   ],
+   "context": [
+    "KSTARTUP:177563#title_body:0",
+    "KSTARTUP:177563#support_details:0"
+   ],
+   "cited": [
+    "KSTARTUP:177563#support_details:0",
+    "KSTARTUP:177563#support_details:0",
+    "KSTARTUP:177563#support_details:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 수출 중소·중견기업을 위한 ESG 공급망 컨설팅 지원사업」은 CSDDD & EcoVadis 등 글로벌 기준을 반영해 ESG 경영을 진단합니다.[KSTARTUP:177563#support_details:0] AI 기반 영역별 ESG 종합 결과보고서를 제공하고, 단기·중장기 이행방안과 ESG 모범사례를 제시합니다.[KSTARTUP:177563#support_details:0] 각종 ESG 관련 샘플 서식 및 정책수립 가이드도 제공하며, 국문 및 영문으로 ‘경영수준확인서’를 발급합니다.[KSTARTUP:177563#support_details:0] 세부 사항은 공고 원문과 주관 기관 안내를 확인하시기 바랍니다.",
+   "error": null,
+   "seconds": 13.274,
+   "llm_calls": 1,
+   "tokens_in": 576,
+   "tokens_out": 176
+  },
+  {
+   "qid": "Q034",
+   "notice_id": "KSTARTUP:177563",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "수출 안 하는 대기업도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177563#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177563#title_body:0",
+    "KSTARTUP:177563#eligibility_api:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:177563#eligibility_api:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고의 신청 자격에는 “ESG 경영에 관심있는 국내 모든 대‧중‧소 기업”이 포함되어 있습니다.[KSTARTUP:177563#eligibility_api:0] 다만 수출하지 않는 대기업이 이 항목에 해당하는지는 원문에 구체적으로 설명되어 있지 않아, 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관 안내를 확인하시기 바랍니다.",
+   "error": null,
+   "seconds": 13.492,
+   "llm_calls": 1,
+   "tokens_in": 536,
+   "tokens_out": 101
+  },
+  {
+   "qid": "Q035",
+   "notice_id": "KSTARTUP:177563",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "선정은 어떻게 해? 몇 개 회사 뽑아?",
+   "chunk_ids": [
+    "KSTARTUP:177563#evaluation:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177563#evaluation:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:177563#evaluation:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 수출 중소·중견기업을 위한 ESG 공급망 컨설팅 지원사업」은 선착순으로 500개사를 모집합니다.[KSTARTUP:177563#evaluation:0] 구체적인 선정 방식이나 평가 기준은 수집한 공고 원문에서 확인하지 못했습니다. 자세한 내용은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 13.297,
+   "llm_calls": 1,
+   "tokens_in": 347,
+   "tokens_out": 87
+  },
+  {
+   "qid": "Q036",
+   "notice_id": "KSTARTUP:177563",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "참여하려면 기업이 내야 하는 비용 있어?",
+   "chunk_ids": [],
+   "retrieved": [
+    "KSTARTUP:177563#title_body:0",
+    "KSTARTUP:177563#eligibility_api:0"
+   ],
+   "context": [
+    "KSTARTUP:177563#title_body:0",
+    "KSTARTUP:177563#eligibility_api:0"
+   ],
+   "cited": [],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "제공된 공고 원문에는 참여 기업이 부담해야 하는 비용이 있는지 확인할 수 있는 내용이 없습니다. 수집한 공고 원문에서 확인하지 못했습니다. 자세한 비용 여부는 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 13.503,
+   "llm_calls": 1,
+   "tokens_in": 535,
+   "tokens_out": 61
+  },
+  {
+   "qid": "Q037",
+   "notice_id": "KSTARTUP:179894",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "예비창업자도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179894#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179894#eligibility_api:0",
+    "KSTARTUP:179894#title_body:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:179894#eligibility_api:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 특허출원·등록 비용 바우처 지원사업 18차(하반기 11차)」의 신청 자격에 예비창업자가 포함되어 있습니다.[KSTARTUP:179894#eligibility_api:0] 다만, 구체적인 신청 요건은 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 14.622,
+   "llm_calls": 1,
+   "tokens_in": 505,
+   "tokens_out": 94
+  },
+  {
+   "qid": "Q038",
+   "notice_id": "KSTARTUP:179894",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "선정은 어떻게 심사해?",
+   "chunk_ids": [
+    "KSTARTUP:179894#evaluation:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179894#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:179894#evaluation:0"
+   ],
+   "cited": [
+    "KSTARTUP:179894#evaluation:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 특허출원·등록 비용 바우처 지원사업 18차(하반기 11차)」는 서류 심사와 전화 인터뷰로 심사합니다. [KSTARTUP:179894#evaluation:0] 자세한 사항은 공고 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 14.616,
+   "llm_calls": 1,
+   "tokens_in": 351,
+   "tokens_out": 74
+  },
+  {
+   "qid": "Q039",
+   "notice_id": "KSTARTUP:179894",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어디서 해?",
+   "chunk_ids": [
+    "KSTARTUP:179894#apply_method:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179894#title_body:0"
+   ],
+   "context": [
+    "KSTARTUP:179894#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:179894#title_body:0",
+    "KSTARTUP:179894#title_body:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 특허출원·등록 비용 바우처 지원사업 18차(하반기 11차)」 공고에는 신청을 어디서 하는지 구체적으로 안내되어 있지 않습니다. [KSTARTUP:179894#title_body:0] 수집한 공고 원문에서 신청 사이트나 접수처는 확인하지 못했습니다. 공고 원문과 주관 기관인 (사)한국중소기업발전협회의 안내를 확인해 주세요. [KSTARTUP:179894#title_body:0]",
+   "error": null,
+   "seconds": 15.021,
+   "llm_calls": 1,
+   "tokens_in": 417,
+   "tokens_out": 121
+  },
+  {
+   "qid": "Q040",
+   "notice_id": "KSTARTUP:179894",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "특허 등록 비용은 얼마까지 지원돼? 자부담 있어?",
+   "chunk_ids": [],
+   "retrieved": [
+    "KSTARTUP:179894#title_body:0",
+    "KSTARTUP:179894#support_details:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:179894#support_details:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 특허출원·등록 비용 바우처 지원사업 18차(하반기 11차)」는 특허 등록 1건을 지원한다고 안내합니다.[KSTARTUP:179894#support_details:0] 지원 금액과 자부담 여부는 수집한 공고 원문에서 확인하지 못했습니다. 자세한 내용은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 16.268,
+   "llm_calls": 1,
+   "tokens_in": 503,
+   "tokens_out": 146
+  },
+  {
+   "qid": "Q041",
+   "notice_id": "KSTARTUP:179813",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 8년 됐는데 신청 가능해?",
+   "chunk_ids": [
+    "KSTARTUP:179813#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179813#eligibility_api:0",
+    "KSTARTUP:179813#title_body:0",
+    "KSTARTUP:179813#support_details:0",
+    "KSTARTUP:179813#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:179813#eligibility_api:0",
+    "KSTARTUP:179813#title_body:0",
+    "KSTARTUP:179813#support_details:0",
+    "KSTARTUP:179813#evaluation:0"
+   ],
+   "cited": [
+    "KSTARTUP:179813#eligibility_api:0",
+    "KSTARTUP:179813#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 하반기 서울창업허브 창동 입주기업 모집」의 신청 자격은 창업 7년 이내 창업기업이며, 신산업 분야는 10년 이내 가능합니다. [KSTARTUP:179813#eligibility_api:0] 따라서 창업 8년 된 기업이 해당하는지는 신산업 분야 여부에 따라 달라질 수 있으며, 그 외의 자격 기준은 수집한 공고 원문에서 확인하지 못했습니다. [KSTARTUP:179813#eligibility_api:0] 자세한 내용은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 14.881,
+   "llm_calls": 1,
+   "tokens_in": 858,
+   "tokens_out": 140
+  },
+  {
+   "qid": "Q042",
+   "notice_id": "KSTARTUP:179813",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "입주하면 어떤 지원 받을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179813#support_details:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179813#evaluation:0",
+    "KSTARTUP:179813#title_body:0",
+    "KSTARTUP:179813#support_details:0"
+   ],
+   "context": [
+    "KSTARTUP:179813#evaluation:0",
+    "KSTARTUP:179813#title_body:0",
+    "KSTARTUP:179813#support_details:0"
+   ],
+   "cited": [
+    "KSTARTUP:179813#support_details:0",
+    "KSTARTUP:179813#support_details:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 하반기 서울창업허브 창동 입주기업 모집」에서는 독립 오피스를 포함한 전용 업무공간을 제공하고, 회의실·라운지 등 편의시설 이용을 지원합니다.[KSTARTUP:179813#support_details:0] 데모데이, 창업 교육, 네트워킹 등을 연계한 맞춤형 성장지원과 오픈이노베이션·글로벌 프로그램 연계 및 추천 등 기업 협업 기회도 안내하고 있습니다.[KSTARTUP:179813#support_details:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 16.188,
+   "llm_calls": 1,
+   "tokens_in": 775,
+   "tokens_out": 145
+  },
+  {
+   "qid": "Q043",
+   "notice_id": "KSTARTUP:179813",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "선정 절차는 어떻게 진행돼?",
+   "chunk_ids": [
+    "KSTARTUP:179813#evaluation:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179813#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:179813#evaluation:0"
+   ],
+   "cited": [
+    "KSTARTUP:179813#evaluation:0",
+    "KSTARTUP:179813#evaluation:0",
+    "KSTARTUP:179813#evaluation:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 하반기 서울창업허브 창동 입주기업 모집」은 1차 서면평가를 12월 1일(화) ~ 12월 2일(수)에 진행하고, 2차 발표평가는 12월 3일(목)에 진행합니다. [KSTARTUP:179813#evaluation:0] 최종 선정 및 입주계약 체결은 12월 14일(월) 이후입니다. [KSTARTUP:179813#evaluation:0] 모집 관련 모든 안내는 신청 기업 대표자 연락망으로만 안내 예정이며, 세부 일정은 진행 상황에 따라 일부 조정될 수 있습니다. [KSTARTUP:179813#evaluation:0] 자세한 내용은 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 16.444,
+   "llm_calls": 1,
+   "tokens_in": 424,
+   "tokens_out": 179
+  },
+  {
+   "qid": "Q044",
+   "notice_id": "KSTARTUP:179813",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "입주하면 임대료나 관리비 따로 내야 해?",
+   "chunk_ids": [],
+   "retrieved": [
+    "KSTARTUP:179813#title_body:0",
+    "KSTARTUP:179813#evaluation:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:179813#title_body:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 하반기 서울창업허브 창동 입주기업 모집」 공고에는 입주공간 제공 및 집중 보육을 지원한다고 안내되어 있습니다.[KSTARTUP:179813#title_body:0] 임대료나 관리비의 별도 납부 여부와 금액은 수집한 공고 원문에서 확인하지 못했습니다. 자세한 내용은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 16.279,
+   "llm_calls": 1,
+   "tokens_in": 636,
+   "tokens_out": 99
+  },
+  {
+   "qid": "Q045",
+   "notice_id": "KSTARTUP:177944",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "벤처투자회사도 여기 입점 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177944#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177944#eligibility_api:0",
+    "KSTARTUP:177944#support_details:0",
+    "KSTARTUP:177944#title_body:0",
+    "KSTARTUP:177944#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:177944#eligibility_api:0",
+    "KSTARTUP:177944#support_details:0",
+    "KSTARTUP:177944#title_body:0",
+    "KSTARTUP:177944#evaluation:0"
+   ],
+   "cited": [
+    "KSTARTUP:177944#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고문에는 입주자모집공고일 현재 「벤처투자 촉진에 관한 법률」 제2조제9호 및 제10호에 따른 벤처투자회사를 공급 대상에 포함한다고 명시되어 있습니다.[KSTARTUP:177944#eligibility_api:0] 다만 이는 공고에 기재된 공급 대상 안내이며, 개별 신청 자격 충족 여부는 판단하지 않습니다. 원문과 주관 기관의 안내를 확인하시기 바랍니다.",
+   "error": null,
+   "seconds": 17.948,
+   "llm_calls": 1,
+   "tokens_in": 1002,
+   "tokens_out": 112
+  },
+  {
+   "qid": "Q046",
+   "notice_id": "KSTARTUP:177944",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "첫날 대기자가 여러 명이면 순서는 어떻게 정해?",
+   "chunk_ids": [
+    "KSTARTUP:177944#evaluation:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177944#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:177944#evaluation:0"
+   ],
+   "cited": [
+    "KSTARTUP:177944#evaluation:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[LH한국토지주택공사] 판교제2테크노밸리 기업지원허브 업무지원시설 선착순 수의계약 공고」에 따르면, 선착순 계약 첫날 10:00 현재 대기자가 여러 명이면 순번 추첨에 참여해 순서를 정합니다. 정해진 순번대로 호수를 지정해 계약을 체결합니다. [KSTARTUP:177944#evaluation:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 18.254,
+   "llm_calls": 1,
+   "tokens_in": 486,
+   "tokens_out": 118
+  },
+  {
+   "qid": "Q047",
+   "notice_id": "KSTARTUP:177944",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "계약하러 어디로 가면 돼?",
+   "chunk_ids": [
+    "KSTARTUP:177944#apply_method:0",
+    "KSTARTUP:177944#evaluation:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177944#support_details:0",
+    "KSTARTUP:177944#evaluation:0",
+    "KSTARTUP:177944#title_body:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:177944#evaluation:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "수집한 공고 원문에서 계약 장소는 확인하지 못했습니다. 방문 전 담당자에게 유선으로 문의하라고 안내되어 있습니다.[KSTARTUP:177944#evaluation:0] 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 17.873,
+   "llm_calls": 1,
+   "tokens_in": 786,
+   "tokens_out": 58
+  },
+  {
+   "qid": "Q048",
+   "notice_id": "KSTARTUP:177944",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "임대보증금이랑 월 임대료는 얼마야?",
+   "chunk_ids": [],
+   "retrieved": [
+    "KSTARTUP:177944#apply_method:0",
+    "KSTARTUP:177944#title_body:0",
+    "KSTARTUP:177944#eligibility_api:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:177944#title_body:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[LH한국토지주택공사] 판교제2테크노밸리 기업지원허브 업무지원시설 선착순 수의계약 공고」의 임대보증금과 월 임대료는 수집한 공고 원문에서 확인하지 못했습니다. 자세한 금액은 원문과 주관 기관 안내를 확인해 주세요. [KSTARTUP:177944#title_body:0]",
+   "error": null,
+   "seconds": 18.048,
+   "llm_calls": 1,
+   "tokens_in": 759,
+   "tokens_out": 96
+  },
+  {
+   "qid": "Q049",
+   "notice_id": "KSTARTUP:176090",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "소상공인은 최대 얼마까지 빌릴 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:176090#support_details:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:176090#support_details:0"
+   ],
+   "context": [
+    "KSTARTUP:176090#support_details:0"
+   ],
+   "cited": [
+    "KSTARTUP:176090#support_details:0",
+    "KSTARTUP:176090#support_details:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 용산구 청년기업 융자지원사업」에서 소상공인은 5천만원 이내로 융자 지원을 받을 수 있다고 안내되어 있습니다.[KSTARTUP:176090#support_details:0] 다만 실제 한도는 담보한도에 따라 개인별로 차이가 있습니다.[KSTARTUP:176090#support_details:0] 자세한 내용은 원문과 주관 기관의 안내를 확인하세요.",
+   "error": null,
+   "seconds": 19.727,
+   "llm_calls": 1,
+   "tokens_in": 380,
+   "tokens_out": 102
+  },
+  {
+   "qid": "Q050",
+   "notice_id": "KSTARTUP:176090",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "용산구로 이사 온 지 3개월 됐는데 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:176090#eligibility_api:0",
+    "KSTARTUP:176090#title_body:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:176090#eligibility_api:0",
+    "KSTARTUP:176090#title_body:0",
+    "KSTARTUP:176090#apply_method:0",
+    "KSTARTUP:176090#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:176090#eligibility_api:0",
+    "KSTARTUP:176090#title_body:0",
+    "KSTARTUP:176090#apply_method:0",
+    "KSTARTUP:176090#evaluation:0"
+   ],
+   "cited": [
+    "KSTARTUP:176090#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 용산구 청년기업 융자지원사업」은 용산구에서 6개월 이상 거주 중이고, 용산구에 사업자등록을 한 39세 이하 청년을 대상으로 합니다.[KSTARTUP:176090#eligibility_api:0] 용산구에 이사 온 지 3개월이라면 공고에 적힌 거주 기간 기준에는 미치지 않습니다. 다만 신청 자격 충족 여부는 판단할 수 없으니, 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 20.248,
+   "llm_calls": 1,
+   "tokens_in": 738,
+   "tokens_out": 122
+  },
+  {
+   "qid": "Q051",
+   "notice_id": "KSTARTUP:176090",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어디로 가서 해?",
+   "chunk_ids": [
+    "KSTARTUP:176090#apply_method:0",
+    "KSTARTUP:176090#evaluation:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:176090#eligibility_api:0",
+    "KSTARTUP:176090#evaluation:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:176090#evaluation:0",
+    "KSTARTUP:176090#evaluation:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 용산구 청년기업 융자지원사업」은 해당 월 1일부터 말일까지 융자 신청을 접수합니다.[KSTARTUP:176090#evaluation:0] 신청 장소나 접수 방법은 수집한 공고 원문에서 확인하지 못했습니다. 신용보증서 담보 제공을 원할 경우 신용보증재단 사전상담이 필수입니다.[KSTARTUP:176090#evaluation:0] 자세한 접수처는 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 20.142,
+   "llm_calls": 1,
+   "tokens_in": 514,
+   "tokens_out": 123
+  },
+  {
+   "qid": "Q052",
+   "notice_id": "KSTARTUP:176090",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "융자 금리는 몇 퍼센트고 상환기간은 얼마나 돼?",
+   "chunk_ids": [],
+   "retrieved": [
+    "KSTARTUP:176090#title_body:0",
+    "KSTARTUP:176090#evaluation:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:176090#title_body:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 용산구 청년기업 융자지원사업」 원문에서 융자 금리와 상환기간은 확인하지 못했습니다. [KSTARTUP:176090#title_body:0] 자세한 사항은 공고문으로 확인하시기 바랍니다. 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 21.057,
+   "llm_calls": 1,
+   "tokens_in": 560,
+   "tokens_out": 76
+  },
+  {
+   "qid": "Q053",
+   "notice_id": "KSTARTUP:179841",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "작년에 초기창업패키지 졸업했는데 참가할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179841#eligibility_api:0",
+    "KSTARTUP:179841#title_body:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179841#eligibility_api:0",
+    "KSTARTUP:179841#title_body:0"
+   ],
+   "context": [
+    "KSTARTUP:179841#eligibility_api:0",
+    "KSTARTUP:179841#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:179841#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고의 신청 자격은 ’23년~’26년 초기창업패키지 선정·졸업기업입니다.[KSTARTUP:179841#eligibility_api:0] 따라서 작년에 졸업한 경우는 공고문에 적힌 졸업 연도 범위에 해당합니다. 다만 신청 자격 충족 여부를 확정할 수는 없으니, 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 19.728,
+   "llm_calls": 1,
+   "tokens_in": 546,
+   "tokens_out": 102
+  },
+  {
+   "qid": "Q054",
+   "notice_id": "KSTARTUP:179841",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "참가하면 어떤 지원을 받을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179841#support_details:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179841#title_body:0"
+   ],
+   "context": [
+    "KSTARTUP:179841#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:179841#title_body:0",
+    "KSTARTUP:179841#title_body:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 초기창업패키지 로켓십 IR 경진대회 참가기업 모집 (4회차: 자율 분야)」은 스타트업의 투자유치와 네트워크 확장을 지원하기 위해 개최하는 IR 경진대회입니다. [KSTARTUP:179841#title_body:0] 산업별 특화 투자사를 초청한다고 안내되어 있습니다. [KSTARTUP:179841#title_body:0] 그 밖의 구체적인 지원 내용은 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 21.362,
+   "llm_calls": 1,
+   "tokens_in": 452,
+   "tokens_out": 133
+  },
+  {
+   "qid": "Q055",
+   "notice_id": "KSTARTUP:179841",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "참가기업은 어떤 절차로 선정돼?",
+   "chunk_ids": [
+    "KSTARTUP:179841#evaluation:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179841#title_body:0",
+    "KSTARTUP:179841#eligibility_api:0",
+    "KSTARTUP:179841#evaluation:0",
+    "KSTARTUP:179841#support_details:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:179841#evaluation:0",
+    "KSTARTUP:179841#evaluation:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 초기창업패키지 로켓십 IR 경진대회 참가기업 모집 (4회차: 자율 분야)」은 먼저 신청 자격 요건을 검토하고, 사업계획서를 기반으로 서류평가를 진행합니다.[KSTARTUP:179841#evaluation:0] 이후 투자자 대상 IR 경진대회가 진행됩니다.[KSTARTUP:179841#evaluation:0] 세부 평가 기준이나 단계별 결과 통보 방식은 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 21.976,
+   "llm_calls": 1,
+   "tokens_in": 794,
+   "tokens_out": 132
+  },
+  {
+   "qid": "Q056",
+   "notice_id": "KSTARTUP:179841",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "신청방법·서류",
+   "question": "이메일로 낼 때 사업계획서 말고 다른 서류도 첨부해야 해?",
+   "chunk_ids": [],
+   "retrieved": [
+    "KSTARTUP:179841#evaluation:0",
+    "KSTARTUP:179841#apply_method:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:179841#apply_method:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 초기창업패키지 로켓십 IR 경진대회 참가기업 모집 (4회차: 자율 분야)」은 이메일로 접수하며, 접수 주소는 ac4@cntt.co.kr입니다.[KSTARTUP:179841#apply_method:0] 사업계획서 외에 첨부해야 하는 서류가 있는지는 수집한 공고 원문에서 확인하지 못했습니다. 제출 서류는 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 21.97,
+   "llm_calls": 1,
+   "tokens_in": 464,
+   "tokens_out": 162
+  },
+  {
+   "qid": "Q057",
+   "notice_id": "KSTARTUP:177681",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "아직 충남에 회사가 없는데 신청 가능해?",
+   "chunk_ids": [
+    "KSTARTUP:177681#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177681#eligibility_api:0",
+    "KSTARTUP:177681#title_body:0",
+    "KSTARTUP:177681#support_details:0",
+    "KSTARTUP:177681#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:177681#eligibility_api:0",
+    "KSTARTUP:177681#title_body:0",
+    "KSTARTUP:177681#support_details:0",
+    "KSTARTUP:177681#evaluation:0"
+   ],
+   "cited": [
+    "KSTARTUP:177681#eligibility_api:0",
+    "KSTARTUP:177681#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고는 신청 자격을 「충남 도내 유망 스타트업(또는 26년 내 충남 이전 예정 기업)」으로 안내하고 있습니다. [KSTARTUP:177681#eligibility_api:0] 따라서 현재 충남에 회사가 없더라도 26년 내 충남 이전 예정 기업에 해당하는 경우가 자격에 포함된다고 원문에 적혀 있습니다. [KSTARTUP:177681#eligibility_api:0] 다만 신청 자격 충족 여부는 판단할 수 없으니, 공고 원문과 주관 기관 안내를 확인하시기 바랍니다.",
+   "error": null,
+   "seconds": 22.805,
+   "llm_calls": 1,
+   "tokens_in": 1055,
+   "tokens_out": 135
+  },
+  {
+   "qid": "Q058",
+   "notice_id": "KSTARTUP:177681",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "선정되면 어떤 지원을 받을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177681#support_details:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177681#evaluation:0",
+    "KSTARTUP:177681#support_details:0",
+    "KSTARTUP:177681#title_body:0"
+   ],
+   "context": [
+    "KSTARTUP:177681#evaluation:0",
+    "KSTARTUP:177681#support_details:0",
+    "KSTARTUP:177681#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:177681#support_details:0",
+    "KSTARTUP:177681#support_details:0",
+    "KSTARTUP:177681#support_details:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「충남 벤처투자포럼 및 IR 컨설팅 지원 사업 참여기업 모집」에는 1:1 맞춤형 IR 컨설팅과 투자자 관점의 IR 피치덱 개선·리디자인 지원이 포함됩니다. [KSTARTUP:177681#support_details:0] 전문 투자자 앞에서 발표와 질의응답을 하는 비공개 사전 IR, 연 4회 충남 벤처투자 포럼을 통한 네트워킹 및 공개 IR 기회도 제공됩니다. [KSTARTUP:177681#support_details:0] 운영사 보유 펀드를 통한 직접 투자 검토, 국내외 투자자 네트워크를 활용한 후속 투자유치·공동투자 연계, 투자자 미팅 이후 후속 관리도 지원 내용에 포함됩니다. [KSTARTUP:177681#support_details:0] 구체적인 지원 내용은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 23.915,
+   "llm_calls": 1,
+   "tokens_in": 926,
+   "tokens_out": 215
+  },
+  {
+   "qid": "Q059",
+   "notice_id": "KSTARTUP:177681",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "선정 절차는 어떻게 돼?",
+   "chunk_ids": [
+    "KSTARTUP:177681#evaluation:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177681#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:177681#evaluation:0"
+   ],
+   "cited": [
+    "KSTARTUP:177681#evaluation:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「충남 벤처투자포럼 및 IR 컨설팅 지원 사업 참여기업 모집」의 선정 절차는 신청접수, 요건검토, 기업진단 및 서면 검토, 선정 결과 안내 순입니다. [KSTARTUP:177681#evaluation:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 22.802,
+   "llm_calls": 1,
+   "tokens_in": 349,
+   "tokens_out": 83
+  },
+  {
+   "qid": "Q060",
+   "notice_id": "KSTARTUP:177681",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "몇 개 기업이나 뽑아?",
+   "chunk_ids": [],
+   "retrieved": [
+    "KSTARTUP:177681#evaluation:0",
+    "KSTARTUP:177681#title_body:0",
+    "KSTARTUP:177681#eligibility_api:0",
+    "KSTARTUP:177681#support_details:0"
+   ],
+   "context": [],
+   "cited": [
+    "KSTARTUP:177681#evaluation:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "모집 공고 원문에서 선정 기업 수는 확인하지 못했습니다. 선정 절차는 신청접수, 요건검토, 기업진단 및 서면 검토, 선정 결과 안내 순으로 안내되어 있습니다. [KSTARTUP:177681#evaluation:0] 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 25.215,
+   "llm_calls": 1,
+   "tokens_in": 1052,
+   "tokens_out": 74
+  },
+  {
+   "qid": "Q061",
+   "notice_id": "BIZINFO:PBLN_000000000125778",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "시제품 제작이랑 시험평가 지원은 얼마 정도 해줘? 현금으로 주는 거야?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000125778#title_summary:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-508:0",
+    "BIZINFO:PBLN_000000000125778#att_benefit@f0-744:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000125778#att_benefit@f0-744:0",
+    "BIZINFO:PBLN_000000000125778#title_summary:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-508:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0",
+    "BIZINFO:PBLN_000000000125778#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125778#att_benefit@f0-744:1",
+    "BIZINFO:PBLN_000000000125778#att_criterion@f0-1927:0",
+    "BIZINFO:PBLN_000000000125778#att_period@f0-2522:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000125778#att_benefit@f0-744:0",
+    "BIZINFO:PBLN_000000000125778#title_summary:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-508:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0",
+    "BIZINFO:PBLN_000000000125778#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125778#att_benefit@f0-744:1"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000125778#att_benefit@f0-744:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-508:0",
+    "BIZINFO:PBLN_000000000125778#att_benefit@f0-744:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 미래모빌리티 인지부품 기능안전 시험지원 기반구축사업 기술서비스 수혜기업 모집 공고」에서 시제품 제작 지원은 건당 15,000천원 내외, 시험평가 지원은 건당 5,000천원 내외로 안내되어 있습니다. [BIZINFO:PBLN_000000000125778#att_benefit@f0-744:0] 지원은 현금이 아니라 지원기관의 전문인력과 장비를 활용한 현물(직접)지원 방식입니다. [BIZINFO:PBLN_000000000125778#att_eligibility@f0-508:0] 세부 지원 범위는 기업의 기술 수준과 필요성에 따라 선정평가 및 협의를 통해 조정될 수 있습니다. [BIZINFO:PBLN_000000000125778#att_benefit@f0-744:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 24.028,
+   "llm_calls": 1,
+   "tokens_in": 2078,
+   "tokens_out": 222
+  },
+  {
+   "qid": "Q062",
+   "notice_id": "BIZINFO:PBLN_000000000125778",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "기업부설연구소 없으면 신청 못 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000125778#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0",
+    "BIZINFO:PBLN_000000000125778#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125778#title_summary:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-508:0",
+    "BIZINFO:PBLN_000000000125778#att_criterion@f0-1927:0",
+    "BIZINFO:PBLN_000000000125778#att_method@f0-2582:0",
+    "BIZINFO:PBLN_000000000125778#att_period@f0-2522:0",
+    "BIZINFO:PBLN_000000000125778#att_benefit@f0-744:1"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0",
+    "BIZINFO:PBLN_000000000125778#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125778#title_summary:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-508:0",
+    "BIZINFO:PBLN_000000000125778#att_criterion@f0-1927:0",
+    "BIZINFO:PBLN_000000000125778#att_method@f0-2582:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-508:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고에는 신청자격으로 국내에 본사 또는 공장과 기업부설연구소를 보유한 중소·중견기업이라고 기재되어 있습니다.[BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0] 따라서 기업부설연구소가 없는 경우는 공고문상 명시된 해당 자격 요건을 충족하지 않습니다. 다만 예외 인정 여부는 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관인 한국전자기술연구원에 확인하시기 바랍니다.[BIZINFO:PBLN_000000000125778#att_eligibility@f0-508:0]",
+   "error": null,
+   "seconds": 24.595,
+   "llm_calls": 1,
+   "tokens_in": 1957,
+   "tokens_out": 160
+  },
+  {
+   "qid": "Q063",
+   "notice_id": "BIZINFO:PBLN_000000000125778",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 접수해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000125778#apply_method:0",
+    "BIZINFO:PBLN_000000000125778#att_method@f0-2582:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000125778#att_method@f0-2582:0",
+    "BIZINFO:PBLN_000000000125778#att_period@f0-2522:0",
+    "BIZINFO:PBLN_000000000125778#att_criterion@f0-1927:0",
+    "BIZINFO:PBLN_000000000125778#apply_method:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0",
+    "BIZINFO:PBLN_000000000125778#att_benefit@f0-744:1",
+    "BIZINFO:PBLN_000000000125778#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125778#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000125778#att_method@f0-2582:0",
+    "BIZINFO:PBLN_000000000125778#att_period@f0-2522:0",
+    "BIZINFO:PBLN_000000000125778#att_criterion@f0-1927:0",
+    "BIZINFO:PBLN_000000000125778#apply_method:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0",
+    "BIZINFO:PBLN_000000000125778#att_benefit@f0-744:1"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000125778#att_method@f0-2582:0",
+    "BIZINFO:PBLN_000000000125778#apply_method:0",
+    "BIZINFO:PBLN_000000000125778#att_period@f0-2522:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 미래모빌리티 인지부품 기능안전 시험지원 기반구축사업 기술서비스 수혜기업 모집 공고」는 신청기간 내 이메일로 접수합니다.[BIZINFO:PBLN_000000000125778#att_method@f0-2582:0] 접수 이메일은 jaephil@keti.re.kr입니다.[BIZINFO:PBLN_000000000125778#apply_method:0] 신청기간은 2026.08.20. ~ 마감 시이며, 접수기간 내 상시접수하고 선착순으로 조기마감될 수 있습니다.[BIZINFO:PBLN_000000000125778#att_period@f0-2522:0] 자세한 접수 내용은 공고 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 24.703,
+   "llm_calls": 1,
+   "tokens_in": 1366,
+   "tokens_out": 181
+  },
+  {
+   "qid": "Q064",
+   "notice_id": "BIZINFO:PBLN_000000000125778",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "선정되면 기업 자부담금 내야 해?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000125778#att_criterion@f0-1927:0",
+    "BIZINFO:PBLN_000000000125778#att_exclusion@f0-2475:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0",
+    "BIZINFO:PBLN_000000000125778#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125778#att_benefit@f0-744:0",
+    "BIZINFO:PBLN_000000000125778#title_summary:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-508:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000125778#att_benefit@f0-744:0",
+    "BIZINFO:PBLN_000000000125778#att_benefit@f0-744:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 미래모빌리티 인지부품 기능안전 시험지원 기반구축사업 기술서비스 수혜기업 모집 공고」에 수혜기업의 자부담금 납부 여부나 금액은 명시되어 있지 않습니다. [BIZINFO:PBLN_000000000125778#att_benefit@f0-744:0] 지원은 지원기관의 전문인력 및 구축 장비를 활용한 직접지원(현물지원) 방식이라고 안내되어 있습니다. [BIZINFO:PBLN_000000000125778#att_benefit@f0-744:0] 자부담 관련 내용은 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 28.304,
+   "llm_calls": 1,
+   "tokens_in": 2317,
+   "tokens_out": 170
+  },
+  {
+   "qid": "Q065",
+   "notice_id": "BIZINFO:PBLN_000000000127061",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 5년 된 회사도 참가할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0",
+    "BIZINFO:PBLN_000000000127061#eligibility_api:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0",
+    "BIZINFO:PBLN_000000000127061#title_summary:0",
+    "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0",
+    "BIZINFO:PBLN_000000000127061#eligibility_api:0",
+    "BIZINFO:PBLN_000000000127061#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0",
+    "BIZINFO:PBLN_000000000127061#title_summary:0",
+    "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0",
+    "BIZINFO:PBLN_000000000127061#eligibility_api:0",
+    "BIZINFO:PBLN_000000000127061#apply_method:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0",
+    "BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고에는 창업 중소기업을 「창업기업 확인을 받은 중소기업 또는 7년 이내 창업한 중소기업」으로 안내하고 있습니다.[BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0] 또한 사업자등록증상 주소가 경기지역 소재(본점 또는 지점)여야 하며, 해당 요건은 신청일 현재 유효해야 합니다.[BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0] 따라서 창업한 지 5년 된 회사에 관한 세부 요건은 원문을 확인하시고, 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 25.538,
+   "llm_calls": 1,
+   "tokens_in": 1221,
+   "tokens_out": 164
+  },
+  {
+   "qid": "Q066",
+   "notice_id": "BIZINFO:PBLN_000000000127061",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "채용 조건 같은 거 따로 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000127061#att_exclusion@f0-1197:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000127061#att_exclusion@f0-1197:0",
+    "BIZINFO:PBLN_000000000127061#title_summary:0",
+    "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000127061#att_exclusion@f0-1197:0",
+    "BIZINFO:PBLN_000000000127061#title_summary:0",
+    "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000127061#att_exclusion@f0-1197:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "네, 필수조건으로 4대보험 가입과 연봉 3,000만원 이상 정규직 채용이 명시되어 있습니다. 인턴을 채용하는 경우에는 정규직 전환 조건이 포함된 경우 인정됩니다. [BIZINFO:PBLN_000000000127061#att_exclusion@f0-1197:0] 자세한 조건은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 27.507,
+   "llm_calls": 1,
+   "tokens_in": 1072,
+   "tokens_out": 99
+  },
+  {
+   "qid": "Q067",
+   "notice_id": "BIZINFO:PBLN_000000000127061",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "참가비 내야 돼? 신청은 어디서 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0",
+    "BIZINFO:PBLN_000000000127061#apply_method:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0",
+    "BIZINFO:PBLN_000000000127061#title_summary:0",
+    "BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0",
+    "BIZINFO:PBLN_000000000127061#att_period@f0-1587:0",
+    "BIZINFO:PBLN_000000000127061#eligibility_api:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0",
+    "BIZINFO:PBLN_000000000127061#title_summary:0",
+    "BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0",
+    "BIZINFO:PBLN_000000000127061#att_period@f0-1587:0",
+    "BIZINFO:PBLN_000000000127061#eligibility_api:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0",
+    "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0",
+    "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경기] 2026년 경기지역 중소기업 온라인 채용관 참가기업 모집 공고」의 참가비용은 무료이며, 기업부담금은 없습니다.[BIZINFO:PBLN_000000000127061#att_method@f0-1630:0] 신청은 모집분야에 따라 ① 혁신형 중소기업(사람인) 또는 ② 창업 중소기업(잡코리아) 중 한 가지를 선택해 온라인 구글폼으로 하면 됩니다.[BIZINFO:PBLN_000000000127061#att_method@f0-1630:0] 혁신형 중소기업 신청 링크는 https://forms.gle/1grqffJrKyAmoCXx7, 창업 중소기업 신청 링크는 https://forms.gle/wQUvqYUQy3DemcQD7 입니다.[BIZINFO:PBLN_000000000127061#att_method@f0-1630:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 26.766,
+   "llm_calls": 1,
+   "tokens_in": 1187,
+   "tokens_out": 233
+  },
+  {
+   "qid": "Q068",
+   "notice_id": "BIZINFO:PBLN_000000000127061",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "온라인 채용관은 언제부터 언제까지 운영돼?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000127061#title_summary:0",
+    "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0",
+    "BIZINFO:PBLN_000000000127061#att_exclusion@f0-1197:0",
+    "BIZINFO:PBLN_000000000127061#apply_method:0",
+    "BIZINFO:PBLN_000000000127061#att_period@f0-1587:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000127061#title_summary:0",
+    "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0",
+    "BIZINFO:PBLN_000000000127061#att_exclusion@f0-1197:0",
+    "BIZINFO:PBLN_000000000127061#apply_method:0",
+    "BIZINFO:PBLN_000000000127061#att_period@f0-1587:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000127061#att_period@f0-1587:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경기] 2026년 경기지역 중소기업 온라인 채용관 참가기업 모집 공고」에서 확인되는 신청기간은 2026. 10. 6.(화)부터 모집분야별 선착순 50개사까지입니다.[BIZINFO:PBLN_000000000127061#att_period@f0-1587:0] 온라인 채용관의 실제 운영 시작일과 종료일은 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 34.045,
+   "llm_calls": 1,
+   "tokens_in": 1309,
+   "tokens_out": 122
+  },
+  {
+   "qid": "Q069",
+   "notice_id": "BIZINFO:PBLN_000000000120389",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "컨설팅 신청은 어떻게 하면 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000120389#apply_method:0",
+    "BIZINFO:PBLN_000000000120389#att_method@f0-401:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000120389#att_method@f0-401:0",
+    "BIZINFO:PBLN_000000000120389#title_summary:0",
+    "BIZINFO:PBLN_000000000120389#att_benefit@f0-263:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000120389#att_method@f0-401:0",
+    "BIZINFO:PBLN_000000000120389#att_method@f0-401:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경기] 시흥시 2026년 시흥산업진흥원 수출입 컨설팅 운영 공고」에 따르면, 신청은 사전 유선연락 후 이메일로 예약하는 방식입니다.[BIZINFO:PBLN_000000000120389#att_method@f0-401:0] 첨부된 「[붙임2-1] 컨설팅 (홈페이지·방문) 신청서」에는 업체 정보와 상담유형, 세부 상담 요청사항 등을 작성하도록 되어 있습니다.[BIZINFO:PBLN_000000000120389#att_method@f0-401:0] 유선 연락처와 이메일 주소는 수집한 공고 원문에서 확인하지 못했습니다. 자세한 신청 절차와 연락처는 공고 원문 및 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 27.428,
+   "llm_calls": 1,
+   "tokens_in": 941,
+   "tokens_out": 185
+  },
+  {
+   "qid": "Q070",
+   "notice_id": "BIZINFO:PBLN_000000000120389",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "시흥 말고 다른 지역 회사도 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000120389#title_summary:0",
+    "BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000120389#title_summary:0",
+    "BIZINFO:PBLN_000000000120389#att_method@f0-401:0",
+    "BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0",
+    "BIZINFO:PBLN_000000000120389#att_benefit@f0-263:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경기] 시흥시 2026년 시흥산업진흥원 수출입 컨설팅 운영 공고」의 지원대상은 시흥시 소재 중소기업으로 안내되어 있습니다.[BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0] 시흥시 외 지역 회사의 지원 여부는 수집한 공고 원문에서 확인하지 못했습니다. 자세한 내용은 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 27.153,
+   "llm_calls": 1,
+   "tokens_in": 1032,
+   "tokens_out": 112
+  },
+  {
+   "qid": "Q071",
+   "notice_id": "BIZINFO:PBLN_000000000120389",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "어떤 분야로 상담받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000120389#att_benefit@f0-263:0",
+    "BIZINFO:PBLN_000000000120389#att_method@f0-401:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000120389#att_benefit@f0-263:0",
+    "BIZINFO:PBLN_000000000120389#att_method@f0-401:0",
+    "BIZINFO:PBLN_000000000120389#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000120389#att_benefit@f0-263:0",
+    "BIZINFO:PBLN_000000000120389#att_method@f0-401:0",
+    "BIZINFO:PBLN_000000000120389#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000120389#att_method@f0-401:0",
+    "BIZINFO:PBLN_000000000120389#att_benefit@f0-263:0",
+    "BIZINFO:PBLN_000000000120389#att_method@f0-401:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경기] 시흥시 2026년 시흥산업진흥원 수출입 컨설팅 운영 공고」의 상담 유형은 수출입신고·FTA, 물류·통관, 기업 경영 관리, 판로, 수출보험, 해외인증, 무역지원, 기타입니다.[BIZINFO:PBLN_000000000120389#att_method@f0-401:0] 지원 내용으로 수출 관련 기업 애로 상담과 수출입 종합 컨설팅도 안내되어 있습니다.[BIZINFO:PBLN_000000000120389#att_benefit@f0-263:0] 세부 상담 요청사항은 신청서에 작성하도록 되어 있습니다.[BIZINFO:PBLN_000000000120389#att_method@f0-401:0] 자세한 사항은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 29.553,
+   "llm_calls": 1,
+   "tokens_in": 940,
+   "tokens_out": 200
+  },
+  {
+   "qid": "Q072",
+   "notice_id": "BIZINFO:PBLN_000000000120389",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "컨설팅 받는 데 비용이 들어? 무료야?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000120389#title_summary:0",
+    "BIZINFO:PBLN_000000000120389#att_benefit@f0-263:0",
+    "BIZINFO:PBLN_000000000120389#att_method@f0-401:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000120389#att_benefit@f0-263:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "수집한 공고 원문에서 컨설팅 비용이나 무료 여부는 확인하지 못했습니다. 공고에는 수출 관련 기업 애로 상담과 수출입 종합 컨설팅 등을 지원한다고 안내되어 있지만, 비용에 관한 내용은 없습니다.[BIZINFO:PBLN_000000000120389#att_benefit@f0-263:0] 자세한 비용 여부는 원문과 주관 기관인 시흥산업진흥원에 확인해 주세요.",
+   "error": null,
+   "seconds": 28.874,
+   "llm_calls": 1,
+   "tokens_in": 944,
+   "tokens_out": 106
+  },
+  {
+   "qid": "Q073",
+   "notice_id": "BIZINFO:PBLN_000000000123743",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "홍보물 제작비만 따로 지원받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000123743#att_benefit@f0-917:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000123743#att_benefit@f0-829:0",
+    "BIZINFO:PBLN_000000000123743#title_summary:0",
+    "BIZINFO:PBLN_000000000123743#att_benefit@f0-917:0",
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1416:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1669:0",
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-2301:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1367:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000123743#att_benefit@f0-829:0",
+    "BIZINFO:PBLN_000000000123743#title_summary:0",
+    "BIZINFO:PBLN_000000000123743#att_benefit@f0-917:0",
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1416:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1669:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000123743#att_benefit@f0-917:0",
+    "BIZINFO:PBLN_000000000123743#att_benefit@f0-917:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "홍보비는 전체 지원금의 20% 이내에서 지원 가능하며, 홍보비 단독으로는 지원 불가합니다.[BIZINFO:PBLN_000000000123743#att_benefit@f0-917:0] 따라서 홍보물 제작비만 따로 지원받을 수는 없습니다.[BIZINFO:PBLN_000000000123743#att_benefit@f0-917:0] 세부 지원 항목은 「[경기] 포천시 2026년 2차 중소기업 전시(박람)회 출전 지원사업 모집 공고」 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 30.822,
+   "llm_calls": 1,
+   "tokens_in": 2069,
+   "tokens_out": 149
+  },
+  {
+   "qid": "Q074",
+   "notice_id": "BIZINFO:PBLN_000000000123743",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "지방세 체납 처분 받은 적 있으면 신청 못 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1669:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1367:0",
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-2301:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1416:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1669:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1367:0",
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-2301:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1416:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경기] 포천시 2026년 2차 중소기업 전시(박람)회 출전 지원사업 모집 공고」에는 세무당국에 의한 국세·지방세 체납처분을 받은 기업을 지원제외대상으로 명시하고 있습니다.[BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0] 다만, 이를 근거로 개별 기업의 신청 가능 여부를 판단할 수는 없습니다. 원문과 주관 기관 안내를 확인하시기 바랍니다.",
+   "error": null,
+   "seconds": 30.771,
+   "llm_calls": 1,
+   "tokens_in": 1680,
+   "tokens_out": 127
+  },
+  {
+   "qid": "Q075",
+   "notice_id": "BIZINFO:PBLN_000000000123743",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청서류는 어떤 파일로 내면 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000123743#att_method@f0-2583:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000123743#att_method@f0-2583:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1367:0",
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-2301:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1416:0",
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1669:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000123743#att_method@f0-2583:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1367:0",
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-2301:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1416:0",
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1669:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000123743#att_method@f0-2583:0",
+    "BIZINFO:PBLN_000000000123743#att_method@f0-2583:0",
+    "BIZINFO:PBLN_000000000123743#att_method@f0-2583:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경기] 포천시 2026년 2차 중소기업 전시(박람)회 출전 지원사업 모집 공고」는 홈페이지(산업지원정보시스템)로 접수하며, PDF 파일과 원본파일(한글)을 둘 다 제출해야 합니다.[BIZINFO:PBLN_000000000123743#att_method@f0-2583:0] PDF 파일 제출 시 사본 서류에 원본대조필 날인이 필요합니다.[BIZINFO:PBLN_000000000123743#att_method@f0-2583:0] 접수 마감 (12월 1일) 이후에는 제출 서류를 접수할 수 없습니다.[BIZINFO:PBLN_000000000123743#att_method@f0-2583:0] 제출 방법과 세부 사항은 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 29.268,
+   "llm_calls": 1,
+   "tokens_in": 1891,
+   "tokens_out": 199
+  },
+  {
+   "qid": "Q076",
+   "notice_id": "BIZINFO:PBLN_000000000123743",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "평가·선정",
+   "question": "평가 점수는 어떤 항목으로 매기는 거야?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1669:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1416:0",
+    "BIZINFO:PBLN_000000000123743#att_benefit@f0-829:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1367:0",
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-2301:0",
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0",
+    "BIZINFO:PBLN_000000000123743#att_benefit@f0-917:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1367:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1669:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "수집한 공고 원문에서 평가점수를 구성하는 세부 항목은 확인하지 못했습니다. 원문에는 접수기간 내 지원신청 서류를 제출한 기업을 평가 대상으로 한다고만 나와 있습니다.[BIZINFO:PBLN_000000000123743#att_criterion@f0-1367:0] 평가점수 60점 미만은 지원 대상에서 제외되고, 각 지원순위 그룹 안에서는 점수가 높은 순으로 평가한다고 안내합니다.[BIZINFO:PBLN_000000000123743#att_criterion@f0-1669:0] 자세한 평가 항목은 공고 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 32.701,
+   "llm_calls": 1,
+   "tokens_in": 1814,
+   "tokens_out": 155
+  },
+  {
+   "qid": "Q077",
+   "notice_id": "BIZINFO:PBLN_000000000126464",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "자부담은 얼마나 내야 돼? 안 낼 수도 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126464#att_benefit@f0-597:0",
+    "BIZINFO:PBLN_000000000126464#att_benefit@f0-724:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "수집한 공고 원문에서 확인하지 못했습니다. 자부담 금액과 면제 여부도 수집한 공고 원문에서 확인하지 못했습니다. 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 29.523,
+   "llm_calls": 1,
+   "tokens_in": 277,
+   "tokens_out": 53
+  },
+  {
+   "qid": "Q078",
+   "notice_id": "BIZINFO:PBLN_000000000126464",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "프랜차이즈 가맹점도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126464#att_exclusion@f0-361:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126464#att_exclusion@f0-361:0",
+    "BIZINFO:PBLN_000000000126464#att_benefit@f0-724:0",
+    "BIZINFO:PBLN_000000000126464#att_method@f0-1092:0",
+    "BIZINFO:PBLN_000000000126464#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000126464#att_exclusion@f0-361:0",
+    "BIZINFO:PBLN_000000000126464#att_benefit@f0-724:0",
+    "BIZINFO:PBLN_000000000126464#att_method@f0-1092:0",
+    "BIZINFO:PBLN_000000000126464#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000126464#att_exclusion@f0-361:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[전남광주] 2026년 소상공인 IP출원(상표출원) 지원사업 소상공인 수혜자 모집 공고」에는 프랜차이즈 가맹점이 지원제외 대상이라고 명시되어 있습니다.[BIZINFO:PBLN_000000000126464#att_exclusion@f0-361:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 30.899,
+   "llm_calls": 1,
+   "tokens_in": 1168,
+   "tokens_out": 102
+  },
+  {
+   "qid": "Q079",
+   "notice_id": "BIZINFO:PBLN_000000000126464",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "온라인으로 신청하려면 어디로 들어가?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126464#att_method@f0-1156:0",
+    "BIZINFO:PBLN_000000000126464#apply_method:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126464#apply_method:0",
+    "BIZINFO:PBLN_000000000126464#att_method@f0-1156:0",
+    "BIZINFO:PBLN_000000000126464#title_summary:0",
+    "BIZINFO:PBLN_000000000126464#att_method@f0-1092:0",
+    "BIZINFO:PBLN_000000000126464#att_benefit@f0-724:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000126464#apply_method:0",
+    "BIZINFO:PBLN_000000000126464#att_method@f0-1156:0",
+    "BIZINFO:PBLN_000000000126464#title_summary:0",
+    "BIZINFO:PBLN_000000000126464#att_method@f0-1092:0",
+    "BIZINFO:PBLN_000000000126464#att_benefit@f0-724:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000126464#att_method@f0-1156:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "온라인 신청은 전남지식재산센터의 접수 페이지 https://pms.ripc.org/smallbiz 로 들어가시면 됩니다.[BIZINFO:PBLN_000000000126464#att_method@f0-1156:0] 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 30.843,
+   "llm_calls": 1,
+   "tokens_in": 1248,
+   "tokens_out": 70
+  },
+  {
+   "qid": "Q080",
+   "notice_id": "BIZINFO:PBLN_000000000126464",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "예전에 이 사업으로 상표출원 지원받았는데 또 신청해도 돼?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126464#title_summary:0",
+    "BIZINFO:PBLN_000000000126464#att_benefit@f0-724:0",
+    "BIZINFO:PBLN_000000000126464#att_benefit@f0-597:0",
+    "BIZINFO:PBLN_000000000126464#att_method@f0-1092:0",
+    "BIZINFO:PBLN_000000000126464#att_exclusion@f0-361:0",
+    "BIZINFO:PBLN_000000000126464#att_eligibility@f0-263:0",
+    "BIZINFO:PBLN_000000000126464#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126464#att_benefit@f0-684:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000126464#att_benefit@f0-597:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[전남광주] 2026년 소상공인 IP출원(상표출원) 지원사업 소상공인 수혜자 모집 공고」에는 과거에 지원받은 소상공인의 재신청 가능 여부가 명시되어 있지 않습니다. 수집한 공고 원문에서 확인하지 못했습니다. 지원 여부는 전남지식재산센터 전문컨설턴트 상담 후 심의위원회에서 결정된다고 안내되어 있습니다.[BIZINFO:PBLN_000000000126464#att_benefit@f0-597:0] 재신청 가능 여부는 원문과 주관 기관인 전남지식재산센터에 확인해 주세요.",
+   "error": null,
+   "seconds": 69.429,
+   "llm_calls": 1,
+   "tokens_in": 1462,
+   "tokens_out": 223
+  },
+  {
+   "qid": "Q081",
+   "notice_id": "BIZINFO:PBLN_000000000125144",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "인턴 인건비 얼마나 지원돼? 모자라는 건 누가 내?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-346:0",
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0",
+    "BIZINFO:PBLN_000000000125144#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0",
+    "BIZINFO:PBLN_000000000125144#title_summary:0",
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-321:0",
+    "BIZINFO:PBLN_000000000125144#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-908:0",
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-346:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0",
+    "BIZINFO:PBLN_000000000125144#title_summary:0",
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-321:0",
+    "BIZINFO:PBLN_000000000125144#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-908:0",
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-346:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-346:0",
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경기] 2026년 에너지기술공유대학(ETU) 산업체 연계 인턴십 참여기업 모집 공고」는 기업당 1,000,000원을 지원하는 것으로 안내합니다.[BIZINFO:PBLN_000000000125144#att_benefit@f0-346:0] 지원금을 초과하는 인건비는 참여기업이 부담하며, 기업 부담액은 최저임금 등 관련 법령을 준수하는 선에서 자유롭게 지정할 수 있습니다.[BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0] 세부 사항은 공고 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 32.606,
+   "llm_calls": 1,
+   "tokens_in": 1497,
+   "tokens_out": 160
+  },
+  {
+   "qid": "Q082",
+   "notice_id": "BIZINFO:PBLN_000000000125144",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "본사는 서울인데 공장이 경기도에 있어도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000125144#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-908:0",
+    "BIZINFO:PBLN_000000000125144#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-908:0",
+    "BIZINFO:PBLN_000000000125144#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125144#title_summary:0",
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-321:0",
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0",
+    "BIZINFO:PBLN_000000000125144#att_period@f0-1062:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-908:0",
+    "BIZINFO:PBLN_000000000125144#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125144#title_summary:0",
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-321:0",
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0",
+    "BIZINFO:PBLN_000000000125144#att_period@f0-1062:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000125144#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125144#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고는 경기도 내 사업장에 본사 또는 공장이 있는 에너지 관련 기업을 신청자격으로 명시하고 있습니다.[BIZINFO:PBLN_000000000125144#eligibility_api:0] 따라서 본사가 서울이어도 경기도에 공장이 있다면 해당 사업장 요건에 부합할 수 있습니다. 다만 에너지 관련 기업이어야 하며, 에너지기술공유대학 핵심 분야 관련 기술을 활용하거나 에너지 분야 사업을 영위하는 기업이어야 한다고 안내되어 있습니다.[BIZINFO:PBLN_000000000125144#eligibility_api:0] 원문과 주관 기관 안내를 확인하시기 바랍니다.",
+   "error": null,
+   "seconds": 58.169,
+   "llm_calls": 1,
+   "tokens_in": 1503,
+   "tokens_out": 152
+  },
+  {
+   "qid": "Q083",
+   "notice_id": "BIZINFO:PBLN_000000000125144",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어디로 하고 뭘 내야 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000125144#apply_method:0",
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0",
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-908:0",
+    "BIZINFO:PBLN_000000000125144#title_summary:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0",
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경기] 2026년 에너지기술공유대학(ETU) 산업체 연계 인턴십 참여기업 모집 공고」에는 신청 접수 후 기업-학생 매칭을 진행한다고 안내되어 있습니다.[BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0]  \n제출 서류는 참여신청서, 채용 계획서, 사업자등록증입니다.[BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0]  \n구체적인 접수처는 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 32.456,
+   "llm_calls": 1,
+   "tokens_in": 1136,
+   "tokens_out": 160
+  },
+  {
+   "qid": "Q084",
+   "notice_id": "BIZINFO:PBLN_000000000125144",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "기업 한 곳당 인턴 몇 명까지 받을 수 있어?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0",
+    "BIZINFO:PBLN_000000000125144#title_summary:0",
+    "BIZINFO:PBLN_000000000125144#att_period@f0-1062:0",
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-321:0",
+    "BIZINFO:PBLN_000000000125144#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-346:0",
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-908:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-346:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경기] 2026년 에너지기술공유대학(ETU) 산업체 연계 인턴십 참여기업 모집 공고」에는 기업당 지원금이 1,000,000원이라고 기재되어 있지만, 기업 한 곳당 인턴 인원 상한은 수집한 공고 원문에서 확인하지 못했습니다.[BIZINFO:PBLN_000000000125144#att_benefit@f0-346:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 33.385,
+   "llm_calls": 1,
+   "tokens_in": 1426,
+   "tokens_out": 189
+  },
+  {
+   "qid": "Q085",
+   "notice_id": "BIZINFO:PBLN_000000000128138",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "개인이면 최대 얼마까지 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:0",
+    "BIZINFO:PBLN_000000000128138#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:1",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:6",
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:2",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:0",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:2",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:4",
+    "BIZINFO:PBLN_000000000128138#att_period@f0-426:0",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:3"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:1",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:6",
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:2",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:0",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:2",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:4"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:0",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[부산] 수영구 2027년 수산자원보호 직불제사업 신청 공고」에 따르면 개인의 지급상한은 최대 90톤(6,000만원)입니다.[BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:0] 실제 지급액은 어선 톤수에 따른 산정 방식이 적용됩니다.[BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:0] 자세한 내용은 원문과 주관 기관 안내를 확인하시기 바랍니다.",
+   "error": null,
+   "seconds": 34.169,
+   "llm_calls": 1,
+   "tokens_in": 3954,
+   "tokens_out": 136
+  },
+  {
+   "qid": "Q086",
+   "notice_id": "BIZINFO:PBLN_000000000128138",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "혼자서 개인으로 신청해도 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:1",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:6",
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:0",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:2",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:0",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:3",
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:2",
+    "BIZINFO:PBLN_000000000128138#att_eligibility@f0-511:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:1",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:6",
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:0",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:2",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:0",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:3"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:0",
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[부산] 수영구 2027년 수산자원보호 직불제사업 신청 공고」에 따르면 개인 신청은 불가하며, 지급신청 단체를 통해 신청해야 합니다.[BIZINFO:PBLN_000000000128138#att_method@f0-2665:0] 단체는 근해어업은 5척 이상, 연안어업(구획어업 포함)은 10척 이상으로 구성해야 하며, 근해어업과 연안어업을 혼합해 구성할 수 없습니다.[BIZINFO:PBLN_000000000128138#att_method@f0-2665:0] 자세한 사항은 원문과 주관 기관 안내를 확인하시기 바랍니다.",
+   "error": null,
+   "seconds": 34.279,
+   "llm_calls": 1,
+   "tokens_in": 4347,
+   "tokens_out": 166
+  },
+  {
+   "qid": "Q087",
+   "notice_id": "BIZINFO:PBLN_000000000128138",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "감척 대상 어선도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128138#att_eligibility@f0-511:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128138#att_eligibility@f0-511:0",
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:1",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:7",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:4",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:2",
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:0",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:3",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128138#att_eligibility@f0-511:0",
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:1",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:7",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:4",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:2",
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128138#att_eligibility@f0-511:0",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:2"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "감척 대상으로 선정된 어선은 신청할 수 없습니다. 직불금 신청 후 의무이행 점검 완료일인 `27.9.30.` 이전에 감척 대상으로 선정되면 직불금 지급도 불가합니다.[BIZINFO:PBLN_000000000128138#att_eligibility@f0-511:0] 자세한 내용은 「[부산] 수영구 2027년 수산자원보호 직불제사업 신청 공고」 원문과 주관 기관 안내를 확인하세요.[BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:2]",
+   "error": null,
+   "seconds": 35.779,
+   "llm_calls": 1,
+   "tokens_in": 4052,
+   "tokens_out": 146
+  },
+  {
+   "qid": "Q088",
+   "notice_id": "BIZINFO:PBLN_000000000128138",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "올해 선정되면 다른 정부 어업 지원사업이랑 같이 받을 수 있어?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128138#att_eligibility@f0-218:0",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:7",
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:1",
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:0",
+    "BIZINFO:PBLN_000000000128138#title_summary:0",
+    "BIZINFO:PBLN_000000000128138#att_eligibility@f0-511:0",
+    "BIZINFO:PBLN_000000000128138#att_eligibility@f0-511:2",
+    "BIZINFO:PBLN_000000000128138#att_eligibility@f0-511:1"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000128138#att_eligibility@f0-218:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[부산] 수영구 2027년 수산자원보호 직불제사업 신청 공고」 원문에서는 다른 정부 어업 지원사업과의 중복 수령 가능 여부를 확인하지 못했습니다. 공고에는 직불금 지급이 신청자 전원에게 자동으로 이뤄지는 것이 아니라, 지급대상 후보 선정과 준수의무 이행 점검 후 최종 선정된 경우에만 이뤄진다고 안내되어 있습니다. [BIZINFO:PBLN_000000000128138#att_eligibility@f0-218:0] 중복 수령 여부는 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 37.577,
+   "llm_calls": 1,
+   "tokens_in": 3351,
+   "tokens_out": 163
+  },
+  {
+   "qid": "Q089",
+   "notice_id": "BIZINFO:PBLN_000000000128102",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "이자 지원 최대 얼마까지 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-403:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-403:0",
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-437:0",
+    "BIZINFO:PBLN_000000000128102#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-403:0",
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-437:0",
+    "BIZINFO:PBLN_000000000128102#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-403:0",
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-437:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[전북] 군산시 2026년 3차 어업인 경영안정 지원사업 모집 공고」의 지원한도는 최대 1,000천원(’26년 납입 대출이자)입니다.[BIZINFO:PBLN_000000000128102#att_benefit@f0-403:0] 자세한 내용은 원문과 주관 기관인 군산시청 어업정책과에 확인하시기 바랍니다.[BIZINFO:PBLN_000000000128102#att_benefit@f0-437:0]",
+   "error": null,
+   "seconds": 34.836,
+   "llm_calls": 1,
+   "tokens_in": 893,
+   "tokens_out": 133
+  },
+  {
+   "qid": "Q090",
+   "notice_id": "BIZINFO:PBLN_000000000128102",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "양식 안 하는 어업인도 신청돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128102#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128102#att_eligibility@f0-259:0",
+    "BIZINFO:PBLN_000000000128102#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128102#title_summary:0",
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-437:0",
+    "BIZINFO:PBLN_000000000128102#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128102#att_eligibility@f0-259:0",
+    "BIZINFO:PBLN_000000000128102#apply_method:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000128102#eligibility_api:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[전북] 군산시 2026년 3차 어업인 경영안정 지원사업 모집 공고」는 양식어업인 중 어업경영체 등록을 한 자를 신청대상으로 안내하고 있습니다.[BIZINFO:PBLN_000000000128102#eligibility_api:0] 따라서 공고 원문만으로는 양식어업을 하지 않는 어업인이 신청대상에 포함되는지 확인할 수 없습니다. 자세한 사항은 원문과 주관 기관인 군산시청 어업정책과에 확인하시기 바랍니다.",
+   "error": null,
+   "seconds": 38.123,
+   "llm_calls": 1,
+   "tokens_in": 1204,
+   "tokens_out": 131
+  },
+  {
+   "qid": "Q091",
+   "notice_id": "BIZINFO:PBLN_000000000128102",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "온라인으로 신청 가능해? 어디로 가야 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128102#apply_method:0",
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-437:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-437:0",
+    "BIZINFO:PBLN_000000000128102#att_eligibility@f0-259:0",
+    "BIZINFO:PBLN_000000000128102#title_summary:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-437:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "온라인 신청 여부는 수집한 공고 원문에서 확인하지 못했습니다. 신청 방법은 어업정책과 방문신청이며, 접수 기관은 군산시청 어업정책과 양식산업계입니다.[BIZINFO:PBLN_000000000128102#att_benefit@f0-437:0] 방문 신청 전 원문과 주관 기관의 안내를 확인하세요.",
+   "error": null,
+   "seconds": 35.316,
+   "llm_calls": 1,
+   "tokens_in": 974,
+   "tokens_out": 93
+  },
+  {
+   "qid": "Q092",
+   "notice_id": "BIZINFO:PBLN_000000000128102",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "신청방법·서류",
+   "question": "신청할 때 어떤 서류 챙겨가야 해?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-437:0",
+    "BIZINFO:PBLN_000000000128102#att_eligibility@f0-259:0",
+    "BIZINFO:PBLN_000000000128102#title_summary:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-437:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "수집한 공고 원문에서 신청 시 필요한 서류 목록은 확인하지 못했습니다. 공고에는 어업정책과 방문 신청이라고 안내되어 있습니다[BIZINFO:PBLN_000000000128102#att_benefit@f0-437:0]. 방문 전에 군산시청 어업정책과 양식산업계(☎454-2912)에 필요한 서류를 확인하시고, 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 36.355,
+   "llm_calls": 1,
+   "tokens_in": 974,
+   "tokens_out": 104
+  },
+  {
+   "qid": "Q093",
+   "notice_id": "BIZINFO:PBLN_000000000119669",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "컨설팅 비용은 얼마까지 지원되고 우리 회사가 내야 하는 돈도 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119669#att_benefit@f0-727:0",
+    "BIZINFO:PBLN_000000000119669#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119669#title_summary:0",
+    "BIZINFO:PBLN_000000000119669#att_benefit@f0-727:0",
+    "BIZINFO:PBLN_000000000119669#att_method@f0-820:0",
+    "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000119669#title_summary:0",
+    "BIZINFO:PBLN_000000000119669#att_benefit@f0-727:0",
+    "BIZINFO:PBLN_000000000119669#att_method@f0-820:0",
+    "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000119669#att_benefit@f0-727:0",
+    "BIZINFO:PBLN_000000000119669#att_benefit@f0-727:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경북] 2026년 원산지확인서 제3자 확인 컨설팅 사업 모집 공고」에 따르면 확인서 건당 50만원을 지원하며, 업체당 HS코드 품목별 3건까지 지원합니다.[BIZINFO:PBLN_000000000119669#att_benefit@f0-727:0] 기업부담금은 없고, 지원금액은 VAT 포함입니다.[BIZINFO:PBLN_000000000119669#att_benefit@f0-727:0] 자세한 내용은 공고 원문과 주관 기관의 안내를 확인하시기 바랍니다.",
+   "error": null,
+   "seconds": 38.84,
+   "llm_calls": 1,
+   "tokens_in": 1180,
+   "tokens_out": 144
+  },
+  {
+   "qid": "Q094",
+   "notice_id": "BIZINFO:PBLN_000000000119669",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "공장등록증이 없는 수출 초보 기업도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0",
+    "BIZINFO:PBLN_000000000119669#eligibility_api:0",
+    "BIZINFO:PBLN_000000000119669#title_summary:0",
+    "BIZINFO:PBLN_000000000119669#att_method@f0-820:0",
+    "BIZINFO:PBLN_000000000119669#att_benefit@f0-727:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0",
+    "BIZINFO:PBLN_000000000119669#eligibility_api:0",
+    "BIZINFO:PBLN_000000000119669#title_summary:0",
+    "BIZINFO:PBLN_000000000119669#att_method@f0-820:0",
+    "BIZINFO:PBLN_000000000119669#att_benefit@f0-727:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0",
+    "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0",
+    "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경북] 2026년 원산지확인서 제3자 확인 컨설팅 사업 모집 공고」에는 신청대상이 경북 소재 중소기업 중 직·간접 수출 또는 수출 희망업체로 안내되어 있습니다.[BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0] 공장등록증이 없어도, 수출 초보기업은 창업 이후 5년 이내이거나 전년 수출실적 8천달러 이하인 경우 경상북도 내 사업자 등록증을 예외 조건으로 제시하고 있습니다.[BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0] 다만 중소기업 확인서와 위 네 가지 조건 중 한 가지 이상이 필요하며, 전년 수출실적 8천달러 이하인 경우 수출실적증명서를 제출해야 한다고 안내되어 있습니다.[BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0] 자세한 요건과 제출 서류는 공고 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 36.484,
+   "llm_calls": 1,
+   "tokens_in": 1267,
+   "tokens_out": 262
+  },
+  {
+   "qid": "Q095",
+   "notice_id": "BIZINFO:PBLN_000000000119669",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 해? 컨설턴트는 직접 골라야 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119669#att_method@f0-820:0",
+    "BIZINFO:PBLN_000000000119669#apply_method:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119669#att_method@f0-820:0",
+    "BIZINFO:PBLN_000000000119669#title_summary:0",
+    "BIZINFO:PBLN_000000000119669#att_benefit@f0-727:0",
+    "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000119669#att_method@f0-820:0",
+    "BIZINFO:PBLN_000000000119669#title_summary:0",
+    "BIZINFO:PBLN_000000000119669#att_benefit@f0-727:0",
+    "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000119669#att_method@f0-820:0",
+    "BIZINFO:PBLN_000000000119669#att_method@f0-820:0",
+    "BIZINFO:PBLN_000000000119669#att_method@f0-820:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경북] 2026년 원산지확인서 제3자 확인 컨설팅 사업 모집 공고」는 사업비 소진 시까지 연중 수시접수합니다.[BIZINFO:PBLN_000000000119669#att_method@f0-820:0] 신청서는 이메일(chaems@korcham.net)로만 접수하며, 발송 후 확인이 필요합니다.[BIZINFO:PBLN_000000000119669#att_method@f0-820:0] 신청서 작성 시 전문가 POOL에 등록된 컨설턴트를 지정해야 하며, 전문가 POOL은 별첨파일을 참조하라고 안내되어 있습니다.[BIZINFO:PBLN_000000000119669#att_method@f0-820:0] 신청 전에 원문과 주관 기관의 안내를 확인하세요.",
+   "error": null,
+   "seconds": 43.298,
+   "llm_calls": 1,
+   "tokens_in": 1177,
+   "tokens_out": 189
+  },
+  {
+   "qid": "Q096",
+   "notice_id": "BIZINFO:PBLN_000000000119669",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "평가·선정",
+   "question": "신청 기업이 많으면 어떤 기준으로 선정해?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0",
+    "BIZINFO:PBLN_000000000119669#title_summary:0",
+    "BIZINFO:PBLN_000000000119669#att_method@f0-820:0",
+    "BIZINFO:PBLN_000000000119669#eligibility_api:0",
+    "BIZINFO:PBLN_000000000119669#att_benefit@f0-727:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000119669#att_method@f0-820:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경북] 2026년 원산지확인서 제3자 확인 컨설팅 사업 모집 공고」 원문에서 신청 기업이 많을 때의 별도 선정 기준은 확인하지 못했습니다. 공고에는 사업비 소진시까지 연중 수시접수한다고 안내되어 있습니다[BIZINFO:PBLN_000000000119669#att_method@f0-820:0]. 세부 기준은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 36.553,
+   "llm_calls": 1,
+   "tokens_in": 1261,
+   "tokens_out": 108
+  },
+  {
+   "qid": "Q097",
+   "notice_id": "BIZINFO:PBLN_000000000117624",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "보증 한도 얼마까지고 수수료는 몇 %야?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000117624#att_benefit@f0-429:0",
+    "BIZINFO:PBLN_000000000117624#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000117624#att_benefit@f0-429:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-669:0",
+    "BIZINFO:PBLN_000000000117624#title_summary:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-858:0",
+    "BIZINFO:PBLN_000000000117624#apply_method:0",
+    "BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-597:0",
+    "BIZINFO:PBLN_000000000117624#att_period@f0-632:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000117624#att_benefit@f0-429:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-669:0",
+    "BIZINFO:PBLN_000000000117624#title_summary:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-858:0",
+    "BIZINFO:PBLN_000000000117624#apply_method:0",
+    "BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000117624#att_benefit@f0-429:0",
+    "BIZINFO:PBLN_000000000117624#att_benefit@f0-429:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[강원] 속초시 2026년 소상공인 특례보증 지원 계획 공고」의 보증 한도는 업체별 7천만원 이내입니다.[BIZINFO:PBLN_000000000117624#att_benefit@f0-429:0] 보증 수수료는 연 0.8% 고정입니다.[BIZINFO:PBLN_000000000117624#att_benefit@f0-429:0] 세부 사항은 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 40.005,
+   "llm_calls": 1,
+   "tokens_in": 1599,
+   "tokens_out": 125
+  },
+  {
+   "qid": "Q098",
+   "notice_id": "BIZINFO:PBLN_000000000117624",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "세금 밀린 게 있으면 신청 못 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000117624#att_method@f0-597:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-669:0",
+    "BIZINFO:PBLN_000000000117624#apply_method:0",
+    "BIZINFO:PBLN_000000000117624#att_period@f0-632:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-858:0",
+    "BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-1332:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000117624#att_method@f0-597:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-669:0",
+    "BIZINFO:PBLN_000000000117624#apply_method:0",
+    "BIZINFO:PBLN_000000000117624#att_period@f0-632:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-858:0",
+    "BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고에는 신청일 현재 국세·지방세 등의 체납이 있는 업체를 특례보증 제한 업체로 명시하고 있습니다.[BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0] 신청 절차와 세부 사항은 「[강원] 속초시 2026년 소상공인 특례보증 지원 계획 공고」 원문 및 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 38.312,
+   "llm_calls": 1,
+   "tokens_in": 1396,
+   "tokens_out": 104
+  },
+  {
+   "qid": "Q099",
+   "notice_id": "BIZINFO:PBLN_000000000117624",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떤 순서로 하면 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000117624#att_method@f0-669:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-597:0",
+    "BIZINFO:PBLN_000000000117624#apply_method:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000117624#att_method@f0-597:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-669:0",
+    "BIZINFO:PBLN_000000000117624#apply_method:0",
+    "BIZINFO:PBLN_000000000117624#att_period@f0-632:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-858:0",
+    "BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-1332:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000117624#att_method@f0-597:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-669:0",
+    "BIZINFO:PBLN_000000000117624#apply_method:0",
+    "BIZINFO:PBLN_000000000117624#att_period@f0-632:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-858:0",
+    "BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000117624#att_method@f0-669:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-597:0",
+    "BIZINFO:PBLN_000000000117624#apply_method:0",
+    "BIZINFO:PBLN_000000000117624#apply_method:0",
+    "BIZINFO:PBLN_000000000117624#att_period@f0-632:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[강원] 속초시 2026년 소상공인 특례보증 지원 계획 공고」의 신청절차는 보증한도 확인(사업자→강원신보) → 특례보증 신청(사업자→市) → 업체 추천(市→강원신보) → 심사 및 보증서 발급(강원신보) 순입니다.[BIZINFO:PBLN_000000000117624#att_method@f0-669:0] 신청서는 속초시 추천 후 강원신용보증재단에 제출하며, 접수처는 강원신용보증재단 속초지점입니다.[BIZINFO:PBLN_000000000117624#att_method@f0-597:0][BIZINFO:PBLN_000000000117624#apply_method:0] 방문 상담은 예약이 필요합니다.[BIZINFO:PBLN_000000000117624#apply_method:0] 신청기간은 2026. 1. 12.(월) ~ 자금 소진 시까지입니다.[BIZINFO:PBLN_000000000117624#att_period@f0-632:0] 자세한 신청방법과 예약 관련 사항은 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 39.9,
+   "llm_calls": 1,
+   "tokens_in": 1395,
+   "tokens_out": 282
+  },
+  {
+   "qid": "Q100",
+   "notice_id": "BIZINFO:PBLN_000000000117624",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "보증받으면 대출 금리는 몇 %야?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000117624#att_method@f0-858:0",
+    "BIZINFO:PBLN_000000000117624#att_benefit@f0-429:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-669:0",
+    "BIZINFO:PBLN_000000000117624#apply_method:0",
+    "BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0",
+    "BIZINFO:PBLN_000000000117624#title_summary:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-597:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-1332:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000117624#att_benefit@f0-429:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "수집한 공고 원문에서 대출 금리는 확인하지 못했습니다. 공고에는 보증 수수료가 연 0.8% 고정이라고 안내되어 있지만, 이는 대출 금리와는 별도입니다.[BIZINFO:PBLN_000000000117624#att_benefit@f0-429:0] 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 41.66,
+   "llm_calls": 1,
+   "tokens_in": 1596,
+   "tokens_out": 91
+  },
+  {
+   "qid": "Q101",
+   "notice_id": "BIZINFO:PBLN_000000000124501",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "청년 한 명 받으면 지원금 얼마씩 나와?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0",
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-3337:0",
+    "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0",
+    "BIZINFO:PBLN_000000000124501#apply_method:0",
+    "BIZINFO:PBLN_000000000124501#title_summary:0",
+    "BIZINFO:PBLN_000000000124501#att_method@f0-3929:0",
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-1667:0",
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0",
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-3337:0",
+    "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0",
+    "BIZINFO:PBLN_000000000124501#apply_method:0",
+    "BIZINFO:PBLN_000000000124501#title_summary:0",
+    "BIZINFO:PBLN_000000000124501#att_method@f0-3929:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0",
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[충북] 2026년 2차 사회연대경제 청년 일경험 시범사업 참여기업 추가모집 공고」는 청년 1인당 청년월234만원(세전)을 지원하며, 기업에는 월20만원(운영비), 4대보험 기업부담분(11.47%), 기업멘토수당 월 15만원을 지원합니다. [BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0] 참여청년의 월별 출석률에 따라 지원금이 달라질 수 있고, 지원금 지급범위를 초과하는 비용은 참여기업 자부담입니다. [BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0] 자세한 내용은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 42.838,
+   "llm_calls": 1,
+   "tokens_in": 2265,
+   "tokens_out": 195
+  },
+  {
+   "qid": "Q102",
+   "notice_id": "BIZINFO:PBLN_000000000124501",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "사회적기업인데 다른 국비 일경험 사업도 하고 있으면 신청 못 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0",
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0",
+    "BIZINFO:PBLN_000000000124501#title_summary:0",
+    "BIZINFO:PBLN_000000000124501#att_method@f0-3929:0",
+    "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0",
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-1667:0",
+    "BIZINFO:PBLN_000000000124501#apply_method:0",
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:1"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0",
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0",
+    "BIZINFO:PBLN_000000000124501#title_summary:0",
+    "BIZINFO:PBLN_000000000124501#att_method@f0-3929:0",
+    "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0",
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-1667:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0",
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0",
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고상 「사회적기업 육성법」에 따른 사회적기업이 타 국비 지원 일경험 사업에 참여 중인 경우 참여가 제한됩니다.[BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0] 다만, 사회적기업이면서 공고의 참여대상에 해당하는 기업은 타 국비 지원 일경험 사업에 참여하고 있지 않은 경우에 한하여 참여할 수 있다고 안내되어 있습니다.[BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0] 중복 참여 시 향후 일경험 사업 참여가 배제된다고 기재되어 있습니다.[BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 44.552,
+   "llm_calls": 1,
+   "tokens_in": 2839,
+   "tokens_out": 197
+  },
+  {
+   "qid": "Q103",
+   "notice_id": "BIZINFO:PBLN_000000000124501",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "우리 회사에서 청년 몇 명까지 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0",
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0",
+    "BIZINFO:PBLN_000000000124501#apply_method:0",
+    "BIZINFO:PBLN_000000000124501#att_method@f0-3929:0",
+    "BIZINFO:PBLN_000000000124501#title_summary:0",
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-3337:0",
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-1667:0",
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0",
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0",
+    "BIZINFO:PBLN_000000000124501#apply_method:0",
+    "BIZINFO:PBLN_000000000124501#att_method@f0-3929:0",
+    "BIZINFO:PBLN_000000000124501#title_summary:0",
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-3337:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[충북] 2026년 2차 사회연대경제 청년 일경험 시범사업 참여기업 추가모집 공고」에 따르면, 참여기업은 청년을 최대 4명까지 배정 신청할 수 있습니다. 다만 시·군별 참여청년 최대 배정인원을 초과할 수 없습니다.[BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0] 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 41.06,
+   "llm_calls": 1,
+   "tokens_in": 2264,
+   "tokens_out": 113
+  },
+  {
+   "qid": "Q104",
+   "notice_id": "BIZINFO:PBLN_000000000124501",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "신청방법·서류",
+   "question": "신청할 때 어떤 서류 내야 돼?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000124501#att_method@f0-3929:0",
+    "BIZINFO:PBLN_000000000124501#att_period@f0-3890:0",
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-3337:0",
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-1667:0",
+    "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000124501#att_method@f0-3929:0",
+    "BIZINFO:PBLN_000000000124501#att_method@f0-3929:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "제출해야 하는 서류의 구체적인 목록은 수집한 공고 원문에서 확인하지 못했습니다. 신청은 직접 방문, 우편, 이메일로 할 수 있으며, 접수 이메일은 cbabio@naver.com입니다. [BIZINFO:PBLN_000000000124501#att_method@f0-3929:0] 신청서류 접수처는 충북청년희망센터 사회연대경제 청년 일경험 지원사업 담당자입니다. [BIZINFO:PBLN_000000000124501#att_method@f0-3929:0] 공고 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 42.705,
+   "llm_calls": 1,
+   "tokens_in": 2006,
+   "tokens_out": 149
+  },
+  {
+   "qid": "Q105",
+   "notice_id": "BIZINFO:PBLN_000000000128035",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "지원금 한 달에 얼마씩 받아?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128035#title_summary:0",
+    "BIZINFO:PBLN_000000000128035#att_benefit@f0-1056:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128035#att_benefit@f0-1056:0",
+    "BIZINFO:PBLN_000000000128035#title_summary:0",
+    "BIZINFO:PBLN_000000000128035#att_eligibility@f0-394:0",
+    "BIZINFO:PBLN_000000000128035#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128035#att_eligibility@f0-205:0",
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0",
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:1"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128035#att_benefit@f0-1056:0",
+    "BIZINFO:PBLN_000000000128035#title_summary:0",
+    "BIZINFO:PBLN_000000000128035#att_eligibility@f0-394:0",
+    "BIZINFO:PBLN_000000000128035#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128035#att_eligibility@f0-205:0",
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128035#att_benefit@f0-1056:0",
+    "BIZINFO:PBLN_000000000128035#att_benefit@f0-1056:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[전남광주] 장흥군 2027년 청년어촌정착 지원사업 희망자 모집 공고」의 지원금은 수산업경영 경력에 따라 1년차 월 110만원, 2년차 월 100만원, 3년차 월 90만원으로 차등 지급됩니다.[BIZINFO:PBLN_000000000128035#att_benefit@f0-1056:0] 예산 범위 내에서 지급되며, 자세한 사항은 원문과 주관 기관 안내를 확인하세요.[BIZINFO:PBLN_000000000128035#att_benefit@f0-1056:0]",
+   "error": null,
+   "seconds": 43.171,
+   "llm_calls": 1,
+   "tokens_in": 2401,
+   "tokens_out": 154
+  },
+  {
+   "qid": "Q106",
+   "notice_id": "BIZINFO:PBLN_000000000128035",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "부모님 어업 도와서 같이 하고 있는데 신청 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0",
+    "BIZINFO:PBLN_000000000128035#att_eligibility@f0-205:0",
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:1",
+    "BIZINFO:PBLN_000000000128035#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128035#title_summary:0",
+    "BIZINFO:PBLN_000000000128035#att_eligibility@f0-394:0",
+    "BIZINFO:PBLN_000000000128035#att_criterion@f0-2525:0",
+    "BIZINFO:PBLN_000000000128035#att_method@f0-2775:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0",
+    "BIZINFO:PBLN_000000000128035#att_eligibility@f0-205:0",
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:1",
+    "BIZINFO:PBLN_000000000128035#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128035#title_summary:0",
+    "BIZINFO:PBLN_000000000128035#att_eligibility@f0-394:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0",
+    "BIZINFO:PBLN_000000000128035#att_eligibility@f0-394:0",
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[전남광주] 장흥군 2027년 청년어촌정착 지원사업 희망자 모집 공고」는 부모 등 경영주를 도와 함께 수산업을 경영하는 경우(독립경영이 아닌 경우)를 선정 제외대상으로 안내합니다.[BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0] 지원대상은 수산업경영 경력 3년 이하의 청년어업인이며, 자격요건에 독립경영자라는 조건이 있습니다.[BIZINFO:PBLN_000000000128035#att_eligibility@f0-394:0] 따라서 부모님 어업을 함께 돕는 상황이 독립경영이 아닌 경우에는 공고상 제외대상에 해당할 수 있습니다.[BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0] 구체적인 상황과 예외 여부는 원문과 주관 기관 안내를 확인하시기 바랍니다.",
+   "error": null,
+   "seconds": 44.822,
+   "llm_calls": 1,
+   "tokens_in": 2404,
+   "tokens_out": 234
+  },
+  {
+   "qid": "Q107",
+   "notice_id": "BIZINFO:PBLN_000000000128035",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "평가·선정",
+   "question": "선정은 어떻게 해? 면접도 봐?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128035#att_criterion@f0-2525:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128035#att_criterion@f0-2525:0",
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0",
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:1"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128035#att_criterion@f0-2525:0",
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0",
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:1"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128035#att_criterion@f0-2525:0",
+    "BIZINFO:PBLN_000000000128035#att_criterion@f0-2525:0",
+    "BIZINFO:PBLN_000000000128035#att_criterion@f0-2525:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[전남광주] 장흥군 2027년 청년어촌정착 지원사업 희망자 모집 공고」는 자격요건을 확인한 뒤 서면평가·면접평가를 하고, 선정 우선순위를 반영합니다. [BIZINFO:PBLN_000000000128035#att_criterion@f0-2525:0] 서면평가와 면접평가에서 각각 60점 이상인 사람 중 우선순위에 따라 결정하므로, 면접도 봅니다. [BIZINFO:PBLN_000000000128035#att_criterion@f0-2525:0] 우선순위는 전년도 사업대상자, 귀어인, 후계어업경영인, 현지거주 어업인, 수산물 유통·가공업 사업자, 해양레저관광업 사업자 순입니다. [BIZINFO:PBLN_000000000128035#att_criterion@f0-2525:0] 자세한 사항은 공고 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 46.618,
+   "llm_calls": 1,
+   "tokens_in": 1455,
+   "tokens_out": 247
+  },
+  {
+   "qid": "Q108",
+   "notice_id": "BIZINFO:PBLN_000000000128035",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "신청방법·서류",
+   "question": "신청할 때 어떤 서류 챙겨가야 해?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128035#att_method@f0-2775:0",
+    "BIZINFO:PBLN_000000000128035#att_eligibility@f0-205:0",
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0",
+    "BIZINFO:PBLN_000000000128035#att_criterion@f0-2525:0",
+    "BIZINFO:PBLN_000000000128035#att_eligibility@f0-394:0",
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:1"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000128035#att_method@f0-2775:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "수집한 공고 원문에서 신청 시 제출해야 하는 서류 목록은 확인하지 못했습니다. 신청은 사업대상지 소재 읍·면사무소에 방문 접수하는 것으로 안내되어 있습니다.[BIZINFO:PBLN_000000000128035#att_method@f0-2775:0] 방문 전에 제출서류와 준비 방법을 읍·면사무소에 문의해 확인하시고, 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 46.527,
+   "llm_calls": 1,
+   "tokens_in": 2309,
+   "tokens_out": 110
+  },
+  {
+   "qid": "Q109",
+   "notice_id": "BIZINFO:PBLN_000000000128120",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "시설농업 하면 최대 얼마까지 지원돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128120#att_benefit@f0-531:0",
+    "BIZINFO:PBLN_000000000128120#att_eligibility@f0-407:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128120#att_benefit@f0-531:0",
+    "BIZINFO:PBLN_000000000128120#title_summary:0",
+    "BIZINFO:PBLN_000000000128120#att_benefit@f0-1067:0",
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0",
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1853:0",
+    "BIZINFO:PBLN_000000000128120#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128120#att_eligibility@f0-623:0",
+    "BIZINFO:PBLN_000000000128120#att_method@f0-184:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128120#att_benefit@f0-531:0",
+    "BIZINFO:PBLN_000000000128120#title_summary:0",
+    "BIZINFO:PBLN_000000000128120#att_benefit@f0-1067:0",
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0",
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1853:0",
+    "BIZINFO:PBLN_000000000128120#eligibility_api:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128120#att_benefit@f0-531:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경남] 거제시 2027년 청년 창업농 맞춤형 지원사업 대상자 모집 공고」에서 시설농업 분야 지원한도는 개소당 6억원 내외입니다(면적 0.3ha 이상 기준).[BIZINFO:PBLN_000000000128120#att_benefit@f0-531:0] 정확한 지원 내용은 공고 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 47.127,
+   "llm_calls": 1,
+   "tokens_in": 1622,
+   "tokens_out": 103
+  },
+  {
+   "qid": "Q110",
+   "notice_id": "BIZINFO:PBLN_000000000128120",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "농기계나 트럭 사는 데도 쓸 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0",
+    "BIZINFO:PBLN_000000000128120#att_method@f0-184:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0",
+    "BIZINFO:PBLN_000000000128120#att_method@f0-184:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0",
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경남] 거제시 2027년 청년 창업농 맞춤형 지원사업 대상자 모집 공고」에서는 트랙터, SS분무기, 예취기, 농업용 드론 등 농기계는 지원 제외 항목으로 안내합니다.[BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0] 차량(승용차, 운반차량 등)도 지원 제외이며, 사업목적에 맞는 저온차량은 예외로 명시되어 있습니다.[BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0] 세부 내용은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 47.018,
+   "llm_calls": 1,
+   "tokens_in": 610,
+   "tokens_out": 167
+  },
+  {
+   "qid": "Q111",
+   "notice_id": "BIZINFO:PBLN_000000000128120",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "농업회사법인도 신청 가능해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128120#att_eligibility@f0-623:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128120#att_eligibility@f0-623:0",
+    "BIZINFO:PBLN_000000000128120#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128120#title_summary:0",
+    "BIZINFO:PBLN_000000000128120#att_benefit@f0-531:0",
+    "BIZINFO:PBLN_000000000128120#att_benefit@f0-1067:0",
+    "BIZINFO:PBLN_000000000128120#att_method@f0-184:0",
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0",
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1853:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128120#att_eligibility@f0-623:0",
+    "BIZINFO:PBLN_000000000128120#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128120#title_summary:0",
+    "BIZINFO:PBLN_000000000128120#att_benefit@f0-531:0",
+    "BIZINFO:PBLN_000000000128120#att_benefit@f0-1067:0",
+    "BIZINFO:PBLN_000000000128120#att_method@f0-184:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128120#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128120#att_eligibility@f0-623:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경남] 거제시 2027년 청년 창업농 맞춤형 지원사업 대상자 모집 공고」에는 신청 대상에 농업회사법인이 포함되어 있습니다.[BIZINFO:PBLN_000000000128120#eligibility_api:0] 다만 농업회사법인은 구성원(출자자 등) 모두 만 18세 이상~ 만 50세 미만 농업인들로만 구성된 경우 신청 가능하다고 안내되어 있습니다.[BIZINFO:PBLN_000000000128120#att_eligibility@f0-623:0] 자세한 요건은 원문과 주관 기관 안내를 확인하시기 바랍니다.",
+   "error": null,
+   "seconds": 48.022,
+   "llm_calls": 1,
+   "tokens_in": 1730,
+   "tokens_out": 151
+  },
+  {
+   "qid": "Q112",
+   "notice_id": "BIZINFO:PBLN_000000000128120",
+   "stratum": "BIZINFO_ATT",
+   "kind": "unanswerable",
+   "qtype": "신청방법·서류",
+   "question": "신청할 때 어떤 서류 챙겨가야 해?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128120#att_method@f0-184:0",
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1853:0",
+    "BIZINFO:PBLN_000000000128120#att_eligibility@f0-623:0",
+    "BIZINFO:PBLN_000000000128120#title_summary:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000128120#att_method@f0-184:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경남] 거제시 2027년 청년 창업농 맞춤형 지원사업 대상자 모집 공고」에서 신청 서류 목록은 수집한 공고 원문에서 확인하지 못했습니다. 신청은 본인 방문접수이며, 접수처는 거제시농업기술센터 농식품유통과 귀농귀촌팀입니다. 주소는 거제시 거제면 거제남서로 3567, 1동 농식품유통과입니다.[BIZINFO:PBLN_000000000128120#att_method@f0-184:0] 서류 목록과 준비사항은 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 48.15,
+   "llm_calls": 1,
+   "tokens_in": 1138,
+   "tokens_out": 153
+  },
+  {
+   "qid": "Q113",
+   "notice_id": "BIZINFO:PBLN_000000000126265",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "어떤 분야 상담을 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126265#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126265#title_summary:0",
+    "BIZINFO:PBLN_000000000126265#apply_method:0",
+    "BIZINFO:PBLN_000000000126265#eligibility_api:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000126265#title_summary:0",
+    "BIZINFO:PBLN_000000000126265#apply_method:0",
+    "BIZINFO:PBLN_000000000126265#eligibility_api:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000126265#title_summary:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「대한상공회의소 무료 경영상담 지원사업 공고」에 따르면 인사ㆍ노무, 세무ㆍ회계, 법률ㆍ법무, 무역ㆍ관세, 특허, 창업 등 분야의 상담이 안내되어 있습니다.[BIZINFO:PBLN_000000000126265#title_summary:0] 자세한 상담 분야와 내용은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 49.722,
+   "llm_calls": 1,
+   "tokens_in": 638,
+   "tokens_out": 95
+  },
+  {
+   "qid": "Q114",
+   "notice_id": "BIZINFO:PBLN_000000000126265",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "소상공인도 상담받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126265#title_summary:0",
+    "BIZINFO:PBLN_000000000126265#eligibility_api:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126265#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126265#title_summary:0",
+    "BIZINFO:PBLN_000000000126265#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000126265#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126265#title_summary:0",
+    "BIZINFO:PBLN_000000000126265#apply_method:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000126265#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126265#apply_method:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "네, 「대한상공회의소 무료 경영상담 지원사업 공고」에는 상담이 필요한 기업 및 소상공인 등이 대상이라고 안내되어 있습니다.[BIZINFO:PBLN_000000000126265#eligibility_api:0] 상담은 전화 1600-1572, 코참넷 온라인 또는 코참넷을 통한 방문상담 예약으로 접수할 수 있습니다.[BIZINFO:PBLN_000000000126265#apply_method:0] 자세한 내용은 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 48.798,
+   "llm_calls": 1,
+   "tokens_in": 641,
+   "tokens_out": 122
+  },
+  {
+   "qid": "Q115",
+   "notice_id": "BIZINFO:PBLN_000000000126265",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "상담 신청은 어떻게 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126265#apply_method:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126265#title_summary:0",
+    "BIZINFO:PBLN_000000000126265#apply_method:0",
+    "BIZINFO:PBLN_000000000126265#eligibility_api:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000126265#title_summary:0",
+    "BIZINFO:PBLN_000000000126265#apply_method:0",
+    "BIZINFO:PBLN_000000000126265#eligibility_api:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000126265#apply_method:0",
+    "BIZINFO:PBLN_000000000126265#apply_method:0",
+    "BIZINFO:PBLN_000000000126265#apply_method:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「대한상공회의소 무료 경영상담 지원사업 공고」에 따르면 상담은 전화, 온라인 또는 방문으로 접수할 수 있습니다.[BIZINFO:PBLN_000000000126265#apply_method:0] 전화 상담은 1600-1572로 문의하면 전문위원과 바로 상담할 수 있습니다.[BIZINFO:PBLN_000000000126265#apply_method:0] 온라인 신청은 코참넷을 이용하고, 방문 상담은 코참넷을 통해 예약하면 됩니다.[BIZINFO:PBLN_000000000126265#apply_method:0] 자세한 사항은 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 50.403,
+   "llm_calls": 1,
+   "tokens_in": 636,
+   "tokens_out": 148
+  },
+  {
+   "qid": "Q116",
+   "notice_id": "BIZINFO:PBLN_000000000126265",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "한 기업이 몇 번까지 상담받을 수 있어?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126265#title_summary:0",
+    "BIZINFO:PBLN_000000000126265#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126265#apply_method:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000126265#title_summary:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「대한상공회의소 무료 경영상담 지원사업 공고」에는 기업이 상담받을 수 있는 횟수 제한이 명시되어 있지 않습니다. 수집한 공고 원문에서 확인하지 못했습니다. 자세한 사항은 원문과 주관 기관 안내를 확인해 주세요. [BIZINFO:PBLN_000000000126265#title_summary:0]",
+   "error": null,
+   "seconds": 49.208,
+   "llm_calls": 1,
+   "tokens_in": 642,
+   "tokens_out": 86
+  },
+  {
+   "qid": "Q117",
+   "notice_id": "BIZINFO:PBLN_000000000109049",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "어떤 분야 상담을 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000109049#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000109049#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000109049#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000109049#title_summary:0",
+    "BIZINFO:PBLN_000000000109049#title_summary:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「의료기기산업 종합지원센터 상시 상담 프로그램 공고」에 따르면 국내허가, 보험등재, 신의료기술평가 상담을 제공합니다.[BIZINFO:PBLN_000000000109049#title_summary:0] 해외진출 및 인허가, 투자, 혁신형 의료기기기업 및 혁신의료기기군 제도 관련 상담도 포함됩니다.[BIZINFO:PBLN_000000000109049#title_summary:0] 자세한 내용은 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 49.718,
+   "llm_calls": 1,
+   "tokens_in": 498,
+   "tokens_out": 126
+  },
+  {
+   "qid": "Q118",
+   "notice_id": "BIZINFO:PBLN_000000000109049",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "아직 의료기기 회사 아닌 개인도 상담 신청돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000109049#eligibility_api:0",
+    "BIZINFO:PBLN_000000000109049#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000109049#title_summary:0",
+    "BIZINFO:PBLN_000000000109049#eligibility_api:0",
+    "BIZINFO:PBLN_000000000109049#apply_method:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000109049#eligibility_api:0",
+    "BIZINFO:PBLN_000000000109049#apply_method:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「의료기기산업 종합지원센터 상시 상담 프로그램 공고」에는 신청 대상이 “의료기기기업, 의료기기 시장진출을 희망하는 기업(개인)”으로 안내되어 있습니다.[BIZINFO:PBLN_000000000109049#eligibility_api:0] 다만 개인의 구체적인 신청 요건은 수집한 공고 원문에서 확인하지 못했습니다. 신청 방법은 의료기기산업 종합정보시스템을 통한 온라인 접수입니다.[BIZINFO:PBLN_000000000109049#apply_method:0] 자세한 사항은 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 50.963,
+   "llm_calls": 1,
+   "tokens_in": 659,
+   "tokens_out": 148
+  },
+  {
+   "qid": "Q119",
+   "notice_id": "BIZINFO:PBLN_000000000109049",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "상담 신청은 어디서 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000109049#apply_method:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000109049#title_summary:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000109049#title_summary:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "수집한 공고 원문에서 상담 신청 장소나 방법은 확인하지 못했습니다. 「의료기기산업 종합지원센터 상시 상담 프로그램 공고」에는 의료기기 전문가와 연계한 맞춤형 상담을 제공한다고 안내되어 있습니다.[BIZINFO:PBLN_000000000109049#title_summary:0] 자세한 신청 방법은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 58.148,
+   "llm_calls": 1,
+   "tokens_in": 497,
+   "tokens_out": 95
+  },
+  {
+   "qid": "Q120",
+   "notice_id": "BIZINFO:PBLN_000000000109049",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "상담 받는 데 비용 들어?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000109049#title_summary:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000109049#title_summary:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고 요약에는 상담 비용이나 무료 여부가 기재되어 있지 않아, 비용이 드는지는 수집한 공고 원문에서 확인하지 못했습니다.[BIZINFO:PBLN_000000000109049#title_summary:0] 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 51.105,
+   "llm_calls": 1,
+   "tokens_in": 497,
+   "tokens_out": 69
+  },
+  {
+   "qid": "Q121",
+   "notice_id": "BIZINFO:PBLN_000000000119309",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "인턴 기간에는 한 명당 얼마나 지원돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119309#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119309#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000119309#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000119309#title_summary:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "인턴지원금은 입사일로부터 3개월간 1인당 120만원이며, 월 급여의 50%를 기준으로 최대 월 40만원까지 지원합니다. [BIZINFO:PBLN_000000000119309#title_summary:0] 자세한 기준은 원문 공고와 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 50.948,
+   "llm_calls": 1,
+   "tokens_in": 587,
+   "tokens_out": 82
+  },
+  {
+   "qid": "Q122",
+   "notice_id": "BIZINFO:PBLN_000000000119309",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "어떤 회사가 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119309#eligibility_api:0",
+    "BIZINFO:PBLN_000000000119309#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119309#eligibility_api:0",
+    "BIZINFO:PBLN_000000000119309#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000119309#eligibility_api:0",
+    "BIZINFO:PBLN_000000000119309#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000119309#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 현장실습 훈련(구 시니어인턴십) 지원사업 공고(위더스)」에 따르면, 만 60세 이상 근로자를 고용할 의사가 있는 4대보험 가입 사업장이 신청 자격으로 안내되어 있습니다.[BIZINFO:PBLN_000000000119309#eligibility_api:0] 자세한 사항은 공고 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 51.786,
+   "llm_calls": 1,
+   "tokens_in": 677,
+   "tokens_out": 103
+  },
+  {
+   "qid": "Q123",
+   "notice_id": "BIZINFO:PBLN_000000000119309",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 해? 연락처 알려줘",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119309#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "수집한 공고 원문에서 신청 방법을 확인하지 못했습니다. 연락처도 수집한 공고 원문에서 확인하지 못했습니다. 자세한 내용은 원문 공고와 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 52.472,
+   "llm_calls": 1,
+   "tokens_in": 270,
+   "tokens_out": 106
+  },
+  {
+   "qid": "Q124",
+   "notice_id": "BIZINFO:PBLN_000000000119309",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "제외대상",
+   "question": "사업주 가족을 채용해도 지원금 받을 수 있어?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119309#title_summary:0",
+    "BIZINFO:PBLN_000000000119309#eligibility_api:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000119309#eligibility_api:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "수집한 공고 원문에서 사업주 가족 채용의 지원 가능 여부는 확인하지 못했습니다. 공고에는 만 60세 이상 근로자를 고용할 의사가 있는 4대보험 가입 사업장이 신청 자격으로 기재되어 있습니다.[BIZINFO:PBLN_000000000119309#eligibility_api:0] 가족 채용과 관련한 세부 기준은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 55.59,
+   "llm_calls": 1,
+   "tokens_in": 683,
+   "tokens_out": 100
+  },
+  {
+   "qid": "Q125",
+   "notice_id": "BIZINFO:PBLN_000000000126507",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "참여하면 어떤 혜택 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126507#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126507#title_summary:0",
+    "BIZINFO:PBLN_000000000126507#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000126507#title_summary:0",
+    "BIZINFO:PBLN_000000000126507#apply_method:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000126507#title_summary:0",
+    "BIZINFO:PBLN_000000000126507#title_summary:0",
+    "BIZINFO:PBLN_000000000126507#title_summary:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 중소기업 특성화고 인력양성사업 참여기업 모집 공고」에는 채용조건에 맞는 학교·학생 후보를 우선 추천하고 매칭을 지원한다고 안내돼 있습니다. [BIZINFO:PBLN_000000000126507#title_summary:0] 지역·직무·학과 기반의 맞춤형 협약도 지원합니다. [BIZINFO:PBLN_000000000126507#title_summary:0] 또한 통합 고용 세액공제, 청년일자리도약장려금(1년 최대 720만원), 일자리 창출 기업 보증 비율 상향 및 보증료 감면 등이 안내돼 있습니다. [BIZINFO:PBLN_000000000126507#title_summary:0] 세부 조건은 공고 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 52.838,
+   "llm_calls": 1,
+   "tokens_in": 694,
+   "tokens_out": 191
+  },
+  {
+   "qid": "Q126",
+   "notice_id": "BIZINFO:PBLN_000000000126507",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "우리 회사는 디자인 쪽인데 참여할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126507#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126507#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126507#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126507#title_summary:0",
+    "BIZINFO:PBLN_000000000126507#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000126507#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126507#title_summary:0",
+    "BIZINFO:PBLN_000000000126507#apply_method:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000126507#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126507#apply_method:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 중소기업 특성화고 인력양성사업 참여기업 모집 공고」에는 디자인 분야의 유능한 졸업(예정)자를 추천받고 싶은 기업이 대상에 포함되어 있습니다.[BIZINFO:PBLN_000000000126507#eligibility_api:0] 공고에는 고졸 채용 관련 수요조사에 응답한 뒤 중소기업 종합관리 시스템에서 참여 신청·가입하도록 안내되어 있습니다.[BIZINFO:PBLN_000000000126507#apply_method:0] 다만 회사의 구체적인 자격 충족 여부는 판단할 수 없습니다. 자세한 사항은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 52.778,
+   "llm_calls": 1,
+   "tokens_in": 816,
+   "tokens_out": 158
+  },
+  {
+   "qid": "Q127",
+   "notice_id": "BIZINFO:PBLN_000000000126507",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126507#apply_method:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126507#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000126507#apply_method:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000126507#apply_method:0",
+    "BIZINFO:PBLN_000000000126507#apply_method:0",
+    "BIZINFO:PBLN_000000000126507#apply_method:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 중소기업 특성화고 인력양성사업 참여기업 모집 공고」는 온라인으로 접수합니다. [BIZINFO:PBLN_000000000126507#apply_method:0] 먼저 고졸 채용 관련 수요조사에 응답한 뒤, 중소기업 종합관리시스템에서 참여신청 가입을 합니다. [BIZINFO:PBLN_000000000126507#apply_method:0] 수요조사 주소는 https://forms.gle/svgaUcH2FCCFfAww7이며, 종합관리시스템 주소는 https://www.smes.go.kr/sanhakin/입니다. [BIZINFO:PBLN_000000000126507#apply_method:0] 자세한 사항은 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 53.578,
+   "llm_calls": 1,
+   "tokens_in": 405,
+   "tokens_out": 184
+  },
+  {
+   "qid": "Q128",
+   "notice_id": "BIZINFO:PBLN_000000000126507",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "제외대상",
+   "question": "직원 몇 명 이하여야 한다는 기준 있어?",
+   "chunk_ids": [],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "수집한 공고 원문에서 확인하지 못했습니다. 공고명과 관련 기준을 확인할 원문이 제공되지 않았습니다. 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 53.56,
+   "llm_calls": 1,
+   "tokens_in": 272,
+   "tokens_out": 45
+  },
+  {
+   "qid": "Q129",
+   "notice_id": "BIZINFO:PBLN_000000000126995",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "이 사업 선정되면 뭘 지원해줘?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126995#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126995#title_summary:0",
+    "BIZINFO:PBLN_000000000126995#eligibility_api:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000126995#title_summary:0",
+    "BIZINFO:PBLN_000000000126995#eligibility_api:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000126995#title_summary:0",
+    "BIZINFO:PBLN_000000000126995#title_summary:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[울산] 2026년 석유화학업 버팀이음프로젝트(석유화학업 현장 활력충전 지원) 참여 기업 모집 공고」는 석유화학업 재직 근로자를 대상으로 구내식당 특식 또는 푸드트럭·간식패키지를 지원한다고 안내합니다. [BIZINFO:PBLN_000000000126995#title_summary:0] 원문에는 지원 유형으로 구내식당 특식지원, 푸드트럭 또는 간식패키지가 적혀 있습니다. [BIZINFO:PBLN_000000000126995#title_summary:0] 구체적인 지원 금액이나 선정 후 지원 절차는 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 57.178,
+   "llm_calls": 1,
+   "tokens_in": 720,
+   "tokens_out": 186
+  },
+  {
+   "qid": "Q130",
+   "notice_id": "BIZINFO:PBLN_000000000126995",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "석유화학 협력업체도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126995#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126995#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126995#title_summary:0",
+    "BIZINFO:PBLN_000000000126995#eligibility_api:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000126995#eligibility_api:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고에는 대상이 “울산광역시 소재 석유화학업(전후방 포함), 우선지원대상기업 해당 기업 및 근로자”로 기재되어 있습니다.[BIZINFO:PBLN_000000000126995#eligibility_api:0] 따라서 협력업체가 석유화학업 전후방에 해당하는지는 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 54.161,
+   "llm_calls": 1,
+   "tokens_in": 723,
+   "tokens_out": 110
+  },
+  {
+   "qid": "Q131",
+   "notice_id": "BIZINFO:PBLN_000000000126995",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어디로 하면 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126995#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "신청처는 수집한 공고 원문에서 확인하지 못했습니다.  \n공고 원문에서 접수 방법과 신청처를 확인해 주세요.  \n원문과 주관 기관의 안내를 확인하시기 바랍니다.",
+   "error": null,
+   "seconds": 54.367,
+   "llm_calls": 1,
+   "tokens_in": 269,
+   "tokens_out": 137
+  },
+  {
+   "qid": "Q132",
+   "notice_id": "BIZINFO:PBLN_000000000126995",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "기업당 지원 금액이나 지원 횟수는 얼마나 돼?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126995#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126995#title_summary:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000126995#title_summary:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[울산] 2026년 석유화학업 버팀이음프로젝트(석유화학업 현장 활력충전 지원) 참여 기업 모집 공고」에는 구내식당 특식, 푸드트럭 또는 간식패키지 지원 내용은 나와 있지만, 기업당 지원 금액이나 지원 횟수는 기재되어 있지 않습니다.[BIZINFO:PBLN_000000000126995#title_summary:0] 따라서 수집한 공고 원문에서 해당 내용은 확인하지 못했습니다. 자세한 사항은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 60.146,
+   "llm_calls": 1,
+   "tokens_in": 723,
+   "tokens_out": 141
+  },
+  {
+   "qid": "Q133",
+   "notice_id": "BIZINFO:PBLN_000000000120715",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "보증 한도는 최대 얼마고 이자 지원은 어떻게 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000120715#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000120715#title_summary:0",
+    "BIZINFO:PBLN_000000000120715#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000120715#title_summary:0",
+    "BIZINFO:PBLN_000000000120715#apply_method:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000120715#title_summary:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[광주] 2026년 중동사태 대응을 위한 소상공인 특례보증 지원사업 공고」에 따르면 보증기업당 최대 5천만원 이내 지원하며, 1년간 이자 3~4%를 지원합니다.[BIZINFO:PBLN_000000000120715#title_summary:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 54.756,
+   "llm_calls": 1,
+   "tokens_in": 618,
+   "tokens_out": 98
+  },
+  {
+   "qid": "Q134",
+   "notice_id": "BIZINFO:PBLN_000000000120715",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "신용점수가 몇 점 이상이어야 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000120715#title_summary:0",
+    "BIZINFO:PBLN_000000000120715#eligibility_api:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000120715#apply_method:0",
+    "BIZINFO:PBLN_000000000120715#eligibility_api:0",
+    "BIZINFO:PBLN_000000000120715#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000120715#apply_method:0",
+    "BIZINFO:PBLN_000000000120715#eligibility_api:0",
+    "BIZINFO:PBLN_000000000120715#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000120715#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[광주] 2026년 중동사태 대응을 위한 소상공인 특례보증 지원사업 공고」에는 나이스평가정보(주)에서 산정한 CB 기준 개인신용평점이 350점 이상(350점~1000점)인 대표자라고 안내되어 있습니다.[BIZINFO:PBLN_000000000120715#eligibility_api:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 54.988,
+   "llm_calls": 1,
+   "tokens_in": 739,
+   "tokens_out": 109
+  },
+  {
+   "qid": "Q135",
+   "notice_id": "BIZINFO:PBLN_000000000120715",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어디서 해? 앱으로도 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000120715#apply_method:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000120715#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000120715#apply_method:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000120715#apply_method:0",
+    "BIZINFO:PBLN_000000000120715#apply_method:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[광주] 2026년 중동사태 대응을 위한 소상공인 특례보증 지원사업 공고」는 보증드림 앱으로 온라인 접수하거나, 광주신용보증재단에 상담 신청한 뒤 심사과정을 거쳐 보증서를 발급받는 방식입니다.[BIZINFO:PBLN_000000000120715#apply_method:0] 신청 문의는 광주신용보증재단 상담센터(062-950-0000, 950-0011)로 하면 됩니다.[BIZINFO:PBLN_000000000120715#apply_method:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 61.367,
+   "llm_calls": 1,
+   "tokens_in": 405,
+   "tokens_out": 157
+  },
+  {
+   "qid": "Q136",
+   "notice_id": "BIZINFO:PBLN_000000000120715",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "제외대상",
+   "question": "세금 체납 중이면 신청 못 해?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000120715#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000120715#apply_method:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000120715#apply_method:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[광주] 2026년 중동사태 대응을 위한 소상공인 특례보증 지원사업 공고」의 수집한 원문에는 세금 체납 시 신청이 제한되는지에 관한 내용이 없습니다. 신청 방법은 보증드림 앱 온라인 접수 또는 광주신용보증재단 상담신청 후 심사과정을 거치는 것으로 안내되어 있습니다.[BIZINFO:PBLN_000000000120715#apply_method:0] 세금 체납 관련 기준은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 56.419,
+   "llm_calls": 1,
+   "tokens_in": 403,
+   "tokens_out": 127
+  },
+  {
+   "qid": "Q137",
+   "notice_id": "BIZINFO:PBLN_000000000124379",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "대기업도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000124379#title_summary:0",
+    "BIZINFO:PBLN_000000000124379#eligibility_api:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000124379#eligibility_api:0",
+    "BIZINFO:PBLN_000000000124379#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000124379#eligibility_api:0",
+    "BIZINFO:PBLN_000000000124379#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000124379#eligibility_api:0",
+    "BIZINFO:PBLN_000000000124379#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 무역구제 조사ㆍ상담 컨설팅 지원 접수 공고」의 신청 자격은 국내 중소ㆍ중견기업(대기업 집단 제외) 및 협ㆍ단체로 안내되어 있습니다.[BIZINFO:PBLN_000000000124379#eligibility_api:0] 따라서 대기업 집단은 신청 자격에 포함되지 않는다고 공고에 명시되어 있습니다.[BIZINFO:PBLN_000000000124379#eligibility_api:0] 자세한 내용은 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 58.652,
+   "llm_calls": 1,
+   "tokens_in": 559,
+   "tokens_out": 128
+  },
+  {
+   "qid": "Q138",
+   "notice_id": "BIZINFO:PBLN_000000000124379",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "어떤 컨설팅을 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000124379#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000124379#title_summary:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000124379#title_summary:0",
+    "BIZINFO:PBLN_000000000124379#title_summary:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 무역구제 조사ㆍ상담 컨설팅 지원 접수 공고」에는 기본 컨설팅과 전문 컨설팅이 지원 내용으로 안내되어 있습니다.[BIZINFO:PBLN_000000000124379#title_summary:0] 그 외에도 해외 조사와 덤핑 우려 업종 수입 동향분석 지원이 포함되어 있습니다.[BIZINFO:PBLN_000000000124379#title_summary:0] 세부 지원 내용은 수집한 공고 원문에서 확인하지 못했습니다. 자세한 사항은 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 56.408,
+   "llm_calls": 1,
+   "tokens_in": 476,
+   "tokens_out": 138
+  },
+  {
+   "qid": "Q139",
+   "notice_id": "BIZINFO:PBLN_000000000124379",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000124379#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "신청 방법은 수집한 공고 원문에서 확인하지 못했습니다. 공고명과 신청 방법을 확인할 수 있는 공고 원문이 제공되지 않았습니다. 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 56.378,
+   "llm_calls": 1,
+   "tokens_in": 266,
+   "tokens_out": 53
+  },
+  {
+   "qid": "Q140",
+   "notice_id": "BIZINFO:PBLN_000000000124379",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "컨설팅 받으면 비용은 기업이 얼마나 부담해야 돼?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000124379#title_summary:0",
+    "BIZINFO:PBLN_000000000124379#eligibility_api:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000124379#title_summary:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 무역구제 조사ㆍ상담 컨설팅 지원 접수 공고」에는 기본 컨설팅 등 지원 내용은 안내되어 있지만, 기업이 부담하는 비용이나 자부담 비율은 수집한 공고 원문에서 확인하지 못했습니다.[BIZINFO:PBLN_000000000124379#title_summary:0] 비용 부담 여부와 세부 조건은 원문 공고와 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 66.724,
+   "llm_calls": 1,
+   "tokens_in": 566,
+   "tokens_out": 102
+  },
+  {
+   "qid": "Q141",
+   "notice_id": "BIZINFO:PBLN_000000000122497",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "참여하면 기업한테 뭘 지원해줘?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000122497#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000122497#title_summary:0",
+    "BIZINFO:PBLN_000000000122497#eligibility_api:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000122497#title_summary:0",
+    "BIZINFO:PBLN_000000000122497#eligibility_api:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000122497#title_summary:0",
+    "BIZINFO:PBLN_000000000122497#title_summary:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 SW개발자 채용기업 모집 공고(K-Digital Training 벤처ㆍ스타트업 아카데미)」에는 기업 지원으로 맞춤형 디지털 인재 DB, 인건비 지원사업 연계, SW 전문가 활동비, 기업 홍보 지원이 안내되어 있습니다. [BIZINFO:PBLN_000000000122497#title_summary:0] 또한 참여기업과 함께 교육과정을 수립하고 채용 연계까지 지원한다고 안내되어 있습니다. [BIZINFO:PBLN_000000000122497#title_summary:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 64.253,
+   "llm_calls": 1,
+   "tokens_in": 656,
+   "tokens_out": 147
+  },
+  {
+   "qid": "Q142",
+   "notice_id": "BIZINFO:PBLN_000000000122497",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "직원 몇 명 이상이어야 신청 가능해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000122497#title_summary:0",
+    "BIZINFO:PBLN_000000000122497#eligibility_api:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000122497#eligibility_api:0",
+    "BIZINFO:PBLN_000000000122497#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000122497#eligibility_api:0",
+    "BIZINFO:PBLN_000000000122497#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000122497#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고에는 **피보험자 수 5인 이상 기업**이라고 명시되어 있습니다.[BIZINFO:PBLN_000000000122497#eligibility_api:0] 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 61.331,
+   "llm_calls": 1,
+   "tokens_in": 654,
+   "tokens_out": 54
+  },
+  {
+   "qid": "Q143",
+   "notice_id": "BIZINFO:PBLN_000000000122497",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000122497#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "신청 방법은 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 57.979,
+   "llm_calls": 1,
+   "tokens_in": 266,
+   "tokens_out": 109
+  },
+  {
+   "qid": "Q144",
+   "notice_id": "BIZINFO:PBLN_000000000122497",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "신청방법·서류",
+   "question": "이메일로 신청할 때 어떤 서류를 내야 돼?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000122497#apply_method:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000122497#apply_method:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 SW개발자 채용기업 모집 공고(K-Digital Training 벤처ㆍ스타트업 아카데미)」에는 이메일 접수처가 kdt@mainbiz.or.kr로 안내되어 있습니다.[BIZINFO:PBLN_000000000122497#apply_method:0] 제출해야 하는 서류는 수집한 공고 원문에서 확인하지 못했습니다. 제출 서류와 관련한 자세한 내용은 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 60.949,
+   "llm_calls": 1,
+   "tokens_in": 359,
+   "tokens_out": 110
+  },
+  {
+   "qid": "Q145",
+   "notice_id": "BIZINFO:PBLN_000000000128049",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128049#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "신청 방법은 수집한 공고 원문에서 확인하지 못했습니다. 온라인·방문 접수 여부와 제출 서류도 확인할 수 없습니다. 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 68.079,
+   "llm_calls": 1,
+   "tokens_in": 266,
+   "tokens_out": 112
+  },
+  {
+   "qid": "Q146",
+   "notice_id": "BIZINFO:PBLN_000000000128049",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "어떤 기업이 참여할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128049#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128049#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128049#title_summary:0",
+    "BIZINFO:PBLN_000000000128049#eligibility_api:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128049#title_summary:0",
+    "BIZINFO:PBLN_000000000128049#eligibility_api:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128049#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[제주] JEJU ON 제주를 켜다 전시 업체 모집 공고」에는 도내 중소기업, 창업기업·벤처기업·스타트업 기업의 제품이 신청 대상으로 안내되어 있습니다.[BIZINFO:PBLN_000000000128049#eligibility_api:0] 자세한 참여 요건은 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 59.599,
+   "llm_calls": 1,
+   "tokens_in": 556,
+   "tokens_out": 87
+  },
+  {
+   "qid": "Q147",
+   "notice_id": "BIZINFO:PBLN_000000000128049",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "전시는 어디서 하고 어떤 식으로 홍보해줘?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128049#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128049#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128049#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128049#title_summary:0",
+    "BIZINFO:PBLN_000000000128049#title_summary:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[제주] JEJU ON 제주를 켜다 전시 업체 모집 공고」에 따르면 전시는 제주도청 1청사 본관 로비 입구에 마련될 「JEJU, ON : 제주를 켜다」 전시 공간에서 진행합니다. [BIZINFO:PBLN_000000000128049#title_summary:0] 기업의 실물 제품과 영상을 활용해 제품 및 브랜드 등을 홍보한다고 안내합니다. [BIZINFO:PBLN_000000000128049#title_summary:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 59.731,
+   "llm_calls": 1,
+   "tokens_in": 481,
+   "tokens_out": 138
+  },
+  {
+   "qid": "Q148",
+   "notice_id": "BIZINFO:PBLN_000000000128049",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "평가·선정",
+   "question": "참여 업체는 몇 곳 뽑고 어떤 기준으로 선정해?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128049#title_summary:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000128049#title_summary:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[제주] JEJU ON 제주를 켜다 전시 업체 모집 공고」 요약에는 참여 업체 수와 선정 기준이 기재되어 있지 않아, 수집한 공고 원문에서 확인하지 못했습니다. 원문에는 제주도내 중소기업·창업·벤처기업·스타트업 기업의 제품을 전시할 업체를 모집한다고 안내되어 있습니다.[BIZINFO:PBLN_000000000128049#title_summary:0] 자세한 사항은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 61.181,
+   "llm_calls": 1,
+   "tokens_in": 483,
+   "tokens_out": 124
+  },
+  {
+   "qid": "Q149",
+   "notice_id": "BIZINFO:PBLN_000000000119489",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "기업 지원금은 얼마씩 나와?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119489#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119489#title_summary:0",
+    "BIZINFO:PBLN_000000000119489#eligibility_api:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000119489#title_summary:0",
+    "BIZINFO:PBLN_000000000119489#eligibility_api:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000119489#title_summary:0",
+    "BIZINFO:PBLN_000000000119489#title_summary:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 미래내일일경험사업(인턴형) 참여기업 모집 공고」에 따르면 기업 지원금은 청년 1인당 월 20만원입니다.[BIZINFO:PBLN_000000000119489#title_summary:0] 기업 및 청년 지원금은 매월 단위로 정산하여 운영기관에서 직접 지급한다고 안내되어 있습니다.[BIZINFO:PBLN_000000000119489#title_summary:0] 자세한 내용은 공고 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 66.524,
+   "llm_calls": 1,
+   "tokens_in": 603,
+   "tokens_out": 121
+  },
+  {
+   "qid": "Q150",
+   "notice_id": "BIZINFO:PBLN_000000000119489",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "직원 몇 명 이상이어야 참여할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119489#title_summary:0",
+    "BIZINFO:PBLN_000000000119489#eligibility_api:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119489#title_summary:0",
+    "BIZINFO:PBLN_000000000119489#eligibility_api:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000119489#title_summary:0",
+    "BIZINFO:PBLN_000000000119489#eligibility_api:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000119489#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고에는 고용보험 피보험자 10인 이상인 기업 등이 신청 자격으로 안내되어 있습니다. 워크넷 기업회원 가입도 필수입니다.[BIZINFO:PBLN_000000000119489#eligibility_api:0] 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 62.551,
+   "llm_calls": 1,
+   "tokens_in": 605,
+   "tokens_out": 69
+  },
+  {
+   "qid": "Q151",
+   "notice_id": "BIZINFO:PBLN_000000000119489",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 하면 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119489#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "수집한 공고 원문에서 신청 방법을 확인하지 못했습니다. 신청 절차와 제출 서류를 안내할 수 없습니다. 공고 원문과 주관 기관의 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 62.713,
+   "llm_calls": 1,
+   "tokens_in": 268,
+   "tokens_out": 114
+  },
+  {
+   "qid": "Q152",
+   "notice_id": "BIZINFO:PBLN_000000000119489",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "평가·선정",
+   "question": "참여기업은 어떤 기준으로 뽑아?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119489#title_summary:0",
+    "BIZINFO:PBLN_000000000119489#eligibility_api:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000119489#title_summary:0",
+    "BIZINFO:PBLN_000000000119489#eligibility_api:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000119489#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2026년 미래내일일경험사업(인턴형) 참여기업 모집 공고」에서 확인되는 참여기업 기준은 고용보험 피보험자 10인 이상 기업, 공공기관, 지방공기업, 비영리단체, 비영리법인 등입니다. 워크넷 가입(기업회원)이 필수입니다.[BIZINFO:PBLN_000000000119489#eligibility_api:0] 별도의 선정 평가 항목이나 심사 기준은 수집한 공고 원문에서 확인하지 못했습니다. 자세한 기준은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 64.068,
+   "llm_calls": 1,
+   "tokens_in": 605,
+   "tokens_out": 137
+  },
+  {
+   "qid": "Q153",
+   "notice_id": "BIZINFO:PBLN_000000000126763",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "이 사업에서 어떤 걸 지원해줘?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126763#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126763#title_summary:0",
+    "BIZINFO:PBLN_000000000126763#eligibility_api:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000126763#title_summary:0",
+    "BIZINFO:PBLN_000000000126763#eligibility_api:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000126763#title_summary:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경북] 2026년 장애인기업 경영개선지원사업 공고」에서는 포장용품 및 물류배송, 홍보물 및 인쇄물, 사무용품 및 전산장비를 지원한다고 안내합니다.[BIZINFO:PBLN_000000000126763#title_summary:0] 자세한 지원 내용은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 62.383,
+   "llm_calls": 1,
+   "tokens_in": 571,
+   "tokens_out": 92
+  },
+  {
+   "qid": "Q154",
+   "notice_id": "BIZINFO:PBLN_000000000126763",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "사업자등록 안 돼 있어도 신청 가능해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126763#title_summary:0",
+    "BIZINFO:PBLN_000000000126763#eligibility_api:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126763#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126763#title_summary:0"
+   ],
+   "context": [],
+   "cited": [
+    "BIZINFO:PBLN_000000000126763#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126763#title_summary:0"
+   ],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "공고의 신청 자격은 경상북도 내 장애인기업이며, 사업자등록증이 있는 업체라고 명시되어 있습니다.[BIZINFO:PBLN_000000000126763#eligibility_api:0] 따라서 사업자등록이 없는 경우에 관한 별도 기준은 수집한 공고 원문에서 확인하지 못했습니다. 자세한 사항은 「[경북] 2026년 장애인기업 경영개선지원사업 공고」 원문과 주관 기관 안내를 확인해 주세요.[BIZINFO:PBLN_000000000126763#title_summary:0]",
+   "error": null,
+   "seconds": 63.298,
+   "llm_calls": 1,
+   "tokens_in": 574,
+   "tokens_out": 133
+  },
+  {
+   "qid": "Q155",
+   "notice_id": "BIZINFO:PBLN_000000000126763",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 접수해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126763#apply_method:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126763#apply_method:0",
+    "BIZINFO:PBLN_000000000126763#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000126763#apply_method:0",
+    "BIZINFO:PBLN_000000000126763#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000126763#apply_method:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경북] 2026년 장애인기업 경영개선지원사업 공고」는 이메일 또는 팩스로 접수합니다. 이메일 주소는 newswe@naver.com이며, 팩스 번호는 053-289-4999입니다. [BIZINFO:PBLN_000000000126763#apply_method:0] 자세한 사항은 원문과 주관 기관 안내를 확인하세요.",
+   "error": null,
+   "seconds": 66.84,
+   "llm_calls": 1,
+   "tokens_in": 581,
+   "tokens_out": 93
+  },
+  {
+   "qid": "Q156",
+   "notice_id": "BIZINFO:PBLN_000000000126763",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "지원내용·금액",
+   "question": "기업당 최대 얼마까지 지원받을 수 있어?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126763#title_summary:0",
+    "BIZINFO:PBLN_000000000126763#eligibility_api:0"
+   ],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「[경북] 2026년 장애인기업 경영개선지원사업 공고」의 수집한 공고 원문에는 기업당 최대 지원 금액이 명시되어 있지 않습니다. 수집한 공고 원문에서 확인하지 못했습니다. 자세한 내용은 공고 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 65.389,
+   "llm_calls": 1,
+   "tokens_in": 573,
+   "tokens_out": 78
+  },
+  {
+   "qid": "Q157",
+   "notice_id": "BIZINFO:PBLN_000000000127602",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "지원내용·금액",
+   "question": "참여하면 어떤 혜택 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000127602#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000127602#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000127602#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000127602#title_summary:0",
+    "BIZINFO:PBLN_000000000127602#title_summary:0",
+    "BIZINFO:PBLN_000000000127602#title_summary:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2027년 코리아그랜드세일 참여기업 모집 공고」에 따르면, 공식 홈페이지와 SNS 채널 연계 콘텐츠 제작 및 홍보 지원을 안내하고 있습니다.[BIZINFO:PBLN_000000000127602#title_summary:0] 글로벌 OTA 플랫폼을 통한 타깃국가별 맞춤형 홍보마케팅, 웰컴센터 등 오프라인 거점 내 홍보존 조성 및 브랜드 노출 기회도 제공한다고 합니다.[BIZINFO:PBLN_000000000127602#title_summary:0] 이 밖에 글로벌 마케팅 교육과 인바운드 실무 역량 강화 기회, 우수 참여기업ㆍ혜택 선발 및 시상을 안내합니다.[BIZINFO:PBLN_000000000127602#title_summary:0] 세부 내용은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 64.499,
+   "llm_calls": 1,
+   "tokens_in": 581,
+   "tokens_out": 192
+  },
+  {
+   "qid": "Q158",
+   "notice_id": "BIZINFO:PBLN_000000000127602",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "숙박업체도 참여할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000127602#eligibility_api:0",
+    "BIZINFO:PBLN_000000000127602#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000127602#eligibility_api:0",
+    "BIZINFO:PBLN_000000000127602#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000127602#eligibility_api:0",
+    "BIZINFO:PBLN_000000000127602#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000127602#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2027년 코리아그랜드세일 참여기업 모집 공고」의 신청 자격은 외국인 개별관광객(FIT) 대상 상품ㆍ콘텐츠 및 서비스를 제공하는 기업입니다. 업종 예시에 숙박이 포함되어 있습니다.[BIZINFO:PBLN_000000000127602#eligibility_api:0] 세부 요건은 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 64.665,
+   "llm_calls": 1,
+   "tokens_in": 694,
+   "tokens_out": 94
+  },
+  {
+   "qid": "Q159",
+   "notice_id": "BIZINFO:PBLN_000000000127602",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청방법·서류",
+   "question": "신청은 어떻게 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000127602#apply_method:0"
+   ],
+   "retrieved": [],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "신청 방법은 수집한 공고 원문에서 확인하지 못했습니다. 공고명과 신청 절차도 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관 안내를 확인해 주세요.",
+   "error": null,
+   "seconds": 67.844,
+   "llm_calls": 1,
+   "tokens_in": 266,
+   "tokens_out": 53
+  },
+  {
+   "qid": "Q160",
+   "notice_id": "BIZINFO:PBLN_000000000127602",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "기타",
+   "question": "참여하려면 참가비 내야 해?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000127602#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000127602#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000127602#title_summary:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "naive_rag"
+   ],
+   "provider": "gpt",
+   "banners": [],
+   "grades": [],
+   "text": "「2027년 코리아그랜드세일 참여기업 모집 공고」 요약에는 참가비 납부 여부가 안내되어 있지 않습니다. 수집한 공고 원문에서 확인하지 못했습니다. 원문과 주관 기관 안내를 확인해 주세요. [BIZINFO:PBLN_000000000127602#title_summary:0]",
+   "error": null,
+   "seconds": 65.169,
+   "llm_calls": 1,
+   "tokens_in": 580,
+   "tokens_out": 79
+  }
+ ]
+}

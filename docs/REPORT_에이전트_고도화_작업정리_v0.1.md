@@ -124,7 +124,7 @@
 |---|---|
 | [`agent/llm/providers.py`](../agent/llm/providers.py) | `OpenAICompatProvider`에 추론 모델 옵션(`reasoning`: temperature 없이 `max_completion_tokens`·`reasoning_effort`, 팀 도구들과 같은 방식). 기본값은 기존 요청 그대로 |
 | [`agent/llm/router.py`](../agent/llm/router.py) | OpenAI 설정에 기본 주소·모델·추론 옵션 읽기 |
-| [`config/models.eval_openai.yaml`](../config/models.eval_openai.yaml) | **평가 기본**: gpt-6-luna 직접 호출(`OPENAI_API_KEY`) |
+| [`config/models.eval.yaml`](../config/models.eval.yaml) | **평가 기본**: OpenAI(gpt-6-luna·text-embedding-3-small). 파일은 그대로 두고 환경변수 값만 바꾸면 로컬 LLM으로 바뀐다(`EVAL_LLM_BASE_URL`·`EVAL_LLM_MODEL`·`EVAL_LLM_API_KEY`·`EVAL_LLM_REASONING=0`·`EVAL_LLM_DATA_POLICY=self_hosted`, 임베딩은 `EVAL_EMBED_*`) |
 
 - **OpenAI로 일원화(2026-11-30).** OpenAI 지출 한도 동안 Claude(`AnthropicProvider`, `config/models.eval_claude.yaml`)로 실험했고, 이후 팀이 쓰는 GPT만 쓰기로 해서 Claude 연결 코드와 설정은 지웠다. 그때 낸 결과(`data/eval/crag/*_claude_*.json`, 골든셋 초안)는 기록으로 남긴다.
 - 외부 모델은 설명(answer) 역할에 쓰지 않는다. 로컬 시험에서만 `LLM_ALLOW_EXTERNAL_ANSWER=1`로 허용(11-28 결정).
@@ -153,7 +153,7 @@
 
 ```powershell
 # CRAG 비교(OpenAI)
-$env:MODELS_CONFIG="config/models.eval_openai.yaml"
+$env:MODELS_CONFIG="config/models.eval.yaml"
 uv run python tools/eval_crag.py run --crag v1 --split test --out data/eval/crag/v1_gpt_test.json
 uv run python tools/eval_crag.py run --crag v2 --split test --out data/eval/crag/v2_gpt_test.json
 uv run python tools/eval_crag.py compare data/eval/crag/v1_gpt_test.json data/eval/crag/v2_gpt_test.json
@@ -217,7 +217,7 @@ uv run python -m unittest tests.test_notice_qa_crag tests.test_orchestration tes
 
 | 파일 | 내용 |
 |---|---|
-| `config/models.eval_openai.yaml` | 평가 전용: gpt-6-luna 직접 호출 |
+| `config/models.eval.yaml` | 평가 전용 모델 설정(기본 OpenAI, 환경변수 값만 바꾸면 로컬 LLM·로컬 임베딩) |
 | `tools/eval_crag.py` | v1·v2 비교 평가(분할, 근거·거절 F1, 비용) |
 | `tools/build_notice_qa_set.py` | 공고 질의 골든셋 만들기(select·draft·sheet·merge) |
 | `tools/eval_notice_qa.py` | 공고 질의 골든셋 채점(근거 적중률·잘못 거절·올바른 거절·결론 먼저·비용) |

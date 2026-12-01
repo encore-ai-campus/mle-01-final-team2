@@ -1,0 +1,1715 @@
+{
+ "made_at": "2026-12-01T09:26:30",
+ "run": "data\\eval\\notice_qa\\v1\\runs\\before_v1_prompt01_gpt.json",
+ "run_crag": "v1",
+ "run_qa_prompt": "notice-qa-v0.1",
+ "judge_model": "gpt-6-luna",
+ "summary": {
+  "answerable": 120,
+  "judged": 75,
+  "judge_errors": 0,
+  "not_judged_abstained": 45,
+  "not_judged_no_model_answer": 0,
+  "faithfulness": 0.7755,
+  "answer_relevancy": 0.8933,
+  "answer_correctness": 0.8267,
+  "answer_correctness_all": 0.5167,
+  "correctness_labels": {
+   "correct": 53,
+   "partial": 18,
+   "incorrect": 4
+  }
+ },
+ "judge_tokens": {
+  "in": 76014,
+  "out": 20228
+ },
+ "judged": [
+  {
+   "qid": "Q001",
+   "faithfulness": 0.6667,
+   "claims": [
+    {
+     "claim": "공고 원문에는 입주 신청 자격 요건을 검토한다고 되어 있다.",
+     "supported": true
+    },
+    {
+     "claim": "제공된 근거에는 창업 기간에 관한 기준이 확인되지 않는다.",
+     "supported": true
+    },
+    {
+     "claim": "창업한 지 2년이라는 정보만으로 신청 자격을 판단할 수 없다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 0.5,
+   "correctness": 0.0,
+   "correctness_label": "incorrect",
+   "reason": "정답에 따르면 대구지역 소재 3년 미만 창업자는 신청할 수 있으므로, 창업 2년이면 신청 대상이 될 수 있다."
+  },
+  {
+   "qid": "Q002",
+   "faithfulness": 0.5,
+   "claims": [
+    {
+     "claim": "지원 내용에는 사무실 집기(책상, 의자, 사물함 등)를 무상 제공한다고 안내되어 있다.",
+     "supported": true
+    },
+    {
+     "claim": "해당 공고의 제목은 「2026년 달구벌여성창업보육센터 6차 입주기업 모집」이다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "책상과 의자를 무상으로 제공한다는 질문의 핵심에 답했습니다. 다만 공고 제목은 근거에서 확인되지 않습니다."
+  },
+  {
+   "qid": "Q003",
+   "faithfulness": 0.6667,
+   "claims": [
+    {
+     "claim": "해당 공고는 「2026년 달구벌여성창업보육센터 6차 입주기업 모집」이다.",
+     "supported": false
+    },
+    {
+     "claim": "신청과제와 관련된 특허권 또는 실용신안권 등 지식재산권 보유자에게 가점사항으로 각 1점, 최대 3점을 부여한다.",
+     "supported": true
+    },
+    {
+     "claim": "가점은 최대 3점이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "특허 등 지식재산권 보유 시 건당 1점, 최대 3점이라는 핵심 내용이 정답과 일치한다."
+  },
+  {
+   "qid": "Q006",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "예비창업자의 사업자등록 이력 제한에 대한 예외로 임대사업자가 명시되어 있다.",
+     "supported": true
+    },
+    {
+     "claim": "근거에는 임대사업자 예외의 구체적인 적용 조건이 설명되어 있지 않다.",
+     "supported": true
+    },
+    {
+     "claim": "과거 임대사업자 등록 이력만으로 신청 자격 충족 여부를 판단할 수 없다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "임대사업자가 예외라는 점은 답했지만, 정답의 핵심인 임대사업자는 예외로 인정된다는 결론을 분명히 안내하지 않았고 다른 예외 항목도 빠졌다."
+  },
+  {
+   "qid": "Q009",
+   "faithfulness": 0.8571,
+   "claims": [
+    {
+     "claim": "해당 공고는 기업의 홍보와 거래처 확보를 무상으로 지원한다.",
+     "supported": true
+    },
+    {
+     "claim": "온라인 전시장을 무상으로 제공한다.",
+     "supported": true
+    },
+    {
+     "claim": "온라인 전시장에 서비스 소개서를 게시해 잠재고객에게 상시 노출할 수 있다.",
+     "supported": true
+    },
+    {
+     "claim": "고객 리스트를 상시 확인할 수 있다.",
+     "supported": true
+    },
+    {
+     "claim": "등록된 RFQ 공고에 직접 지원하고 입찰할 수 있다.",
+     "supported": true
+    },
+    {
+     "claim": "수요기업이 서비스를 검색할 때 기업 분석 데이터가 검색 내용과 적합하면 AI를 통해 자동 추천된다.",
+     "supported": true
+    },
+    {
+     "claim": "공고의 명칭은 「2026년 스타트업-중견/대기업 비즈니스 매칭 및 홍보 지원 공고」이다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "정답의 핵심 지원 내용과 일치하며, 공고 명칭은 근거에서 확인되지 않지만 정답과 모순되지는 않습니다."
+  },
+  {
+   "qid": "Q011",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "공고 제목은 「2026년 스타트업-중견/대기업 비즈니스 매칭 및 홍보 지원 공고」이다.",
+     "supported": true
+    },
+    {
+     "claim": "공고는 ‘기창업자’에게 공고한다고 되어 있다.",
+     "supported": true
+    },
+    {
+     "claim": "제공된 공고 원문만으로는 예비창업자의 신청 가능 여부를 확인하지 못했다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 0.5,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "기창업자 대상이라는 점은 답했지만, 정답의 핵심인 예비창업자는 신청할 수 없다는 결론을 제시하지 않았다."
+  },
+  {
+   "qid": "Q013",
+   "faithfulness": 0.5,
+   "claims": [
+    {
+     "claim": "예비창업자도 신청 자격에 포함된다.",
+     "supported": true
+    },
+    {
+     "claim": "예비창업자는 입주 후 6개월 이내 사업자 등록이 가능해야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "공고 원문에는 신청 시점에 사업자 등록이 없어도 되는지에 대한 별도 표현이 없다.",
+     "supported": false
+    },
+    {
+     "claim": "세부 사항은 원문과 주관 기관 안내를 확인해야 한다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "예비창업자도 입주 후 6개월 이내 사업자 등록이 가능하면 신청 대상이라는 핵심은 맞지만, 공고에 관련 표현이 없다고 한 부분이 근거와 맞지 않아 정답을 온전히 전달하지 못했다."
+  },
+  {
+   "qid": "Q014",
+   "faithfulness": 0.6667,
+   "claims": [
+    {
+     "claim": "선정 절차가 「안양대학교 창업보육센터」의 2026년 하반기 신규 입주기업 모집 공고에 해당한다.",
+     "supported": false
+    },
+    {
+     "claim": "선정은 1차 서류평가 후 2차 면담평가(발표평가)로 진행된다.",
+     "supported": true
+    },
+    {
+     "claim": "평가에는 내·외부 심사위원 평가와 자격 요건 검토 등이 포함된다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q015",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "회의실 및 네트워킹 공간 이용을 지원합니다.",
+     "supported": true
+    },
+    {
+     "claim": "분야별 전문가 멘토링과 교육 프로그램을 연계합니다.",
+     "supported": true
+    },
+    {
+     "claim": "입주기업 및 지역 내 기업 간 네트워킹을 지원합니다.",
+     "supported": true
+    },
+    {
+     "claim": "본교 산학협력 및 공동 연구를 연계합니다.",
+     "supported": true
+    },
+    {
+     "claim": "본교 근로학생(현장실습 등) 연계를 지원합니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q017",
+   "faithfulness": 0.5,
+   "claims": [
+    {
+     "claim": "공고의 제목은 「글로벌 교류·투자유치 지원사업」2026년 자율형 프로그램 참가 기업 모집 정정 공고이다.",
+     "supported": false
+    },
+    {
+     "claim": "유럽은 최대 300만원까지 지원된다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q019",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "심사는 서면평가로 진행된다.",
+     "supported": true
+    },
+    {
+     "claim": "심사 일정은 매월 첫째 주 예정이다.",
+     "supported": true
+    },
+    {
+     "claim": "평가는 글로벌 성장 가능성, 참여프로그램 적합성, 참여 준비 완성도, 타 지원사업 이력 등을 종합적으로 고려한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q025",
+   "faithfulness": 0.0,
+   "claims": [
+    {
+     "claim": "공고에는 창업 후 4년이 지난 경우의 참여 자격이 기재되어 있지 않다.",
+     "supported": false
+    },
+    {
+     "claim": "수집한 공고 원문에서 해당 내용을 확인하지 못했다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 0.5,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "질문에 대해 참여 가능 여부를 확답하지 못했고, 정답인 ‘창업 3년 미만 대상이라 들을 수 없다’는 내용도 제시하지 않았습니다. 근거 청크만으로 공고 전체에 자격 기준이 없다고 단정할 수 없습니다."
+  },
+  {
+   "qid": "Q030",
+   "faithfulness": 0.5,
+   "claims": [
+    {
+     "claim": "해당 공고의 명칭은 「민간기업 분야 우수인재 특별귀화 추천 신청 모집 공고」이다.",
+     "supported": false
+    },
+    {
+     "claim": "심사는 요건검토 → 발표평가 → 심사위원회 순서로 진행된다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "심사 순서는 정답과 일치합니다. 공고 명칭은 근거에서 확인되지 않지만, 정답과 비교한 핵심 답변은 맞습니다."
+  },
+  {
+   "qid": "Q037",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "해당 사업의 신청 자격에 스타트업, 중소기업, 1인기업, 예비창업자 등이 기재되어 있다.",
+     "supported": true
+    },
+    {
+     "claim": "이 내용만으로 개별 신청 자격 충족 여부를 판단할 수는 없다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q038",
+   "faithfulness": 0.3333,
+   "claims": [
+    {
+     "claim": "해당 사업은 2026년 특허출원·등록 비용 바우처 지원사업 18차(하반기 11차)이다.",
+     "supported": false
+    },
+    {
+     "claim": "서류 심사와 전화 인터뷰로 심사한다.",
+     "supported": true
+    },
+    {
+     "claim": "자세한 평가 기준이나 절차는 수집한 공고 원문에서 확인하지 못했다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "정답의 핵심인 심사 방법을 정확히 답했습니다."
+  },
+  {
+   "qid": "Q042",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "모집 공고는 입주공간 제공을 지원한다고 안내한다.",
+     "supported": true
+    },
+    {
+     "claim": "모집 공고는 집중 보육을 지원한다고 안내한다.",
+     "supported": true
+    },
+    {
+     "claim": "수집한 공고 원문에서는 그 외 구체적인 지원 내용을 확인하지 못했다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 0.5,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "근거에 나온 입주공간 제공과 집중 보육은 답했지만, 정답에 포함된 전용 업무공간·편의시설, 맞춤형 성장지원, 프로그램 연계 및 추천 내용은 답하지 않았다."
+  },
+  {
+   "qid": "Q043",
+   "faithfulness": 0.8333,
+   "claims": [
+    {
+     "claim": "모집 공고의 제목은 「2026년 하반기 서울창업허브 창동 입주기업 모집」이다.",
+     "supported": false
+    },
+    {
+     "claim": "1차 서면평가는 12월 1일(화)부터 12월 2일(수)까지 진행된다.",
+     "supported": true
+    },
+    {
+     "claim": "2차 발표평가는 12월 3일(목)에 진행된다.",
+     "supported": true
+    },
+    {
+     "claim": "최종 선정 및 입주계약 체결은 12월 14일(월) 이후 진행된다.",
+     "supported": true
+    },
+    {
+     "claim": "모집 관련 모든 안내는 신청 기업 대표자 연락망으로만 안내될 예정이다.",
+     "supported": true
+    },
+    {
+     "claim": "세부 일정은 진행 상황에 따라 일부 조정될 수 있다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "선정 절차와 주요 일정이 정답과 일치합니다. 안내 방식에 대한 부가 설명도 근거에 뒷받침됩니다."
+  },
+  {
+   "qid": "Q045",
+   "faithfulness": 0.5,
+   "claims": [
+    {
+     "claim": "입주자모집공고일 현재 공급 대상에 「벤처투자 촉진에 관한 법률」 제2조제9호 및 제10호에 따른 벤처투자회사가 포함된다.",
+     "supported": true
+    },
+    {
+     "claim": "개별 신청 자격 충족 여부는 판단할 수 없다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "벤처투자회사가 공급 대상이라는 답변의 핵심은 정답과 일치한다. 다만 개별 신청 자격을 판단할 수 없다는 내용은 근거에서 확인되지 않는다."
+  },
+  {
+   "qid": "Q047",
+   "faithfulness": 0.4,
+   "claims": [
+    {
+     "claim": "해당 공고의 제목은 「[LH한국토지주택공사] 판교제2테크노밸리 기업지원허브 업무지원시설 선착순 수의계약 공고」이다.",
+     "supported": false
+    },
+    {
+     "claim": "공고에 계약 장소가 명시되어 있지 않다.",
+     "supported": false
+    },
+    {
+     "claim": "수집한 공고 원문에서 계약 장소를 확인하지 못했다.",
+     "supported": false
+    },
+    {
+     "claim": "담당자가 출장으로 부재일 수 있다.",
+     "supported": true
+    },
+    {
+     "claim": "방문 전 유선 문의가 필요하다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 0.5,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "방문 전 전화 문의 안내는 근거 및 정답과 일치하지만, 질문의 핵심인 계약 장소를 제시하지 못했고 장소가 명시되지 않았다고 답했다."
+  },
+  {
+   "qid": "Q049",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "소상공인 융자 한도는 5천만원 이내이다.",
+     "supported": true
+    },
+    {
+     "claim": "담보한도에 따라 개인별 융자 금액이 다를 수 있다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "질문한 소상공인의 융자 한도와 담보한도에 따른 개인별 차이를 정확히 답했습니다."
+  },
+  {
+   "qid": "Q050",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청 자격은 신청일 기준 용산구에서 6개월 이상 거주하고, 용산구에 사업자등록을 한 39세 이하 청년이다.",
+     "supported": true
+    },
+    {
+     "claim": "용산구로 이사 온 지 3개월이라면 거주 기간 요건을 충족하지 않는다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q053",
+   "faithfulness": 0.6667,
+   "claims": [
+    {
+     "claim": "참가 대상은 초기창업패키지 선정기업 및 졸업기업이다.",
+     "supported": true
+    },
+    {
+     "claim": "원문에는 졸업 시점이나 세부 신청 자격이 나와 있지 않다.",
+     "supported": true
+    },
+    {
+     "claim": "작년에 졸업한 경우 참가 가능한지 원문에서 확인하지 못했다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 0.5,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "근거는 졸업기업을 참가 대상으로 명시하지만, 답변은 작년에 졸업한 경우에도 신청할 수 있다는 결론을 내리지 못했다. 정답에 있는 ’23년~’26년 선정·졸업기업 범위도 빠져 있다."
+  },
+  {
+   "qid": "Q054",
+   "faithfulness": 0.75,
+   "claims": [
+    {
+     "claim": "대회는 스타트업의 투자유치를 지원하기 위해 개최됩니다.",
+     "supported": true
+    },
+    {
+     "claim": "대회는 스타트업의 네트워크 확장을 지원하기 위해 개최됩니다.",
+     "supported": true
+    },
+    {
+     "claim": "대회는 산업별 특화 투자사를 초청한 IR 경진대회입니다.",
+     "supported": true
+    },
+    {
+     "claim": "수집한 공고 원문에서 구체적인 지원 내용을 확인하지 못했습니다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 0.5,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "답변은 대회의 목적과 형식은 설명했지만, 정답에 제시된 IR 발표 기회, 1:1 투자상담회, 우수기업의 통합 데모데이 참여 및 투자 검토 내용을 답하지 않았습니다."
+  },
+  {
+   "qid": "Q055",
+   "faithfulness": 0.0,
+   "claims": [
+    {
+     "claim": "공고 본문에는 참가기업 선정 절차가 기재되어 있지 않다.",
+     "supported": false
+    },
+    {
+     "claim": "수집한 공고 원문에서 선정 절차를 확인하지 못했다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 0.0,
+   "correctness": 0.0,
+   "correctness_label": "incorrect",
+   "reason": "정답은 신청자격 검토, 사업계획서 서류평가, 투자자 대상 IR 경진대회 순서의 절차를 제시하지만, 답변은 절차를 설명하지 않는다. 제공된 근거만으로는 공고 전체에 절차가 기재되어 있지 않다고 단정할 수도 없다."
+  },
+  {
+   "qid": "Q059",
+   "faithfulness": 0.5,
+   "claims": [
+    {
+     "claim": "해당 사업의 선정 절차는 신청접수, 요건검토, 기업진단 및 서면 검토, 선정 결과 안내 순이다.",
+     "supported": true
+    },
+    {
+     "claim": "이 선정 절차는 「충남 벤처투자포럼 및 IR 컨설팅 지원 사업 참여기업 모집」의 절차다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "선정 절차의 순서가 정답과 일치합니다. 사업명은 근거에서 확인되지 않지만 정답의 핵심 내용과 모순되지는 않습니다."
+  },
+  {
+   "qid": "Q061",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "시제품 제작 지원은 건당 15,000천원 내외이다.",
+     "supported": true
+    },
+    {
+     "claim": "시험평가 지원은 건당 5,000천원 내외이다.",
+     "supported": true
+    },
+    {
+     "claim": "지원은 기업에 현금을 지급하는 방식이 아니다.",
+     "supported": true
+    },
+    {
+     "claim": "지원기관의 전문인력과 구축 장비를 활용한 직접지원(현물지원) 방식으로 제공된다.",
+     "supported": true
+    },
+    {
+     "claim": "지원범위는 기업의 기술 수준과 지원 필요성에 따라 선정평가 및 협의를 통해 조정될 수 있다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "지원 규모와 현금 지급이 아닌 현물·직접지원 방식에 관한 답변이 정답 및 근거와 일치한다."
+  },
+  {
+   "qid": "Q062",
+   "faithfulness": 0.5,
+   "claims": [
+    {
+     "claim": "공고에는 신청자격으로 국내에 본사 또는 공장과 기업부설연구소를 보유한 중소·중견기업이라고 기재되어 있습니다.",
+     "supported": true
+    },
+    {
+     "claim": "기업부설연구소가 없는 경우의 예외나 대체 조건은 수집한 공고 원문에서 확인하지 못했습니다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "신청자격에 기업부설연구소 보유가 명시되어 있다는 핵심 답변이 정답과 일치합니다."
+  },
+  {
+   "qid": "Q063",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청기간 내에 온라인(이메일)로 접수합니다.",
+     "supported": true
+    },
+    {
+     "claim": "접수 이메일 주소는 jaephil@keti.re.kr입니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q067",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "참가비용은 무료이다.",
+     "supported": true
+    },
+    {
+     "claim": "기업부담금이 없다.",
+     "supported": true
+    },
+    {
+     "claim": "신청자는 모집 분야에 따라 혁신형 중소기업(사람인) 또는 창업 중소기업(잡코리아) 중 하나를 선택해 온라인 구글폼으로 신청한다.",
+     "supported": true
+    },
+    {
+     "claim": "혁신형 중소기업 신청 링크는 https://forms.gle/1grqffJrKyAmoCXx7이다.",
+     "supported": true
+    },
+    {
+     "claim": "창업 중소기업 신청 링크는 https://forms.gle/wQUvqYUQy3DemcQD7이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "참가비와 신청 방법을 정확히 답했지만, 정답에 포함된 PC·모바일 모두 신청 가능하다는 안내는 빠졌다."
+  },
+  {
+   "qid": "Q069",
+   "faithfulness": 0.75,
+   "claims": [
+    {
+     "claim": "신청방법은 사전 유선연락 후 이메일로 사전 예약하는 것이다.",
+     "supported": true
+    },
+    {
+     "claim": "신청서에는 업체 정보, 상담유형, 세부 상담 요청사항 등을 기재한다.",
+     "supported": true
+    },
+    {
+     "claim": "방문 주소는 경기도 시흥시 산기대학로 237, 시흥비즈니스센터 10층이다.",
+     "supported": true
+    },
+    {
+     "claim": "수집한 공고 원문에서 이메일 주소와 유선연락처를 확인하지 못했다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "신청 방법은 맞게 답했지만, 정답에 포함된 전화번호와 이메일 주소가 빠졌다."
+  },
+  {
+   "qid": "Q070",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "공고의 지원대상은 시흥시 소재 중소기업이다.",
+     "supported": true
+    },
+    {
+     "claim": "수집한 공고 원문에서 시흥 외 지역 회사의 지원 여부를 확인하지 못했다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "지원대상이 시흥시 소재 중소기업으로 한정되어 있다는 핵심이 정답과 같습니다."
+  },
+  {
+   "qid": "Q071",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "상담 유형으로 수출입신고·FTA, 물류·통관, 기업 경영 관리, 판로, 수출보험, 해외인증, 무역지원 및 기타가 제시되어 있다.",
+     "supported": true
+    },
+    {
+     "claim": "수출 관련 기업 애로 상담과 수출입 종합 컨설팅도 지원 내용에 포함되어 있다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q073",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "홍보물 제작비는 홍보비 항목에 포함된다.",
+     "supported": true
+    },
+    {
+     "claim": "홍보비 단독으로는 지원되지 않는다.",
+     "supported": true
+    },
+    {
+     "claim": "홍보비는 전체 지원금의 20% 이내에서 지원된다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "답변의 핵심이 정답과 일치하며, 각 주장이 근거에 뒷받침됩니다."
+  },
+  {
+   "qid": "Q074",
+   "faithfulness": 0.5,
+   "claims": [
+    {
+     "claim": "「[경기] 포천시 2026년 2차 중소기업 전시(박람)회 출전 지원사업 모집 공고」는 세무당국에 의한 국세·지방세 등의 체납처분을 받은 기업을 지원제외대상으로 명시하고 있습니다.",
+     "supported": true
+    },
+    {
+     "claim": "개별 신청 자격 충족 여부는 판단할 수 없습니다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "체납처분을 받은 기업은 지원제외대상이라는 핵심 내용이 정답과 일치합니다."
+  },
+  {
+   "qid": "Q075",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청서류는 홈페이지(산업지원정보시스템)에 PDF 파일과 원본파일(한글) 둘 다 제출해야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "PDF 파일 제출 시 사본 서류에 원본대조필 날인이 필요하다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "답변이 정답의 제출 파일 형식과 원본대조필 날인 조건을 모두 포함한다."
+  },
+  {
+   "qid": "Q077",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "소상공인 분담금은 20%(현물 10%+현금 10%)이다.",
+     "supported": true
+    },
+    {
+     "claim": "소상공인 IP 인식 제고 교육을 이수하면 현금과 현물 분담금이 면제된다.",
+     "supported": true
+    },
+    {
+     "claim": "교육 이수 및 증빙은 지역지식재산센터 담당 컨설턴트의 안내에 따른다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "정답의 핵심 내용과 일치하며 근거로 뒷받침됩니다."
+  },
+  {
+   "qid": "Q078",
+   "faithfulness": 0.0,
+   "claims": [
+    {
+     "claim": "해당 답변이 언급한 「[전남광주] 2026년 소상공인 IP출원(상표출원) 지원사업 소상공인 수혜자 모집 공고」에는 프랜차이즈 가맹점이 지원 제외 대상으로 기재되어 있다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "가맹점이 지원 제외 대상이라는 핵심 답변은 근거 및 정답과 일치합니다. 다만 근거 청크만으로는 답변에 적힌 공고의 정확한 제목을 확인할 수 없습니다."
+  },
+  {
+   "qid": "Q079",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "온라인 신청은 https://pms.ripc.org/smallbiz로 접속하면 된다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "질문한 온라인 접수처를 정확히 안내했다."
+  },
+  {
+   "qid": "Q081",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "지원규모는 총 8개사이며 기업당 1,000,000원으로 예정되어 있다.",
+     "supported": true
+    },
+    {
+     "claim": "지원내용은 인턴 인건비 지원이다.",
+     "supported": true
+    },
+    {
+     "claim": "지원금을 초과하는 인건비는 참여기업이 부담한다.",
+     "supported": true
+    },
+    {
+     "claim": "기업 부담액은 최저임금 등 관련 법령을 준수하는 범위에서 자유롭게 지정할 수 있다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "정답의 지원금액과 초과 인건비 부담 주체, 기업 부담액 지정 조건을 모두 반영했다."
+  },
+  {
+   "qid": "Q085",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "개인의 지급상한은 최대 90톤(6,000만원)이다.",
+     "supported": true
+    },
+    {
+     "claim": "실제 지급액은 어선 총톤수와 지급 기준에 따라 산정된다.",
+     "supported": true
+    },
+    {
+     "claim": "총톤수 2톤 이하 어선은 1척당 150만원을 정액 지급한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q087",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "「연근해어업의 구조개선 및 지원에 관한 법률」에 따라 감척 대상으로 선정된 어선은 신청할 수 없습니다.",
+     "supported": true
+    },
+    {
+     "claim": "직불금 신청 이후 의무이행 점검 완료일인 `27.9.30.` 이전에 감척 대상으로 선정되면 직불금을 받을 수 없습니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q089",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "해당 공고의 지원한도는 최대 1,000천원이다.",
+     "supported": true
+    },
+    {
+     "claim": "지원 대상은 2026년에 납입한 대출이자이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q090",
+   "faithfulness": 0.3333,
+   "claims": [
+    {
+     "claim": "신청대상은 관련 법에 따른 면허·허가를 받은 양식어업인 중 어업경영체 등록을 한 자이다.",
+     "supported": true
+    },
+    {
+     "claim": "공고 원문으로는 양식을 하지 않는 어업인의 신청 가능 여부를 확인하지 못했다.",
+     "supported": false
+    },
+    {
+     "claim": "자세한 사항은 공고 원문과 군산시청 어업정책과에 확인해야 한다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 0.5,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "신청대상이 양식어업인이라는 핵심 요건은 맞지만, 공고에 명시된 자격 조건을 제시하고도 양식하지 않는 어업인의 신청 여부를 직접 답하지 않았다. 공고상 신청대상은 양식어업인으로 한정되어 있다."
+  },
+  {
+   "qid": "Q093",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "원산지확인서 제3자 확인 컨설팅은 확인서 건당 50만원을 지원한다.",
+     "supported": true
+    },
+    {
+     "claim": "업체당 HS코드 품목별 3건까지 지원한다.",
+     "supported": true
+    },
+    {
+     "claim": "업체당 HS코드 품목별 최대 150만원까지 지원된다.",
+     "supported": true
+    },
+    {
+     "claim": "기업부담금은 없다.",
+     "supported": true
+    },
+    {
+     "claim": "지원금액에는 VAT가 포함된다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "답변은 정답의 지원 단가, 건수 한도, 기업부담금 없음, VAT 포함을 모두 담았으며, 최대 150만원은 근거의 단가와 건수 한도에 따른 계산이다."
+  },
+  {
+   "qid": "Q094",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "대상은 경북 소재 중소기업 중 직·간접 수출 또는 수출 희망업체이다.",
+     "supported": true
+    },
+    {
+     "claim": "신청하려면 중소기업 확인서와 제시된 4가지 조건 중 1가지 이상을 충족해야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "공장등록증이 없더라도 수출 초보기업은 예외 조건으로 경상북도 내 사업자등록증을 갖추면 된다.",
+     "supported": true
+    },
+    {
+     "claim": "수출 초보기업은 창업 이후 5년 이내 기업 또는 전년 수출실적 8천 달러 이하 기업이다.",
+     "supported": true
+    },
+    {
+     "claim": "수출실적증명서 제출이 필요하다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "답변은 수출 초보기업의 예외 조건과 중소기업 확인서, 수출 초보 기준 및 실적증명서 제출 요건을 정답과 일치하게 설명한다."
+  },
+  {
+   "qid": "Q095",
+   "faithfulness": 0.8333,
+   "claims": [
+    {
+     "claim": "해당 사업은 사업비 소진 시까지 연중 수시접수한다.",
+     "supported": true
+    },
+    {
+     "claim": "신청서는 chaems@korcham.net 이메일로만 접수할 수 있다.",
+     "supported": true
+    },
+    {
+     "claim": "발송 후 접수 여부를 확인해야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "신청서 작성 시 전문가 POOL에 등록된 컨설턴트를 지정해야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "전문가 POOL은 별첨파일을 참조하면 된다.",
+     "supported": true
+    },
+    {
+     "claim": "답변이 「[경북] 2026년 원산지확인서 제3자 확인 컨설팅 사업 모집 공고」에 관한 것이다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "신청 방법과 컨설턴트 지정 여부에 대한 핵심 답변이 정답과 일치합니다. 공고명은 근거에서 확인되지 않지만 정답의 핵심 내용에는 영향을 주지 않습니다."
+  },
+  {
+   "qid": "Q097",
+   "faithfulness": 0.75,
+   "claims": [
+    {
+     "claim": "공고의 명칭은 「[강원] 속초시 2026년 소상공인 특례보증 지원 계획 공고」이다.",
+     "supported": false
+    },
+    {
+     "claim": "보증 한도는 업체별 7천만원 이내이다.",
+     "supported": true
+    },
+    {
+     "claim": "업체별 5천만원까지는 보증한도 사정을 생략한다.",
+     "supported": true
+    },
+    {
+     "claim": "보증 수수료는 연 0.8% 고정이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "질문한 보증 한도와 수수료를 정답과 동일하게 답했다. 근거에 없는 공고 명칭이 덧붙었지만 핵심 답변은 맞다."
+  },
+  {
+   "qid": "Q098",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청일 현재 국세·지방세 등의 체납이 있는 업체는 특례보증 제한 업체에 해당한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "질문한 세금 체납 여부에 대해 정답과 같은 내용을 답했습니다."
+  },
+  {
+   "qid": "Q099",
+   "faithfulness": 0.8889,
+   "claims": [
+    {
+     "claim": "해당 공고는 「[강원] 속초시 2026년 소상공인 특례보증 지원 계획 공고」이다.",
+     "supported": false
+    },
+    {
+     "claim": "신청 절차는 보증한도 확인 → 특례보증 신청 → 업체 추천 → 심사 및 보증서 발급 순서이다.",
+     "supported": true
+    },
+    {
+     "claim": "보증한도 확인은 사업자가 강원신용보증재단에 진행한다.",
+     "supported": true
+    },
+    {
+     "claim": "특례보증 신청은 사업자가 속초시에 진행한다.",
+     "supported": true
+    },
+    {
+     "claim": "업체 추천은 속초시가 강원신용보증재단에 진행한다.",
+     "supported": true
+    },
+    {
+     "claim": "강원신용보증재단 상담은 보증드림 앱 또는 웹페이지로 신청할 수 있다.",
+     "supported": true
+    },
+    {
+     "claim": "보증드림 이용 절차는 회원가입(강원재단 선택·공동인증서 지참) → 보증신청(보증상품 선택·신청가능 여부 진단) → 서류제출이다.",
+     "supported": true
+    },
+    {
+     "claim": "강원신용보증재단 방문 상담은 예약이 필요하다.",
+     "supported": true
+    },
+    {
+     "claim": "문의처는 속초시청 지역경제과 경제정책팀(639-2352) 또는 강원신용보증재단 속초지점(260-0071)이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "정답의 신청 순서와 방문 상담 예약 필요 사항을 모두 포함했고, 추가 절차 및 문의처 안내도 근거와 일치한다."
+  },
+  {
+   "qid": "Q101",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "청년 1인당 청년에게 월 234만 원(세전)이 지원됩니다.",
+     "supported": true
+    },
+    {
+     "claim": "기업에는 월 20만 원의 운영비가 지원됩니다.",
+     "supported": true
+    },
+    {
+     "claim": "기업에는 4대보험 기업부담분 11.47%가 지원됩니다.",
+     "supported": true
+    },
+    {
+     "claim": "기업 멘토수당은 월 15만 원입니다.",
+     "supported": true
+    },
+    {
+     "claim": "참여청년의 월별 출석률에 따라 지원금이 차등 지급됩니다.",
+     "supported": true
+    },
+    {
+     "claim": "지원금 지급범위를 초과하는 비용은 참여기업이 부담합니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "정답의 지원 금액과 지급 조건을 모두 포함하고 있습니다."
+  },
+  {
+   "qid": "Q102",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "「사회적기업 육성법」에 따른 사회적기업이 다른 국비 지원 일경험 사업에 참여 중이면 참여할 수 없다.",
+     "supported": true
+    },
+    {
+     "claim": "참여대상에 해당하는 사회적기업은 다른 국비 지원 일경험 사업에 참여하고 있지 않은 경우에만 참여할 수 있다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "답변은 참여 제한과 신청 가능 조건을 정확히 설명했지만, 중복 참여 시 향후 일경험 사업 참여에서 배제된다는 내용을 빠뜨렸다."
+  },
+  {
+   "qid": "Q103",
+   "faithfulness": 0.0,
+   "claims": [
+    {
+     "claim": "신청 가능 여부와 선정은 주관 기관이 판단한다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 0.0,
+   "correctness": 0.0,
+   "correctness_label": "incorrect",
+   "reason": ""
+  },
+  {
+   "qid": "Q105",
+   "faithfulness": 0.8,
+   "claims": [
+    {
+     "claim": "지원사업은 「[전남광주] 장흥군 2027년 청년어촌정착 지원사업 희망자 모집 공고」이다.",
+     "supported": false
+    },
+    {
+     "claim": "지원금은 수산업경영 경력에 따라 월별 차등 지급된다.",
+     "supported": true
+    },
+    {
+     "claim": "1년차 지원금은 월 110만원이다.",
+     "supported": true
+    },
+    {
+     "claim": "2년차 지원금은 월 100만원이다.",
+     "supported": true
+    },
+    {
+     "claim": "3년차 지원금은 월 90만원이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q106",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "부모 등 경영주를 도와 함께 수산업을 경영하는 사람은 독립경영이 아닌 경우 선정 제외대상이다.",
+     "supported": true
+    },
+    {
+     "claim": "독립경영은 본인 명의의 경영기반을 마련해 직접 수산업경영에 종사하는 경우를 말한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "제외 대상임을 설명했지만, 질문에 대한 결론인 신청할 수 없다는 점을 명확히 답하지 않았습니다."
+  },
+  {
+   "qid": "Q109",
+   "faithfulness": 0.6667,
+   "claims": [
+    {
+     "claim": "해당 내용은 「[경남] 거제시 2027년 청년 창업농 맞춤형 지원사업 대상자 모집 공고」에 따른 것이다.",
+     "supported": false
+    },
+    {
+     "claim": "시설농업 분야 지원한도는 개소당 6억원 내외이다.",
+     "supported": true
+    },
+    {
+     "claim": "면적 0.3ha 이상이 기준이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "지원한도와 면적 기준은 맞지만, 정답에 포함된 지원비율(도비 10%, 시비 40%, 자부담 50%)이 빠져 있다."
+  },
+  {
+   "qid": "Q110",
+   "faithfulness": 0.6667,
+   "claims": [
+    {
+     "claim": "해당 공고는 「[경남] 거제시 2027년 청년 창업농 맞춤형 지원사업 대상자 모집 공고」이다.",
+     "supported": false
+    },
+    {
+     "claim": "트럭 등 운반차량을 포함한 차량 일체는 지원 제외 대상이며, 사업목적에 맞는 저온차량은 예외이다.",
+     "supported": true
+    },
+    {
+     "claim": "트랙터, SS분무기, 예취기, 농업용 드론 등 농기계는 지원 제외 대상이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "차량과 농기계의 지원 제외 여부 및 저온차량 예외에 대한 답변이 정답과 일치한다."
+  },
+  {
+   "qid": "Q111",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "농업회사법인은 농업법인에 포함된다.",
+     "supported": true
+    },
+    {
+     "claim": "농업회사법인은 구성원(출자자 등) 모두 만 18세 이상~만 50세 미만 농업인으로 구성된 경우 신청할 수 있다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "정답의 신청 가능 조건을 근거와 일치하게 설명했습니다."
+  },
+  {
+   "qid": "Q113",
+   "faithfulness": 0.0,
+   "claims": [
+    {
+     "claim": "신청 가능 여부는 주관 기관이 판단한다.",
+     "supported": false
+    },
+    {
+     "claim": "선정은 주관 기관이 판단한다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 0.0,
+   "correctness": 0.0,
+   "correctness_label": "incorrect",
+   "reason": "질문한 상담 분야를 답하지 않았으며, 주관 기관이 신청 가능 여부와 선정을 판단한다는 내용은 근거에서 확인되지 않습니다."
+  },
+  {
+   "qid": "Q114",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "경영상담이 필요한 기업 및 소상공인 등이 상담 대상이다.",
+     "supported": true
+    },
+    {
+     "claim": "상담 분야는 인사·노무, 세무·회계, 법률·법무, 무역·관세, 특허, 창업 등이다.",
+     "supported": true
+    },
+    {
+     "claim": "분야별 전문가가 무료 상담을 제공한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "정답의 핵심 대상 조건을 포함하며, 추가한 상담 분야와 무료 상담 내용도 근거로 뒷받침됩니다."
+  },
+  {
+   "qid": "Q117",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "상담 분야에는 국내허가가 포함됩니다.",
+     "supported": true
+    },
+    {
+     "claim": "상담 분야에는 보험등재가 포함됩니다.",
+     "supported": true
+    },
+    {
+     "claim": "상담 분야에는 신의료기술평가가 포함됩니다.",
+     "supported": true
+    },
+    {
+     "claim": "상담 분야에는 해외진출 및 인허가가 포함됩니다.",
+     "supported": true
+    },
+    {
+     "claim": "상담 분야에는 투자가 포함됩니다.",
+     "supported": true
+    },
+    {
+     "claim": "상담 분야에는 혁신형 의료기기기업 및 혁신의료기기군 제도 등이 포함됩니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q118",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "공고 요약에는 상담 대상이 의료기기기업과 의료기기 시장진출을 희망하는 기업(개인)으로 안내되어 있다.",
+     "supported": true
+    },
+    {
+     "claim": "신청 자격 구역에도 같은 대상이 기재되어 있다.",
+     "supported": true
+    },
+    {
+     "claim": "의료기기 회사가 아닌 개인이라도 의료기기 시장진출을 희망하면 상담 대상에 포함된다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "정답과 같이 의료기기 시장진출을 희망하는 개인도 신청 대상에 포함된다고 답했습니다."
+  },
+  {
+   "qid": "Q121",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "인턴 기간에는 입사일로부터 3개월간 1인당 120만원을 지원한다.",
+     "supported": true
+    },
+    {
+     "claim": "지원액은 월 급여의 50%이며 월 최대 40만원 한도다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q126",
+   "faithfulness": 0.5,
+   "claims": [
+    {
+     "claim": "공고에는 디자인 분야 졸업(예정)자를 추천받고 싶은 기업이 대상 수요로 안내되어 있다.",
+     "supported": true
+    },
+    {
+     "claim": "신청 가능 여부와 선정은 주관 기관이 판단한다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "디자인 분야 기업도 대상 수요라는 핵심은 맞지만, 정답에 제시된 전체 대상 조건은 빠져 있고 주관 기관이 신청 가능 여부와 선정을 판단한다는 내용은 근거에 없다."
+  },
+  {
+   "qid": "Q127",
+   "faithfulness": 0.8,
+   "claims": [
+    {
+     "claim": "공고는 온라인 접수입니다.",
+     "supported": true
+    },
+    {
+     "claim": "먼저 고졸 채용 관련 수요조사에 응답한 뒤 중소기업 종합관리 시스템에서 참여신청 가입을 해야 합니다.",
+     "supported": true
+    },
+    {
+     "claim": "수요조사 주소는 https://forms.gle/svgaUcH2FCCFfAww7입니다.",
+     "supported": true
+    },
+    {
+     "claim": "중소기업 종합관리 시스템 주소는 https://www.smes.go.kr/sanhakin/입니다.",
+     "supported": true
+    },
+    {
+     "claim": "해당 공고의 제목은 「2026년 중소기업 특성화고 인력양성사업 참여기업 모집 공고」입니다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q130",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "공고 대상은 울산광역시 소재 석유화학업의 전후방 포함 기업 및 근로자이다.",
+     "supported": true
+    },
+    {
+     "claim": "공고 원문에서 협력업체가 전후방 범위에 해당하는지는 구체적으로 확인하지 못했다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "전후방 업체도 대상이라는 점은 답했지만, 우선지원대상기업에 해당해야 한다는 조건을 빠뜨렸다."
+  },
+  {
+   "qid": "Q133",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "보증기업당 최대 5천만원 이내 지원합니다.",
+     "supported": true
+    },
+    {
+     "claim": "이자지원은 1년간 3~4%입니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "정답의 보증 한도와 이자 지원 조건을 모두 정확히 답했습니다."
+  },
+  {
+   "qid": "Q135",
+   "faithfulness": 0.75,
+   "claims": [
+    {
+     "claim": "공고의 제목은 「[광주] 2026년 중동사태 대응을 위한 소상공인 특례보증 지원사업 공고」이다.",
+     "supported": false
+    },
+    {
+     "claim": "보증드림 앱에서 온라인으로 접수할 수 있다.",
+     "supported": true
+    },
+    {
+     "claim": "광주신용보증재단에 상담을 신청한 뒤 심사과정을 거칠 수 있다.",
+     "supported": true
+    },
+    {
+     "claim": "신청 문의는 광주신용보증재단 상담센터(062-950-0000, 950-0011)로 하면 된다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "신청 방법과 문의처가 정답 및 근거와 일치하며 질문에 직접 답했다."
+  },
+  {
+   "qid": "Q137",
+   "faithfulness": 0.5,
+   "claims": [
+    {
+     "claim": "공고 요약에는 지원 대상이 국내 중소·중견기업(대기업 집단 제외) 및 협·단체로 기재되어 있다.",
+     "supported": true
+    },
+    {
+     "claim": "대기업이 신청할 수 있는지는 수집한 공고 원문에서 확인하지 못했다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 0.5,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "지원 대상은 올바르게 인용했지만, 근거에 대기업 집단 제외가 명시되어 있는데도 신청 가능 여부를 확인하지 못했다고 답해 질문에 명확히 답하지 못했다."
+  },
+  {
+   "qid": "Q138",
+   "faithfulness": 0.6667,
+   "claims": [
+    {
+     "claim": "공고에는 기본 컨설팅과 전문 컨설팅이 지원 내용으로 안내되어 있다.",
+     "supported": true
+    },
+    {
+     "claim": "해외 조사와 덤핑 우려 업종 수입 동향분석 지원도 안내되어 있다.",
+     "supported": true
+    },
+    {
+     "claim": "수집한 공고 원문에서 컨설팅별 세부 내용을 확인하지 못했다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "지원 항목을 정답과 동일하게 제시했다."
+  },
+  {
+   "qid": "Q146",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "전시 대상은 제주도내 중소기업과 창업·벤처기업·스타트업 기업의 제품이다.",
+     "supported": true
+    },
+    {
+     "claim": "전시 공간에서는 기업의 실물 제품과 영상을 활용해 제품 및 브랜드 등을 홍보한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "참여 대상에 대한 답변이 정답과 일치하며, 추가 설명도 근거로 뒷받침됩니다."
+  },
+  {
+   "qid": "Q149",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "기업 지원금은 청년 1인당 월 20만원이다.",
+     "supported": true
+    },
+    {
+     "claim": "기업 및 청년 지원금은 매월 단위로 정산하여 운영기관에서 직접 지급한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q153",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "이 사업은 포장용품 및 물류배송, 홍보물 및 인쇄물, 사무용품 및 전산장비를 지원한다.",
+     "supported": true
+    },
+    {
+     "claim": "세부 지원 범위는 수집한 공고 원문에서 확인하지 못했다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "정답의 지원 항목을 모두 정확히 제시했습니다."
+  },
+  {
+   "qid": "Q154",
+   "faithfulness": 0.6667,
+   "claims": [
+    {
+     "claim": "지원 대상은 경상북도 내 장애인기업이다.",
+     "supported": true
+    },
+    {
+     "claim": "지원 대상 업체는 사업자등록증이 있어야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "사업자등록이 없는 경우 신청 가능 여부를 수집한 공고 원문에서 확인하지 못했다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 0.5,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "사업자등록증이 있는 업체가 대상이라는 요건은 제시했지만, 사업자등록이 없으면 신청할 수 없다는 결론을 명확히 답하지 않았다."
+  },
+  {
+   "qid": "Q155",
+   "faithfulness": 0.75,
+   "claims": [
+    {
+     "claim": "해당 사업의 명칭은 「[경북] 2026년 장애인기업 경영개선지원사업 공고」이다.",
+     "supported": false
+    },
+    {
+     "claim": "신청은 이메일 또는 팩스로 접수한다.",
+     "supported": true
+    },
+    {
+     "claim": "이메일 주소는 newswe@naver.com이다.",
+     "supported": true
+    },
+    {
+     "claim": "팩스 번호는 053-289-4999이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "접수 방법과 이메일 주소, 팩스 번호가 정답과 일치합니다. 사업 공고명은 근거로 확인되지 않지만 정답의 핵심을 바꾸지는 않습니다."
+  },
+  {
+   "qid": "Q157",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "공식 홈페이지 및 SNS 채널 연계 콘텐츠 제작·홍보 지원이 안내되어 있다.",
+     "supported": true
+    },
+    {
+     "claim": "글로벌 OTA 플랫폼을 통한 타깃국가별 맞춤형 홍보마케팅을 지원한다.",
+     "supported": true
+    },
+    {
+     "claim": "웰컴센터 등 오프라인 거점 내 홍보존 조성 및 브랜드 노출 기회가 있다.",
+     "supported": true
+    },
+    {
+     "claim": "글로벌 마케팅 교육과 인바운드 실무 역량 강화 기회가 있다.",
+     "supported": true
+    },
+    {
+     "claim": "우수 참여기업을 선발해 시상한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  }
+ ]
+}

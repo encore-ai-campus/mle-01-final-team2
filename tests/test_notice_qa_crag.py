@@ -212,6 +212,8 @@ class TestEvalNoticeQaScore(unittest.TestCase):
         self.assertTrue(is_yes_no("벤처투자회사도 여기 입점 신청할 수 있어?"))
         self.assertTrue(is_yes_no("시흥 말고 다른 지역 회사도 받을 수 있어?"))
         self.assertFalse(is_yes_no("지원 금액은 얼마야?"))
+        self.assertFalse(is_yes_no("유럽 전시회 나가면 얼마까지 지원돼?"))   # 의문사가 있으면 예·아니요 질문이 아니다
+        self.assertFalse(is_yes_no("이거 참여하면 뭘 지원받을 수 있어?"))
         self.assertTrue(CONCLUSION_FIRST.search("아니요, 지원 대상은 시흥시 소재 중소기업입니다."))
         self.assertTrue(CONCLUSION_FIRST.search("공고 내용만으로는 단정하기 어렵습니다. …"))
         self.assertFalse(CONCLUSION_FIRST.search("지원 대상은 시흥시 소재 중소기업이므로 받을 수 없습니다."))
@@ -221,6 +223,19 @@ class TestEvalNoticeQaScore(unittest.TestCase):
                 self.row("Q3", "answerable", ["c"], ctx=["c"], provider=None, text="「공고」 …", question=q)]  # 템플릿 답은 뺀다
         st = score(rows)["style"]
         self.assertEqual((st["yes_no_answered_by_model"], st["conclusion_first"]), (2, 0.5))
+
+
+class TestRagasSummary(unittest.TestCase):
+    def test_clean_and_summarize(self):
+        from tools.eval_ragas import clean_answer, summarize
+
+        self.assertEqual(clean_answer("네, 대상입니다.[N1#a:0] 자세한 내용은 공고 원문에서 확인해 주세요."), "네, 대상입니다.")
+        rows = [{"kind": "answerable", "reason_code": None, "provider": "gpt"}, {"kind": "answerable", "reason_code": "NO_EVIDENCE"},
+                {"kind": "unanswerable", "reason_code": "NO_EVIDENCE"}]
+        judged = [{"qid": "Q1", "faithfulness": 0.5, "relevancy": 1.0, "correctness": 1.0, "correctness_label": "correct"}]
+        s = summarize(rows, judged)
+        self.assertEqual((s["faithfulness"], s["answer_correctness"], s["answer_correctness_all"]), (0.5, 1.0, 0.5))
+        self.assertEqual(s["not_judged_abstained"], 1)
 
 
 if __name__ == "__main__":

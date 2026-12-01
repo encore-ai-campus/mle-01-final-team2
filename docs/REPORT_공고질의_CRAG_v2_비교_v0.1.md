@@ -6,7 +6,7 @@
 - 코드
   - CRAG v2: [`agent/agents/notice_qa.py`](../agent/agents/notice_qa.py) (`build_notice_qa(..., crag="v2")`)
   - 평가 도구: [`tools/eval_crag.py`](../tools/eval_crag.py)
-  - 모델 설정: 이 실험은 Claude로 했다(당시 OpenAI 지출 한도). 이후 OpenAI로 일원화하며 Claude 연결 코드·설정은 지웠고, 다시 돌릴 때는 [`config/models.eval_openai.yaml`](../config/models.eval_openai.yaml)(gpt-6-luna)을 쓴다(§7)
+  - 모델 설정: 이 실험은 Claude로 했다(당시 OpenAI 지출 한도). 이후 OpenAI로 일원화하며 Claude 연결 코드·설정은 지웠고, 다시 돌릴 때는 [`config/models.eval.yaml`](../config/models.eval.yaml)(gpt-6-luna)을 쓴다(§7)
   - 시험: [`tests/test_notice_qa_crag.py`](../tests/test_notice_qa_crag.py)
 - 결과 파일: `data/eval/crag/`
 - 갱신(같은 날): 사람 판정 150쌍을 qrels에 반영해 다시 채점하고 부트스트랩으로 차이를 확인했다(§3.4). 전체 고도화 작업 정리는 [`REPORT_에이전트_고도화_작업정리_v0.1.md`](REPORT_에이전트_고도화_작업정리_v0.1.md)
@@ -154,7 +154,7 @@ v1 < v2 < v2.1 순서는 그대로이고, 차이는 조금 커졌다. 질문 단
 
 ```powershell
 uv run python tools/eval_crag.py split
-$env:MODELS_CONFIG="config/models.eval_openai.yaml"
+$env:MODELS_CONFIG="config/models.eval.yaml"
 uv run python tools/eval_crag.py run --crag v1 --split test --out data/eval/crag/v1_gpt_test.json
 uv run python tools/eval_crag.py run --crag v2 --split test --out data/eval/crag/v2_gpt_test.json
 uv run python tools/eval_crag.py compare data/eval/crag/v1_gpt_test.json data/eval/crag/v2_gpt_test.json

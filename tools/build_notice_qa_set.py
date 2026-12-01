@@ -8,7 +8,7 @@
 
 실행(초안은 OpenAI 호출, 키는 .env의 OPENAI_API_KEY):
   uv run python tools/build_notice_qa_set.py select
-  OPENAI_EVAL_EFFORT=medium MODELS_CONFIG=config/models.eval_openai.yaml \\
+  EVAL_LLM_EFFORT=medium MODELS_CONFIG=config/models.eval.yaml \\
     uv run python tools/build_notice_qa_set.py draft
   (v1 초안 160문항은 2026-11-30에 Claude Opus 5.5로 만들었다. 기록은 draft_log.jsonl·draft_stats.json)
   uv run --with openpyxl python tools/build_notice_qa_set.py sheet --xlsx <검수 엑셀 경로>
@@ -177,7 +177,7 @@ async def _draft(a) -> int:
     chunks = load_chunks()
     router = load_router()
     if not router.chain("extract"):
-        print("extract 역할에 쓸 모델이 없다(MODELS_CONFIG=config/models.eval_openai.yaml·OPENAI_API_KEY 확인)")
+        print("extract 역할에 쓸 모델이 없다(MODELS_CONFIG=config/models.eval.yaml·OPENAI_API_KEY 확인)")
         return 1
     todo = meta["notices"][: a.limit] if a.limit else meta["notices"]
     sem = asyncio.Semaphore(a.workers)

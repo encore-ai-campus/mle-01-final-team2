@@ -17,7 +17,7 @@
 - 말투(설명 모델이 답한 것만): 예·아니요 질문이 "네,"·"아니요,"·"공고 내용만으로는 단정하기 어렵습니다"로 시작하는 비율
 
 실행
-  $env:MODELS_CONFIG="config/models.eval_openai.yaml"
+  $env:MODELS_CONFIG="config/models.eval.yaml"
   uv run python tools/eval_notice_qa.py run --crag v2 --out data/eval/notice_qa/v1/runs/v2_gpt.json
   # 설명(answer)까지 GPT로 재려면(로컬 시험 전용): $env:LLM_ALLOW_EXTERNAL_ANSWER="1"
   uv run python tools/eval_notice_qa.py run --crag v1 --no-router --out data/eval/notice_qa/v1/runs/v1_rule.json   # 모델 없이
@@ -42,6 +42,8 @@ GOLD = ROOT / "data" / "eval" / "notice_qa" / "v1" / "questions.jsonl"
 # 예·아니요로 답할 질문(끝말)과, 결론을 먼저 말한 답의 시작
 YN_QUESTION = re.compile(r"(돼|되나|되나요|돼요|있어|있나요|있어요|가능해|가능한가요|할 수 있어|할 수 있나요|해도 돼|받을 수 있어|들을 수 있어|해야 해|해야 돼|내야 해|내야 돼|맞아)\??\s*$")
 CONCLUSION_FIRST = re.compile(r"^\s*(네|예|아니요|아니오|아뇨)\s*[,.]|^\s*공고 내용만으로는 단정하기 어렵")
+# 의문사가 있으면 예·아니요 질문이 아니다("얼마까지 지원돼?", "어디로 하면 돼?")
+WH_WORD = re.compile(r"얼마|어떤|어떻게|무슨|무엇|뭐|뭘|어디|언제|몇|누구|왜")
 
 
 def load_jsonl(p: Path) -> list[dict]:
@@ -49,7 +51,8 @@ def load_jsonl(p: Path) -> list[dict]:
 
 
 def is_yes_no(question: str) -> bool:
-    return bool(YN_QUESTION.search(question.strip()))
+    q = question.strip()
+    return bool(YN_QUESTION.search(q)) and not WH_WORD.search(q)
 
 
 async def run_one(graph, question: str, notice_id: str) -> dict:
@@ -147,9 +150,18 @@ def score(rows: list[dict]) -> dict:
 async def run(args) -> dict:
     from tools.eval_crag import build, cost_block
 
-    gold = load_jsonl(Path(args.gold))
+    gold = load_jsonl(Path(args.gold))[args.offset:]  # --offset·--limit으로 나눠 여러 개를 동시에 돌리고 merge로 합친다
+    if args.qids:  # 특정 문항만(예: 시간 초과로 대체 응답이 된 문항 재실행)
+        want = set(args.qids.split(","))
+        gold = [g for g in gold if g["qid"] in want]
     if args.limit:
         gold = gold[: args.limit]
+    prompt_version = None
+    if args.qa_system:  # 예전 답변 프롬프트로 재현(예: main의 v0.1). 모듈 전역을 바꾸면 답변 노드가 호출 때 읽는다
+        import agent.agents.notice_qa as NQ
+
+        NQ.QA_SYSTEM = Path(args.qa_system).read_text(encoding="utf-8")
+        NQ.PROMPT_VERSION = prompt_version = args.qa_system_version or Path(args.qa_system).stem
     graph, router, retriever = build(args.crag, not args.no_router)
     rows = []
     for g in gold:
@@ -168,10 +180,96 @@ async def run(args) -> dict:
                      "tokens_out": router.tokens_out if router else 0, "by_role": dict(router.by_role) if router else {}})
         hit = "적중" if set(res["context"]) & set(g["chunk_ids"]) else "-"
         print(f"{g['qid']} {g['kind'][:5]} {res['outcome']:<9} {hit} {dt:.2f}s", flush=True)
-    return {"made_at": datetime.now().isoformat(timespec="seconds"), "gold": str(Path(args.gold).relative_to(ROOT)),
-            "crag": args.crag, "retrieval_mode": "hybrid" if retriever.dense_ready else "bm25", "router": not args.no_router,
+    return {"made_at": datetime.now().isoformat(timespec="seconds"), "gold": str(Path(args.gold).resolve().relative_to(ROOT)),
+            "crag": args.crag, "qa_prompt": prompt_version or "current",
+            "retrieval_mode": "hybrid" if retriever.dense_ready else "bm25", "router": not args.no_router,
             "answer_model": any(model_answered(r) for r in rows), "metrics": score(rows),
             "cost": cost_block(rows, args.price_in, args.price_out), "rows": rows}
+
+
+# ---------- 기준선(사다리 ①·②): 에이전트 없이 ----------
+# ① llm_only: 검색 없이 공고명과 질문만 GPT에게 준다(모델이 공고 내용을 모른다)
+# ② naive_rag: 지목한 공고 안에서 검색 상위 청크 6개를 그대로 넘겨 답하게 한다(근거 판정·재작성·거절 없음).
+#    답변 프롬프트는 처음 에이전트와 같은 v0.1을 써서, ②→③ 차이가 'CRAG 단계'에서만 나오게 한다.
+LLM_ONLY_SYSTEM = """너는 정부지원사업 도우미다. 사용자가 보고 있는 공고에 대한 질문에 한국어 1~4문장으로 답한다.
+공고명만 주어지고 공고 원문은 없다. 모르는 내용은 지어내지 말고 모른다고 말한다."""
+BASELINE_ABSTAIN = re.compile(r"확인하지 못했|확인되지 않|확인(하기|할\s*수)\s*(어렵|없)|찾지 못|알 수 없|모릅니다|모르겠|정보가 없|"
+                              r"나와 있지 않|명시되어 있지 않|원문이 없|원문을 확인할 수 없")
+NAIVE_TOP = 6
+
+
+def _first_sentence(text: str) -> str:
+    return re.split(r"(?<=[.!?。])\s", text.strip(), maxsplit=1)[0]
+
+
+async def run_baseline(args) -> dict:
+    from tools.eval_crag import build, cost_block
+
+    import agent.agents.notice_qa as NQ
+
+    gold = load_jsonl(Path(args.gold))
+    if args.limit:
+        gold = gold[: args.limit]
+    _, router, retriever = build("v1", True)
+    meta = {}
+    with (ROOT / "data" / "cleaned" / "20261129" / "notices.jsonl").open(encoding="utf-8") as f:
+        for line in f:
+            n = json.loads(line)
+            meta[n["notice_id"]] = n["title"]
+    qa_system = Path(args.qa_system).read_text(encoding="utf-8") if args.qa_system else NQ.QA_SYSTEM
+    sem = asyncio.Semaphore(args.workers)
+
+    async def one(g: dict) -> dict:
+        title = meta.get(g["notice_id"], g["notice_id"])
+        hits, ctx = [], []
+        if args.mode == "naive_rag":
+            res = await asyncio.to_thread(retriever.search_detailed, g["question"], {g["notice_id"]}, NQ.TOP_K)
+            hits = res["hits"]
+            top = hits[:NAIVE_TOP]
+            ctx = [h["chunk"]["chunk_id"] for h in top]
+            sources = [{"id": h["chunk"]["chunk_id"], "공고": title, "구역": NQ.section_label(h["chunk"]["section"]),
+                        "원문": h["chunk"]["text"][:NQ.CONTEXT_CHARS]} for h in top]
+            msgs = [{"role": "system", "content": qa_system},
+                    {"role": "user", "content": f"<sources>{json.dumps(sources, ensure_ascii=False)}</sources>\n질문: {g['question']}"}]
+        else:
+            msgs = [{"role": "system", "content": LLM_ONLY_SYSTEM}, {"role": "user", "content": f"공고명: {title}\n질문: {g['question']}"}]
+        async with sem:
+            t = time.perf_counter()  # 대기 시간은 빼고 모델 응답 시간만 잰다
+            try:
+                c = await router.inner.generate("answer", msgs)
+                text, usage, err = c.text, c.usage or {}, None
+            except Exception as e:  # noqa: BLE001
+                text, usage, err = "", {}, f"{type(e).__name__}: {e}"[:200]
+        abstain = bool(text) and bool(BASELINE_ABSTAIN.search(_first_sentence(text)))
+        return {"qid": g["qid"], "notice_id": g["notice_id"], "stratum": g["stratum"], "kind": g["kind"], "qtype": g["qtype"],
+                "question": g["question"], "chunk_ids": g["chunk_ids"], "retrieved": [h["chunk"]["chunk_id"] for h in hits],
+                "context": [] if abstain else ctx, "cited": NQ.CITATION.findall(text) if hasattr(NQ, "CITATION") else [],
+                "outcome": "held" if abstain else ("error" if err else "answered"),
+                "reason_code": "NO_EVIDENCE" if abstain else None, "tools_used": [args.mode], "provider": "gpt" if text else None,
+                "banners": [], "grades": [], "text": text, "error": err, "seconds": round(time.perf_counter() - t, 3), "llm_calls": 1,
+                "tokens_in": int(usage.get("prompt_tokens") or 0), "tokens_out": int(usage.get("completion_tokens") or 0)}
+
+    rows = await asyncio.gather(*[one(g) for g in gold])
+    return {"made_at": datetime.now().isoformat(timespec="seconds"), "gold": str(Path(args.gold).resolve().relative_to(ROOT)),
+            "crag": args.mode, "qa_prompt": (args.qa_system_version or "current") if args.mode == "naive_rag" else "llm_only",
+            "retrieval_mode": "hybrid" if retriever.dense_ready else "bm25", "router": True,
+            "note": "기준선: 거절은 답변 첫 문장이 '확인하지 못했다·모른다' 류이면 거절로 셌다",
+            "answer_model": True, "metrics": score(rows), "cost": cost_block(rows, args.price_in, args.price_out), "rows": rows}
+
+
+def merge(paths: list[str], out: str, price_in: float | None = None, price_out: float | None = None) -> dict:
+    """나눠 돌린 run 결과를 qid 순서로 합치고 지표·비용을 다시 계산한다."""
+    from tools.eval_crag import cost_block
+
+    parts = [json.loads(Path(p).read_text(encoding="utf-8")) for p in paths]
+    rows = sorted([r for p in parts for r in p["rows"]], key=lambda r: r["qid"])
+    if len({r["qid"] for r in rows}) != len(rows):
+        raise SystemExit("같은 qid가 여러 조각에 있다(offset·limit 확인)")
+    res = {**{k: v for k, v in parts[0].items() if k not in ("rows", "metrics", "cost")},
+           "made_at": datetime.now().isoformat(timespec="seconds"), "merged_from": [Path(p).name for p in paths],
+           "metrics": score(rows), "cost": cost_block(rows, price_in, price_out), "rows": rows}
+    Path(out).write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    return res
 
 
 def compare(paths: list[str]) -> None:
@@ -199,16 +297,38 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--gold", default=str(GOLD))
     r.add_argument("--out", required=True)
     r.add_argument("--limit", type=int, default=None)
+    r.add_argument("--offset", type=int, default=0, help="앞에서 이만큼 건너뛴다(나눠 돌리기용)")
+    r.add_argument("--qids", default=None, help="이 문항만(쉼표로 구분, 예: Q061,Q126)")
     r.add_argument("--no-router", action="store_true", help="모델 없이(규칙 판정·템플릿)")
     r.add_argument("--price-in", type=float, default=None, help="입력 1M 토큰당 달러")
     r.add_argument("--price-out", type=float, default=None, help="출력 1M 토큰당 달러")
+    r.add_argument("--qa-system", default=None, help="답변 프롬프트를 이 파일 내용으로 바꿔 재현(예: data/eval/notice_qa/v1/qa_system_v0.1.txt)")
+    r.add_argument("--qa-system-version", default=None, help="그 프롬프트의 버전 이름(기록용)")
+    b = sub.add_parser("baseline", help="사다리 기준선: ① llm_only ② naive_rag")
+    b.add_argument("--mode", choices=["llm_only", "naive_rag"], required=True)
+    b.add_argument("--gold", default=str(GOLD))
+    b.add_argument("--out", required=True)
+    b.add_argument("--limit", type=int, default=None)
+    b.add_argument("--workers", type=int, default=4)
+    b.add_argument("--price-in", type=float, default=None)
+    b.add_argument("--price-out", type=float, default=None)
+    b.add_argument("--qa-system", default=None, help="naive_rag 답변 프롬프트 파일(기본: 현재 QA_SYSTEM)")
+    b.add_argument("--qa-system-version", default=None)
     c = sub.add_parser("compare")
     c.add_argument("paths", nargs="+")
+    m = sub.add_parser("merge", help="나눠 돌린 run 결과 합치기")
+    m.add_argument("paths", nargs="+")
+    m.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     if a.cmd == "compare":
         compare(a.paths)
         return 0
-    res = asyncio.run(run(a))
+    if a.cmd == "merge":
+        res = merge(a.paths, a.out)
+        print(json.dumps({k: res["metrics"][k] for k in ("answerable_metrics", "unanswerable_metrics", "abstain", "style")},
+                         ensure_ascii=False))
+        return 0
+    res = asyncio.run(run_baseline(a) if a.cmd == "baseline" else run(a))
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
