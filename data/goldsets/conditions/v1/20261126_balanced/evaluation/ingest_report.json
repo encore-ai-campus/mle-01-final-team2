@@ -1,0 +1,13 @@
+{
+  "split": "EVALUATION",
+  "condition_review_rows": 20,
+  "logic_review_rows": 20,
+  "schema_version": "1.0",
+  "evaluation_version": "1.0",
+  "reviewed_condition_records": 20,
+  "reviewed_logic_records": 20,
+  "unreviewed_records": 0,
+  "evaluation_candidate_data_present": false,
+  "all_rows_schema_valid": true,
+  "human_review_claimed_by_tool": false
+}
