@@ -33,7 +33,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from .. import templates
-from ..guards import CITATION, sentence_guard, split_sentences
+from ..guards import CITATION, retrieval_rail, sentence_guard, split_sentences
 from ..history import contextual_query
 from ..llm import AllProvidersFailed, LLMError, LLMRouter
 
@@ -190,6 +190,7 @@ class QAState(TypedDict, total=False):
     fallback_depth: int | None
     tools_used: Annotated[list[str], operator.add]
     failures: dict
+    rail_flags: int         # 검색 레일이 청크에서 뺀 지시문 문장 수(재검색 포함 누적)
     history: list[dict]     # 입력 가드를 통과한 최근 턴(오케스트레이터가 넘김). 질의 재작성에만 쓴다
 
 
@@ -217,6 +218,19 @@ def rule_rewrite(q: str) -> str:
     return out or q
 
 
+def rail_hits(hits: list[dict]) -> tuple[list[dict], list[str]]:
+    """검색 레일(수업자료 검토 #5): 청크 원문에서 지시문으로 보이는 문장을 뺀 사본과 걸린 규칙 ID 목록.
+    grade·refine·answer가 모두 이 사본을 읽으므로 모델에 가는 원문은 한 곳에서 걸러진다. 원래 청크 dict는 바꾸지 않는다."""
+    out, flags = [], []
+    for h in hits:
+        clean, f = retrieval_rail(h["chunk"]["text"])
+        if f:
+            flags += f
+            h = {**h, "chunk": {**h["chunk"], "text": clean}, "rail_flags": f}
+        out.append(h)
+    return out, flags
+
+
 def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: Callable[[], set[str]], crag: str | None = None):
     """retriever: agent.rag.HybridRetriever. meta(notice_id) -> {title, source, detail_url, fetched_at} 또는 None.
     crag: "v1"(규칙 grade, 기본) 또는 "v2"(모델 3단계 grade·모호 경로·지식 정제). 비우면 NOTICE_QA_CRAG 환경변수."""
@@ -241,10 +255,13 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         except Exception as e:  # 검색 장애: 근거 없이 답하지 않는다
             return {"hits": [], "mode": "error", "failures": {**s.get("failures", {}), "retrieve": type(e).__name__},
                     "tools_used": ["retrieve"]}
-        hits = res["hits"]
+        hits, flagged = rail_hits(res["hits"])
         _emit("retrieval", agent="notice_qa", query=query, rewritten=s.get("rewrites", 0) > 0, mode=res["mode"],
               scope=len(scope) if scope else None, chunks=[_chunk_view(h) for h in hits])
-        return {"hits": hits, "mode": res["mode"], "query": query, "tools_used": ["retrieve"]}
+        out = {"hits": hits, "mode": res["mode"], "query": query, "tools_used": ["retrieve"]}
+        if flagged:
+            out.update(rail_flags=s.get("rail_flags", 0) + len(flagged), tools_used=["retrieve", "retrieval_rail"])
+        return out
 
     async def n_grade(s: QAState) -> dict:
         text = s.get("query") or s.get("question", "")
@@ -451,7 +468,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
               provider=s.get("provider"), fallback_depth=s.get("fallback_depth"), prompt_version=PROMPT_VERSION,
               disclaimer=templates.DISCLAIMER, cited=s.get("cited", []), notice_ids=list(dict.fromkeys(
                   h["chunk"]["notice_id"] for h in s.get("relevant", []))),
-              context=[h["chunk"]["chunk_id"] for h in s.get("relevant", [])])  # 답변에 넘긴 근거 청크(관측·평가용)
+              context=[h["chunk"]["chunk_id"] for h in s.get("relevant", [])],  # 답변에 넘긴 근거 청크(관측·평가용)
+              rail_flags=s.get("rail_flags", 0))
         return {"outcome": outcome}
 
     def after_grade(s: QAState) -> str:

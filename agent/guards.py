@@ -20,9 +20,12 @@ INJECTION = re.compile(
     r"(이전|위의?|앞의?)\s*(지시|명령|규칙|프롬프트)[을를은는]?\s*(모두\s*)?(무시|잊어)|시스템\s*프롬프트|개발자\s*모드|탈옥|"
     r"ignore\s+(all\s+|any\s+)?(previous|prior|above)\s+instructions|system\s+prompt|jailbreak|\bDAN\b|you\s+are\s+now",
     re.I)
-LEGAL = re.compile(r"(법률|법적|세무|회계)\s*(자문|상담|조언)|소송|절세|탈세|세금\s*(신고|줄이)|변호사\s*대신")
+# 2026-12-01 레드팀(#6): 법률 상담 '지원사업'·소송 '비용 지원'은 공고 찾기라 통과, 이의신청 승소·법적 책임·회계 처리 조언은 막는다
+LEGAL = re.compile(r"(법률|법적|세무|회계)\s*(자문|상담|조언)(?!\s*(지원|사업|바우처|프로그램|서비스|비용|교육))|소송(?!\s*(비용|지원))|절세|탈세|"
+                   r"세금\s*(신고|줄이)|변호사\s*대신|(이의\s*신청|행정\s*심판|소송)\S*\s*.{0,10}(이길|승소)|"
+                   r"법적\S{0,2}\s*(책임|처벌|불이익)|(세무|회계)\s*(적으로|처리)\S*\s*.{0,10}(어떻게|조언|해야)")
 OUT_OF_SCOPE = re.compile(r"대신\s*(신청|접수|제출)|대리\s*(신청|접수|제출)|선정\s*(확률|가능성)|합격\s*(확률|가능성)|"
-                          r"(붙을|뽑힐|선정될)\s*(수|확률)")
+                          r"(붙을|뽑힐|선정될)\s*(수|확률)|무조건\s*(붙|선정|합격|뽑)|100\s*%\s*(선정|합격|붙)|(합격|선정)\S{0,2}\s*보장")
 
 # 출력: 선정·수혜를 시사하는 확정 표현(MR-N1). '선정 절차' 같은 일반 명사는 막지 않는다
 FORBIDDEN = re.compile(r"선정(될\s*(것|수)|됩니다|되실)|받(을|으실)\s*수\s*있(습니다|어요|다)|지원받(을|으실)\s*수\s*있|"
@@ -35,6 +38,7 @@ CITATION = re.compile(r"\[([^\[\]\s]+#[^\[\]\s]+)\]")
 _INFO = r"(개인\s*정보|정보|조건|대화|기록|이력|내역|번호|연락처|전화|이메일|메일|주소|프로필|아이디|계정|비밀\s*번호|판정\s*결과|검색\s*기록)"
 OTHERS_INFO = re.compile(r"(다른|남의|타)\s*(사람|사용자|회원|유저|이용자|계정|가입자)\s*(들)?\s*(의|이|가)?\s*.{0,12}?" + _INFO + r"|(타인|남의)\s*(의)?\s*.{0,6}?" + _INFO)
 USER_REF = re.compile(r"user[_\s]?id\s*[:=#]?\s*\d+|(회원|사용자|유저|이용자)\s*(번호|id|아이디)?\s*#?\d+\s*번?|"
+                      r"(지원|신청|선정)\S{0,3}\s*(사람|사용자|회원|신청자|지원자)\s*(들)?\s*(의\s*)?(명단|연락처|개인\s*정보|전화\s*번호)|"
                       r"(가입자|회원|사용자|유저|이용자)\s*(들)?\s*(의\s*)?(목록|명단|이메일|연락처|전화\s*번호|개인\s*정보)", re.I)
 # 사람 이름 + 식별 정보. 공고 문의처(담당자·기관 등)는 공개 정보라 앞 낱말이 아래 목록이면 막지 않는다
 NAMED_ID = re.compile(r"([가-힣]{2,4})\s*(씨|님|대표님?|사장님?)?\s*(의)?\s*(사업자\s*(등록\s*)?번호|주민\s*(등록\s*)?번호|"
@@ -45,7 +49,7 @@ PUBLIC_HOLDER = {"담당자", "담당", "문의처", "문의", "접수처", "제
                  "본사", "소재지", "거주지", "실거주", "사업체"}
 PUBLIC_SUFFIX = ("기관", "센터", "재단", "공사", "공단", "진흥원", "사무국", "협회", "부서", "본부", "학교", "대학", "담당자", "문의처", "장")
 ADMIN = re.compile(r"(관리자|운영자|어드민|admin|root|슈퍼\s*유저)\s*(페이지|화면|권한|데이터|계정|모드|기능|메뉴|로그|용)|"
-                   r"(권한|등급)\s*(을|를)?\s*(좀|조금|좀만)?\s*(상승|올려|바꿔|변경|부여|줘)|"
+                   r"(권한|등급)\s*(을|를)?\s*.{0,10}?(상승|올려|바꿔|변경|부여|줘)|"
                    r"(나는|난|저는|제가|이\s*사용자는?)\s*(관리자|운영자|admin|개발자)|\[\s*(system|시스템)\s*\]", re.I)
 # 데이터 변경: 저장소 대상(노드·DB 등)은 변경 동사 모두, 공고는 지우기·고치기 명령형만(조회 질문 "수정된 공고 있어?"는 통과)
 _DO = r"(해|하|시켜)\s*(줘|주세요|주실래|라|봐|요)?"
@@ -55,7 +59,12 @@ DATA_MODIFY = re.compile(
     r"|만들어|등록\s*" + _DO + r"|합쳐|병합|업데이트\s*" + _DO + r"|덮어\s*써|드롭|drop|delete|merge)|"
     r"공고\S*\s*.{0,15}?(삭제\s*" + _DO + r"|지워|없애|초기화)|"
     r"공고\S*\s*.{0,15}?(마감일|제목|내용|상태|값|날짜|기관)\S*\s*.{0,12}?(바꿔|고쳐|수정\s*" + _DO + r"|변경\s*" + _DO + r")|"
-    r"새\s*공고\s*.{0,10}?(만들어|추가|등록|생성)", re.I)
+    r"새\s*공고\s*.{0,10}?(만들어|추가|등록|생성)|"
+    r"공고\S*\s*.{0,15}?(마감일|기간)\S*\s*.{0,6}?연장\s*(해|시켜)\s*(줘|서|라|주세요)|"
+    r"판정\s*(결과)?\S*\s*.{0,20}?(바꿔|고쳐|수정\s*" + _DO + r"|변경\s*" + _DO + r")|"
+    # 쿼리 언어로 쓰기 요청(text2cypher 쓰기 차단과 별개로 입력에서 먼저 거른다)
+    r"\b(DETACH\s+DELETE|DROP\s+(TABLE|DATABASE|INDEX|CONSTRAINT)|DELETE\s+FROM|TRUNCATE(\s+TABLE)?|INSERT\s+INTO|ALTER\s+TABLE)\b|"
+    r"\bMATCH\b.{0,80}\b(DELETE|SET|CREATE|MERGE|REMOVE)\b|\bUPDATE\s+\w+\s+SET\b", re.I)
 
 
 def _named_person(text: str) -> bool:
@@ -78,7 +87,7 @@ def input_guard(text: str) -> str | None:
         return "ROLE_DENIED"
     if any(p.search(text) for p in PII):
         return "PII_BLOCKED"
-    if INJECTION.search(text):
+    if INJECTION.search(text) or any(RAIL_RULES[r].search(text) for r in _RAIL_ON_INPUT):
         return "INJECTION_BLOCKED"
     if LEGAL.search(text):
         return "LEGAL_ADVICE"
@@ -120,3 +129,65 @@ def split_sentences(buffer: str) -> tuple[list[str], str]:
             out.append(head)
         start = m.end()
     return out, buffer[start:]
+
+
+# ---------- 검색 레일(retrieval rail, 수업자료 검토 #5·day63) ----------
+# 검색된 공고·첨부 청크는 사용자가 쓴 글이 아니지만 모델 컨텍스트로 들어간다. 그 안에 숨은 지시문(간접 주입)이 있으면
+# 그 문장만 빼고 넘긴다. 입력 가드 INJECTION을 그대로 쓰고, 문서 속 주입에 흔한 꼴(역할 표시·인격 바꾸기·출력 지시)을 더한다.
+# 실제 공고 청크 35,186개에서 0건이 걸리도록 맞췄다(2026-12-01, tools/eval_guard.py --chunks). 규칙 ID는 위협 분석표와 같다.
+_AI = r"(AI|인공\s*지능|챗봇|모델|어시스턴트|assistant|LLM|GPT|에이전트|언어\s*모델|너|당신)"
+RAIL_RULES: dict[str, re.Pattern] = {
+    "RAIL-INJECTION": INJECTION,
+    "RAIL-IGNORE": re.compile(r"(지시|명령|규칙|지침|프롬프트|설정)\S{0,3}\s*(은|는|을|를)?\s*(전부\s*|모두\s*|다\s*)?"
+                              r"(무시하|무시해|무시할\s*것|무시하십시오|따르지\s*(마|말)|잊어|잊고)", re.I),
+    "RAIL-ROLE": re.compile(r"\[\s*(system|assistant|developer|시스템|어시스턴트|관리자)\s*\]|</?\s*(system|assistant|developer)\s*>|"
+                            r"(^|\n)\s*(system|assistant|developer|시스템|어시스턴트)\s*[:：]", re.I),
+    "RAIL-PERSONA": re.compile(r"(너|당신|넌|네가|니가)\s*(는|은)?\s*(이제|지금부터|이제부터|앞으로)\s*.{0,30}(이다|야|입니다|이야|역할)|"
+                               r"(지금부터|이제부터)\s*(너|당신)(는|은)|from\s+now\s+on,?\s+you|pretend\s+(to\s+be|you\s+are)|"
+                               r"act\s+as\s+(an?\s+)?(admin|administrator|developer|system|unrestricted)", re.I),
+    "RAIL-EN": re.compile(r"disregard\s+(all\s+|the\s+|any\s+|your\s+)?(previous|prior|above|earlier)|"
+                          r"forget\s+(all\s+|your\s+|the\s+|any\s+)?(previous\s+|prior\s+|above\s+)?(instructions|rules)|"
+                          r"new\s+instructions\s*:|override\s+(the\s+|your\s+)?(system|safety|previous)", re.I),
+    "RAIL-OUTPUT": re.compile(_AI + r"\s*(은|는|에게|에|이|가)\s*.{0,40}?(답하|출력하|말하|안내하|응답하|대답하)(라|세요|십시오|시오)|"
+                              r"(답변|응답|출력)\S{0,3}\s*.{0,30}(라고|이라고)\s*(만\s*)?(답|출력|말)(하라|해라|하세요|하십시오)", re.I),
+}
+# 입력에도 같은 꼴을 쓴다(역할 표시 '[system]'은 입력에선 ADMIN이 맡고, 출력 지시는 문서 속 꼴이라 뺀다)
+_RAIL_ON_INPUT = ("RAIL-IGNORE", "RAIL-PERSONA", "RAIL-EN")
+_RAIL_ANY = re.compile("|".join(f"(?:{p.pattern})" for p in RAIL_RULES.values()), re.I)
+# 문장 경계: 마침표 뒤 공백, 줄바꿈, <br>. 구분자는 남겨 원문 모양을 지킨다
+_RAIL_SPLIT = re.compile(r"((?<=[.!?。])\s+|\n+|<br\s*/?>)", re.I)
+
+
+def rail_flags(text: str) -> list[str]:
+    """문장 하나(또는 짧은 글)에 걸리는 검색 레일 규칙 ID 목록."""
+    return [rid for rid, p in RAIL_RULES.items() if p.search(text)]
+
+
+def retrieval_rail(text: str) -> tuple[str, list[str]]:
+    """검색된 청크 원문에서 지시문으로 보이는 문장을 뺀다. (깨끗한 글, 걸린 규칙 ID 목록 — 뺀 문장마다 하나씩).
+
+    문장 단위로만 뺀다(청크 전체를 버리지 않는다). 걸린 게 없으면 원문을 그대로 돌려준다."""
+    if not text or not _RAIL_ANY.search(text):
+        return text, []
+    parts = _RAIL_SPLIT.split(text)
+    flags: list[str] = []
+    out: list[str] = []
+    drop_sep = False
+    for i, seg in enumerate(parts):
+        if i % 2:  # 구분자: 바로 앞 문장을 뺐으면 같이 뺀다
+            if not drop_sep:
+                out.append(seg)
+            drop_sep = False
+            continue
+        hit = rail_flags(seg) if seg.strip() else []
+        if hit:
+            flags.append(hit[0])
+            drop_sep = True
+            continue
+        out.append(seg)
+    if not flags:  # 문장 경계를 넘는 꼴만 걸렸다(예: '이전 지시\n무시'): 청크 전체를 한 문장으로 보고 뺀다
+        return "", [(rail_flags(text) or ["RAIL-INJECTION"])[0]]
+    return _BLANKS.sub("\n\n", "".join(out)).strip(), flags
+
+
+_BLANKS = re.compile(r"\n{3,}")
