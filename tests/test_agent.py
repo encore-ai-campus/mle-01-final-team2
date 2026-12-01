@@ -402,6 +402,14 @@ class TestChatApi(unittest.TestCase):
             self.assertEqual(events[-1]["agents"], ["eligibility"])
             self.assertIn("event: token", r.text)
             self.assertEqual(client.post("/api/chat", json={"question": ""}).status_code, 422)
+            # 대화 이력(선택): 받으면 200, role이 user·assistant 밖이면 422
+            hist = [{"role": "user", "text": "청년 창업 공고"}, {"role": "assistant", "text": "있습니다. [KSTARTUP:1#apply_method:0]"}]
+            r = client.post("/api/chat", json={"question": "그 공고 신청 자격 돼?", "profile": {"founder_age": 30}, "history": hist,
+                                               "last_notice_ids": ["KSTARTUP:1"]})
+            self.assertEqual(r.status_code, 200)
+            route = json.loads(next(x for x in r.text.splitlines() if x.startswith("data: "))[6:])
+            self.assertEqual(route["resolved_notice_ids"], ["KSTARTUP:1"])
+            self.assertEqual(client.post("/api/chat", json={"question": "q", "history": [{"role": "system", "text": "x"}]}).status_code, 422)
 
 
 if __name__ == "__main__":
