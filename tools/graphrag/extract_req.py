@@ -32,9 +32,26 @@ R_LAW = re.compile(r"[「｢『]([^」｣』\n]{2,40})[」｣』]\s*((?:제\s*\d
 R_EXCL = re.compile(r"제외|신청\s*불가|지원\s*불가|참여\s*제한|결격|불가능|제한\s*대상")
 # 등록증·확인서·인증서처럼 서류 이름만 있는 것은 인증 조건이 아니다(개발용 정답 30건에서 오탐 27개 중 다수, 사용자 결정 2026-12-01, 팀 검토 전)
 R_CERT = re.compile(r"벤처기업|이노비즈|메인비즈|소상공인\s*확인")
-CERTIFIED_STATUS = {"사회적기업", "여성기업", "장애인기업"}  # 설계서 4.3 분류 원칙(O-07)
-R_SIZE = re.compile(r"(중소기업|소상공인|중견기업|소기업|중기업|사회적기업|여성기업|장애인기업)")
+# 인증·확인서를 발급받아야 성립하는 지위는 certification(CERTIFICATION)이다(설계서 4.3 분류 원칙 O-07, 검토목록 B-7).
+# 개발용 정답 v1.1은 이 값들을 BUSINESS_TYPE으로 적었다. 어느 쪽으로 맞출지는 팀 결정(docs/MEETING_조건추출_채점규칙_결정시트_2026-12-01.md 1-2)
+CERTIFIED_STATUS = {"사회적기업", "예비사회적기업", "여성기업", "장애인기업", "마을기업", "예비마을기업", "자활기업"}
+SIZE_TERMS = {"중소기업", "소상공인", "중견기업", "소기업", "중기업"}  # 규모(company_size)
+# 규모·인증이 아닌 사업 형태(business_type). 정답 v1.1의 BUSINESS_TYPE 값 표기를 따른다(사용자 결정 2026-12-01, 팀 검토 전)
+# "창업기업"은 거의 모든 창업 공고에 나오는 일반 낱말이라 뺐다(개발용 30건에서 맞힘 1, 오탐 2)
+BUSINESS_TERMS = {"예비창업자", "협동조합", "사회적협동조합", "소비자생활협동조합", "소셜벤처기업"}
+R_IN_LAW_NAME = re.compile(r"\s*(?:기본법|법|육성법|육성에|확인)")  # 괄호 없는 법령 이름 속 낱말("협동조합 기본법")·확인서
+# "중소ㆍ중견기업", "중ㆍ소기업"처럼 한 낱말로 묶인 규모는 IN 목록으로 푼다
+SIZE_PAIRS = {"중소중견기업": ["중소기업", "중견기업"], "중소기업": ["중기업", "소기업"]}
+R_SIZE = re.compile(r"(\(예비\)\s*)?(중소\s*[ㆍ·]\s*중견기업|중\s*[ㆍ·]\s*소기업|"
+                    + "|".join(sorted(SIZE_TERMS | BUSINESS_TERMS | CERTIFIED_STATUS, key=len, reverse=True)) + ")")
 R_LOC_KW = re.compile(r"소재|관내|거주|본사|주소|사업장|소재지|이전")
+# 지역 이름 뒤에 바로 붙은 소재 문구("칠곡군 내 사업장", "경남 도내에 소재하고 있는", "서울에 소재(본사 기준)한")까지 조건 문구로 본다
+R_LOC_TAIL = re.compile(r"(?P<sd>시|도)?(?P<rest>(?:\s*(?:관내|도내|내|지역))?(?:(?:\s*에)?\s*(?:사업장|소재지|소재(?:\([^)\n]{0,20}\))?(?:하고\s*있는|하는|한)?))?)")
+R_RESIDE = re.compile(r"(?:시|도)?\s*(?:에\s*)?거주")
+# 업종: "핀테크 분야 사업을 영위하고", "중점분야: 바이오·헬스, AI·빅데이터", 목록 줄 "- 제조업(스마트제조 등)"
+R_IND_FIELD = re.compile(r"([가-힣A-Za-z·]{2,15})\s*분야\s*(?:사업을\s*영위하(?:고|는)|기업)")
+R_IND_FOCUS = re.compile(r"중점\s*분야\s*[:：]\s*([^\n※]{2,80})")
+R_IND_ITEM = re.compile(r"^[-•·▪○]\s*([가-힣A-Za-z, ]{1,20}?(?:산업|(?<!기)업))(\([^)\n]{0,40}\))?(?:\s*등)?$")  # "…기업"은 업종이 아니다
 R_LAW_NAME = re.compile(r"[「｢『][^」｣』\n]{1,60}[」｣』]")
 # 규모 낱말 바로 앞의 근거 법령("「중소기업기본법」 제2조에 따른 중소기업", "중소기업기본법에 의한 중소기업")은 조건 문구에 넣는다
 R_LAW_PREFIX = re.compile(r"(?:[「｢『][^」｣』\n]{1,60}[」｣』]|[가-힣]{2,30}법)(?:\s*(?:제\s*\d+\s*조(?:의\s*\d+)?(?:\s*제\s*\d+\s*항)?|및|시행령))*"
@@ -104,6 +121,23 @@ def with_tail(line: str, m: re.Match) -> tuple[int, int]:
     return m.start(), t.end() if t else m.end()
 
 
+def size_value(m: re.Match) -> tuple[str, list[str]]:
+    """규모·사업 형태 낱말 → (대표 낱말, 값 목록). "(예비)사회적기업"은 [사회적기업, 예비사회적기업]."""
+    word = re.sub(r"\s+", "", m.group(2))
+    key = re.sub(r"[ㆍ·]", "", word)
+    if key in SIZE_PAIRS and word != key:
+        return SIZE_PAIRS[key][0], SIZE_PAIRS[key]
+    return (word, [word, "예비" + word]) if m.group(1) else (word, [word])
+
+
+def region_span(line: str, at: int, end: int) -> tuple[int, int, bool]:
+    """(시작, 끝, 거주 여부). 거주는 사업장 소재지가 아니라 신청자 거주지(RESIDENCE)다."""
+    if R_RESIDE.match(line, end):
+        return at, end, True
+    t = R_LOC_TAIL.match(line, end)
+    return at, (t.end() if t and t.group("rest") else end), False
+
+
 def size_span(line: str, m: re.Match) -> tuple[int, int]:
     """규모 낱말의 조건 문구 위치. 앞에 근거 법령이 붙어 있으면 법령부터 잡는다."""
     p = R_LAW_PREFIX.search(line[:m.start()])
@@ -112,6 +146,7 @@ def size_span(line: str, m: re.Match) -> tuple[int, int]:
 
 def extract(text: str, notice_id: str, source: str, origin: str, section: str, kind: str) -> list[dict]:
     res = []
+    seen: set[tuple[str, str]] = set()  # 한 구역에서 같은 규모·사업 형태 값은 처음 나온 곳 한 번만(같은 낱말이 설명 문장에 되풀이된다)
 
     def add(rule, attr, op, value, concept, amb, ev, pos, span=None):
         row = {"notice_id": notice_id, "source": source, "evidence_origin": origin, "section": section, "kind": kind,
@@ -130,9 +165,12 @@ def extract(text: str, notice_id: str, source: str, origin: str, section: str, k
         for m in R_AGE.finditer(line):
             add("founder_age", "founder_age", OP[m.group(2)], {"value": int(m.group(1)), "unit": "YEAR"}, None, False, evid(line, m), pos,
                 (m.start(), m.end()))
-        if R_LOC_KW.search(line):
-            for name, rid, amb, at in find_regions(line, with_pos=True):
-                add("region_loc", "region", "WITHIN", {"label": name}, rid, amb, evid(line), pos, (at, at + len(name)))
+        for name, rid, amb, at in find_regions(line, with_pos=True):
+            a, b, reside = region_span(line, at, at + len(name))
+            # 소재 낱말이 없는 줄도 지역 이름 바로 뒤에 "지역·관내·내"가 붙으면("진주시 지역의") 지역 조건으로 본다
+            if R_LOC_KW.search(line) or reside or b > at + len(name):
+                value = {"label": name, "name": RG.nodes[rid]["name"] if rid and rid in RG.nodes else None}  # name: 정식 지역 이름
+                add("residence" if reside else "region_loc", "residence" if reside else "region", "WITHIN", value, rid, amb, evid(line), pos, (a, b))
         for m in R_LAW.finditer(line):
             add("law_cite", "law_reference", "CITES", {"law": m.group(1).strip(), "article": (m.group(2) or "").replace(" ", "") or None}, None, False, evid(line, m), pos)
         if kind == "EXCLUSION" or (kind == "ELIGIBILITY" and R_EXCL.search(line)):
@@ -141,14 +179,35 @@ def extract(text: str, notice_id: str, source: str, origin: str, section: str, k
         if R_CERT.search(line):
             m = R_CERT.search(line)
             add("certification", "certification", "EXISTS", {"label": m.group(0)}, None, False, evid(line, m), pos, (m.start(), m.end()))
-        # 「중소기업기본법」처럼 법령 이름 속 규모 낱말은 조건이 아니다(임시 기본값 2026-11-28, 팀 검토 전)
-        m = next((x for x in R_SIZE.finditer(line) if not any(a <= x.start() < b for a, b in in_law)
-                  and not line.startswith(("기본법", "법", "육성법"), x.end())), None)  # 괄호 없는 법령 이름 속 낱말도 뺀다
-        if m and kind == "ELIGIBILITY":
-            if m.group(1) in CERTIFIED_STATUS:  # 인증·확인서를 발급받아야 성립하는 지위는 규모가 아니라 certification(CERTIFICATION)이다
-                add("certification", "certification", "EXISTS", {"label": m.group(1)}, None, False, evid(line, m), pos, (m.start(), m.end()))
+        # 「중소기업기본법」처럼 법령 이름 속 규모 낱말은 조건이 아니다(임시 기본값 2026-11-28, 팀 검토 전).
+        # 한 줄에 여러 형태가 있으면 모두 잡는다(2026-12-01부터)
+        for m in R_SIZE.finditer(line):
+            if kind != "ELIGIBILITY" or any(a <= m.start() < b for a, b in in_law) or R_IN_LAW_NAME.match(line, m.end()):
+                continue
+            label, labels = size_value(m)
+            if ("size", "|".join(labels)) in seen:
+                continue
+            seen.add(("size", "|".join(labels)))
+            value = {"label": label, "labels": labels} if len(labels) > 1 else {"label": label}
+            op = "IN" if len(labels) > 1 else "IS_A"
+            if label in CERTIFIED_STATUS:
+                add("certification", "certification", "EXISTS" if op == "IS_A" else op, value, None, False, evid(line, m), pos, size_span(line, m))
+            elif label in BUSINESS_TERMS:
+                add("business_type", "business_type", op, value, None, False, evid(line, m), pos, size_span(line, m))
             else:
-                add("company_size", "company_size", "IS_A", {"label": m.group(1)}, None, False, evid(line, m), pos, size_span(line, m))
+                add("company_size", "company_size", op, value, None, False, evid(line, m), pos, size_span(line, m))
+        if kind == "ELIGIBILITY" and not R_EXCL.search(line):
+            for m in R_IND_FIELD.finditer(line):
+                add("industry_field", "industry", "IS_A", {"label": m.group(1)}, None, False, evid(line, m), pos, (m.start(), m.end()))
+            m = R_IND_FOCUS.search(line)
+            if m:
+                items = [x.strip() for x in re.split(r"[,，]", m.group(1)) if x.strip()]
+                if 1 <= len(items) <= 12:
+                    add("industry_focus", "industry", "IN" if len(items) > 1 else "IS_A", {"label": items[0], "labels": items}, None, False,
+                        evid(line, m), pos, (m.start(1), m.start(1) + len(m.group(1).rstrip())))
+            m = R_IND_ITEM.match(line)
+            if m:
+                add("industry_item", "industry", "IS_A", {"label": m.group(1).strip()}, None, False, evid(line, m), pos, (m.start(1), m.end(2) if m.group(2) else m.end(1)))
     return res
 
 

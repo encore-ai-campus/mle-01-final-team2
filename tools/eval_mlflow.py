@@ -15,6 +15,9 @@
   - `crag`: 공고 질의 에이전트 CRAG(`tools/eval_crag.py`, 기본 v2·질의 48개 전부)의 근거 선별·거절 F1과 지연·토큰.
     모델은 MODELS_CONFIG(예: config/models.eval_openai.yaml, gpt-6-luna)로 정한다. 외부 모델 호출이 있어 기본 묶음에는
     넣지 않는다(`--suite crag`로만 돈다). 질의별 기록에서 답변 문장은 빼고 공고 ID·결과·토큰만 남긴다.
+  - `crag_answer`: `crag`와 같은데 설명 모델까지 켠다(LLM_ALLOW_EXTERNAL_ANSWER=1, 외부 모델은 평가에서만).
+    답이 근거에 맞는지(인용 비율·인용 공고 관련도·숫자 근거 비율·결과 보장 표현)를 코드로 센다(`tools/eval_crag.py` answer_score).
+    답변 문장은 기록하지 않는다.
 - 원문·첨부·사용자 조건은 기록하지 않는다. DagsHub처럼 밖에 있는 서버로 바꾸기 전에 기록 내용을 팀과 다시 본다.
 
 사용:
@@ -41,7 +44,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 EXPERIMENT = "jiwongak-eval"
 DEFAULT_URI = "http://127.0.0.1:5000"
-SUITES = ("extraction", "extraction_queue", "verdict", "retrieval", "crag")
+SUITES = ("extraction", "extraction_queue", "verdict", "retrieval", "crag", "crag_answer")
 DEFAULT_SUITES = ("extraction", "extraction_queue", "verdict", "retrieval")  # crag는 외부 모델 비용이 있어 이름을 줄 때만
 
 
@@ -146,12 +149,22 @@ def _retrieval() -> dict | None:
     }
 
 
-def _crag() -> dict | None:
+def _crag(answer: bool = False) -> dict | None:
     import argparse as _ap
     import asyncio
 
     import eval_crag as ec
 
+    if answer:  # 설명 모델(외부 gpt)까지 돌린다. 이 실행에서만 켜고 끝나면 되돌린다
+        prev = os.environ.get("LLM_ALLOW_EXTERNAL_ANSWER")
+        os.environ["LLM_ALLOW_EXTERNAL_ANSWER"] = "1"
+        try:
+            return _crag()
+        finally:
+            if prev is None:
+                os.environ.pop("LLM_ALLOW_EXTERNAL_ANSWER", None)
+            else:
+                os.environ["LLM_ALLOW_EXTERNAL_ANSWER"] = prev
     version = os.environ.get("NOTICE_QA_CRAG", "v2")
     repeat = max(1, int(os.environ.get("CRAG_REPEAT") or 1))  # 같은 설정을 여러 번 돌려 평균·편차·흔들림을 남긴다
     results = [asyncio.run(ec.run(_ap.Namespace(crag=version, split="all", limit=0, no_router=False, price_in=None, price_out=None)))
@@ -159,7 +172,7 @@ def _crag() -> dict | None:
     res = results[0]
     if not res["router"]:
         return None
-    keep = ("qid", "kind", "outcome", "reason_code", "retrieved", "kept", "seconds", "llm_calls", "tokens_in", "tokens_out")
+    keep = ("qid", "kind", "outcome", "reason_code", "retrieved", "kept", "cited", "banners", "seconds", "llm_calls", "tokens_in", "tokens_out")
     rows = [{"run": i, **{k: r.get(k) for k in keep}} for i, x in enumerate(results) for r in x["rows"]]
     agg = ec.aggregate(results)
     cost = {k: (sum(x["cost"][k] for x in results) / repeat) for k in ("tokens_in", "tokens_out", "llm_calls", "latency_p50_s", "latency_p95_s")}
@@ -171,7 +184,8 @@ def _crag() -> dict | None:
                    "models_config": Path(os.environ.get("MODELS_CONFIG") or "config/models.yaml").name,
                    "retrieval_mode": res["retrieval_mode"], "attachment_engine": attachment_engine(),
                    "data_snapshot": (ROOT / "data/cleaned/LATEST").read_text(encoding="utf-8").strip(),
-                   "repeat": repeat, "grade_votes": notice_qa.GRADE_VOTES},
+                   "repeat": repeat, "grade_votes": notice_qa.GRADE_VOTES,
+                   "answer_model": "on" if os.environ.get("LLM_ALLOW_EXTERNAL_ANSWER") == "1" else "off"},
         "metrics": {**flatten({**metrics, **extra}), "case_count": float(len(res["rows"]))},
         "artifacts": {"summary.json": {"crag": version, "retrieval_mode": res["retrieval_mode"], "runs": [x["metrics"] for x in results],
                                        "aggregate": agg, "cost": cost}, "per_case.json": rows},
@@ -179,7 +193,7 @@ def _crag() -> dict | None:
 
 
 RUNNERS = {"extraction": lambda: _extraction("v1"), "extraction_queue": lambda: _extraction("queue"), "verdict": _verdict,
-           "retrieval": _retrieval, "crag": _crag}
+           "retrieval": _retrieval, "crag": _crag, "crag_answer": lambda: _crag(answer=True)}
 
 
 def log_run(mlflow, suite: str, rec: dict, role: str, sha: str, label: str | None = None) -> str:
