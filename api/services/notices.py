@@ -16,8 +16,7 @@ def load_cleaned_raw() -> dict[str, dict]:
 
     if not cleaned.available():
         return {}
-    d = cleaned.CLEANED / (cleaned.CLEANED / "LATEST").read_text().strip()
-    return {r["notice_id"]: r for r in cleaned._jsonl(d / "notices.jsonl")}
+    return {r["notice_id"]: r for r in cleaned.raw_rows()}  # 마감 보관 공고도 ID로 찾는다
 
 
 class NoticeService:

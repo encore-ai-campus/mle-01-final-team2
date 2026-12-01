@@ -28,14 +28,19 @@ class DeployWorkflowTests(unittest.TestCase):
         self.assertNotRegex(text, r"AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|(AKIA|ASIA)[0-9A-Z]{16}")
         self.assertNotRegex(text, r"ssh-action|ssh-agent|SSH_KEY|ssh -i")
 
-    def test_oidc_only_in_deploy_job_and_environment_matches_trust(self):
+    def test_oidc_jobs_use_trusted_environment(self):
+        # 이미지(ECR 올리기)·배포 둘 다 OIDC를 쓰고, 둘 다 신뢰 정책이 허락한 환경에서만 돈다
         jobs = self.wf["jobs"]
         self.assertEqual(self.wf["permissions"], {"contents": "read"})
-        self.assertEqual(jobs["deploy"]["permissions"].get("id-token"), "write")
-        self.assertNotIn("id-token", jobs["image"]["permissions"])
         trust = json.loads((IAM / "github-oidc-trust.json").read_text(encoding="utf-8"))
-        sub = trust["Statement"][0]["Condition"]["StringEquals"]["token.actions.githubusercontent.com:sub"]
-        self.assertEqual(sub, f"repo:encore-ai-campus/mle-01-final-team2:environment:{jobs['deploy']['environment']}")
+        subs = trust["Statement"][0]["Condition"]["StringEquals"]["token.actions.githubusercontent.com:sub"]
+        subs = subs if isinstance(subs, list) else [subs]
+        self.assertTrue(all(s.startswith("repo:encore-ai-campus") and "mle-01-final-team2" in s for s in subs))
+        for name in ("image", "deploy"):
+            self.assertEqual(jobs[name]["permissions"].get("id-token"), "write")
+            env = jobs[name]["environment"]
+            self.assertTrue(all(s.endswith(f":environment:{env}") for s in subs), name)
+        self.assertNotIn("packages", jobs["image"]["permissions"])  # GHCR을 더 쓰지 않는다
 
     def test_only_main_and_not_cancelled_midway(self):
         self.assertIn("refs/heads/main", self.wf["jobs"]["image"]["if"])
@@ -55,6 +60,20 @@ class IamPolicyTests(unittest.TestCase):
         self.assertTrue(any(s["Resource"].endswith("document/AWS-RunShellScript") for s in send))
         inst = [s for s in send if ":instance/" in s["Resource"]]
         self.assertEqual(inst[0]["Condition"]["StringEquals"], {"ssm:resourceTag/Project": "jiwongak"})
+
+    def test_ecr_policies_only_touch_api_repo(self):
+        for f, must in (("github-ecr-push-policy.json", "ecr:PutImage"), ("ec2-ecr-pull-policy.json", "ecr:BatchGetImage")):
+            pol = json.loads((IAM / f).read_text(encoding="utf-8"))
+            acts = set()
+            for st in pol["Statement"]:
+                a = st["Action"] if isinstance(st["Action"], list) else [st["Action"]]
+                acts |= set(a)
+                if a != ["ecr:GetAuthorizationToken"]:
+                    self.assertTrue(st["Resource"].endswith(":repository/jiwongak/api"), f)
+            self.assertIn(must, acts)
+            self.assertFalse(any(x.endswith("*") for x in acts), f)
+        pull = (IAM / "ec2-ecr-pull-policy.json").read_text(encoding="utf-8")
+        self.assertNotIn("PutImage", pull)
 
     def test_templates_have_no_real_account_id(self):
         for f in IAM.glob("*.json"):
@@ -76,3 +95,56 @@ class DeployScriptTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PipelineTests(unittest.TestCase):
+    def test_pipeline_service_is_opt_in_and_writes_data(self):
+        comp = yaml.safe_load((ROOT / "deploy/aws/docker-compose.yml").read_text(encoding="utf-8"))
+        p = comp["services"]["pipeline"]
+        self.assertEqual(p["profiles"], ["pipeline"])  # 상주하지 않는다(pipeline.sh가 run --rm)
+        self.assertIn("../../data:/app/data", p["volumes"])  # 쓰기(ro 아님)
+        self.assertEqual(p["user"], "1000:1000")
+        self.assertNotIn("ports", p)
+        self.assertIn("../../data:/app/data:ro", comp["services"]["api"]["volumes"])  # API는 그대로 읽기 전용
+        sh = (ROOT / "deploy/aws/pipeline.sh").read_text(encoding="utf-8")
+        self.assertIn("flock", sh)
+        self.assertIn("--profile pipeline run --rm pipeline", sh)
+        docker = (ROOT / "api/Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("COPY tools/ tools/", docker)
+        self.assertIn("requirements-pipeline.txt", docker)
+        self.assertIn("tools/kordoc/package-lock.json", docker)  # kordoc 버전 고정(npm ci)
+        self.assertIn("KORDOC_MODEL_CACHE=/opt/kordoc/models", docker)  # OCR 모델은 빌드 때 받아 둔다
+        pkg = json.loads((ROOT / "tools/kordoc/package.json").read_text(encoding="utf-8"))
+        from tools import kordoc_extract
+        self.assertEqual(pkg["dependencies"]["kordoc"], kordoc_extract.VERSION)
+
+
+class MonitoringTests(unittest.TestCase):
+    def test_alloy_is_optional_and_has_no_secrets(self):
+        comp = yaml.safe_load((ROOT / "deploy/aws/docker-compose.yml").read_text(encoding="utf-8"))
+        alloy = comp["services"]["alloy"]
+        self.assertEqual(alloy["profiles"], ["monitoring"])  # 계정이 없을 때 배포를 막지 않는다
+        self.assertNotIn("ports", alloy)
+        self.assertNotIn("env_file", alloy)  # Supabase·Neo4j 비밀 값을 수집기에 주지 않는다
+        for v in alloy["environment"].values():
+            self.assertRegex(v, r"^\$\{[A-Z_]+:-\}$")  # :? 검사는 꺼진 프로필도 막는다
+        cfg = (ROOT / "deploy/aws/alloy/config.alloy").read_text(encoding="utf-8")
+        self.assertIn('sys.env("GRAFANA_PROM_TOKEN")', cfg)
+        self.assertNotRegex(cfg, r"glc_|grafana\.net")
+
+    def test_grafana_dashboard_and_alerts_use_our_metrics(self):
+        import json
+        dash = json.loads((ROOT / "deploy/aws/grafana/dashboard.json").read_text(encoding="utf-8"))
+        self.assertEqual(dash["uid"], "jiwongak-api")
+        for p in dash["panels"]:
+            self.assertEqual(p["datasource"]["uid"], "${DS_PROM}")  # 가져올 때 스택의 Prometheus를 고른다
+            for t in p["targets"]:
+                self.assertRegex(t["expr"], r"jiwongak_")
+        rules = json.loads((ROOT / "deploy/aws/grafana/alert-rules.json").read_text(encoding="utf-8"))["rules"]
+        self.assertEqual({r["uid"] for r in rules}, {"jiwongak-data-stale", "jiwongak-5xx", "jiwongak-scrape-down"})
+        stale = next(r for r in rules if r["uid"] == "jiwongak-data-stale")
+        self.assertIn("jiwongak_data_age_hours", stale["data"][0]["model"]["expr"])
+        self.assertEqual(stale["data"][2]["model"]["conditions"][0]["evaluator"]["params"], [48])  # X-3 한도
+        text = (ROOT / "deploy/aws/grafana/alert-rules.json").read_text(encoding="utf-8")
+        self.assertNotRegex(text, r"glc_|@|grafana\.net")
+

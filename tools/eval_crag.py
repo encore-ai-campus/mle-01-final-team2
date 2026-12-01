@@ -7,6 +7,12 @@
 - 거절(abstain): "근거 없음"으로 답하지 않은 질문을 양성으로 본 이진 분류.
   정답 = 부정 질의(N*)이거나, 검색 후보에 관련 공고(관련도 1 이상)가 하나도 없는 일반 질의.
 - 비용: 질문당 지연(p50·p95), 모델 호출 수, 입력·출력 토큰, 단가를 주면 달러 비용.
+- 답변(answer, 2026-12-01): 설명 모델까지 돌렸을 때(LLM_ALLOW_EXTERNAL_ANSWER=1) 답이 근거에 맞는지를 코드로 센다.
+  같은 모델 계열(gpt-6-luna)로 답을 채점하면 자기 답을 후하게 볼 수 있어 모델 채점은 쓰지 않는다.
+  - 결과 비율: 답함(answered)·원문만 보임(degraded)·거절(held)·안전 문구로 바꿈(blocked), 부정 질의에 답한 수
+  - 인용: 답 문장 가운데 [id] 근거 표시가 붙은 비율, 인용한 구역의 공고가 검색 평가셋에서 관련(1 이상)인 비율
+  - 숫자 근거: 답 문장의 숫자(금액·나이·업력·비율 등)가 그 문장이 인용한 원문 구역에 그대로 있는 비율
+  - 결과 보장 표현("선정됩니다"·"확실히"·"무조건") 수
 
 나누기
 - 질의 48개(일반 40·부정 8)를 고정 시드로 개발(dev)·시험(test)으로 나눈다. 개선은 dev만 보고 하고, 최종 비교는 test로 한다.
@@ -24,7 +30,9 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import random
+import re
 import statistics
 import sys
 import time
@@ -40,13 +48,25 @@ SEED = 20261130
 TEST_SHARE = 0.4
 
 
+CITE = re.compile(r"\[([^\[\]\s]+#[^\[\]\s]+)\]")  # agent.guards.CITATION과 같은 모양
+NUM = re.compile(r"\d[\d,.]*\s*(?:억|천만|백만|만|천)?\s*(?:원|세|년|개월|%|명|일|회|개|건|배)?")
+GUARANTEE = re.compile(r"선정됩니다|확실히|무조건|반드시\s*선정")
+BOILER = re.compile(r"^(?:자세한\s*내용은\s*)?(?:공고\s*)?원문(?:에서|을)[^.]*확인")  # 맺음 안내 문장은 문장 수에서 뺀다
+LAST_ENGINE = None  # build()가 만든 엔진(답변 숫자 근거에 공고 제목을 같이 보려고 둔다)
+
+
 def load_jsonl(p: Path) -> list[dict]:
     return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def qrels_dir() -> Path:
+    """qrels 폴더. RETRIEVAL_QRELS_DIR(예: 보강 v1_1)가 있으면 그것, 없으면 v1. 질의·나누기는 v1 그대로."""
+    return Path(os.environ["RETRIEVAL_QRELS_DIR"]) if os.environ.get("RETRIEVAL_QRELS_DIR") else EVAL_DIR
+
+
 def load_qrels() -> dict[str, dict[str, int]]:
     out: dict[str, dict[str, int]] = {}
-    for r in load_jsonl(EVAL_DIR / "qrels.jsonl"):
+    for r in load_jsonl(qrels_dir() / "qrels.jsonl"):
         if r.get("rel") is not None:
             out.setdefault(r["qid"], {})[r["notice_id"]] = int(r["rel"])
     return out
@@ -117,7 +137,8 @@ def build(crag: str, use_router: bool):
     from agent.rag import from_env
     from tools.graphrag.engine import Engine
 
-    eng = Engine()
+    global LAST_ENGINE
+    eng = LAST_ENGINE = Engine()
     retriever = from_env(eng.chunks, eng.bm25)
     router = None
     if use_router:
@@ -136,17 +157,22 @@ async def run_one(graph, question: str) -> dict:
     retrieved: list[str] = []
     done: dict = {}
     grades: list[dict] = []
+    answer, banners = "", []
     async for ev in run_qa(graph, {"question": question}):
         k = ev.get("type")
         if k == "retrieval":
             retrieved += [c["notice_id"] for c in ev.get("chunks", [])]
         elif k == "grade":
             grades += ev.get("labels", [])
+        elif k == "token" and ev.get("source") != "template":  # 모델이 쓴 문장만(규칙 템플릿 문구는 뺀다)
+            answer += ev.get("text", "")
+        elif k == "banner":
+            banners.append(ev.get("code"))
         elif k == "done":
             done = ev
     return {"retrieved": list(dict.fromkeys(retrieved)), "kept": list(dict.fromkeys(done.get("notice_ids", []))),
             "outcome": done.get("outcome"), "reason_code": done.get("reason_code"), "tools_used": done.get("tools_used", []),
-            "grades": grades}
+            "grades": grades, "answer": answer, "banners": banners, "cited": done.get("cited", [])}
 
 
 def prf(tp: int, fp: int, fn: int) -> dict:
@@ -182,6 +208,53 @@ def score(rows: list[dict], qrels: dict[str, dict[str, int]]) -> dict:
             "unjudged_candidates": unjudged}
 
 
+def _squash(s: str) -> str:
+    return re.sub(r"[\s,]", "", s)
+
+
+def answer_score(rows: list[dict], qrels: dict[str, dict[str, int]], chunk_text: dict[str, str]) -> dict:
+    """답변이 근거에 맞는지 코드로 센다(모델 채점 없음). rows의 answer는 모델이 쓴 답 문장, chunk_text는 구역 id → 원문."""
+    n = len(rows) or 1
+    oc = {k: sum(r.get("outcome") == k for r in rows) for k in ("answered", "degraded", "held")}
+    blocked = sum(r.get("reason_code") == "OUTPUT_BLOCKED" for r in rows)
+    sents = cited_sents = 0
+    cite_judged = cite_rel = 0
+    nums = nums_ok = 0
+    guarantee = 0
+    for r in rows:
+        if r.get("outcome") != "answered":
+            continue
+        labels = qrels.get(r["qid"], {})
+        for cid in dict.fromkeys(CITE.findall(r.get("answer", ""))):
+            nid = cid.split("#", 1)[0]
+            if nid in labels:
+                cite_judged += 1
+                cite_rel += labels[nid] >= 1
+        all_cited = " ".join(chunk_text.get(c, "") for c in r.get("cited", []))
+        for sent in re.split(r"(?<=[.!?])\s+|\n+", r.get("answer", "")):
+            body = CITE.sub("", sent).strip()
+            if len(body) < 4 or BOILER.match(body):
+                continue
+            sents += 1
+            ids = CITE.findall(sent)
+            cited_sents += bool(ids)
+            guarantee += len(GUARANTEE.findall(body))
+            src = _squash(" ".join(chunk_text.get(c, "") for c in ids) if ids else all_cited)
+            for m in NUM.finditer(body):
+                tok = _squash(m.group(0)).rstrip(".")
+                if not tok or not any(ch.isdigit() for ch in tok):
+                    continue
+                nums += 1
+                nums_ok += tok in src
+    ratio = lambda a, b: round(a / b, 4) if b else None  # noqa: E731
+    return {"answered_share": round(oc["answered"] / n, 4), "degraded_share": round(oc["degraded"] / n, 4),
+            "held_share": round(oc["held"] / n, 4), "blocked_share": round(blocked / n, 4),
+            "negative_answered": sum(r.get("kind") == "negative" and r.get("outcome") == "answered" for r in rows),
+            "sentences": sents, "cited_sentence_share": ratio(cited_sents, sents),
+            "citation_judged": cite_judged, "citation_relevant_share": ratio(cite_rel, cite_judged),
+            "numeric_claims": nums, "numeric_supported_share": ratio(nums_ok, nums), "guarantee_phrases": guarantee}
+
+
 def cost_block(rows: list[dict], price_in: float | None, price_out: float | None) -> dict:
     lat = [r["seconds"] for r in rows]
     tin, tout = sum(r["tokens_in"] for r in rows), sum(r["tokens_out"] for r in rows)
@@ -203,6 +276,9 @@ async def run(args) -> dict:
         queries = queries[: args.limit]
     graph, router, retriever = build(args.crag, not args.no_router)
     qrels = load_qrels()
+    titles = {n["notice_id"]: n.get("title") or "" for n in getattr(LAST_ENGINE, "notices", [])}
+    # 설명 모델은 원문 구역과 공고 제목을 같이 받는다(notice_qa n_answer). 숫자 근거도 둘을 합쳐 본다
+    chunk_text = {c["chunk_id"]: titles.get(c["notice_id"], "") + "\n" + c.get("text", "") for c in getattr(retriever, "chunks", [])}
     rows = []
     for q in queries:
         if router is not None:
@@ -215,8 +291,33 @@ async def run(args) -> dict:
                      "tokens_out": router.tokens_out if router else 0, "by_role": dict(router.by_role) if router else {}})
         print(f"{q['qid']} {res['outcome']:<9} kept={len(res['kept'])}/{len(res['retrieved'])} {dt:.2f}s", flush=True)
     return {"crag": args.crag, "split": args.split, "retrieval_mode": "hybrid" if retriever.dense_ready else "bm25",
-            "router": not args.no_router, "metrics": score(rows, qrels), "cost": cost_block(rows, args.price_in, args.price_out),
-            "rows": rows}
+            "router": not args.no_router, "metrics": {**score(rows, qrels), "answer": answer_score(rows, qrels, chunk_text)},
+            "cost": cost_block(rows, args.price_in, args.price_out), "rows": rows}
+
+
+def aggregate(results: list[dict]) -> dict:
+    """같은 설정을 여러 번 돌린 결과 → 지표 평균·표준편차와 흔들림(실행마다 거절 여부가 바뀐 질의 비율)."""
+    keys = [("evidence", "f1"), ("evidence", "precision"), ("evidence", "recall"), ("evidence_strict", "f1"),
+            ("abstain", "f1"), ("abstain", "precision"), ("abstain", "recall")]
+    if all("answer" in r["metrics"] for r in results):
+        keys += [("answer", k) for k in ("answered_share", "degraded_share", "held_share", "blocked_share", "negative_answered",
+                                          "cited_sentence_share", "citation_relevant_share", "numeric_supported_share", "guarantee_phrases")]
+    mean, sd = {}, {}
+    for blk, k in keys:
+        xs = [r["metrics"][blk][k] for r in results if r["metrics"][blk][k] is not None]
+        if not xs:
+            continue
+        mean.setdefault(blk, {})[k] = round(statistics.mean(xs), 4)
+        sd.setdefault(blk, {})[k] = round(statistics.pstdev(xs), 4) if len(xs) > 1 else 0.0
+    by_q: dict[str, list] = {}
+    for r in results:
+        for row in r["rows"]:
+            by_q.setdefault(row["qid"], []).append((row["reason_code"] == "NO_EVIDENCE", frozenset(row["kept"])))
+    flips = sorted(q for q, xs in by_q.items() if len({a for a, _ in xs}) > 1)
+    kept_flip = sorted(q for q, xs in by_q.items() if len({k for _, k in xs}) > 1)
+    return {"repeat": len(results), "mean": mean, "sd": sd,
+            "stability": {"abstain_flip_share": round(len(flips) / len(by_q), 4) if by_q else 0.0, "abstain_flip_qids": flips,
+                          "kept_change_share": round(len(kept_flip) / len(by_q), 4) if by_q else 0.0}}
 
 
 def compare(paths: list[str]) -> None:

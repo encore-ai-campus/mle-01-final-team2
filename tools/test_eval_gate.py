@@ -55,6 +55,17 @@ class GateTests(unittest.TestCase):
         self.assertFalse(compare(cur(extraction=None), BASE)["passed"])
 
 
+class QueueConvertTests(unittest.TestCase):
+    def test_find_loose_ignores_middle_dot_bracket_and_space(self):
+        import condition_baseline_v11 as b
+
+        gold = "홍천군 관내 소재지의 「중소기업기본법」시행령 제3조제1항에 따른 중ㆍ소기업"
+        quote = "｢중소기업기본법｣시행령 제3조제1항에따른 중·소기업"
+        a, z = b.find_loose(gold, quote)
+        self.assertEqual(gold[a:z], "「중소기업기본법」시행령 제3조제1항에 따른 중ㆍ소기업")
+        self.assertIsNone(b.find_loose(gold, "대구"))
+
+
 class PortablePathTests(unittest.TestCase):
     def test_windows_separator_component_is_rechecked_by_hash(self):
         import json

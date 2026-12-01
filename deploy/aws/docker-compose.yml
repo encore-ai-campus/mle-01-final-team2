@@ -23,10 +23,10 @@ services:
         required: true
     environment:
       APP_ENV: prod
-      APP_DEV_AUTH: ""
+      APP_DEV_AUTH: "false"  # 빈 문자열은 bool로 못 읽어 API가 안 뜬다(2026-11-30 첫 배포)
       # RunPod vLLM은 .env의 VLLM_BASE_URL·VLLM_MODEL·VLLM_API_KEY. 외부 모델 금지는 풀지 않는다
       VLLM_DATA_POLICY: self_hosted
-      LLM_ALLOW_EXTERNAL_ANSWER: ""
+      LLM_ALLOW_EXTERNAL_ANSWER: "0"
       RAG_INDEX_DIR: /app/data/index
     volumes:
       - ../../data:/app/data:ro
@@ -55,6 +55,48 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  # 지표 수집기(선택). 서버 .env에 COMPOSE_PROFILES=monitoring과 GRAFANA_PROM_*를 넣으면 같이 뜬다.
+  # 밖으로 포트를 열지 않는다. 메모리 상한 200MB(t3.small 2GB에서 API 옆에 둔다)
+  # 값 검사(:?)를 쓰지 않는다. compose는 꺼진 프로필의 서비스도 치환하므로 모니터링을 안 쓸 때 배포가 막힌다
+  alloy:
+    image: grafana/alloy:v1.21.3
+    profiles: ["monitoring"]
+    command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data", "--disable-reporting"]
+    environment:
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      GRAFANA_PROM_URL: ${GRAFANA_PROM_URL:-}
+      GRAFANA_PROM_USER: ${GRAFANA_PROM_USER:-}
+      GRAFANA_PROM_TOKEN: ${GRAFANA_PROM_TOKEN:-}
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy_data:/var/lib/alloy/data
+    depends_on:
+      - api
+    mem_limit: 200m
+    restart: unless-stopped
+    logging: *logging
+
+  # 일일 데이터 파이프라인(선택 실행). 상주하지 않고 deploy/aws/pipeline.sh가 하루 한 번 `run --rm`으로 띄운다.
+  # API와 같은 이미지. data/를 쓰기로 붙이고, 서버 파일 주인(ubuntu, 1000)으로 돈다. 메모리 상한은 API 옆에서 2GB를 넘지 않게
+  pipeline:
+    image: ${API_IMAGE:-jiwongak-api:latest}
+    profiles: ["pipeline"]
+    env_file:
+      - path: ../../.env
+        required: true
+    environment:
+      APP_ENV: prod
+      HOME: /tmp
+      VLLM_DATA_POLICY: self_hosted
+      LLM_ALLOW_EXTERNAL_ANSWER: "0"
+    user: "1000:1000"
+    volumes:
+      - ../../data:/app/data
+    command: ["python", "-m", "tools.pipeline.daily", "--cleanup"]
+    mem_limit: 1200m
+    logging: *logging
+
 volumes:
   caddy_data:
   caddy_config:
+  alloy_data:

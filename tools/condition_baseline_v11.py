@@ -10,7 +10,9 @@
   - 규칙 속성 → 정답 필드: business_age→BUSINESS_AGE, founder_age→APPLICANT_AGE, region→BUSINESS_LOCATION(EQ, 지역 이름),
     company_size→BUSINESS_TYPE(EQ), certification→CERTIFICATION(EQ). 법령 인용(law_reference)과 제외 문장 표시(exclusion)는
     조건이 아니라 검수자용 표시라 뺀다. LLM 후보는 필드·연산자·값·단위를 그대로 쓴다.
+  - 같은 위치·같은 값으로 옮겨진 후보(공고 요약과 첨부에 같은 문장이 겹친 경우)는 한 번만 센다(사용자 결정 2026-12-01, 팀 검토 전).
   - 근거 위치: 규칙 후보는 조건 문구 위치(condition_reference, 없으면 문장 위치)를 쓴다. 큐 원문이 정답 원문과 같으면 위치를 그대로, 다르면 후보 문구를 정답 원문에서 찾아 옮긴다(못 찾으면 위치 없음).
+    가운뎃점(ㆍ·)·낫표(「｢)·띄어쓰기 차이는 같은 글자로 보고 찾는다(사용자 결정 2026-12-01, 팀 검토 전).
   - 큐에는 AND/OR 논리 예측이 없어 논리 지표는 내지 않는다.
 
 사용: python tools/condition_baseline_v11.py [--source queue] [--methods rule,llm]
@@ -19,6 +21,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import date
 from pathlib import Path
@@ -30,24 +33,43 @@ import evaluate_condition_pipeline_v11 as ev  # noqa: E402
 
 SCORE_INPUTS_OK = {"INPUT_HASH_MISMATCH:normalized_snapshot"}  # 점수 입력(정답·예측)이 아닌 출처 확인용 해시
 QUEUE = ROOT / "data" / "reviews" / "requirements" / "queue.jsonl"
-RULE_FIELD = {"business_age": "BUSINESS_AGE", "founder_age": "APPLICANT_AGE", "region": "BUSINESS_LOCATION",
-              "company_size": "BUSINESS_TYPE", "certification": "CERTIFICATION"}
+RULE_FIELD = {"business_age": "BUSINESS_AGE", "founder_age": "APPLICANT_AGE", "region": "BUSINESS_LOCATION", "residence": "RESIDENCE",
+              "company_size": "BUSINESS_TYPE", "business_type": "BUSINESS_TYPE", "industry": "INDUSTRY", "certification": "CERTIFICATION"}
 RULE_OP = {"WITHIN": "EQ", "IS_A": "EQ", "EXISTS": "EQ"}
 
 
+# 큐 원문(정리층)과 정답 원문은 가운뎃점(ㆍ·)·낫표(「｢)·띄어쓰기가 다를 수 있다. 같은 글자로 보고 위치를 찾는다
+_SAME = {"ㆍ": "[ㆍ·・]", "·": "[ㆍ·・]", "・": "[ㆍ·・]", "「": "[「｢]", "｢": "[「｢]", "」": "[」｣]", "｣": "[」｣]"}
+
+
+def find_loose(text: str, quote: str) -> tuple[int, int] | None:
+    """quote를 text에서 찾는다. 그대로 없으면 가운뎃점·낫표·띄어쓰기 차이를 무시하고 처음 나온 곳을 찾는다."""
+    at = text.find(quote)
+    if at >= 0:
+        return at, at + len(quote)
+    body = [c for c in quote if not c.isspace()]
+    if not body:
+        return None
+    m = re.search(r"\s*".join(_SAME.get(c, re.escape(c)) for c in body), text)
+    return (m.start(), m.end()) if m else None
+
+
 def _value(p: dict) -> tuple[object, str | None]:
-    """후보 값 → (값, 단위). 규칙 후보는 {"value", "unit"} 또는 {"label"} 모양이다."""
+    """후보 값 → (값, 단위). 규칙 후보는 {"value", "unit"}, {"label"}, {"label", "labels"}(IN 목록), 지역은 {"label", "name"}(정식 이름) 모양이다."""
     v = p.get("value")
     if isinstance(v, dict):
         if "value" in v:
             return v["value"], v.get("unit")
-        return v.get("label"), None
+        if len(v.get("labels") or []) > 1:
+            return v["labels"], None
+        return v.get("name") or v.get("label"), None
     return v, p.get("unit")
 
 
 def queue_predictions(gold_rows: list[dict], methods: set[str], queue: Path = QUEUE) -> list[dict]:
     gold = {r["notice_id"]: r for r in gold_rows}
     out: list[dict] = []
+    seen: set[tuple] = set()  # 공고 요약과 첨부에 같은 문장이 겹쳐 같은 위치·값으로 옮겨진 후보는 한 번만 센다(사용자 결정 2026-12-01, 팀 검토 전)
     for line in queue.read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
@@ -67,13 +89,18 @@ def queue_predictions(gold_rows: list[dict], methods: set[str], queue: Path = QU
             # 규칙 후보는 조건 문구 위치(condition_reference)가 있으면 그것을, 없으면 문장 위치를 근거로 쓴다
             ref = p.get("condition_reference") or p.get("evidence_reference")
             text = p.get("condition_text") or p.get("raw_text") or ""
-            if ref and not same_text:  # 큐 원문 위치 → 정답 원문 위치
+            if ref and not same_text:  # 큐 원문 위치 → 정답 원문 위치(글자 표기 차이는 find_loose가 맞춘다, 2026-12-01)
                 quote = row["source_text"][ref["start_char"]:ref["end_char"]]
-                at = g["source_text"].find(quote) if quote else -1
-                ref = {"start_char": at, "end_char": at + len(quote)} if at >= 0 else None
+                hit = find_loose(g["source_text"], quote) if quote else None
+                ref = {"start_char": hit[0], "end_char": hit[1]} if hit else None
             if ref:
                 text = g["source_text"][ref["start_char"]:ref["end_char"]]
             op = RULE_OP.get(p["operator"], p["operator"]) if rule else p["operator"]
+            key = (row["notice_id"], p["condition_type"], field, op, json.dumps(value, ensure_ascii=False), unit,
+                   (ref or {}).get("start_char"), (ref or {}).get("end_char"), text)
+            if key in seen:
+                continue
+            seen.add(key)
             out.append({"condition_id": p["candidate_id"], "notice_id": row["notice_id"], "condition_type": p["condition_type"],
                         "category_id": field, "field": field, "operator": op, "value": value, "unit": unit, "raw_text": text,
                         "source": {"source_field": g["source_field"] if ref else None, "location": ref, "evidence_text": text}})

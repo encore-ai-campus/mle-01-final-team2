@@ -1,0 +1,23 @@
+// Grafana Alloy: 같은 Docker 네트워크에서 API 지표(api:8000/metrics)를 긁어 Grafana Cloud(Prometheus)로 보낸다.
+// 값은 모두 서버 .env에서 읽는다(이 파일에 주소·키를 적지 않는다). 안내: docs/GUIDE_배포점검_v0.1.md §8
+prometheus.scrape "api" {
+  targets         = [{"__address__" = "api:8000", "job" = "jiwongak-api"}]
+  metrics_path    = "/metrics"
+  scrape_interval = "30s"
+  authorization {
+    type        = "Bearer"
+    credentials = sys.env("METRICS_TOKEN")
+  }
+  forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+prometheus.remote_write "grafana_cloud" {
+  external_labels = {"env" = "prod", "service" = "jiwongak"}
+  endpoint {
+    url = sys.env("GRAFANA_PROM_URL")
+    basic_auth {
+      username = sys.env("GRAFANA_PROM_USER")
+      password = sys.env("GRAFANA_PROM_TOKEN")
+    }
+  }
+}

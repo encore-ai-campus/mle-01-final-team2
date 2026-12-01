@@ -129,7 +129,7 @@ python tools/graphrag/verdict_hash.py out.json --profiles 50 --gold <검수 정�
 
 ## 6-1. 평가 결과를 MLflow에 남기기 (2026-11-29 추가)
 
-사용자 결정(2026-11-28, 팀 검토 전): 우선 로컬 MLflow 서버에 남기고, DagsHub 연결은 나중에 검토한다.
+사용자 결정(2026-11-28, 팀 검토 전): 우선 로컬 MLflow 서버에 남긴다. 2026-12-01부터 DagsHub에도 옮긴다(아래 "DagsHub로 옮기기").
 
 ```powershell
 uv sync --group eval                     # mlflow(기본 설치에는 없음)
@@ -143,11 +143,26 @@ uv sync --group eval                     # mlflow(기본 설치에는 없음)
 | `extraction` | 개발용 정답 30건 조건 추출, 규칙 추출기 v1 기준선(P·R·F1, 논리) | 공고 30건 |
 | `extraction_queue` | 같은 정답으로 검수 큐 자동 후보(규칙·LLM) | 공고 30건 |
 | `verdict` | 파일럿 라벨 B 대 서비스 판정(일치율·kappa·가능 오판·놓침). 라벨이 없으면 건너뛴다 | 공고 |
+| `retrieval` | 검색 평가셋 v1 qrels 대비 bm25·dense·rrf(Recall@5·P@5·nDCG@10·부정 질의 오탐). 첨부 추출 엔진·정리층 스냅숏·색인 청크 수를 파라미터로 남긴다. 질의 임베딩에 OPEN_API를 쓴다(1센트 미만). 색인 폴더는 `RAG_INDEX_DIR` | 질의 48개 × 방법 3 |
+| `crag_answer` | `crag`에 설명 모델까지 켠 것(`LLM_ALLOW_EXTERNAL_ANSWER=1`을 이 실행에서만 켠다). 답이 근거에 맞는지 코드로 센다: 결과 비율(답함·원문만·거절·안전 문구), 부정 질의에 답한 수, 근거 표시([id])가 붙은 문장 비율, 인용 공고가 검색 평가셋에서 관련인 비율, 답 속 숫자가 인용 원문(공고 제목 포함)에 그대로 있는 비율, 결과 보장 표현 수. 같은 모델 계열로 채점하면 자기 답을 후하게 볼 수 있어 모델 채점은 쓰지 않는다. 답변 문장은 기록하지 않는다 | 질의 48개 |
+| `crag` | 공고 질의 에이전트 CRAG(기본 v2) 근거 선별·거절 F1, 지연·토큰. `MODELS_CONFIG=config/models.eval_openai.yaml`(gpt-6-luna)로 돈다. 외부 모델 비용이 있어 기본 묶음에서 빠지고 `--suite crag`로만 돈다(48문항 1회 약 13만 입력 토큰) | 질의 48개 |
 
 - run마다 `suite`·`system_variant`·`schema_version`·`git_sha` 파라미터, 지표(`micro.f1`, `case_count` 등), `baseline_role` 태그, `summary.json`·`per_case.json`을 남긴다.
 - 기록은 `data/mlflow/`(git 제외)에 쌓인다. 원문·첨부·사용자 조건·라벨 원본은 남기지 않는다(판정 라벨은 공고별 개수만).
-- 기록 주소는 `MLFLOW_TRACKING_URI`로 바꾼다. DagsHub로 옮길 때는 주소와 `MLFLOW_TRACKING_USERNAME`·`MLFLOW_TRACKING_PASSWORD`만 바꾸면 되지만, 밖의 서버라 무엇을 올릴지 팀과 먼저 본다.
+- 기록 주소는 `MLFLOW_TRACKING_URI`로 바꾼다. DagsHub에 바로 남기려면 주소와 `MLFLOW_TRACKING_USERNAME`·`MLFLOW_TRACKING_PASSWORD`만 바꾼다.
+- **DagsHub로 옮기기**(사용자 결정 2026-12-01, 팀 검토 전): 로컬에 남긴 뒤 `python tools/mlflow_migrate.py`(먼저 `--dry-run`). `.env`의 `DAGS_HUB_TRACKING_URI`·`DAGS_HUB_TRACKING_USERNAME`·`DAGS_HUB_TOKEN`을 읽는다. 끝난 run만, 이미 옮긴 run은 건너뛰고(`migrated_from` 태그), 옮기다 끊긴 원격 run은 지우고 다시 옮긴다. 저장소 `mle-01-final-team2`는 **공개**라 누구나 기록을 본다. 원문·첨부·답변 문장을 기록에 넣지 않는 규칙을 지킨다.
 - 2026-11-29 첫 기록(baseline): 추출 F1 0.123, 큐 후보 F1 0.068, 판정 일치율 0.633(6건, kappa 0.0).
+- `--label`은 run 이름 끝과 `label` 파라미터에 붙는다(예: `--suite retrieval --label kordoc`). 같은 git 커밋에서 데이터만 바꾼 run을 구분할 때 쓴다.
+- 2026-11-30 첨부 추출본 비교(`retrieval`, 같은 원본·같은 qrels): 서비스 검색(rrf) nDCG@10 0.676 → 0.698, 엄격 Recall@5 0.396 → 0.430, P@5 0.82 → 0.83(builtin → kordoc). 질의 40개 중 27개 좋아짐·13개 나빠짐, 짝지은 순열 검정 p 0.17이라 "나빠지지 않았고 조금 좋아졌다" 수준. 자세한 값은 `data/eval/retrieval_eval_v1_20261130_builtin_vs_kordoc.json`.
+- 같은 날 보강 판정(qrels v1.1, `data/eval/retrieval/v1_1/`)으로 다시 잼: rrf nDCG@10 0.648 → 0.671, 엄격 Recall@5 0.369 → 0.399. 벡터 단독 개선은 판정 없는 공고 효과였다(0.531 → 0.536). 검수 큐 규칙 후보 오탐 116 → 73(F1 0.050 → 0.062). CRAG v2는 두 번씩 돌려 평균이 근거 F1 0.809 대 0.803, 거절 F1 0.879 대 0.882로 실행 편차 안이다. 모아 둔 값: `data/eval/compare_attachments_builtin_kordoc_20261130.json`.
+- 정리층만 바꿔 끼워 비교할 때는 `EVAL_ATTACHMENT_ENGINE`로 실제 추출본을 적는다(파라미터 `attachment_engine`은 기본으로 추출 폴더를 읽는다).
+- `crag`는 `CRAG_REPEAT=3`이면 같은 설정을 세 번 돌려 평균 지표와 `sd.*`(표준편차), `stability.abstain_flip_share`(실행마다 거절 여부가 바뀐 질의 비율), `stability.kept_change_share`(근거로 고른 공고가 바뀐 비율)를 남긴다. `NOTICE_QA_GRADE_VOTES=2`는 근거 판정을 두 번 받아 합치는 실험 설정이다(기본 1).
+- 2026-12-01 결과:
+  - 검수 큐 규칙 후보는 서류 이름(등록증·확인서·인증서)을 인증 조건으로 잡지 않고, 근거 법령("「중소기업기본법」에 따른 중소기업")을 조건 문구에 넣게 고쳐 F1 0.062 → 0.110이 됐다(TP 6 → 10, 오탐 73 → 55).
+  - 검색 섞기 72가지·로컬 재정렬 모델은 nDCG@10 +0.013 이하라 기본값을 유지한다(`data/eval/retrieval/v1_1/tuning_20261201.json`).
+  - 검수 큐 규칙 후보에 사업 형태·업종·지역 소재 문구 규칙을 더하고(EVAL-6) 변환의 중복·표기 차이를 보정해 F1 0.110 → 0.309(맞힘 10 → 28, 오탐 55 → 37). 나눠 잰 값 `data/eval/gold30_queue_rules_ablation_20261201.json`, 남은 채점 문제는 `docs/MEETING_조건추출_채점규칙_결정시트_2026-12-01.md`.
+  - 답변 포함 CRAG(`crag_answer`, 3회): 근거 F1 0.822, 거절 F1 0.919(sd 0.031). 답함 78.5%·거절 18.1%·원문만 3.5%·안전 문구 4.2%. 근거 표시가 붙은 문장 54.1%, 인용 공고 관련 86.5%, 숫자 근거 98.4%, 결과 보장 표현 0. 부정 질의 8개 중 답한 것은 3회 합쳐 1번. 질문당 지연 p50 5.4초·p95 53.7초, 입력 12.5만·출력 1.3만 토큰(1회).
+  - CRAG 판정 1번×3회: 근거 F1 0.814, 거절 F1 0.880(sd 0.007), 거절이 바뀐 질의 2/48. 판정 2번×3회: 0.821, 0.897(sd 0.031), 3/48에 입력 토큰 2배라 넣지 않았다.
 
 ## 6-2. 평가 회귀 게이트 (2026-11-29 추가, CI `tools-tests`의 한 단계)
 

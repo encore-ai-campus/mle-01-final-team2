@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""요건 검수 큐 파일(data/reviews/requirements/queue.jsonl)을 Supabase `review_queue` 표에 맞춘다(2026-11-30 사용자 결정·팀 검토 전).
+
+`requirement_review_queue.py build`가 큐 파일을 다시 만든 뒤에 돌린다. 검수한 내용은 지우지 않는다.
+- 표에 없는 공고: 새로 넣는다
+- 표에 있고 아직 손대지 않은 공고(UNREVIEWED): 파일 내용으로 바꾼다(원문·구역·사전 채움·우선순위)
+- 표에 있고 작업 중·검수 완료(NEEDS_REVIEW·VERIFIED): 검수 내용은 두고 화면 정보·우선순위만 바꾼다.
+  원문 해시가 달라졌으면 `stale_source=true`로 표시한다(원문이 바뀌어 다시 봐야 함)
+- 파일에 없는 공고는 표에서 지우지 않는다(검수 기록 보존). 건수만 알려 준다
+
+사용:
+  python tools/sync_review_queue_supabase.py           # 바꿀 건수만 보여 준다(쓰지 않음)
+  python tools/sync_review_queue_supabase.py --push    # .env의 SUPABASE_URL·SUPABASE_SECRET_KEY로 쓴다
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from api.repositories.review_queue_supabase import TABLE, to_db
+from api.repositories.supabase_rest import SupabaseRest, chunks
+from tools.requirement_review_queue import QUEUE, read_jsonl
+
+BATCH = 200
+
+
+def plan(file_rows: list[dict], existing: list[dict]) -> dict:
+    have = {r["notice_id"]: r for r in existing}
+    insert, replace, touch = [], [], []
+    for r in file_rows:
+        cur = have.get(r["notice_id"])
+        if cur is None:
+            insert.append(to_db(r))
+        elif cur.get("review_status", "UNREVIEWED") == "UNREVIEWED":
+            replace.append(to_db(r))
+        else:
+            d = to_db(r)
+            touch.append({"notice_id": r["notice_id"], "notice_meta": d["notice_meta"], "priority_rank": d["priority_rank"],
+                          "priority_reasons": d["priority_reasons"],
+                          "stale_source": bool(cur.get("stale_source")) or cur.get("source_hash") != d["source_hash"]})
+    in_file = {r["notice_id"] for r in file_rows}
+    return {"insert": insert, "replace": replace, "touch": touch, "only_in_table": sum(1 for k in have if k not in in_file)}
+
+
+def apply(p: dict, db) -> dict:
+    for part in chunks(p["insert"], BATCH):
+        db.insert(TABLE, part)
+    for r in p["replace"] + p["touch"]:
+        vals = {k: v for k, v in r.items() if k != "notice_id"}
+        db.update(TABLE, {"notice_id": f"eq.{r['notice_id']}"}, vals, returning=False)
+    return {k: (len(v) if isinstance(v, list) else v) for k, v in p.items()}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--queue", type=Path, default=QUEUE)
+    ap.add_argument("--push", action="store_true")
+    a = ap.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8")
+    from dotenv import dotenv_values
+
+    db = SupabaseRest.from_env({**dotenv_values(ROOT / ".env"), **os.environ})
+    if db is None:
+        print("SUPABASE_URL·SUPABASE_SECRET_KEY가 없다")
+        return 1
+    rows = read_jsonl(a.queue)
+    existing = db.select(TABLE, "notice_id,review_status,source_hash,stale_source")
+    p = plan(rows, existing)
+    summary = {"file_rows": len(rows), "table_rows": len(existing), **{k: (len(v) if isinstance(v, list) else v) for k, v in p.items()}}
+    print(json.dumps(summary, ensure_ascii=False))
+    if not a.push:
+        print("비교만 했다. 쓰려면 --push")
+        return 0
+    print(json.dumps(apply(p, db), ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

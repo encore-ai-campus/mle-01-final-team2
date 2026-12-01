@@ -1,0 +1,225 @@
+{
+ "measured_at": "2026-12-01",
+ "status": "팀 검토 전",
+ "goldset": "conditions-development-v1.1-20261126-final30",
+ "policy_version": "1.1.0",
+ "predictions": "검수 큐 자동 후보(llm, rule), 65개",
+ "preflight_errors": [
+  "INPUT_HASH_MISMATCH:normalized_snapshot"
+ ],
+ "common": {
+  "micro": {
+   "tp": 10,
+   "fp": 55,
+   "fn": 106,
+   "precision": 0.15384615384615385,
+   "recall": 0.08620689655172414,
+   "f1": 0.11049723756906078,
+   "precision_status": "DEFINED",
+   "recall_status": "DEFINED"
+  },
+  "macro_by_notice": {
+   "precision": 0.27721088435374147,
+   "recall": 0.13444444444444445,
+   "f1": 0.12247702589807853
+  },
+  "by_source": {
+   "BIZINFO": {
+    "tp": 5,
+    "fp": 50,
+    "fn": 55,
+    "precision": 0.09090909090909091,
+    "recall": 0.08333333333333333,
+    "f1": 0.08695652173913043,
+    "precision_status": "DEFINED",
+    "recall_status": "DEFINED"
+   },
+   "KSTARTUP": {
+    "tp": 5,
+    "fp": 5,
+    "fn": 51,
+    "precision": 0.5,
+    "recall": 0.08928571428571429,
+    "f1": 0.15151515151515152,
+    "precision_status": "DEFINED",
+    "recall_status": "DEFINED"
+   }
+  },
+  "by_condition_type": {
+   "ELIGIBILITY": {
+    "tp": 10,
+    "fp": 53,
+    "fn": 100,
+    "precision": 0.15873015873015872,
+    "recall": 0.09090909090909091,
+    "f1": 0.11560693641618497,
+    "precision_status": "DEFINED",
+    "recall_status": "DEFINED"
+   },
+   "EXCLUSION": {
+    "tp": 0,
+    "fp": 2,
+    "fn": 3,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "precision_status": "DEFINED",
+    "recall_status": "DEFINED"
+   },
+   "PREFERENCE": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 3,
+    "precision": null,
+    "recall": 0.0,
+    "f1": 0.0,
+    "precision_status": "NO_PREDICTIONS",
+    "recall_status": "DEFINED"
+   }
+  },
+  "partial_count": 11,
+  "notice_count": 30,
+  "notices_with_misses": 29,
+  "notices_with_false_positives": 17
+ },
+ "by_field": {
+  "APPLICANT_ADDRESS": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 2,
+   "precision": null,
+   "recall": 0.0,
+   "f1": 0.0,
+   "precision_status": "NO_PREDICTIONS",
+   "recall_status": "DEFINED"
+  },
+  "APPLICANT_AGE": {
+   "tp": 1,
+   "fp": 0,
+   "fn": 2,
+   "precision": 1.0,
+   "recall": 0.3333333333333333,
+   "f1": 0.5,
+   "precision_status": "DEFINED",
+   "recall_status": "DEFINED"
+  },
+  "APPLICANT_TYPE": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 2,
+   "precision": null,
+   "recall": 0.0,
+   "f1": 0.0,
+   "precision_status": "NO_PREDICTIONS",
+   "recall_status": "DEFINED"
+  },
+  "BUSINESS_AGE": {
+   "tp": 3,
+   "fp": 3,
+   "fn": 6,
+   "precision": 0.5,
+   "recall": 0.3333333333333333,
+   "f1": 0.4,
+   "precision_status": "DEFINED",
+   "recall_status": "DEFINED"
+  },
+  "BUSINESS_LOCATION": {
+   "tp": 0,
+   "fp": 20,
+   "fn": 14,
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "precision_status": "DEFINED",
+   "recall_status": "DEFINED"
+  },
+  "BUSINESS_TYPE": {
+   "tp": 6,
+   "fp": 19,
+   "fn": 26,
+   "precision": 0.24,
+   "recall": 0.1875,
+   "f1": 0.21052631578947367,
+   "precision_status": "DEFINED",
+   "recall_status": "DEFINED"
+  },
+  "CERTIFICATION": {
+   "tp": 0,
+   "fp": 13,
+   "fn": 1,
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "precision_status": "DEFINED",
+   "recall_status": "DEFINED"
+  },
+  "DOCUMENT_SUBMISSION": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 2,
+   "precision": null,
+   "recall": 0.0,
+   "f1": 0.0,
+   "precision_status": "NO_PREDICTIONS",
+   "recall_status": "DEFINED"
+  },
+  "DUPLICATE_OCCUPANCY": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 2,
+   "precision": null,
+   "recall": 0.0,
+   "f1": 0.0,
+   "precision_status": "NO_PREDICTIONS",
+   "recall_status": "DEFINED"
+  },
+  "FOR_PROFIT_STATUS": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 2,
+   "precision": null,
+   "recall": 0.0,
+   "f1": 0.0,
+   "precision_status": "NO_PREDICTIONS",
+   "recall_status": "DEFINED"
+  },
+  "HIRE_STATUS": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 2,
+   "precision": null,
+   "recall": 0.0,
+   "f1": 0.0,
+   "precision_status": "NO_PREDICTIONS",
+   "recall_status": "DEFINED"
+  },
+  "INDUSTRY": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 8,
+   "precision": null,
+   "recall": 0.0,
+   "f1": 0.0,
+   "precision_status": "NO_PREDICTIONS",
+   "recall_status": "DEFINED"
+  },
+  "QUALITATIVE_QUALIFICATION": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 3,
+   "precision": null,
+   "recall": 0.0,
+   "f1": 0.0,
+   "precision_status": "NO_PREDICTIONS",
+   "recall_status": "DEFINED"
+  }
+ },
+ "diagnostic_meaning_match_ignoring_evidence": {
+  "matches": 15,
+  "precision": 0.23076923076923078,
+  "recall": 0.12931034482758622,
+  "note": "근거 위치만 다른 부분 일치를 일치로 본 참고값. 공식 점수 아님"
+ },
+ "logic": null,
+ "safety_errors": {}
+}

@@ -28,7 +28,16 @@ def eligibility(req: EligibilityRequest, request: Request, service: EligibilityS
                 user: CurrentUser = Depends(get_current_user), meta: ResponseMeta = Depends(get_response_meta)) -> EligibilityResponse:
     guard_text(req.question, user.user_id)
     ev = get_cache().put(req.profile.model_dump(mode="json"), data_version(meta))
-    res = service.judge(req)
+    from collections import Counter
+
+    from agent.observability import get_observer
+
+    with get_observer().trace("eligibility", input={"question": req.question},
+                              metadata={"top": req.top, "include_closed": req.include_closed, "source": req.source,
+                                        "data_version": data_version(meta)}) as t:
+        res = service.judge(req)
+        t.update(metadata={"evaluated": res.evaluated, "candidates": res.candidates, "results": len(res.results),
+                           "verdicts": dict(Counter(str(r.verdict) for r in res.results))})
     metrics = getattr(request.app.state, "metrics", None)
     if metrics is not None:
         metrics.count_verdicts(r.verdict for r in res.results)

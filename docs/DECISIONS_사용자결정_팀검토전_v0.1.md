@@ -33,8 +33,17 @@
 | DEP-1 | 배포는 2026-11-30 AWS, 평가 자동화는 로컬 MLflow → DagsHub 검토 | 사용자 결정 | 없음 | |
 | DEP-2 | API 자동 배포는 GitHub OIDC + SSM Run Command(키 저장 없음, SSH 없음). 처음에는 수동 실행만, `/health` 실패 시 앞 이미지로 되돌림 | 사용자 결정(2026-11-30) | 없음(설정 전에는 배포하지 않음) | `GUIDE_배포점검` §6-1, `deploy/aws/iam/` |
 | DATA-1 | 다시 수집할 때 사라진 기업마당 공고를 CLOSED로 이어 둔다 | 사용자 결정(2026-11-29) | 없음(정답 30건 유지) | |
+| DATA-3 | 매일 05:30(KST) 서버에서 수집→정리→마감 공고 분리→Aura·Supabase 적재를 자동으로 돌린다. 검증 실패면 어제 데이터 유지. Aura는 새로·바뀐 것만 쓰고(지우지 않음) 사람 승인 단계를 자동화로 바꾼다 | 사용자 결정(2026-11-30) | Aura 쓰기가 사람 승인 없이 일어난다(F-4 "주 1회 수동"을 바꿈) | `GUIDE_배포점검` §9, `tools/pipeline/` |
+| DATA-4 | 첨부를 kordoc(MIT)으로 읽고(표 보존·배포용 제외) 이미지·스캔 PDF를 kordoc OCR로 읽는다. 매일 파이프라인이 벡터 색인을 OpenAI 임베딩(text-embedding-3-small·512)으로 다시 만들고 운영 검색이 BM25+벡터가 된다 | 사용자 결정(2026-11-30) | 검색어가 임베딩을 위해 OpenAI로 간다(입력 가드가 식별 정보를 먼저 막음). 자체 임베딩 모델(ADR-1)로 바꾸면 주소만 바꾼다 | `GUIDE_배포점검` §9, `tools/kordoc_extract.py`. 검색 평가(같은 원본, 보강 qrels v1.1): rrf nDCG@10 0.648→0.671, 검수 큐 오탐 116→73, CRAG 답변 단계는 차이 없음(`data/eval/compare_attachments_builtin_kordoc_20261130.json`) |
+| OBS-1 | LLM 관측을 Langfuse Cloud(무료 Hobby, 일본 리전)로 보낸다. 판정·대화 요청만, 메타데이터만, 월 40,000·일 1,500 단위 상한 | 사용자 결정(2026-11-30) | 요청 메타데이터(공고 ID·건수·토큰 수)가 외부로 간다. 원문·조건 값은 보내지 않음 | `GUIDE_배포점검` §10, `agent/observability.py` |
 | R-1 | 오류 제보를 먼저 만들고 받을 곳은 임시로 서버 로컬 파일 | 사용자 결정(2026-11-29) | 없음 | **팀 결정 뒤 수정 필요** |
 | EVAL-1 | 조건 추출 평가를 엄격(공식)·쉬운(필드 있음, 참고) 두 가지로 낸다 | 사용자 결정(2026-11-30) | 없음(공식 점수 그대로) | 결정 기록 `DECISIONS_조건정답_v1.2…` D10·T10 |
+| EVAL-3 | 검수 큐 규칙 후보: 서류 이름(등록증·확인서·인증서)은 인증 조건으로 잡지 않고, 기업 규모 낱말 앞의 근거 법령("…법에 따른")을 조건 문구에 넣는다 | 사용자 결정(2026-12-01) | 없음(검수 큐 후보만, 서비스 판정 그래프는 다시 만들 때 반영) | `tools/graphrag/extract_req.py`. 개발용 정답 30건 큐 후보 F1 0.062→0.110 |
+| EVAL-4 | 검색 섞기(RRF k=60·1:1)는 그대로 둔다. 가중치·k 72가지와 로컬 재정렬 모델(bge-reranker-base)을 쟀지만 nDCG@10 +0.013 이하(질의 40개 흔들림 안)이고 재정렬은 질의당 6초가 더 든다 | 사용자 결정(2026-12-01) | 없음 | `data/eval/retrieval/v1_1/tuning_20261201.json` |
+| EVAL-5 | CRAG 근거 판정은 한 번(`NOTICE_QA_GRADE_VOTES=1`) 그대로. 두 번 받아 합치는 설정은 토큰 2배에 거절 흔들림이 줄지 않아 실험용으로만 둔다. CRAG 평가는 `CRAG_REPEAT=3`으로 세 번 돌려 평균·편차를 본다 | 사용자 결정(2026-12-01) | 없음 | GUIDE_도구 §6-1. 1번×3: 거절 F1 0.880(sd 0.007), 2번×3: 0.897(sd 0.031) |
+| EVAL-6 | 검수 큐 규칙 후보에 사업 형태(예비창업자·협동조합류·소셜벤처기업, "(예비)" 목록, "중소ㆍ중견기업" 묶음)·업종("…분야 사업을 영위"·"중점분야:"·목록 줄)·지역 소재 문구("칠곡군 내 사업장")·거주지(RESIDENCE)를 더하고, 지역 값은 정식 이름(경남→경상남도)으로 낸다. 사회적기업·마을기업·자활기업(예비 포함)은 설계서 O-07대로 인증으로 둔다. 큐→평가 변환은 같은 위치·값 중복을 한 번만 세고 가운뎃점·낫표·띄어쓰기 차이를 같은 글자로 본다 | 사용자 결정(2026-12-01) | 없음(검수 큐 후보만) | `tools/graphrag/extract_req.py`, `tools/condition_baseline_v11.py`. 큐 후보 F1 0.110→0.309. 남은 표기·근거 범위 문제는 결정 시트 `docs/MEETING_조건추출_채점규칙_결정시트_2026-12-01.md` |
+| EVAL-7 | MLflow 기록을 DagsHub(`mle-01-final-team2` 저장소, 공개)로 옮긴다. 지표·param·공고 ID·질의 ID만 있고 원문·연락처·답변 문장은 없다. 로컬 기록은 지우지 않는다 | 사용자 결정(2026-12-01) | 없음 | `tools/mlflow_migrate.py`. 주소·계정은 `.env`의 DAGS_HUB_* |
+| EVAL-8 | 답변까지 포함한 CRAG 평가 묶음(`crag_answer`)을 둔다. 설명 모델은 평가에서만 외부 gpt를 쓰고, 답이 근거에 맞는지는 같은 모델 채점 대신 코드로 센다(인용 비율·인용 공고 관련도·숫자 근거·결과 보장 표현) | 사용자 결정(2026-12-01) | 없음(평가 도구만) | `tools/eval_crag.py` answer_score. 3회 평균: 답함 78.5%, 근거 표시 문장 54.1%, 인용 공고 관련 86.5%, 숫자 근거 98.4%, 보장 표현 0 |
 | EVAL-2 | SQL 대 온톨로지 비교에 독립 정답(행정표준코드 자리 규칙) 대비 정확도·F1·카파를 더한다(강사 피드백 2026-11-30) | 사용자 결정(2026-11-30) | 없음(측정만) | `BASELINE_SQL_벡터RAG…` §7, `tools/graphrag/compare_accuracy.py` |
 | DATA-2 | 은 라벨 2차 100건(정성 요건·신청자 유형 많은 공고 우선)과 합성 변형 11건을 학습 비교용으로 만든다 | 사용자 결정(2026-11-30) | 없음(기본 학습 묶음 그대로, 비교 파일만) | 결정 기록 `DECISIONS_조건정답_v1.2…` D11·T11·T12 |
 | T-1 | 입력 가드 반복 차단: 10분에 3번 | 임시 기본값 | 없음 | |
@@ -94,6 +103,7 @@ X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 | ID | 결정 | 반영 위치 | 팀 결정 |
 |---|---|---|---|
 | DEP-1 | 배포는 2026-11-30 AWS(CPU 서버, Docker)(처음엔 11-29, 사용자가 하루 미룸). 이미지 빌드·자동 배포(CD)는 그때 만든다. vLLM은 RunPod. 평가 자동화는 로컬 MLflow 서버로 시작하고 DagsHub(원격 MLflow) 연결은 나중에 검토. tracking URI는 환경변수로 받아 바꿀 수 있게 한다 | REVIEW 문서 2-8, `docs/design/API_명세서_v0.1.md` §1 | |
+| DATA-3 | 일일 데이터 파이프라인. 서버 크론(UTC 20:30 = KST 05:30)이 `deploy/aws/pipeline.sh`로 `tools/pipeline/daily.py`를 돌린다: 수집(기업마당·K-Startup, K-Startup 범위는 실행일 기준 1년으로 굴림) → 파싱 → 첨부(새 공고 파일만, DATA-4부터 kordoc·OCR) → 정리층 → 검증(중복·고아 청크·모집 중 절반 넘게 감소면 멈춤) → **마감 공고는 스냅숏에서 빼 `data/archive/closed/`로 옮김**(지우지 않음, ID로는 계속 찾음, 검색 청크는 90일 안 마감분만) → LATEST 교체 → 그래프 내보내기·Aura 적재(`--prune` 없음) → 검수 큐·Supabase → (DATA-4) 벡터 색인 → 수집 기록 → 오래된 원본 정리. 끝나면 API를 다시 띄우고 데이터 버전이 안 맞으면 앞 스냅숏으로 되돌린다. 사용자 결정(2026-11-30, 팀 검토 전). 설계 문서의 F-4(주 1회 수동, 적재 전 승인)를 바꾼다 | `tools/pipeline/daily.py`·`archive.py`, `deploy/aws/pipeline.sh`, `GUIDE_배포점검` §9 | 크론 줄을 지우면 멈춘다(`crontab -e`). 마감 분리를 되돌리려면 보관소 공고를 스냅숏에 다시 합친다 | |
 | DATA-1 | 기업마당 API는 마감 안 된 공고만 준다. 다시 수집(2026-11-29)할 때 이전 정리층에 있었는데 없어진 기업마당 공고 85건을 지우지 않고 `CLOSED`로 이어 둔다. 개발용 정답 30건 중 2건이 여기에 들어 서비스·그래프가 30건을 유지한다. 사용자 결정(2026-11-29, 팀 검토 전) | `tools/preprocess_notices.py`(`carry_closed`, `--carry-closed-from`), `data/cleaned/20261129/cleaning_report.json`의 `carried_closed`, `docs/data/PREPROCESS_정리층_설계와_결과_v0.1.md` §7 | `--carry-closed-from none`으로 다시 만든다(정답 2건이 빠짐) | |
 
 ### 2-5. 오류 제보 (R-1) — 팀 결정 뒤 수정 필요
@@ -120,7 +130,7 @@ X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 | M-1 | 입력 구간 경계(API-9) | 명세 §3.1 제안 그대로 `GET /api/meta`의 `bands` | `api/services/meta.py` | |
 | M-3 | 출처 이용 조건 주소 | 기업마당은 API 안내 페이지, K-Startup·나라장터는 공공데이터포털 첫 화면 | `api/services/meta.py` | |
 | M-9 | 검수 큐 후보 모양 | 규칙 후보 조건 문구 위치, 법령 이름 속 규모 낱말 빼기, 모델 후보 단위 코드 변환, 파일럿 공고 우선 검수 | `tools/requirement_review_queue.py` | |
-| Q-1 | 큐 저장소 | 로컬 jsonl(X-6 적용 뒤 Supabase `review_queue`) | `tools/requirement_review_queue.py` | |
+| Q-1 | 큐 저장소 | **사용자 결정(2026-11-30, 팀 검토 전): 서버는 Supabase `review_queue`**(`REVIEW_STORE=supabase`), 로컬 기본은 jsonl. 큐를 다시 만들면 `tools/sync_review_queue_supabase.py --push`로 맞춘다(검수한 행은 화면 정보·우선순위만 바꾸고, 원문이 바뀌면 `stale_source`). 4,752행 옮김 | `api/repositories/review_queue_supabase.py`, `tools/sync_review_queue_supabase.py` | |
 | Q-2 | 검수 순서 | 모집 중 → 마감 14일 이내 → 마감일 | 같은 파일 | |
 | Q-3 | 공고 전체 확인 기준 | 미정(체크 여부만 봄) | `docs/DESIGN_요건검수큐_v0.1.md` §6 | |
 | Q-4 | 개발 정답과 서비스 검수가 겹칠 때 | 개발 정답 우선 | `tools/graphrag/gold_bridge.py` | |
@@ -142,6 +152,13 @@ X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 
 | 날짜 | 내용 |
 |---|---|
+| 2026-12-01 | EVAL-6 사업 형태·업종·지역 규칙 후보, EVAL-7 DagsHub 이전, EVAL-8 답변 포함 CRAG 평가. 결정 시트 `docs/MEETING_조건추출_채점규칙_결정시트_2026-12-01.md`, 검수 안내 `docs/REVIEW_검색판정_엇갈린28쌍_검수안내_v0.1.md` |
+| 2026-12-01 | EVAL-3 검수 큐 규칙 후보 고침, EVAL-4 검색 섞기 유지, EVAL-5 CRAG 판정 한 번 유지·반복 평가 추가. 검색 판정 엇갈린 28쌍 사람 검수 시트(`data/eval/retrieval/v1_1/human_labels.csv`) |
+| 2026-11-30 | DATA-3 일일 데이터 파이프라인·마감 공고 보관소 추가 |
+| 2026-11-30 | DATA-4 첨부 kordoc 추출·OCR, 일일 벡터 색인 갱신 추가 |
+| 2026-11-30 | OBS-1 Langfuse 관측(무료 한도 상한) 추가 |
+| 2026-11-30 | DATA-4에 builtin 대 kordoc 검색 평가 결과 추가(MLflow `retrieval` suite) |
+| 2026-11-30 | 검색 qrels v1.1 보강(새 쌍 468, v1 유지)·MLflow `crag` suite 추가, DATA-4 결과를 보강 판정 기준으로 고침 |
 | 2026-11-30 | EVAL-2 SQL 대 온톨로지 비교에 독립 정답 대비 정확도 추가 |
 | 2026-11-30 | DEP-2 자동 배포(OIDC + SSM) 워크플로·IAM 정책 틀 추가 |
 | 2026-11-30 | DATA-2 은 라벨 2차 100건·합성 변형 11건 추가 |

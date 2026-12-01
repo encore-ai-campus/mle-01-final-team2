@@ -29,7 +29,27 @@ def admin_status(user: CurrentUser = Depends(require_admin), settings: Settings 
     report = _read_json(cleaned.CLEANED / snap / "cleaning_report.json") if snap else None
     return build_status(notices, queue_rows=store.rows() if store.available() else None, raw=cleaned_raw(), cleaning_report=report,
                         extraction=extraction_failures(cleaned.REPO / "data" / "bizinfo" / "extracted"),
-                        stale_hours=settings.stale_hours)
+                        stale_hours=settings.stale_hours, runs=ingest_runs(settings))
+
+
+_RUNS: dict = {"at": 0.0, "value": None}
+
+
+def ingest_runs(settings: Settings, ttl_s: float = 60) -> dict | None:
+    """Supabase `ingest_runs`의 출처별 마지막 실행(1분 캐시). 설정이 없거나 실패하면 None."""
+    import time
+
+    if not (settings.supabase_url and settings.supabase_secret_key):
+        return None
+    if time.monotonic() - _RUNS["at"] < ttl_s and _RUNS["value"] is not None:
+        return _RUNS["value"]
+    from ..repositories.supabase_rest import SupabaseRest, quiet
+    from ..services.admin_status import latest_runs
+
+    db = SupabaseRest(settings.supabase_url, settings.supabase_secret_key.get_secret_value(), timeout=5)
+    val = quiet(lambda: latest_runs(db))
+    _RUNS.update(at=time.monotonic(), value=val)
+    return val
 
 
 class ReprocessRequest(BaseModel):

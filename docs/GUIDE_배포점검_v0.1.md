@@ -106,8 +106,8 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
 ## 6-1. 자동 배포 (GitHub Actions → OIDC → SSM, 사용자 결정 2026-11-30, 팀 검토 전)
 
 `.github/workflows/deploy-aws.yml`은 세 단계로 배포한다.
-1. 이미지를 GHCR에 올린다(`:<커밋>`, `:latest`)
-2. GitHub OIDC로 AWS 배포 역할을 몇 분만 맡는다
+1. GitHub OIDC로 AWS 배포 역할을 몇 분만 맡는다
+2. 이미지를 **ECR**(비공개, `jiwongak/api`)에 올린다(`:<커밋>`, `:latest`). 2026-11-30 GHCR에서 바꿨다: 조직 패키지가 비공개라 서버가 받지 못했고, 공개로 바꾸려면 조직 관리자 권한이 필요했다
 3. SSM Run Command로 서버에서 `deploy/aws/deploy.sh`를 돌린다
    - 이 스크립트는 `git checkout <커밋>` → 이미지 pull → `up -d --no-build` → 컨테이너 안 `/health` 확인 순서로 돈다
    - **`/health`가 실패하면 앞 이미지로 되돌린다**
@@ -121,7 +121,8 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
 2. **배포 역할**(IAM → Roles → Create role → Custom trust policy)
    - 이름 예: `jiwongak-gha-deploy`
    - 신뢰 정책: `deploy/aws/iam/github-oidc-trust.json`. `<ACCOUNT_ID>`를 바꿔 넣는다
-   - 인라인 권한 정책: `deploy/aws/iam/github-deploy-policy.json`. `<ACCOUNT_ID>`·`<REGION>`을 바꿔 넣는다
+   - 인라인 권한 정책: `deploy/aws/iam/github-deploy-policy.json`(SSM 명령)과 `github-ecr-push-policy.json`(ECR 올리기). `<ACCOUNT_ID>`·`<REGION>`을 바꿔 넣는다
+   - 저장소가 GitHub의 고정 식별자 형식(`repo:<조직>@<ID>/<저장소>@<ID>:…`)을 쓰면 신뢰 정책의 `sub`에 그 형식도 넣는다. `gh api repos/<조직>/<저장소>/actions/oidc/customization/sub`로 확인한다
    - 다른 정책은 붙이지 않는다
 3. **서버 쪽**
    - EC2에 인스턴스 역할(관리형 정책 `AmazonSSMManagedInstanceCore`)을 붙인다
@@ -130,8 +131,7 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
    - 그다음 보안 그룹의 22번(SSH)을 닫아도 배포·접속(Session Manager)이 된다
 4. **서버에서 한 번**
    - §6의 2·3·4번(저장소 받기, 데이터 올리기, `.env`)을 먼저 한다
-   - GHCR 패키지가 비공개면 `read:packages` 권한만 있는 토큰으로 `docker login ghcr.io`를 한다. 토큰은 사용자가 서버에서 직접 넣는다
-   - 패키지를 공개로 바꾸면 로그인이 필요 없다
+   - `sudo apt-get install -y amazon-ecr-credential-helper` 후 `~/.docker/config.json`에 `{"credHelpers": {"<ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com": "ecr-login"}}`. 서버 역할(`ecr-pull`)로 인증하므로 토큰을 넣지 않는다
 5. **GitHub 저장소 Variables**(Settings → Secrets and variables → Actions → **Variables**. 비밀 값이 아니다)
    - `AWS_ROLE_ARN`, `AWS_REGION`(`ap-northeast-2`), `EC2_INSTANCE_ID`
    - 선택: `API_DOMAIN`(밖에서 `/health` 확인), `DEPLOY_USER`, `DEPLOY_DIR`, `AUTO_DEPLOY`
@@ -149,17 +149,35 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
 | 보안 그룹 | `jiwongak-api` (`sg-0bcbef607590ad2ac`) | 80·443만 연다. **22번은 열지 않았다**(Session Manager로 접속) |
 | EC2 | `jiwongak-api` (`i-037833ed9f607411c`) | t3.small, Ubuntu 24.04, gp3 20GB 암호화, IMDSv2 필수, 스왑 2GB, Docker 29.1·Compose 2.40, `~/jiwongak`에 저장소 |
 | 탄력적 IP | `52.78.78.0` | `API_DOMAIN=52-78-78-0.sslip.io`로 쓸 수 있다 |
-| 서버 역할 | `jiwongak-ec2-ssm` | `AmazonSSMManagedInstanceCore`만 붙였다 |
+| 서버 역할 | `jiwongak-ec2-ssm` | `AmazonSSMManagedInstanceCore` + 인라인 `ecr-pull`(이 저장소 받기만) |
 | OIDC 공급자 | `token.actions.githubusercontent.com` | aud `sts.amazonaws.com` |
-| 배포 역할 | `jiwongak-gha-deploy` | `deploy/aws/iam/`의 두 정책 그대로 |
+| 배포 역할 | `jiwongak-gha-deploy` | `deploy/aws/iam/`의 신뢰 정책, 인라인 `ssm-deploy`·`ecr-push` |
+| ECR 저장소 | `jiwongak/api` | 비공개, 푸시 때 취약점 검사, AES256, 최근 이미지 10개만 남김. 서버 역할에 인라인 `ecr-pull` |
+| 웹(Vercel) | 프로젝트 `jiwongak` → **https://jiwongak-three.vercel.app** | `jiwongak.vercel.app`은 다른 프로젝트가 이미 쓰는 이름이라 Vercel이 `-three`를 붙였다. CLI(`vercel deploy --prod`, `web/`)로 올린다. 조직에 Vercel GitHub 앱이 없어 저장소 자동 연결은 못 했다. 환경 변수 `API_BASE_URL=https://52-78-78-0.sslip.io` |
+
+첫 배포(2026-11-30): `/health`·`/health/graph` 정상, LLM 없이(규칙 문장) 운영, 로그인 없는 판정 401, 밖에서 `/metrics` 404, 서버 `APP_CORS_ORIGINS`는 위 웹 주소와 `http://localhost:3000`.
 
 예상 비용은 월 약 25달러다(서버 $0.026/h, 공인 IP, 디스크 20GB). 서버를 멈춰도 공인 IP와 디스크 비용은 계속 나온다.
 
 알아 둘 점:
 - 데이터(`data/`)는 이 워크플로가 바꾸지 않는다. 데이터가 바뀌면 §6의 3번을 따로 한다
 - 서버 저장소는 배포 뒤 해당 커밋에 detached 상태로 남는다. 손으로 업데이트할 때는 `git checkout main && git pull`부터 한다
-- 손으로 배포·되돌리기를 할 때도 같은 스크립트를 쓴다. 예: `bash deploy/aws/deploy.sh ghcr.io/encore-ai-campus/mle-01-final-team2/api:<커밋>`
+- 손으로 배포·되돌리기를 할 때도 같은 스크립트를 쓴다. 예: `bash deploy/aws/deploy.sh <ACCOUNT_ID>.dkr.ecr.ap-northeast-2.amazonaws.com/jiwongak/api:<커밋>`
 - 지금 떠 있는 이미지는 서버 `~/jiwongak/.deploy_image`에 적힌다
+
+## 6-2. 검수 큐·수집 기록을 Supabase에 두기 (2026-11-30, 사용자 결정·팀 검토 전)
+
+데이터 종류별 저장 위치: **그래프(공고·요건·조건·법령·지역·개념)는 Aura**, **사람이 고치는 운영 기록(검수 큐·수집 기록·감사·동의·대화)은 Supabase**, **원문·정리층·색인 파일은 서버 `data/`**(읽기 전용, 데이터 묶음으로 올림).
+
+| 무엇 | Supabase 표 | 넣는 도구 | 언제 |
+|---|---|---|---|
+| 요건 검수 큐 | `review_queue` | `python tools/sync_review_queue_supabase.py --push` | `requirement_review_queue.py build`로 큐를 다시 만든 뒤. 검수 화면 저장은 API가 바로 표에 쓴다 |
+| 수집 실행 기록 | `ingest_runs` | `python tools/record_ingest_runs.py --push` | 수집(`collect_bizinfo.py`·`collect_kstartup_full.py`) 뒤. 앞 실행과 비교해 새로·바뀜·빠짐 건수를 넣는다 |
+
+- 서버 `.env`에 `REVIEW_STORE=supabase`. 없으면 예전처럼 `data/reviews/requirements/queue.jsonl`을 쓴다
+- 두 도구 모두 인자 없이 돌리면 바꿀 건수만 보여 준다(쓰지 않음). 이미 넣은 실행·공고는 다시 넣지 않는다
+- 판정 반영(검수 화면의 "판정에 반영")은 표의 검수 완료 행을 서버 `data/reviews/requirements/service/`에 내보내고 엔진이 다시 읽는다(파일 저장소와 같다)
+- 운영 화면의 출처별 "새로·바뀜·실패"는 `ingest_runs`의 출처별 가장 늦은 실행이다(1분 캐시)
 
 ## 7. Supabase·Aura 새 계정 만들기 (2026-11-30 예정, 사용자 결정 2026-11-29, 팀 검토 전)
 
@@ -213,7 +231,78 @@ API가 `GET /metrics`로 Prometheus 형식 지표를 낸다(`api/core/metrics.py
 - Caddy는 밖에서 오는 `/metrics`를 404로 막는다. 수집기는 같은 Docker 네트워크에서 `http://api:8000/metrics`로 읽는다
 - 확인: `docker compose -f deploy/aws/docker-compose.yml exec api python -c "import os,urllib.request as u;print(u.urlopen(u.Request('http://127.0.0.1:8000/metrics',headers={'Authorization':'Bearer '+os.environ['METRICS_TOKEN']})).read().decode()[:400])"`
 
-**저장·대시보드(제안, 아직 연결 안 함).** t3.small(2GB)에 Prometheus+Grafana를 함께 띄우면 빠듯하므로 Grafana Cloud 무료 등급에 보낸다.
-1. Grafana Cloud 계정을 만든다(사용자가 직접). Prometheus remote write 주소·사용자·토큰을 서버 `.env`에만 둔다
-2. compose에 Grafana Alloy(수집기) 컨테이너를 붙여 `api:8000/metrics`를 Bearer 토큰으로 긁고 remote write로 보낸다. 설정 파일은 계정을 만든 뒤 실제로 띄워 보며 저장소에 넣는다
-3. 대시보드: 요청률·오류율(5xx 비율)·p95 지연, 판정 분포, 데이터 신선도. 알림: `jiwongak_data_age_hours > 48`(X-3 수집 지연 한도와 같은 값), 5xx 비율 급증
+**저장·대시보드(Grafana Cloud 무료, 2026-11-30 붙임, 사용자 결정·팀 검토 전).** t3.small(2GB)에 Prometheus+Grafana를 함께 띄우면 빠듯해서 수집기만 서버에 두고 저장·화면은 Grafana Cloud를 쓴다.
+1. 👤 Grafana Cloud 무료 계정·스택을 만든다. Connections → Add new connection → **Hosted Prometheus metrics** → "Send metrics"에서
+   - Remote write 주소(`https://prometheus-…grafana.net/api/prom/push`), 사용자 번호(숫자), 토큰(**metrics:write** 범위 Access Policy 토큰)을 확인한다
+2. 👤 서버 `.env`에만 넣는다(채팅·git 금지): `COMPOSE_PROFILES=monitoring`, `GRAFANA_PROM_URL`, `GRAFANA_PROM_USER`, `GRAFANA_PROM_TOKEN`. `METRICS_TOKEN`은 이미 있다
+3. 다시 띄운다: 서버에서 `bash deploy/aws/deploy.sh "$(cat .deploy_image)"` 또는 Actions → deploy-aws. `alloy` 컨테이너가 같이 뜬다(`deploy/aws/alloy/config.alloy`, 30초마다 `api:8000/metrics`를 Bearer로 읽어 remote write)
+   - 확인: `docker compose --env-file .env -f deploy/aws/docker-compose.yml logs --tail 30 alloy`에 오류가 없고, Grafana → Explore에서 `jiwongak_http_requests_total`이 보인다
+   - 끄기: `.env`에서 `COMPOSE_PROFILES`를 비우고 `docker compose --env-file .env -f deploy/aws/docker-compose.yml rm -sf alloy`
+   - 수집기에는 `env_file`을 주지 않는다. Supabase·Neo4j 비밀 값이 수집기 컨테이너에 들어가지 않는다
+4. 대시보드 `deploy/aws/grafana/dashboard.json`(Dashboards → New → Import로 올리고 Prometheus는 `grafanacloud-…-prom` 선택): 열린·전체 공고, 출처별 수집 후 지난 시간, 5xx 비율, 라우트별 요청 수·p95 지연, 상태 코드별 요청, 판정 분포
+5. 알림 `deploy/aws/grafana/alert-rules.json`(폴더 `지원각`, 1분마다 평가). 파일 안 `_note`의 API로 넣는다
+   | 규칙 | 조건 | 지속 |
+   |---|---|---|
+   | 수집 데이터 48시간 넘게 갱신 안 됨 | `jiwongak_data_age_hours > 48`(X-3 수집 지연 한도) | 30분 |
+   | API 5xx 비율 5% 초과 | 5분 5xx 비율 > 5%, 초당 요청 0.02 넘을 때만 | 10분 |
+   | API 지표 수집 끊김 | `up{job="jiwongak-api"}`가 1이 아니거나 없음 | 5분 |
+6. 👤 알림을 받을 곳(Alerting → Contact points, 예: 메일)을 정하고 기본 알림 정책에 연결한다. 연결 전에는 Grafana 화면에서만 상태가 보인다
+
+**적용 결과(2026-11-30).** 서버에 `COMPOSE_PROFILES=monitoring`과 `GRAFANA_PROM_*`를 넣고 Alloy를 띄웠다(키는 잠깐 쓴 SSM SecureString 파라미터로 옮기고 바로 지움). 전송 실패 0, Grafana에서 `up=1`, 열린 공고 1,472·전체 5,259, 수집 후 약 39시간. 대시보드 `지원각 API`(uid `jiwongak-api`)와 알림 3개를 만들었다
+
+## 9. 일일 데이터 파이프라인 (2026-11-30, 사용자 결정·팀 검토 전, DATA-3)
+
+서버가 매일 **05:30(KST)** 한 번 공고를 새로 받아 정리하고 Aura·Supabase에 싣는다. 사람이 할 일은 없다(실패하면 Grafana 알림 "수집 데이터 48시간 넘게 갱신 안 됨"이 메일로 온다).
+
+| 순서 | 단계 | 도구 | 실패하면 |
+|---|---|---|---|
+| 1 | 기업마당·K-Startup 수집(K-Startup은 실행일 기준 1년) | `collect_bizinfo.py`·`collect_kstartup_full.py` | 멈춤(어제 데이터 유지) |
+| 2 | 기업마당 파싱(이전 결과와 버전 비교) | `parse_bizinfo.py --prev` | 멈춤 |
+| 3 | 첨부: 새 공고 파일만 받고 새 파일만 **kordoc**으로 읽음(표는 GFM 표, 이미지·스캔 PDF는 kordoc OCR, DATA-4) | `download_bizinfo_attachments.py --resume`·`extract_attachment_text.py --incremental --ocr` | 경고(API 본문으로 계속) |
+| 4 | 정리층 만들기(LATEST는 아직 안 바꿈) | `preprocess_notices.py --no-latest` | 멈춤 |
+| 5 | 검증: 공고·청크 ID 중복, 공고 없는 청크, 모집 중 공고가 전날의 절반 밑 | `tools/pipeline/daily.py` | 멈춤 |
+| 6 | **마감 공고 분리**: 스냅숏에는 모집 중만, 마감은 `data/archive/closed/` | `tools/pipeline/archive.py` | 멈춤 |
+| 7 | `data/cleaned/LATEST` 교체 | | |
+| 8 | 그래프 내보내기 → Aura 적재(새로·바뀐 것만, 지우지 않음, `--with-rules`) | `graphrag/build.py export`·`sync_graph_neo4j.py --apply` | 경고 |
+| 9 | 요건 검수 큐 다시 만들기 → Supabase `review_queue`(검수한 행은 안 덮음) | `requirement_review_queue.py build`·`sync_review_queue_supabase.py --push` | 경고 |
+| 9-1 | **벡터 색인 다시 만들기**: 새 스냅숏 청크 중 내용이 바뀐 것만 임베딩(DATA-4). 임시 폴더에 쓴 뒤 바꿔 끼움 | `python -m agent.rag.build_index` | 경고(앞 색인 유지, 설정 없으면 건너뜀) |
+| 10 | 수집 기록 → Supabase `ingest_runs` | `record_ingest_runs.py --push` | 경고 |
+| 11 | 오래된 실행 폴더 정리(K-Startup 원본 3개, 기업마당 원본·파싱 14개, 정리층 5개, 실행 보고서 60개) | `daily.cleanup` | |
+| 12 | API 재시작 → `/health`·`/api/meta` 데이터 버전 확인, 안 맞으면 앞 스냅숏으로 되돌림 | `deploy/aws/pipeline.sh` | 되돌림 |
+
+**마감 공고 분리.** 마감 기준은 엔진과 같다(`is_open`이 거짓이거나, 접수 기간형인데 마감일이 지남). 마감 공고는 지우지 않고 보관소로 옮기며 처음 보관된 날(`archived_at`)과 마감 이유(`NOT_IN_CURRENT_API`·`SOURCE_CLOSED`·`DEADLINE_PASSED`)를 남긴다. 엔진·API는 보관 공고를 ID로 찾을 수 있게 읽지만(정답셋·검수·판정 기록 보호) 판정 목록에는 나오지 않고, 검색 청크는 마감 90일 안 것만 싣는다(`ARCHIVE_CHUNK_DAYS`). 다시 열린 공고는 보관소에서 빠진다. Aura에서는 같은 Notice 노드가 `is_open=false`가 된다.
+
+**서버 준비(한 번).**
+1. 👤/🤖 서버 `.env`에 `BIZINFO_API_KEY`, `KSTARTUP_API_KEY`(채팅·git 금지)
+2. 서버 `data/`에 이어받을 원본: 기업마당 `raw`·`parsed`(최근 실행), `extracted`, `files`(첨부, 약 0.5GB), K-Startup 최근 `*_full`
+3. 이미지에 파이프라인이 들어간 뒤(`deploy-aws`) 한 번 돌려 보고 크론을 넣는다
+   - `bash deploy/aws/pipeline.sh` (지금 한 번) → `data/pipeline/runs/<시각>/report.json`·`pipeline.log`
+   - `bash deploy/aws/pipeline.sh --install-cron` (매일 05:30 KST)
+   - 시험: `bash deploy/aws/pipeline.sh -- --no-load`(Aura·Supabase에 안 씀), `-- --skip-collect`(받은 원본으로 다시)
+
+**첨부 추출(kordoc, DATA-4).** 이미지에 노드와 kordoc(`tools/kordoc/package-lock.json`으로 고정)이 들어 있고 OCR 모델(PP-OCRv5 한국어)은 빌드 때 받아 둔다. `extract_attachment_text.py`가 내장 추출기로 형식·배포용 여부를 먼저 보고 본문은 kordoc으로 다시 읽는다. 배포용(복사 방지)·암호 hwp는 kordoc에 넘기지 않는다(지금처럼 저장된 미리보기만). kordoc 결과의 한글이 내장 결과의 80%보다 적으면 내장 결과를 쓴다(`KORDOC_FALLBACK`). OCR 결과는 `OK_OCR`·`OCR_LOW_TRUST`로 표시해 청크가 `ATTACHMENT_OCR`이 된다(검토 전에는 요건 근거로 쓰지 않음). 보고서 `extraction_report.json`의 `engines`·각 파일 `engine`에 어느 쪽으로 읽었는지 남는다. 예전 파일을 kordoc으로 다시 읽을 때(한 번): `extract_attachment_text.py --files <폴더> --ocr --incremental --redo-builtin --workers 4`.
+
+**벡터 색인(DATA-4).** 서버 `.env`에 `EMBED_BASE_URL`·`EMBED_MODEL`(text-embedding-3-small)·`EMBED_DIM`(512)·`EMBED_API_KEY`가 있으면 파이프라인이 색인을 다시 만들고, API는 재시작 때 새 색인을 읽어 BM25+벡터(RRF)로 검색한다. 같은 내용의 청크는 다시 임베딩하지 않아 매일 바뀐 청크만 비용이 든다(전체 3만여 청크를 처음부터 만들어도 1달러 아래). 임베딩 서버가 실패하면 검색은 BM25로 낮춘다. 확인: `/health/index`의 `dense`·`indexed`.
+
+**하지 않는 것.** Aura에서 노드를 지우지 않는다(`--prune` 없음). OCR로 읽은 첨부를 사람 검토 없이 요건 근거로 올리지 않는다.
+
+## 10. LLM 관측 (Langfuse Cloud, 2026-11-30, 사용자 결정·팀 검토 전, OBS-1)
+
+키(`LANGFUSE_PUBLIC_KEY`·`LANGFUSE_SECRET_KEY`·`LANGFUSE_BASE_URL`, 일본 리전)가 서버 `.env`에 있으면 API가 Langfuse로 관측을 보낸다. 코드는 `agent/observability.py`.
+
+| 무엇 | 어디서 | 보내는 것 |
+|---|---|---|
+| 트레이스 `api.eligibility` | `POST /api/eligibility` | 상위 N·마감 포함·출처, 판정 건수·결과 분포, 데이터 버전 |
+| 트레이스 `api.chat` | `POST /api/chat` | 이벤트 종류별 건수, 오류 종류 |
+| 하위 `rag.search`(retriever) | 트레이스 안의 검색 | 방식(bm25/hybrid), 후보 수, 공고 ID 20개, 벡터 오류 |
+| 하위 `llm.<역할>`(generation) | 트레이스 안의 LLM 호출 | 모델·제공자·대체 단계·토큰 수·출력 파싱 여부 |
+
+**무료 한도(Hobby 월 50,000 단위 = 트레이스 + 관측 + 점수) 지키기.**
+- 트레이스는 위 두 요청에서만 시작한다. 헬스 체크·메트릭·목록·평가 스크립트·파이프라인은 보내지 않는다(트레이스 밖의 검색·LLM 호출은 버림)
+- 월 상한 `LANGFUSE_MONTHLY_UNIT_CAP`=40,000(80%), 하루 상한 `LANGFUSE_DAILY_UNIT_CAP`=1,500. 사용량은 Langfuse 메트릭 API에서 30분마다 읽고 그 사이는 프로세스가 센다. 닿으면 새 관측을 만들지 않고(`dropped`) 다음 날·달(UTC)에 다시 보낸다
+- 표본 비율 `LANGFUSE_SAMPLE_RATE`(기본 1.0). 요청 한 번에 3~6단위라 하루 250~500건까지 상한 안이다
+- 끄기: `LANGFUSE_ENABLED=0`
+- 확인: 관리자 화면 상태(`GET /api/admin/status`의 `observability.langfuse`: 이번 달·오늘 단위, 상한, 버린 수)
+
+**보내지 않는 것.** 질문 원문·조건 값·답변 문장(answer 역할 데이터 정책과 같은 이유). 로컬 시험에서만 `LANGFUSE_CAPTURE_CONTENT=1`로 2,000자까지 보낸다.
+

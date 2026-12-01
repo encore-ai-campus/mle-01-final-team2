@@ -98,15 +98,47 @@ class TestBuild(unittest.TestCase):
         self.assertEqual((out[0]["value"], out[0]["unit"], out[0]["unit_raw"]), (300000000, "KRW", "억원"))
 
     def test_real_rule_extractor_gives_condition_phrase(self):
-        """실제 규칙 추출기: 조건 문구 위치는 문장 안의 좁은 위치이고, 법령 이름 속 규모 낱말은 후보가 아니다."""
+        """실제 규칙 추출기: 조건 문구 위치는 문장 안의 좁은 위치이고, 법령 이름 속 규모 낱말은 후보가 아니다.
+        규모 낱말 앞의 근거 법령("…에 따른")은 조건 문구에 같이 넣는다(정답 근거 범위와 맞춤)."""
         text = "「중소기업기본법」 제2조에 따른 중소기업 중 창업 7년 미만의 기업\n대표자 만 39세 이하"
         seg = {"section": "eligibility_api", "condition_type": "ELIGIBILITY", "start": 0, "end": len(text)}
         cands = {c["rule_id"]: c for c in Q.rule_prefill(NID, "BIZINFO", text, [seg])}
-        for rule, phrase in (("bage_years", "창업 7년 미만의 기업"), ("founder_age", "만 39세 이하"), ("company_size", "중소기업")):
+        for rule, phrase in (("bage_years", "창업 7년 미만의 기업"), ("founder_age", "만 39세 이하"), ("company_size", "「중소기업기본법」 제2조에 따른 중소기업")):
             ref = cands[rule]["condition_reference"]
             self.assertEqual(text[ref["start_char"]:ref["end_char"]], phrase)
             self.assertEqual(cands[rule]["condition_text"], phrase)
-        self.assertGreater(cands["company_size"]["condition_reference"]["start_char"], text.index("」"))  # 법령 이름 밖
+        self.assertEqual(len([c for c in Q.rule_prefill(NID, "BIZINFO", text, [seg]) if c["rule_id"] == "company_size"]), 1)  # 법령 이름 속 낱말은 따로 안 잡는다
+        docs = Q.rule_prefill(NID, "BIZINFO", "사업자등록증 사본 및 확인서 제출", [{**seg, "end": 19}])
+        self.assertFalse([c for c in docs if c["rule_id"] == "certification"])  # 서류 이름은 인증 조건이 아니다
+
+    def test_business_type_region_industry_rules(self):
+        """사업 형태·지역·업종 규칙(2026-12-01): 값은 정답 표기, 조건 문구는 법령·소재 문구까지."""
+        text = ("경남 도내에 소재하고 있는 「소상공인기본법」 제2조에 따른 소상공인\n"
+                "-「사회적기업 육성법」에 따른 (예비)사회적기업\n"
+                "-「협동조합기본법」 제2조에 의한 협동조합(비영리사업자 가능)\n"
+                "대한민국에 사업자로 등록된 중소ㆍ중견기업\n"
+                "핀테크 분야 사업을 영위하고, 서울에 소재(본사 기준)한 기업\n"
+                "- 제조업(스마트제조, 제조AI 등)\n"
+                "- 중소기업기본법에 의한 중소기업\n"
+                "대상 : 서울시 거주 청년")
+        seg = {"section": "eligibility_api", "condition_type": "ELIGIBILITY", "start": 0, "end": len(text)}
+        got = [(c["attribute"], c["operator"], c["value"], c["condition_text"]) for c in Q.rule_prefill(NID, "BIZINFO", text, [seg])
+               if c["attribute"] in ("region", "residence", "company_size", "business_type", "certification", "industry")]
+        want = [
+            ("region", "WITHIN", {"label": "경남", "name": "경상남도"}, "경남 도내에 소재하고 있는"),
+            ("company_size", "IS_A", {"label": "소상공인"}, "「소상공인기본법」 제2조에 따른 소상공인"),
+            ("certification", "IN", {"label": "사회적기업", "labels": ["사회적기업", "예비사회적기업"]}, "「사회적기업 육성법」에 따른 (예비)사회적기업"),
+            ("business_type", "IS_A", {"label": "협동조합"}, "「협동조합기본법」 제2조에 의한 협동조합"),
+            ("company_size", "IN", {"label": "중소기업", "labels": ["중소기업", "중견기업"]}, "중소ㆍ중견기업"),
+            ("industry", "IS_A", {"label": "핀테크"}, "핀테크 분야 사업을 영위하고"),
+            ("region", "WITHIN", {"label": "서울", "name": "서울특별시"}, "서울에 소재(본사 기준)한"),
+            ("industry", "IS_A", {"label": "제조업"}, "제조업(스마트제조, 제조AI 등)"),
+            ("residence", "WITHIN", {"label": "서울", "name": "서울특별시"}, "서울"),
+        ]
+        for w in want:
+            self.assertIn(w, got)
+        self.assertFalse([g for g in got if g[0] == "industry" and "기업" in g[2]["label"]])  # "…에 의한 중소기업" 목록 줄은 업종이 아니다
+        self.assertEqual(len([g for g in got if g[2].get("label") == "중소기업" and g[1] == "IS_A"]), 1)  # 같은 구역의 같은 값은 한 번만
 
     def test_priority_open_soon_first(self):
         k_soon, _ = Q.priority({**NOTICE, "deadline": "2026-11-30"}, True, "2026-11-24")
