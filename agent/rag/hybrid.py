@@ -2,7 +2,10 @@
 
 - 정형 조건(마감·상태·불가 판정)은 호출한 쪽이 먼저 걸러 `allowed_notices`로 넘긴다(유사도보다 선행).
 - 벡터 색인이나 임베딩 서버가 없거나 실패하면 BM25만으로 낮춘다(`mode="bm25"`). 검색은 모델 호출 없이도 된다.
-- RRF: score = Σ w / (k + rank). k=60(관례값), 가중치는 평가셋으로 정할 때까지 1:1(팀 결정 전).
+- RRF: score = Σ w / (k + rank). k=60(관례값), 가중치 1:1(팀 결정 전).
+  2026-12-01 격자(w_bm25·w_dense ∈ 0.5/1/2, k ∈ 10/60, `tools/retrieval_eval.py rrf-grid`, 일반 질의 40개): k=10은 모든 조합에서
+  나빴다. k=60에서 BM25:벡터 = 2:1이 nDCG@10은 +0.014(v1_1 qrels 0.668→0.682)지만 Recall@5는 -0.013(0.258→0.245)이라
+  뚜렷이 낫지 않아 1:1을 그대로 둔다. 리랭커 훅은 agent/rag/rerank.py(기본 꺼짐).
 - `search()`는 엔진(tools/graphrag/engine.py)의 BM25.search와 같은 모양([(score, chunk)])이라 그대로 바꿔 끼운다.
 """
 from __future__ import annotations
