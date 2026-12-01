@@ -81,11 +81,12 @@ class CarryClosedTests(unittest.TestCase):
             chunks = [{"chunk_id": "B:1#t:0", "notice_id": "B:1", "is_open": True}, {"chunk_id": "B:2#t:0", "notice_id": "B:2", "is_open": True}]
             (prev / "chunks.jsonl").write_text("\n".join(json.dumps(c) for c in chunks) + "\n", encoding="utf-8")
             carried, cchunks, info = carry_closed(prev, [{"notice_id": "B:2"}], [])
-        self.assertEqual([r["notice_id"] for r in carried], ["B:1"])  # 이번에 있는 B:2, K-Startup은 잇지 않는다
+        self.assertEqual([r["notice_id"] for r in carried], ["B:1", "K:1"])  # 이번에 있는 B:2는 잇지 않는다
+        self.assertEqual(carried[1]["closed_reason"], "OUT_OF_COLLECTION_WINDOW")  # K-Startup 수집 범위 밖(2026-12-01)
         self.assertEqual((carried[0]["is_open"], carried[0]["period_status"], carried[0]["closed_reason"]), (False, "CLOSED", "NOT_IN_CURRENT_API"))
         self.assertEqual(carried[0]["title"], "가\u2028나")  # 줄 구분 문자가 든 본문도 한 줄로 읽는다
         self.assertEqual([(c["chunk_id"], c["is_open"]) for c in cchunks], [("B:1#t:0", False)])
-        self.assertEqual(info, {"from": prev.name, "notices": 1, "chunks": 1})
+        self.assertEqual(info, {"from": prev.name, "notices": 2, "chunks": 1})
 
     def test_no_previous_snapshot(self):
         self.assertEqual(carry_closed(None, [], [])[2], {"from": None, "notices": 0})

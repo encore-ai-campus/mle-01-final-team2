@@ -89,12 +89,43 @@ def split(snapshot: Path, today: str, archive: Path = ARCHIVE) -> dict:
     return summary
 
 
+def backfill(old_snapshot: Path, current: Path, today: str, archive: Path = ARCHIVE) -> dict:
+    """예전 스냅숏에는 있는데 지금 스냅숏·보관소에 없는 공고를 보관소에 넣는다(한 번 쓰는 복구).
+
+    2026-12-01: 11-30 수집에서 범위를 벗어난 K-Startup 마감 공고 45개가 어디에도 남지 않았다. 그때는 정리층이 기업마당만 이어 붙였다
+    (지금은 `preprocess_notices.carry_closed`가 K-Startup도 잇는다). 지금 스냅숏은 바꾸지 않는다. 다시 돌려도 결과가 같다.
+    """
+    old, old_chunks = _jsonl(old_snapshot / "notices.jsonl"), _jsonl(old_snapshot / "chunks.jsonl")
+    have = {r["notice_id"] for r in _jsonl(current / "notices.jsonl")}
+    arch = {r["notice_id"]: r for r in _jsonl(archive / "notices.jsonl")}
+    add = {}
+    for r in old:
+        i = r["notice_id"]
+        if i in have or i in arch:
+            continue
+        why = "NOT_IN_CURRENT_API" if r.get("source_system") == "BIZINFO" else "OUT_OF_COLLECTION_WINDOW"
+        add[i] = {**r, "is_open": False, "period_status": "CLOSED", "closed_reason": r.get("closed_reason") or why,
+                  "closed_detected_at": r.get("closed_detected_at") or today, "archived_at": today, "backfilled_from": old_snapshot.name}
+    if add:
+        arch.update(add)
+        chunks = _jsonl(archive / "chunks.jsonl") + [{**c, "is_open": False} for c in old_chunks if c["notice_id"] in add]
+        _write(archive / "notices.jsonl", sorted(arch.values(), key=lambda r: r["notice_id"]))
+        _write(archive / "chunks.jsonl", chunks)
+    return {"from": old_snapshot.name, "current": current.name, "added": len(add), "archive_total": len(arch),
+            "by_source": {s: sum(1 for r in add.values() if r.get("source_system") == s) for s in sorted({r.get("source_system") for r in add.values()})},
+            "ids": sorted(add)}
+
+
 if __name__ == "__main__":
     import argparse
 
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("snapshot", type=Path, help="data/cleaned/<날짜> 폴더")
     ap.add_argument("--today", help="기준일 YYYY-MM-DD(기본: 폴더 이름 날짜)")
+    ap.add_argument("--backfill-from", type=Path, help="예전 스냅숏 폴더. 거기만 있는 공고를 보관소에 넣는다(split은 하지 않는다)")
     a = ap.parse_args()
     t = a.today or f"{a.snapshot.name[:4]}-{a.snapshot.name[4:6]}-{a.snapshot.name[6:8]}"
-    print(json.dumps(split(a.snapshot, t), ensure_ascii=False, indent=1))
+    if a.backfill_from:
+        print(json.dumps(backfill(a.backfill_from, a.snapshot, t), ensure_ascii=False, indent=1))
+    else:
+        print(json.dumps(split(a.snapshot, t), ensure_ascii=False, indent=1))
