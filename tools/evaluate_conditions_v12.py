@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import build_gold_v12 as g12  # noqa: E402
+import region_canon as rc  # noqa: E402
 import condition_recall_analysis as ra  # noqa: E402
 import evaluate_condition_pipeline_v11 as ev  # noqa: E402
 
@@ -66,10 +67,17 @@ def score(preds: list[dict], ids: set[str] | None = None, gold_dir: Path = GOLD_
     keep = {r["notice_id"] for r in gold}
     texts = {r["notice_id"]: r["source_text"] for r in gold}
     p = normalize_predictions([x for x in preds if x["notice_id"] in keep], texts)
-    res = ev.evaluate_records(gold, logic, p, [])
+    # 결정 시트 1-1 ③(사용자 결정 2026-12-01, 팀 검토 전): 지역 값은 지역 개념 ID로 맞춰 비교한다
+    res = ev.evaluate_records(rc.canon_gold(gold), logic, rc.canon_preds(p), [])
     m = res["common"]["micro"]
     out = {k: (round(m[k], 4) if isinstance(m[k], float) else m[k]) for k in ("tp", "fp", "fn", "precision", "recall", "f1")}
     out["policy_version"] = POLICY_VERSION
+    # 결정 시트 3-3 ①: 근거 위치만 다른 부분 일치도 맞힘으로 친 보조 지표(공식 점수 아님)
+    ev_only = sum(x["status"] == "PARTIAL_MATCH" and x["differences"] == ["evidence"] for n in res["notices"] for x in n["pairs"])
+    t, pn, gn = m["tp"] + ev_only, m["tp"] + m["fp"], m["tp"] + m["fn"]
+    pr, rc_ = (t / pn if pn else 0.0), (t / gn if gn else 0.0)
+    out["aux_ignoring_evidence"] = {"tp": t, "precision": round(pr, 4), "recall": round(rc_, 4),
+                                    "f1": round(2 * pr * rc_ / (pr + rc_), 4) if pr + rc_ else 0.0}
     return out
 
 

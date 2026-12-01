@@ -102,15 +102,19 @@ def _unique_span(text: str, quote: str, lo: int = 0, hi: int | None = None) -> t
 
 
 # ---------- 사전 채움 ----------
-def rule_prefill(notice_id: str, source: str, source_text: str, segments: list[dict], extract=None) -> list[dict]:
+def rule_prefill(notice_id: str, source: str, source_text: str, segments: list[dict], extract=None, home: str | None = None) -> list[dict]:
     """구역마다 규칙 추출기를 돌려 근거 위치를 원문 기준으로 붙인다. 위치를 확정하지 못한 후보는 버린다."""
     if extract is None:
         from tools.graphrag.extract_req import extract  # 지역 사전을 읽으므로 쓸 때만 불러온다
+    if home is None and source == "BIZINFO":
+        from tools.graphrag.extract_req import home_region
+        home = home_region(notice_id)  # 소관 기관 지역(결정 시트 1-3)
     out = []
     for seg in segments:
         seg_text = source_text[seg["start"]:seg["end"]]
         origin = "ATTACHMENT" if seg["section"].startswith("att_") else "API"
-        for c in extract(seg_text, notice_id, source, origin, seg["section"], seg["condition_type"]):
+        kw = {"home": home} if home else {}
+        for c in extract(seg_text, notice_id, source, origin, seg["section"], seg["condition_type"], **kw):
             span = _unique_span(source_text, c["evidence_text"], seg["start"] + c.get("char_start", 0), seg["end"])
             if span is None:
                 continue

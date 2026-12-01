@@ -7,6 +7,9 @@
   S1  근거 앞 항목 기호("-", "○", "•", "※", "1.", "가.")와 공백을 뺀다
   S2  수량 조건(업력·나이·매출·인원) 근거 앞의 기준 시점 문구("공고일 기준", "… 기준으로", "… 현재")를 뺀다
   S3  수량 조건 근거 뒤의 일반 명사("기업", "의 기업", "인 기업", "초기 기업")를 뺀다
+  N4  지역 값을 행정표준코드 현재 이름으로(강원도 → 강원특별자치도, 전라북도 → 전북특별자치도). 결정 시트 1-1 ①
+  S4  유형·인증 조건 근거 끝의 괄호 단서("(비영리사업자 가능)")를 뺀다. 결정 시트 3-1 ①
+  (N4·S4는 사용자 결정 2026-12-01, 팀 검토 전)
 조건 ID·논리 정답은 그대로다(근거 범위만 바뀌므로 논리 구조는 같다).
 
 사용: python tools/build_gold_v12.py [--check]
@@ -34,6 +37,10 @@ BULLET_RE = re.compile(r"^(?:[-–○●•▪◦※ㆍ·]|\d{1,2}[.)]|[가-하]
 REFDATE_RE = re.compile(r"^.{0,60}(?:기준\s*으로|기준|현재)\s+(?=\S)")  # 가장 뒤의 기준 시점 표시까지
 TRAIL_RE = re.compile(r"(이내|이하|미만|이상|초과|경과|지나지\s*아니한\*?)(?:\s*(?:의|인))?\s*(?:초기\s*)?(?:기업|사업자)$")
 QUANT_HINT = re.compile(r"\d")
+TERM_FIELDS = {"BUSINESS_TYPE", "CERTIFICATION"}  # S4를 쓰는 필드(닫힌 목록 기준)
+TRAIL_PAREN_RE = re.compile(r"(?<=[^\s(（])\s*[(（][^()（）]{1,40}[)）]$")
+OLD_REGION_NAMES = {"강원도": "강원특별자치도", "전라북도": "전북특별자치도"}
+REGION_FIELDS = {"BUSINESS_LOCATION", "APPLICANT_ADDRESS"}
 
 
 def _span(text: str, s: int, e: int) -> tuple[int, int, list[str]]:
@@ -59,6 +66,11 @@ def respan(text: str, s: int, e: int, field: str | None) -> tuple[int, int, list
         if m:
             e = s + m.end(1)
             changes.append("S3")
+    if field in TERM_FIELDS:
+        m = TRAIL_PAREN_RE.search(text[s:e])
+        if m:
+            e = s + m.start()
+            changes.append("S4")
     while s < e and text[s].isspace():
         s += 1
     while e > s and text[e - 1].isspace():
@@ -81,6 +93,12 @@ def convert(row: dict, fm: dict[str, str]) -> tuple[dict, list[dict]]:
                 c["field_v11"], c["category_v11"] = c["field"], c.get("category")
                 c["field"] = c["category"] = new
                 changes.append("N3")
+        if c.get("field") in REGION_FIELDS:
+            v = c.get("value")
+            new_v = [OLD_REGION_NAMES.get(x, x) for x in v] if isinstance(v, list) else OLD_REGION_NAMES.get(v, v)
+            if new_v != v:
+                c["value_v11"], c["value"] = v, new_v
+                changes.append("N4")
         ref = c.get("evidence_reference") or {}
         if ref.get("start_char") is not None and ref.get("end_char") is not None:
             s, e, span_changes = respan(text, ref["start_char"], ref["end_char"], c.get("field"))
@@ -115,10 +133,10 @@ def build(src: Path = SRC, out: Path = OUT, write: bool = True) -> dict:
             for ch in c.get("v12_changes", []):
                 counts[ch] = counts.get(ch, 0) + 1
     manifest = {"version": "1.2", "created_at": date.today().isoformat(),
-                "status": "사용자 결정(2026-11-29, 팀 검토 전). v1.1을 기계적으로 바꾼 판이며 사람 재검수는 하지 않았다",
+                "status": "사용자 결정(2026-11-29, N4·S4는 2026-12-01, 팀 검토 전). v1.1을 기계적으로 바꾼 판이며 사람 재검수는 하지 않았다",
                 "source": {"dir": src.relative_to(ROOT).as_posix(), "reviewed_condition_gold.jsonl": sha(src / "reviewed_condition_gold.jsonl"),
                            "reviewed_logic_gold.jsonl": sha(src / "reviewed_logic_gold.jsonl")},
-                "field_map": ra.FIELD_MAP.relative_to(ROOT).as_posix(), "transforms": ["N1", "N3", "S1", "S2", "S3"],
+                "field_map": ra.FIELD_MAP.relative_to(ROOT).as_posix(), "transforms": ["N1", "N3", "S1", "S2", "S3", "N4", "S4"],
                 "notices": len(new_rows), "conditions": sum(len(r["gold_conditions"]) for r in new_rows),
                 "changed_conditions_by_transform": counts, "span_changes": span_log,
                 "decisions": "docs/DECISIONS_조건정답_v1.2_정책1.2.0_v0.1.md"}

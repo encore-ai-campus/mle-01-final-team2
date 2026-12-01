@@ -1,7 +1,7 @@
 {
   "version": "1.2",
-  "created_at": "2026-11-29",
-  "status": "사용자 결정(2026-11-29, 팀 검토 전). v1.1을 기계적으로 바꾼 판이며 사람 재검수는 하지 않았다",
+  "created_at": "2026-12-01",
+  "status": "사용자 결정(2026-11-29, N4·S4는 2026-12-01, 팀 검토 전). v1.1을 기계적으로 바꾼 판이며 사람 재검수는 하지 않았다",
   "source": {
     "dir": "data/goldsets/conditions/v1.1/20261126/final30/development",
     "reviewed_condition_gold.jsonl": "8450df33455daced4c5e95ca2a51ca262e88c53476c7a8a18e38b3164a52ee76",
@@ -13,14 +13,18 @@
     "N3",
     "S1",
     "S2",
-    "S3"
+    "S3",
+    "N4",
+    "S4"
   ],
   "notices": 30,
   "conditions": 116,
   "changed_conditions_by_transform": {
     "N3": 35,
     "S3": 5,
+    "N4": 1,
     "S1": 8,
+    "S4": 3,
     "S2": 2,
     "N1": 1
   },
@@ -41,7 +45,7 @@
       "notice_id": "BIZINFO:PBLN_000000000118182",
       "gold_condition_id": "GOLD:VPS4NR5FIET4BQFGJ4YRBTER",
       "before": "- 「사회적기업 육성법」 제2조에 의한 사회적기업(비영리사업자 가능)",
-      "after": "「사회적기업 육성법」 제2조에 의한 사회적기업(비영리사업자 가능)"
+      "after": "「사회적기업 육성법」 제2조에 의한 사회적기업"
     },
     {
       "notice_id": "BIZINFO:PBLN_000000000118182",
@@ -53,7 +57,7 @@
       "notice_id": "BIZINFO:PBLN_000000000118182",
       "gold_condition_id": "GOLD:JB3FUI37RSO2M425UG5TFERN",
       "before": "-「협동조합기본법」 제2조에 의한 협동조합(비영리사업자 가능)",
-      "after": "「협동조합기본법」 제2조에 의한 협동조합(비영리사업자 가능)"
+      "after": "「협동조합기본법」 제2조에 의한 협동조합"
     },
     {
       "notice_id": "BIZINFO:PBLN_000000000118182",
@@ -71,7 +75,7 @@
       "notice_id": "BIZINFO:PBLN_000000000118182",
       "gold_condition_id": "GOLD:UOAGRRT2R3XTU2SNSXFR242C",
       "before": "-「소비자생활협동조합법」 제2조에 의한 소비자생활협동조합(비영리사업자 가능)",
-      "after": "「소비자생활협동조합법」 제2조에 의한 소비자생활협동조합(비영리사업자 가능)"
+      "after": "「소비자생활협동조합법」 제2조에 의한 소비자생활협동조합"
     },
     {
       "notice_id": "BIZINFO:PBLN_000000000118182",
@@ -118,7 +122,7 @@
   ],
   "decisions": "docs/DECISIONS_조건정답_v1.2_정책1.2.0_v0.1.md",
   "files": {
-    "reviewed_condition_gold.jsonl": "62c42dd07d0eee143cd31c78d43e9b10d75ab39e1cd503e84515162d024c475c",
+    "reviewed_condition_gold.jsonl": "fce945a628d541a3b302c80ac770c03b2498023be2f5715f7648a5a871440767",
     "reviewed_logic_gold.jsonl": "e74adee73086cf1304ecee9d06f988c0f6af86c4149a9c7eb439e6a9509e08e3"
   }
 }
