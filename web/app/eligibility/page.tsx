@@ -2,10 +2,10 @@
 // 규칙 판정 PoC: 프로필 입력 → /api/eligibility(모델 없음) → 공고별 판정과 조건별 사유.
 // 2026-11-27 회의 결정을 화면에 반영했다: 신청 대상 여러 개(A-5), 사업 개시일·생년월일(A-2·A-4),
 // 중소기업확인서·중소기업 예정(E-5), 상세 입력은 선택. 예비창업자(신규창업)는 확장 기능이라 입력만 받는다.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { apiFetch } from "@/lib/auth";
+import RegionSelect from "@/components/RegionSelect";
 
-type Region = { id: string; name: string; full_name: string | null; level: string | null };
 type Cond = { cond_id: string; attribute: string; status: string; strength: string; reason: string; evidence: string; flags: string[] };
 type Result = {
   notice_id: string;
@@ -65,7 +65,6 @@ const num = (v: string) => (v.trim() === "" ? null : Number(v));
 const bool = (v: string) => (v === "" ? null : v === "yes");
 
 export default function EligibilityPoc() {
-  const [regions, setRegions] = useState<Region[]>([]);
   const [form, setForm] = useState(EMPTY);
   const [types, setTypes] = useState<string[]>([]);
   const [resp, setResp] = useState<Resp | null>(null);
@@ -73,13 +72,6 @@ export default function EligibilityPoc() {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    apiFetch("/api/concepts?scheme=region")
-      .then((r) => r.json())
-      .then((d) => setRegions((d.items ?? []).filter((r: Region) => r.level !== "GROUP")))
-      .catch(() => setRegions([]));
-  }, []);
 
   const set = (k: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value }));
@@ -161,17 +153,7 @@ export default function EligibilityPoc() {
       <form className="panel" onSubmit={submit}>
         <h2>기본</h2>
         <div className="grid">
-          <label>
-            사업장 소재지
-            <select value={form.region} onChange={set("region")}>
-              <option value="">모름</option>
-              {regions.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.full_name ?? r.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <RegionSelect value={form.region} onChange={set("region")} />
           <label>
             사업 개시일(정확)
             <input type="date" value={form.business_start_date} onChange={set("business_start_date")} />
