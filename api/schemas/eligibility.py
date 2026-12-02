@@ -92,6 +92,8 @@ class NoticeVerdict(BaseModel):
     checklist: list[ChecklistItem] = []
     region_label: str | None = Field(default=None, description="공고 지역 표시 이름(전국 / 서울 / 대구·경북 …). 모르면 null")
     other_region: bool = Field(default=False, description="프로필 지역과 다른 시도 공고(include_other_regions=true일 때만 결과에 남는다)")
+    maybe_other_region: str | None = Field(default=None, description="전 시도 태그지만 이 시도(이름) 사업일 수 있어 뒤로 보낸 공고. "
+                                           "프로필 지역과 다를 때만. 판정은 그대로(2026-12-02 사용자 결정·팀 검토 전)")
 
 
 class EligibilityResponse(BaseModel):

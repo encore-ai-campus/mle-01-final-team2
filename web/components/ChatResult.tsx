@@ -6,6 +6,7 @@ import { Fragment, useState } from "react";
 import type { AgentEvent } from "@/lib/sse";
 import { buildTurn, CITE_RE, UNPARSED, type Chunk, type NoticeView, type TurnView } from "@/lib/chat";
 import { OUTCOME, reasonText, sectionLabel } from "@/lib/chatLabels";
+import { MaybeRegionNote } from "@/components/NoticeBits";
 import { AGENT, ATTR, day, REASON, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, VERDICT } from "@/lib/labels";
 
 type Props = {
@@ -233,6 +234,7 @@ export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null, 
           </>
         )}
       </div>
+      {n.verdict?.maybe_other_region ? <MaybeRegionNote sido={s(n.verdict.maybe_other_region)} /> : null}
       {onAsk && (
         <div className="row">
           <button type="button" onClick={() => onAsk(n.id, s(n.verdict?.title) || n.id)} title="다음 질문을 이 공고에 대해 묻습니다">

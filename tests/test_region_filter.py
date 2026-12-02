@@ -70,13 +70,13 @@ class TestRegionFilter(unittest.TestCase):
         self.assertFalse(any(is_other_region(n, set(), RG) for n in NOTICES))  # 사용자 시도 모름 → 거르지 않음
 
 
-def fake_engine():
+def fake_engine(notices=None):
     """데이터 적재 없이 Engine.query를 돌리는 최소 엔진."""
     from tools.graphrag.engine import Engine
     from tools.graphrag.search import BM25
 
     e = Engine.__new__(Engine)
-    e.rg, e.notices, e.input_layer = RG, [dict(n) for n in NOTICES], "cleaned"
+    e.rg, e.notices, e.input_layer = RG, [dict(n) for n in (notices or NOTICES)], "cleaned"
     e.by_id = {n["notice_id"]: n for n in e.notices}
     e.chunks = [{"chunk_id": f"{n['notice_id']}#title:0", "notice_id": n["notice_id"], "section": "title_body", "origin": "API",
                  "text": n["title"] + " 창업 지원"} for n in e.notices]
@@ -171,6 +171,43 @@ class TestSidosInText(unittest.TestCase):
         self.assertEqual(region_from_question("서울이나 경기도 공고"), None)
         self.assertEqual(region_from_question("서울에서 창업"), SEOUL)
         self.assertIsNone(region_from_question("지원사업 알려줘"))
+
+
+ALL_TAGS = ["서울", "부산", "대구", "인천", "전남광주", "대전", "울산", "세종", "경기", "강원", "충북", "충남", "전북", "경북", "경남", "제주"]
+MAYBE = [
+    notice("M:1", "2026년 청년창업가 정주여건 지원(대구 AI 활용 청년 기술창업)", [DAEGU], "ALL_SIDO_TAGGED", ALL_TAGS),
+    notice("M:2", "2026년 수출 바우처(전국)", [DAEGU], "ALL_SIDO_TAGGED", ALL_TAGS),  # 제목에 지역 없음 → 전국 그대로
+    notice("M:3", "2026년 3차 서울테크노파크 수요기술조사", [SEOUL], "ALL_SIDO_TAGGED", ALL_TAGS),  # "서울테크노파크"는 지역명 아님
+    notice("M:4", "서울 청년 창업 지원", [SEOUL], "ALL_SIDO_TAGGED", ALL_TAGS),
+]
+
+
+class TestMaybeRegional(unittest.TestCase):
+    """전 시도 태그지만 제목·주관 기관이 같은 시도인 공고는 빼지 않고 뒤로 보내며 표시(2026-12-02 사용자 결정·팀 검토 전)."""
+
+    def test_maybe_regional_sidos(self):
+        from tools.graphrag.region_filter import is_maybe_other_region, maybe_regional_sidos
+
+        self.assertEqual([maybe_regional_sidos(n, RG) for n in MAYBE], [{DAEGU}, set(), set(), {SEOUL}])
+        self.assertEqual([n["notice_id"] for n in MAYBE if is_maybe_other_region(n, {SEOUL}, RG)], ["M:1"])
+        self.assertFalse(any(is_maybe_other_region(n, set(), RG) for n in MAYBE))  # 사용자 시도 모름 → 표시 없음
+        self.assertEqual(maybe_regional_sidos(NOTICES[1], RG), set())  # 특정 시도 공고는 기존 거르기 대상
+
+    def test_engine_keeps_but_ranks_last_and_labels(self):
+        from tools.graphrag.evaluator import Profile
+
+        e = fake_engine(MAYBE)
+        res = e.query(Profile(region=SEOUL), "창업", top=50)
+        ids = [r["notice_id"] for r in res["results"]]
+        self.assertEqual(sorted(ids), ["M:1", "M:2", "M:3", "M:4"])  # 빼지 않는다
+        self.assertEqual(ids[-1], "M:1")
+        self.assertEqual({r["notice_id"]: r["maybe_other_region"] for r in res["results"]},
+                         {"M:1": "대구", "M:2": None, "M:3": None, "M:4": None})
+        self.assertEqual(res["region_filter"]["maybe_other_region"], 1)
+        no_q = e.query(Profile(region=SEOUL), "", top=50)
+        self.assertEqual(no_q["results"][-1]["notice_id"], "M:1")
+        daegu = e.query(Profile(region=DAEGU), "창업", top=50)
+        self.assertEqual({r["notice_id"] for r in daegu["results"] if r["maybe_other_region"]}, {"M:4"})  # 대구 사용자에겐 서울 공고가 표시
 
 
 if __name__ == "__main__":

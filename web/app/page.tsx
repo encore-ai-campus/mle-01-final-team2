@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
-import { DdayBadge, DeadlineReminder, NewBadge, SaveStar } from "@/components/NoticeBits";
+import { DdayBadge, DeadlineReminder, MaybeRegionNote, NewBadge, SaveStar } from "@/components/NoticeBits";
 import ProfileFields from "@/components/ProfileFields";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch } from "@/lib/auth";
@@ -31,6 +31,7 @@ type Result = {
   d_day?: number | null;
   region?: string | null;
   checklist?: CheckItem[] | null;
+  maybe_other_region?: string | null;
 };
 type Hint = { field: string; label: string; candidates: number };
 type Resp = {
@@ -399,6 +400,7 @@ export default function FindPage() {
                   </>
                 )}
               </div>
+              {r.maybe_other_region && <MaybeRegionNote sido={r.maybe_other_region} />}
               <div className="muted">
                 조건 {c.length}개: ✓ 충족 {sat} · ✕ 미충족 {bad} · ? 모름 {unk}
               </div>
