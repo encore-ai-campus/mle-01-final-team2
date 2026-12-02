@@ -4,6 +4,7 @@ uvicorn[standard]>=0.32,<1
 pydantic>=2.9,<3
 pydantic-settings>=2.6,<3
 langgraph>=1.0,<2
+langchain-core>=1.0,<2   # 워커 도구(StructuredTool)·가드 체인(Runnable), agent/lc.py. langgraph가 이미 함께 설치한다
 neo4j>=5.20
 truststore>=0.10
 python-dotenv>=1.0

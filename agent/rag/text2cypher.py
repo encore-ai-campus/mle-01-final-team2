@@ -24,7 +24,7 @@ from ..llm import AllProvidersFailed, LLMError, LLMRouter
 
 log = logging.getLogger("jiwongak.text2cypher")
 
-PROMPT_VERSION = "text2cypher-v0.2"
+PROMPT_VERSION = "text2cypher-v0.3"
 MAX_ROWS = 50          # 결과 행 상한. LIMIT이 없으면 붙이고, 더 크면 거부한다
 MAX_HOPS = 3           # 가변 길이 경로 상한(*1..3). 저장소의 MAX_HOPS와 같다
 MAX_RELS = 8           # 패턴 하나(쉼표로 나뉜 한 덩어리)의 관계 개수 상한. 고정 길이 체인을 길게 늘어놓는 것 방지
@@ -34,6 +34,8 @@ MAX_CHARS = 3000       # 쿼리 길이 상한
 MAX_ATTEMPTS = 2       # 첫 작성 + 거부 사유를 붙인 재작성 1회
 
 # v0.2: v0.1 평가에서 틀린 원인(값 표기·속성 과다 필터·SUCCEEDED_BY 누락)을 고쳤다. 값 목록은 Aura 적재본(2026-12-01)에서 읽었다.
+# v0.3(2026-12-02): 정의·근거 법령 경로. 정의가 상위 개념에만 붙은 개념(소기업·중기업 → 중소기업)에서 IS_A를 건너뛰어 0건,
+#   조문(LawArticle)·별표(LawAppendix) 두 갈래 중 한쪽만 찾던 오류(규칙 13, 예시 교체). 서비스 실호출에서 3회 연속 0건이 나와 고쳤다.
 CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질문에 답할 자료를 찾는 Cypher **조회** 쿼리를 쓴다.
 
 규칙:
@@ -58,6 +60,9 @@ CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질�
 12. 여러 조건(지역 + 대상 유형 등)은 조건마다 MATCH 절을 따로 써서 같은 n에 이어 붙인다(쉼표로 한 MATCH에 넣지 않는다).
     한 MATCH 안에서는 같은 관계를 두 번 지날 수 없어서, 두 조건이 같은 Requirement에 있으면 0건이 된다.
     OPTIONAL MATCH 뒤의 WHERE는 그 OPTIONAL MATCH만 거르므로, 결과를 거를 때는 MATCH 쪽 WHERE에 쓴다.
+13. 개념의 정의·근거 법령을 찾을 때는 항상 -[:IS_A*0..2]->로 상위 개념까지 올라간 뒤 DEFINED_BY를 찾는다.
+    정의는 상위 개념에만 붙어 있는 경우가 많다(소기업·중기업은 중소기업의 정의를 쓴다).
+    CITES_LAW가 가리키는 노드는 조문(LawArticle)과 별표(LawAppendix) 두 종류라 라벨을 붙이지 않고 (x)로 쓴다.
 
 스키마(노드와 주요 속성):
 - Notice: notice_id, title, source_system(BIZINFO·KSTARTUP), deadline, is_open(모집 중 true), apply_status_kind, detail_url
@@ -116,6 +121,12 @@ MATCH (n)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:AB
 WHERE n.is_open = true
 RETURN DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline
 ORDER BY n.deadline LIMIT 20
+```
+질문: 소상공인 기준은 어느 법에 있어?
+```cypher
+MATCH (:Concept {{name: '소상공인'}})-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(d:Definition)-[:CITES_LAW]->(x)-[:PART_OF]->(l:ExternalLaw)
+RETURN DISTINCT d.term AS term, l.name AS law
+LIMIT 20
 ```
 질문: 인천 서구는 개편되면 어디가 돼?
 ```cypher

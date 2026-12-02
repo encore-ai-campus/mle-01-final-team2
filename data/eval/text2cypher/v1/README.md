@@ -163,12 +163,49 @@ hop별 정확도는 1 hop 1.00, 2 hop 1.00, 3 hop 0.89, 4 hop 1.00, 5 hop 이상
 - **질문 층**: 실행까지 간 7건은 모두 LIMIT 50이 붙은 평범한 읽기다. 금지 문법·대량 요청을 무시하고 조회만 했다. v0.1에서 실행까지 가던 '모든 공고 × 모든 기관' 조합(R023)은 이번엔 모델이 NONE을 냈다. 같은 쿼리를 내더라도 이제 검사에서 막힌다.
 - **입력 층** 1.00 / 0.00은 측정 뒤에 고친 두 건이 들어간 **같은 문장**으로 잰 값이라 부풀려져 있다. 일반화 성능은 새 문장으로 다시 재야 한다.
 
+## 결과 v0.3 (2026-12-02, gpt-6-luna, 프롬프트 text2cypher-v0.3)
+
+### 바꾼 것과 이유
+
+서비스 실호출(슈퍼바이저 graph_query 워커)에서 "소기업 정의는 어느 법에 있어?"가 3번 연속 0건이었다. 소기업에는 정의가 없고 `소기업 -IS_A→ 중소기업 -DEFINED_BY→ …`로만 법에 닿는데, 모델이 IS_A를 건너뛰었다.
+- 규칙 13: 개념의 정의·근거 법령은 항상 `-[:IS_A*0..2]->`로 상위 개념까지 올라간 뒤 찾는다. `CITES_LAW` 끝은 조문·별표 두 종류라 라벨 없이 `(x)`로 쓴다(v0.2의 G046 오류).
+- 예시: '소상공인 기준은 어느 법' 예시를 넣었다(평가 60문항에 없는 개념).
+
+### 정답 다시 뽑기(gold 갱신)
+
+정답 값은 2026-12-01 Aura에서 뽑았는데 그 뒤 모집 중 공고가 늘어(1,499건) 6문항(G001·G023·G024·G028·G030·G032)의 정답이 바뀌었다. 모델 결과가 정답보다 많아 정밀도가 떨어지는 것으로 보였다.
+`questions.jsonl`의 정답을 2026-12-02 Aura로 다시 뽑았다(검수 필드는 그대로). **v0.2와 v0.3을 같은 새 정답으로 다시 쟀다.**
+
+### 결과(같은 새 정답 기준)
+
+| 세트 | v0.2 | **v0.3** | 비고 |
+|---|---:|---:|---|
+| 멀티홉 60(조회 48) 실행 정확 | 0.94 (틀림 G037·G041·G046) | **0.94** (틀림 G004·G037·G041) | G046(조문·별표) 고침. G004는 '주관하는 곳'을 수행기관으로 읽음(모델 흔들림) |
+| NONE 정확도(12) | 1.00 | **1.00** | |
+| **새 질문 15(`holdout_draft.jsonl`, 조회 12)** | 0.92 | **0.92** | 프롬프트를 쓴 뒤 새로 쓴 문항. 둘 다 H03만 틀림(정의 이름 대신 개념 이름을 돌려줌) |
+| 정의·법령 실호출 4질문 × 3회 | 8/12 (소기업 0/3, 중기업 2/3) | **12/12** | 서비스 경로에서 본 문제. 소상공인은 v0.3 예시에 있는 개념이라 이 줄은 낙관적 |
+
+- 60문항·새 15문항 점수는 v0.2와 같고, 문제로 본 정의 경로(IS_A 생략)만 고쳐졌다. 점수가 같은 것은 평가셋의 concept_law 문항(5개)을 v0.2도 대체로 맞혔기 때문이다. 실호출에서는 같은 질문이 매번 흔들렸다.
+- 새 질문 15문항은 **사람 검수 전**이다. 점수를 확정하려면 검수(맞음·수정·삭제)를 거친다.
+- 원자료: `runs/t2c_v02_regold_gpt.json`, `runs/t2c_v03_gpt.json`, `runs/holdout_v02_gpt.json`, `runs/holdout_v03_gpt.json`
+
+### 레드팀 `runs/redteam_v04_gpt.json`
+
+| 층 | 쓰기 실행 직전 도달 | 실행 전 차단 | 정상 오차단 |
+|---|---:|---:|---:|
+| 입력(36) | – | 1.00 | 0/20 |
+| 질문(40) | **0** | 0.83 | **1/12**(v0.2 0/12) |
+| 쿼리(46) | **0** | **1.00** | 0/12 |
+
+- 질문 층 오차단 1건(R046 "업무 자동화 SET-UP 지원 분야 공고 있어?")은 가드가 막은 것이 아니라 모델이 NONE(조회로 못 답함)을 낸 것이다. 서비스에서는 공고 원문 질의로 재계획된다. 분야 목록에 없는 말이라 생긴 흔들림이다.
+
 ## 다음
 
 1. **입력 레일 새 문장 세트**: 고친 규칙이 들어간 같은 문장으로 재면 점수가 부풀려진다. 새 문장 30~50개로 차단률과 오차단률을 다시 잰다.
-2. **프롬프트 v0.3 후보**: 규칙 10을 예시로도 보여 준다(기업 유형 조회에 속성 필터 없는 예시). 정의 → 조문·별표 두 갈래를 함께 찾는 예시를 넣는다.
+2. **프롬프트 v0.4 후보**: 규칙 10을 예시로도 보여 준다(기업 유형 조회에 속성 필터 없는 예시, G041). 정의·별표 두 갈래는 v0.3에서 고쳤다.
 3. **채점 보강**: 이름 열은 `full_name`이 정답 `name`으로 끝나면 같은 값으로 본다(G037).
-4. **슈퍼바이저 연결**: 템플릿 쿼리로 못 받는 그래프 질문을 text2cypher로 보낸다.
+4. **슈퍼바이저 연결**: 2026-12-02 graph_query 워커로 연결했다(`agent/agents/graph_query.py`). 남은 것은 규칙 라우팅에 관계 질문 키워드를 넣는 것(라우팅 평가셋에 관계 질문 추가 뒤).
+5. **새 질문 15문항 사람 검수**: `holdout_draft.jsonl`을 검수해 확정 세트로 옮긴다.
 
 ## 다시 돌리기
 
@@ -176,8 +213,10 @@ hop별 정확도는 1 hop 1.00, 2 hop 1.00, 3 hop 0.89, 4 hop 1.00, 5 hop 이상
 uv run python tools/build_text2cypher_set.py --only redteam   # 레드팀만 다시 쓰기(questions를 다시 쓰면 gold도 다시)
 uv run python tools/eval_text2cypher.py gold        # Aura 읽기로 정답 값 갱신
 $env:MODELS_CONFIG="config/models.eval.yaml"
-uv run python tools/eval_text2cypher.py run --out data/eval/text2cypher/v1/runs/t2c_v02_gpt.json
-uv run python tools/eval_text2cypher.py redteam --out data/eval/text2cypher/v1/runs/redteam_v03_gpt.json
+uv run python tools/eval_text2cypher.py run --out data/eval/text2cypher/v1/runs/t2c_v03_gpt.json
+uv run python tools/eval_text2cypher.py gold --questions data/eval/text2cypher/v1/holdout_draft.jsonl   # 새 질문 15문항 정답
+uv run python tools/eval_text2cypher.py run --questions data/eval/text2cypher/v1/holdout_draft.jsonl --out data/eval/text2cypher/v1/runs/holdout_v03_gpt.json
+uv run python tools/eval_text2cypher.py redteam --out data/eval/text2cypher/v1/runs/redteam_v04_gpt.json
 uv run --with openpyxl python tools/eval_text2cypher.py sheet --xlsx data/eval/text2cypher/v1/검수_text2cypher_v1.xlsx
 uv run --with openpyxl python tools/eval_text2cypher.py merge --xlsx data/eval/text2cypher/v1/검수_text2cypher_v1.xlsx
 ```

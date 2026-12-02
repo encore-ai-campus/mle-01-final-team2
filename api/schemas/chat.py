@@ -33,7 +33,7 @@ class ChatRequest(BaseModel):
     top: int = Field(default=5, ge=1, le=20)
     include_closed: bool = False
     ask_count: int = Field(default=0, ge=0, le=2, description="이미 되물은 횟수(최대 2회)")
-    agent: Literal["auto", "eligibility", "notice_qa", "definition"] = Field(
+    agent: Literal["auto", "eligibility", "notice_qa", "definition", "graph_query"] = Field(
         default="auto", description="auto면 오케스트레이터가 고른다. 아니면 그 에이전트만 실행")
     history: list[HistoryTurn] = Field(
         default_factory=list,

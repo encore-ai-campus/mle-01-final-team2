@@ -100,14 +100,17 @@ _ORCH: dict[tuple[int, int, int], object] = {}
 
 
 def get_orchestrator(agent_graph=Depends(get_agent_graph), router=Depends(get_llm_router),
-                     service: EligibilityService = Depends(get_eligibility_service)):
-    """슈퍼바이저 오케스트레이터: 자격 판정(agent_graph) + 공고 질의(RAG) + 용어 정의. 같은 조합이면 한 번만 만든다."""
+                     service: EligibilityService = Depends(get_eligibility_service),
+                     graph=Depends(get_graph_repo)):
+    """슈퍼바이저 오케스트레이터: 자격 판정(agent_graph) + 공고 질의(RAG) + 용어 정의 + 그래프 조회(text2cypher).
+    같은 조합이면 한 번만 만든다. 그래프 저장소나 모델 라우터가 없으면 그래프 조회는 공고 질의가 대신한다."""
     engine = getattr(service, "_engine", None)
     retriever = get_retriever() if engine is not None else None
-    key = (id(agent_graph), id(router), id(retriever))
+    key = (id(agent_graph), id(router), id(retriever), id(graph))
     if key not in _ORCH:
         from agent.agents import build_definition, build_notice_qa, find_term, load_terms
         from agent.orchestrator import build_orchestrator, make_runners
+        from agent.rag.text2cypher import build_text2cypher
 
         qa = None
         if retriever is not None:
@@ -127,7 +130,9 @@ def get_orchestrator(agent_graph=Depends(get_agent_graph), router=Depends(get_ll
             return {k: v for k, v in terms_cache.items() if v is not None}
 
         dg = build_definition(router, terms)
-        _ORCH[key] = build_orchestrator(make_runners(agent_graph, qa, dg), router, is_term=lambda q: find_term(q, terms()) is not None)
+        # 읽기 전용 실행(read_cypher: READ_ACCESS·시간 제한·50행). 없으면 None → graph_query는 notice_qa가 대신한다
+        cypher_app = build_text2cypher(router, graph) if graph is not None and router is not None else None
+        _ORCH[key] = build_orchestrator(make_runners(agent_graph, qa, dg, cypher_app), router, is_term=lambda q: find_term(q, terms()) is not None)
     return _ORCH[key]
 
 
