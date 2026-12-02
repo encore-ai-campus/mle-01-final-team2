@@ -22,10 +22,22 @@ def health(settings: Settings = Depends(get_settings)) -> dict:
     }
 
 
+LLM_HEALTH_TTL_S = 30.0
+_llm_health: dict = {"at": 0.0, "router": None, "providers": None}
+
+
 @router.get("/health/llm")
 async def health_llm(router_=Depends(get_llm_router)) -> dict:
-    """모델 provider 연결 확인(실제로 /v1/models를 부른다). 주소·키는 내보내지 않고 이름과 상태만 알린다."""
-    return {"providers": await router_.health(), "breakers": router_.status(), "roles": router_.roles}
+    """모델 provider 연결 확인(실제로 /v1/models를 부른다). 주소·키는 내보내지 않고 이름과 상태만 알린다.
+
+    로그인 없이 열려 있으므로, 밖에서 이 주소를 계속 불러 모델 서버로 요청을 퍼뜨리지 못하게 결과를 30초 기억한다(보안 점검 2026-12-02).
+    """
+    import time
+
+    now = time.monotonic()
+    if _llm_health["router"] is not router_ or now - _llm_health["at"] > LLM_HEALTH_TTL_S or _llm_health["providers"] is None:
+        _llm_health.update(at=now, router=router_, providers=await router_.health())
+    return {"providers": _llm_health["providers"], "breakers": router_.status(), "roles": router_.roles}
 
 
 @router.get("/health/graph")

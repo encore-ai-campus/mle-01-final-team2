@@ -33,6 +33,8 @@ export const DISCLAIMER = "참고용입니다. 최종 확인은 공고 원문과
 export const PII_WARNING = "사업자번호·주민번호·연락처 같은 식별 정보는 입력하지 마세요.";
 
 export const s = (v: unknown) => (v == null ? "" : String(v));
+/** 수집 데이터·답변에서 온 외부 링크는 http(s)만 쓴다(javascript: 등은 막는다, 보안 점검 2026-12-02). 아니면 undefined(링크 없음). */
+export const safeUrl = (v: unknown): string | undefined => (/^https?:\/\//i.test(s(v).trim()) ? s(v).trim() : undefined);
 export const day = (v: unknown) => s(v).slice(0, 16).replace("T", " ");
 export const num = (v: string) => (v.trim() === "" ? null : Number(v));
 
