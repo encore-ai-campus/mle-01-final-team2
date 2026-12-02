@@ -12,10 +12,13 @@ from __future__ import annotations
 import hashlib
 import json
 import random
+import re
 import sqlite3
 import sys
 import time
+import unicodedata
 from collections import Counter
+from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
 
@@ -28,6 +31,36 @@ from graphrag.evaluator import BOUNDARY_YEARS, DEFAULT_OPTIONS, NOT_ELIGIBLE, Pr
 
 OUT = Path(__file__).resolve().parents[2] / "data" / "graph"
 CONCEPT_ATTRS = ("region", "applicant_type", "company_size", "industry", "certification", "business_type")  # ABOUT로 개념을 가리켜야 하는 조건 속성(점검 V9)
+
+# 기관 이름 비교 키에서 지우는 것: 공백·가운뎃점, 법인 표기. ㈜는 NFKC 뒤 (주)가 된다
+_ORG_SEP = re.compile(r"[\s·ㆍ・‧]+")
+_ORG_CORP = re.compile(r"\(주\)|주식회사")
+
+
+def org_key(name: str) -> str:
+    """기관 이름 비교 키. 띄어쓰기·법인 표기만 다른 이름(예: '(주)리벤처스'·'주식회사 리벤처스')을 같은 기관으로 본다."""
+    return _ORG_CORP.sub("", _ORG_SEP.sub("", unicodedata.normalize("NFKC", name))).lower()
+
+
+def org_index(names: Iterable[str]) -> dict[str, dict]:
+    """원문 기관 이름들 -> {원문 이름(strip): {"org_id", "name"(대표 표기), "aliases"(다른 표기)}}.
+
+    같은 비교 키의 이름은 한 기관이다(2026-12-02 정규화 점검 P1, 사용자 결정·팀장 요청).
+    대표 표기는 가장 많이 쓰인 표기(같으면 짧은 것, 그다음 가나다순)이고, id는 대표 표기의 해시다.
+    그래서 표기가 하나뿐인 기관의 id는 예전(원문 이름 해시)과 같고, 중복 묶음만 바뀐다.
+    """
+    counts = Counter(n.strip() for n in names if n and n.strip())
+    groups: dict[str, list[str]] = {}
+    for n in counts:
+        groups.setdefault(org_key(n), []).append(n)
+    out: dict[str, dict] = {}
+    for variants in groups.values():
+        rep = min(variants, key=lambda v: (-counts[v], len(v), v))
+        info = {"org_id": f"ORG:{hashlib.sha1(rep.encode()).hexdigest()[:12]}", "name": rep,
+                "aliases": sorted(v for v in variants if v != rep)}
+        for v in variants:
+            out[v] = info
+    return out
 
 
 def gold_about(c: dict) -> tuple[list[str], list[str]]:
@@ -56,12 +89,14 @@ def gold_about(c: dict) -> tuple[list[str], list[str]]:
 def export(e: Engine) -> dict:
     OUT.mkdir(parents=True, exist_ok=True)
     nodes, edges = [], []
-    orgs: dict[str, str] = {}
     cats: dict[str, str] = {}
+    org_info = org_index(x for n in e.notices for x in (n.get("org"), n.get("executor")))
+    used_orgs: dict[str, dict] = {}
 
     def org_id(name: str) -> str:
-        key = name.strip()
-        return orgs.setdefault(key, f"ORG:{hashlib.sha1(key.encode()).hexdigest()[:12]}")
+        info = org_info[name.strip()]
+        used_orgs[info["org_id"]] = info
+        return info["org_id"]
 
     c_nodes, c_edges, by_label = concepts_laws.concepts()
     for rid, n in e.rg.nodes.items():
@@ -155,8 +190,11 @@ def export(e: Engine) -> dict:
     edges += c_edges + l_edges + d_edges
     # 공고가 법령·조문을 인용한 연결. 요건 노드가 본문에서 만들어진 뒤에 Requirement-[:CITES]->조문으로 잇는다(지금은 보류 목록만 남긴다)
     (OUT / "law_citations_pending.jsonl").write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in pending) + "\n", encoding="utf-8")
-    for k, v in orgs.items():
-        nodes.append({"label": "Organization", "org_id": v, "name": k})
+    for info in used_orgs.values():
+        node = {"label": "Organization", "org_id": info["org_id"], "name": info["name"]}
+        if info["aliases"]:  # 다른 표기가 있을 때만 붙인다(표기가 하나인 기관 노드는 예전과 같다)
+            node["aliases"] = info["aliases"]
+        nodes.append(node)
     for k, v in cats.items():
         s, name = k.split("|", 1)
         nodes.append({"label": "SupportCategory", "category_id": v, "name": name, "source_system": s})

@@ -463,6 +463,38 @@ class GoldBridgeTests(unittest.TestCase):
         self.assertEqual(gold_bridge.load(Path("does-not-exist")), {})
 
 
+class OrganizationDedupTests(unittest.TestCase):
+    """기관 이름 정규화(2026-12-02 정규화 점검 P1). 띄어쓰기·법인 표기만 다른 이름은 한 기관이다."""
+
+    def test_key_ignores_spacing_and_corporate_marks_only(self):
+        from graphrag.build import org_key
+        same = ["주식회사 리벤처스", "(주)리벤처스", "㈜리벤처스", "리벤처스", "리벤처스 주식회사", "리벤처스(주)"]
+        self.assertEqual({org_key(n) for n in same}, {"리벤처스"})
+        self.assertEqual(org_key("광운대학교 산학협력단"), org_key("광운대학교산학협력단"))
+        self.assertEqual(org_key("DDM 청년창업센터 유니콘"), org_key("DDM청년창업센터 유니콘"))
+        self.assertNotEqual(org_key("중소벤처기업부"), org_key("중기부"))  # 약칭은 묶지 않는다
+        self.assertNotEqual(org_key("서울산업진흥원"), org_key("서울산업진흥원 본부"))
+
+    def test_index_keeps_old_id_for_single_spelling_and_most_used_spelling(self):
+        import hashlib
+
+        from graphrag.build import org_index
+
+        def old_id(name):  # 예전 규칙(원문 이름 해시)
+            return f"ORG:{hashlib.sha1(name.encode()).hexdigest()[:12]}"
+
+        names = ["씨엔티테크(주)"] * 3 + ["씨엔티테크", " 씨엔티테크 주식회사 "] + ["한국창업진흥원"]
+        idx = org_index(names + [None, ""])
+        self.assertEqual(idx["한국창업진흥원"], {"org_id": old_id("한국창업진흥원"), "name": "한국창업진흥원", "aliases": []})
+        cnt = idx["씨엔티테크"]
+        self.assertEqual(cnt["name"], "씨엔티테크(주)")  # 가장 많이 쓰인 표기
+        self.assertEqual(cnt["org_id"], old_id("씨엔티테크(주)"))  # 남는 노드는 기존 노드 중 하나
+        self.assertEqual(cnt["aliases"], ["씨엔티테크", "씨엔티테크 주식회사"])
+        self.assertIs(idx["씨엔티테크 주식회사"], cnt)
+        tie = org_index(["주식회사 유디임팩트", "유디임팩트"])
+        self.assertEqual(tie["유디임팩트"]["name"], "유디임팩트")  # 같은 횟수면 짧은 표기
+
+
 class ConceptAliasTests(unittest.TestCase):
     """별칭 사전(data/ref/concept_aliases_v0.1.json)과 검수 조건 ABOUT 연결. 판정은 바꾸지 않는다."""
 
