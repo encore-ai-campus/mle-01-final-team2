@@ -202,6 +202,21 @@ class TestMaybeRegional(unittest.TestCase):
         self.assertTrue(is_maybe_other_region(jeonnam, {SEOUL}, RG))
         self.assertEqual(maybe_regional_sidos(notice("M:6", "수출 바우처", [], "ALL_SIDO_TAGGED", ALL_TAGS), RG), set())
         self.assertEqual(maybe_regional_sidos(notice("M:7", "서울 청년 창업", [DAEGU], "ALL_SIDO_TAGGED", ALL_TAGS), RG), set())
+        # 제목 속 "○○창조경제혁신센터"도 그 시도(테크노파크는 아님)
+        dj = notice("M:8", "2026년 Startup:D 창업 BuS 참가자 사전 모집 공고(대전창조경제혁신센터)", [], "ALL_SIDO_TAGGED", ALL_TAGS)
+        self.assertEqual(maybe_regional_sidos(dj, RG), {"REGION:3000000000"})
+
+    def test_kstartup_nationwide_uses_title(self):
+        """K-Startup 전국 공고도 제목 시도로 표시(2026-12-02 넓힘). 특정 시도 공고·제목에 지역 없는 공고는 그대로."""
+        from tools.graphrag.region_filter import is_maybe_other_region, maybe_regional_sidos
+
+        nw = ["REGION:NATIONWIDE"]
+        tips = notice("K:9", "대전 팁스타운 26년 제3차 팁스아카데미", nw, source="KSTARTUP")
+        self.assertEqual(maybe_regional_sidos(tips, RG), {"REGION:3000000000"})
+        self.assertTrue(is_maybe_other_region(tips, {SEOUL}, RG))
+        self.assertEqual(maybe_regional_sidos(notice("K:10", "2026 Station C 성장자립지원", nw, source="KSTARTUP"), RG), set())
+        self.assertEqual(maybe_regional_sidos(NOTICES[7], RG), set())  # K:8 "전국 창업 지원"
+        self.assertEqual(maybe_regional_sidos(notice("K:11", "서울테크노파크 수요조사", nw, source="KSTARTUP"), RG), set())
 
     def test_engine_keeps_but_ranks_last_and_labels(self):
         from tools.graphrag.evaluator import Profile

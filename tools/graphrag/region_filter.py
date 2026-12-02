@@ -106,11 +106,25 @@ def _text_patterns(rg: RegionGraph) -> list[tuple[re.Pattern, str]]:
             names[n["name"]] = rid
     names.update(_OLD_NAMES)
     pats = []
+    centers = []
     for name, rid in sorted(names.items(), key=lambda x: -len(x[0])):
         tail = rf"(?:{_UNIT})(?:{_TAIL})?|(?:{_TAIL})" if name == "경기" else rf"(?:{_UNIT})?(?:{_TAIL})?"
         pats.append((re.compile(rf"(?<![가-힣]){re.escape(name)}(?:{tail})(?![가-힣])"), rid))
+        centers.append((re.compile(rf"(?<![가-힣]){re.escape(name)}(?:{_UNIT})?창조경제혁신센터"), rid))
     rg._text_sido_patterns = pats
+    rg._center_sido_patterns = centers
     return pats
+
+
+def _title_sidos(title: str | None, rg: RegionGraph) -> set[str]:
+    """공고 제목의 시도. 지역명 낱말에 더해 "대전창조경제혁신센터"처럼 시도별 창조경제혁신센터 이름도 그 시도로 본다
+    (테크노파크·진흥원은 전국 대상 사업도 많아 넣지 않는다, 2026-12-02)."""
+    out = sidos_in_text(title, rg)
+    _text_patterns(rg)
+    for pat, rid in rg._center_sido_patterns:
+        if pat.search(title or ""):
+            out.add(rid)
+    return out
 
 
 def sidos_in_text(text: str | None, rg: RegionGraph) -> set[str]:
@@ -136,17 +150,22 @@ def maybe_regional_sidos(n: dict, rg: RegionGraph) -> set[str]:
     조건: 기업마당이 16개 시도를 모두 태그했고(ALL_SIDO_TAGGED), 제목에 시도 이름이 있고, 주관 기관 시도가 있으면 제목 시도가
     그 안에 든다(예: "청년창업가 정주여건 지원(대구 AI 활용 …)", 주관 대구). 주관 기관 시도를 모르면(중기부 등 중앙부처) 제목 시도만
     본다(예: "2026년 전남 창업BuS 프로그램", 2026-12-02 넓힘). 제목 지역명이 '누가 신청하나'가 아니라 '어디서 하는 사업이냐'일
-    수 있어(제주 로케이션 영상 지원 등) 빼지 않고 뒤로 보내며 표시만 한다. 사용자 결정(2026-12-02, 팀 검토 전)."""
+    수 있어(제주 로케이션 영상 지원 등) 빼지 않고 뒤로 보내며 표시만 한다. 사용자 결정(2026-12-02, 팀 검토 전).
+
+    K-Startup은 지원 지역이 "전국"인 공고(전국으로 보는 것)에서 제목 시도만 본다(예: "대전 팁스타운 …", 2026-12-02 넓힘).
+    주관 기관 이름은 보지 않는다(서울과학기술대학교·서울올림픽기념국민체육진흥공단처럼 전국 대상 기관이 많다)."""
     scope, _ = notice_region(n, rg)
-    if scope != NATIONAL or n.get("region_scope_hint") != "ALL_SIDO_TAGGED":
+    if scope != NATIONAL:
         return set()
     ids = list(n.get("region_concept_ids") or [])
-    if NATIONWIDE in ids:
+    if str(n.get("notice_id", "")).startswith("KSTARTUP:") or n.get("source") == "KSTARTUP":
+        return _title_sidos(n.get("title"), rg) if NATIONWIDE in ids else set()
+    if n.get("region_scope_hint") != "ALL_SIDO_TAGGED" or NATIONWIDE in ids:
         return set()
     org: set[str] = set()
     for rid in ids:
         org |= sido_of(rid, rg)
-    in_title = sidos_in_text(n.get("title"), rg)
+    in_title = _title_sidos(n.get("title"), rg)
     if not in_title:
         return set()
     return in_title if (not org or in_title <= org) else set()
