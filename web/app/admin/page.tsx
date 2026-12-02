@@ -121,6 +121,9 @@ export default function AdminPage() {
   return (
     <main>
       <h1>운영 현황</h1>
+      <Link href="/admin/monitoring" className="btn primary btn-big">
+        📈 모니터링 열기 (지표·Grafana)
+      </Link>
       <OpsStatus />
       <h2 className="sub">시스템 상태</h2>
       <div className="muted">
@@ -132,8 +135,6 @@ export default function AdminPage() {
         <Link href="/admin/reviews">요건 검수 큐</Link>
         {" · "}
         <Link href="/admin/reports">오류 제보</Link>
-        {" · "}
-        <Link href="/admin/monitoring">모니터링</Link>
       </div>
       <div className="status-grid">
         {KINDS.map(({ kind, title, desc }) => {
