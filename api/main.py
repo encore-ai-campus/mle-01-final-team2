@@ -38,10 +38,16 @@ def create_app() -> FastAPI:
 
     settings = get_settings()
     _log_deploy_problems(settings)
-    app = FastAPI(title=settings.app_name, version="0.1.0")
+    # API 문서(/docs·/redoc·/openapi.json)는 로컬에서만 연다. 배포에서는 엔드포인트 목록을 밖에 보이지 않는다(보안 점검 2026-12-02)
+    local = settings.environment == "local"
+    app = FastAPI(title=settings.app_name, version="0.1.0", docs_url="/docs" if local else None,
+                  redoc_url="/redoc" if local else None, openapi_url="/openapi.json" if local else None)
     app.state.metrics = Metrics(DataCollector(_loaded_engine, data_snapshot, data_as_of))
     install(app, app.state.metrics, settings.metrics_token, settings.environment)
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"])
+    from .core.security import BodyLimitMiddleware
+
+    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)  # 본문 상한(로그인 확인 전에 큰 본문을 읽지 않게)
     app.include_router(health.router)
     app.include_router(eligibility.router)
     app.include_router(chat.router)

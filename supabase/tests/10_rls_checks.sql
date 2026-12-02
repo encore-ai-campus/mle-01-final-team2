@@ -51,7 +51,7 @@ insert into public.applications (user_id, notice_id, document_type, form_source,
 select t.expect_fail($q$select * from public.ingest_runs$q$, '사용자가 수집 이력 읽기');
 select t.expect_fail($q$select * from public.review_queue$q$, '사용자가 검수 큐 읽기');
 select t.expect_fail($q$insert into public.audit_logs (action, allowed) values ('x', true)$q$, '사용자가 감사 로그 쓰기');
-select t.expect_count($q$select 1 where public.is_admin()$q$, 0, 'A는 관리자 아님');
+select t.expect_fail($q$select public.is_admin()$q$, '사용자가 is_admin() RPC 실행(20261203 보안 강화)');
 
 -- 알림(20261202000000_alerts.sql): 관심 공고·알림 설정은 자기 것만, 발송 기록은 서비스 키만
 insert into public.saved_notices (user_id, notice_id) values (auth.uid(), 'BIZINFO:1');
@@ -110,10 +110,13 @@ select t.expect_fail($q$insert into public.alert_deliveries (user_id, kind, noti
 delete from public.user_conditions where id = '00000000-0000-0000-0000-0000000000d1';
 select t.expect_count($q$select 1 from public.alert_settings where condition_id is null and email_enabled$q$, 1, '조건을 지우면 알림 설정의 조건만 비움');
 update public.profiles set role = 'admin' where user_id = '00000000-0000-0000-0000-00000000000a';
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select t.expect_count($q$select 1 where public.is_admin()$q$, 0, '서비스 키로 본 B는 관리자 아님');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select t.expect_count($q$select 1 where public.is_admin()$q$, 1, '승격 뒤 A는 관리자(서비스 키로 확인)');
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
-select t.expect_count($q$select 1 where public.is_admin()$q$, 1, '승격 뒤 A는 관리자');
 select t.expect_count($q$select 1 from public.messages$q$, 2, 'A가 보는 자기 대화 메시지(질문+답)');
 reset role;
 
@@ -125,5 +128,29 @@ select t.expect_count($q$select 1 from public.saved_notices$q$, 0, '탈퇴 뒤 �
 select t.expect_count($q$select 1 from public.alert_settings$q$, 0, '탈퇴 뒤 남은 알림 설정');
 select t.expect_count($q$select 1 from public.alert_deliveries$q$, 0, '탈퇴 뒤 남은 발송 기록');
 select t.expect_count($q$select 1 from public.audit_logs$q$, 1, '탈퇴 뒤에도 남는 감사 로그');
+-- SECURITY DEFINER 함수 실행 권한(20261203000000_security_hardening.sql): anon·authenticated·PUBLIC은 못 부르고 서비스 키만
+do $$
+declare f regprocedure; r text;
+begin
+  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname in ('handle_new_user', 'is_admin', 'rls_auto_enable') loop
+    foreach r in array array['anon', 'authenticated'] loop
+      if has_function_privilege(r, f, 'execute') then raise exception 'FAIL: %이 % 를 실행할 수 있다', r, f; end if;
+    end loop;
+    if exists (select 1 from information_schema.routine_privileges
+               where routine_schema = 'public' and routine_name = split_part(f::text, '(', 1) and grantee = 'PUBLIC') then
+      raise exception 'FAIL: PUBLIC이 % 를 실행할 수 있다', f;
+    end if;
+    if not has_function_privilege('service_role', f, 'execute') then raise exception 'FAIL: service_role이 % 를 실행할 수 없다', f; end if;
+    raise notice 'OK (막힘): anon·authenticated의 % 실행', f;
+  end loop;
+  if (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname in ('handle_new_user', 'is_admin', 'rls_auto_enable')) < 3 then
+    raise exception 'FAIL: 점검할 정의자 함수 3개가 다 있지 않다';
+  end if;
+end $$;
+-- 권한을 거둔 뒤에도 가입 트리거는 돈다
+insert into auth.users values ('00000000-0000-0000-0000-00000000000c', 'c@test.local');
+select t.expect_count($q$select 1 from public.profiles where user_id = '00000000-0000-0000-0000-00000000000c'$q$, 1, '권한 회수 뒤 가입 트리거');
 drop schema t cascade;
 \echo 'ALL RLS CHECKS PASSED'

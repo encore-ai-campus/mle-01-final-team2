@@ -27,10 +27,11 @@ async def chat(req: ChatRequest, graph=Depends(get_orchestrator), user: CurrentU
     from agent.guards import input_guard
     from agent.orchestrator import run_orchestrated as run_events
 
-    from ..core.ratelimit import get_limiter
+    from ..core.ratelimit import get_chat_limiter, get_limiter
 
     limiter = get_limiter()
     limiter.check(user.user_id)  # 주입을 반복한 사용자는 429(입력 거절 자체는 에이전트 입력 가드가 한다)
+    get_chat_limiter().hit(user.user_id)  # 한 계정이 모델 비용을 계속 쓰지 못하게 분·하루 요청 수를 제한한다(429)
     if input_guard(req.question or "") == "INJECTION_BLOCKED":
         limiter.record(user.user_id)
 

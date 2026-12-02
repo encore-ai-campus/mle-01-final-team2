@@ -1,14 +1,22 @@
 # API_DOMAIN으로 오는 HTTPS를 API 컨테이너로 넘긴다. 챗봇 SSE가 끊기지 않게 응답을 바로바로 흘려보낸다.
 {$API_DOMAIN} {
 	encode gzip
-	# 지표는 같은 Docker 네트워크의 수집기만 api:8000/metrics로 읽는다. 밖에서는 막는다
-	respond /metrics 404
+	# 요청 본문 상한 1MB(API의 APP_MAX_BODY_BYTES와 같다). 넘으면 API에 닿기 전에 413. 보안 점검(2026-12-02)
+	request_body {
+		max_size 1MB
+	}
+	# 지표는 같은 Docker 네트워크의 수집기만 api:8000/metrics로 읽는다. 밖에서는 막는다(/metrics/·/metrics?… 포함)
+	respond /metrics* 404
 	reverse_proxy api:8000 {
 		flush_interval -1
 	}
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
+		# API는 JSON·SSE만 낸다. 브라우저가 이 응답을 문서로 그리거나 틀(iframe)에 넣지 못하게 한다
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
 		-Server
 	}
 }

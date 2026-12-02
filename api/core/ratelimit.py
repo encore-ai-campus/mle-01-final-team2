@@ -56,3 +56,46 @@ def get_limiter() -> InjectionLimiter:
         s = get_settings()
         _limiter = InjectionLimiter(s.injection_limit, s.injection_window_min)
     return _limiter
+
+
+class RequestLimiter:
+    """사용자별 요청 수 제한(분·하루 창). 챗봇처럼 외부 모델 비용이 드는 요청에 쓴다.
+
+    가입만 하면 누구나 로그인할 수 있으므로, 한 계정이 챗봇을 계속 불러 모델 비용·서버를 쓰지 못하게 막는다.
+    메모리에만 두고(서버를 다시 켜면 비워짐) 요청 내용은 남기지 않는다. 한도가 0이면 그 창은 끈다.
+    """
+
+    def __init__(self, per_min: int = 10, per_day: int = 200, now=time.monotonic):
+        self.per_min, self.per_day, self.now = per_min, per_day, now
+        self._hits: dict[str, deque[float]] = {}
+        self._lock = threading.Lock()
+
+    def hit(self, key: str) -> None:
+        """한도 안이면 한 번 센다. 넘으면 429(세지 않는다)."""
+        if self.per_min <= 0 and self.per_day <= 0:
+            return
+        with self._lock:
+            t = self.now()
+            q = self._hits.setdefault(key, deque())
+            while q and q[0] < t - 86400:
+                q.popleft()
+            last_min = sum(1 for x in q if x >= t - 60)
+            if (self.per_min > 0 and last_min >= self.per_min) or (self.per_day > 0 and len(q) >= self.per_day):
+                daily = self.per_day > 0 and len(q) >= self.per_day
+                raise api_error(429, "RATE_LIMITED", "요청이 너무 잦습니다. 잠시 뒤 다시 시도해 주세요." if not daily
+                                else "오늘 쓸 수 있는 질문 수를 넘었습니다. 내일 다시 시도해 주세요.",
+                                retry_after_min=(24 * 60) if daily else 1)
+            q.append(t)
+
+
+_chat_limiter: RequestLimiter | None = None
+
+
+def get_chat_limiter() -> RequestLimiter:
+    global _chat_limiter
+    if _chat_limiter is None:
+        from .config import get_settings
+
+        s = get_settings()
+        _chat_limiter = RequestLimiter(s.chat_limit_per_min, s.chat_limit_per_day)
+    return _chat_limiter

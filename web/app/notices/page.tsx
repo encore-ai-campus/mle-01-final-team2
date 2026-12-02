@@ -9,7 +9,7 @@ import AlertSettings from "@/components/AlertSettings";
 import { DdayBadge, DeadlineReminder, NewBadge, SaveStar } from "@/components/NoticeBits";
 import RegionSelect from "@/components/RegionSelect";
 import { apiFetch } from "@/lib/auth";
-import { day, daysLeft, errorMessage, SOURCE } from "@/lib/labels";
+import { day, daysLeft, errorMessage, safeUrl, SOURCE } from "@/lib/labels";
 import { isNewSince, useSaved, useVisitBaseline } from "@/lib/local";
 
 type NoticeSummary = {
@@ -249,7 +249,7 @@ export default function NoticesPage() {
                   {n.detail_url ? (
                     <>
                       {" · "}
-                      <a href={n.detail_url} target="_blank" rel="noreferrer">
+                      <a href={safeUrl(n.detail_url)} target="_blank" rel="noreferrer">
                         공고 원문
                       </a>
                     </>

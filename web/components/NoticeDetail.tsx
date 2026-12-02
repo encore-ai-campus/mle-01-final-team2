@@ -25,6 +25,7 @@ import {
   errorMessage,
   originLabel,
   s,
+  safeUrl,
   sectionLabel,
 } from "@/lib/labels";
 import { loadRegions, regionName, type Region } from "@/lib/regions";
@@ -320,7 +321,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
             {detail.detail_url && (
               <>
                 {" · "}
-                <a href={detail.detail_url} target="_blank" rel="noreferrer">
+                <a href={safeUrl(detail.detail_url)} target="_blank" rel="noreferrer">
                   공고 원문
                 </a>
               </>
@@ -328,7 +329,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
             {detail.apply_url && detail.apply_url !== detail.detail_url && (
               <>
                 {" · "}
-                <a href={detail.apply_url} target="_blank" rel="noreferrer">
+                <a href={safeUrl(detail.apply_url)} target="_blank" rel="noreferrer">
                   신청 페이지
                 </a>
               </>

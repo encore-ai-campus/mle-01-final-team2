@@ -64,6 +64,8 @@ def problems(settings: Settings, env: str | None = None, environ: dict | None = 
         out.append(("ERROR", "LLM_ALLOW_EXTERNAL_ANSWER가 켜져 있습니다. 설명 역할의 외부 모델 허용은 로컬 시험 전용입니다(U-10). 배포에서는 비우세요."))
     if prod and environ.get("VLLM_DATA_POLICY", "").strip() == "external":
         out.append(("WARN", "VLLM_DATA_POLICY=external입니다. 배포는 RunPod vLLM(self_hosted)을 씁니다."))
+    if prod and environ.get("LANGFUSE_CAPTURE_CONTENT", "").strip() == "1":
+        out.append(("ERROR", "LANGFUSE_CAPTURE_CONTENT=1입니다. 질문 원문·조건 값이 외부 관측 서비스로 나갑니다(로컬 시험 전용). 배포에서는 비우세요."))
     if not (settings.neo4j_uri and settings.neo4j_user and settings.neo4j_password):
         out.append(("WARN", "NEO4J_* 설정이 없습니다. 근거 경로 그래프와 용어 정의가 빠집니다."))
     if prod and not settings.metrics_token:
