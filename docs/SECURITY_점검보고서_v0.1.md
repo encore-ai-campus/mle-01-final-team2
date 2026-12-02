@@ -74,6 +74,7 @@
 | W-5 | Info | `web/lib/auth.ts:25` | 토큰을 localStorage에 둔다(implicit flow). 쿠키를 안 쓰므로 CSRF는 해당 없지만 XSS가 나면 토큰을 읽힌다. `dangerouslySetInnerHTML`·마크다운 렌더러 없음, 모델 답변은 텍스트로만 그림 | 권고: PKCE 흐름으로 바꾸고 CSP script-src를 좁힌다(R-6) | grep 확인 |
 | W-6 | Info | `web/` 전체 | `NEXT_PUBLIC_*` 사용 없음. Supabase 주소·publishable 키는 API가 내보내며 비밀·서비스 키는 거름(`me.py _public_key`) | 문제 없음 | — |
 | D-2 | Info | `deploy/aws/docker-compose.yml`, `api/Dockerfile` | 확인함: 80·443만 밖으로, privileged 없음, API는 uid 10001 비루트, 파이프라인은 1000, data는 읽기 전용(reviews만 쓰기) | 문제 없음 | — |
+| M-1 | Info | `origin/feat/admin-monitoring`(병합 전): `api/routers/monitoring.py`, `api/services/monitoring.py`, `web/app/api/admin/monitoring/route.ts`, `web/app/admin/monitoring/page.tsx` | 가볍게 확인함: 요약 API는 `require_admin`, 경로 매개변수 없음, Grafana 링크·iframe 주소는 서버 환경변수에서 http(s)만(`_safe_url`). 웹 CSP에 `frame-src 'self' https://*.grafana.net`을 넣어 iframe이 막히지 않게 함 | 문제 없음. 병합 뒤 다시 보기 | — |
 | G-2 | Info | `.github/workflows/*.yml` | 확인함: `pull_request_target` 없음, 기본 권한 `contents: read`, 배포는 OIDC+environment(production). `run:`에 들어가는 값은 `github.sha`와 관리자만 바꾸는 `vars.*`뿐(PR 제목·브랜치 이름 같은 신뢰할 수 없는 값 없음) | 문제 없음 | — |
 
 ## 4. 고친 것(파일)
