@@ -119,3 +119,5 @@ crontab -l | grep jiwongak-alerts               # 들어갔는지 확인
 | 4 | 서버 `.env`에 `ALERT_EMAIL_FROM`·`ALERT_SITE_URL`·`AWS_REGION`, `deploy-aws` 실행 | 사용자 |
 | 5 | `send_alerts.sh`(건수) → `--send` 시험 | 사용자(또는 Claude가 결과 확인) |
 | 6 | `--install-cron` | 사용자 |
+
+운영 상태(2026-12-02, 사용자 결정·팀 검토 전): 1~6 완료. 도메인 `jiwongak.site` 인증(DKIM·MAIL FROM·DMARC), 보내는 주소 `alerts@jiwongak.site`, Gmail 시험 메일 받은편지함 도착(DKIM·SPF·DMARC 통과). 서버 ubuntu crontab에 매일 KST 09:00 `--send`(수집 05:30 뒤), 기록은 `data/pipeline/alerts.log`. 아직 샌드박스라 인증한 받는 주소로만 간다(2번 실사용은 남음).
