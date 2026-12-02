@@ -200,7 +200,8 @@ def deliver(p: list[dict], db, email_of: Callable[[str], str | None], send: Call
                 send(to, subject, body)
                 status = "SENT"
             except Exception as e:  # noqa: BLE001
-                print(f"발송 실패 1건: {type(e).__name__}")
+                code = ((getattr(e, "response", None) or {}).get("Error") or {}).get("Code")  # 주소·메시지는 찍지 않는다
+                print(f"발송 실패 1건: {type(e).__name__}{f' ({code})' if code else ''}")
                 status = "FAILED"
         rows = [{"user_id": uid, "kind": kind, "notice_id": n["notice_id"], "status": status, "sent_at": now.isoformat()}
                 for kind in ("DEADLINE", "NEW_NOTICE") for n in item[kind]]
