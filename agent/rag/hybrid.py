@@ -96,10 +96,10 @@ class HybridRetriever:
 
     def match_signals(self, query: str, allowed_notices: set[str] | None = None) -> dict:
         """'맞는 공고 없음' 신호(`tools.graphrag.no_match`). 벡터를 못 쓰면 BM25 덮음만 본다."""
-        from tools.graphrag.no_match import decide
+        from tools.graphrag.no_match import coverage, decide
 
         allowed = set(allowed_notices) if allowed_notices is not None else None
-        cov = self.bm25.coverage(query, allowed)
+        cov = coverage(self.bm25, query, allowed)
         top1 = None
         if self.dense_ready and query.strip():
             qv = self._qvec(query)
@@ -107,7 +107,7 @@ class HybridRetriever:
                 ok = (lambda cid: (c := self.by_id.get(cid)) is not None and c["notice_id"] in allowed) if allowed is not None                     else (lambda cid: cid in self.by_id)
                 res = self.dense.search(qv, ok, top=1)  # type: ignore[union-attr]
                 top1 = float(res[0][1]) if res else 0.0
-        return {"coverage": round(cov, 4), "dense_top1": None if top1 is None else round(top1, 4), "no_match": decide(cov, top1)}
+        return {"coverage": None if cov is None else round(cov, 4), "dense_top1": None if top1 is None else round(top1, 4), "no_match": decide(cov, top1)}
 
     def search(self, query: str, allowed_notices: set[str] | None = None, top: int = 20) -> list[tuple[float, dict]]:
         return [(h["score"], h["chunk"]) for h in self.search_detailed(query, allowed_notices, top)["hits"]]
