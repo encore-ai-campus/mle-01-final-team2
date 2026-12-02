@@ -46,7 +46,7 @@ resource "aws_eip" "api" {
   tags = { Name = "jiwongak-api" }
 
   lifecycle {
-    prevent_destroy = true # 공인 IP(52.78.78.0)가 바뀌면 API 주소(sslip.io)·Vercel 설정이 깨진다
+    prevent_destroy = true # 공인 IP(52.78.78.0)가 바뀌면 API 주소(api.jiwongak.site A 레코드·sslip.io)·Vercel 설정이 깨진다
   }
 }
 

@@ -162,6 +162,17 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
 | ECR 저장소 | `jiwongak/api` | 비공개, 푸시 때 취약점 검사, AES256, 최근 이미지 10개만 남김. 서버 역할에 인라인 `ecr-pull` |
 | 웹(Vercel) | 프로젝트 `jiwongak` → **https://jiwongak-three.vercel.app** | `jiwongak.vercel.app`은 다른 프로젝트가 이미 쓰는 이름이라 Vercel이 `-three`를 붙였다. CLI(`vercel deploy --prod`, `web/`)로 올린다. 조직에 Vercel GitHub 앱이 없어 저장소 자동 연결은 못 했다. 환경 변수 `API_BASE_URL=https://52-78-78-0.sslip.io` |
 
+**도메인 `jiwongak.site`(2026-12-02, 사용자 결정·팀 검토 전)**. Vercel에서 사서 DNS도 Vercel이 관리한다(1년, 자동 갱신).
+
+| 쓰임 | 주소 | 설정 |
+|---|---|---|
+| 웹 | **https://www.jiwongak.site** | Vercel 프로젝트 `jiwongak`에 연결. `jiwongak.site`는 www로 308 이동. 예전 `jiwongak-three.vercel.app`도 그대로 열린다 |
+| API | **https://api.jiwongak.site** | DNS A 레코드 `api` → 탄력적 IP. 서버 `.env` `API_DOMAIN="api.jiwongak.site, 52-78-78-0.sslip.io"`(Caddy가 두 주소 모두 인증서를 받는다). Vercel `API_BASE_URL`과 GitHub 변수 `API_DOMAIN`은 새 주소 |
+| 알림 메일 | `alerts@jiwongak.site` | SES 도메인 자격 증명(Easy DKIM CNAME 3개, MAIL FROM `mail.jiwongak.site` MX·SPF, `_dmarc` `p=none`). [GUIDE_SES_메일발송](GUIDE_SES_메일발송_v0.1.md) |
+| 로그인 | Supabase Auth URL 설정 | Site URL `https://www.jiwongak.site`, Redirect URLs에 `https://www.jiwongak.site/**` 추가(예전 주소는 남겨 둔다) |
+
+서버 `APP_CORS_ORIGINS`는 `["https://www.jiwongak.site","https://jiwongak.site","https://jiwongak-three.vercel.app"]`, `ALERT_SITE_URL=https://www.jiwongak.site`. 바꾸기 전 `.env`는 서버 `~/jiwongak/.env.bak-20261202-domain`에 있다.
+
 첫 배포(2026-11-30): `/health`·`/health/graph` 정상, LLM 없이(규칙 문장) 운영, 로그인 없는 판정 401, 밖에서 `/metrics` 404, 서버 `APP_CORS_ORIGINS`는 위 웹 주소와 `http://localhost:3000`.
 
 예상 비용은 월 약 25달러다(서버 $0.026/h, 공인 IP, 디스크 20GB). 서버를 멈춰도 공인 IP와 디스크 비용은 계속 나온다.

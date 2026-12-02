@@ -37,6 +37,7 @@
 2. **Identities → Create identity**
    - 도메인이 있으면 **Domain**을 고른다(권장). DKIM(Easy DKIM, RSA 2048)을 켜고, 안내된 CNAME 3개를 도메인 DNS에 넣는다. 몇 분~몇 시간 뒤 "Verified"가 된다.
    - 도메인이 없으면 **Email address**로 보내는 주소 하나를 인증한다(받은 확인 메일의 링크 클릭). 발표·시연용으로 충분하다.
+   - 운영 값(2026-12-02): 도메인 `jiwongak.site`(Vercel DNS), Custom MAIL FROM `mail.jiwongak.site`. 네이버·Gmail 주소를 보내는 주소로 쓰면 Gmail이 DMARC 정렬 실패로 반송하므로(2026-12-02 확인) 도메인 주소 `alerts@jiwongak.site`로 보낸다.
 3. 도메인을 쓰면 SPF(`v=spf1 include:amazonses.com ~all`)와 DMARC(`_dmarc` TXT, 처음엔 `p=none`)도 넣는다. 스팸함으로 가는 것을 줄인다.
 
 ## 2. 샌드박스 해제(실제 사용자에게 보내려면)
@@ -61,7 +62,7 @@
 
 ```
 ALERT_EMAIL_FROM=알림 <alerts@인증한도메인>     # §1에서 인증한 주소
-ALERT_SITE_URL=https://jiwongak-three.vercel.app  # 메일 속 공고 링크 앞부분
+ALERT_SITE_URL=https://www.jiwongak.site  # 메일 속 공고 링크 앞부분
 AWS_REGION=ap-northeast-2
 ```
 
