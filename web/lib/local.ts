@@ -1,7 +1,10 @@
 "use client";
-// 이 기기 브라우저(localStorage)에만 두는 편의 기능: 관심 공고(★), 마지막 방문 시각(새 공고 표시), 저장 조건.
-// 사용자 결정(2026-12-01, 팀 검토 전): 서버(Supabase) 표는 만들지 않고 서버로 보내지도 않는다. 저장소를 못 쓰면(사생활 보호 창 등) 조용히 건너뛴다.
+// 이 기기 브라우저(localStorage)에 두는 편의 기능: 관심 공고(★), 마지막 방문 시각(새 공고 표시), 저장 조건.
+// 사용자 결정(2026-12-01, 팀 검토 전): 서버로 보내지 않는다. 저장소를 못 쓰면(사생활 보호 창 등) 조용히 건너뛴다.
+// 사용자 결정(2026-12-02, 팀 검토 전): 관심 공고만은 로그인하면 서버에 둔다(아래 "관심 공고"). 방문 시각·저장 조건은 그대로 이 기기에만.
 import { useCallback, useEffect, useState } from "react";
+
+import { apiFetch, supabase } from "@/lib/auth";
 
 import type { ProfileForm } from "@/lib/profile";
 import { EMPTY_PROFILE } from "@/lib/profile";
@@ -33,6 +36,10 @@ const ls = () => window.localStorage;
 const ss = () => window.sessionStorage;
 
 /* ---------- 관심 공고 ---------- */
+// 사용자 결정(2026-12-02, 팀 검토 전): 로그인하면 관심 공고를 서버(/api/me/saved-notices, Supabase saved_notices)에 둔다.
+// 로그아웃 상태이거나 서버가 401·503 등으로 못 받으면 예전처럼 이 기기 브라우저에만 둔다.
+// 처음 로그인하면 브라우저에 있던 관심 공고를 한 번 서버로 올린다(사용자 ID별로 한 번).
+// 서버 목록의 사본(제목·마감일 포함)은 화면을 빨리 그리려고 브라우저에 두고, 로그아웃하면 지운다.
 export type SavedNotice = {
   notice_id: string;
   title: string;
@@ -41,14 +48,36 @@ export type SavedNotice = {
   organization?: string | null;
   saved_at: string;
 };
+type ServerCopy = { user_id: string; items: SavedNotice[] };
+type ServerItem = { notice_id: string; saved_at: string | null; title: string | null; deadline: string | null; source: string | null; organization: string | null };
 
-export function loadSaved(): SavedNotice[] {
-  const v = read<SavedNotice[]>(ls, SAVED_KEY);
-  return Array.isArray(v) ? v.filter((x) => x && typeof x.notice_id === "string") : [];
+const SERVER_KEY = "jiwongak.savedServer.v1"; // 로그인 사용자의 서버 목록 사본
+const MERGED_KEY = "jiwongak.savedMerged.v1"; // 브라우저 목록을 이미 서버로 올린 사용자 ID들
+
+let serverUser: string | null = null; // 서버 저장을 쓰는 로그인 사용자. null이면 브라우저 저장
+let syncedFor: string | null | undefined; // 마지막으로 맞춘 사용자(undefined = 아직 안 맞춤)
+let syncing: Promise<void> | null = null;
+let authHooked = false;
+
+const validList = (v: unknown): SavedNotice[] =>
+  Array.isArray(v) ? v.filter((x): x is SavedNotice => !!x && typeof (x as SavedNotice).notice_id === "string") : [];
+
+function loadLocal(): SavedNotice[] {
+  return validList(read<SavedNotice[]>(ls, SAVED_KEY));
 }
 
-function storeSaved(list: SavedNotice[]) {
-  write(ls, SAVED_KEY, list);
+export function loadSaved(): SavedNotice[] {
+  if (serverUser) {
+    const c = read<ServerCopy>(ls, SERVER_KEY);
+    if (c?.user_id === serverUser) return validList(c.items);
+  }
+  return loadLocal();
+}
+
+/** 지금 관심 공고를 어디에 두는지: server(내 계정) / local(이 기기 브라우저) */
+export const savedMode = (): "server" | "local" => (serverUser ? "server" : "local");
+
+function notify() {
   try {
     window.dispatchEvent(new Event(EVENT));
   } catch {
@@ -56,14 +85,97 @@ function storeSaved(list: SavedNotice[]) {
   }
 }
 
+function storeSaved(list: SavedNotice[]) {
+  if (serverUser) write(ls, SERVER_KEY, { user_id: serverUser, items: list } satisfies ServerCopy);
+  else write(ls, SAVED_KEY, list);
+  notify();
+}
+
+const savedUrl = (id: string) => `/api/me/saved-notices/${encodeURIComponent(id)}`;
+
+async function currentUserId(): Promise<string | null> {
+  const sb = await supabase();
+  if (!sb) return null;
+  const { data } = await sb.auth.getSession();
+  return data.session?.user?.id ?? null;
+}
+
+function switchToLocal() {
+  if (serverUser) write(ls, SERVER_KEY, null);
+  serverUser = null;
+  notify();
+}
+
+/** 로그인 사용자의 서버 목록을 읽어 사본을 만든다. 처음이면 브라우저 목록을 먼저 올린다 */
+async function syncSaved(): Promise<void> {
+  const uid = await currentUserId().catch(() => null);
+  if (uid === syncedFor) return;
+  syncedFor = uid;
+  if (!uid) return switchToLocal();
+  const r = await apiFetch("/api/me/saved-notices").catch(() => null);
+  if (!r?.ok) return switchToLocal(); // 401·503(서버 저장 설정 없음)·연결 실패: 브라우저 저장
+  const d = (await r.json().catch(() => null)) as { items?: ServerItem[] } | null;
+  if (!d?.items) return switchToLocal();
+  const local = loadLocal();
+  const byId = new Map(local.map((x) => [x.notice_id, x]));
+  const have = new Set(d.items.map((x) => x.notice_id));
+  const items: SavedNotice[] = d.items.map((x) => ({
+    notice_id: x.notice_id,
+    title: x.title ?? byId.get(x.notice_id)?.title ?? x.notice_id,
+    deadline: x.deadline ?? byId.get(x.notice_id)?.deadline ?? null,
+    source: x.source ?? byId.get(x.notice_id)?.source ?? null,
+    organization: x.organization ?? byId.get(x.notice_id)?.organization ?? null,
+    saved_at: x.saved_at ?? new Date().toISOString(),
+  }));
+  const merged = read<string[]>(ls, MERGED_KEY) ?? [];
+  if (!merged.includes(uid)) {
+    let ok = true;
+    for (const n of local.filter((x) => !have.has(x.notice_id))) {
+      const res = await apiFetch(savedUrl(n.notice_id), { method: "PUT" }).catch(() => null);
+      if (res?.ok) items.push(n);
+      else ok = false;
+    }
+    if (ok) write(ls, MERGED_KEY, [...merged, uid]); // 하나라도 못 올렸으면 다음에 다시 시도한다
+  }
+  write(ls, SERVER_KEY, { user_id: uid, items } satisfies ServerCopy);
+  serverUser = uid;
+  notify();
+}
+
+function ensureSync(): Promise<void> {
+  if (!authHooked) {
+    authHooked = true;
+    supabase().then((sb) =>
+      sb?.auth.onAuthStateChange((event) => {
+        if (event === "SIGNED_IN" || event === "SIGNED_OUT") setTimeout(() => void ensureSync(), 0); // 콜백 안에서 세션을 다시 읽지 않게 미룬다
+      }),
+    );
+  }
+  if (!syncing) syncing = syncSaved().finally(() => (syncing = null));
+  return syncing;
+}
+
+/** 서버가 못 받았을 때. 로그인이 풀렸거나(401) 서버 저장을 못 쓰면(503·연결 실패) 브라우저 저장으로 돌아가 같은 변경을 적용한다 */
+function serverFailed(status: number, before: SavedNotice[], apply: (cur: SavedNotice[]) => SavedNotice[]) {
+  if (status === 0 || status === 401 || status === 503) {
+    switchToLocal();
+    storeSaved(apply(loadLocal()));
+  } else storeSaved(before); // 그 밖(상한 초과 등): 되돌린다
+}
+
 /** 관심 공고 목록과 토글. 같은 화면의 다른 별 버튼·배너도 함께 바뀐다(창 사이에는 storage 이벤트) */
 export function useSaved() {
   const [saved, setSaved] = useState<SavedNotice[]>([]);
+  const [mode, setMode] = useState<"server" | "local">("local");
   useEffect(() => {
-    const sync = () => setSaved(loadSaved());
+    const sync = () => {
+      setSaved(loadSaved());
+      setMode(savedMode());
+    };
     sync();
     window.addEventListener(EVENT, sync);
     window.addEventListener("storage", sync);
+    void ensureSync();
     return () => {
       window.removeEventListener(EVENT, sync);
       window.removeEventListener("storage", sync);
@@ -72,12 +184,18 @@ export function useSaved() {
   const isSaved = useCallback((id: string) => saved.some((x) => x.notice_id === id), [saved]);
   const toggle = useCallback((n: Omit<SavedNotice, "saved_at">) => {
     const cur = loadSaved();
-    const next = cur.some((x) => x.notice_id === n.notice_id)
-      ? cur.filter((x) => x.notice_id !== n.notice_id)
-      : [...cur, { ...n, saved_at: new Date().toISOString() }];
-    storeSaved(next);
+    const on = cur.some((x) => x.notice_id === n.notice_id);
+    const apply = (list: SavedNotice[]) =>
+      on ? list.filter((x) => x.notice_id !== n.notice_id) : [...list.filter((x) => x.notice_id !== n.notice_id), { ...n, saved_at: new Date().toISOString() }];
+    storeSaved(apply(cur));
+    if (serverUser)
+      apiFetch(savedUrl(n.notice_id), { method: on ? "DELETE" : "PUT" })
+        .then((r) => {
+          if (!r.ok) serverFailed(r.status, cur, apply);
+        })
+        .catch(() => serverFailed(0, cur, apply));
   }, []);
-  return { saved, isSaved, toggle };
+  return { saved, isSaved, toggle, mode };
 }
 
 /* ---------- 새 공고(마지막 방문 뒤) ---------- */

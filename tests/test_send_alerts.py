@@ -1,0 +1,175 @@
+"""알림 발송 도구(tools/send_alerts.py) 시험. Supabase·SES·Auth 관리자 API는 가짜로 바꾼다. 네트워크 없이 돈다.
+
+실행: python -m unittest tests.test_send_alerts -v
+"""
+import io
+import sys
+import unittest
+from contextlib import redirect_stdout
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from tools import send_alerts as S  # noqa: E402
+from tools.graphrag.regions import RegionGraph  # noqa: E402
+
+A = "00000000-0000-0000-0000-00000000000a"
+B = "00000000-0000-0000-0000-00000000000b"
+SEOUL, BUSAN = "REGION:1100000000", "REGION:2600000000"
+NOW = datetime(2026, 12, 2, 0, 0, tzinfo=timezone.utc)  # KST 2026-12-02 09:00
+
+
+def notice(nid, end=None, pub="2026-12-02T08:00:00+09:00", region=None, title=None, is_open=True):
+    return {"notice_id": nid, "title": title or f"공고 {nid}", "application_end": end, "published_at": pub, "is_open": is_open,
+            "region_concept_ids": [region] if region else [], "region_tags_hint": [], "region_scope_hint": None}
+
+
+NOTICES = {n["notice_id"]: n for n in [
+    notice("N:soon", end="2026-12-04", pub="2026-11-01"),      # D-2
+    notice("N:far", end="2026-12-30", pub="2026-11-01"),       # D-28
+    notice("N:past", end="2026-12-01", pub="2026-11-01"),      # 마감 지남
+    notice("N:seoul", end="2026-12-31", region=SEOUL),
+    notice("N:busan", end="2026-12-31", region=BUSAN),
+    notice("N:old", end="2026-12-31", pub="2026-11-20"),       # 하루보다 오래전 게시
+]}
+
+
+class FakeDb:
+    def __init__(self, tables):
+        self.tables = tables
+        self.upserts = []
+
+    def select(self, table, columns="*", filters=None, order=None, limit=None):
+        rows = self.tables.get(table, [])
+        for k, v in (filters or {}).items():
+            op, _, val = v.partition(".")
+            if op == "eq":
+                rows = [r for r in rows if str(r.get(k)).lower() == val]
+            elif op == "in":
+                ids = set(val.strip("()").split(","))
+                rows = [r for r in rows if r.get(k) in ids]
+        return [dict(r) for r in rows]
+
+    def upsert(self, table, rows, on_conflict, ignore_duplicates=False, returning=False):
+        self.upserts.append((table, on_conflict, rows))
+        return []
+
+
+def state(**over):
+    base = {"settings": [{"user_id": A, "deadline_days": 3, "new_notices": True, "condition_id": "C1", "consent_at": "2026-12-01"}],
+            "saved": [{"user_id": A, "notice_id": x} for x in ("N:soon", "N:far", "N:past", "N:gone")],
+            "deliveries": [], "conditions": {"C1": {"id": "C1", "user_id": A, "conditions": {"region": SEOUL}}}}
+    return {**base, **over}
+
+
+class PlanTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rg = RegionGraph()
+
+    def test_deadline_and_new_with_region(self):
+        p = S.plan(state(), NOTICES, self.rg, NOW)
+        self.assertEqual(len(p), 1)
+        self.assertEqual([n["notice_id"] for n in p[0]["DEADLINE"]], ["N:soon"])  # 3일 안 · 지난 것·모르는 ID 빼고
+        new = {n["notice_id"] for n in p[0]["NEW_NOTICE"]}
+        self.assertIn("N:seoul", new)
+        self.assertNotIn("N:busan", new)  # 고른 조건이 서울 → 다른 시도 공고는 뺀다
+        self.assertNotIn("N:old", new)
+        self.assertEqual(S.counts(p), {"users": 1, "DEADLINE": 1, "NEW_NOTICE": len(new)})
+
+    def test_dedupe_failed_retry_and_since(self):
+        deliveries = [{"user_id": A, "kind": "DEADLINE", "notice_id": "N:soon", "status": "SENT", "sent_at": "2026-12-01T00:00:00Z"},
+                      {"user_id": A, "kind": "NEW_NOTICE", "notice_id": "N:seoul", "status": "FAILED", "sent_at": "2026-12-01T00:00:00Z"},
+                      {"user_id": A, "kind": "NEW_NOTICE", "notice_id": "N:x", "status": "SENT", "sent_at": "2026-12-03T00:00:00Z"}]
+        p = S.plan(state(deliveries=deliveries), NOTICES, self.rg, NOW)
+        self.assertEqual(p, [])  # 마감 알림은 이미 보냄, 새 공고는 마지막 발송(12-03) 뒤에 올라온 것이 없음
+        deliveries[2]["sent_at"] = "2026-11-30T00:00:00Z"
+        p = S.plan(state(deliveries=deliveries), NOTICES, self.rg, NOW)
+        self.assertIn("N:seoul", [n["notice_id"] for n in p[0]["NEW_NOTICE"]])  # 실패한 것은 다시 보낸다
+
+    def test_no_region_cap_and_off(self):
+        many = {f"N:{i}": notice(f"N:{i}", end="2026-12-31", region=BUSAN) for i in range(15)}
+        st = state(saved=[], conditions={})
+        p = S.plan(st, many, self.rg, NOW)
+        self.assertEqual(len(p[0]["NEW_NOTICE"]), S.NEW_CAP)  # 조건이 없으면 지역을 거르지 않고 10건까지
+        st["settings"][0]["new_notices"] = False
+        self.assertEqual(S.plan(st, many, self.rg, NOW), [])
+
+    def test_fetch_state_only_enabled_with_consent(self):
+        db = FakeDb({"alert_settings": [{"user_id": A, "email_enabled": True, "consent_at": "x", "condition_id": None},
+                                        {"user_id": B, "email_enabled": True, "consent_at": None, "condition_id": None}],
+                     "saved_notices": [{"user_id": A, "notice_id": "N:1"}, {"user_id": B, "notice_id": "N:2"}],
+                     "alert_deliveries": [], "user_conditions": []})
+        st = S.fetch_state(db)
+        self.assertEqual([s["user_id"] for s in st["settings"]], [A])
+        self.assertEqual(st["saved"], [{"user_id": A, "notice_id": "N:1"}])
+        self.assertEqual(S.fetch_state(FakeDb({"alert_settings": []}))["settings"], [])
+
+
+class DeliverTest(unittest.TestCase):
+    def test_send_records_and_hides_addresses(self):
+        rg = RegionGraph()
+        p = S.plan(state(), NOTICES, rg, NOW)
+        p.append({"user_id": B, "DEADLINE": [NOTICES["N:far"]], "NEW_NOTICE": []})
+        db, sent = FakeDb({}), []
+        emails = {A: "a@example.test", B: None}
+        out = io.StringIO()
+        with redirect_stdout(out):
+            res = S.deliver(p, db, emails.get, lambda to, subj, body: sent.append((to, subj, body)), NOW, "https://site.test")
+        self.assertEqual(len(sent), 1)
+        to, subj, body = sent[0]
+        self.assertEqual(to, "a@example.test")
+        self.assertIn("관심 공고 마감 임박 1건", subj)
+        self.assertIn("D-2", body)
+        self.assertIn("https://site.test/notices/N:soon", body)
+        self.assertIn("끌 수 있습니다", body)
+        self.assertEqual(res["DEADLINE:SKIPPED"], 1)  # 주소가 없는 사용자
+        self.assertEqual(res["DEADLINE:SENT"], 1)
+        rows = [r for _, _, rs in db.upserts for r in rs]
+        self.assertTrue(all(set(r) == {"user_id", "kind", "notice_id", "status", "sent_at"} for r in rows))  # 이메일 컬럼 없음
+        self.assertTrue(all(oc == "user_id,kind,notice_id" for _, oc, _ in db.upserts))
+        self.assertNotIn("example.test", out.getvalue())
+
+    def test_send_failure_marked_failed(self):
+        db = FakeDb({})
+        item = [{"user_id": A, "DEADLINE": [NOTICES["N:soon"]], "NEW_NOTICE": []}]
+
+        def boom(*a):
+            raise RuntimeError("secret detail a@example.test")
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            res = S.deliver(item, db, lambda uid: "a@example.test", boom, NOW, None)
+        self.assertEqual(res, {"DEADLINE:FAILED": 1})
+        self.assertNotIn("example.test", out.getvalue())
+
+    def test_user_email_uses_admin_api(self):
+        http = mock.Mock()
+        http.get.return_value = mock.Mock(status_code=200, json=lambda: {"email": "a@example.test"})
+        self.assertEqual(S.user_email(http, "https://x.supabase.co/rest/v1/", "k", A), "a@example.test")
+        self.assertEqual(http.get.call_args.args[0], f"https://x.supabase.co/auth/v1/admin/users/{A}")
+        http.get.return_value = mock.Mock(status_code=404)
+        self.assertIsNone(S.user_email(http, "https://x.supabase.co", "k", A))
+
+
+class MainTest(unittest.TestCase):
+    def test_dry_run_prints_counts_only(self):
+        db = FakeDb({"alert_settings": [{"user_id": A, "email_enabled": True, "consent_at": "x", "deadline_days": 3,
+                                         "new_notices": False, "condition_id": None}],
+                     "saved_notices": [{"user_id": A, "notice_id": "N:soon"}], "alert_deliveries": []})
+        out = io.StringIO()
+        with mock.patch.object(S.SupabaseRest, "from_env", return_value=db), mock.patch.object(S, "load_notices", return_value=NOTICES), \
+                mock.patch.object(S, "datetime", wraps=datetime) as dt, mock.patch.object(S, "ses_sender") as ses, redirect_stdout(out):
+            dt.now.return_value = NOW
+            self.assertEqual(S.main([]), 0)
+        ses.assert_not_called()
+        self.assertEqual(db.upserts, [])
+        self.assertIn('"DEADLINE": 1', out.getvalue())
+        self.assertNotIn(A, out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

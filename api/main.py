@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .core.config import get_settings
-from .routers import admin, chat, eligibility, graph, health, me, meta, notices, reports, reviews
+from .routers import admin, alerts, chat, eligibility, graph, health, me, meta, notices, reports, reviews
 
 
 def _log_deploy_problems(settings) -> None:
@@ -41,7 +41,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title=settings.app_name, version="0.1.0")
     app.state.metrics = Metrics(DataCollector(_loaded_engine, data_snapshot, data_as_of))
     install(app, app.state.metrics, settings.metrics_token, settings.environment)
-    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET", "POST", "PUT"], allow_headers=["*"])
+    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"])
     app.include_router(health.router)
     app.include_router(eligibility.router)
     app.include_router(chat.router)
@@ -52,6 +52,7 @@ def create_app() -> FastAPI:
     app.include_router(admin.router)
     app.include_router(reviews.router)
     app.include_router(reports.router)
+    app.include_router(alerts.router)
 
     @app.on_event("shutdown")
     def _flush_langfuse() -> None:  # 남은 관측을 보내고 닫는다(키가 없으면 아무것도 안 함)

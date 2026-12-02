@@ -1,10 +1,11 @@
 "use client";
 // SCR-01 공고 목록: 검색어·출처·지역·마감 임박·마감 포함 필터, 정렬(마감순·최신순·관련순)과 페이지. 판정은 하지 않는다(판정은 상세 화면이나 홈에서).
 // 지역·마감 임박·정렬 파라미터(region, deadline_within_days, sort)는 백엔드가 받기 전에도 보내도 해가 없다(모르는 파라미터는 무시된다).
-// 관심 공고 보기는 이 기기 브라우저에 저장한 목록만 보여 준다(서버 호출 없음).
+// 관심 공고 보기: 로그인하면 내 계정(서버)에 저장한 목록, 아니면 이 기기 브라우저 목록. 메일 알림 설정도 이 탭에 둔다(2026-12-02 사용자 결정, 팀 검토 전).
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import AlertSettings from "@/components/AlertSettings";
 import { DdayBadge, DeadlineReminder, NewBadge, SaveStar } from "@/components/NoticeBits";
 import RegionSelect from "@/components/RegionSelect";
 import { apiFetch } from "@/lib/auth";
@@ -44,7 +45,7 @@ export default function NoticesPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [savedOnly, setSavedOnly] = useState(false);
-  const { saved } = useSaved();
+  const { saved, mode } = useSaved();
   const baseline = useVisitBaseline();
 
   const load = useCallback(async (f: Filter, signal: AbortSignal) => {
@@ -118,7 +119,12 @@ export default function NoticesPage() {
 
       {savedOnly ? (
         <>
-          <div className="muted">관심 공고는 이 기기 브라우저에만 저장됩니다(서버 전송 없음). 다른 기기·브라우저에서는 보이지 않습니다.</div>
+          <div className="muted">
+            {mode === "server"
+              ? "관심 공고는 내 계정에 저장됩니다. 같은 계정으로 로그인한 다른 기기에서도 보입니다."
+              : "관심 공고는 이 기기 브라우저에만 저장됩니다(서버 전송 없음). 로그인하면 내 계정에 저장되고 이 기기의 목록도 한 번 옮겨집니다."}
+          </div>
+          <AlertSettings />
           {savedRows.length === 0 && <div className="panel muted">저장한 관심 공고가 없습니다. 공고 카드의 ☆ 버튼을 눌러 저장하세요.</div>}
           <div className="notice-list">
             {savedRows.map((n) => (
