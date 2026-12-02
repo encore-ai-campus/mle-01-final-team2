@@ -252,7 +252,8 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
             _emit("verdict", notice_id=r["notice_id"], title=r.get("title"), verdict=r["verdict"], reasons=r.get("reasons", []),
                   unknown=[c["cond_id"] for c in r.get("conditions", []) if c["status"] == "UNKNOWN"],
                   source=r.get("source"), detail_url=r.get("detail_url"), fetched_at=r.get("fetched_at"),
-                  deadline=r.get("deadline"), unparsed_text=r.get("unparsed_text") or [])
+                  deadline=r.get("deadline"), unparsed_text=r.get("unparsed_text") or [],
+                  maybe_other_region=r.get("maybe_other_region"))
             for c in r.get("conditions", []):
                 _emit("requirement", notice_id=r["notice_id"], **{k: c.get(k) for k in
                       ("cond_id", "attribute", "status", "strength", "reason", "evidence", "flags")})

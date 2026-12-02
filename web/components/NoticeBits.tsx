@@ -36,6 +36,15 @@ export function DdayBadge({ deadline, dDay }: { deadline: string | null | undefi
   );
 }
 
+// 전 시도 태그지만 다른 시도 사업일 수 있어 뒤로 보낸 공고(백엔드 maybe_other_region). 판정은 그대로다
+export function MaybeRegionNote({ sido }: { sido: string }) {
+  return (
+    <div className="muted" role="note">
+      ⚠ {sido} 지역 사업일 수 있습니다. 내 지역에서 신청할 수 있는지 공고 원문에서 확인하세요.
+    </div>
+  );
+}
+
 export function NewBadge() {
   return (
     <span className="new-badge" title="지난 방문 뒤에 올라온 공고">
