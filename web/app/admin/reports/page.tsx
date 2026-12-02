@@ -125,7 +125,7 @@ export default function ReportListPage() {
       <h1>운영 · 오류 제보</h1>
       <div className="muted">
         사용자가 공고 화면에서 보낸 조건 해석·원문·판정 오류입니다. 저장은 임시(서버 로컬 파일)이며 받을 곳은 팀이 정한 뒤 바뀝니다.{" "}
-        <Link href="/admin">시스템 상태로</Link> · <Link href="/admin/reviews">요건 검수 큐로</Link>
+        <Link href="/admin">시스템 상태로</Link> · <Link href="/admin/reviews">요건 검수 큐로</Link> · <Link href="/admin/monitoring">모니터링</Link>
       </div>
       <section className="panel">
         <div className="row" style={{ marginTop: 0 }}>

@@ -54,6 +54,7 @@
 | S-01 | `GET /api/meta` | 데이터 기준 시각·버전·면책 문구·구간 코드표 | 모든 화면 배지, 입력 선택지 | 공개 | P0 | NFR-N01, NFR-N05 |
 | O-01 | `GET /api/admin/metrics` | 토큰·비용·응답 시간·사유 코드 집계 | SCR-06 관측·비용 | 관리자 | P1 | NFR-N06, NFR-N08 |
 | O-02 | `GET /api/admin/evals` · `GET /api/admin/evals/{run_id}` | 평가 실행 결과(RAGAS·판정 정확도·속도) | SCR-06 요건 통계·평가(P2) | 관리자 | P1 | NFR-N06 |
+| O-03 | `GET /api/admin/monitoring` | API 프로세스 지표 요약(요청 수·오류율·라우트별 지연·판정 수·데이터 신선도·LLM 차단기·Grafana 링크) | `/admin/monitoring` | 관리자 | P1 | NFR-N01, NFR-N06 |
 
 **화면설계서 예시와 다른 점**
 - `POST /api/eligibility?type=bid`(화면설계서 SCR-01-1): 공고 종류는 요청 본문의 `type`으로 받는다. 쿼리 `type`도 같은 뜻으로 받아 준다.
@@ -702,6 +703,7 @@
 | RAGAS (충실도, 답변 관련성, 문맥 정밀도·재현율) | 평가 스크립트(평가셋 일괄 실행) | 관리자 평가 모드에서 검색 문맥과 답변을 함께 반환 |
 | 판정 정확도(골드셋 일치) | 평가 스크립트 | 판정 API 결과를 그대로 비교 |
 | 결과 조회 | 운영 현황 화면 | `O-01`, `O-02` |
+| 실시간 운영 지표(요청·오류·지연) | Prometheus `/metrics` → Grafana Cloud, 관리자 모니터링 화면 | `O-03` |
 
 **챗봇 `done` 이벤트의 측정 값** (구현: `timing.stages_ms`는 이벤트로 본 구간 `plan`·`agent:<이름>`·`finalize`. 아래 단계 이름은 Langfuse 연결 뒤 트레이스에서)
 
@@ -720,6 +722,26 @@
 **O-02 `GET /api/admin/evals`, `GET /api/admin/evals/{run_id}`:** `eval_runs`에 저장된 결과. `{run_id, at, dataset, model, versions, metrics:{faithfulness, answer_relevancy, context_precision, context_recall, verdict_accuracy, latency_p95_ms, tokens_per_answer}, cases_url}`. **평가 실행은 API로 열지 않는다**(평가 스크립트·CI가 실행하고 결과만 저장). 화면에서 돌리면 GPU 비용이 예상 밖으로 나갈 수 있어서다.
 
 RAGAS의 점수 계산도 판정용 LLM을 부른다. 외부 API를 쓸지, 우리 모델로 할지는 데이터 정책 결정이다(API-10).
+
+**O-03 `GET /api/admin/monitoring` (2026-12-02 구현):** 같은 API 프로세스의 Prometheus 레지스트리(`api/core/metrics.py`)를 읽어 JSON으로 줄인다. `/metrics`의 `METRICS_TOKEN` 대신 관리자 로그인(`require_admin`)으로 막는다(일반 사용자 403). 값은 프로세스 시작 뒤 누적(재시작하면 0부터)이며 긴 기간 추세는 Grafana에서 본다. 화면 `/admin/monitoring`(30초 자동 갱신). 안내 `docs/GUIDE_모니터링_v0.1.md`.
+
+```json
+{ "generated_at": 1764640000.0,
+  "process": { "started_at": 1764600000.0, "uptime_seconds": 40000.0 },
+  "requests": { "total": 1520, "errors_5xx": 3, "errors_4xx": 41, "error_rate": 0.002, "p50_ms": 38.2, "p95_ms": 840.0 },
+  "routes": [{ "method": "POST", "route": "/api/eligibility", "requests": 310, "errors_4xx": 2, "errors_5xx": 1, "p50_ms": 120.5, "p95_ms": 2100.0, "avg_ms": 400.2 }],
+  "verdicts": { "ELIGIBLE": 120, "NEEDS_CHECK": 800, "NOT_ELIGIBLE": 400 },
+  "data": { "loaded": true, "notices": { "all": 5259, "open": 1472 }, "snapshot": "20261201", "stale_hours": 48,
+            "sources": [{ "source": "BIZINFO", "age_hours": 12.5, "stale": false }], "stale": false },
+  "llm": { "loaded": true, "providers": ["openai", "rule_template"], "breakers": { "openai": "closed" }, "open_breakers": [], "roles": { "explain": ["openai"] } },
+  "grafana": { "dashboard_url": null, "embed_url": null } }
+```
+
+- `routes`는 요청 수 많은 순. 라우트는 템플릿 단위(실제 ID 없음). `p50_ms`·`p95_ms`는 히스토그램 버킷 사이 직선 보간 어림, 표본이 없으면 null. `error_rate`는 5xx/전체(요청 0이면 null)
+- `data`는 공고 엔진이 올라온 뒤에만 채워진다(`loaded=false`면 비어 있음). `stale`은 출처별 `age_hours`가 `APP_STALE_HOURS`를 넘을 때
+- `llm`은 provider 이름·차단기(`closed`·`open`)·역할 배정만. 주소·키는 없다. 라우터를 만들지 못하면 `loaded=false`(+`error` 예외 이름). 실제 연결 확인은 `/health/llm`
+- `grafana`는 서버 환경변수 `GRAFANA_DASHBOARD_URL`·`GRAFANA_EMBED_URL`(http·https만, 아니면 null)
+- 지표 수집기가 없으면 `503 METRICS_UNAVAILABLE`
 
 ---
 
@@ -762,3 +784,4 @@ RAGAS의 점수 계산도 판정용 LLM을 부른다. 외부 API를 쓸지, 우�
 | 2026-11-25 | v0.1.1 | 검토 반영: ① 입력 형식 확정(구간 코드와 경계 걸침 시 UNKNOWN, 세금 체납·동일 과제 수혜, 입찰 종류·물품분류·직접생산) ② 신청 문서 순서(작업 문서 → 양식 → 생성, `generate` 추가) ③ `evaluation_id` 스냅샷 규칙(재판정은 새 ID, 모든 탭이 같은 ID 사용) ④ 선택 동의 3개(조건·대화·신청 문서) ⑤ 판정 배지와 상태 배지 분리(`display_status`: 입력 처리 불가·접근 권한 없음), 관측·평가 절(§10.1, `O-01`·`O-02`) 추가 |
 | 2026-11-25 | v0.1.2 | 재검토 반영: 동일 과제 수혜를 공통 프로필에서 빼고 공고별 답변(`notice_answers`)으로 분리, 다른 공고에 자동 적용 금지. 동의 3항목은 화면설계서 반영 완료로 정리 |
 | 2026-12-01 | v0.1.x | 구현 반영: N-01 낱말 AND 검색·`region`·`deadline_within_days`·`sort`·카드 필드(`region_label`·`d_day`·`related_group_id` 등), N-04b 비슷한 공고, E-01 지역 검색 필터(`include_other_regions`·`excluded_other_region`·`region_filter`)와 확인 필요 공고의 `checklist` |
+| 2026-12-02 | v0.1.x | `O-03 GET /api/admin/monitoring` 추가(관리자 모니터링 화면 `/admin/monitoring`, Grafana 링크·임베드 환경변수) |
