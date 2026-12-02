@@ -51,7 +51,8 @@
 메일은 EC2 서버의 **인스턴스 역할**로 보낸다. 액세스 키를 `.env`에 넣지 않는다.
 
 1. IAM → 역할 → EC2 인스턴스에 붙은 역할(ECR 끌어오기 정책이 붙은 역할) → **권한 추가 → 인라인 정책 생성 → JSON**.
-2. `deploy/aws/iam/ec2-ses-send-policy.json` 내용을 붙이고 `<REGION>`·`<ACCOUNT_ID>`·`<보내는 도메인 또는 주소>`·`<ALERT_EMAIL_FROM 값>`을 채운다. `ses:SendEmail` 하나만, 보내는 주소 하나로 묶은 정책이다.
+2. `deploy/aws/iam/ec2-ses-send-policy.json` 내용을 붙이고 `<REGION>`·`<ACCOUNT_ID>`·`<ALERT_EMAIL_FROM 값>`(주소만, 이름·`< >` 없이)을 채운다. `ses:SendEmail` 하나만 허용하고, 보내는 주소는 `ses:FromAddress` 조건으로 하나로 묶는다.
+   - 자원을 `identity/*`로 두는 이유(2026-12-02 운영 확인): SES는 **받는 주소도 인증된 자격 증명이면 그 자격 증명에 대해서도** 권한을 본다. 샌드박스에서는 받는 주소를 인증해야 하므로, 보내는 주소만 적으면 `AccessDeniedException ... identity/<받는 주소>`로 실패한다. 보내는 주소는 조건이 막으므로 다른 주소로 보낼 수는 없다.
 3. **컨테이너에서 인스턴스 역할 쓰기**: 발송은 도커 컨테이너 안에서 돈다. IMDSv2 기본 hop limit(1)이면 컨테이너가 역할 자격 증명을 못 받는다. EC2 → 인스턴스 → 작업 → 인스턴스 설정 → **인스턴스 메타데이터 옵션 수정** → "응답 홉 제한"을 **2**로 바꾼다(IMDSv2 필수는 그대로 둔다).
 
 ## 4. 서버 `.env`에 발송 설정 넣기
