@@ -11,7 +11,9 @@ from datetime import date
 from . import cleaned, gold_bridge
 from .data import load_all
 from .evaluator import DEFAULT_OPTIONS, NOT_ELIGIBLE, Profile, RuleOptions, evaluate_notice
-from .region_filter import is_maybe_other_region, is_other_region, maybe_regional_sidos, short_name, sido_of
+from .region_filter import SIDO, is_maybe_other_region, is_other_region, maybe_regional_sidos, notice_region, short_name, sido_of
+
+LOCAL_MIN_RATIO = 0.5  # 같은 지역 공고를 앞으로 올리는 관련도 하한(가장 높은 검색 점수 대비). 2026-12-02 사용자 결정(팀 검토 전)
 from .search import BM25
 
 
@@ -91,6 +93,9 @@ class Engine:
                          "excluded_other_region": 0 if include_other_regions else len(other)}
         if not include_other_regions:
             ev = [e for e in ev if e["notice_id"] not in other]
+        # 사용자 시도 전용 공고(예: [서울] …, K-Startup 지역 서울): 관련도가 충분하면 전국 공고보다 먼저 보인다(2026-12-02 사용자 결정·팀 검토 전)
+        local = {e["notice_id"] for e in ev if user_sidos and e["notice_id"] not in other
+                 and (lambda r: r[0] == SIDO and bool(r[1] & user_sidos))(notice_region(self.by_id[e["notice_id"]], self.rg))}
         counts = Counter(e["verdict"] for e in ev)
         cand = {e["notice_id"]: e for e in ev if e["verdict"] != NOT_ELIGIBLE}
         ranked: list[dict] = []
@@ -109,15 +114,22 @@ class Engine:
                 b = best.setdefault(c["notice_id"], (s, []))
                 if len(b[1]) < 3:
                     b[1].append(c)
-            # 구조 조건을 통과(PASS)한 공고를 먼저, 그다음 UNKNOWN. 같은 그룹 안에서는 검색 점수 순. 다른 지역 공고(포함할 때만)는 맨 뒤
+            # 구조 조건을 통과(PASS)한 공고를 먼저, 그다음 UNKNOWN. 같은 그룹 안에서는 검색 점수 순. 다른 지역 공고(포함할 때만)는 맨 뒤.
+            # 같은 지역 전용 공고는 검색 점수가 1위의 LOCAL_MIN_RATIO 이상이면 맨 앞 묶음으로 올린다(관련 적은 지역 공고는 그대로)
+            top_score = max((v[0] for v in best.values()), default=0.0)
+            # 앞으로 올리는 지역 공고는 결과의 절반까지(전국 핵심 공고가 밀려나지 않게)
+            near = {nid for nid, (s, _) in sorted(best.items(), key=lambda x: -x[1][0])
+                    if nid in local and top_score and s >= LOCAL_MIN_RATIO * top_score}
+            near = set(sorted(near, key=lambda nid: -best[nid][0])[:max(1, (top + 1) // 2)])
             order = {"PASS": 0, "UNKNOWN": 1}
-            ordered = sorted(best.items(), key=lambda x: (x[0] in other, x[0] in maybe, order.get(cand[x[0]]["structured"], 2),
-                                                          -x[1][0]))[:top]
+            ordered = sorted(best.items(), key=lambda x: (x[0] in other, x[0] in maybe, x[0] not in near,
+                                                          order.get(cand[x[0]]["structured"], 2), -x[1][0]))[:top]
             for nid, (s, cs) in ordered:
                 ranked.append({"score": round(s, 2), "chunks": cs, **cand[nid], "other_region": nid in other,
                                "maybe_other_region": maybe.get(nid)})
         else:
-            for e in sorted(cand.values(), key=lambda e: (e["notice_id"] in other, e["notice_id"] in maybe))[:top]:  # 안정 정렬
+            for e in sorted(cand.values(), key=lambda e: (e["notice_id"] in other, e["notice_id"] in maybe,
+                                                          e["notice_id"] not in local))[:top]:  # 안정 정렬
                 ranked.append({"score": None, "chunks": [], **e, "other_region": e["notice_id"] in other,
                                "maybe_other_region": maybe.get(e["notice_id"])})
         return {"counts": dict(counts), "evaluated": len(ev), "candidates": len(cand), "results": ranked, "no_match": signals,
