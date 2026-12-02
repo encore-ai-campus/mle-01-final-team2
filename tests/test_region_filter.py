@@ -193,6 +193,16 @@ class TestMaybeRegional(unittest.TestCase):
         self.assertFalse(any(is_maybe_other_region(n, set(), RG) for n in MAYBE))  # 사용자 시도 모름 → 표시 없음
         self.assertEqual(maybe_regional_sidos(NOTICES[1], RG), set())  # 특정 시도 공고는 기존 거르기 대상
 
+    def test_unknown_org_region_uses_title_only(self):
+        """주관 기관 시도를 모르면(중기부 등) 제목 시도만 본다(2026-12-02 넓힘). 기관 시도가 있는데 제목과 다르면 그대로 아님."""
+        from tools.graphrag.region_filter import is_maybe_other_region, maybe_regional_sidos
+
+        jeonnam = notice("M:5", "2026년 전남 창업BuS 프로그램 창업기업 모집 공고", [], "ALL_SIDO_TAGGED", ALL_TAGS)
+        self.assertEqual(maybe_regional_sidos(jeonnam, RG), {"REGION:1200000000"})
+        self.assertTrue(is_maybe_other_region(jeonnam, {SEOUL}, RG))
+        self.assertEqual(maybe_regional_sidos(notice("M:6", "수출 바우처", [], "ALL_SIDO_TAGGED", ALL_TAGS), RG), set())
+        self.assertEqual(maybe_regional_sidos(notice("M:7", "서울 청년 창업", [DAEGU], "ALL_SIDO_TAGGED", ALL_TAGS), RG), set())
+
     def test_engine_keeps_but_ranks_last_and_labels(self):
         from tools.graphrag.evaluator import Profile
 

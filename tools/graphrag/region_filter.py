@@ -133,8 +133,9 @@ def is_other_region(n: dict, user_sidos: set[str], rg: RegionGraph) -> bool:
 def maybe_regional_sidos(n: dict, rg: RegionGraph) -> set[str]:
     """전 시도 태그(전국으로 보는) 공고 중 '그 지역 사업일 수 있는' 공고의 시도. 아니면 빈 집합.
 
-    조건: 기업마당이 16개 시도를 모두 태그했고(ALL_SIDO_TAGGED), 주관 기관 시도가 있고, 제목에 그 시도 이름이 있다
-    (예: "청년창업가 정주여건 지원(대구 AI 활용 …)", 주관 대구). 제목 지역명이 '누가 신청하나'가 아니라 '어디서 하는 사업이냐'일
+    조건: 기업마당이 16개 시도를 모두 태그했고(ALL_SIDO_TAGGED), 제목에 시도 이름이 있고, 주관 기관 시도가 있으면 제목 시도가
+    그 안에 든다(예: "청년창업가 정주여건 지원(대구 AI 활용 …)", 주관 대구). 주관 기관 시도를 모르면(중기부 등 중앙부처) 제목 시도만
+    본다(예: "2026년 전남 창업BuS 프로그램", 2026-12-02 넓힘). 제목 지역명이 '누가 신청하나'가 아니라 '어디서 하는 사업이냐'일
     수 있어(제주 로케이션 영상 지원 등) 빼지 않고 뒤로 보내며 표시만 한다. 사용자 결정(2026-12-02, 팀 검토 전)."""
     scope, _ = notice_region(n, rg)
     if scope != NATIONAL or n.get("region_scope_hint") != "ALL_SIDO_TAGGED":
@@ -146,7 +147,9 @@ def maybe_regional_sidos(n: dict, rg: RegionGraph) -> set[str]:
     for rid in ids:
         org |= sido_of(rid, rg)
     in_title = sidos_in_text(n.get("title"), rg)
-    return in_title if org and in_title and in_title <= org else set()
+    if not in_title:
+        return set()
+    return in_title if (not org or in_title <= org) else set()
 
 
 def is_maybe_other_region(n: dict, user_sidos: set[str], rg: RegionGraph) -> bool:
