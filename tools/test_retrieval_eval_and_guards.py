@@ -150,6 +150,19 @@ class NoMatchTests(unittest.TestCase):
         check = no_match.bm25_signals(bm)
         self.assertTrue(check("고양이 분양 상담")["no_match"])
         self.assertFalse(check("스마트공장 구축 지원")["no_match"])
+        # 대화체 군말·지역명·끝 조사는 덮음에서 뺀다(2026-12-02). 내용 낱말이 없으면 막지 않는다
+        self.assertFalse(check("서울에서 스마트공장 구축을 지원받을 수 있는 사업 알려줘")["no_match"])
+        self.assertTrue(check("서울에서 고양이 분양 상담 알려줘")["no_match"])
+        self.assertFalse(check("지원사업 알려줘")["no_match"])
+        self.assertIsNone(check("지원사업 알려줘")["coverage"])
+
+    def test_core_query(self):
+        from graphrag.no_match import core_query
+        self.assertEqual(core_query("서울에서 예비창업자가 신청할 수 있는 지원사업 알려줘"), "예비창업자 신청")
+        self.assertEqual(core_query("경기도에서 수출 바우처 받을 수 있어?"), "수출 바우처")
+        self.assertEqual(core_query("반려견 미용 자격증 무료 강좌"), "반려견 미용 자격증 무료 강좌")  # 낱말 질의는 그대로
+        self.assertEqual(core_query("전문가 평가 지원"), "전문가 평가 지원")  # 짧은 낱말의 '가'는 조사로 보지 않는다
+        self.assertEqual(core_query("지원사업 알려줘"), "")
 
     def test_nomatch_rates(self):
         rows = [{"kind": "normal", "no_match": False}, {"kind": "normal", "no_match": True},
