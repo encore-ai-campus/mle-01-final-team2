@@ -127,6 +127,7 @@ class PipelineTests(unittest.TestCase):
         self.assertIn('MODE="--dry-run"', sh)
         self.assertIn("--profile pipeline run --rm", sh)
         self.assertIn("jiwongak-alerts", sh)
+        self.assertIn(".deploy_image", sh)  # 떠 있는 이미지로 돈다(옛 latest 아님)
         self.assertIn("boto3", (ROOT / "requirements-pipeline.txt").read_text(encoding="utf-8"))
         pol = json.loads((ROOT / "deploy/aws/iam/ec2-ses-send-policy.json").read_text(encoding="utf-8"))
         self.assertEqual(pol["Statement"][0]["Action"], ["ses:SendEmail"])  # 보내기만, 와일드카드 없음

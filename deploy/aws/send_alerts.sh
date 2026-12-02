@@ -27,5 +27,9 @@ fi
 MODE="--dry-run"
 [ "${1:-}" = "--send" ] && MODE="--send"
 echo "== $(date -u +%FT%TZ) send_alerts $MODE"
+# 지금 떠 있는 API 이미지(deploy.sh가 .deploy_image에 적는다)로 돈다. 없으면 compose 기본값(옛 로컬 이미지)이 잡혀
+# tools/send_alerts.py가 없다고 실패한다(2026-12-02 운영 확인). pipeline.sh와 같은 방식
+IMAGE="$(cat .deploy_image 2>/dev/null || echo jiwongak-api:latest)"
+export API_IMAGE="$IMAGE"
 exec docker compose --env-file .env -f deploy/aws/docker-compose.yml --profile pipeline run --rm -T pipeline \
   python tools/send_alerts.py "$MODE"
