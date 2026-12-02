@@ -668,6 +668,51 @@ class RuleOptionTests(unittest.TestCase):
             self.assertEqual(getattr(DEFAULT_OPTIONS, f), choices[0])  # 첫 선택지가 기본값(2026-11-27 결정)
 
 
+class SmeHierarchyTests(unittest.TestCase):
+    """G-3(2026-12-02 실험): 기업 규모 계층 중소기업 ⊃ 소기업·중기업, 소기업 ⊃ 소상공인. 기본은 꺼져 있다."""
+
+    ON = replace(DEFAULT_OPTIONS, g3_sme_hierarchy="on")
+    BIG = dict(SmeEngineTests.FACTS, total_assets_eok=6000)  # 자산 5천억 이상 → 중소기업 아님
+
+    def st(self, labels, prof, opts=None):
+        from graphrag.evaluator import _business_type
+        return _business_type(labels, prof, opts or self.ON)[0]
+
+    def test_default_off_keeps_old_behavior(self):
+        self.assertEqual(DEFAULT_OPTIONS.g3_sme_hierarchy, "off")
+        # 예전 규칙: 중ㆍ소기업(중기업+소기업)은 중소기업확인서가 있어도 모름, 사업 형태를 '해당 없음'으로 입력하면 불충족
+        self.assertEqual(self.st(["중기업", "소기업"], Profile(sme_status="certified"), DEFAULT_OPTIONS), UNK)
+        self.assertEqual(self.st(["중기업", "소기업"], Profile(sme_status="certified", business_types=[]), DEFAULT_OPTIONS), UNSAT)
+
+    def test_mid_and_small_together_is_sme(self):
+        self.assertEqual(self.st(["중기업", "소기업"], Profile(sme_status="certified")), SAT)
+        self.assertEqual(self.st(["중기업", "소기업"], Profile(sme_status="certified", business_types=[])), SAT)
+        self.assertEqual(self.st(["중기업", "소기업"], Profile()), UNK)
+        self.assertEqual(self.st(["중기업", "소기업"], Profile(sme_facts=self.BIG)), UNSAT)
+
+    def test_declared_types_do_not_climb_hierarchy(self):
+        # 사용자가 고른 사업 형태로는 계층 추론을 하지 않는다(사용자 결정 2026-12-02)
+        p = Profile(business_types=["소상공인"])
+        self.assertEqual(self.st(["중소기업"], p), UNK)
+        self.assertEqual(self.st(["소기업"], p), UNK)
+        self.assertEqual(self.st(["소상공인"], p), SAT)  # 같은 유형은 예전처럼 충족
+        self.assertEqual(self.st(["중소기업"], Profile(business_types=["중견기업"])), UNK)
+
+    def test_rule_not_sme_rules_out_children(self):
+        p = Profile(sme_facts=self.BIG)  # 상세 입력으로 판정한 중소기업 아님
+        for x in ("중소기업", "소기업", "중기업", "소상공인"):
+            self.assertEqual(self.st([x], p), UNSAT, x)
+        self.assertEqual(self.st(["중소기업", "중견기업"], p), UNK)  # 중견기업일 수 있다(예전과 같음)
+
+    def test_sme_known_but_size_unknown(self):
+        p = Profile(sme_status="certified")
+        self.assertEqual(self.st(["중소기업"], p), SAT)
+        self.assertEqual(self.st(["소기업"], p), UNK)
+        self.assertEqual(self.st(["소상공인"], p), UNK)
+        self.assertEqual(self.st(["소상공인"], Profile(sme_status="certified", business_types=["협동조합"])), UNSAT)  # 선택지에 있는데 안 골랐다(예전과 같음)
+        self.assertEqual(self.st(["소기업"], Profile(sme_status="certified", business_types=["협동조합"])), UNK)  # 선택지에 없는 유형은 거르지 않는다
+
+
 class MeetingDecisionTests(unittest.TestCase):
     """2026-11-27 팀 회의 결정(`docs/MEETING_판정규칙_결정시트_2026-11-27.md`)을 반영한 동작."""
 

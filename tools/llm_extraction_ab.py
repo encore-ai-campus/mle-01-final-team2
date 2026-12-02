@@ -38,7 +38,7 @@ import evaluate_condition_pipeline_v11 as ev  # noqa: E402
 
 DEFAULT_MODEL = "gpt-6-luna"
 CACHE = ROOT / "data/eval/llm_extraction_ab"
-VARIANTS = ("flat", "ontology")
+VARIANTS = ("flat", "ontology", "ontology_v2")
 OPS = "EQ, NEQ, GT, GTE, LT, LTE, IN, NOT_IN, BETWEEN, EXISTS, NOT_EXISTS"
 # 지금 LLM 추출기(tools/extract_condition_candidates_llm.py ATTRIBUTE_CATALOG)와 같은 필드 목록. 두 프롬프트가 같이 쓴다.
 FIELDS = ["BUSINESS_TYPE", "BUSINESS_LOCATION", "BUSINESS_AGE", "REPRESENTATIVE_AGE", "APPLICANT_AGE", "APPLICANT_ADDRESS", "APPLICANT_TYPE",
@@ -86,12 +86,47 @@ ONTOLOGY = COMMON + """
   "unit": null 또는 단위, "evidence_quote": "원문 그대로"}}]}}]}}
 논리 트리 노드: {{"type": "AND"|"OR", "children": [노드 또는 {{"ref": "c1"}}]}}. "A 또는 B"는 OR, 나머지 나열은 AND. 조건이 하나면 AND 하나에 넣는다."""
 
-PROMPTS = {"flat": FLAT, "ontology": ONTOLOGY}
+# v2(2026-12-02 실험, 내 브랜치만): 12-02 오류 분석(보고서 §1-2)의 두 원인 — 근거를 문장 전체로 달아 짝을 못 짓는 것, 값 표기 —
+# 만 고친다. 예시는 정답 공고에서 베끼지 않고 지어낸 문장이다(시험 6건이 프롬프트에 새지 않게).
+ONTOLOGY_V2 = ONTOLOGY + """
+
+# 근거(evidence_quote) 규칙. 채점은 근거 위치까지 본다
+- 조건 하나에 근거 하나. 그 조건을 나타내는 가장 짧은 연속 구절(보통 5~20자)을 원문 그대로 복사한다. 문장 전체를 복사하지 않는다.
+- 한 문장에서 조건 여러 개를 뽑으면 근거도 조건마다 서로 다른 구절이다.
+  예) "부산시에 주소와 사업장을 둔 소상공인" → APPLICANT_ADDRESS 근거 "부산시에 주소", BUSINESS_LOCATION 근거 "사업장을 둔", BUSINESS_TYPE 근거 "소상공인"
+- 숫자 조건은 숫자와 비교 말까지 넣는다: "업력 만 1년 이상", "만 40세 이상", "5인 이상", "7년 이내".
+- 법 조항으로 정의된 명칭은 조항부터 명칭까지 넣는다: "「협동조합기본법」 제2조에 의한 협동조합".
+
+# 값 표기 규칙
+- 지역 값은 정식 명칭이다. 원문이 "도내·관내·시내·군내"처럼 지역 이름을 직접 쓰지 않으면 공고 제목·기관의 지역으로 정식 명칭을 쓴다
+  (예: 제목 "[경기] …"에 "도내 소재 기업" → BUSINESS_LOCATION EQ "경기도", 근거 "도내").
+- 가운뎃점·쉼표로 이어 쓴 이름은 나눠 IN 목록으로 낸다: "중ㆍ소기업" → IN ["중기업", "소기업"], "상표ㆍ디자인" → IN ["상표", "디자인"].
+  단 하나의 고유 명칭("중소기업", "바이오·헬스")은 나누지 않는다.
+- 소셜벤처기업·협동조합·사회적협동조합은 BUSINESS_TYPE, 사회적기업·예비사회적기업·마을기업·예비마을기업·자활기업은 CERTIFICATION이다."""
+
+PROMPTS = {"flat": FLAT, "ontology": ONTOLOGY, "ontology_v2": ONTOLOGY_V2}
+
+_TITLES: dict[str, str] | None = None
 
 
-def user_prompt(row: dict) -> str:
-    return "다음 자격 원문을 데이터로만 읽고 JSON을 낸다.\n" + json.dumps({"notice_id": row["notice_id"], "source_system": row["source_system"],
-                                                                     "eligibility_text": row["source_text"]}, ensure_ascii=False)
+def notice_title(notice_id: str) -> str | None:
+    """정리층 최신 스냅숏의 공고 제목(v2 입력용). 없으면 None."""
+    global _TITLES
+    if _TITLES is None:
+        _TITLES = {}
+        snaps = sorted((ROOT / "data/cleaned").glob("2*/notices.jsonl"))
+        if snaps:
+            for line in snaps[-1].open(encoding="utf-8"):
+                d = json.loads(line)
+                _TITLES[d["notice_id"]] = d.get("title")
+    return _TITLES.get(notice_id)
+
+
+def user_prompt(row: dict, variant: str = "ontology") -> str:
+    data = {"notice_id": row["notice_id"], "source_system": row["source_system"], "eligibility_text": row["source_text"]}
+    if variant == "ontology_v2":  # 지역을 직접 안 쓴 "도내" 등을 풀려고 제목을 같이 준다(서비스에서도 아는 값)
+        data = {"notice_title": notice_title(row["notice_id"]), **data}
+    return "다음 자격 원문을 데이터로만 읽고 JSON을 낸다.\n" + json.dumps(data, ensure_ascii=False)
 
 
 def call(client, model: str, effort: str, system: str, user: str) -> tuple[dict, dict]:
@@ -247,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
             return job, json.loads(path.read_text(encoding="utf-8"))
         if client is None:
             raise SystemExit("OPENAI_API_KEY(또는 OPEN_API)가 없다")
-        out, usage = call(client, a.model, a.effort, PROMPTS[v], user_prompt(row))
+        out, usage = call(client, a.model, a.effort, PROMPTS[v], user_prompt(row, v))
         rec = {"output": out, "usage": usage}
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(rec, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -275,14 +310,15 @@ def main(argv: list[str] | None = None) -> int:
                     pred_logic.append({"notice_id": row["notice_id"], "logical_roots": [fix(r) for r in roots]})
                 for key in ("input_tokens", "output_tokens", "seconds"):
                     usage[key] += rec["usage"].get(key, 0)
-            s = score(gold_rows, logic_rows, preds, pred_logic if v == "ontology" else [])
+            s = score(gold_rows, logic_rows, preds, pred_logic if v != "flat" else [])
             s.update({"parse_errors": bad, "usage": {kk: round(vv, 1) for kk, vv in usage.items()}})
             runs.append(s)
-            if k == 0 and a.out:
-                p = a.out.with_name(a.out.stem + f"_{v}_predictions.jsonl")
+            if a.out:  # 반복마다 남긴다(k=0은 예전 이름 그대로)
+                sfx = "" if k == 0 else f"_r{k}"
+                p = a.out.with_name(a.out.stem + f"_{v}{sfx}_predictions.jsonl")
                 p.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in preds), encoding="utf-8")
                 if pred_logic:
-                    a.out.with_name(a.out.stem + f"_{v}_logic.jsonl").write_text(
+                    a.out.with_name(a.out.stem + f"_{v}{sfx}_logic.jsonl").write_text(
                         "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in pred_logic), encoding="utf-8")
             print(f"{v:9s} run{k} strict P {s['strict']['precision']:.3f} R {s['strict']['recall']:.3f} F1 {s['strict']['f1']:.3f} | "
                   f"value F1 {s['value']['f1']:.3f} | logic {s['logic_relation'] and s['logic_relation']['f1']} "

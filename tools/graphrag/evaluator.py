@@ -54,6 +54,10 @@ class RuleOptions:
     g1_kstartup_age_unreviewed: str = "conditional" # G-1(사용자 결정 2026-12-01, 팀 검토 전) 본문 검수 전 K-Startup 구조화 업력 강도:
                                                     #   conditional(본문 업력 문구가 선택지와 어긋날 때만 soft, text_guard.age_mismatch) | soft | hard
                                                     #   API 업력 선택지와 본문 업력이 달라 잘못 거르던 문제(정답 30건 판정 7,200건 중 438건, docs/REPORT_중간점검_검증_v0.1.md §3-5)
+    g3_sme_hierarchy: str = "off"                   # G-3(2026-12-02 실험, 팀 검토 전) 기업 규모 계층 추론: off | on
+                                                    #   중소기업 ⊃ 소기업·중기업(중소기업기본법 제2조②), 소기업 ⊃ 소상공인(소상공인기본법 제2조).
+                                                    #   on: '중기업+소기업' 나열은 중소기업, 상세 입력 판정으로 중소기업 아님이면 하위 유형 조건도 불충족.
+                                                    #   사용자가 고른 사업 형태(소상공인·중견기업)로 계층을 추론하지는 않는다(입력 신뢰 문제, 사용자 결정 2026-12-02)
 
 
 DEFAULT_OPTIONS = RuleOptions()
@@ -62,7 +66,8 @@ OPTION_CHOICES = {"c1_pre_founder_not_in_options": ("unsat", "unknown"), "c2_bus
                   "c6_bizinfo_org_region": ("drop", "soft"), "a1_kstartup_region": ("soft", "hard"),
                   "a3_pre_founder_missing_with_age": ("unsat", "unknown"), "a6_unreviewed_group": ("unknown", "flag"),
                   "body_priority": ("on", "off"), "d2_gold_strength": ("by_attribute", "soft"), "e2_sales_margin": ("unknown_5pct", "exact"),
-                  "f1_scope_varies": ("needs_check", "off"), "g1_kstartup_age_unreviewed": ("conditional", "soft", "hard")}
+                  "f1_scope_varies": ("needs_check", "off"), "g1_kstartup_age_unreviewed": ("conditional", "soft", "hard"),
+                  "g3_sme_hierarchy": ("off", "on")}
 STRUCTURED_HARD = {"business_age"}  # A-1: 구조화 필드 중 hard는 업력뿐이다. D-2 ③으로 검수 조건도 같은 규칙을 쓴다
 SME_STATUSES = {"certified", "expected"}  # E-5: 중소기업확인서 보유 / 중소기업 예정(확인서 미보유)
 ALL_AGE_RANGES = sorted(AGE_OPTION_RANGES.values())
@@ -393,6 +398,9 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
 
 
 SME_LABEL = "중소기업"
+# G-3: 기업 규모 계층(자식 -> 부모). 법령 원문 근거만 둔다
+SME_PARENT = {"소기업": SME_LABEL, "중기업": SME_LABEL, "소상공인": "소기업"}
+SME_FAMILY = {SME_LABEL, *SME_PARENT}
 
 
 def _certification(labels: list[str], prof: Profile) -> tuple[str, str]:
@@ -424,6 +432,8 @@ def _business_type(labels: list[str], prof: Profile, opts: RuleOptions = DEFAULT
 
     E-5 ②: 중소기업확인서 보유가 먼저다. 기준(별표)은 해마다 바뀔 수 있어 확인서를 우선하고, 상세 입력은 확인서가 없을 때만 쓴다.
     '중소기업 예정'(확인서 없음)은 상세 입력이 없으면 확인 필요다."""
+    if opts.g3_sme_hierarchy == "on":
+        return _business_type_hier(labels, prof, opts)
     declared = _declared(prof.business_types)
     others = [x for x in labels if x != SME_LABEL]
     hit = sorted(set(others) & declared) if declared is not None else []
@@ -451,6 +461,61 @@ def _business_type(labels: list[str], prof: Profile, opts: RuleOptions = DEFAULT
     if r["status"] == UNSAT and others and not others_unsat:
         return UNK, f"중소기업 아님({detail}). 다른 유형({', '.join(others)})은 입력 없음", flags
     return r["status"], f"중소기업 판정 {r['status']} ({r['rule_id']}: {detail})", flags
+
+
+def _sme_state(prof: Profile, opts: RuleOptions) -> tuple[str, str, list[str]]:
+    """중소기업 여부만 판정한다(확인서 → 상세 입력 순, _business_type과 같은 규칙)."""
+    if prof.sme_status == "certified":
+        return SAT, "중소기업확인서 보유(E-5)", ["sme_certificate"]
+    from .definition_rules import evaluate_sme, load_rule
+    rule = load_rule()
+    expected = ["sme_expected"] if prof.sme_status == "expected" else []
+    if rule is None:
+        return UNK, "중소기업 판정 기준 파일 없음", expected
+    if not prof.sme_facts:
+        if expected:
+            return UNK, "중소기업 예정(확인서 없음). 신청 전에 중소기업확인서를 받아야 함", expected
+        return UNK, "중소기업확인서 보유 여부나 판정 입력(업종·매출·자산 등) 없음", []
+    r = evaluate_sme(rule, prof.sme_facts, sales_margin=0.05 if opts.e2_sales_margin == "unknown_5pct" else 0.0)
+    detail = "; ".join(f"{s['id']} {s['status']}" for s in r["steps"])
+    return r["status"], f"중소기업 판정 {r['status']} ({r['rule_id']}: {detail})", (["draft_rule"] if rule.get("status") == "draft" else []) + expected
+
+
+def _business_type_hier(labels: list[str], prof: Profile, opts: RuleOptions) -> tuple[str, str, list[str]]:
+    """G-3: 기업 규모 계층을 쓰는 기업 유형 판정. 유형마다 3값을 내고 IN(하나라도)으로 합친다.
+
+    - '중기업'과 '소기업'이 함께 나열되면(중ㆍ소기업) 중소기업 하나로 본다(둘을 합치면 중소기업 전체, 중소기업기본법 제2조②).
+    - 상세 입력(업종·매출·자산 등)으로 중소기업이 아니라고 판정되면 하위 유형(소기업·중기업·소상공인) 조건도 불충족이다.
+    - 사용자가 고른 사업 형태로는 계층을 추론하지 않는다(소상공인 선택 → 중소기업 충족, 중견기업 선택 → 불충족은 하지 않음).
+      고른 유형이 조건 유형과 같을 때 충족, 선택지에 있는데 안 골랐을 때 불충족인 것은 예전과 같다.
+    - 중소기업인 것만 알면 하위 유형은 모름. 선택지에 없는 소기업·중기업은 입력으로 거르지 않는다.
+    """
+    labels = list(dict.fromkeys(labels))
+    if {"중기업", "소기업"} <= set(labels):
+        labels = [SME_LABEL] + [x for x in labels if x not in ("중기업", "소기업", SME_LABEL)]
+    declared = _declared(prof.business_types)
+    sme = _sme_state(prof, opts) if any(x in SME_FAMILY for x in labels) else None
+    results: list[tuple[str, str, list[str]]] = []
+    for x in labels:
+        if declared is not None and x in declared:
+            results.append((SAT, f"기업 유형 {x} 해당(입력)", ["business_type_input"]))
+        elif x in SME_FAMILY and sme and sme[0] == UNSAT:
+            results.append((UNSAT, f"기업 유형 {x}: 중소기업 아님({sme[1]})", sme[2]))
+        elif x == SME_LABEL:
+            results.append(sme)
+        elif x in ("소기업", "중기업"):
+            results.append((UNK, f"기업 유형 {x}: 소기업·중기업 구분 입력 없음", []))
+        elif declared is not None:
+            results.append((UNSAT, f"입력한 기업 유형({', '.join(sorted(declared)) or '해당 없음'})에 {x} 없음", ["business_type_input"]))
+        else:
+            results.append((UNK, f"기업 유형({x}) 미입력", []))
+    flags = sorted({f for r in results for f in r[2]})
+    hit = [r for r in results if r[0] == SAT]
+    if hit:
+        return SAT, "; ".join(r[1] for r in hit), flags
+    if results and all(r[0] == UNSAT for r in results):
+        return UNSAT, "; ".join(r[1] for r in results), flags
+    return UNK, "; ".join(r[1] for r in results if r[0] != UNSAT) or "기업 유형 모름", flags
 
 
 def evaluate_tree(node: dict, by_id: dict[str, str]) -> str:
