@@ -223,7 +223,7 @@ export function buildTurn(events: AgentEvent[]): TurnView {
 }
 
 /** 답변 문장의 [chunk_id] 표시를 찾는다. chunk_id는 `KS_123#apply_method:0`처럼 #을 품는다. */
-export const CITE_RE = /\[([^\[\]\s]+#[^\[\]\s]+)\]/g;
+export const CITE_RE = /\[\s*([^\[\]\s]+#[^\[\]\s]+)\s*\]/g; // 모델이 괄호 안에 빈칸을 넣어도 인용으로 본다
 
 // ---------- 대화 보관(탭 안에서만) ----------
 // 다른 화면으로 갔다 와도 대화가 남게 sessionStorage에 둔다(탭을 닫으면 사라진다). 저장 실패(사생활 보호 모드·용량)는 조용히 넘긴다.
