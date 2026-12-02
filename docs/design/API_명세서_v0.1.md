@@ -49,10 +49,12 @@
 | M-04 | `GET` `PATCH /api/admin/review/{notice_id}` · `POST /api/admin/review/{notice_id}/approve` | 요건 정규화 검수·승인 | SCR-06-2 | 관리자 | P1 | FR-N02, FR-N12 |
 | M-05 | `GET /api/admin/ingest/{notice_id}/report` · `POST /api/admin/ingest/{notice_id}/approve` | 입수 시점 검증 | SCR-06-3 | 관리자 | P1 | FR-N11 |
 | M-06 | `GET /api/admin/audit-logs` · `GET` `POST` `DELETE /api/admin/allowlist` | 감사 로그·관리자 허용 목록 | SCR-06-4 | 관리자 | P1 | FR-N12, MR-N5 |
+| AL-01 | `GET /api/me/saved-notices` · `PUT` `DELETE /api/me/saved-notices/{notice_id}` · `GET` `PUT /api/me/alerts` | 관심 공고(★) 서버 저장·메일 알림 설정(사용자 결정 2026-12-02, 팀 검토 전) | SCR-01 ★ 관심 공고 탭 | 로그인 | P1 | — |
 | R-01 | `POST /api/notices/{notice_id}/reports` · `GET /api/admin/reports` · `PATCH /api/admin/reports/{report_id}` | 오류 제보 보내기·관리자 목록. 받을 곳은 임시(R-1, 팀 결정 뒤 수정) | SCR-02 EX-03 | 로그인 / 관리자 | P1 | — |
 | S-01 | `GET /api/meta` | 데이터 기준 시각·버전·면책 문구·구간 코드표 | 모든 화면 배지, 입력 선택지 | 공개 | P0 | NFR-N01, NFR-N05 |
 | O-01 | `GET /api/admin/metrics` | 토큰·비용·응답 시간·사유 코드 집계 | SCR-06 관측·비용 | 관리자 | P1 | NFR-N06, NFR-N08 |
 | O-02 | `GET /api/admin/evals` · `GET /api/admin/evals/{run_id}` | 평가 실행 결과(RAGAS·판정 정확도·속도) | SCR-06 요건 통계·평가(P2) | 관리자 | P1 | NFR-N06 |
+| O-03 | `GET /api/admin/monitoring` | API 프로세스 지표 요약(요청 수·오류율·라우트별 지연·판정 수·데이터 신선도·LLM 차단기·Grafana 링크) | `/admin/monitoring` | 관리자 | P1 | NFR-N01, NFR-N06 |
 
 **화면설계서 예시와 다른 점**
 - `POST /api/eligibility?type=bid`(화면설계서 SCR-01-1): 공고 종류는 요청 본문의 `type`으로 받는다. 쿼리 `type`도 같은 뜻으로 받아 준다.
@@ -572,6 +574,22 @@
 
 `POST`(첫 동의), `PATCH`(변경). 선택 동의를 철회하면 서버가 그 항목의 저장 데이터를 즉시 삭제하고 `{deleted: {profiles: 2, conversations: 5, documents: 1, form_files: 1}}`를 돌려준다. 화면설계서 SCR-00-1·SCR-05·SCR-03-1도 같은 세 항목으로 반영했다(화면설계서 v3.5 변경 이력).
 
+### AL-01 관심 공고·알림 (구현 2026-12-02)
+
+사용자 결정(2026-12-02, 팀 검토 전). PR #161의 브라우저 전용 관심 공고를 서버로 옮기고 메일 알림 설정을 더한다. 코드는 `api/routers/alerts.py`, 표는 `supabase/migrations/20261202000000_alerts.sql`(`saved_notices`·`alert_settings`·`alert_deliveries`), 발송은 `tools/send_alerts.py`.
+
+| 메서드·경로 | 요청 | 응답 |
+|---|---|---|
+| `GET /api/me/saved-notices` | | `{items: [{notice_id, saved_at, title, deadline, source, organization, known}], total}`. 제목·마감일은 공고 데이터(정리층, 마감 보관 포함)에서 붙인다. 데이터에 없는 ID는 `known=false`, 제목 `null` |
+| `PUT /api/me/saved-notices/{notice_id}` | | `{notice_id, saved: true}`. 이미 있으면 그대로. 형식이 틀린 ID `422 INVALID_NOTICE_ID`, 500개 넘으면 `409 SAVED_LIMIT` |
+| `DELETE /api/me/saved-notices/{notice_id}` | | `{notice_id, saved: false}` |
+| `GET /api/me/alerts` | | `{email_enabled, deadline_days, new_notices, condition_id, consent_at, updated_at, conditions: [{id, name, kind}]}`. 설정이 없으면 기본값(`false`, `3`, `false`, `null`, `null`). `conditions`는 내 저장 조건(`user_conditions`) |
+| `PUT /api/me/alerts` | `{email_enabled, deadline_days(1~30), new_notices, condition_id}` | `GET`과 같은 모양. 메일을 새로 켜면 `consent_at`=지금, 켠 채 바꾸면 처음 동의 시각 유지, 끄면 `null`. 내 것이 아닌 조건은 `422 INVALID_CONDITION` |
+
+- 서버가 서비스 키로 Supabase를 부르므로 모든 읽기·쓰기를 로그인 사용자 ID로 거른다(표에는 본인만 보는 RLS도 있다).
+- Supabase 설정이 없으면 `503 ALERTS_NOT_CONFIGURED`, 개발용 가짜 사용자는 `503 ALERTS_NOT_AVAILABLE`, 저장소 오류는 `503 ALERTS_UNAVAILABLE`. 웹은 이때(그리고 로그아웃·401일 때) 이 기기 브라우저 저장으로 돌아간다. 처음 로그인하면 브라우저에 있던 관심 공고를 한 번 서버로 올린다.
+- 이메일 주소는 표에 두지 않는다. 발송 도구가 보낼 때 Supabase Auth 관리자 API에서 읽는다. 마감 알림(`DEADLINE`)은 관심 공고가 `deadline_days` 안에 마감될 때 한 번, 새 공고 알림(`NEW_NOTICE`)은 마지막 알림 뒤(없으면 최근 1일) 올라온 모집 중 공고를 고른 조건의 지역으로 걸러 10건까지.
+
 ---
 
 ## 8. 신청 문서 API (P1)
@@ -685,6 +703,7 @@
 | RAGAS (충실도, 답변 관련성, 문맥 정밀도·재현율) | 평가 스크립트(평가셋 일괄 실행) | 관리자 평가 모드에서 검색 문맥과 답변을 함께 반환 |
 | 판정 정확도(골드셋 일치) | 평가 스크립트 | 판정 API 결과를 그대로 비교 |
 | 결과 조회 | 운영 현황 화면 | `O-01`, `O-02` |
+| 실시간 운영 지표(요청·오류·지연) | Prometheus `/metrics` → Grafana Cloud, 관리자 모니터링 화면 | `O-03` |
 
 **챗봇 `done` 이벤트의 측정 값** (구현: `timing.stages_ms`는 이벤트로 본 구간 `plan`·`agent:<이름>`·`finalize`. 아래 단계 이름은 Langfuse 연결 뒤 트레이스에서)
 
@@ -703,6 +722,26 @@
 **O-02 `GET /api/admin/evals`, `GET /api/admin/evals/{run_id}`:** `eval_runs`에 저장된 결과. `{run_id, at, dataset, model, versions, metrics:{faithfulness, answer_relevancy, context_precision, context_recall, verdict_accuracy, latency_p95_ms, tokens_per_answer}, cases_url}`. **평가 실행은 API로 열지 않는다**(평가 스크립트·CI가 실행하고 결과만 저장). 화면에서 돌리면 GPU 비용이 예상 밖으로 나갈 수 있어서다.
 
 RAGAS의 점수 계산도 판정용 LLM을 부른다. 외부 API를 쓸지, 우리 모델로 할지는 데이터 정책 결정이다(API-10).
+
+**O-03 `GET /api/admin/monitoring` (2026-12-02 구현):** 같은 API 프로세스의 Prometheus 레지스트리(`api/core/metrics.py`)를 읽어 JSON으로 줄인다. `/metrics`의 `METRICS_TOKEN` 대신 관리자 로그인(`require_admin`)으로 막는다(일반 사용자 403). 값은 프로세스 시작 뒤 누적(재시작하면 0부터)이며 긴 기간 추세는 Grafana에서 본다. 화면 `/admin/monitoring`(30초 자동 갱신). 안내 `docs/GUIDE_모니터링_v0.1.md`.
+
+```json
+{ "generated_at": 1764640000.0,
+  "process": { "started_at": 1764600000.0, "uptime_seconds": 40000.0 },
+  "requests": { "total": 1520, "errors_5xx": 3, "errors_4xx": 41, "error_rate": 0.002, "p50_ms": 38.2, "p95_ms": 840.0 },
+  "routes": [{ "method": "POST", "route": "/api/eligibility", "requests": 310, "errors_4xx": 2, "errors_5xx": 1, "p50_ms": 120.5, "p95_ms": 2100.0, "avg_ms": 400.2 }],
+  "verdicts": { "ELIGIBLE": 120, "NEEDS_CHECK": 800, "NOT_ELIGIBLE": 400 },
+  "data": { "loaded": true, "notices": { "all": 5259, "open": 1472 }, "snapshot": "20261201", "stale_hours": 48,
+            "sources": [{ "source": "BIZINFO", "age_hours": 12.5, "stale": false }], "stale": false },
+  "llm": { "loaded": true, "providers": ["openai", "rule_template"], "breakers": { "openai": "closed" }, "open_breakers": [], "roles": { "explain": ["openai"] } },
+  "grafana": { "dashboard_url": null, "embed_url": null } }
+```
+
+- `routes`는 요청 수 많은 순. 라우트는 템플릿 단위(실제 ID 없음). `p50_ms`·`p95_ms`는 히스토그램 버킷 사이 직선 보간 어림, 표본이 없으면 null. `error_rate`는 5xx/전체(요청 0이면 null)
+- `data`는 공고 엔진이 올라온 뒤에만 채워진다(`loaded=false`면 비어 있음). `stale`은 출처별 `age_hours`가 `APP_STALE_HOURS`를 넘을 때
+- `llm`은 provider 이름·차단기(`closed`·`open`)·역할 배정만. 주소·키는 없다. 라우터를 만들지 못하면 `loaded=false`(+`error` 예외 이름). 실제 연결 확인은 `/health/llm`
+- `grafana`는 서버 환경변수 `GRAFANA_DASHBOARD_URL`·`GRAFANA_EMBED_URL`(http·https만, 아니면 null)
+- 지표 수집기가 없으면 `503 METRICS_UNAVAILABLE`
 
 ---
 
@@ -745,3 +784,4 @@ RAGAS의 점수 계산도 판정용 LLM을 부른다. 외부 API를 쓸지, 우�
 | 2026-11-25 | v0.1.1 | 검토 반영: ① 입력 형식 확정(구간 코드와 경계 걸침 시 UNKNOWN, 세금 체납·동일 과제 수혜, 입찰 종류·물품분류·직접생산) ② 신청 문서 순서(작업 문서 → 양식 → 생성, `generate` 추가) ③ `evaluation_id` 스냅샷 규칙(재판정은 새 ID, 모든 탭이 같은 ID 사용) ④ 선택 동의 3개(조건·대화·신청 문서) ⑤ 판정 배지와 상태 배지 분리(`display_status`: 입력 처리 불가·접근 권한 없음), 관측·평가 절(§10.1, `O-01`·`O-02`) 추가 |
 | 2026-11-25 | v0.1.2 | 재검토 반영: 동일 과제 수혜를 공통 프로필에서 빼고 공고별 답변(`notice_answers`)으로 분리, 다른 공고에 자동 적용 금지. 동의 3항목은 화면설계서 반영 완료로 정리 |
 | 2026-12-01 | v0.1.x | 구현 반영: N-01 낱말 AND 검색·`region`·`deadline_within_days`·`sort`·카드 필드(`region_label`·`d_day`·`related_group_id` 등), N-04b 비슷한 공고, E-01 지역 검색 필터(`include_other_regions`·`excluded_other_region`·`region_filter`)와 확인 필요 공고의 `checklist` |
+| 2026-12-02 | v0.1.x | `O-03 GET /api/admin/monitoring` 추가(관리자 모니터링 화면 `/admin/monitoring`, Grafana 링크·임베드 환경변수) |

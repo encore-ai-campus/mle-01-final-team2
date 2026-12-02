@@ -1,7 +1,9 @@
 """역할별(answer·extract) primary + fallbacks, 서킷브레이커, 데이터 정책 게이트(기초 설계서 §3).
 
 - 스트리밍은 **첫 조각이 오기 전까지만** 다음 provider로 넘긴다. 이미 화면에 나간 문장을 다른 모델로 이어 쓰지 않는다.
-- answer 역할은 사용자 조건·판정 결과를 담으므로 external provider를 쓰지 않는다.
+- 사용자 결정(2026-12-02, 팀 검토 전): 기본은 OpenAI(gpt-6-luna), vLLM이 연결돼 있으면 vLLM 먼저(config/models.yaml).
+  설정 파일의 allow_external_roles에 든 역할은 external provider를 쓸 수 있다(지금 answer).
+- 그 밖에는 answer 역할이 사용자 조건·판정 결과를 담으므로 external provider를 쓰지 않는다.
   예외: 로컬 시험에서 외부 모델(gpt-6-luna 게이트웨이)을 쓸 때만 LLM_ALLOW_EXTERNAL_ANSWER=1로 허용한다
   (사용자 결정 2026-11-28, 로컬 시험 전용, 팀 검토 전). 이때 provider의 data_policy는 external로 표시한다.
 - 연속 N회 실패하면 cooldown_s 동안 그 provider를 건너뛰고, 시간이 지나면 한 건씩 다시 시도한다.
@@ -227,6 +229,8 @@ def load_router(config_path: str | Path | None = None, env: Mapping[str, str] | 
                          "reasoning_effort": env.get(p.get("reasoning_effort_env", "")) or p.get("reasoning_effort")}
             # 키: api_key_env가 비어 있으면 api_key_fallback_env(예: OPENAI_API_KEY)를 쓴다
             api_key = env.get(p.get("api_key_env", "")) or env.get(p.get("api_key_fallback_env", "")) or None
+            if p.get("require_api_key") and not api_key:
+                continue  # 기본 주소·모델이 설정 파일에 있어도 키가 없으면 꺼진 것으로 본다(OpenAI 기본 경로)
             data_policy = env.get(p.get("data_policy_env", "")) or p.get("data_policy", "self_hosted")
             providers[name] = OpenAICompatProvider(
                 name, base_url=base_url, model=model, api_key=api_key, timeout_s=timeout,
@@ -236,6 +240,9 @@ def load_router(config_path: str | Path | None = None, env: Mapping[str, str] | 
             raise ValueError(f"알 수 없는 provider type: {p['type']} ({name})")
     roles = {r: [v["primary"], *v.get("fallbacks", [])] for r, v in (cfg.get("roles") or {}).items()}
     cb = cfg.get("circuit_breaker") or {}
-    allow = {"answer"} if env.get("LLM_ALLOW_EXTERNAL_ANSWER", "").strip() in ("1", "true", "yes") else set()
+    # 설명 역할의 외부 모델 허용: 설정 파일(allow_external_roles, 2026-12-02 OpenAI 기본 결정) 또는 로컬 시험용 환경변수
+    allow = set(cfg.get("allow_external_roles") or [])
+    if env.get("LLM_ALLOW_EXTERNAL_ANSWER", "").strip() in ("1", "true", "yes"):
+        allow.add("answer")
     return LLMRouter(providers, roles, fail_threshold=int(cb.get("failures", 3)), cooldown_s=float(cb.get("cooldown_s", 30)),
                      allow_external_roles=allow)

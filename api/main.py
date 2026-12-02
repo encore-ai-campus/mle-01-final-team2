@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .core.config import get_settings
-from .routers import admin, chat, eligibility, graph, health, me, meta, notices, reports, reviews
+from .routers import admin, alerts, chat, eligibility, graph, health, me, meta, monitoring, notices, reports, reviews
 
 
 def _log_deploy_problems(settings) -> None:
@@ -38,10 +38,16 @@ def create_app() -> FastAPI:
 
     settings = get_settings()
     _log_deploy_problems(settings)
-    app = FastAPI(title=settings.app_name, version="0.1.0")
+    # API 문서(/docs·/redoc·/openapi.json)는 로컬에서만 연다. 배포에서는 엔드포인트 목록을 밖에 보이지 않는다(보안 점검 2026-12-02)
+    local = settings.environment == "local"
+    app = FastAPI(title=settings.app_name, version="0.1.0", docs_url="/docs" if local else None,
+                  redoc_url="/redoc" if local else None, openapi_url="/openapi.json" if local else None)
     app.state.metrics = Metrics(DataCollector(_loaded_engine, data_snapshot, data_as_of))
     install(app, app.state.metrics, settings.metrics_token, settings.environment)
-    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET", "POST", "PUT"], allow_headers=["*"])
+    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"])
+    from .core.security import BodyLimitMiddleware
+
+    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)  # 본문 상한(로그인 확인 전에 큰 본문을 읽지 않게)
     app.include_router(health.router)
     app.include_router(eligibility.router)
     app.include_router(chat.router)
@@ -50,8 +56,10 @@ def create_app() -> FastAPI:
     app.include_router(notices.router)
     app.include_router(meta.router)
     app.include_router(admin.router)
+    app.include_router(monitoring.router)
     app.include_router(reviews.router)
     app.include_router(reports.router)
+    app.include_router(alerts.router)
 
     @app.on_event("shutdown")
     def _flush_langfuse() -> None:  # 남은 관측을 보내고 닫는다(키가 없으면 아무것도 안 함)

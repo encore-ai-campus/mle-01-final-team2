@@ -30,6 +30,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          # PR 코드를 빌드하므로 토큰(packages: write)을 .git에 남기지 않는다. 보안 점검(2026-12-02)
+          persist-credentials: false
       - uses: docker/setup-buildx-action@v3
       - name: 이미지 이름
         id: meta

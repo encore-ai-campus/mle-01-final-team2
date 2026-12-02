@@ -6,7 +6,7 @@ import { Fragment, useState } from "react";
 import type { AgentEvent } from "@/lib/sse";
 import { buildTurn, CITE_RE, UNPARSED, type Chunk, type NoticeView, type TurnView } from "@/lib/chat";
 import { OUTCOME, reasonText, sectionLabel } from "@/lib/chatLabels";
-import { AGENT, ATTR, day, REASON, ROUTE_METHOD, s, SOURCE, STATUS, VERDICT } from "@/lib/labels";
+import { AGENT, ATTR, day, REASON, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, VERDICT } from "@/lib/labels";
 
 type Props = {
   events: AgentEvent[];
@@ -191,7 +191,7 @@ function Retrieval({ v, turnKey, hit }: { v: TurnView; turnKey: string; hit: str
               {c.detail_url ? (
                 <>
                   {" · "}
-                  <a href={c.detail_url} target="_blank" rel="noreferrer">
+                  <a href={safeUrl(c.detail_url)} target="_blank" rel="noreferrer">
                     공고 원문
                   </a>
                 </>
@@ -221,7 +221,7 @@ export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null, 
         {n.verdict?.detail_url ? (
           <>
             {" · "}
-            <a href={s(n.verdict.detail_url)} target="_blank" rel="noreferrer">
+            <a href={safeUrl(n.verdict.detail_url)} target="_blank" rel="noreferrer">
               공고 원문
             </a>
           </>
@@ -329,7 +329,7 @@ function DefinitionLine({ d }: { d: AgentEvent }) {
       {d.broken || !d.law ? (
         <span className="muted">법령 원문 확인 필요(미보유)</span>
       ) : (
-        <a href={s(d.law_url)} target="_blank" rel="noreferrer">
+        <a href={safeUrl(d.law_url)} target="_blank" rel="noreferrer">
           {lawLabel(d)}
         </a>
       )}
@@ -351,7 +351,7 @@ function DefinitionCard({ d }: { d: AgentEvent }) {
         {d.broken || !d.law ? (
           "법령 원문 확인 필요(미보유)"
         ) : d.law_url ? (
-          <a href={s(d.law_url)} target="_blank" rel="noreferrer">
+          <a href={safeUrl(d.law_url)} target="_blank" rel="noreferrer">
             {lawLabel(d)}
           </a>
         ) : (

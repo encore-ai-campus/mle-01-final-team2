@@ -1,0 +1,157 @@
+"""관심 공고·알림 설정 API(/api/me/saved-notices, /api/me/alerts) 시험. Supabase REST는 메모리 가짜로 바꾼다. 네트워크 없이 돈다.
+
+실행: python -m unittest tests.test_alerts_api -v
+"""
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from api.core.config import get_settings  # noqa: E402
+from api.dependencies.auth import CurrentUser, get_current_user  # noqa: E402
+from api.main import create_app  # noqa: E402
+from api.repositories.supabase_rest import SupabaseError  # noqa: E402
+from api.routers import alerts  # noqa: E402
+
+A = "00000000-0000-0000-0000-00000000000a"
+B = "00000000-0000-0000-0000-00000000000b"
+COND_A = "00000000-0000-0000-0000-0000000000d1"
+COND_B = "00000000-0000-0000-0000-0000000000d2"
+
+
+def _match(row: dict, filters: dict) -> bool:
+    for k, v in (filters or {}).items():
+        op, _, val = v.partition(".")
+        assert op == "eq", v
+        if str(row.get(k)) != val:
+            return False
+    return True
+
+
+class FakeDb:
+    """SupabaseRest와 같은 메서드만 흉내 낸다. 호출한 필터를 남겨 사용자 ID로 걸렀는지 본다."""
+
+    def __init__(self):
+        self.tables = {"saved_notices": [], "alert_settings": [],
+                       "user_conditions": [{"id": COND_A, "user_id": A, "name": "내 조건", "kind": "SUPPORT"},
+                                           {"id": COND_B, "user_id": B, "name": "남의 조건", "kind": "SUPPORT"}]}
+        self.calls: list[tuple] = []
+        self.fail = False
+
+    def _guard(self, op, table, filters=None):
+        self.calls.append((op, table, dict(filters or {})))
+        if self.fail:
+            raise SupabaseError(500, "XX000", table)
+
+    def select(self, table, columns="*", filters=None, order=None, limit=None):
+        self._guard("select", table, filters)
+        rows = [dict(r) for r in self.tables[table] if _match(r, filters)]
+        return rows[:limit] if limit else rows
+
+    def upsert(self, table, rows, on_conflict, ignore_duplicates=False, returning=False):
+        self._guard("upsert", table)
+        keys = on_conflict.split(",")
+        out = []
+        for row in rows:
+            cur = next((r for r in self.tables[table] if all(r.get(k) == row[k] for k in keys)), None)
+            if cur is None:
+                cur = {"created_at": "2026-12-02T00:00:00+00:00", **row}
+                self.tables[table].append(cur)
+            elif not ignore_duplicates:
+                cur.update(row, updated_at="2026-12-02T01:00:00+00:00")
+            out.append(dict(cur))
+        return out if returning else []
+
+    def delete(self, table, filters):
+        self._guard("delete", table, filters)
+        self.tables[table] = [r for r in self.tables[table] if not _match(r, filters)]
+
+
+class AlertsApiTest(unittest.TestCase):
+    def setUp(self):
+        self.app = create_app()
+        self.db = FakeDb()
+        self.user = CurrentUser(A, "user")
+        self.app.dependency_overrides[get_current_user] = lambda: self.user
+        self.app.dependency_overrides[alerts.get_alert_db] = lambda: self.db
+        meta = {"BIZINFO:PBLN_1": {"title": "청년 창업 지원", "deadline": "2026-12-10", "source": "BIZINFO", "organization": "중기부"}}
+        self.app.dependency_overrides[alerts.get_notice_meta] = lambda: meta.get
+        self.c = TestClient(self.app)
+
+    def test_saved_roundtrip_filters_by_user(self):
+        self.assertEqual(self.c.put("/api/me/saved-notices/BIZINFO:PBLN_1").json(), {"notice_id": "BIZINFO:PBLN_1", "saved": True})
+        self.assertEqual(self.c.put("/api/me/saved-notices/BIZINFO:PBLN_1").status_code, 200)  # 두 번 넣어도 한 행
+        self.c.put("/api/me/saved-notices/KSTARTUP:9")
+        self.db.tables["saved_notices"].append({"user_id": B, "notice_id": "BIZINFO:PBLN_2", "created_at": "x"})
+        d = self.c.get("/api/me/saved-notices").json()
+        self.assertEqual(d["total"], 2)
+        first = d["items"][0]
+        self.assertEqual((first["notice_id"], first["title"], first["deadline"], first["known"]), ("BIZINFO:PBLN_1", "청년 창업 지원", "2026-12-10", True))
+        self.assertEqual((d["items"][1]["title"], d["items"][1]["known"]), (None, False))  # 공고 데이터에 없는 ID
+        self.assertEqual(self.c.delete("/api/me/saved-notices/BIZINFO:PBLN_1").json()["saved"], False)
+        self.assertEqual([r["notice_id"] for r in self.db.tables["saved_notices"] if r["user_id"] == A], ["KSTARTUP:9"])
+        self.assertEqual(len([r for r in self.db.tables["saved_notices"] if r["user_id"] == B]), 1)  # 남의 행은 그대로
+        for op, table, f in self.db.calls:  # 서비스 키라 RLS가 없다: 읽기·지우기는 늘 내 ID로 거른다
+            if op in ("select", "delete") and table == "saved_notices":
+                self.assertEqual(f.get("user_id"), f"eq.{A}")
+
+    def test_saved_rejects_bad_id_and_limit(self):
+        self.assertEqual(self.c.put("/api/me/saved-notices/%2E%2E%3Bdrop").status_code, 422)
+        self.db.tables["saved_notices"] = [{"user_id": A, "notice_id": f"N:{i}"} for i in range(alerts.SAVED_LIMIT)]
+        r = self.c.put("/api/me/saved-notices/N:new")
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]["code"]), (409, "SAVED_LIMIT"))
+        self.assertEqual(self.c.put("/api/me/saved-notices/N:1").status_code, 200)  # 이미 있는 것은 상한과 관계없다
+
+    def test_alerts_default_and_update(self):
+        d = self.c.get("/api/me/alerts").json()
+        self.assertEqual((d["email_enabled"], d["deadline_days"], d["new_notices"], d["condition_id"], d["consent_at"]), (False, 3, False, None, None))
+        self.assertEqual(d["conditions"], [{"id": COND_A, "name": "내 조건", "kind": "SUPPORT"}])  # 남의 조건은 안 보인다
+        r = self.c.put("/api/me/alerts", json={"email_enabled": True, "deadline_days": 7, "new_notices": True, "condition_id": COND_A})
+        self.assertEqual(r.status_code, 200)
+        d = r.json()
+        self.assertTrue(d["email_enabled"])
+        self.assertEqual((d["deadline_days"], d["condition_id"]), (7, COND_A))
+        consent = d["consent_at"]
+        self.assertTrue(consent)
+        d2 = self.c.put("/api/me/alerts", json={"email_enabled": True, "deadline_days": 5}).json()
+        self.assertEqual(d2["consent_at"], consent)  # 켜 둔 채 바꾸면 처음 동의 시각을 둔다
+        self.assertEqual(self.c.get("/api/me/alerts").json()["deadline_days"], 5)
+        d3 = self.c.put("/api/me/alerts", json={"email_enabled": False}).json()
+        self.assertEqual((d3["email_enabled"], d3["consent_at"]), (False, None))
+        self.assertEqual(len(self.db.tables["alert_settings"]), 1)
+        self.assertEqual(self.db.tables["alert_settings"][0]["user_id"], A)
+
+    def test_alerts_validation(self):
+        for bad in ({"deadline_days": 0}, {"deadline_days": 31}, {"condition_id": "not-uuid"}):
+            self.assertEqual(self.c.put("/api/me/alerts", json=bad).status_code, 422, bad)
+        r = self.c.put("/api/me/alerts", json={"condition_id": COND_B})
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]["code"]), (422, "INVALID_CONDITION"))
+        self.assertEqual(self.db.tables["alert_settings"], [])
+
+    def test_unavailable_paths(self):
+        self.db.fail = True
+        r = self.c.get("/api/me/saved-notices")
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]["code"]), (503, "ALERTS_UNAVAILABLE"))
+        self.db.fail = False
+        self.user = CurrentUser("local-dev", "user", dev=True)
+        self.assertEqual(self.c.get("/api/me/alerts").status_code, 503)
+
+    def test_requires_login(self):
+        del self.app.dependency_overrides[get_current_user]
+        self.app.dependency_overrides[get_settings] = lambda: SimpleNamespace(environment="prod", dev_auth=False)
+        self.assertEqual(self.c.get("/api/me/saved-notices").status_code, 401)
+
+    def test_not_configured(self):
+        del self.app.dependency_overrides[alerts.get_alert_db]
+        self.app.dependency_overrides[get_settings] = lambda: SimpleNamespace(supabase_url=None, supabase_secret_key=None)
+        r = self.c.get("/api/me/alerts")
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]["code"]), (503, "ALERTS_NOT_CONFIGURED"))
+
+
+if __name__ == "__main__":
+    unittest.main()

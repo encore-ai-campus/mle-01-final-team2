@@ -100,8 +100,9 @@ def _store(store: ReviewQueueStore) -> ReviewQueueStore:
 
 
 @router.get("")
-def list_reviews(status: str | None = Query(None, description="UNREVIEWED·NEEDS_REVIEW·VERIFIED"), source: str | None = None,
-                 open_only: bool = False, q: str | None = None, offset: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=200),
+def list_reviews(status: str | None = Query(None, max_length=20, description="UNREVIEWED·NEEDS_REVIEW·VERIFIED"),
+                 source: str | None = Query(None, max_length=20), open_only: bool = False, q: str | None = Query(None, max_length=100),
+                 offset: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=200),
                  sort: Literal["priority", "rank"] = Query("priority", description="priority: 모집 중·마감 임박 → 조회수 → 최근 수집 순(기본). "
                                                                                      "rank: 큐를 만들 때 정한 순위(priority_rank)"),
                  user: CurrentUser = Depends(require_admin), store: ReviewQueueStore = Depends(get_review_store),

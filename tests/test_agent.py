@@ -129,6 +129,46 @@ class TestRouter(unittest.TestCase):
         self.assertEqual([p.name for p in r.chain("answer")], ["vllm_primary", "rule_template"])
         self.assertNotIn("http", repr(r.providers["vllm_primary"]))  # 주소·키를 repr에 남기지 않는다
 
+    def test_openai_default_and_vllm_first(self):
+        """2026-12-02 결정: 키만 있으면 OpenAI(gpt-6-luna)가 기본, vLLM이 설정되면 vLLM이 먼저, 설명 역할도 OpenAI 허용."""
+        from agent.llm import load_router
+
+        r = load_router(env={"OPENAI_API_KEY": "sk-test"}, env_file=None)
+        self.assertEqual([p.name for p in r.chain("answer")], ["openai_default", "rule_template"])
+        self.assertEqual([p.name for p in r.chain("extract")], ["openai_default"])
+        p = r.providers["openai_default"]
+        self.assertEqual((p.model, p.data_policy, p.reasoning), ("gpt-6-luna", "external", True))
+        self.assertNotIn("sk-test", repr(p))
+        r = load_router(env={"OPENAI_API_KEY": "sk-test", "VLLM_BASE_URL": "http://localhost:8001/v1", "VLLM_MODEL": MODEL},
+                        env_file=None)
+        self.assertEqual([p.name for p in r.chain("answer")], ["vllm_primary", "openai_default", "rule_template"])
+        r = load_router(env={"OPENAI_API_KEY": "sk-test", "OPENAI_MODEL": "other-model"}, env_file=None)
+        self.assertEqual(r.providers["openai_default"].model, "other-model")
+
+    def test_vllm_down_falls_back_to_openai(self):
+        import asyncio
+
+        from agent.llm.providers import Completion, ProviderUnavailable
+        from agent.llm.router import LLMRouter
+
+        class P:
+            kind = "openai_compat"
+
+            def __init__(self, name, policy, fail):
+                self.name, self.data_policy, self.fail = name, policy, fail
+
+            async def generate(self, messages, schema=None):
+                if self.fail:
+                    raise ProviderUnavailable(self.name)
+                return Completion(text="ok", provider=self.name)
+
+        r = LLMRouter({"vllm_primary": P("vllm_primary", "self_hosted", True), "openai_default": P("openai_default", "external", False)},
+                      {"answer": ["vllm_primary", "openai_default"]}, allow_external_roles={"answer"})
+        c = asyncio.run(r.generate("answer", [{"role": "user", "content": "q"}]))
+        self.assertEqual(c.provider, "openai_default")
+        r = LLMRouter(r.providers, r.roles)  # 허용이 없으면 설명 역할은 외부로 보내지 않는다
+        self.assertEqual([p.name for p in r.chain("answer")], ["vllm_primary"])
+
 
 @unittest.skipUnless(HAS_DEPS, "openai·langgraph·fastapi·httpx·pyyaml이 필요하다")
 class TestAgent(unittest.TestCase):

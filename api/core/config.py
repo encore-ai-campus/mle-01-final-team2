@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     # 지시 주입 반복 제한(api/core/ratelimit.py). 임시 기본값(2026-11-29, 팀 검토 전): 10분에 3번. limit 0이면 끔
     injection_limit: int = Field(default=3, validation_alias="APP_INJECTION_LIMIT")
     injection_window_min: float = Field(default=10, validation_alias="APP_INJECTION_WINDOW_MIN")
+    # 챗봇 요청 수 제한(api/core/ratelimit.py RequestLimiter). 사용자 결정(2026-12-02, 팀 검토 전): 1분 10번·하루 200번. 0이면 끔
+    chat_limit_per_min: int = Field(default=10, validation_alias="APP_CHAT_LIMIT_PER_MIN")
+    chat_limit_per_day: int = Field(default=200, validation_alias="APP_CHAT_LIMIT_PER_DAY")
+    # 요청 본문 상한(바이트, api/core/security.py). 사용자 결정(2026-12-02, 팀 검토 전): 1MB. Caddy도 같은 값으로 막는다
+    max_body_bytes: int = Field(default=1_048_576, validation_alias="APP_MAX_BODY_BYTES")
     # Prometheus 지표(api/core/metrics.py). 값을 넣으면 GET /metrics에 Bearer 토큰이 필요하다. prod에서 비우면 /metrics는 404
     metrics_token: str | None = _env("METRICS_TOKEN")
     # 요건 검수 큐 저장소: file(로컬 jsonl, 기본) / supabase(review_queue 표, 서버). 2026-11-30 사용자 결정·팀 검토 전
@@ -61,6 +66,9 @@ class Settings(BaseSettings):
     vllm_api_key: SecretStr | None = _env("VLLM_API_KEY")
     vllm_model: str | None = _env("VLLM_MODEL")
     vllm_timeout_s: float = Field(default=60.0, validation_alias="VLLM_TIMEOUT_S")
+    # OpenAI API(기본 모델). 사용자 결정(2026-12-02, 팀 검토 전): 키가 있으면 기본으로 쓰고 vLLM이 연결돼 있으면 vLLM 먼저(config/models.yaml)
+    openai_api_key: SecretStr | None = _env("OPENAI_API_KEY")
+    openai_model: str = Field(default="gpt-6-luna", validation_alias="OPENAI_MODEL")
 
     @field_validator("supabase_url")
     @classmethod
@@ -81,8 +89,21 @@ class Settings(BaseSettings):
         return user_id in ids or bool(email and email.lower() in emails)
 
     @property
-    def llm_configured(self) -> bool:
+    def vllm_configured(self) -> bool:
         return bool(self.vllm_base_url and self.vllm_model)
+
+    @property
+    def llm_configured(self) -> bool:
+        return self.vllm_configured or bool(self.openai_api_key)
+
+    @property
+    def llm_model(self) -> str | None:
+        """화면·meta에 보일 기본 모델: vLLM이 설정돼 있으면 그 모델, 아니면 OpenAI 모델(키가 있을 때)."""
+        if self.vllm_configured:
+            return self.vllm_model
+        if self.openai_api_key and self.openai_model:
+            return self.openai_model
+        return self.vllm_model  # 둘 다 연결 전이면 예전처럼 설정된 vLLM 모델 이름(없으면 None)
 
 
 @lru_cache

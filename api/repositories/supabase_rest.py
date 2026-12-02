@@ -76,6 +76,22 @@ class SupabaseRest:
         r = self._check(self._c.patch(self._base + table, params=dict(filters), json=values, headers=h), table)
         return r.json() if returning else []
 
+    def upsert(self, table: str, rows: list[dict], on_conflict: str, ignore_duplicates: bool = False,
+               returning: bool = False) -> list[dict]:
+        """기본 키·고유 키(on_conflict)가 같으면 덮어쓴다(ignore_duplicates면 그대로 둔다)."""
+        if not rows:
+            return []
+        res = "ignore-duplicates" if ignore_duplicates else "merge-duplicates"
+        h = {**self._h, "Prefer": f"resolution={res},return={'representation' if returning else 'minimal'}"}
+        r = self._check(self._c.post(self._base + table, params={"on_conflict": on_conflict}, json=rows, headers=h), table)
+        return r.json() if returning else []
+
+    def delete(self, table: str, filters: Mapping[str, str]) -> None:
+        """조건 없는 삭제(표 전체)는 막는다."""
+        if not filters:
+            raise ValueError("delete needs filters")
+        self._check(self._c.delete(self._base + table, params=dict(filters), headers={**self._h, "Prefer": "return=minimal"}), table)
+
 
 def chunks(rows: list[dict], n: int) -> list[list[dict]]:
     return [rows[i:i + n] for i in range(0, len(rows), n)]

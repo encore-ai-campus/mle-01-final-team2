@@ -1,0 +1,169 @@
+"""관심 공고(★)·알림 설정을 서버(Supabase)에 둔다. 사용자 결정(2026-12-02, 팀 검토 전).
+
+  GET    /api/me/saved-notices               내 관심 공고(공고 제목·마감일은 공고 데이터에서 붙인다)
+  PUT    /api/me/saved-notices/{notice_id}   관심 공고에 넣기(이미 있으면 그대로)
+  DELETE /api/me/saved-notices/{notice_id}   관심 공고에서 빼기
+  GET    /api/me/alerts                      내 알림 설정 + 고를 수 있는 저장 조건 목록
+  PUT    /api/me/alerts                      알림 설정 바꾸기. 메일을 켜면 동의 시각(consent_at)을 지금으로 남긴다
+
+- 표: supabase/migrations/20261202000000_alerts.sql(saved_notices·alert_settings). 메일 발송은 tools/send_alerts.py.
+- 서비스 키(SUPABASE_SECRET_KEY)로 부르므로 RLS를 건너뛴다. 그래서 모든 읽기·쓰기를 로그인 사용자 ID로 거른다.
+- Supabase 설정이 없거나 개발용 가짜 사용자(APP_DEV_AUTH)면 503. 웹은 이때 브라우저 저장(localStorage)으로 돌아간다.
+- 이메일 주소는 저장하지 않는다(보낼 때 auth.users에서 읽는다). 로그에 사용자 ID·공고 ID를 남기지 않는다.
+"""
+from __future__ import annotations
+
+import logging
+import re
+import uuid
+from collections.abc import Callable
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, Path
+from pydantic import BaseModel, Field
+
+from ..core.config import Settings, get_settings
+from ..core.errors import api_error
+from ..dependencies.auth import CurrentUser, get_current_user
+from ..repositories.supabase_rest import SupabaseError, SupabaseRest
+
+router = APIRouter(prefix="/api/me", tags=["alerts"])
+log = logging.getLogger("jiwongak.alerts")
+
+SAVED, SETTINGS, CONDITIONS = "saved_notices", "alert_settings", "user_conditions"
+SAVED_LIMIT = 500  # 한 사용자의 관심 공고 상한(임시 기본값)
+NOTICE_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_:.\-]{0,199}$")
+DEFAULTS = {"email_enabled": False, "deadline_days": 3, "new_notices": False, "condition_id": None, "consent_at": None, "updated_at": None}
+
+
+def get_alert_db(settings: Settings = Depends(get_settings)) -> SupabaseRest:
+    """서비스 키 REST 클라이언트. 시험에서는 이 의존성을 바꿔 끼운다."""
+    if not (settings.supabase_url and settings.supabase_secret_key):
+        raise api_error(503, "ALERTS_NOT_CONFIGURED", "서버 저장(Supabase) 설정이 없어 관심 공고·알림을 서버에 둘 수 없습니다. 이 기기 브라우저에만 저장됩니다.")
+    return SupabaseRest(settings.supabase_url, settings.supabase_secret_key.get_secret_value(), timeout=10)
+
+
+def get_notice_meta() -> Callable[[str], dict | None]:
+    """공고 ID → 화면용 정보(제목·마감일·출처·기관). 정리층 원본(마감 보관 공고 포함)을 한 번 읽어 쓴다. 없으면 None."""
+    from ..dependencies import cleaned_raw
+
+    def meta(notice_id: str) -> dict | None:
+        try:
+            r = cleaned_raw().get(notice_id)
+        except Exception:  # noqa: BLE001 - 공고 데이터가 없는 환경(시험·CI): 제목 없이 ID만 돌려준다
+            return None
+        if not r:
+            return None
+        return {"title": r.get("title"), "deadline": r.get("application_end"), "source": r.get("source_system"),
+                "organization": (r.get("org_names") or [None])[0]}
+
+    return meta
+
+
+def _uid(user: CurrentUser) -> str:
+    """Supabase 사용자 ID(uuid)만 받는다. 개발용 가짜 사용자는 서버 저장을 쓰지 않는다."""
+    try:
+        if user.dev:
+            raise ValueError
+        return str(uuid.UUID(user.user_id))
+    except ValueError:
+        raise api_error(503, "ALERTS_NOT_AVAILABLE", "이 로그인으로는 서버 저장을 쓸 수 없습니다. 이 기기 브라우저에만 저장됩니다.") from None
+
+
+def _db_call(fn: Callable[[], object]):
+    try:
+        return fn()
+    except SupabaseError as e:
+        log.warning("supabase %s: HTTP %s %s", e.table, e.status, e.code or "")
+        raise api_error(503, "ALERTS_UNAVAILABLE", "서버 저장소에 닿지 않습니다. 잠시 뒤 다시 시도하세요.") from None
+    except OSError as e:
+        log.warning("supabase unreachable: %s", type(e).__name__)
+        raise api_error(503, "ALERTS_UNAVAILABLE", "서버 저장소에 닿지 않습니다. 잠시 뒤 다시 시도하세요.") from None
+
+
+def _check_notice_id(notice_id: str) -> str:
+    if not NOTICE_ID.match(notice_id):
+        raise api_error(422, "INVALID_NOTICE_ID", "공고 ID 형식이 올바르지 않습니다.")
+    return notice_id
+
+
+# ---------- 관심 공고 ----------
+@router.get("/saved-notices")
+def list_saved(user: CurrentUser = Depends(get_current_user), db: SupabaseRest = Depends(get_alert_db),
+               meta: Callable[[str], dict | None] = Depends(get_notice_meta)) -> dict:
+    uid = _uid(user)
+    rows = _db_call(lambda: db.select(SAVED, "notice_id,created_at", {"user_id": f"eq.{uid}"}, order="created_at.asc"))
+    items = []
+    for r in rows:
+        m = meta(r["notice_id"]) or {}
+        items.append({"notice_id": r["notice_id"], "saved_at": r.get("created_at"), "title": m.get("title"),
+                      "deadline": m.get("deadline"), "source": m.get("source"), "organization": m.get("organization"),
+                      "known": bool(m)})
+    return {"items": items, "total": len(items)}
+
+
+@router.put("/saved-notices/{notice_id}")
+def save_notice(notice_id: str = Path(..., max_length=200), user: CurrentUser = Depends(get_current_user),
+                db: SupabaseRest = Depends(get_alert_db)) -> dict:
+    uid, nid = _uid(user), _check_notice_id(notice_id)
+    have = _db_call(lambda: db.select(SAVED, "notice_id", {"user_id": f"eq.{uid}"}))
+    if nid not in {r["notice_id"] for r in have}:
+        if len(have) >= SAVED_LIMIT:
+            raise api_error(409, "SAVED_LIMIT", f"관심 공고는 {SAVED_LIMIT}개까지 저장할 수 있습니다.")
+        _db_call(lambda: db.upsert(SAVED, [{"user_id": uid, "notice_id": nid}], on_conflict="user_id,notice_id", ignore_duplicates=True))
+    return {"notice_id": nid, "saved": True}
+
+
+@router.delete("/saved-notices/{notice_id}")
+def unsave_notice(notice_id: str = Path(..., max_length=200), user: CurrentUser = Depends(get_current_user),
+                  db: SupabaseRest = Depends(get_alert_db)) -> dict:
+    uid, nid = _uid(user), _check_notice_id(notice_id)
+    _db_call(lambda: db.delete(SAVED, {"user_id": f"eq.{uid}", "notice_id": f"eq.{nid}"}))
+    return {"notice_id": nid, "saved": False}
+
+
+# ---------- 알림 설정 ----------
+class AlertSettingsIn(BaseModel):
+    email_enabled: bool = False
+    deadline_days: int = Field(3, ge=1, le=30, description="관심 공고 마감 며칠 전부터 알릴지(1~30)")
+    new_notices: bool = False
+    condition_id: uuid.UUID | None = Field(None, description="새 공고 알림의 지역을 가를 저장 조건(user_conditions.id). 없으면 지역을 거르지 않는다")
+
+
+def _conditions(db: SupabaseRest, uid: str) -> list[dict]:
+    rows = _db_call(lambda: db.select(CONDITIONS, "id,name,kind", {"user_id": f"eq.{uid}"}, order="updated_at.desc"))
+    return [{"id": r["id"], "name": r.get("name"), "kind": r.get("kind")} for r in rows]
+
+
+def _current(db: SupabaseRest, uid: str) -> dict | None:
+    rows = _db_call(lambda: db.select(SETTINGS, "email_enabled,deadline_days,new_notices,condition_id,consent_at,updated_at",
+                                      {"user_id": f"eq.{uid}"}, limit=1))
+    return rows[0] if rows else None
+
+
+def _out(row: dict | None, conditions: list[dict]) -> dict:
+    return {**DEFAULTS, **{k: v for k, v in (row or {}).items() if k in DEFAULTS}, "conditions": conditions}
+
+
+@router.get("/alerts")
+def get_alerts(user: CurrentUser = Depends(get_current_user), db: SupabaseRest = Depends(get_alert_db)) -> dict:
+    uid = _uid(user)
+    return _out(_current(db, uid), _conditions(db, uid))
+
+
+@router.put("/alerts")
+def put_alerts(body: AlertSettingsIn, user: CurrentUser = Depends(get_current_user), db: SupabaseRest = Depends(get_alert_db)) -> dict:
+    uid = _uid(user)
+    conditions = _conditions(db, uid)
+    cid = str(body.condition_id) if body.condition_id else None
+    if cid and cid not in {c["id"] for c in conditions}:  # 서비스 키는 RLS를 건너뛰므로 자기 조건인지 여기서 본다
+        raise api_error(422, "INVALID_CONDITION", "내가 저장한 조건만 고를 수 있습니다.")
+    cur = _current(db, uid) or {}
+    if body.email_enabled:  # 메일을 새로 켤 때 동의 시각을 남긴다(이미 켜 있으면 처음 동의 시각을 둔다)
+        consent_at = cur.get("consent_at") if cur.get("email_enabled") and cur.get("consent_at") else datetime.now(timezone.utc).isoformat()
+    else:  # 끄면 동의도 거둔 것으로 본다
+        consent_at = None
+    row = {"user_id": uid, "email_enabled": body.email_enabled, "deadline_days": body.deadline_days, "new_notices": body.new_notices,
+           "condition_id": cid, "consent_at": consent_at}
+    saved = _db_call(lambda: db.upsert(SETTINGS, [row], on_conflict="user_id", returning=True))
+    return _out(saved[0] if saved else row, conditions)

@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { errorMessage } from "@/lib/labels";
+import { errorMessage, safeUrl } from "@/lib/labels";
 import { apiFetch } from "@/lib/auth";
 
 type Segment = { chunk_id: string; section: string; label: string; condition_type: string; start: number; end: number };
@@ -274,7 +274,7 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
         {review.detail_url && (
           <>
             {" · "}
-            <a href={review.detail_url} target="_blank" rel="noreferrer">
+            <a href={safeUrl(review.detail_url)} target="_blank" rel="noreferrer">
               공고 원문 열기
             </a>
           </>

@@ -5,6 +5,9 @@
 # - 판정은 역할이 아니다. 규칙 평가기(코드)가 한다(ADR-12). 모델은 answer(설명)·extract(요건 추출)만 맡는다.
 # - 지금(2026-11-26)은 로컬 LLM이 준비되지 않아 VLLM_BASE_URL을 대역 서버(deploy/mock_vllm)에 둔다.
 #   RunPod vLLM이 뜨면 VLLM_BASE_URL·VLLM_MODEL만 바꾼다(OpenAI 호환 API라 코드는 같다).
+# - 사용자 결정(2026-12-02, 팀 검토 전): 기본은 OpenAI API(gpt-6-luna)를 쓰고, vLLM이 연결돼 있으면(VLLM_BASE_URL·VLLM_MODEL
+#   설정 + 응답함) vLLM을 먼저 쓴다. vLLM이 꺼져 있거나 연속 실패로 차단되면 OpenAI로 넘어가고, 둘 다 안 되면 규칙 템플릿으로 내린다.
+#   OpenAI는 OPENAI_API_KEY가 있어야 켜진다. 이 결정으로 설명(answer) 역할도 외부 모델(OpenAI)에 보낸다(allow_external_roles).
 
 providers:
   vllm_primary:
@@ -28,6 +31,25 @@ providers:
     capabilities:
       json_schema: false
     structured_output_env: VLLM_STRUCTURED_OUTPUT
+  openai_default:
+    type: openai_compat
+    base_url: https://api.openai.com/v1
+    base_url_env: OPENAI_BASE_URL     # 비우면 위 기본값
+    model: gpt-6-luna
+    model_env: OPENAI_MODEL           # 비우면 gpt-6-luna
+    api_key_env: OPENAI_API_KEY
+    api_key_fallback_env: OPEN_API     # 로컬 .env의 게이트웨이 키 이름
+    require_api_key: true             # 키가 없으면 꺼진 것으로 본다(기본 주소·모델은 늘 있으므로)
+    timeout_s: 120
+    timeout_s_env: OPENAI_TIMEOUT_S
+    data_policy: external
+    reasoning: true                   # 추론 모델: max_completion_tokens·reasoning_effort로 부른다(temperature 없음)
+    reasoning_env: OPENAI_REASONING
+    max_tokens: 8000
+    reasoning_effort: low
+    reasoning_effort_env: OPENAI_REASONING_EFFORT
+    capabilities:
+      json_schema: false              # 프롬프트 JSON + Pydantic 검증 + 1회 재시도(vLLM과 같은 경로)
   rule_template:
     type: template                    # 모델 없이 판정·요건 목록만(설명 없음, outcome=degraded)
     data_policy: self_hosted
@@ -35,13 +57,16 @@ providers:
 roles:
   answer:
     primary: vllm_primary
-    fallbacks: [vllm_alt, rule_template]
+    fallbacks: [vllm_alt, openai_default, rule_template]
   extract:
     primary: vllm_primary
-    fallbacks: [vllm_alt]
+    fallbacks: [vllm_alt, openai_default]
   route:              # 오케스트레이터의 의도 분류 보조·질의 재작성(질문 문장만 보낸다). 실패하면 규칙 라우팅으로 내린다
     primary: vllm_primary
-    fallbacks: [vllm_alt]
+    fallbacks: [vllm_alt, openai_default]
+
+# 설명(answer) 역할을 외부 모델에 보내도 되는 역할 목록. 사용자 결정(2026-12-02, 팀 검토 전): OpenAI 기본 사용
+allow_external_roles: [answer]
 
 # 임베딩(RAG 벡터 검색, 기초 설계서 §3 "Embedder"). 비어 있으면 BM25 전문 검색만 쓴다.
 # 로컬: 게이트웨이의 /v1/embeddings(text-embedding-3-small, 512차원). 운영 모델은 ADR-1(docs/ADR_001_임베딩모델_v0.1.md, 제안: KURE-v1 1024차원, 전체 재평가 뒤 확정)을 따른다.

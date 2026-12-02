@@ -4,6 +4,7 @@
 // 중소기업확인서·중소기업 예정(E-5), 상세 입력은 선택. 예비창업자(신규창업)는 확장 기능이라 입력만 받는다.
 import { useState } from "react";
 import { apiFetch } from "@/lib/auth";
+import { safeUrl } from "@/lib/labels";
 import RegionSelect from "@/components/RegionSelect";
 
 type Cond = { cond_id: string; attribute: string; status: string; strength: string; reason: string; evidence: string; flags: string[] };
@@ -298,7 +299,7 @@ export default function EligibilityPoc() {
             {n.detail_url ? (
               <>
                 {" · "}
-                <a href={n.detail_url} target="_blank" rel="noreferrer">
+                <a href={safeUrl(n.detail_url)} target="_blank" rel="noreferrer">
                   공고 원문
                 </a>
               </>

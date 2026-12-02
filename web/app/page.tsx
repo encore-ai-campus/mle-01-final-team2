@@ -8,7 +8,7 @@ import { DdayBadge, DeadlineReminder, NewBadge, SaveStar } from "@/components/No
 import ProfileFields from "@/components/ProfileFields";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch } from "@/lib/auth";
-import { ATTR, REASON, SOURCE, VERDICT_MARK, day, errorMessage } from "@/lib/labels";
+import { ATTR, REASON, SOURCE, VERDICT_MARK, day, errorMessage, safeUrl } from "@/lib/labels";
 import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
 import { EMPTY_PROFILE, hasPII, loadProfile, saveProfile, toApiProfile, type ProfileForm } from "@/lib/profile";
 
@@ -393,7 +393,7 @@ export default function FindPage() {
                 {r.detail_url && (
                   <>
                     {" · "}
-                    <a href={r.detail_url} target="_blank" rel="noreferrer">
+                    <a href={safeUrl(r.detail_url)} target="_blank" rel="noreferrer">
                       원본 사이트
                     </a>
                   </>
