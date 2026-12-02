@@ -99,7 +99,11 @@ class Engine:
             return {"counts": dict(counts), "evaluated": len(ev), "candidates": len(cand), "results": [], "no_match": signals,
                     "region_filter": region_filter}
         if question.strip():
-            hits = (search or self.bm25.search)(question, set(cand), top=top * 20)
+            # 검색은 질문의 내용 낱말로(지역명·부탁 낱말 제외, no_match.core_query). "서울에서 … 지원사업 알려줘"의 '서울'·'지원사업'이
+            # "서울 소재"를 되풀이하는 무관한 공고를 끌어올리던 것을 막는다. 지역은 위 거르기가 맡는다. 2026-12-02 사용자 결정(팀 검토 전)
+            from .no_match import core_query
+
+            hits = (search or self.bm25.search)(core_query(question) or question, set(cand), top=top * 20)
             best: dict[str, tuple[float, list]] = {}
             for s, c in hits:
                 b = best.setdefault(c["notice_id"], (s, []))

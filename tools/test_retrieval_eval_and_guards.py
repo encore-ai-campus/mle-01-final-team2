@@ -163,6 +163,7 @@ class NoMatchTests(unittest.TestCase):
         self.assertEqual(core_query("반려견 미용 자격증 무료 강좌"), "반려견 미용 자격증 무료 강좌")  # 낱말 질의는 그대로
         self.assertEqual(core_query("전문가 평가 지원"), "전문가 평가 지원")  # 짧은 낱말의 '가'는 조사로 보지 않는다
         self.assertEqual(core_query("지원사업 알려줘"), "")
+        self.assertEqual(core_query("투자 유치 IR 데모데이 참가 기업 모집"), "투자 유치 IR 데모데이 참가 기업 모집")
 
     def test_nomatch_rates(self):
         rows = [{"kind": "normal", "no_match": False}, {"kind": "normal", "no_match": True},

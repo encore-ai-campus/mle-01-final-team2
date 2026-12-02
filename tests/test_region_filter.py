@@ -235,5 +235,16 @@ class TestMaybeRegional(unittest.TestCase):
         self.assertEqual({r["notice_id"] for r in daegu["results"] if r["maybe_other_region"]}, {"M:4"})  # 대구 사용자에겐 서울 공고가 표시
 
 
+
+class TestSearchUsesContentWords(unittest.TestCase):
+    def test_region_and_filler_words_do_not_boost(self):
+        """검색은 질문의 내용 낱말로만(2026-12-02). '서울에서 … 지원사업 알려줘'의 서울·지원사업이 '서울 소재'를 되풀이하는 공고를 끌어올리지 않는다."""
+        from tools.graphrag.evaluator import Profile
+
+        e = fake_engine([notice("S:1", "[서울] 서울 소재 서울시 수출기업 물류지원금 지원사업", [SEOUL], "SPECIFIC_SIDO_TAGGED", ["서울"]),
+                         notice("S:2", "예비창업자 육성 프로그램 모집", ["REGION:NATIONWIDE"], source="KSTARTUP")])
+        res = e.query(Profile(region=SEOUL), "서울에서 예비창업자가 신청할 수 있는 지원사업 알려줘", top=2)
+        self.assertEqual(res["results"][0]["notice_id"], "S:2")
+
 if __name__ == "__main__":
     unittest.main()
