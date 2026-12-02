@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from functools import lru_cache
 from typing import Protocol
 
 from ..schemas.eligibility import ApplicantProfile, EligibilityRequest, EligibilityResponse
@@ -154,6 +155,21 @@ class EngineEligibilityService:
         r = evaluate_notice(n, Profile(**profile.model_dump()), self._engine.rg, today=date.fromisoformat(TODAY))
         return EligibilityResponse(evaluated=1, candidates=int(r["verdict"] != "NOT_ELIGIBLE"), counts={r["verdict"]: 1},
                                    results=[self._row(r, profile.model_dump(mode="json"))], input_layer=self._engine.input_layer)
+
+
+@lru_cache(maxsize=1)
+def _region_graph():
+    from tools.graphrag.regions import RegionGraph
+
+    return RegionGraph()
+
+
+def region_from_question(text: str) -> str | None:
+    """챗봇 질문에 시도가 하나만 나오면 그 시도 개념 ID(agent.graph.build_graph의 region_from_text). 없거나 여럿이면 None."""
+    from tools.graphrag.region_filter import sidos_in_text
+
+    found = sidos_in_text(text, _region_graph())
+    return next(iter(found)) if len(found) == 1 else None
 
 
 def judge_for_agent(service: EligibilityService):

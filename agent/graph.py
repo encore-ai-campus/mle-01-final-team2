@@ -136,7 +136,7 @@ _GAP = re.compile(r"왜|부족|안\s?되|안\s?돼|빠진|못\s?하")
 
 
 def profile_from_text(text: str) -> dict:
-    """질문 문장에서 범주형 값만 뽑는다. 지역은 개념 코드 사전이 필요해 폼 입력으로만 받는다(지금은 뽑지 않음)."""
+    """질문 문장에서 범주형 값만 뽑는다. 지역은 개념 코드 사전이 필요해 build_graph(region_from_text=…)가 따로 뽑는다."""
     out: dict = {}
     if m := _AGE.search(text):
         out["founder_age"] = int(m.group(1) or m.group(2))
@@ -202,10 +202,13 @@ def _as_of(results: list[dict]) -> str | None:
 
 
 def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
-                now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
+                now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+                region_from_text: Callable[[str], str | None] | None = None):
     """judge: 규칙 판정 함수. router: 모델 라우터(None이면 설명 없음). graph: Neo4j 저장소(condition_paths·
     definitions_for_notices를 가진 객체, None이면 경로는 평가기 결과로·정의는 생략). graph에 evidence가 있으면
-    경로와 정의를 질의 한 번으로 받는다(Aura 왕복 2번 → 1번)."""
+    경로와 정의를 질의 한 번으로 받는다(Aura 왕복 2번 → 1번).
+    region_from_text: 질문 문장 → 시도 개념 ID(하나일 때만). 폼에 지역이 없을 때 프로필 지역으로 쓴다
+    (판정과 지역 검색 필터 모두 폼에서 그 시도를 고른 것과 같다. 사용자 결정 2026-12-02, 팀 검토 전)."""
     async def call_judge(**kw) -> dict:
         if inspect.iscoroutinefunction(judge):
             return await judge(**kw)
@@ -219,7 +222,14 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
     async def n_classify(s: AgentState) -> dict:
         intent = classify_intent(s.get("question", ""), s.get("notice_id"))
         form = {k: v for k, v in (s.get("profile") or {}).items() if v is not None}
-        profile = {**{k: None for k in PROFILE_FIELDS}, **profile_from_text(s.get("question", "")), **form}  # 폼 값이 우선
+        from_text = profile_from_text(s.get("question", ""))
+        if region_from_text is not None and "region" not in form:
+            try:
+                if rid := region_from_text(s.get("question", "")):
+                    from_text["region"] = rid
+            except Exception:  # 지역 사전을 못 읽어도 챗봇은 지역 없이 진행한다
+                pass
+        profile = {**{k: None for k in PROFILE_FIELDS}, **from_text, **form}  # 폼 값이 우선
         update: dict = {"intent": intent, "profile": profile, "tools_used": ["classify_query"]}
         if all(v is None for v in profile.values()) and not s.get("notice_id") and s.get("ask_count", 0) < MAX_ASK:
             fields = [PROFILE_FIELDS[k] for k in ("region", "business_age_years", "founder_age")]

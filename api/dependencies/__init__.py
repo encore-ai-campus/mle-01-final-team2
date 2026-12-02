@@ -6,7 +6,7 @@ from functools import lru_cache
 from fastapi import Depends
 
 from ..core.config import get_settings
-from ..services.eligibility import EligibilityService, EngineEligibilityService, judge_for_agent
+from ..services.eligibility import EligibilityService, EngineEligibilityService, judge_for_agent, region_from_question
 from ..services.notices import NoticeService
 
 
@@ -76,7 +76,7 @@ def get_agent_graph(service: EligibilityService = Depends(get_eligibility_servic
     if key not in _GRAPHS:
         from agent.graph import build_graph
 
-        _GRAPHS[key] = build_graph(judge_for_agent(service), router, graph)
+        _GRAPHS[key] = build_graph(judge_for_agent(service), router, graph, region_from_text=region_from_question)
     return _GRAPHS[key]
 
 
