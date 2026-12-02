@@ -41,6 +41,10 @@ class ReviewApiTest(unittest.TestCase):
         self.engine.reload_reviews.return_value = {"before": 30, "after": 31, "reviewed": 1}
         self.app.dependency_overrides[get_eligibility_service] = lambda: SimpleNamespace(_engine=self.engine)
         self.c = TestClient(self.app)
+        # 합성 공고 마감(2026-12-01)이 실제 날짜로 지나면 마감 공고가 되므로 '오늘'을 고정한다
+        today = mock.patch("api.routers.reviews._today", return_value="2026-11-24")
+        today.start()
+        self.addCleanup(today.stop)
 
     def tearDown(self):
         self.tmp.cleanup()
