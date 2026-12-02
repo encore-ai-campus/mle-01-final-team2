@@ -2,3 +2,5 @@
 # 첨부 PDF 본문(pymupdf)과 배포용 hwp 미리보기(olefile). 버전은 2026-11-30 로컬에서 확인한 것으로 고정한다.
 pymupdf==2.2
 olefile==0.47
+# 알림 메일(tools/send_alerts.py --send)이 AWS SES로 보낼 때 쓴다(2026-12-02 사용자 결정·팀 검토 전). 자격 증명은 EC2 인스턴스 역할
+boto3>=1.35,<2
