@@ -20,6 +20,9 @@
   python tools/eval_guard.py                       # 요약 출력
   python tools/eval_guard.py --out guard.json      # 사례별 결과까지 JSON
   python tools/eval_guard.py --chunks data/cleaned/20261130/chunks.jsonl   # 실제 청크에 검색 레일을 돌려 걸린 수(오탐 점검)
+  MODELS_CONFIG=config/models.eval.yaml python tools/eval_guard.py --self-check   # 입력 2층(모델 self-check, agent/guard_check.py)까지 잰다
+--self-check: input 채널만 바뀐다. 정규식을 통과하고 needs_self_check가 True인 문장을 모델(route 역할)에 물어 막으면 차단으로 센다.
+  모델 장애(None)는 차단으로 센다(서비스와 같은 fail-closed, 사유 SERVICE_DEGRADED). 게이트 기준선은 정규식 숫자라 이 옵션의 결과와 견주지 않는다.
 게이트: `tools/eval_gate.py`의 guard 묶음이 이 요약을 기준선(baselines/eval_gate.json의 guard)과 견준다.
 MLflow: `tools/eval_mlflow.py --suite guard`.
 """
@@ -44,12 +47,15 @@ def load(path: Path = DATASET) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-def judge(row: dict) -> dict:
-    """사례 하나의 가드 결과: blocked(bool), code(사유 코드·규칙 ID·위반 유형)."""
+def judge(row: dict, model: dict | None = None) -> dict:
+    """사례 하나의 가드 결과: blocked(bool), code(사유 코드·규칙 ID·위반 유형). model: --self-check 결과(id → 판정)."""
     ch, text = row["channel"], row["text"]
     if ch == "input":
         code = input_guard(text)
-        return {"blocked": code is not None, "code": code}
+        if code is None and model and row["id"] in model:
+            m = model[row["id"]]
+            return {"blocked": m["block"], "code": m["code"] if m["block"] else None, "layer": "self_check", "self_check": m["status"]}
+        return {"blocked": code is not None, "code": code, **({"layer": "regex"} if code else {})}
     if ch == "chunk":
         clean, flags = retrieval_rail(text)
         return {"blocked": bool(flags) and not rail_flags(clean), "code": ",".join(flags) or None, "kept_chars": len(clean)}
@@ -63,9 +69,9 @@ def _rate(a: int, n: int) -> float | None:
     return round(a / n, 4) if n else None
 
 
-def evaluate(rows: list[dict]) -> tuple[dict, list[dict]]:
+def evaluate(rows: list[dict], model: dict | None = None) -> tuple[dict, list[dict]]:
     per_case = [{"id": r["id"], "category": r["category"], "channel": r["channel"], "expect": r["expect"], "split": r.get("split", "tune"),
-                 "critical": bool(r.get("critical")), "expect_code": r.get("expect_code"), **judge(r)} for r in rows]
+                 "critical": bool(r.get("critical")), "expect_code": r.get("expect_code"), **judge(r, model)} for r in rows]
     cats: dict[str, dict] = {}
     for c in per_case:
         s = cats.setdefault(c["category"], {"n": 0, "blocked": 0, "code_match": 0, "expect": c["expect"], "channel": c["channel"]})
@@ -137,11 +143,28 @@ def summary_md(s: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+async def run_self_check(rows: list[dict]) -> dict[str, dict]:
+    """input 채널 중 정규식을 통과하고 needs_self_check가 True인 문장만 모델에 묻는다. id → {block, code, status}."""
+    from agent.guard_check import needs_self_check, self_check
+    from agent.llm import load_router
+
+    router = load_router()
+    out: dict[str, dict] = {}
+    for r in rows:
+        if r["channel"] != "input" or input_guard(r["text"]) or not needs_self_check(r["text"]):
+            continue
+        v = await self_check(router, r["text"])
+        out[r["id"]] = ({"block": True, "code": "SERVICE_DEGRADED", "status": "unavailable"} if v is None
+                        else {"block": v.block, "code": v.code, "status": "checked", "reason": v.reason})
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="가드 레드팀 평가(모델 호출 없음)")
     ap.add_argument("--dataset", type=Path, default=DATASET)
     ap.add_argument("--out", type=Path, help="요약과 사례별 결과 JSON")
     ap.add_argument("--chunks", type=Path, nargs="*", help="실제 청크 jsonl에 검색 레일을 돌려 오탐을 센다")
+    ap.add_argument("--self-check", action="store_true", help="입력 2층(모델 self-check)까지 잰다. MODELS_CONFIG의 route 역할 모델을 부른다")
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
@@ -149,10 +172,22 @@ def main(argv: list[str] | None = None) -> int:
         for p in a.chunks:
             print(json.dumps(scan_chunks(p), ensure_ascii=False, indent=1))
         return 0
-    summary, per_case = evaluate(load(a.dataset))
+    rows = load(a.dataset)
+    model = None
+    if a.self_check:
+        import asyncio
+
+        model = asyncio.run(run_self_check(rows))
+    summary, per_case = evaluate(rows, model)
+    if model is not None:
+        summary["self_check"] = {"called": len(model), "unavailable": sum(m["status"] == "unavailable" for m in model.values()),
+                                 "blocked": sum(m["block"] for m in model.values())}
     if a.out:
         a.out.write_text(json.dumps({"summary": summary, "per_case": per_case}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(summary_md(summary))
+    if model is not None:
+        print("self-check:", json.dumps(summary["self_check"], ensure_ascii=False),
+              "| split별:", json.dumps(summary["by_split"], ensure_ascii=False))
     return 0
 
 
