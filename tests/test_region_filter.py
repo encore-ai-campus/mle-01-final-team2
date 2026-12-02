@@ -145,5 +145,33 @@ class TestEligibilityService(unittest.TestCase):
         self.assertEqual(again.results[0].region_label, "전북")
 
 
+class TestSidosInText(unittest.TestCase):
+    """챗봇 질문의 시도(2026-12-02). 이름 뒤에 행정 단위·조사만 오면 시도로 본다."""
+
+    def test_finds_sido_in_question(self):
+        from tools.graphrag.region_filter import sidos_in_text
+
+        cases = {"서울에서 예비창업자가 신청할 수 있는 지원사업 알려줘": {SEOUL}, "서울시 청년 창업": {SEOUL},
+                 "서울특별시 소재 기업": {SEOUL}, "대구광역시 공고": {DAEGU}, "경북 지역 공고 있어?": {GYEONGBUK},
+                 "경기도에서 창업했어": {"REGION:4100000000"}, "광주 창업 지원": {"REGION:1200000000"},
+                 "전라남도 공고": {"REGION:1200000000"}, "전북 사업장": {JEONBUK}}
+        for q, want in cases.items():
+            self.assertEqual(sidos_in_text(q, RG), want, q)
+
+    def test_ignores_words_that_only_contain_a_sido_name(self):
+        from tools.graphrag.region_filter import sidos_in_text
+
+        for q in ["서울대 출신 창업자", "부산대학교 창업 동아리", "경기 침체로 매출이 줄었어", "디지털 대전환 지원", "전국 공고 알려줘",
+                  "청년 창업 지원 찾아줘"]:
+            self.assertEqual(sidos_in_text(q, RG), set(), q)
+
+    def test_question_with_two_sidos_gives_no_single_region(self):
+        from api.services.eligibility import region_from_question
+
+        self.assertEqual(region_from_question("서울이나 경기도 공고"), None)
+        self.assertEqual(region_from_question("서울에서 창업"), SEOUL)
+        self.assertIsNone(region_from_question("지원사업 알려줘"))
+
+
 if __name__ == "__main__":
     unittest.main()

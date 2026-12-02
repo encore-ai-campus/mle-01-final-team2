@@ -85,6 +85,43 @@ def region_label(n: dict, rg: RegionGraph) -> tuple[str, str | None, list[str]]:
     return scope, "·".join(short_name(s, rg) for s in ids), ids
 
 
+# 질문 문장의 시도(챗봇, 2026-12-02 사용자 결정·팀 검토 전). 이름 뒤에는 행정 단위·조사만 올 수 있다
+# ("서울대"·"부산대학교"·"대전환"은 시도가 아니다). "경기"는 "경기 침체"처럼 흔한 낱말이라 "경기도"·"경기에서" 등 꼬리가 있을 때만 본다.
+_UNIT = "특별자치시|특별자치도|특별시|광역시|도|시"
+_TAIL = "에서|에|의|은|는|이|가|지역|권|소재|쪽|으로|로|과|와|만|및|이나|나"
+_OLD_NAMES = {"강원도": "REGION:5100000000", "전라북도": "REGION:5200000000", "전라남도": "REGION:1200000000",
+              "광주광역시": "REGION:1200000000", "제주도": "REGION:5000000000"}
+
+
+def _text_patterns(rg: RegionGraph) -> list[tuple[re.Pattern, str]]:
+    pats = getattr(rg, "_text_sido_patterns", None)
+    if pats is not None:
+        return pats
+    names: dict[str, str] = {}
+    for k, rid in {**rg.legacy_abbr, **rg.sido_abbr}.items():
+        for s in sido_of(rid, rg):
+            names[k] = s
+    for rid, n in rg.nodes.items():
+        if n.get("level") == "SIDO":
+            names[n["name"]] = rid
+    names.update(_OLD_NAMES)
+    pats = []
+    for name, rid in sorted(names.items(), key=lambda x: -len(x[0])):
+        tail = rf"(?:{_UNIT})(?:{_TAIL})?|(?:{_TAIL})" if name == "경기" else rf"(?:{_UNIT})?(?:{_TAIL})?"
+        pats.append((re.compile(rf"(?<![가-힣]){re.escape(name)}(?:{tail})(?![가-힣])"), rid))
+    rg._text_sido_patterns = pats
+    return pats
+
+
+def sidos_in_text(text: str | None, rg: RegionGraph) -> set[str]:
+    """문장에 나온 시도 ID 집합("서울에서 …" → {서울}). "전국"은 넣지 않는다. 판정·거르기에 쓸지는 부르는 쪽이 정한다."""
+    out: set[str] = set()
+    for pat, rid in _text_patterns(rg):
+        if pat.search(text or ""):
+            out.add(rid)
+    return out
+
+
 def is_other_region(n: dict, user_sidos: set[str], rg: RegionGraph) -> bool:
     """사용자 시도와 겹치지 않는 특정 시도 공고면 True. 사용자 시도를 모르면 늘 False(거르지 않음)."""
     if not user_sidos:

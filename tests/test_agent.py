@@ -216,6 +216,22 @@ class TestAgent(unittest.TestCase):
         ev = run(self.graph([notice()]), question="지원사업 찾아줘", ask_count=2)  # 되묻기 2회 뒤에는 진행
         self.assertIn("verdict", kinds(ev))
 
+    def test_region_from_question_fills_empty_form_region_only(self):
+        from agent.graph import build_graph
+
+        self.judge = fake_judge([notice()])
+        g = build_graph(self.judge, None, region_from_text=lambda q: "REGION:1100000000" if "서울" in q else None)
+        run(g, question="서울에서 예비창업자 지원사업")
+        self.assertEqual(self.judge.calls[-1]["profile"]["region"], "REGION:1100000000")
+        run(g, question="서울에서 예비창업자 지원사업", profile={"region": "REGION:2700000000"})  # 폼 값이 우선
+        self.assertEqual(self.judge.calls[-1]["profile"]["region"], "REGION:2700000000")
+
+        def broken(q):
+            raise OSError("no region file")
+
+        run(build_graph(self.judge, None, region_from_text=broken), question="서울 예비창업자")  # 사전이 없어도 진행
+        self.assertIsNone(self.judge.calls[-1]["profile"]["region"])
+
     def test_profile_values_from_question(self):
         run(self.graph([notice()]), question="만 34세 예비창업자인데 받을 공고 있어?")
         p = self.judge.calls[0]["profile"]
