@@ -30,6 +30,20 @@ export default function LoginPage() {
     setMsg(error ? error.message : "로그인 링크를 보냈습니다. 메일의 링크를 이 브라우저에서 여세요.");
   };
 
+  // 공용 데모 계정용 비밀번호 로그인(2026-12-02 사용자 결정, 팀 검토 전). 계정은 Supabase 대시보드에서만 만든다(가입 화면 없음)
+  const [pwEmail, setPwEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const withPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const sb = await supabase();
+    if (!sb || !pwEmail.trim() || !password) return;
+    setBusy(true);
+    const { error } = await sb.auth.signInWithPassword({ email: pwEmail.trim(), password });
+    setBusy(false);
+    setPassword("");
+    setMsg(error ? (error.message.includes("Invalid login") ? "이메일 또는 비밀번호가 맞지 않습니다." : error.message) : "");
+  };
+
   return (
     <main>
       <h1>로그인</h1>
@@ -70,6 +84,16 @@ export default function LoginPage() {
               로그인 링크 받기
             </button>
           </form>
+          <details style={{ marginTop: 8 }}>
+            <summary>데모 계정(이메일·비밀번호)으로 로그인</summary>
+            <form onSubmit={withPassword} className="row">
+              <input type="email" value={pwEmail} onChange={(e) => setPwEmail(e.target.value)} placeholder="이메일" aria-label="데모 계정 이메일" autoComplete="username" required />
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="비밀번호" aria-label="비밀번호" autoComplete="current-password" required />
+              <button type="submit" disabled={busy}>
+                로그인
+              </button>
+            </form>
+          </details>
           <div className="muted" style={{ marginTop: 8 }}>
             관리자 권한은 서버의 허용 목록으로 정해집니다. 로그인해도 허용 목록에 없으면 일반 사용자입니다.
           </div>
