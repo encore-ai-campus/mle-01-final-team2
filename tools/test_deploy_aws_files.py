@@ -118,6 +118,19 @@ class PipelineTests(unittest.TestCase):
         from tools import kordoc_extract
         self.assertEqual(pkg["dependencies"]["kordoc"], kordoc_extract.VERSION)
 
+    def test_send_alerts_script(self):
+        """알림 메일(2026-12-02): 기본은 건수만, --send일 때만 보낸다. 같은 이미지·같은 .env, boto3 설치."""
+        sh = (ROOT / "deploy/aws/send_alerts.sh").read_text(encoding="utf-8")
+        if shutil.which("bash") and os.name != "nt":  # 문법 검사는 리눅스 bash에서만(CI)
+            r = subprocess.run(["bash", "-n", str(ROOT / "deploy/aws/send_alerts.sh")], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('MODE="--dry-run"', sh)
+        self.assertIn("--profile pipeline run --rm", sh)
+        self.assertIn("jiwongak-alerts", sh)
+        self.assertIn("boto3", (ROOT / "requirements-pipeline.txt").read_text(encoding="utf-8"))
+        pol = json.loads((ROOT / "deploy/aws/iam/ec2-ses-send-policy.json").read_text(encoding="utf-8"))
+        self.assertEqual(pol["Statement"][0]["Action"], ["ses:SendEmail"])  # 보내기만, 와일드카드 없음
+
 
 class MonitoringTests(unittest.TestCase):
     def test_alloy_is_optional_and_has_no_secrets(self):
