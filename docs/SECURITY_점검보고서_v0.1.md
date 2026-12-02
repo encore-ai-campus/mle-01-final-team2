@@ -92,7 +92,7 @@
 | ID | 할 일 | 누가 |
 |---|---|---|
 | R-1 | `supabase/migrations/20261203000000_security_hardening.sql`을 실제 프로젝트에 적용하고 advisor를 다시 돌려 세 경고가 사라졌는지 확인 | 리드 |
-| R-2 | Supabase Auth: Leaked password protection 켜기, Confirm email 켜기(A-3), 운영 관리자는 `ADMIN_USER_IDS`(uuid)로 | Supabase 대시보드 |
+| R-2 | Supabase Auth: Leaked password protection 켜기, Confirm email 켜기(A-3), 운영 관리자는 `ADMIN_USER_IDS`(uuid)로. **상태(2026-12-02, 사용자 결정·팀 검토 전)**: 운영 관리자는 `ADMIN_USER_IDS`로 지정 완료(가입자 1명, 이메일 미확인 0명). Leaked password protection은 Free 플랜에서 켤 수 없어 보류(advisor WARN 남음) — 로그인이 Google뿐이라 비밀번호를 쓰지 않으므로 위험은 낮다. 이메일 가입을 열거나 Pro로 올리면 그때 켠다 | Supabase 대시보드 |
 | R-3 | `vector` 확장을 `public`에서 `extensions` 스키마로 옮기기(advisor 경고). `notice_chunks` 표를 만들기 전에 하는 편이 쉽다(`alter extension vector set schema extensions;` 뒤 검색 경로 확인) | DB 담당 |
 | R-4 | 앞으로 만드는 public 함수가 기본으로 anon·authenticated에 열리지 않게 `alter default privileges in schema public revoke execute on functions from public, anon, authenticated;` 검토(RPC로 열 함수는 그때 grant) | DB 담당 |
 | R-5 | 비밀값 회전 점검: 서비스 키·OpenAI 키·Neo4j 비밀번호·METRICS_TOKEN이 서버 `.env`와 GitHub Secrets에만 있는지, 공유 채팅·문서에 남지 않았는지. AWS 배포 역할 신뢰 정책이 `repo:<조직>/<저장소>:environment:production`으로 좁혀져 있는지, production 환경에 승인자 지정 | 리드(IAM·Secrets) |
