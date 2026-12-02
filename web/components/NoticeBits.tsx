@@ -1,6 +1,6 @@
 "use client";
 // 공고 카드·상세가 같이 쓰는 작은 조각: 관심 공고 별(★), D-day 배지, 새 공고 배지, 관심 공고 마감 알림 배너.
-// 관심 공고는 이 기기 브라우저에만 저장한다(lib/local.ts).
+// 관심 공고는 로그인하면 내 계정(서버), 아니면 이 기기 브라우저에 저장한다(lib/local.ts).
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -8,7 +8,7 @@ import { dDayText, dDayTone, daysLeft } from "@/lib/labels";
 import { useSaved, type SavedNotice } from "@/lib/local";
 
 export function SaveStar({ notice, compact = false }: { notice: Omit<SavedNotice, "saved_at">; compact?: boolean }) {
-  const { isSaved, toggle } = useSaved();
+  const { isSaved, toggle, mode } = useSaved();
   const on = isSaved(notice.notice_id);
   const label = on ? "관심 공고에서 빼기" : "관심 공고에 저장";
   return (
@@ -17,7 +17,7 @@ export function SaveStar({ notice, compact = false }: { notice: Omit<SavedNotice
       className={`star ${on ? "on" : ""}`}
       aria-pressed={on}
       aria-label={`${label}: ${notice.title}`}
-      title={`${label}(이 기기 브라우저에만 저장)`}
+      title={`${label}(${mode === "server" ? "내 계정에 저장" : "이 기기 브라우저에만 저장"})`}
       onClick={() => toggle(notice)}
     >
       <span aria-hidden="true">{on ? "★" : "☆"}</span>

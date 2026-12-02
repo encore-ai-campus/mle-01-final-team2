@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""관심 공고 마감 알림·새 공고 알림 메일을 보낸다. 사용자 결정(2026-12-02, 팀 검토 전).
+
+표(supabase/migrations/20261202000000_alerts.sql)를 서비스 키(SUPABASE_URL·SUPABASE_SECRET_KEY)로 읽는다.
+메일을 켠(email_enabled, 동의 시각 있음) 사용자만 본다.
+- DEADLINE: 관심 공고 중 마감까지 남은 날이 0~deadline_days인 공고. 같은 공고는 한 번만 알린다.
+- NEW_NOTICE(new_notices를 켠 사용자): 마지막 새 공고 알림 뒤(없으면 최근 1일)에 올라온 모집 중 공고.
+  고른 저장 조건(condition_id)의 지역이 있으면 다른 시도 공고는 뺀다(tools/graphrag/region_filter.py, 결정 C-6 ②). 사용자당 10건까지.
+- 공고 데이터는 정리층(data/cleaned/LATEST + 마감 보관)을 읽는다(tools/graphrag/cleaned.py).
+
+사용:
+  python tools/send_alerts.py            # 기본 --dry-run: 종류별 건수만 보여 준다(메일·기록 없음)
+  python tools/send_alerts.py --send     # AWS SES로 보내고 alert_deliveries에 남긴다
+
+--send 환경 변수: ALERT_EMAIL_FROM(SES에서 확인한 보내는 주소), AWS_REGION(기본 ap-northeast-2),
+  ALERT_SITE_URL(메일의 공고 링크 앞부분, 없으면 링크 없이), AWS 자격 증명(boto3 기본 방식). boto3가 필요하다.
+받는 주소는 표에 두지 않고 보낼 때 Supabase Auth 관리자 API(GET /auth/v1/admin/users/{id})에서 읽는다.
+화면에는 건수만 찍는다. 사용자 ID·이메일 주소·키 값은 찍지 않는다.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from collections import Counter, defaultdict
+from collections.abc import Callable, Mapping
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from api.repositories.supabase_rest import SupabaseRest, base_url  # noqa: E402
+
+KST = timezone(timedelta(hours=9))
+NEW_CAP = 10
+NEW_LOOKBACK = timedelta(days=1)
+DONE = {"SENT", "SKIPPED"}  # FAILED는 다음 실행에서 다시 보낸다(행은 덮어쓴다)
+
+
+# ---------- 읽기 ----------
+def _in(ids) -> str:
+    return "in.(" + ",".join(sorted(ids)) + ")"
+
+
+def fetch_state(db) -> dict:
+    """메일을 켠 사용자의 설정·관심 공고·발송 기록·고른 조건. 다른 사용자 것은 읽지 않는다."""
+    settings = [s for s in db.select("alert_settings", "user_id,deadline_days,new_notices,condition_id,consent_at",
+                                     {"email_enabled": "eq.true"}) if s.get("consent_at")]
+    uids = {s["user_id"] for s in settings}
+    if not uids:
+        return {"settings": [], "saved": [], "deliveries": [], "conditions": {}}
+    saved = db.select("saved_notices", "user_id,notice_id", {"user_id": _in(uids)})
+    deliveries = db.select("alert_deliveries", "user_id,kind,notice_id,sent_at,status", {"user_id": _in(uids)})
+    cids = {s["condition_id"] for s in settings if s.get("condition_id")}
+    conds = db.select("user_conditions", "id,user_id,conditions", {"id": _in(cids)}) if cids else []
+    return {"settings": settings, "saved": saved, "deliveries": deliveries, "conditions": {c["id"]: c for c in conds}}
+
+
+def load_notices() -> dict[str, dict]:
+    from tools.graphrag import cleaned
+
+    if not cleaned.available():
+        raise SystemExit("정리층 공고(data/cleaned/LATEST)가 없다")
+    return {r["notice_id"]: r for r in cleaned.raw_rows()}
+
+
+# ---------- 계산 ----------
+def _published(n: dict) -> str:
+    return (n.get("published_at") or n.get("application_start") or n.get("fetched_at") or "")[:10]
+
+
+def _days_left(n: dict, today: date) -> int | None:
+    try:
+        return (date.fromisoformat(n["application_end"][:10]) - today).days if n.get("application_end") else None
+    except ValueError:
+        return None
+
+
+def _is_open(n: dict, today: date) -> bool:
+    d = _days_left(n, today)
+    return bool(n.get("is_open", True)) and (d is None or d >= 0)
+
+
+def _user_sidos(cond_row: dict | None, rg) -> set[str]:
+    """저장 조건의 지역(개념 ID 또는 시도 약칭) → 시도 집합. 모르면 빈 집합(지역을 거르지 않는다)."""
+    if not cond_row or rg is None:
+        return set()
+    from tools.graphrag.region_filter import sido_of
+
+    region = ((cond_row.get("conditions") or {}).get("region") or "").strip()
+    rid = region if region in rg.nodes else rg.resolve_abbr(region)
+    return sido_of(rid, rg) if rid else set()
+
+
+def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime) -> list[dict]:
+    """사용자별 보낼 알림: [{user_id, DEADLINE: [공고 dict], NEW_NOTICE: [공고 dict]}]. 보낼 것이 없는 사용자는 뺀다."""
+    from tools.graphrag.region_filter import is_other_region
+
+    today = now.astimezone(KST).date()
+    done: set[tuple[str, str, str]] = set()
+    last_new: dict[str, datetime] = {}
+    for d in state["deliveries"]:
+        if d.get("status") in DONE:
+            done.add((d["user_id"], d["kind"], d["notice_id"]))
+        if d["kind"] == "NEW_NOTICE" and d.get("status") == "SENT" and d.get("sent_at"):
+            t = datetime.fromisoformat(d["sent_at"].replace("Z", "+00:00"))
+            last_new[d["user_id"]] = max(t, last_new.get(d["user_id"], t))
+    saved: dict[str, list[str]] = defaultdict(list)
+    for s in state["saved"]:
+        saved[s["user_id"]].append(s["notice_id"])
+    open_notices = [n for n in notices.values() if _is_open(n, today)]
+
+    out = []
+    for st in state["settings"]:
+        uid = st["user_id"]
+        deadline = []
+        for nid in saved.get(uid, []):
+            n = notices.get(nid)
+            d = _days_left(n, today) if n else None
+            if d is not None and 0 <= d <= int(st.get("deadline_days") or 3) and (uid, "DEADLINE", nid) not in done:
+                deadline.append(n)
+        deadline.sort(key=lambda n: (n.get("application_end") or "", n["notice_id"]))
+        new = []
+        if st.get("new_notices"):
+            since = (last_new.get(uid) or (now - NEW_LOOKBACK)).astimezone(KST).date().isoformat()
+            sidos = _user_sidos(state["conditions"].get(st.get("condition_id")), rg)
+            cand = [n for n in open_notices if _published(n) >= since and (uid, "NEW_NOTICE", n["notice_id"]) not in done
+                    and not (rg is not None and is_other_region(n, sidos, rg))]
+            new = sorted(cand, key=lambda n: (_published(n), n["notice_id"]), reverse=True)[:NEW_CAP]
+        if deadline or new:
+            out.append({"user_id": uid, "DEADLINE": deadline, "NEW_NOTICE": new})
+    return out
+
+
+def counts(p: list[dict]) -> dict:
+    return {"users": len(p), "DEADLINE": sum(len(x["DEADLINE"]) for x in p), "NEW_NOTICE": sum(len(x["NEW_NOTICE"]) for x in p)}
+
+
+# ---------- 메일 ----------
+def _line(n: dict, today: date, site: str | None) -> str:
+    d = _days_left(n, today)
+    dd = "" if d is None else ("오늘 마감" if d == 0 else f"D-{d}")
+    head = f"- {n.get('title') or n['notice_id']}" + (f" ({dd}, 마감 {n['application_end'][:10]})" if dd else "")
+    return head + (f"\n  {site}/notices/{n['notice_id']}" if site else "")
+
+
+def compose(item: dict, today: date, site: str | None) -> tuple[str, str]:
+    parts, subj = [], []
+    if item["DEADLINE"]:
+        subj.append(f"관심 공고 마감 임박 {len(item['DEADLINE'])}건")
+        parts.append("[관심 공고 마감 임박]\n" + "\n".join(_line(n, today, site) for n in item["DEADLINE"]))
+    if item["NEW_NOTICE"]:
+        subj.append(f"새 공고 {len(item['NEW_NOTICE'])}건")
+        parts.append("[새로 올라온 공고]\n" + "\n".join(_line(n, today, site) for n in item["NEW_NOTICE"]))
+    foot = ("이 메일은 지원각에서 메일 알림을 켜고 동의하셨기 때문에 보냈습니다. "
+            "자격 판정은 공고 원문을 기준으로 직접 확인하세요. "
+            "알림은 지원각 '관심 공고' 화면의 알림 설정에서 끌 수 있습니다.")
+    return "[지원각] " + " · ".join(subj), "\n\n".join(parts) + "\n\n" + foot
+
+
+def user_email(http, url: str, key: str, uid: str) -> str | None:
+    """Supabase Auth 관리자 API로 받는 주소를 읽는다. 없거나 실패하면 None(주소·응답 본문은 찍지 않는다)."""
+    r = http.get(f"{base_url(url)}/auth/v1/admin/users/{uid}", headers={"apikey": key, "Authorization": f"Bearer {key}"})
+    if r.status_code != 200:
+        return None
+    return (r.json() or {}).get("email") or None
+
+
+def ses_sender(region: str, sender: str) -> Callable[[str, str, str], None]:
+    import boto3
+
+    ses = boto3.client("sesv2", region_name=region)
+
+    def send(to: str, subject: str, body: str) -> None:
+        ses.send_email(FromEmailAddress=sender, Destination={"ToAddresses": [to]},
+                       Content={"Simple": {"Subject": {"Data": subject, "Charset": "UTF-8"},
+                                           "Body": {"Text": {"Data": body, "Charset": "UTF-8"}}}})
+
+    return send
+
+
+def deliver(p: list[dict], db, email_of: Callable[[str], str | None], send: Callable[[str, str, str], None],
+            now: datetime, site: str | None) -> Counter:
+    """보내고 발송 기록을 남긴다. 결과는 종류·상태별 건수만."""
+    today = now.astimezone(KST).date()
+    result: Counter = Counter()
+    for item in p:
+        uid = item["user_id"]
+        try:
+            to = email_of(uid)
+        except Exception:  # noqa: BLE001 - 한 사람의 주소 조회 실패로 전체를 멈추지 않는다
+            to, status = None, "FAILED"
+        else:
+            status = "SKIPPED" if not to else None
+        if to:
+            subject, body = compose(item, today, site)
+            try:
+                send(to, subject, body)
+                status = "SENT"
+            except Exception as e:  # noqa: BLE001
+                print(f"발송 실패 1건: {type(e).__name__}")
+                status = "FAILED"
+        rows = [{"user_id": uid, "kind": kind, "notice_id": n["notice_id"], "status": status, "sent_at": now.isoformat()}
+                for kind in ("DEADLINE", "NEW_NOTICE") for n in item[kind]]
+        db.upsert("alert_deliveries", rows, on_conflict="user_id,kind,notice_id")
+        for r in rows:
+            result[f"{r['kind']}:{status}"] += 1
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--dry-run", action="store_true", help="건수만 보여 준다(기본)")
+    g.add_argument("--send", action="store_true", help="SES로 보내고 발송 기록을 남긴다")
+    a = ap.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    from dotenv import dotenv_values
+
+    env = {**dotenv_values(ROOT / ".env"), **os.environ}
+    db = SupabaseRest.from_env(env)
+    if db is None:
+        print("SUPABASE_URL·SUPABASE_SECRET_KEY가 없다")
+        return 1
+    if a.send and not (env.get("ALERT_EMAIL_FROM") or "").strip():
+        print("ALERT_EMAIL_FROM(SES에서 확인한 보내는 주소)이 없다")
+        return 1
+    from tools.graphrag.regions import RegionGraph
+
+    now = datetime.now(timezone.utc)
+    p = plan(fetch_state(db), load_notices(), RegionGraph(), now)
+    print(json.dumps({"mode": "send" if a.send else "dry-run", **counts(p)}, ensure_ascii=False))
+    if not a.send:
+        print("건수만 봤다. 보내려면 --send")
+        return 0
+    import httpx
+
+    url, key = env["SUPABASE_URL"].strip(), env["SUPABASE_SECRET_KEY"].strip()
+    with httpx.Client(timeout=10) as http:
+        res = deliver(p, db, lambda uid: user_email(http, url, key, uid),
+                      ses_sender((env.get("AWS_REGION") or "ap-northeast-2").strip(), env["ALERT_EMAIL_FROM"].strip()),
+                      now, (env.get("ALERT_SITE_URL") or "").strip().rstrip("/") or None)
+    print(json.dumps(dict(sorted(res.items())), ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

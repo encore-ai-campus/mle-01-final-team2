@@ -49,6 +49,7 @@
 | M-04 | `GET` `PATCH /api/admin/review/{notice_id}` · `POST /api/admin/review/{notice_id}/approve` | 요건 정규화 검수·승인 | SCR-06-2 | 관리자 | P1 | FR-N02, FR-N12 |
 | M-05 | `GET /api/admin/ingest/{notice_id}/report` · `POST /api/admin/ingest/{notice_id}/approve` | 입수 시점 검증 | SCR-06-3 | 관리자 | P1 | FR-N11 |
 | M-06 | `GET /api/admin/audit-logs` · `GET` `POST` `DELETE /api/admin/allowlist` | 감사 로그·관리자 허용 목록 | SCR-06-4 | 관리자 | P1 | FR-N12, MR-N5 |
+| AL-01 | `GET /api/me/saved-notices` · `PUT` `DELETE /api/me/saved-notices/{notice_id}` · `GET` `PUT /api/me/alerts` | 관심 공고(★) 서버 저장·메일 알림 설정(사용자 결정 2026-12-02, 팀 검토 전) | SCR-01 ★ 관심 공고 탭 | 로그인 | P1 | — |
 | R-01 | `POST /api/notices/{notice_id}/reports` · `GET /api/admin/reports` · `PATCH /api/admin/reports/{report_id}` | 오류 제보 보내기·관리자 목록. 받을 곳은 임시(R-1, 팀 결정 뒤 수정) | SCR-02 EX-03 | 로그인 / 관리자 | P1 | — |
 | S-01 | `GET /api/meta` | 데이터 기준 시각·버전·면책 문구·구간 코드표 | 모든 화면 배지, 입력 선택지 | 공개 | P0 | NFR-N01, NFR-N05 |
 | O-01 | `GET /api/admin/metrics` | 토큰·비용·응답 시간·사유 코드 집계 | SCR-06 관측·비용 | 관리자 | P1 | NFR-N06, NFR-N08 |
@@ -571,6 +572,22 @@
 | `store_documents` 신청 문서 보관 | 신청 문서 초안과 올린 양식 파일(`D-*`) | 초안·양식은 **임시 문서**로 만들어 24시간 뒤 자동 삭제. 목록(SCR-03-1)에 보이지 않음 | SCR-00-1, SCR-03, SCR-03-1 |
 
 `POST`(첫 동의), `PATCH`(변경). 선택 동의를 철회하면 서버가 그 항목의 저장 데이터를 즉시 삭제하고 `{deleted: {profiles: 2, conversations: 5, documents: 1, form_files: 1}}`를 돌려준다. 화면설계서 SCR-00-1·SCR-05·SCR-03-1도 같은 세 항목으로 반영했다(화면설계서 v3.5 변경 이력).
+
+### AL-01 관심 공고·알림 (구현 2026-12-02)
+
+사용자 결정(2026-12-02, 팀 검토 전). PR #161의 브라우저 전용 관심 공고를 서버로 옮기고 메일 알림 설정을 더한다. 코드는 `api/routers/alerts.py`, 표는 `supabase/migrations/20261202000000_alerts.sql`(`saved_notices`·`alert_settings`·`alert_deliveries`), 발송은 `tools/send_alerts.py`.
+
+| 메서드·경로 | 요청 | 응답 |
+|---|---|---|
+| `GET /api/me/saved-notices` | | `{items: [{notice_id, saved_at, title, deadline, source, organization, known}], total}`. 제목·마감일은 공고 데이터(정리층, 마감 보관 포함)에서 붙인다. 데이터에 없는 ID는 `known=false`, 제목 `null` |
+| `PUT /api/me/saved-notices/{notice_id}` | | `{notice_id, saved: true}`. 이미 있으면 그대로. 형식이 틀린 ID `422 INVALID_NOTICE_ID`, 500개 넘으면 `409 SAVED_LIMIT` |
+| `DELETE /api/me/saved-notices/{notice_id}` | | `{notice_id, saved: false}` |
+| `GET /api/me/alerts` | | `{email_enabled, deadline_days, new_notices, condition_id, consent_at, updated_at, conditions: [{id, name, kind}]}`. 설정이 없으면 기본값(`false`, `3`, `false`, `null`, `null`). `conditions`는 내 저장 조건(`user_conditions`) |
+| `PUT /api/me/alerts` | `{email_enabled, deadline_days(1~30), new_notices, condition_id}` | `GET`과 같은 모양. 메일을 새로 켜면 `consent_at`=지금, 켠 채 바꾸면 처음 동의 시각 유지, 끄면 `null`. 내 것이 아닌 조건은 `422 INVALID_CONDITION` |
+
+- 서버가 서비스 키로 Supabase를 부르므로 모든 읽기·쓰기를 로그인 사용자 ID로 거른다(표에는 본인만 보는 RLS도 있다).
+- Supabase 설정이 없으면 `503 ALERTS_NOT_CONFIGURED`, 개발용 가짜 사용자는 `503 ALERTS_NOT_AVAILABLE`, 저장소 오류는 `503 ALERTS_UNAVAILABLE`. 웹은 이때(그리고 로그아웃·401일 때) 이 기기 브라우저 저장으로 돌아간다. 처음 로그인하면 브라우저에 있던 관심 공고를 한 번 서버로 올린다.
+- 이메일 주소는 표에 두지 않는다. 발송 도구가 보낼 때 Supabase Auth 관리자 API에서 읽는다. 마감 알림(`DEADLINE`)은 관심 공고가 `deadline_days` 안에 마감될 때 한 번, 새 공고 알림(`NEW_NOTICE`)은 마지막 알림 뒤(없으면 최근 1일) 올라온 모집 중 공고를 고른 조건의 지역으로 걸러 10건까지.
 
 ---
 
