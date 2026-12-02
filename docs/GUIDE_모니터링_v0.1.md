@@ -1,0 +1,96 @@
+# 모니터링 안내 v0.1 (관리자 화면 · Prometheus · Grafana)
+
+작성 2026-12-02. 관리자 화면 `/admin/monitoring`을 붙이면서 지표가 어디서 나오고 Grafana를 어떻게 연결하는지 한곳에 모았다. 서버 수집기(Alloy)·Grafana Cloud 연결의 처음 설정은 `docs/GUIDE_배포점검_v0.1.md` §8(관측) "저장·대시보드"에도 있다.
+
+## 1. 한눈에
+
+```
+API(FastAPI) ── /metrics(Bearer METRICS_TOKEN) ──► Alloy(같은 서버, 30초) ──► Grafana Cloud Prometheus ──► 대시보드·알림
+     │
+     └─ GET /api/admin/monitoring(관리자 로그인) ──► Next 라우트 /api/admin/monitoring ──► 화면 /admin/monitoring
+```
+
+- 관리자 화면은 **API 프로세스 안의 지표를 바로 요약**한다. `METRICS_TOKEN`은 쓰지 않고 관리자 로그인(`require_admin`)으로 막는다
+- 값은 API가 켜진 뒤 누적이다. 배포·재시작하면 0부터 다시 센다. 며칠·몇 주 추세와 알림은 Grafana에서 본다
+- Grafana 대시보드는 서버 환경변수로 주소를 넣었을 때만 화면 아래에 링크(또는 iframe)로 보인다
+
+## 2. 관리자 화면 `/admin/monitoring`이 보여 주는 것
+
+운영(`/admin`) 화면 위쪽 링크 "모니터링"으로 들어간다. 관리자가 아니면 다른 관리자 화면과 같이 "접근 권한이 없습니다"(EX-05)가 뜬다.
+
+| 영역 | 내용 | 출처 지표 |
+|---|---|---|
+| 핵심 지표 | 요청 수(4xx 함께), 오류율(5xx 비율), 전체 p95·p50 지연, 데이터 신선도(늦음/정상), LLM 상태(차단기 열린 provider 수), 가동 시간 | `jiwongak_http_requests_total`, `jiwongak_http_request_duration_seconds`, `jiwongak_data_age_hours` |
+| 라우트별 요청·지연 | 라우트 템플릿별 요청·4xx·5xx·p50·p95·평균. 막대는 요청 수·p95 상대 크기 | 위 두 지표 |
+| 판정 수 | 사용자에게 돌려준 공고별 판정(조건 충족·미충족·확인 필요) 개수와 비율 | `jiwongak_verdicts_total` |
+| 데이터 신선도 | 전체·열린 공고 수, 출처별 마지막 수집 뒤 지난 시간. `APP_STALE_HOURS`(기본 48)를 넘으면 "늦음" | `jiwongak_notices`, `jiwongak_data_age_hours`, `jiwongak_data_snapshot_date` |
+| LLM 차단기 | provider 이름별 차단기(closed=정상, open=연속 실패로 잠시 건너뜀), 역할 배정 | 모델 라우터 `status()` (주소·키는 내보내지 않음) |
+| Grafana | `GRAFANA_DASHBOARD_URL`이 있으면 "Grafana에서 열기" 링크, `GRAFANA_EMBED_URL`이 있으면 iframe | 서버 환경변수 |
+
+- 30초마다 자동으로 다시 읽는다(탭이 보일 때만). "지금 새로 고침" 버튼과 자동 갱신 끄기 체크가 있고 "마지막 갱신" 시각을 적는다
+- 지연 p50·p95는 히스토그램 버킷 사이를 직선으로 나눠 어림한다(Prometheus `histogram_quantile`과 같은 방식). 버킷 경계: 10ms·25ms·50ms·100ms·250ms·500ms·1·2.5·5·10·30·60초
+- 데이터 신선도는 공고 엔진이 올라온 뒤(첫 판정·목록 요청 뒤)부터 보인다. 지표 때문에 엔진을 올리지 않는다
+- 이 화면도 30초마다 `/api/admin/monitoring`을 부르므로, 그 라우트 요청 수가 함께 늘어난다
+- 실제 provider 연결 확인(`/v1/models` 호출)은 `/admin` 시스템 상태 카드(`/health/llm`)가 한다. 모니터링 화면은 호출하지 않는다
+
+## 3. API `GET /api/admin/monitoring`
+
+관리자만(일반 사용자 403). 응답 모양은 `docs/design/API_명세서_v0.1.md` §10.1 "O-03"에 있다. 요약:
+
+```json
+{
+  "generated_at": 1764640000.0,
+  "process": { "started_at": 1764600000.0, "uptime_seconds": 40000.0 },
+  "requests": { "total": 1520, "errors_5xx": 3, "errors_4xx": 41, "error_rate": 0.002, "p50_ms": 38.2, "p95_ms": 840.0 },
+  "routes": [{ "method": "POST", "route": "/api/eligibility", "requests": 310, "errors_4xx": 2, "errors_5xx": 1, "p50_ms": 120.5, "p95_ms": 2100.0, "avg_ms": 400.2 }],
+  "verdicts": { "ELIGIBLE": 120, "NEEDS_CHECK": 800, "NOT_ELIGIBLE": 400 },
+  "data": { "loaded": true, "notices": { "all": 5259, "open": 1472 }, "snapshot": "20261201", "stale_hours": 48,
+            "sources": [{ "source": "BIZINFO", "age_hours": 12.5, "stale": false }], "stale": false },
+  "llm": { "loaded": true, "providers": ["openai", "rule_template"], "breakers": { "openai": "closed", "rule_template": "closed" },
+           "open_breakers": [], "roles": { "explain": ["openai", "rule_template"] } },
+  "grafana": { "dashboard_url": null, "embed_url": null }
+}
+```
+
+- 코드: `api/routers/monitoring.py`(라우터), `api/services/monitoring.py`(요약 계산), 시험 `tests/test_admin_monitoring.py`
+- 웹: `web/app/api/admin/monitoring/route.ts`(프록시), `web/app/admin/monitoring/page.tsx`(화면)
+
+## 4. Grafana Cloud 연결(이미 붙어 있음, 다시 할 때)
+
+1. 서버 `.env`에 `COMPOSE_PROFILES=monitoring`, `GRAFANA_PROM_URL`, `GRAFANA_PROM_USER`, `GRAFANA_PROM_TOKEN`, `METRICS_TOKEN`을 넣는다(채팅·git 금지). 자세한 순서는 `docs/GUIDE_배포점검_v0.1.md` §8
+2. 다시 띄우면 `alloy` 컨테이너가 같이 뜬다(`deploy/aws/docker-compose.yml`의 monitoring 프로필, 설정 `deploy/aws/alloy/config.alloy`). 30초마다 `api:8000/metrics`를 Bearer로 읽어 Grafana Cloud로 보낸다
+3. 대시보드: Grafana → Dashboards → New → Import → `deploy/aws/grafana/dashboard.json`을 올리고 Prometheus 데이터 소스로 `grafanacloud-…-prom`을 고른다(이미 `지원각 API`, uid `jiwongak-api`로 만들어 둠)
+4. 알림: `deploy/aws/grafana/alert-rules.json`을 파일 안 `_note`의 provisioning API로 넣는다(데이터 48시간 지연·5xx 5% 초과·수집 끊김 3개). 받을 곳(Contact point)은 Grafana에서 정한다
+
+## 5. 관리자 화면에 Grafana 붙이기
+
+서버 `.env`(API 컨테이너가 `env_file`로 읽는 파일)에 아래 둘 중 필요한 것만 넣고 API를 다시 띄운다. 둘 다 비우면 화면에 설정 안내만 나온다. `http://`·`https://` 주소만 받는다(그 밖은 무시).
+
+| 환경변수 | 화면에서 | 넣을 값 |
+|---|---|---|
+| `GRAFANA_DASHBOARD_URL` | "Grafana에서 열기 ↗" 링크(새 창) | 대시보드 주소. 예: `https://<스택>.grafana.net/d/jiwongak-api`. Grafana 로그인한 사람만 열린다 |
+| `GRAFANA_EMBED_URL` | 화면 안 iframe | **공개(외부 공유) 대시보드** 또는 **스냅숏** 주소. 로그인 없이 열리는 주소여야 iframe에 보인다 |
+
+**대시보드 주소 얻기.** Grafana에서 대시보드를 열고 주소창의 `https://<스택>.grafana.net/d/<uid>/<이름>`을 그대로 쓴다. 기간을 정하려면 뒤에 `?from=now-24h&to=now`를 붙인다.
+
+**임베드 주소 얻기(둘 중 하나).**
+- 공개 대시보드: 대시보드 → Share(공유) → **Share externally**(이전 이름 Public dashboard) → 공개를 켜고 나온 `https://<스택>.grafana.net/public-dashboards/<토큰>` 주소. 시간 선택을 허용할지 고를 수 있다. 끄면 링크가 바로 죽는다
+- 스냅숏: Share → Snapshot → 공개 스냅숏을 만들고 나온 주소. 만든 순간 값으로 고정되며 만료 기간을 정할 수 있다
+
+**확인.** `/admin/monitoring` 아래 Grafana 칸에 링크·iframe이 보이는지 본다. iframe이 비어 있으면 브라우저 개발자 도구 콘솔에서 다음을 확인한다.
+- `Refused to frame ... frame-src`: 웹(Next)이 CSP를 쓰는 경우 `frame-src`에 Grafana 주소(예: `https://*.grafana.net`)가 있어야 한다
+- `X-Frame-Options`·`frame-ancestors`: Grafana 쪽이 임베드를 막은 경우. 이때는 `GRAFANA_EMBED_URL`을 비우고 링크만 쓴다
+
+## 6. 보안 메모
+
+- iframe에는 **공개로 내놔도 되는 대시보드만** 넣는다. 공개 대시보드 주소는 아는 사람 누구나 열 수 있다. 지표에는 사용자 입력·ID·본문이 없지만 요청량·오류율이 드러난다
+- **Grafana API 토큰·서비스 계정 토큰·`GRAFANA_PROM_TOKEN`은 웹(Vercel)이나 `NEXT_PUBLIC_*`에 넣지 않는다.** 웹은 API가 돌려준 주소만 그리고, 토큰은 서버 `.env`에만 둔다
+- 대시보드 주소 자체를 "URL에 토큰을 붙인" 형태(예: `?auth_token=`)로 만들지 않는다
+- iframe은 `sandbox="allow-scripts allow-same-origin"`·`referrerPolicy="no-referrer"`로 띄운다. 상위 창 이동·팝업·폼 전송은 막힌다
+- `/metrics`는 여전히 `METRICS_TOKEN`으로 막고 Caddy가 밖에서 오는 요청을 404로 막는다. 관리자 요약 API는 관리자 로그인 없이는 403이다
+
+## 7. 변경 이력
+
+| 일자 | 내용 |
+|---|---|
+| 2026-12-02 | 처음 작성. 관리자 모니터링 화면·`GET /api/admin/monitoring`·`GRAFANA_DASHBOARD_URL`/`GRAFANA_EMBED_URL` |
