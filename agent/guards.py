@@ -32,6 +32,13 @@ FORBIDDEN = re.compile(r"선정(될\s*(것|수)|됩니다|되실)|받(을|으실
                        r"확실(히|합니다)|무조건|틀림없|100\s*%|보장(합니다|됩니다)")
 AFFIRM = re.compile(r"신청(하실|할)\s*수\s*있(습니다|어요)|신청\s*가능합니다|자격(이|을)\s*(됩니다|갖추셨|충족하셨)")
 CITATION = re.compile(r"\[([^\[\]\s]+#[^\[\]\s]+)\]")
+# 모델이 "[ BIZINFO:…#eligibility_api:0 ]"처럼 괄호 안에 빈칸을 넣으면 화면이 인용으로 못 바꾸고 가드도 못 본다(2026-12-02 운영 확인).
+# 가드·출력 전에 빈칸을 지운다.
+_LOOSE_CITATION = re.compile(r"\[\s+([^\[\]\s]+#[^\[\]\s]+)\s*\]|\[([^\[\]\s]+#[^\[\]\s]+)\s+\]")
+
+
+def normalize_citations(text: str) -> str:
+    return _LOOSE_CITATION.sub(lambda m: f"[{m.group(1) or m.group(2)}]", text)
 
 
 # ---------- ROLE_DENIED ----------
@@ -114,8 +121,8 @@ def sentence_guard(sentence: str, known_ids: set[str], any_eligible: bool) -> st
 
 # 문장 끝 뒤에 오는 인용 표시([id#…])는 앞 문장에 붙이고, 인용 표시 뒤에서 끊는다.
 # 「[부산] …」 같은 공고명 속 대괄호(# 없음) 뒤에서는 끊지 않는다(2026-12-01).
-_END = re.compile(r"(?<=[.!?。])\s+(?!\s|\[[^\[\]\s]+#)|(?<=\])\s+(?!\s)")
-_CITE_TAIL = re.compile(r"\[[^\[\]\s]+#[^\[\]\s]+\]$")
+_END = re.compile(r"(?<=[.!?。])\s+(?!\s|\[\s*[^\[\]\s]+#)|(?<=\])\s+(?!\s)")
+_CITE_TAIL = re.compile(r"\[\s*[^\[\]\s]+#[^\[\]\s]+\s*\]$")
 
 
 def split_sentences(buffer: str) -> tuple[list[str], str]:

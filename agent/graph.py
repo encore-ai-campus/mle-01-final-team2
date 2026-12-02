@@ -26,7 +26,7 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
 from . import templates
-from .guards import input_guard, retrieval_rail, sentence_guard, split_sentences
+from .guards import input_guard, normalize_citations, retrieval_rail, sentence_guard, split_sentences
 from .llm import AllProvidersFailed, LLMError, LLMRouter
 
 PROMPT_VERSION = "answer-v0.3"
@@ -101,12 +101,13 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str]) -> str
     async for piece in h.tokens():
         buf += piece
         done, buf = split_sentences(buf)
-        for sent in done:
+        for sent in map(normalize_citations, done):
             if (blocked := sentence_guard(sent, known, any_eligible)):
                 return blocked
             _emit("token", text=sent + " ")
             shown.append(sent + " ")
     if buf.strip():
+        buf = normalize_citations(buf)
         if (blocked := sentence_guard(buf, known, any_eligible)):
             return blocked
         _emit("token", text=buf)

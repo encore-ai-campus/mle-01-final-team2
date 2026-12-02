@@ -233,6 +233,18 @@ class TestEvalCragScore(unittest.TestCase):
         self.assertEqual(done, ["해외 전시회 지원으로는 「[부산] 2026년 해외전시회 참가 지원」이 있습니다. [B#elig:0]"])
         self.assertEqual(rest, "다음 문장")
 
+    def test_spaced_citation_is_normalized(self):
+        """운영(2026-12-02)에서 모델이 [ id ]처럼 빈칸을 넣어 인용이 날 글자로 보였다. 가드 전에 빈칸을 지운다."""
+        from agent.guards import CITATION, normalize_citations, sentence_guard, split_sentences
+
+        text = "진주시 소재 제조업체가 대상입니다[ BIZINFO:P1#eligibility_api:0]. 확인하세요 [ A#x:1 ] 끝"
+        fixed = normalize_citations(text)
+        self.assertEqual(CITATION.findall(fixed), ["BIZINFO:P1#eligibility_api:0", "A#x:1"])
+        self.assertEqual(normalize_citations("「[부산] 공고」"), "「[부산] 공고」")  # 공고명 대괄호는 그대로
+        self.assertEqual(sentence_guard(normalize_citations("대상입니다 [ Z#y:0 ]"), {"A#x:1"}, False), "citation")  # 지어낸 근거는 여전히 막는다
+        done, rest = split_sentences("대상입니다. [ A#x:1 ] 다음 문장")
+        self.assertEqual(done, ["대상입니다. [ A#x:1 ]"])
+
     def test_split_is_stratified_and_stable(self):
         from tools.eval_crag import make_split
 
