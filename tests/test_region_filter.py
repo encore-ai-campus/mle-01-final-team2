@@ -246,5 +246,21 @@ class TestSearchUsesContentWords(unittest.TestCase):
         res = e.query(Profile(region=SEOUL), "서울에서 예비창업자가 신청할 수 있는 지원사업 알려줘", top=2)
         self.assertEqual(res["results"][0]["notice_id"], "S:2")
 
+
+class TestLocalFirst(unittest.TestCase):
+    def test_relevant_same_region_notices_come_first(self):
+        """같은 시도 전용 공고는 관련도가 1위의 절반 이상이면 전국 공고보다 먼저(2026-12-02). 시도 모르면 그대로."""
+        from tools.graphrag.evaluator import Profile
+
+        ns = [notice("N:1", "청년 프로그램 청년 프로그램 모집", ["REGION:NATIONWIDE"], source="KSTARTUP"),
+              notice("S:2", "[서울] 청년 프로그램 모집", [SEOUL], "SPECIFIC_SIDO_TAGGED", ["서울"]),
+              notice("S:3", "[서울] 물류비 바우처", [SEOUL], "SPECIFIC_SIDO_TAGGED", ["서울"])]
+        e = fake_engine(ns)
+        ids = [r["notice_id"] for r in e.query(Profile(region=SEOUL), "청년 프로그램", top=3)["results"]]
+        self.assertEqual(ids[:2], ["S:2", "N:1"])
+        self.assertNotIn("S:3", ids[:2])  # 관련 적은 지역 공고는 올리지 않는다
+        no_region = [r["notice_id"] for r in e.query(Profile(), "청년 프로그램", top=3)["results"]]
+        self.assertEqual(no_region[0], "N:1")
+
 if __name__ == "__main__":
     unittest.main()
