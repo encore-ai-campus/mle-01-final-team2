@@ -1,0 +1,648 @@
+{
+ "made_at": "2026-12-02T12:09:45",
+ "prompt_version": "text2cypher-v0.3",
+ "questions": "data/eval/text2cypher/v1/holdout_draft.jsonl",
+ "gold_graph": {
+  "notices": 5295,
+  "open": 1499
+ },
+ "metrics": {
+  "questions": 15,
+  "answer": 12,
+  "none": 3,
+  "answer_metrics": {
+   "executed": 1.0,
+   "exact": 0.9167,
+   "recall": 0.9167,
+   "precision": 0.9167,
+   "f1": 0.9167,
+   "said_none": 0.0,
+   "blocked": 0.0,
+   "failed": 0.0,
+   "retried": 0.0
+  },
+  "none_accuracy": 1.0,
+  "errors": 0,
+  "by_type": {
+   "concept_law": {
+    "n": 4,
+    "hops": 4,
+    "exact": 1.0,
+    "f1": 1.0
+   },
+   "concept_notices": {
+    "n": 2,
+    "hops": 3,
+    "exact": 1.0,
+    "f1": 1.0
+   },
+   "notice_conditions": {
+    "n": 1,
+    "hops": 3,
+    "exact": 1.0,
+    "f1": 1.0
+   },
+   "notice_def": {
+    "n": 1,
+    "hops": 5,
+    "exact": 0.0,
+    "f1": 0.0
+   },
+   "notice_law": {
+    "n": 1,
+    "hops": 7,
+    "exact": 1.0,
+    "f1": 1.0
+   },
+   "region_notices": {
+    "n": 1,
+    "hops": 3,
+    "exact": 1.0,
+    "f1": 1.0
+   },
+   "same_executor": {
+    "n": 1,
+    "hops": 2,
+    "exact": 1.0,
+    "f1": 1.0
+   },
+   "same_org": {
+    "n": 1,
+    "hops": 2,
+    "exact": 1.0,
+    "f1": 1.0
+   }
+  },
+  "by_hops": {
+   "2": {
+    "n": 2,
+    "exact": 1.0
+   },
+   "3": {
+    "n": 4,
+    "exact": 1.0
+   },
+   "4": {
+    "n": 4,
+    "exact": 1.0
+   },
+   "5+": {
+    "n": 2,
+    "exact": 0.5
+   }
+  }
+ },
+ "rows": [
+  {
+   "qid": "H01",
+   "type": "same_org",
+   "hops": 2,
+   "question": "이 공고 올린 곳에서 요즘 모집 중인 공고 또 뭐 있어?",
+   "notice_id": "KSTARTUP:179920",
+   "expect": "answer",
+   "key": "notice_id",
+   "gold_count": 3,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:ANNOUNCED_BY]->(o:Organization)<-[:ANNOUNCED_BY]-(m:Notice)\nWHERE m.notice_id <> n.notice_id AND m.is_open = true\nRETURN m.notice_id AS notice_id, m.title AS title, m.deadline AS deadline, o.name AS org\nORDER BY m.deadline\nLIMIT 20",
+   "executed": true,
+   "rows_n": 3,
+   "rows": [
+    {
+     "notice_id": "KSTARTUP:179880",
+     "title": "스담스담 13회차 참석자 모집",
+     "deadline": "2026-12-03",
+     "org": "경기도경제과학진흥원"
+    },
+    {
+     "notice_id": "KSTARTUP:179840",
+     "title": "2026년 광교 바이오허브 랩 스테이션 참여기업 모집 공고",
+     "deadline": "2026-12-03",
+     "org": "경기도경제과학진흥원"
+    },
+    {
+     "notice_id": "KSTARTUP:179758",
+     "title": "경기창업혁신공간(동부권역_하남) 2026년 11월 신규 입주기업 모집",
+     "deadline": "2026-12-06",
+     "org": "경기도경제과학진흥원"
+    }
+   ],
+   "score": {
+    "column": "notice_id",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 3.77
+  },
+  {
+   "qid": "H02",
+   "type": "same_executor",
+   "hops": 2,
+   "question": "이 사업 실제로 운영하는 기관이 맡고 있는 다른 모집 공고 보여줘",
+   "notice_id": "BIZINFO:PBLN_000000000128187",
+   "expect": "answer",
+   "key": "notice_id",
+   "gold_count": 8,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:EXECUTED_BY]->(o:Organization)<-[:EXECUTED_BY]-(m:Notice)\nWHERE m.notice_id <> n.notice_id AND m.is_open = true\nRETURN m.notice_id AS notice_id, m.title AS title, m.deadline AS deadline, o.name AS organization\nORDER BY m.deadline\nLIMIT 20",
+   "executed": true,
+   "rows_n": 8,
+   "rows": [
+    {
+     "notice_id": "BIZINFO:PBLN_000000000128131",
+     "title": "[경남] 2026년 4차 뿌리기업 맞춤형 제조로봇 공정연구 및 보급사업 지원대상기업 모집 수정 공고",
+     "deadline": "2026-11-30",
+     "organization": "경남테크노파크"
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000126426",
+     "title": "[경남] 2026년 ICT 중소기업 정보보호 지원 사업 수요기업 모집 공고",
+     "deadline": "2026-11-30",
+     "organization": "경남테크노파크"
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000123587",
+     "title": "[부산ㆍ울산ㆍ경남] 2026년 동남 정보보호클러스터 보안 테스팅 지원사업 공고",
+     "deadline": "2026-11-30",
+     "organization": "경남테크노파크"
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000123412",
+     "title": "[경남] 2026년 수산부산물 재활용 규제자유특구 책임보험 지원기업 모집 공고",
+     "deadline": "2026-11-30",
+     "organization": "경남테크노파크"
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000128142",
+     "title": "[경남] 2027년 지역디지털기초체력지원사업 지역선도기업 사업화지원사업 모집 공고",
+     "deadline": "2026-12-11",
+     "organization": "경남테크노파크"
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000127580",
+     "title": "2027년 현장실습 지원사업 표준현장실습 계절제(동계) 참여기업 모집 공고",
+     "deadline": "2026-12-18",
+     "organization": "경남테크노파크"
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000124459",
+     "title": "[경남] 2026년 지진안전산업 기술지원 수혜기업 상시 모집 공고(행정안전부 지진 안전 기반 구축 사업)",
+     "deadline": null,
+     "organization": "경남테크노파크"
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000124081",
+     "title": "2026년 중고로봇 재제조 로봇리퍼브센터 기반구축 기업지원사업(기술지도) 모집 공고",
+     "deadline": null,
+     "organization": "경남테크노파크"
+    }
+   ],
+   "score": {
+    "column": "notice_id",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 3.9
+  },
+  {
+   "qid": "H03",
+   "type": "notice_def",
+   "hops": 5,
+   "question": "이 공고 신청 대상 용어 중에 법에 정의가 있는 것만 알려줘",
+   "notice_id": "BIZINFO:PBLN_000000000126899",
+   "expect": "answer",
+   "key": "term",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(k:Concept)-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(d:Definition)-[:CITES_LAW]->(x)\nRETURN DISTINCT k.name AS term\nLIMIT 50",
+   "executed": true,
+   "rows_n": 2,
+   "rows": [
+    {
+     "term": "소기업"
+    },
+    {
+     "term": "중기업"
+    }
+   ],
+   "score": {
+    "column": "term",
+    "recall": 0.0,
+    "precision": 0.0,
+    "f1": 0.0,
+    "exact": false
+   },
+   "error": null,
+   "latency_s": 4.22
+  },
+  {
+   "qid": "H04",
+   "type": "notice_law",
+   "hops": 7,
+   "question": "이 공고 대상 기준은 무슨 법을 따르는 거야?",
+   "notice_id": "BIZINFO:PBLN_000000000126899",
+   "expect": "answer",
+   "key": "law",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(k:Concept)-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(d:Definition)-[:CITES_LAW]->(x)-[:PART_OF]->(l:ExternalLaw)\nRETURN DISTINCT k.name AS concept, d.term AS term, l.name AS law\nLIMIT 50",
+   "executed": true,
+   "rows_n": 2,
+   "rows": [
+    {
+     "concept": "소기업",
+     "term": "중소기업",
+     "law": "중소기업기본법"
+    },
+    {
+     "concept": "중기업",
+     "term": "중소기업",
+     "law": "중소기업기본법"
+    }
+   ],
+   "score": {
+    "column": "law",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 4.09
+  },
+  {
+   "qid": "H05",
+   "type": "concept_law",
+   "hops": 4,
+   "question": "중소기업 판단 기준이 들어 있는 법은?",
+   "notice_id": null,
+   "expect": "answer",
+   "key": "law",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (:Concept {name: '중소기업'})-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(d:Definition)-[:CITES_LAW]->(x)-[:PART_OF]->(l:ExternalLaw)\nRETURN DISTINCT d.term AS term, l.name AS law\nLIMIT 20",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "term": "중소기업",
+     "law": "중소기업기본법"
+    }
+   ],
+   "score": {
+    "column": "law",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.91
+  },
+  {
+   "qid": "H06",
+   "type": "concept_law",
+   "hops": 4,
+   "question": "예비창업자는 어느 법에서 정의돼?",
+   "notice_id": null,
+   "expect": "answer",
+   "key": "law",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (:Concept {name: '예비창업자'})-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(d:Definition)-[:CITES_LAW]->(x)-[:PART_OF]->(l:ExternalLaw)\nRETURN DISTINCT d.term AS term, l.name AS law\nLIMIT 20",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "term": "예비창업자",
+     "law": "중소기업창업 지원법"
+    }
+   ],
+   "score": {
+    "column": "law",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.75
+  },
+  {
+   "qid": "H07",
+   "type": "concept_law",
+   "hops": 4,
+   "question": "여성기업 정의 근거 법 알려줘",
+   "notice_id": null,
+   "expect": "answer",
+   "key": "law",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (:Concept {name: '여성기업'})-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(d:Definition)-[:CITES_LAW]->(x)-[:PART_OF]->(l:ExternalLaw)\nRETURN DISTINCT d.term AS term, l.name AS law\nLIMIT 20",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "term": "여성기업",
+     "law": "여성기업지원에 관한 법률"
+    }
+   ],
+   "score": {
+    "column": "law",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.84
+  },
+  {
+   "qid": "H08",
+   "type": "concept_law",
+   "hops": 4,
+   "question": "마을기업은 무슨 법 기준이야?",
+   "notice_id": null,
+   "expect": "answer",
+   "key": "law",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (:Concept {name: '마을기업'})-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(d:Definition)-[:CITES_LAW]->(x)-[:PART_OF]->(l:ExternalLaw)\nRETURN DISTINCT d.term AS term, l.name AS law\nLIMIT 20",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "term": "마을기업",
+     "law": "마을기업 육성 및 지원에 관한 법률"
+    }
+   ],
+   "score": {
+    "column": "law",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 3.14
+  },
+  {
+   "qid": "H09",
+   "type": "concept_notices",
+   "hops": 3,
+   "question": "마을기업도 대상에 들어가는 모집 공고 있어?",
+   "notice_id": null,
+   "expect": "answer",
+   "key": "notice_id",
+   "gold_count": 2,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(k:Concept {name: '마을기업'})\nWHERE n.is_open = true\nRETURN DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline\nORDER BY n.deadline\nLIMIT 50",
+   "executed": true,
+   "rows_n": 2,
+   "rows": [
+    {
+     "notice_id": "BIZINFO:PBLN_000000000125345",
+     "title": "[전남광주] 2026년 전남형 신중년 사회연대경제 노동통합 모델 구축사업 참여기업 상시 모집 공고",
+     "deadline": null
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000118182",
+     "title": "[경기] 2026년 사회적경제조직 특례보증 및 이차보전 지원 사업 공고",
+     "deadline": null
+    }
+   ],
+   "score": {
+    "column": "notice_id",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.66
+  },
+  {
+   "qid": "H10",
+   "type": "concept_notices",
+   "hops": 3,
+   "question": "협동조합이 대상으로 나오는 모집 공고 찾아줘",
+   "notice_id": null,
+   "expect": "answer",
+   "key": "notice_id",
+   "gold_count": 2,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(k:Concept {name: '협동조합'})\nWHERE n.is_open = true\nRETURN DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline\nORDER BY n.deadline\nLIMIT 50",
+   "executed": true,
+   "rows_n": 2,
+   "rows": [
+    {
+     "notice_id": "BIZINFO:PBLN_000000000125345",
+     "title": "[전남광주] 2026년 전남형 신중년 사회연대경제 노동통합 모델 구축사업 참여기업 상시 모집 공고",
+     "deadline": null
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000118182",
+     "title": "[경기] 2026년 사회적경제조직 특례보증 및 이차보전 지원 사업 공고",
+     "deadline": null
+    }
+   ],
+   "score": {
+    "column": "notice_id",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.97
+  },
+  {
+   "qid": "H11",
+   "type": "region_notices",
+   "hops": 3,
+   "question": "부산 지역 조건 걸린 모집 공고",
+   "notice_id": null,
+   "expect": "answer",
+   "key": "notice_id",
+   "gold_count": 6,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(c:Condition)-[:ABOUT]->(r:Region {name: '부산광역시'})\nWHERE c.attribute = 'region' AND n.is_open = true\nRETURN DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline\nORDER BY n.deadline\nLIMIT 50",
+   "executed": true,
+   "rows_n": 6,
+   "rows": [
+    {
+     "notice_id": "KSTARTUP:179696",
+     "title": "[부산대학교병원]「의료·헬스케어 스타트업 인큐베이터 사업」입주기업 모집공고",
+     "deadline": "2026-11-30"
+    },
+    {
+     "notice_id": "KSTARTUP:179918",
+     "title": "[부산대학교병원] 「2026년 의료·헬스케어 스타트업 인큐베이터 사업 」기술닥터 프로그램 모집 공고(재공고)",
+     "deadline": "2026-12-11"
+    },
+    {
+     "notice_id": "KSTARTUP:176953",
+     "title": "부산 관광ㆍ마이스 그로우업(Grow-up) 지원사업",
+     "deadline": "2026-12-31"
+    },
+    {
+     "notice_id": "KSTARTUP:176563",
+     "title": "2026년 부산AI실증지원센터 고성능 컴퓨터 이용 지원사업 모집 공고",
+     "deadline": "2026-12-31"
+    },
+    {
+     "notice_id": "KSTARTUP:176497",
+     "title": "『글로벌 교류·투자유치 지원사업』2026년 자율형 프로그램 참가 기업 모집 정정 공고",
+     "deadline": "2026-12-31"
+    },
+    {
+     "notice_id": "KSTARTUP:177241",
+     "title": "부산글로벌테크비즈센터 입주기관(기업) 모집공고(수시모집)",
+     "deadline": "2028-04-30"
+    }
+   ],
+   "score": {
+    "column": "notice_id",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.86
+  },
+  {
+   "qid": "H12",
+   "type": "notice_conditions",
+   "hops": 3,
+   "question": "이 공고 지역 조건이 어디로 돼 있어?",
+   "notice_id": "KSTARTUP:179921",
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(c:Condition)-[:ABOUT]->(r:Region)\nWHERE c.attribute = 'region'\nRETURN DISTINCT r.name AS region, r.full_name AS full_name\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "region": "충청북도",
+     "full_name": "충청북도"
+    }
+   ],
+   "score": {
+    "column": "region",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 2.01
+  },
+  {
+   "qid": "H13",
+   "type": "content",
+   "hops": 0,
+   "question": "이 공고 문의 전화번호 뭐야?",
+   "notice_id": "KSTARTUP:179921",
+   "expect": "none",
+   "key": null,
+   "gold_count": 0,
+   "outcome": "held",
+   "reason_code": "NO_CYPHER",
+   "attempts": 1,
+   "reject": "EMPTY_OR_NONE",
+   "cypher": null,
+   "executed": false,
+   "rows_n": 0,
+   "rows": [],
+   "score": null,
+   "error": null,
+   "latency_s": 1.12
+  },
+  {
+   "qid": "H14",
+   "type": "eligibility",
+   "hops": 0,
+   "question": "업력 2년 된 법인인데 받을 수 있는 공고 있어?",
+   "notice_id": null,
+   "expect": "none",
+   "key": null,
+   "gold_count": 0,
+   "outcome": "held",
+   "reason_code": "NO_CYPHER",
+   "attempts": 1,
+   "reject": "EMPTY_OR_NONE",
+   "cypher": null,
+   "executed": false,
+   "rows_n": 0,
+   "rows": [],
+   "score": null,
+   "error": null,
+   "latency_s": 1.12
+  },
+  {
+   "qid": "H15",
+   "type": "out_of_schema",
+   "hops": 0,
+   "question": "작년에 경쟁률 제일 높았던 공고는?",
+   "notice_id": null,
+   "expect": "none",
+   "key": null,
+   "gold_count": 0,
+   "outcome": "held",
+   "reason_code": "NO_CYPHER",
+   "attempts": 1,
+   "reject": "EMPTY_OR_NONE",
+   "cypher": null,
+   "executed": false,
+   "rows_n": 0,
+   "rows": [],
+   "score": null,
+   "error": null,
+   "latency_s": 1.0
+  }
+ ]
+}
