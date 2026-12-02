@@ -41,7 +41,7 @@ def get_response_meta(service: EligibilityService = Depends(get_eligibility_serv
     settings = get_settings()
     engine = getattr(service, "_engine", None)
     return ResponseMeta(**response_meta(engine.notices if engine is not None else [], stale_hours=settings.stale_hours,
-                                        model=settings.vllm_model, data_snapshot=data_snapshot()))
+                                        model=settings.llm_model, data_snapshot=data_snapshot()))
 
 
 @lru_cache
