@@ -196,7 +196,7 @@ button.tab:disabled { cursor: not-allowed; opacity: 0.6; }
 .status-action > .muted { margin-top: 12px; }
 a.btn, button.btn { display: inline-block; cursor: pointer; border: 1px solid var(--line); border-radius: 9px; padding: 8px 18px; color: var(--text); background: var(--panel); text-decoration: none; font-size: 14px; font-weight: 600; }
 a.btn:hover, button.btn:hover { border-color: var(--accent); color: var(--accent); }
-a.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+a.btn.primary, button.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 a.btn.btn-big { font-size: 17px; padding: 14px 32px; margin: 4px 0 18px; border-radius: 12px; }
 .verdict-bar .badge { font-size: 14px; padding: 2px 12px; }
 .notice-card h2 { font-size: 17px; }
@@ -274,3 +274,27 @@ input[type="checkbox"] { width: 18px; height: 18px; padding: 0; }
 .view-switch { display: inline-flex; gap: 0; margin: 4px 0 12px; border: 1px solid var(--line); border-radius: 10px; padding: 3px; background: var(--panel); }
 .view-switch button { border: none; background: none; border-radius: 8px; padding: 8px 16px; cursor: pointer; color: var(--muted); font-size: 14px; }
 .view-switch button.on { background: var(--accent); color: #fff; font-weight: 600; }
+
+/* 2026-12-03 UI 개선(벤치마킹: 지원금AI·고지원). 결과 요약 숫자, 추천 이유, 빠른 검색어, 접힌 조건 칸 */
+.result-summary .stat-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+.result-summary .stat { flex: 1 1 110px; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.result-summary .stat.main { flex: 2 1 220px; border-color: var(--accent); }
+.result-summary .stat-num { font-size: 22px; font-weight: 700; line-height: 1.2; }
+.result-summary .stat.main .stat-num { color: var(--accent); font-size: 26px; }
+.result-summary .stat-num.ok { color: var(--ok); }
+.result-summary .stat-num.warn { color: var(--warn); }
+.result-summary .stat-label { font-size: 12px; color: var(--muted); }
+.reason-line { margin-top: 6px; font-size: 13px; color: var(--text); }
+.reason-tag { display: inline-block; margin-right: 4px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 600; vertical-align: 1px; }
+.quick-chips { gap: 6px; align-items: center; }
+button.chip { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+button.chip:hover { border-color: var(--accent); color: var(--accent); }
+button.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.profile-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.checklist details.more { margin-top: 2px; }
+.checklist details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+.history-preview { margin-top: 6px; line-height: 1.5; }
+@media (max-width: 640px) {
+  .result-summary .stat { flex-basis: 40%; }
+  button.chip { min-height: 36px; }
+}

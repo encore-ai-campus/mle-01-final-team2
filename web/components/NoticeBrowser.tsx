@@ -36,6 +36,7 @@ type Filter = Draft & { page: number };
 
 const SIZE = 20;
 const SOON_DAYS = 7;
+const QUICK = ["창업", "자금", "R&D", "수출", "마케팅", "시제품", "인력", "교육"]; // 빠른 검색어(공고 찾기와 같다)
 const EMPTY_DRAFT: Draft = { q: "", source: "", include_closed: false, region: "", soon: false, sort: "deadline" };
 
 export default function NoticeBrowser() {
@@ -126,6 +127,23 @@ export default function NoticeBrowser() {
             </select>
           </label>
         </div>
+        <div className="row quick-chips" aria-label="빠른 검색어">
+          <span className="muted">빠른 검색어</span>
+          {QUICK.map((k) => (
+            <button
+              key={k}
+              type="button"
+              className={`chip${filter.q === k ? " on" : ""}`}
+              onClick={() => {
+                const q = filter.q === k ? "" : k;
+                setDraft((d) => ({ ...d, q }));
+                setFilter((f) => ({ ...f, ...draft, q, page: 1 }));
+              }}
+            >
+              {k}
+            </button>
+          ))}
+        </div>
         <div className="row">
           <label className="check" htmlFor="list-soon">
             <input id="list-soon" type="checkbox" checked={draft.soon} onChange={(e) => setDraft((d) => ({ ...d, soon: e.target.checked }))} /> 마감 임박({SOON_DAYS}일 이내)
@@ -197,7 +215,7 @@ export default function NoticeBrowser() {
             </div>
             <div className="row card-actions">
               <Link href={`/notices/${encodeURIComponent(n.notice_id)}`}>공고 상세</Link>
-              <AskButton noticeId={n.notice_id} title={n.title} />
+              <AskButton noticeId={n.notice_id} title={n.title} className="btn primary" />
             </div>
           </section>
         ))}

@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ChatResult from "@/components/ChatResult";
 import RegionSelect from "@/components/RegionSelect";
 import { chatContext, clearTurns, loadTurns, saveTurns, streamChat, type AgentMode, type ChatBody, type StoredTurn } from "@/lib/chat";
+import { archiveThread, getThread } from "@/lib/chatHistory";
 import { AGENT, num, PII_WARNING } from "@/lib/labels";
 import { loadProfile } from "@/lib/profile";
 import type { AgentEvent } from "@/lib/sse";
@@ -17,7 +18,7 @@ import "@/app/chat/chat.css";
 
 type Turn = StoredTurn & { running: boolean };
 type Scope = { id: string; title: string };
-export type ChatRequest = { noticeId?: string; title?: string; nonce: number };
+export type ChatRequest = { noticeId?: string; title?: string; threadId?: string; nonce: number };
 
 const MODES: AgentMode[] = ["auto", "eligibility", "notice_qa", "definition"];
 const EXAMPLES: Record<AgentMode, string> = {
@@ -109,7 +110,20 @@ export default function ChatPanel({
 
   // 떠 있는 챗봇: '이 공고에 질문'을 누를 때마다(nonce) 그 공고를 대상으로 정하고 입력창에 둔다
   useEffect(() => {
-    if (!request?.noticeId) return;
+    if (!request) return;
+    // 마이페이지 '상담 이력'에서 '이어서 보기': 그 대화를 불러온다
+    if (request.threadId) {
+      const th = getThread(request.threadId);
+      if (th) {
+        abort.current?.abort();
+        setTurns(th.turns.map((t) => ({ ...t, running: false })));
+        setCondOpen(false);
+        const last = [...th.turns].reverse().find((t) => t.noticeId);
+        if (last) setScope({ id: last.noticeId, title: last.noticeTitle || last.noticeId });
+      }
+      return;
+    }
+    if (!request.noticeId) return;
     pickNotice(request.noticeId, request.title);
     setMode((m) => (m === "eligibility" || m === "definition" ? "auto" : m));
     setQuestion((q) => (!q.trim() || Object.values(EXAMPLES).includes(q) ? EXAMPLES.notice_qa : q));
@@ -118,7 +132,10 @@ export default function ChatPanel({
 
   // 답변이 끝날 때마다 저장(스트리밍 중에는 저장하지 않는다). 화면을 떠날 때도 저장하고 진행 중인 답변은 멈춘다
   useEffect(() => {
-    if (loaded && !running) saveTurns(toStored(turns));
+    if (loaded && !running) {
+      saveTurns(toStored(turns));
+      archiveThread(toStored(turns)); // 마이페이지 '상담 이력'(이 기기 브라우저)
+    }
   }, [turns, running, loaded]);
   useEffect(
     () => () => {
