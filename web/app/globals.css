@@ -298,3 +298,11 @@ button.chip.on { background: var(--accent); border-color: var(--accent); color: 
   .result-summary .stat { flex-basis: 40%; }
   button.chip { min-height: 36px; }
 }
+
+/* 마이페이지 상담 이력: 검색·공고별 묶어 보기 */
+.history-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 10px 0 6px; }
+.history-tools input[type="search"] { flex: 1 1 240px; min-width: 0; }
+.history-group { margin-top: 14px; }
+.history-group-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 8px; }
+.history-group-head h3 { font-size: 15px; margin: 0; }
+.history-group-head .row { gap: 12px; }
