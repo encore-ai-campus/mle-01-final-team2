@@ -169,7 +169,7 @@ export default function ReportListPage() {
               {data.total.toLocaleString()}건 중 {offset + 1}–{Math.min(offset + PAGE, data.total)}
             </div>
             <div className="table-wrap">
-              <table className="review-list">
+              <table className="review-list report-list">
                 <thead>
                   <tr>
                     <th>접수</th>
