@@ -81,7 +81,7 @@ export default function MyDocuments() {
       const type = docType === "auto" ? guessDocType(name) : docType;
       const up = await sb.storage.from(BUCKET).upload(`${uid}/${docKey(name, type)}`, file, { contentType: TYPES[ext], upsert: false });
       if (up.error) throw up.error;
-      setNote(`'${name}'을(를) ${type ? `${DOC_LABEL[type]}(으)로` : "기타 서류로"}올렸습니다.`);
+      setNote(`'${name}'을(를) ${type ? `${DOC_LABEL[type]}(으)로` : "기타 서류로"} 올렸습니다.`);
       await load();
     } catch {
       setNote("서류를 올리지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
