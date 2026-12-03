@@ -30,6 +30,30 @@ def _snapshot_today(default: str = "2026-11-24") -> str:
 TODAY = _snapshot_today()
 
 
+
+INDIVIDUAL_MODES = ("strict", "loose")
+INDIVIDUAL_TYPES = {"일반인", "대학생", "청소년"}  # 개인이 신청하는 K-Startup 신청 대상(web/lib/profile.ts INDIVIDUAL_TYPES와 같다)
+
+
+def individual_ok(e: dict, mode: str, notice: dict | None = None) -> bool:
+    """개인 신청자 거르기. 예비창업자 조건도 attribute가 applicant_type으로 나온다(evaluator._evaluate_in_group).
+    사용자가 신청 대상을 비워 판정이 UNKNOWN이어도, 공고의 신청 대상 목록(K-Startup aply_trgt)에 개인 유형이 있는지로 거른다.
+    판정(verdict)은 바꾸지 않고 거르기에만 쓴다."""
+    options = {c["cond_id"]: set((c.get("value") or {}).get("options") or [])
+               for c in (notice or {}).get("conditions", []) if c.get("attribute") == "applicant_type"}
+    sts = set()
+    for c in e["conditions"]:
+        if c.attribute != "applicant_type":
+            continue
+        st = c.status
+        if st == "UNKNOWN" and options.get(c.cond_id):
+            st = "SATISFIED" if options[c.cond_id] & INDIVIDUAL_TYPES else "UNSATISFIED"
+        sts.add(st)
+    if mode == "strict":
+        return "SATISFIED" in sts
+    return "UNSATISFIED" not in sts or "SATISFIED" in sts
+
+
 class Engine:
     def __init__(self, use_cleaned: bool | None = None):
         # 정리 층(data/cleaned)이 있으면 그것을 쓰고, 없으면 원본 파서 결과를 직접 읽는다
@@ -68,7 +92,7 @@ class Engine:
         return out
 
     def query(self, prof: Profile, question: str = "", top: int = 10, include_closed: bool = False, source: str | None = None,
-              search=None, match_check=None, include_other_regions: bool = False) -> dict:
+              search=None, match_check=None, include_other_regions: bool = False, individual: str | None = None) -> dict:
         """search: (질문, 허용 공고 id 집합, top) -> [(점수, 청크)]. 비우면 BM25. 하이브리드(BM25+벡터 RRF)는 agent.rag가 준다.
 
         match_check: (질문, 허용 공고 id 집합) -> {..., "no_match": bool}. 주면 질문 주제에 맞는 공고가 없을 때 결과를 비우고
@@ -77,7 +101,11 @@ class Engine:
         지역 검색 필터(결정 C-6 ②, region_filter.py): 프로필 지역이 있으면 다른 특정 시도 공고를 판정 뒤에 뺀다(판정은 그대로).
         include_other_regions=True면 빼지 않고 결과 맨 뒤로 보내며 `other_region=True`로 표시한다. 전국·지역 모름 공고는 늘 남긴다.
         전 시도 태그지만 다른 시도 사업일 수 있는 공고는 빼지 않고 같은 지역 공고 뒤로 보내며 `maybe_other_region`에 그 시도 이름을 둔다.
-        counts·candidates는 필터 뒤 수이고, 뺀 수는 `region_filter`에 남긴다."""
+        counts·candidates는 필터 뒤 수이고, 뺀 수는 `region_filter`에 남긴다.
+
+        individual: 개인(예비창업자) 신청자 거르기(2026-12-03 사용자 결정, 팀 검토 전). 판정은 그대로 두고 top으로 자르기 전에 거른다.
+        "strict"는 신청 대상·예비창업자 조건이 충족(SATISFIED)인 공고만, "loose"는 미충족(UNSATISFIED)인 공고만 뺀다(확인 필요도 남김).
+        None이면 거르지 않는다. 뺀 수는 `individual_filter`에 남긴다."""
         ev = self.evaluate_all(prof, include_closed)
         if source:
             ev = [e for e in ev if self.by_id[e["notice_id"]]["source"] == source]
@@ -93,6 +121,11 @@ class Engine:
                          "excluded_other_region": 0 if include_other_regions else len(other)}
         if not include_other_regions:
             ev = [e for e in ev if e["notice_id"] not in other]
+        individual_filter = None
+        if individual in INDIVIDUAL_MODES:
+            kept = [e for e in ev if individual_ok(e, individual, self.by_id[e["notice_id"]])]
+            individual_filter = {"mode": individual, "excluded": len(ev) - len(kept)}
+            ev = kept
         # 사용자 시도 전용 공고(예: [서울] …, K-Startup 지역 서울): 관련도가 충분하면 전국 공고보다 먼저 보인다(2026-12-02 사용자 결정·팀 검토 전)
         local = {e["notice_id"] for e in ev if user_sidos and e["notice_id"] not in other
                  and (lambda r: r[0] == SIDO and bool(r[1] & user_sidos))(notice_region(self.by_id[e["notice_id"]], self.rg))}
@@ -102,7 +135,7 @@ class Engine:
         signals = match_check(question, set(cand)) if (match_check and question.strip() and cand) else None
         if signals and signals.get("no_match"):
             return {"counts": dict(counts), "evaluated": len(ev), "candidates": len(cand), "results": [], "no_match": signals,
-                    "region_filter": region_filter}
+                    "region_filter": region_filter, "individual_filter": individual_filter}
         if question.strip():
             # 검색은 질문의 내용 낱말로(지역명·부탁 낱말 제외, no_match.core_query). "서울에서 … 지원사업 알려줘"의 '서울'·'지원사업'이
             # "서울 소재"를 되풀이하는 무관한 공고를 끌어올리던 것을 막는다. 지역은 위 거르기가 맡는다. 2026-12-02 사용자 결정(팀 검토 전)
@@ -133,7 +166,7 @@ class Engine:
                 ranked.append({"score": None, "chunks": [], **e, "other_region": e["notice_id"] in other,
                                "maybe_other_region": maybe.get(e["notice_id"])})
         return {"counts": dict(counts), "evaluated": len(ev), "candidates": len(cand), "results": ranked, "no_match": signals,
-                "region_filter": region_filter}
+                "region_filter": region_filter, "individual_filter": individual_filter}
 
     def show(self, res: dict) -> str:
         lines = [f"평가 {res['evaluated']}건 → " + ", ".join(f"{k} {v}" for k, v in res["counts"].items()) + f" | 후보 {res['candidates']}건"]
