@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { DdayBadge, DeadlineReminder, MaybeRegionNote, NewBadge, SaveStar } from "@/components/NoticeBits";
+import AskButton from "@/components/AskButton";
+import NoticeBrowser from "@/components/NoticeBrowser";
 import ProfileFields from "@/components/ProfileFields";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch } from "@/lib/auth";
@@ -78,6 +80,26 @@ export default function FindPage() {
   const [condNote, setCondNote] = useState("");
   const [hasSavedCond, setHasSavedCond] = useState(false);
   const baseline = useVisitBaseline();
+  // 공고 검색은 이 화면 하나로 합쳤다(2026-12-03 사용자 결정, 팀 검토 전): 내 조건 판정(match) / 전체 공고 둘러보기(all, ?view=all)
+  const [view, setView] = useState<"match" | "all">("match");
+  useEffect(() => {
+    try {
+      if (new URLSearchParams(window.location.search).get("view") === "all") setView("all");
+    } catch {
+      /* 주소를 못 읽으면 판정 보기 */
+    }
+  }, []);
+  const switchView = (v: "match" | "all") => {
+    setView(v);
+    try {
+      const u = new URL(window.location.href);
+      if (v === "all") u.searchParams.set("view", "all");
+      else u.searchParams.delete("view");
+      window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+    } catch {
+      /* 주소를 못 바꿔도 화면은 바꾼다 */
+    }
+  };
 
   useEffect(() => {
     const p = loadProfile();
@@ -150,12 +172,34 @@ export default function FindPage() {
   }, [resp, tab, sort]);
   const listed = (v: Tab) => (resp?.results ?? []).filter((r) => v === "ALL" || r.verdict === v).length;
 
+  const viewSwitch = (
+    <div className="row view-switch" role="tablist" aria-label="공고 찾기 방식">
+      <button type="button" role="tab" aria-selected={view === "match"} className={view === "match" ? "on" : ""} onClick={() => switchView("match")}>
+        내 조건으로 판정
+      </button>
+      <button type="button" role="tab" aria-selected={view === "all"} className={view === "all" ? "on" : ""} onClick={() => switchView("all")}>
+        전체 공고 둘러보기
+      </button>
+    </div>
+  );
+
+  if (view === "all")
+    return (
+      <main>
+        <h1>공고 찾기</h1>
+        {viewSwitch}
+        <div className="muted">K-Startup·기업마당에서 수집한 공고를 검색어·지역·마감으로 둘러봅니다(판정 없음). 내 조건으로 신청 가능 여부를 보려면 &lsquo;내 조건으로 판정&rsquo;을 누르세요.</div>
+        <NoticeBrowser />
+      </main>
+    );
+
   return (
     <main>
       <h1>공고 찾기</h1>
+      {viewSwitch}
       <div className="muted">
         조건을 넣고 찾기를 누르면 규칙 평가기가 모집 중 공고를 판정합니다(모델을 쓰지 않습니다). 결과는 참고용이며 신청 가능을 보장하지 않습니다.{" "}
-        <Link href="/chat">챗봇으로 묻기</Link>
+        <AskButton className="link">오른쪽 아래 챗봇으로 묻기</AskButton>
       </div>
 
       <DeadlineReminder />
@@ -346,7 +390,7 @@ export default function FindPage() {
                         },
                       }
                     : { label: "조건 수정", onClick: () => document.getElementById("profile-form")?.scrollIntoView({ behavior: "smooth", block: "start" }) },
-                  { label: "전체 공고 보기", href: "/notices" },
+                  { label: "전체 공고 보기", onClick: () => switchView("all") },
                 ]}
               />
               {resp.relax_hints?.length ? (
@@ -434,9 +478,7 @@ export default function FindPage() {
                 <Link href={href("source")}>공고 상세</Link>
                 <Link href={href("verify")}>조건별 검증</Link>
                 <Link href={href("reasoning")}>추론 과정</Link>
-                <Link className="btn" href={`/chat?notice=${encodeURIComponent(r.notice_id)}`}>
-                  이 공고에 질문
-                </Link>
+                <AskButton noticeId={r.notice_id} title={title} />
                 <button type="button" className="link" disabled title={r.verdict === "NOT_ELIGIBLE" ? "조건 미충족 공고는 신청 문서를 만들 수 없습니다" : "신청 문서 초안 기능은 준비 중입니다"}>
                   신청 문서 작성
                 </button>
