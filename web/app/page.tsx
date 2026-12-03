@@ -514,7 +514,7 @@ export default function FindPage() {
                 </span>
               </div>
               <div className="meta">
-                {(r.region_label ?? r.region) ? `지역 ${r.region_label ?? r.region} · ` : ""}출처 {SOURCE[r.source ?? ""] ?? r.source ?? "미상"} · 수집 {r.fetched_at ? day(r.fetched_at) : "미상"} · 마감 {r.deadline ?? "기간 확인"}
+                {(r.region_label ?? r.region) ? `지역 ${r.region_label ?? r.region} · ` : ""}출처 {SOURCE[r.source ?? ""] ?? r.source ?? "미상"} · {r.deadline ? `마감 ${r.deadline}` : "마감일 원문 확인"}
                 {r.detail_url && (
                   <>
                     {" · "}
@@ -533,9 +533,11 @@ export default function FindPage() {
                   </div>
                 ) : null;
               })()}
-              <div className="muted">
-                조건 {c.length}개: ✓ 충족 {sat} · ✕ 미충족 {bad} · ? 모름 {unk}
-              </div>
+              {c.length > 0 && (
+                <div className="muted">
+                  조건 {c.length}개: ✓ 충족 {sat} · ✕ 미충족 {bad} · ? 모름 {unk}
+                </div>
+              )}
               {decisive(r).length > 0 && (
                 <ul className="why">
                   {decisive(r).map((x, i) => (
@@ -581,14 +583,15 @@ export default function FindPage() {
                   )}
                 </div>
               )}
+              {/* 행동은 두 개(상세·질문)를 앞에, 나머지 탭은 작은 링크로. 준비 중인 '신청 문서 작성'은 감춘다(2026-12-03 사용자 결정, 팀 검토 전) */}
               <div className="row card-actions">
-                <Link href={href("source")}>공고 상세</Link>
-                <Link href={href("verify")}>조건별 검증</Link>
-                <Link href={href("reasoning")}>추론 과정</Link>
+                <Link href={href("source")} className="btn">
+                  공고 상세
+                </Link>
                 <AskButton noticeId={r.notice_id} title={title} className="btn primary" />
-                <button type="button" className="link" disabled title={r.verdict === "NOT_ELIGIBLE" ? "조건 미충족 공고는 신청 문서를 만들 수 없습니다" : "신청 문서 초안 기능은 준비 중입니다"}>
-                  신청 문서 작성
-                </button>
+                <span className="card-sublinks">
+                  <Link href={href("verify")}>조건별 검증</Link> · <Link href={href("reasoning")}>추론 과정</Link>
+                </span>
               </div>
             </section>
           );

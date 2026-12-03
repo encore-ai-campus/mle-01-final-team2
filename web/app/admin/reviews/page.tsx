@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { errorMessage } from "@/lib/labels";
 import { apiFetch } from "@/lib/auth";
+import AdminNav from "@/components/AdminNav";
 
 type Item = {
   notice_id: string;
@@ -86,9 +87,9 @@ export default function ReviewListPage() {
   return (
     <main>
       <h1>운영 · 요건 검수 큐</h1>
+      <AdminNav />
       <div className="muted">
-        자동으로 해석하지 못한 자격 요건(REQ_UNPARSED)을 사람이 조건으로 옮깁니다. 사전 채움 후보는 규칙이 찾은 것이라 판정에 쓰지 않습니다.{" "}
-        <Link href="/admin">시스템 상태로</Link> · <Link href="/admin/reports">오류 제보</Link>
+        자동으로 해석하지 못한 자격 요건(REQ_UNPARSED)을 사람이 조건으로 옮깁니다. 사전 채움 후보는 규칙이 찾은 것이라 판정에 쓰지 않습니다.
       </div>
       <section className="panel">
         <div className="row" style={{ marginTop: 0 }}>

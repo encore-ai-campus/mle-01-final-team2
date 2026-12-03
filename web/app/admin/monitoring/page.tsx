@@ -2,12 +2,12 @@
 // 관리자 모니터링. API 프로세스의 Prometheus 지표 요약(GET /api/admin/monitoring)을 30초마다 다시 읽는다.
 // 값은 API가 켜진 뒤 누적이다(재시작하면 0부터). 긴 기간 추세·알림은 Grafana(Alloy → Grafana Cloud)에서 본다.
 // Grafana는 서버 환경변수 GRAFANA_DASHBOARD_URL(링크)·GRAFANA_EMBED_URL(공개 대시보드 iframe)이 있을 때만 보인다.
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import StatusScreen from "@/components/StatusScreen";
 import { apiFetch } from "@/lib/auth";
 import { SOURCE, VERDICT, errorMessage } from "@/lib/labels";
+import AdminNav from "@/components/AdminNav";
 
 type Route = { method: string; route: string; requests: number; errors_4xx: number; errors_5xx: number; p50_ms: number | null; p95_ms: number | null; avg_ms: number | null };
 type Mon = {
@@ -105,10 +105,8 @@ export default function MonitoringPage() {
   return (
     <main>
       <h1>운영 · 모니터링</h1>
-      <div className="muted">
-        API 서버가 켜진 뒤 누적된 지표입니다(재시작하면 0부터). 긴 기간 추세·알림은 Grafana에서 봅니다.{" "}
-        <Link href="/admin">시스템 상태로</Link> · <Link href="/admin/reviews">요건 검수 큐</Link> · <Link href="/admin/reports">오류 제보</Link>
-      </div>
+      <AdminNav />
+      <div className="muted">API 서버가 켜진 뒤 누적된 지표입니다(재시작하면 0부터). 긴 기간 추세·알림은 Grafana에서 봅니다.</div>
       <div className="row">
         <button type="button" onClick={load} disabled={loading}>
           {loading ? "불러오는 중…" : "지금 새로 고침"}
