@@ -9,6 +9,7 @@ export type ProfileForm = {
   founder_age: string;
   pre_founder: string;
   sme_status: string;
+  sme_cert_valid_until: string; // 중소기업확인서 유효기간 끝나는 날(선택). 기준이 해마다 바뀌어 보통 다음 해 3월 31일까지
   applicant_type: string[];
   business_types: string[]; // '해당 없음'만 고르면 빈 목록(= 해당 유형 없음)으로 보낸다
   certifications: string[];
@@ -24,6 +25,7 @@ export const EMPTY_PROFILE: ProfileForm = {
   founder_age: "",
   pre_founder: "",
   sme_status: "",
+  sme_cert_valid_until: "",
   applicant_type: [],
   business_types: [],
   certifications: [],
@@ -55,6 +57,7 @@ export function toApiProfile(f: ProfileForm) {
     founder_age: n(f.founder_age),
     pre_founder: f.pre_founder === "" ? null : f.pre_founder === "yes",
     sme_status: f.sme_status || null,
+    sme_cert_valid_until: f.sme_status === "certified" && f.sme_cert_valid_until ? f.sme_cert_valid_until : null,
     applicant_type: f.applicant_type.length ? f.applicant_type : null,
     business_types: picks(f.business_types),
     certifications: picks(f.certifications),

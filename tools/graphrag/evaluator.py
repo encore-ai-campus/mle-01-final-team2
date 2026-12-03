@@ -83,6 +83,8 @@ class Profile:
     applicant_type: str | list[str] | None = None  # K-Startup 신청 대상 값. A-5 ②: 여러 개를 받고 하나라도 맞으면 충족
     sme_facts: dict | None = None         # 중소기업 상세 입력(definition_rules.evaluate_sme의 facts). E-5 ②: 선택 입력
     sme_status: str | None = None         # E-5 ②: certified(중소기업확인서 보유) | expected(중소기업 예정, 확인서 없음)
+    # 중소기업확인서 유효기간 끝나는 날(선택). 기준이 해마다 바뀌어 확인서는 보통 다음 해 3월 31일까지다(사용자 결정 2026-12-03, 팀 검토 전)
+    sme_cert_valid_until: date | str | None = None
     business_start_date: date | str | None = None  # A-2: 사업 개시일을 넣으면 업력을 기준일로 정확히 계산한다
     birth_date: date | str | None = None  # A-4·D-5: 대표자 생년월일을 넣으면 만 나이를 기준일로 계산한다
     # G-2(사용자 결정 2026-12-01, 팀 검토 전): 판정 가능한 속성 확대. None은 '모름', 빈 목록은 '해당 없음'
@@ -366,7 +368,7 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
         else:
             status, reason = _gold_years(a, v, prof, refs)
     elif a == "business_type" and v.get("labels"):
-        status, reason, extra = _business_type(v["labels"], prof, opts)
+        status, reason, extra = _business_type(v["labels"], prof, opts, refs)
         base["flags"] = base["flags"] + extra
     elif a == "certification" and v.get("labels"):
         status, reason = _certification(v["labels"], prof)
@@ -426,14 +428,36 @@ def _certification(labels: list[str], prof: Profile) -> tuple[str, str]:
     return UNSAT, f"입력한 인증({', '.join(sorted(have)) or '해당 없음'})에 {', '.join(labels)} 없음"
 
 
-def _business_type(labels: list[str], prof: Profile, opts: RuleOptions = DEFAULT_OPTIONS) -> tuple[str, str, list[str]]:
+def _certificate(prof: Profile, refs: list[date] | None) -> tuple[str, str, list[str]] | None:
+    """중소기업확인서 보유를 기준일마다 본다. 유효기간을 안 넣었으면 예전처럼 충족.
+    모든 기준일에 유효하면 충족, 모든 기준일 전에 끝났으면 None(확인서 없음 = 중소기업 예정과 같게 본다), 그 사이면 모름."""
+    if prof.sme_status != "certified":
+        return None
+    until = _as_date(prof.sme_cert_valid_until)
+    if until is None:
+        return SAT, "중소기업확인서 보유(E-5)", ["sme_certificate"]
+    refs = refs or reference_dates(None)
+    days = ", ".join(r.isoformat() for r in refs)
+    if all(until >= r for r in refs):
+        return SAT, f"중소기업확인서 보유(유효기간 {until}까지, 기준일 {days})", ["sme_certificate"]
+    if any(until >= r for r in refs):
+        return UNK, f"중소기업확인서 유효기간({until})이 기준일 후보({days}) 사이에 끝남. 새 확인서를 받아야 할 수 있음", ["sme_cert_expiring"]
+    return None
+
+
+def _cert_expired(prof: Profile) -> bool:
+    return prof.sme_status == "certified" and _as_date(prof.sme_cert_valid_until) is not None
+
+
+def _business_type(labels: list[str], prof: Profile, opts: RuleOptions = DEFAULT_OPTIONS,
+                   refs: list[date] | None = None) -> tuple[str, str, list[str]]:
     """기업 유형 조건. 법령 판정 기준(rule_json)이 있는 중소기업만 판정하고 나머지 유형은 UNKNOWN이다.
     여러 유형 중 하나(IN)면 중소기업 충족일 때만 충족이고, 불충족이어도 다른 유형을 몰라 UNKNOWN이다.
 
     E-5 ②: 중소기업확인서 보유가 먼저다. 기준(별표)은 해마다 바뀔 수 있어 확인서를 우선하고, 상세 입력은 확인서가 없을 때만 쓴다.
     '중소기업 예정'(확인서 없음)은 상세 입력이 없으면 확인 필요다."""
     if opts.g3_sme_hierarchy == "on":
-        return _business_type_hier(labels, prof, opts)
+        return _business_type_hier(labels, prof, opts, refs)
     declared = _declared(prof.business_types)
     others = [x for x in labels if x != SME_LABEL]
     hit = sorted(set(others) & declared) if declared is not None else []
@@ -444,14 +468,18 @@ def _business_type(labels: list[str], prof: Profile, opts: RuleOptions = DEFAULT
         if others_unsat:
             return UNSAT, f"입력한 기업 유형({', '.join(sorted(declared)) or '해당 없음'})이 {', '.join(labels)}에 없음", ["business_type_input"]
         return UNK, f"기업 유형({', '.join(labels)}) 미입력", []
-    if prof.sme_status == "certified":
-        return SAT, "중소기업확인서 보유(E-5)", ["sme_certificate"]
+    cert = _certificate(prof, refs)
+    if cert is not None:
+        return cert
     from .definition_rules import evaluate_sme, load_rule
     rule = load_rule()
-    expected = ["sme_expected"] if prof.sme_status == "expected" else []
+    expired = _cert_expired(prof)  # 유효기간이 모든 기준일 전에 끝난 확인서는 '중소기업 예정'과 같게 본다
+    expected = ["sme_cert_expired"] if expired else (["sme_expected"] if prof.sme_status == "expected" else [])
     if rule is None:
         return UNK, "중소기업 판정 기준 파일 없음", expected
     if not prof.sme_facts:
+        if expired:
+            return UNK, f"중소기업확인서 유효기간({_as_date(prof.sme_cert_valid_until)})이 지남. 신청 전에 새 확인서를 받아야 함", expected
         if expected:
             return UNK, "중소기업 예정(확인서 없음). 신청 전에 중소기업확인서를 받아야 함", expected
         return UNK, "중소기업확인서 보유 여부나 판정 입력(업종·매출·자산 등) 없음", []
@@ -463,16 +491,20 @@ def _business_type(labels: list[str], prof: Profile, opts: RuleOptions = DEFAULT
     return r["status"], f"중소기업 판정 {r['status']} ({r['rule_id']}: {detail})", flags
 
 
-def _sme_state(prof: Profile, opts: RuleOptions) -> tuple[str, str, list[str]]:
+def _sme_state(prof: Profile, opts: RuleOptions, refs: list[date] | None = None) -> tuple[str, str, list[str]]:
     """중소기업 여부만 판정한다(확인서 → 상세 입력 순, _business_type과 같은 규칙)."""
-    if prof.sme_status == "certified":
-        return SAT, "중소기업확인서 보유(E-5)", ["sme_certificate"]
+    cert = _certificate(prof, refs)
+    if cert is not None:
+        return cert
     from .definition_rules import evaluate_sme, load_rule
     rule = load_rule()
-    expected = ["sme_expected"] if prof.sme_status == "expected" else []
+    expired = _cert_expired(prof)  # 유효기간이 모든 기준일 전에 끝난 확인서는 '중소기업 예정'과 같게 본다
+    expected = ["sme_cert_expired"] if expired else (["sme_expected"] if prof.sme_status == "expected" else [])
     if rule is None:
         return UNK, "중소기업 판정 기준 파일 없음", expected
     if not prof.sme_facts:
+        if expired:
+            return UNK, f"중소기업확인서 유효기간({_as_date(prof.sme_cert_valid_until)})이 지남. 신청 전에 새 확인서를 받아야 함", expected
         if expected:
             return UNK, "중소기업 예정(확인서 없음). 신청 전에 중소기업확인서를 받아야 함", expected
         return UNK, "중소기업확인서 보유 여부나 판정 입력(업종·매출·자산 등) 없음", []
@@ -481,7 +513,8 @@ def _sme_state(prof: Profile, opts: RuleOptions) -> tuple[str, str, list[str]]:
     return r["status"], f"중소기업 판정 {r['status']} ({r['rule_id']}: {detail})", (["draft_rule"] if rule.get("status") == "draft" else []) + expected
 
 
-def _business_type_hier(labels: list[str], prof: Profile, opts: RuleOptions) -> tuple[str, str, list[str]]:
+def _business_type_hier(labels: list[str], prof: Profile, opts: RuleOptions,
+                        refs: list[date] | None = None) -> tuple[str, str, list[str]]:
     """G-3: 기업 규모 계층을 쓰는 기업 유형 판정. 유형마다 3값을 내고 IN(하나라도)으로 합친다.
 
     - '중기업'과 '소기업'이 함께 나열되면(중ㆍ소기업) 중소기업 하나로 본다(둘을 합치면 중소기업 전체, 중소기업기본법 제2조②).
@@ -494,7 +527,7 @@ def _business_type_hier(labels: list[str], prof: Profile, opts: RuleOptions) -> 
     if {"중기업", "소기업"} <= set(labels):
         labels = [SME_LABEL] + [x for x in labels if x not in ("중기업", "소기업", SME_LABEL)]
     declared = _declared(prof.business_types)
-    sme = _sme_state(prof, opts) if any(x in SME_FAMILY for x in labels) else None
+    sme = _sme_state(prof, opts, refs) if any(x in SME_FAMILY for x in labels) else None
     results: list[tuple[str, str, list[str]]] = []
     for x in labels:
         if declared is not None and x in declared:

@@ -24,6 +24,8 @@ class ApplicantProfile(BaseModel):
     birth_date: date | None = Field(default=None, description="대표자 생년월일. 넣으면 만 나이를 기준일로 계산(A-4)")
     sme_status: Literal["certified", "expected"] | None = Field(
         default=None, description="certified=중소기업확인서 보유, expected=중소기업 예정(확인서 없음) (E-5)")
+    sme_cert_valid_until: date | None = Field(
+        default=None, description="중소기업확인서 유효기간 끝나는 날(선택). 기준일 전에 끝나면 확인서 없음(중소기업 예정)으로 본다")
     sme_facts: dict | None = Field(default=None, description="중소기업 상세 입력(선택): 업종 코드·평균매출액·자산총액·독립성 등")
     business_types: list[str] | None = Field(default=None, max_length=20,
                                              description="사업 형태(협동조합·소셜벤처기업 등). 하나라도 맞으면 충족, 빈 목록은 '해당 없음'(G-2)")
