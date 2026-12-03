@@ -376,3 +376,9 @@ details.more-fields[open] > summary { margin-bottom: 4px; }
 .glance > div { border-left: 3px solid var(--line); padding: 2px 0 2px 8px; }
 .glance dt { font-size: 12px; color: var(--muted); }
 .glance dd { margin: 2px 0 0; }
+
+/* 마이페이지 필수 서류 목록 */
+.doc-list { list-style: none; padding: 0; margin: 10px 0 0; }
+.doc-list li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--line); }
+.doc-list li:first-child { border-top: none; }
+.doc-list li > button:last-child { margin-left: auto; }

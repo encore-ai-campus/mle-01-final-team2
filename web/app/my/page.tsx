@@ -1,10 +1,11 @@
 "use client";
-// 마이페이지(/my): 계정, 내 기업 조건, 관심 공고, 챗봇 상담 이력, 마감 메일 알림 설정을 한곳에 둔다(2026-12-03 사용자 결정, 팀 검토 전).
+// 마이페이지(/my): 계정, 내 기업 조건, 필수 서류, 관심 공고, 챗봇 상담 이력, 마감 메일 알림 설정을 한곳에 둔다(2026-12-03 사용자 결정, 팀 검토 전).
 // 관심 공고는 예전 '공고 목록 > ★ 관심 공고' 탭에 있던 것을 옮겼다.
 import Link from "next/link";
 
 import AlertSettings from "@/components/AlertSettings";
 import ChatHistory from "@/components/ChatHistory";
+import MyDocuments from "@/components/MyDocuments";
 import MyProfile from "@/components/MyProfile";
 import { DeadlineReminder } from "@/components/NoticeBits";
 import SavedNotices from "@/components/SavedNotices";
@@ -37,6 +38,9 @@ export default function MyPage() {
 
       <h2>내 기업 조건</h2>
       <MyProfile />
+
+      <h2>📎 필수 서류</h2>
+      <MyDocuments />
 
       <h2>★ 관심 공고 {saved.length}</h2>
       <SavedNotices />
