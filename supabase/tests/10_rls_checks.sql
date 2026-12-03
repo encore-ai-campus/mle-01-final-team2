@@ -159,6 +159,27 @@ begin
     raise exception 'FAIL: 점검할 정의자 함수 3개가 다 있지 않다';
   end if;
 end $$;
+-- 필수 서류 버킷(user-documents): 자기 폴더만, 올리기는 서류 저장 동의가 있어야
+insert into auth.users values ('00000000-0000-0000-0000-00000000000d', 'd@test.local'), ('00000000-0000-0000-0000-00000000000e', 'e@test.local');
+select t.expect_count($q$select 1 from storage.buckets where id = 'user-documents' and not public and file_size_limit = 10485760$q$, 1, '서류 버킷은 비공개·10MB');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', false);
+select t.expect_fail($q$insert into storage.objects (bucket_id, name) values ('user-documents', '00000000-0000-0000-0000-00000000000d/1-a')$q$, '서류 저장 동의 없이 올리기');
+insert into public.consents (user_id, store_documents) values (auth.uid(), true);
+insert into storage.objects (bucket_id, name) values ('user-documents', '00000000-0000-0000-0000-00000000000d/1-a');
+select t.expect_fail($q$insert into storage.objects (bucket_id, name) values ('user-documents', '00000000-0000-0000-0000-00000000000e/1-x')$q$, '남의 폴더에 올리기');
+select t.expect_fail($q$insert into storage.objects (bucket_id, name) values ('user-documents', 'loose-file')$q$, '폴더 없이 올리기');
+select t.expect_count($q$select 1 from storage.objects$q$, 1, 'A가 보는 서류');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000e', false);
+select t.expect_count($q$select 1 from storage.objects$q$, 0, 'B가 보는 A의 서류');
+delete from storage.objects;  -- 정책상 B에게는 지울 것이 보이지 않는다
+reset role;
+select t.expect_count($q$select 1 from storage.objects$q$, 1, 'B가 지운 뒤 남은 A의 서류');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', false);
+delete from storage.objects;
+reset role;
+select t.expect_count($q$select 1 from storage.objects$q$, 0, 'A가 자기 서류 지우기');
 -- 권한을 거둔 뒤에도 가입 트리거는 돈다
 insert into auth.users values ('00000000-0000-0000-0000-00000000000c', 'c@test.local');
 select t.expect_count($q$select 1 from public.profiles where user_id = '00000000-0000-0000-0000-00000000000c'$q$, 1, '권한 회수 뒤 가입 트리거');
