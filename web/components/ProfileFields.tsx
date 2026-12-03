@@ -71,6 +71,15 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
             <option value="expected">중소기업 예정(확인서 없음)</option>
           </select>
         </label>
+        {form.sme_status === "certified" && (
+          <label title="중소기업 기준은 해마다 바뀌어 확인서에 유효기간이 있습니다. 보통 다음 해 3월 31일까지입니다.">
+            확인서 유효기간(끝나는 날)
+            <input type="date" value={form.sme_cert_valid_until} onChange={set("sme_cert_valid_until")} aria-describedby={cid("sme-valid-hint", 0)} />
+            <span id={cid("sme-valid-hint", 0)} className="muted field-hint">
+              비우면 유효한 것으로 봅니다. 마감일 전에 끝나면 새 확인서가 필요하다고 알려 드립니다.
+            </span>
+          </label>
+        )}
         <label>
           상시 근로자 수(명)
           <input type="number" min={0} step="1" value={form.employees} onChange={set("employees")} placeholder="모름" />

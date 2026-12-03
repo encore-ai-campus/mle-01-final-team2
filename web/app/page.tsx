@@ -75,7 +75,8 @@ function profileSummary(f: ProfileForm, sido: string | null | undefined): string
   else if (f.business_start_date) out.push(`개시일 ${f.business_start_date}`);
   if (f.founder_age) out.push(`대표 ${f.founder_age}세`);
   else if (f.birth_date) out.push(`생년월일 입력`);
-  if (f.sme_status) out.push(f.sme_status === "yes" ? "중소기업" : f.sme_status === "no" ? "중소기업 아님" : f.sme_status);
+  if (f.sme_status === "certified") out.push(f.sme_cert_valid_until ? `중소기업확인서(${f.sme_cert_valid_until}까지)` : "중소기업확인서 보유");
+  else if (f.sme_status === "expected") out.push("중소기업 예정");
   if (f.employees) out.push(`근로자 ${f.employees}명`);
   if (f.revenue_million) out.push(`매출 ${f.revenue_million}백만원`);
   const n = f.applicant_type.length + f.business_types.length + f.certifications.length;

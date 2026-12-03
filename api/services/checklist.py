@@ -122,6 +122,8 @@ def user_value_hint(kind: str, profile: dict | None, region_name=None) -> str | 
         return "업력을 입력하지 않았습니다"
     if kind == "company_size":
         if p.get("sme_status"):
+            if p["sme_status"] == "certified" and p.get("sme_cert_valid_until"):
+                return f"중소기업확인서 보유(유효기간 {p['sme_cert_valid_until']}까지)로 입력했습니다"
             return {"certified": "중소기업확인서 보유로 입력했습니다", "expected": "중소기업 예정으로 입력했습니다"}.get(p["sme_status"])
         if p.get("applicant_type"):
             t = p["applicant_type"]
