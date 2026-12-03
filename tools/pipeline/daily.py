@@ -231,6 +231,12 @@ def main(argv: list[str] | None = None) -> int:
                        timeout=3600, fatal=False)
         else:
             run.step("attachments", "skip", reason="--skip-attachments" if a.skip_attachments else "첨부 폴더 없음")
+        # 3-1. K-Startup 첨부: 사람이 공고 화면에서 받아 inbox에 넣은 파일만 읽는다(robots.txt가 첨부 자동 수집을 금지). 사이트에는 접속하지 않는다
+        inbox = KS / "documents" / "attachments" / "manual_inbox"
+        if not a.skip_attachments and inbox.exists() and any(p.is_file() for p in inbox.rglob("*")):
+            run.sh("kstartup_manual_attachments", ["tools/import_kstartup_attachments.py"], timeout=3600, fatal=False)
+        else:
+            run.step("kstartup_manual_attachments", "skip", reason="--skip-attachments" if a.skip_attachments else "inbox에 파일 없음")
         # 4. 정리층(LATEST는 아직 안 바꾼다)
         run.sh("preprocess", ["tools/preprocess_notices.py", "--no-latest"], timeout=1800)
         snap = CLEANED / today.replace("-", "")
