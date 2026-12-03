@@ -43,6 +43,9 @@ class EligibilityRequest(BaseModel):
     source: Literal["BIZINFO", "KSTARTUP"] | None = None
     include_other_regions: bool = Field(default=False, description="지역 검색 필터(결정 C-6 ②)를 끄고 다른 시도 공고도 결과 맨 뒤에 넣는다. "
                                         "기본은 프로필 지역과 다른 특정 시도 공고를 뺀다(판정은 그대로)")
+    individual_filter: Literal["strict", "loose"] | None = Field(
+        default=None, description="개인(예비창업자) 신청자 거르기(2026-12-03 사용자 결정, 팀 검토 전). strict: 신청 대상·예비창업자 조건이 "
+        "충족인 공고만, loose: 미충족인 공고만 뺀다(확인 필요 포함). 판정은 그대로, 결과를 top으로 자르기 전에 거른다")
 
 
 class ConditionResult(BaseModel):
@@ -113,3 +116,4 @@ class EligibilityResponse(BaseModel):
     excluded_other_region: int = Field(default=0, description="지역 검색 필터로 뺀 다른 시도 공고 수(region_filter.excluded_other_region과 같다)")
     region_filter: dict | None = Field(default=None, description="지역 검색 필터(C-6 ②): applied, user_sido, user_sido_label, "
                                        "include_other_regions, other_region, other_region_counts, excluded_other_region")
+    individual_filter: dict | None = Field(default=None, description="개인 신청자 거르기를 썼을 때: mode(strict/loose), excluded(뺀 공고 수)")

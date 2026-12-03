@@ -50,7 +50,16 @@ type Resp = {
   // 내 지역과 다른 지역 공고를 뺀 수(백엔드가 주면 보인다). include_other_regions=true로 다시 찾으면 포함한다
   excluded_other_region?: number | null;
   region_filter?: { user_sido_label?: string | null } | null;
+  // 개인 신청자 거르기(서버가 top으로 자르기 전에 거른다): mode strict/loose, excluded 뺀 공고 수
+  individual_filter?: { mode: string; excluded: number } | null;
 };
+// 개인 신청자 거르기 단계(2026-12-03 사용자 결정, 팀 검토 전). 기본은 엄격(개인 신청이 충족으로 확인된 공고만)
+type IndMode = "strict" | "loose" | "off";
+const IND_MODES: { key: IndMode; label: string }[] = [
+  { key: "strict", label: "개인 신청 확인된 공고만" },
+  { key: "loose", label: "확인 필요 공고도 보기" },
+  { key: "off", label: "전체 보기" },
+];
 type Tab = "ALL" | "ELIGIBLE" | "NEEDS_CHECK" | "NOT_ELIGIBLE";
 
 const TABS: { key: Tab; label: string }[] = [
@@ -106,6 +115,7 @@ export default function FindPage() {
   const [condNote, setCondNote] = useState("");
   const [hasSavedCond, setHasSavedCond] = useState(false);
   const [formOpen, setFormOpen] = useState(true);
+  const [indMode, setIndMode] = useState<IndMode>("strict");
   const [searchedForm, setSearchedForm] = useState<ProfileForm>(EMPTY_PROFILE); // 마지막으로 찾을 때 쓴 조건
   const [lastQuery, setLastQuery] = useState(""); // 마지막으로 찾은 검색어(추천 이유에 쓴다)
   const baseline = useVisitBaseline();
@@ -157,7 +167,7 @@ export default function FindPage() {
     setCondNote("저장한 조건을 지웠습니다.");
   }
 
-  async function find(ev?: React.FormEvent, question: string = query, withOther: boolean = includeOther) {
+  async function find(ev?: React.FormEvent, question: string = query, withOther: boolean = includeOther, mode: IndMode = indMode) {
     question = question ?? "";
     ev?.preventDefault();
     if (hasPII(query)) {
@@ -179,6 +189,7 @@ export default function FindPage() {
           include_closed: includeClosed,
           source: source || null,
           include_other_regions: withOther,
+          individual_filter: isIndividual(form) && mode !== "off" ? mode : null,
         }),
       });
       const d = await r.json().catch(() => null);
@@ -199,22 +210,18 @@ export default function FindPage() {
     }
   }
 
-  // 개인은 개인 창업자 공고만(2026-12-03 사용자 결정, 팀 검토 전): 신청 대상·예비창업자 조건이 '충족'으로 확인된 공고만 남긴다.
-  // 판정을 바꾸지 않고 목록만 거른다. 끄면 전체가 보인다.
+  // 개인은 개인 창업자 공고만(2026-12-03 사용자 결정, 팀 검토 전): 서버가 판정 뒤, 50건으로 자르기 전에 거른다(판정은 그대로).
   const individual = isIndividual(searchedForm);
-  const [individualOnly, setIndividualOnly] = useState(true);
-  const forIndividual = (r: Result) => r.conditions.some((c) => c.attribute === "applicant_type" && c.status === "SATISFIED");
-  const base = useMemo(
-    () => (resp?.results ?? []).filter((r) => !(individual && individualOnly) || forIndividual(r)),
-    [resp, individual, individualOnly],
-  );
-  const hiddenForIndividual = (resp?.results.length ?? 0) - base.length;
+  const changeIndMode = (m: IndMode) => {
+    setIndMode(m);
+    void find(undefined, lastQuery, includeOther, m);
+  };
   const shown = useMemo(() => {
-    const rows = base.filter((r) => tab === "ALL" || r.verdict === tab);
+    const rows = (resp?.results ?? []).filter((r) => tab === "ALL" || r.verdict === tab);
     if (sort === "deadline") return [...rows].sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999"));
     return rows;
-  }, [base, tab, sort]);
-  const listed = (v: Tab) => base.filter((r) => v === "ALL" || r.verdict === v).length;
+  }, [resp, tab, sort]);
+  const listed = (v: Tab) => (resp?.results ?? []).filter((r) => v === "ALL" || r.verdict === v).length;
 
   const viewSwitch = (
     <div className="row view-switch" role="tablist" aria-label="공고 찾기 방식">
@@ -401,7 +408,7 @@ export default function FindPage() {
             </div>
           </div>
           <div className="muted">
-            모집 중 공고 {resp.evaluated.toLocaleString()}건을 판정했습니다 ·{" "}
+            모집 중 공고 {resp.evaluated.toLocaleString()}건을 판정했습니다{resp.individual_filter ? "(개인 신청 기준)" : ""} ·{" "}
             {Object.entries(resp.counts)
               .map(([k, v]) => `${VERDICT_MARK[k] ?? k} ${v.toLocaleString()}`)
               .join(" · ")}
@@ -449,13 +456,19 @@ export default function FindPage() {
             </div>
           )}
           {individual && (
-            <div className="row" style={{ marginTop: 4 }}>
-              <label className="check">
-                <input type="checkbox" checked={individualOnly} onChange={(e) => setIndividualOnly(e.target.checked)} /> 개인(예비창업자)이 신청할 수 있는 공고만
-              </label>
-              {individualOnly && hiddenForIndividual > 0 && (
+            <div className="row" style={{ marginTop: 4 }} role="radiogroup" aria-label="개인 신청 공고 거르기">
+              <span className="muted">개인(예비창업자)</span>
+              {IND_MODES.map((m) => (
+                <button key={m.key} type="button" role="radio" aria-checked={indMode === m.key} className={indMode === m.key ? "primary" : ""}
+                  disabled={running} onClick={() => changeIndMode(m.key)}>
+                  {m.label}
+                </button>
+              ))}
+              {resp.individual_filter && resp.individual_filter.excluded > 0 && (
                 <span className="muted">
-                  개인 신청이 확인되지 않은 {hiddenForIndividual.toLocaleString()}건을 숨겼습니다(기업 대상이거나 원문에서 확인 필요).
+                  {resp.individual_filter.mode === "strict"
+                    ? `개인 신청이 확인되지 않은 ${resp.individual_filter.excluded.toLocaleString()}건을 뺐습니다(기업 대상이거나 원문에서 확인 필요).`
+                    : `기업만 신청할 수 있는 ${resp.individual_filter.excluded.toLocaleString()}건을 뺐습니다.`}
                 </span>
               )}
             </div>
@@ -504,7 +517,14 @@ export default function FindPage() {
                 <ul className="why">
                   {resp.relax_hints.map((h) => (
                     <li key={h.field}>
-                      {h.label}: 후보 {h.candidates.toLocaleString()}건
+                      {h.field === "individual_filter" ? (
+                        <button type="button" className="link" disabled={running} onClick={() => changeIndMode("loose")}>
+                          {h.label}
+                        </button>
+                      ) : (
+                        h.label
+                      )}
+                      : 후보 {h.candidates.toLocaleString()}건
                     </li>
                   ))}
                 </ul>
