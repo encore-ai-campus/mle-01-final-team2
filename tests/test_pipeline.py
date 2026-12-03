@@ -164,7 +164,7 @@ class AuraSyncArgsTests(unittest.TestCase):
         args = D.aura_sync_args("example.databases.neo4j.io", "20261204_053000", Path("plan.json"))
         i = args.index("--prune-labels")
         labels = args[i + 1:args.index("--max-delete")]
-        self.assertEqual(labels, ["Requirement", "Condition", "Organization"])  # 이름이 바뀐 옛 기관 노드도 지운다
+        self.assertEqual(labels, ["Requirement", "Condition", "Organization", "Notice"])  # 옛 기관 노드·보관소에도 없는 고아 공고도 지운다
         self.assertTrue(set(labels) <= set(KEY))  # 동기화 도구가 받는 레이블만
         self.assertIn("--prune", args)
         self.assertEqual(args[args.index("--max-delete") + 1], str(D.DAILY_MAX_DELETE))

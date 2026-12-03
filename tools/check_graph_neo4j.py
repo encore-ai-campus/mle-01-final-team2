@@ -58,7 +58,7 @@ CHECKS: list[tuple[str, str, str, object]] = [
      "MATCH (c:Condition {attribute: 'region'})-[:ABOUT]->(k) WHERE NOT k:Region RETURN count(c) AS c", "zero"),
     ("V14", "법령에 안 붙은 조문·별표",
      "MATCH (a) WHERE (a:LawArticle OR a:LawAppendix) AND NOT (a)-[:PART_OF]->(:ExternalLaw) RETURN count(a) AS c", "zero"),
-    ("V15", "요건이 하나도 없는 공고", "MATCH (n:Notice) WHERE NOT (n)-[:HAS_REQUIREMENT]->() RETURN count(n) AS c", 1279),  # 2026-11-27 C-6 반영으로 330 → 1,294(기업마당 소관 기관 시도만 있던 공고), 2026-11-28 검수 정답 v1.1로 15건이 요건을 얻어 1,279
+    ("V15", "요건이 하나도 없는 공고", "MATCH (n:Notice) WHERE NOT (n)-[:HAS_REQUIREMENT]->() RETURN count(n) AS c", 1428),  # 2026-11-27 C-6 반영으로 330 → 1,294(기업마당 소관 기관 시도만 있던 공고), 2026-11-28 검수 정답 v1.1로 15건이 요건을 얻어 1,279. 2026-12-03 1,428: 전부 기업마당(모집 중 1,148·마감 280, 설계상 요건 없음). 기업마당 공고가 늘면 같이 는다. K-Startup이 섞이면 이상
     ("V16", "상위(WITHIN)가 없는 현행 시군구·구",
      "MATCH (a:Region) WHERE a.level IN ['SIGUNGU', 'GU'] AND coalesce(a.status, '') <> '폐지' AND NOT (a)-[:WITHIN]->() RETURN count(a) AS c", "zero"),
     ("V16a", "상위(WITHIN)가 없는 비시도 지역(폐지 시군구 31·권역 3 포함)",
