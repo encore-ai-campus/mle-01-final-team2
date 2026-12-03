@@ -2,13 +2,14 @@
 // 마이페이지 '필수 서류' 보관함(2026-12-03 사용자 결정, 팀 검토 전).
 // 브라우저가 로그인 토큰으로 Supabase Storage 비공개 버킷(user-documents)에 직접 올리고 받는다. API 서버를 거치지 않는다.
 // 자기 폴더(<사용자 ID>/)만 보고 지울 수 있고, 올리기는 서류 저장 동의(consents.store_documents)가 있어야 한다(RLS,
-// supabase/migrations/20261203200000_user_documents.sql). 원래 파일 이름은 경로에 base64url로 넣어 새 표 없이 보여 준다.
+// supabase/migrations/20261203200000_user_documents.sql). 원래 파일 이름·서류 종류는 경로에 넣어 새 표 없이 보여 준다(lib/documents.ts).
+// 서류 종류는 공고 상세의 '제출 서류 확인' 카드가 보관함과 맞춰 볼 때 쓴다.
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { supabase, useAuth } from "@/lib/auth";
+import { BUCKET, DOC_LABEL, DOC_TYPES, docKey, guessDocType, listDocs, type StoredDoc } from "@/lib/documents";
 import { day } from "@/lib/labels";
 
-const BUCKET = "user-documents";
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_FILES = 30;
 const TYPES: Record<string, string> = {
@@ -22,26 +23,8 @@ const TYPES: Record<string, string> = {
 };
 const ACCEPT = Object.keys(TYPES).map((e) => `.${e}`).join(",");
 
-type Doc = { path: string; name: string; size: number | null; at: string | null };
+type Doc = StoredDoc;
 
-function b64url(s: string): string {
-  let bin = "";
-  new TextEncoder().encode(s).forEach((b) => (bin += String.fromCharCode(b)));
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-function unb64url(s: string): string {
-  try {
-    const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
-    return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
-  } catch {
-    return s;
-  }
-}
-/** '<올린 시각>-<이름 base64url>' 에서 원래 이름을 되살린다. */
-function displayName(key: string): string {
-  const i = key.indexOf("-");
-  return i > 0 ? unb64url(key.slice(i + 1)) : key;
-}
 function sizeText(n: number | null): string {
   if (n == null) return "";
   return n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`;
@@ -55,24 +38,21 @@ export default function MyDocuments() {
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [docType, setDocType] = useState("auto");
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     const sb = await supabase();
     if (!sb || !uid) return;
     const [list, consent] = await Promise.all([
-      sb.storage.from(BUCKET).list(uid, { limit: 100, sortBy: { column: "created_at", order: "desc" } }),
+      listDocs(uid),
       sb.from("consents").select("store_documents").eq("user_id", uid).maybeSingle(),
     ]);
-    if (list.error) {
+    if (list === null) {
       setDocs([]);
       setNote("서류 목록을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
     } else {
-      setDocs(
-        list.data
-          .filter((f) => f.id)
-          .map((f) => ({ path: `${uid}/${f.name}`, name: displayName(f.name), size: (f.metadata?.size as number | undefined) ?? null, at: f.created_at })),
-      );
+      setDocs(list);
     }
     setConsented(Boolean(consent.data?.store_documents));
   }, [uid]);
@@ -98,9 +78,10 @@ export default function MyDocuments() {
         setConsented(true);
       }
       const name = file.name.slice(0, 80);
-      const up = await sb.storage.from(BUCKET).upload(`${uid}/${Date.now()}-${b64url(name)}`, file, { contentType: TYPES[ext], upsert: false });
+      const type = docType === "auto" ? guessDocType(name) : docType;
+      const up = await sb.storage.from(BUCKET).upload(`${uid}/${docKey(name, type)}`, file, { contentType: TYPES[ext], upsert: false });
       if (up.error) throw up.error;
-      setNote(`'${name}'을(를) 올렸습니다.`);
+      setNote(`'${name}'을(를) ${type ? `${DOC_LABEL[type]}(으)로` : "기타 서류로"}올렸습니다.`);
       await load();
     } catch {
       setNote("서류를 올리지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
@@ -141,7 +122,7 @@ export default function MyDocuments() {
     <section className="panel">
       <div className="muted">
         사업자등록증, 재무제표, 신분 확인 서류처럼 신청할 때마다 내는 서류를 보관합니다. 나만 볼 수 있는 비공개 보관함이고, 언제든 지울 수 있습니다.
-        PDF·HWP·HWPX·DOCX·JPG·PNG, 한 파일 10MB, {MAX_FILES}개까지.
+        PDF·HWP·HWPX·DOCX·JPG·PNG, 한 파일 10MB, {MAX_FILES}개까지. 서류 종류를 정해 두면 공고 상세에서 제출 서류를 갖췄는지 맞춰 봅니다.
       </div>
       {docs === null ? (
         <div className="muted" style={{ marginTop: 8 }}>
@@ -158,6 +139,7 @@ export default function MyDocuments() {
               <button type="button" className="link" onClick={() => download(d)} title="내려받기">
                 {d.name}
               </button>
+              <span className="doc-type">{d.type ? DOC_LABEL[d.type] ?? "기타" : "기타"}</span>
               <span className="muted">
                 {" "}
                 {sizeText(d.size)}
@@ -177,6 +159,18 @@ export default function MyDocuments() {
         </label>
       )}
       <div className="row">
+        <label className="muted">
+          서류 종류{" "}
+          <select value={docType} onChange={(e) => setDocType(e.target.value)} disabled={busy}>
+            <option value="auto">파일 이름으로 자동</option>
+            {DOC_TYPES.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.label}
+              </option>
+            ))}
+            <option value="">기타</option>
+          </select>
+        </label>
         <input
           ref={fileRef}
           type="file"

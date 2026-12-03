@@ -31,6 +31,7 @@ import {
 } from "@/lib/labels";
 import { loadRegions, regionName, type Region } from "@/lib/regions";
 import { EMPTY_PROFILE, loadProfile, saveProfile, toApiProfile, toChatProfile, type ProfileForm } from "@/lib/profile";
+import { DOC_LABEL, listDocs, requiredDocs } from "@/lib/documents";
 import { noticeSummary } from "@/lib/summary";
 import type { AgentEvent } from "@/lib/sse";
 
@@ -358,6 +359,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
       )}
 
       {detail && <AtAGlance detail={detail} verdict={verdict} check={check} />}
+      {detail && <DocChecklist detail={detail} uid={session?.user.id ?? null} />}
 
       {/* 판정 요약 막대: 판정 배지와 조건 개수. 예외 배지(.ex-badge)와 모양이 다르다 */}
       <section className="panel verdict-bar" aria-live="polite">
@@ -671,6 +673,48 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
 
 /** 한눈에 보기(2026-12-03 사용자 결정, 팀 검토 전): 지원 규모·자부담·신청 대상·접수·신청 방법·내 판정을 한 카드에.
  *  원문 구역에서 규칙으로 뽑고, 못 찾은 칸은 '원문 확인'으로 둔다. 금액은 지원 내용 구역에서 가장 큰 값이라 총예산일 수도 있어 원문 확인을 붙인다 */
+/** 공고 글에 나온 제출 서류와 내 보관함 맞춰 보기(2026-12-03 사용자 결정, 팀 검토 전). 규칙으로 찾은 것이라 원문 확인을 함께 안내한다. */
+function DocChecklist({ detail, uid }: { detail: Detail; uid: string | null }) {
+  const need = useMemo(() => requiredDocs(detail.sections), [detail.sections]);
+  const [have, setHave] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    if (!uid || need.length === 0) return setHave(null);
+    let alive = true;
+    listDocs(uid).then((docs) => alive && setHave(docs ? new Set(docs.map((d) => d.type).filter(Boolean)) : null));
+    return () => {
+      alive = false;
+    };
+  }, [uid, need.length]);
+  if (need.length === 0) return null;
+  const missing = have ? need.filter((t) => !have.has(t)).length : null;
+  return (
+    <section className="panel" aria-label="제출 서류 확인">
+      <h2 style={{ marginTop: 0 }}>제출 서류 확인</h2>
+      <div className="muted">
+        공고 글에서 찾은 제출 서류입니다(규칙으로 찾은 것이라 빠지거나 더 있을 수 있으니 원문의 제출 서류 목록을 꼭 확인하세요).
+        {have && (missing === 0 ? " 보관함에 모두 있습니다." : ` 보관함에 없는 서류 ${missing}개.`)}
+      </div>
+      <ul className="doc-check">
+        {need.map((t) => (
+          <li key={t} className={have ? (have.has(t) ? "have" : "missing") : undefined}>
+            {have ? (have.has(t) ? "✓ " : "○ ") : "· "}
+            {DOC_LABEL[t]}
+          </li>
+        ))}
+      </ul>
+      <div className="muted" style={{ marginTop: 6 }}>
+        {uid ? (
+          <Link href="/my">마이페이지 필수 서류 보관함 →</Link>
+        ) : (
+          <>
+            <Link href="/login">로그인</Link>하면 마이페이지에 보관한 서류와 맞춰 봅니다.
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function AtAGlance({ detail, verdict, check }: { detail: Detail; verdict: string | undefined; check: Checks | null }) {
   const sum = useMemo(() => noticeSummary(detail.sections), [detail.sections]);
   const unknown = check?.by_result.UNKNOWN ?? 0;
