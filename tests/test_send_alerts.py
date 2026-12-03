@@ -6,7 +6,7 @@ import io
 import sys
 import unittest
 from contextlib import redirect_stdout
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -169,6 +169,28 @@ class MainTest(unittest.TestCase):
         self.assertEqual(db.upserts, [])
         self.assertIn('"DEADLINE": 1', out.getvalue())
         self.assertNotIn(A, out.getvalue())
+
+
+class SummaryTest(unittest.TestCase):
+    """메일 공고 요약(tools/notice_summary.py, 2026-12-03 사용자 결정·팀 검토 전)."""
+
+    def test_amount_and_lines(self):
+        from tools.notice_summary import first_line, max_amount, summary_lines
+
+        self.assertEqual(max_amount("기업당 2억원 이내, 수수료 5,000원"), "2억원")
+        self.assertEqual(max_amount("1억 5천만원 지원, 과제당 3천만 원"), "1억 5천만원")
+        self.assertIsNone(max_amount("총 1조 2천억원 규모"))  # 총예산 오인 방지(1조 이상 버림)
+        self.assertEqual(first_line("가. 방 법: 방문접수, 우편접수"), "방 법: 방문접수, 우편접수")
+        n = {**notice("N:s", end="2026-12-04"), "support_text": "○ 기업당 최대 5천만원 지원", "eligibility_text": "1. 서울 소재 예비창업자",
+             "apply_method_text": None}
+        self.assertEqual(summary_lines(n), ["지원: 최대 5천만원(원문 확인)", "대상: 서울 소재 예비창업자"])
+
+    def test_compose_includes_summary(self):
+        n = {**notice("N:s", end="2026-12-04"), "support_text": "기업당 2억원 이내", "apply_method_text": "온라인 접수(K-Startup)"}
+        _, body = S.compose({"DEADLINE": [n], "NEW_NOTICE": []}, date(2026, 12, 2), "https://www.jiwongak.site")
+        self.assertIn("  지원: 최대 2억원(원문 확인)\n  신청: 온라인 접수(K-Startup)\n  https://www.jiwongak.site/notices/N:s", body)
+        plain = S.compose({"DEADLINE": [notice("N:p", end="2026-12-04")], "NEW_NOTICE": []}, date(2026, 12, 2), None)[1]
+        self.assertNotIn("지원:", plain)  # 요약 글이 없으면 줄을 만들지 않는다
 
 
 if __name__ == "__main__":

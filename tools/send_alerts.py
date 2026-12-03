@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from api.repositories.supabase_rest import SupabaseRest, base_url  # noqa: E402
+from tools.notice_summary import summary_lines  # noqa: E402
 
 KST = timezone(timedelta(hours=9))
 NEW_CAP = 10
@@ -143,7 +144,9 @@ def _line(n: dict, today: date, site: str | None) -> str:
     d = _days_left(n, today)
     dd = "" if d is None else ("오늘 마감" if d == 0 else f"D-{d}")
     head = f"- {n.get('title') or n['notice_id']}" + (f" ({dd}, 마감 {n['application_end'][:10]})" if dd else "")
-    return head + (f"\n  {site}/notices/{n['notice_id']}" if site else "")
+    # 공고 요약(지원·대상·신청, 2026-12-03 사용자 결정·팀 검토 전). 못 찾은 줄은 넣지 않는다
+    body = "".join(f"\n  {x}" for x in summary_lines(n))
+    return head + body + (f"\n  {site}/notices/{n['notice_id']}" if site else "")
 
 
 def compose(item: dict, today: date, site: str | None) -> tuple[str, str]:
