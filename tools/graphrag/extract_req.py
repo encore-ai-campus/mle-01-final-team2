@@ -298,6 +298,13 @@ def run() -> dict:
         t = (r.get("eligibility_text") or "").replace("\r\n", "\n").replace("\r", "\n")
         texts[(nid, "eligibility_api")] = t
         cands += extract(t, nid, "KSTARTUP", "API", "eligibility_api", "ELIGIBILITY")
+    # K-Startup 첨부 공고문(사람이 받아 tools/import_kstartup_attachments.py로 읽은 것)의 자격·제외 구간
+    from .data import KST_EXTRACTED, attachment_sections, read_extraction
+    ked, katt = read_extraction(KST_EXTRACTED)
+    for nid, items in katt.items():
+        for label, origin, start, seg in attachment_sections(ked, items, labels=("ELIGIBILITY", "EXCLUSION")):
+            texts[(nid, f"att_{label.lower()}_{start}")] = seg
+            cands += extract(seg, nid, "KSTARTUP", origin, f"att_{label.lower()}", label)
     # 원문 일치 검사: evidence_text가 해당 구간 텍스트에 그대로 있어야 한다
     bad = 0
     by_notice_sections: dict[str, list[str]] = {}

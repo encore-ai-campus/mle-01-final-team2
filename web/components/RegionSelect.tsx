@@ -73,7 +73,7 @@ export default function RegionSelect({ value, onChange, label = "사업장 소�
               ))}
             </>
           ) : (
-            <option value="">시도를 먼저 고르세요</option>
+            <option value="">시·군·구</option>
           )}
         </select>
       </div>

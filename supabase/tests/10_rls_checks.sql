@@ -71,6 +71,13 @@ select t.expect_fail($q$select * from public.alert_deliveries$q$, '사용자가 
 select t.expect_fail($q$insert into public.alert_deliveries (user_id, kind, notice_id, status)
   values (auth.uid(), 'DEADLINE', 'BIZINFO:1', 'SENT')$q$, '사용자가 발송 기록 쓰기');
 
+-- 상담 이력(20261203100000_chat_threads.sql): 자기 것만, 모양 제약
+insert into public.chat_threads (user_id, id, title, turns) values (auth.uid(), 't-1', '질문', '[{"id":"t-1"}]');
+update public.chat_threads set title = '고친 질문';
+select t.expect_fail($q$insert into public.chat_threads (user_id, id, title) values ('00000000-0000-0000-0000-00000000000b', 't-2', '남의 것')$q$, '남의 user_id로 상담 이력 저장');
+select t.expect_fail($q$insert into public.chat_threads (user_id, id, turns) values (auth.uid(), 't-3', '{"a":1}')$q$, '배열이 아닌 상담 턴');
+select t.expect_fail($q$insert into public.chat_threads (user_id, id) values (auth.uid(), 'bad id!')$q$, '형식이 틀린 상담 이력 ID');
+
 -- 사용자 B는 A의 것을 못 본다
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
 select t.expect_count($q$select 1 from public.user_conditions$q$, 0, 'B가 보는 A의 조건');
@@ -78,6 +85,7 @@ select t.expect_count($q$select 1 from public.messages$q$, 0, 'B가 보는 A의 
 select t.expect_count($q$select 1 from public.consents$q$, 0, 'B가 보는 A의 동의');
 select t.expect_count($q$select 1 from public.saved_notices$q$, 0, 'B가 보는 A의 관심 공고');
 select t.expect_count($q$select 1 from public.alert_settings$q$, 0, 'B가 보는 A의 알림 설정');
+select t.expect_count($q$select 1 from public.chat_threads$q$, 0, 'B가 보는 A의 상담 이력');
 select t.expect_fail($q$insert into public.alert_settings (user_id, condition_id)
   values (auth.uid(), '00000000-0000-0000-0000-0000000000d1')$q$, 'B가 A의 조건으로 알림 설정');
 
@@ -90,6 +98,7 @@ select t.expect_fail($q$select * from public.messages$q$, '익명이 메시지 �
 select t.expect_fail($q$select * from public.saved_notices$q$, '익명이 관심 공고 읽기');
 select t.expect_fail($q$select * from public.alert_settings$q$, '익명이 알림 설정 읽기');
 select t.expect_fail($q$select * from public.alert_deliveries$q$, '익명이 발송 기록 읽기');
+select t.expect_fail($q$select * from public.chat_threads$q$, '익명이 상담 이력 읽기');
 
 -- 서비스 키(API)
 reset role;
@@ -127,6 +136,7 @@ select t.expect_count($q$select 1 from public.messages$q$, 0, '탈퇴 뒤 남은
 select t.expect_count($q$select 1 from public.saved_notices$q$, 0, '탈퇴 뒤 남은 관심 공고');
 select t.expect_count($q$select 1 from public.alert_settings$q$, 0, '탈퇴 뒤 남은 알림 설정');
 select t.expect_count($q$select 1 from public.alert_deliveries$q$, 0, '탈퇴 뒤 남은 발송 기록');
+select t.expect_count($q$select 1 from public.chat_threads$q$, 0, '탈퇴 뒤 남은 상담 이력');
 select t.expect_count($q$select 1 from public.audit_logs$q$, 1, '탈퇴 뒤에도 남는 감사 로그');
 -- SECURITY DEFINER 함수 실행 권한(20261203000000_security_hardening.sql): anon·authenticated·PUBLIC은 못 부르고 서비스 키만
 do $$

@@ -803,6 +803,20 @@ class MeetingDecisionTests(unittest.TestCase):
         self.assertEqual(st(Profile(sme_status="expected", sme_facts=SmeEngineTests.FACTS)).status, SAT)  # 상세 입력이 있으면 그대로 판정
         self.assertEqual(st(Profile()).status, UNK)
 
+    def test_e5_certificate_validity(self):
+        # 중소기업 기준은 해마다 바뀌어 확인서에 유효기간이 있다(사용자 결정 2026-12-03, 팀 검토 전)
+        sme = GoldBridgeTests()
+        n = sme.notice([gold("GOLD:S", "ELIGIBILITY", "BUSINESS_TYPE", "EQ", "중소기업", "중소기업")])
+        n["deadline"] = "2026-12-31"
+        st = lambda p: evaluate_notice(n, p, RG, today=self.TODAY)["conditions"][0]
+        self.assertEqual(st(Profile(sme_status="certified", sme_cert_valid_until="2027-03-31")).status, SAT)
+        r = st(Profile(sme_status="certified", sme_cert_valid_until="2026-12-10"))  # 오늘과 마감일 사이에 끝남
+        self.assertEqual((r.status, r.flags), (UNK, ["gold", "sme_cert_expiring"]))
+        r = st(Profile(sme_status="certified", sme_cert_valid_until="2026-03-31"))  # 이미 끝남 → 확인서 없음과 같다
+        self.assertEqual((r.status, r.flags), (UNK, ["gold", "sme_cert_expired"]))
+        self.assertIn("유효기간", r.reason)
+        self.assertEqual(st(Profile(sme_status="certified", sme_cert_valid_until="2026-03-31", sme_facts=SmeEngineTests.FACTS)).status, SAT)
+
     def test_body_priority_over_structured_field(self):
         sme = GoldBridgeTests()
         n = sme.notice([gold("GOLD:A", "ELIGIBILITY", "BUSINESS_AGE", "LT", 7, "업력 7년 미만", "YEAR")])

@@ -16,7 +16,7 @@ UNPARSED_SECTIONS = (("eligibility_api", "신청 자격(공고 요약)"), ("att_
                      ("att_exclusion", "첨부 공고문 · 신청 제외 대상"))
 MAX_UNPARSED = 3
 RELAX_LABEL = {"region": "지역", "business_age_years": "업력", "business_start_date": "사업 개시일", "founder_age": "대표자 나이",
-               "birth_date": "생년월일", "pre_founder": "예비창업자", "applicant_type": "신청 대상", "sme_status": "중소기업 여부",
+               "birth_date": "생년월일", "pre_founder": "예비창업자", "applicant_type": "신청 대상", "sme_status": "중소기업 여부", "sme_cert_valid_until": "확인서 유효기간",
                "sme_facts": "중소기업 상세", "business_types": "사업 형태", "certifications": "보유 인증", "employees": "상시 근로자 수",
                "revenue_krw": "매출액"}
 UNPARSED_CHARS = 600
@@ -97,7 +97,8 @@ class EngineEligibilityService:
         if no_match.enabled():
             check = self.retriever.match_signals if self.retriever is not None else no_match.bm25_signals(self._engine.bm25)
         res = self._engine.query(Profile(**req.profile.model_dump()), req.question, req.top, req.include_closed, req.source,
-                                 search=search, match_check=check, include_other_regions=req.include_other_regions)
+                                 search=search, match_check=check, include_other_regions=req.include_other_regions,
+                                 individual=req.individual_filter)
         prof = req.profile.model_dump(mode="json")
         rf = res.get("region_filter") or {}
         out = EligibilityResponse(evaluated=res["evaluated"], candidates=res["candidates"], counts=res["counts"],
@@ -106,7 +107,8 @@ class EngineEligibilityService:
                                             "include_closed": req.include_closed, "with_question": bool(req.question.strip()),
                                             "include_other_regions": req.include_other_regions,
                                             "excluded_other_region": rf.get("excluded_other_region", 0)},
-                                  region_filter=rf or None, excluded_other_region=rf.get("excluded_other_region", 0))
+                                  region_filter=rf or None, excluded_other_region=rf.get("excluded_other_region", 0),
+                                  individual_filter=res.get("individual_filter"))
         if not res["results"]:
             codes = ["NO_MATCH", "NO_TOPIC_MATCH"] if (res.get("no_match") or {}).get("no_match") else ["NO_MATCH"]
             out = out.model_copy(update={"reason_codes": codes, "relax_hints": self.relax_hints(req, search, check)})
@@ -132,14 +134,19 @@ class EngineEligibilityService:
         hints = []
         for field_name, label, prof, q, closed, src in tries:
             r = self._engine.query(Profile(**prof), q, 1, closed, src, search=search, match_check=match_check,  # 질문 주제 검사도 같이
-                                   include_other_regions=other)
+                                   include_other_regions=other, individual=req.individual_filter)
             if r["results"]:
                 hints.append({"field": field_name, "label": label, "candidates": r["candidates"]})
         if not other and base.get("region"):  # 지역 검색 필터(C-6 ②)를 풀면 후보가 생기는지. 판정 조건이 아니라 검색 범위다
             r = self._engine.query(Profile(**base), req.question, 1, req.include_closed, req.source, search=search,
-                                   match_check=match_check, include_other_regions=True)
+                                   match_check=match_check, include_other_regions=True, individual=req.individual_filter)
             if r["results"]:
                 hints.append({"field": "include_other_regions", "label": "다른 지역 공고 포함", "candidates": r["candidates"]})
+        if req.individual_filter == "strict":  # 개인 신청이 확인된 공고가 없으면 '확인 필요도 보기'로 풀었을 때 후보 수
+            r = self._engine.query(Profile(**base), req.question, 1, req.include_closed, req.source, search=search,
+                                   match_check=match_check, include_other_regions=other, individual="loose")
+            if r["results"]:
+                hints.append({"field": "individual_filter", "label": "개인 신청 확인 필요 공고도 보기", "candidates": r["candidates"]})
         return hints
 
     def judge_notice(self, notice_id: str, profile: ApplicantProfile) -> EligibilityResponse:

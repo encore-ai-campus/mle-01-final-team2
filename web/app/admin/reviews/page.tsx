@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { errorMessage } from "@/lib/labels";
 import { apiFetch } from "@/lib/auth";
+import AdminNav from "@/components/AdminNav";
 
 type Item = {
   notice_id: string;
@@ -86,9 +87,9 @@ export default function ReviewListPage() {
   return (
     <main>
       <h1>운영 · 요건 검수 큐</h1>
+      <AdminNav />
       <div className="muted">
-        자동으로 해석하지 못한 자격 요건(REQ_UNPARSED)을 사람이 조건으로 옮깁니다. 사전 채움 후보는 규칙이 찾은 것이라 판정에 쓰지 않습니다.{" "}
-        <Link href="/admin">시스템 상태로</Link> · <Link href="/admin/reports">오류 제보</Link>
+        자동으로 해석하지 못한 자격 요건(REQ_UNPARSED)을 사람이 조건으로 옮깁니다. 사전 채움 후보는 규칙이 찾은 것이라 판정에 쓰지 않습니다.
       </div>
       <section className="panel">
         <div className="row" style={{ marginTop: 0 }}>
@@ -129,48 +130,50 @@ export default function ReviewListPage() {
             <div className="muted" style={{ marginTop: 8 }}>
               {data.total.toLocaleString()}건 중 {data.total ? offset + 1 : 0}–{Math.min(offset + PAGE, data.total)}
             </div>
-            <table className="review-list">
-              <thead>
-                <tr>
-                  <th title="검수 우선순위: 모집 중·마감 임박 → 조회수(있을 때) → 최근 수집">우선</th>
-                  <th>공고</th>
-                  <th>마감</th>
-                  <th>후보</th>
-                  <th>조건</th>
-                  <th>상태</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((it) => (
-                  <tr key={it.notice_id}>
-                    <td>{sort === "priority" ? (it.service_rank ?? it.priority_rank) : it.priority_rank}</td>
-                    <td>
-                      <Link href={`/admin/reviews/${encodeURIComponent(it.notice_id)}`}>{it.title || it.notice_id}</Link>
-                      <div className="muted">
-                        {SOURCE_NAME[it.source_system] ?? it.source_system}
-                        {it.view_count != null ? ` · 조회 ${it.view_count.toLocaleString()}` : ""}
-                        {it.fetched_at ? ` · 수집 ${it.fetched_at.slice(0, 10)}` : ""}
-                        {it.priority_reasons?.length ? ` · ${it.priority_reasons.join(", ")}` : ""}
-                      </div>
-                    </td>
-                    <td>
-                      {(() => {
-                        const d = dday(it);
-                        return d.cls ? <span className={`badge ${d.cls}`}>{d.text}</span> : d.text;
-                      })()}
-                      <div className="muted">{it.deadline ? it.deadline.slice(0, 10) : ""}</div>
-                    </td>
-                    <td>{it.n_prefill}</td>
-                    <td>{it.n_conditions}</td>
-                    <td>
-                      <span className={`badge ${STATUS_CLASS[it.review_status] ?? ""}`}>{STATUS[it.review_status] ?? it.review_status}</span>
-                      {it.stale_source && <div className="badge NEEDS_CHECK">원문 바뀜</div>}
-                      {it.reviewer && <div className="muted">{it.reviewer}</div>}
-                    </td>
+            <div className="table-wrap">
+              <table className="review-list">
+                <thead>
+                  <tr>
+                    <th title="검수 우선순위: 모집 중·마감 임박 → 조회수(있을 때) → 최근 수집">우선</th>
+                    <th>공고</th>
+                    <th>마감</th>
+                    <th>후보</th>
+                    <th>조건</th>
+                    <th>상태</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.items.map((it) => (
+                    <tr key={it.notice_id}>
+                      <td>{sort === "priority" ? (it.service_rank ?? it.priority_rank) : it.priority_rank}</td>
+                      <td>
+                        <Link href={`/admin/reviews/${encodeURIComponent(it.notice_id)}`}>{it.title || it.notice_id}</Link>
+                        <div className="muted">
+                          {SOURCE_NAME[it.source_system] ?? it.source_system}
+                          {it.view_count != null ? ` · 조회 ${it.view_count.toLocaleString()}` : ""}
+                          {it.fetched_at ? ` · 수집 ${it.fetched_at.slice(0, 10)}` : ""}
+                          {it.priority_reasons?.length ? ` · ${it.priority_reasons.join(", ")}` : ""}
+                        </div>
+                      </td>
+                      <td>
+                        {(() => {
+                          const d = dday(it);
+                          return d.cls ? <span className={`badge ${d.cls}`}>{d.text}</span> : d.text;
+                        })()}
+                        <div className="muted">{it.deadline ? it.deadline.slice(0, 10) : ""}</div>
+                      </td>
+                      <td>{it.n_prefill}</td>
+                      <td>{it.n_conditions}</td>
+                      <td>
+                        <span className={`badge ${STATUS_CLASS[it.review_status] ?? ""}`}>{STATUS[it.review_status] ?? it.review_status}</span>
+                        {it.stale_source && <div className="badge NEEDS_CHECK">원문 바뀜</div>}
+                        {it.reviewer && <div className="muted">{it.reviewer}</div>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <div className="row">
               <button type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
                 이전

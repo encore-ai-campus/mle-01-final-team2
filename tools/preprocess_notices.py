@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from graphrag.regions import REPO, RegionGraph  # noqa: E402
 
 BIZ = REPO / "data" / "bizinfo"
+KST_ATT = REPO / "data" / "kstartup" / "attachment_extractions" / "manual"  # 사람이 받은 K-Startup 첨부(import_kstartup_attachments.py)
 TODAY = "2026-11-24"  # main()이 기업마당 수집 날짜(--today)로 바꾼다
 MIN_CHUNK, MAX_CHUNK = 20, 900
 ENTITY = re.compile(r"&(?:[a-zA-Z]{2,8}|#\d{1,5});")
@@ -264,7 +265,20 @@ def read_preview(fname: str) -> str:
     return ""
 
 
+def kstartup_attachments(report: Counter) -> dict[str, list[dict]]:
+    """사람이 공고 화면에서 받은 K-Startup 첨부를 읽은 결과(tools/import_kstartup_attachments.py → attachment_extractions/manual).
+    robots.txt가 첨부 경로를 금지해 자동 수집은 하지 않는다(사용자 결정 2026-12-03, 팀 검토 전)."""
+    att: dict[str, list[dict]] = defaultdict(list)
+    if (KST_ATT / "extraction_report.json").exists():
+        for it in json.loads((KST_ATT / "extraction_report.json").read_text(encoding="utf-8"))["items"]:
+            if it["status"] in ("OK", "OK_OCR") and it.get("notice_id"):
+                att[it["notice_id"]].append(it)
+    report["kstartup_manual_attachment_notices"] = len(att)
+    return att
+
+
 def clean_kstartup(rg: RegionGraph, kraw: Path, report: Counter, changed: Counter) -> tuple[list[dict], list[dict], list[dict]]:
+    katt = kstartup_attachments(report)
     allr = [json.loads(l) for l in (kraw / "announcements_all.jsonl").read_text(encoding="utf-8").split("\n") if l.strip()]
     one = {str(r["pbanc_sn"]) for r in (json.loads(l) for l in (kraw / "announcements_1y.jsonl").read_text(encoding="utf-8").split("\n") if l.strip())}
     sel = [r for r in allr if str(r["pbanc_sn"]) in one or r.get("rcrt_prgs_yn") == "Y"]
@@ -313,7 +327,8 @@ def clean_kstartup(rg: RegionGraph, kraw: Path, report: Counter, changed: Counte
              "apply_methods": am, "apply_url": r.get("biz_aply_url"), "guide_url": gu, "guide_url_flags": flags,
              "contact_phone_raw": r.get("prch_cnpl_no"), "contact_text": None,
              "is_integrated": r.get("intg_pbanc_yn") == "Y", "program_name": clean_text(r.get("intg_pbanc_biz_nm")),
-             "attachments": {"count": None, "text_extracted": 0, "note": "API에 첨부 칸이 없고 robots.txt가 첨부 경로를 금지"},
+             "attachments": {"count": None, "text_extracted": len(katt.get(nid, [])),
+                             "note": "API에 첨부 칸이 없고 robots.txt가 첨부 경로를 금지. 사람이 받은 파일만 읽는다"},
              "fetched_at": TODAY, "version": 1, "is_latest": True, "raw_hash": sha(r), "source_run": kraw.name}
         n["content_hash"] = sha({k: n[k] for k in ("title", "eligibility_text", "body_text", "support_text", "evaluation_text", "apply_method_text", "application_start", "application_end", "category_major")})
         notices.append(n)
@@ -322,6 +337,23 @@ def clean_kstartup(rg: RegionGraph, kraw: Path, report: Counter, changed: Counte
         for key, sec in (("aply_trgt_ctnt", "eligibility_api"), ("aply_excl_trgt_ctnt", "exclusion_api"), ("prfn_matr", "preferred_api"), ("support_ctnt", "support_details"), ("eval_method", "evaluation")):
             chunks += chunk(nid, "KSTARTUP", sec, "API", T[key], meta)
         chunks += chunk(nid, "KSTARTUP", "apply_method", "API", n["apply_method_text"], meta)
+        seen: set[str] = set()  # 같은 공고문을 HWP·PDF로 함께 올린 경우가 많아 같은 글은 한 번만
+        for fi, it in enumerate(katt.get(nid, [])):
+            try:
+                t = (KST_ATT / it["text_file"]).read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                report["kstartup_attachment_text_unreadable"] += 1
+                continue
+            for s in it["sections"]:
+                if s["label"] not in ("ELIGIBILITY", "EXCLUSION", "CRITERION", "BENEFIT", "PERIOD", "METHOD"):
+                    continue
+                seg = clean_text(t[s["start"]:s["end"]])
+                key = re.sub(r"\s+", "", seg or "")
+                if not key or key in seen:
+                    continue
+                seen.add(key)
+                chunks += chunk(nid, "KSTARTUP", f"att_{s['label'].lower()}@f{fi}-{s['start']}", "ATTACHMENT_OCR" if it["status"] == "OK_OCR" else "ATTACHMENT",
+                                seg, meta, {"file": it["file"], "start": s["start"], "end": s["end"], "note": "사람이 받은 첨부"})
     return notices, chunks, org_review
 
 

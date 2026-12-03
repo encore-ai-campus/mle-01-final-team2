@@ -9,6 +9,7 @@ export type ProfileForm = {
   founder_age: string;
   pre_founder: string;
   sme_status: string;
+  sme_cert_valid_until: string; // 중소기업확인서 유효기간 끝나는 날(선택). 기준이 해마다 바뀌어 보통 다음 해 3월 31일까지
   applicant_type: string[];
   business_types: string[]; // '해당 없음'만 고르면 빈 목록(= 해당 유형 없음)으로 보낸다
   certifications: string[];
@@ -24,6 +25,7 @@ export const EMPTY_PROFILE: ProfileForm = {
   founder_age: "",
   pre_founder: "",
   sme_status: "",
+  sme_cert_valid_until: "",
   applicant_type: [],
   business_types: [],
   certifications: [],
@@ -33,6 +35,12 @@ export const EMPTY_PROFILE: ProfileForm = {
 
 // K-Startup 신청 대상 값(구조화 필드)
 export const APPLICANT_TYPES = ["일반기업", "1인 창조기업", "일반인", "대학생", "대학", "연구기관", "청소년"];
+// 개인으로 신청하는 사람(예비창업자 또는 개인 신청 대상만 고른 경우). 개인은 개인 창업자 공고만 보이기(2026-12-03 사용자 결정, 팀 검토 전)
+export const INDIVIDUAL_TYPES = ["일반인", "대학생", "청소년"];
+export function isIndividual(f: ProfileForm): boolean {
+  if (f.pre_founder === "yes") return true;
+  return f.applicant_type.length > 0 && f.applicant_type.every((t) => INDIVIDUAL_TYPES.includes(t));
+}
 // G-2(사용자 결정 2026-12-01, 팀 검토 전): 판정 가능한 속성 확대
 export const NONE = "해당 없음";
 export const BUSINESS_TYPES = ["협동조합", "사회적협동조합", "소셜벤처기업", "중견기업", "소상공인", NONE];
@@ -55,6 +63,7 @@ export function toApiProfile(f: ProfileForm) {
     founder_age: n(f.founder_age),
     pre_founder: f.pre_founder === "" ? null : f.pre_founder === "yes",
     sme_status: f.sme_status || null,
+    sme_cert_valid_until: f.sme_status === "certified" && f.sme_cert_valid_until ? f.sme_cert_valid_until : null,
     applicant_type: f.applicant_type.length ? f.applicant_type : null,
     business_types: picks(f.business_types),
     certifications: picks(f.certifications),

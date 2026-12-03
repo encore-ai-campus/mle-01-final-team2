@@ -3,6 +3,7 @@
 입력:
 - 기업마당: data/bizinfo/parsed/<run>/notices.jsonl (+ 로컬 전용 extracted/ 첨부 텍스트가 있으면 청크에 포함)
 - K-Startup: data/kstartup/processed/kstartup_cleaned.jsonl (동료 정리본, 수정 요청 반영 전)
+  (+ 사람이 받은 첨부를 읽은 attachment_extractions/manual/ 이 있으면 청크에 포함. tools/import_kstartup_attachments.py)
 
 원칙: 원문에 없는 값을 만들지 않는다. 읽지 못한 값은 조건을 만들지 않고 `skipped`에 기록한다.
 """
@@ -20,6 +21,9 @@ from .text_guard import age_mismatch_hit, fingerprint, varies_hit
 
 BIZ = REPO / "data" / "bizinfo"
 KST = REPO / "data" / "kstartup" / "processed" / "kstartup_cleaned.jsonl"
+# 사람이 공고 화면에서 받은 첨부만 읽은 결과(tools/import_kstartup_attachments.py). robots.txt 때문에 자동 수집하지 않는다
+KST_EXTRACTED = REPO / "data" / "kstartup" / "attachment_extractions" / "manual"
+ATT_LABELS = ("ELIGIBILITY", "EXCLUSION", "CRITERION", "BENEFIT", "PERIOD", "METHOD")
 MIN_CHUNK = 20
 MAX_CHUNK = 900
 REDACT = re.compile(r"\[REDACTED[^\]]*\]")
@@ -48,7 +52,7 @@ def _chunk(notice_id: str, source: str, section: str, origin: str, text: str, st
     for i, t in enumerate(_split(text)):
         if len(REDACT.sub("", t).strip()) < MIN_CHUNK:  # 대체 문자열만 있거나 너무 짧은 청크는 만들지 않는다
             continue
-        res.append({"chunk_id": f"{notice_id}#{section}:{i}", "notice_id": notice_id, "source": source,
+        res.append({"chunk_id": f"{notice_id}#{section}:{start + i}", "notice_id": notice_id, "source": source,
                     "section": section, "origin": origin, "text": t})
     return res
 
@@ -99,8 +103,38 @@ def load_bizinfo(rg: RegionGraph, skipped: Counter) -> tuple[list[dict], list[di
     return notices, chunks
 
 
+def read_extraction(ed: Path) -> tuple[Path | None, dict[str, list[dict]]]:
+    """첨부 추출 폴더 하나(ed/extraction_report.json) → (폴더, 공고별 읽은 파일 목록). 없으면 빈 목록."""
+    att: dict[str, list[dict]] = {}
+    if (ed / "extraction_report.json").exists():
+        for it in json.loads((ed / "extraction_report.json").read_text(encoding="utf-8"))["items"]:
+            if it["status"] in ("OK", "OK_OCR") and it.get("notice_id"):
+                att.setdefault(it["notice_id"], []).append(it)
+    return ed, att
+
+
+def attachment_sections(ed: Path | None, items: list[dict], labels=ATT_LABELS):
+    """공고 하나의 첨부 구간 (label, origin, 시작 위치, 글). 같은 공고문을 HWP·PDF로 함께 올린 경우가 많아 같은 글은 한 번만 낸다."""
+    seen: set[str] = set()
+    for it in items:
+        try:
+            t = (ed / it["text_file"]).read_text(encoding="utf-8", errors="ignore")
+        except (OSError, TypeError):
+            continue
+        for s in it["sections"]:
+            if s["label"] not in labels:
+                continue
+            seg = t[s["start"]:s["end"]]
+            key = re.sub(r"\s+", "", seg)
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            yield s["label"], ("ATTACHMENT_OCR" if it["status"] == "OK_OCR" else "ATTACHMENT"), s["start"], seg
+
+
 def load_kstartup(rg: RegionGraph, skipped: Counter) -> tuple[list[dict], list[dict]]:
     notices, chunks = [], []
+    ed, att = read_extraction(KST_EXTRACTED)
     for r in _jsonl(KST):
         nid = f"KSTARTUP:{r['announcement_id']}"
         s = r["source_api_fields"]
@@ -134,7 +168,7 @@ def load_kstartup(rg: RegionGraph, skipped: Counter) -> tuple[list[dict], list[d
                         "deadline": r.get("application_end"), "apply_status_kind": "DATE_RANGE", "start": r.get("application_start"),
                         "is_open": r.get("application_status_raw") == "Y", "detail_url": r.get("detail_url"),
                         "fetched_at": "2026-11-24", "conditions": conds, "text_requirements": "unparsed",
-                        "text_sources": {"api": True, "attachment": False},
+                        "text_sources": {"api": True, "attachment": nid in att},
                         "eligibility_sha256": fingerprint(r.get("eligibility_text")),
                         "scope_varies": varies_hit(r.get("eligibility_text"), r.get("announcement_body")),
                         "age_mismatch": age_mismatch_hit(r.get("business_age_raw"), r.get("eligibility_text"), r.get("announcement_body"))})
@@ -142,6 +176,11 @@ def load_kstartup(rg: RegionGraph, skipped: Counter) -> tuple[list[dict], list[d
         chunks += _chunk(nid, "KSTARTUP", "title_body", "API", t)
         for field, sec in (("eligibility_text", "eligibility_api"), ("support_details", "support_details"), ("evaluation_criteria", "evaluation")):
             chunks += _chunk(nid, "KSTARTUP", sec, "API", (r.get(field) or "").replace("\r\n", "\n").replace("\r", "\n"))
+        n_sec: Counter = Counter()  # 같은 구역이 여러 파일·여러 곳에서 나와도 청크 ID가 겹치지 않게 번호를 이어 붙인다
+        for label, origin, _, seg in attachment_sections(ed, att.get(nid, [])):  # 첨부 공고문(대부분 HWP)의 자격·제외 등 구간
+            sec = f"att_{label.lower()}"
+            n_sec[sec] += len(_split(seg))
+            chunks += _chunk(nid, "KSTARTUP", sec, origin, seg, start=n_sec[sec] - len(_split(seg)))
     return notices, chunks
 
 

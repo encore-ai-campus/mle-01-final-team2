@@ -177,6 +177,20 @@ python tools/eval_gate.py --update   # 판정이 바뀌는 게 맞는 변경이�
 - 경고: 그 밖의 판정 변화, 공고별 F1 하락. CI 실행 요약(Summary)에 표로 나온다
 - 기준선은 **깨끗한 체크아웃**에서 만든다. 로컬 전용 검수 결과(`data/reviews`)가 판정에 붙어 CI와 달라질 수 있다
 
+## 6-3. K-Startup 첨부를 사람이 받아 넣기 (2026-12-03 추가)
+
+사용자 결정(2026-12-03, 팀 검토 전): K-Startup은 robots.txt가 첨부 경로(`/afile*/`)와 공고 화면 자동 수집을 금지하므로 도구는 사이트에 접속하지 않는다. 사람이 공고 화면의 '다운로드'로 받은 파일만 읽는다.
+
+```powershell
+.venv\Scripts\python tools/import_kstartup_attachments.py --todo   # 접수 중 공고·상세 주소·넣은 파일 수
+# 공고 화면에서 공고문(HWP·HWPX·PDF)을 받아 data\kstartup\documents\attachments\manual_inbox\<공고번호>\ 에 넣는다
+.venv\Scripts\python tools/import_kstartup_attachments.py          # 새 파일만 옮겨 적고 글을 읽는다
+```
+
+- 공고번호는 상세 주소의 `pbancSn` 값이다. 폴더 대신 `<공고번호>_파일이름.hwp`로 inbox에 바로 넣어도 된다
+- 읽은 결과는 `data/kstartup/attachment_extractions/manual/`에 쌓이고, 다음 정리층(`tools/preprocess_notices.py`, 매일 파이프라인)부터 그 공고의 검색 청크(`att_eligibility` 등)·요건 후보에 들어간다. 같은 공고문을 HWP·PDF로 함께 넣어도 같은 글은 한 번만 들어간다
+- 서버에서는 같은 inbox 폴더에 파일을 올리면 매일 파이프라인이 읽는다(`kstartup_manual_attachments` 단계). 원본·추출 텍스트는 로컬 전용(git 제외)
+
 ## 7. 시험과 CI
 
 ```

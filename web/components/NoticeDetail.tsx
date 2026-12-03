@@ -2,8 +2,9 @@
 // SCR-02 공고 상세(화면설계서 v3.5). 위: 기본 정보 + 판정 요약 막대. 탭: 원문(SCR-02) · 조건별 검증(SCR-02-1) · 추론 과정(SCR-02-2).
 // 판정은 POST /api/eligibility/{id}(규칙 평가기만, 모델 없음). 모델 설명(자격 판정 에이전트)은 추론 과정 탭에서 따로 부르고 판정과 섞지 않는다.
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import AskButton from "@/components/AskButton";
 import ChatResult from "@/components/ChatResult";
 import { DdayBadge, SaveStar } from "@/components/NoticeBits";
 import PathGraph from "@/components/PathGraph";
@@ -30,6 +31,7 @@ import {
 } from "@/lib/labels";
 import { loadRegions, regionName, type Region } from "@/lib/regions";
 import { EMPTY_PROFILE, loadProfile, saveProfile, toApiProfile, toChatProfile, type ProfileForm } from "@/lib/profile";
+import { noticeSummary } from "@/lib/summary";
 import type { AgentEvent } from "@/lib/sse";
 
 export type DetailTab = "source" | "verify" | "reasoning";
@@ -143,6 +145,14 @@ function highlight(text: string, phrases: string[]): React.ReactNode {
   if (!ps.length) return text;
   const re = new RegExp(`(${ps.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "g");
   return text.split(re).map((part, i) => (ps.includes(part) ? <mark key={i}>{part}</mark> : part));
+}
+
+/** 접수 기간 표기. 시작·마감을 모르면 그 쪽을 빼고, 둘 다 모르면 '상시·미정' */
+function period(start?: string | null, end?: string | null): string {
+  if (start && end) return `${start} ~ ${end}`;
+  if (end) return `~ ${end}`;
+  if (start) return `${start} ~ (마감 미정)`;
+  return "상시·미정";
 }
 
 export default function NoticeDetail({ id, initialTab = "source" }: { id: string; initialTab?: DetailTab }) {
@@ -292,7 +302,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   return (
     <main>
       <div className="muted">
-        <Link href="/">← 공고 찾기</Link> · <Link href="/notices">공고 목록</Link>
+        <Link href="/">← 공고 찾기</Link> · <Link href="/?view=all">전체 공고</Link> · <Link href="/my">마이페이지</Link>
       </div>
       {loadError && (
         <>
@@ -314,8 +324,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
           <div className="meta">
             {detail.organization ?? "기관 미상"}
             {detail.category ? ` · ${detail.category}` : ""}
-            {(detail.region_label ?? detail.region) ? ` · 지역 ${detail.region_label ?? detail.region}` : ""} · 접수 {detail.application_start ?? "미상"} ~{" "}
-            {detail.deadline ?? "상시·미정"}
+            {(detail.region_label ?? detail.region) ? ` · 지역 ${detail.region_label ?? detail.region}` : ""} · 접수 {period(detail.application_start, detail.deadline)}
             <br />
             출처 {SOURCE[detail.source_system] ?? detail.source_system} · 수집 {detail.fetched_at ? day(detail.fetched_at) : "미상"}
             {detail.detail_url && (
@@ -339,9 +348,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
             <SaveStar
               notice={{ notice_id: detail.notice_id, title: detail.title, deadline: detail.deadline, source: detail.source_system, organization: detail.organization }}
             />
-            <Link className="btn" href={`/chat?notice=${encodeURIComponent(detail.notice_id)}`}>
-              이 공고에 질문(챗봇)
-            </Link>
+            <AskButton noticeId={detail.notice_id} title={detail.title} />
             <details className="ids">
               <summary>공고 번호</summary>
               <code>{detail.notice_id}</code>
@@ -350,18 +357,26 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
         </section>
       )}
 
+      {detail && <AtAGlance detail={detail} verdict={verdict} check={check} />}
+
       {/* 판정 요약 막대: 판정 배지와 조건 개수. 예외 배지(.ex-badge)와 모양이 다르다 */}
       <section className="panel verdict-bar" aria-live="polite">
         {checking && <span className="muted">판정 중…</span>}
         {!checking && check && verdict && (
           <>
             <span className={`badge ${verdict}`}>{VERDICT_MARK[verdict] ?? verdict}</span>{" "}
-            <span>
-              조건 {rows.length}개: ✓ 충족 {check.by_result.SATISFIED ?? 0} · ✕ 미충족 {check.by_result.UNSATISFIED ?? 0} · ? 모름 {check.by_result.UNKNOWN ?? 0}
-            </span>{" "}
-            <span className="muted">
-              · 내 값 입력 {check.by_source.INPUT ?? 0} · 도출 {check.by_source.DERIVED ?? 0} · 미입력 {check.by_source.MISSING ?? 0}
-            </span>
+            {rows.length === 0 ? (
+              <span>이 공고 원문에서 자동으로 따질 자격 조건을 찾지 못했습니다. 아래 원문에서 신청 대상을 직접 확인하세요.</span>
+            ) : (
+              <>
+                <span>
+                  조건 {rows.length}개: ✓ 충족 {check.by_result.SATISFIED ?? 0} · ✕ 미충족 {check.by_result.UNSATISFIED ?? 0} · ? 모름 {check.by_result.UNKNOWN ?? 0}
+                </span>{" "}
+                <span className="muted">
+                  · 내 값 입력 {check.by_source.INPUT ?? 0} · 도출 {check.by_source.DERIVED ?? 0} · 미입력 {check.by_source.MISSING ?? 0}
+                </span>
+              </>
+            )}
             <div className="muted">{check.meta?.disclaimer ?? DISCLAIMER}</div>
           </>
         )}
@@ -651,5 +666,43 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
       )}
       {qa.run.error && <div className="banner">{qa.run.error}</div>}
     </main>
+  );
+}
+
+/** 한눈에 보기(2026-12-03 사용자 결정, 팀 검토 전): 지원 규모·자부담·신청 대상·접수·신청 방법·내 판정을 한 카드에.
+ *  원문 구역에서 규칙으로 뽑고, 못 찾은 칸은 '원문 확인'으로 둔다. 금액은 지원 내용 구역에서 가장 큰 값이라 총예산일 수도 있어 원문 확인을 붙인다 */
+function AtAGlance({ detail, verdict, check }: { detail: Detail; verdict: string | undefined; check: Checks | null }) {
+  const sum = useMemo(() => noticeSummary(detail.sections), [detail.sections]);
+  const unknown = check?.by_result.UNKNOWN ?? 0;
+  const rows: [string, React.ReactNode][] = [
+    ["지원 규모", sum.amount ? <>{sum.amount.text} <span className="muted">(지원 내용 중 가장 큰 금액, 원문 확인)</span></> : sum.benefitLine ?? "원문 확인"],
+    ["자부담", sum.selfPay ?? <span className="muted">원문에서 찾지 못함</span>],
+    ["신청 대상", detail.target ? (detail.target.length > 90 ? `${detail.target.slice(0, 90)}…` : detail.target) : "원문 확인"],
+    ["접수", <>{period(detail.application_start, detail.deadline)} {detail.is_open && <DdayBadge deadline={detail.deadline} dDay={detail.d_day} />}</>],
+    ["신청 방법", sum.method ?? "원문 확인"],
+    [
+      "내 판정",
+      verdict ? (
+        <>
+          <span className={`badge ${verdict}`}>{VERDICT_MARK[verdict] ?? verdict}</span>
+          {unknown > 0 && <span className="muted"> · 직접 확인할 조건 {unknown}개</span>}
+        </>
+      ) : (
+        <span className="muted">판정 전</span>
+      ),
+    ],
+  ];
+  return (
+    <section className="panel at-a-glance" aria-label="한눈에 보기">
+      <h2 style={{ marginTop: 0 }}>한눈에 보기</h2>
+      <dl className="glance">
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

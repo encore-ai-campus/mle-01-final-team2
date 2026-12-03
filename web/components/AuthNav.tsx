@@ -16,8 +16,12 @@ export default function AuthNav() {
   }
   return (
     <Link href="/login" className="nav-right" title="계정·로그아웃">
-      {session.user.email ?? "내 계정"}
-      {me?.role === "admin" ? " (관리자)" : ""}
+      {/* 휴대폰에서는 메일 주소 대신 짧게(머리글이 두 줄이 되지 않게) */}
+      <span className="nav-long">
+        {session.user.email ?? "내 계정"}
+        {me?.role === "admin" ? " (관리자)" : ""}
+      </span>
+      <span className="nav-short">{me?.role === "admin" ? "관리자" : "내 계정"}</span>
     </Link>
   );
 }
