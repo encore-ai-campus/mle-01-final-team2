@@ -6,6 +6,7 @@
 - DEADLINE: 관심 공고 중 마감까지 남은 날이 0~deadline_days인 공고. 같은 공고는 한 번만 알린다.
 - NEW_NOTICE(new_notices를 켠 사용자): 마지막 새 공고 알림 뒤(없으면 최근 1일)에 올라온 모집 중 공고.
   고른 저장 조건(condition_id)의 지역이 있으면 다른 시도 공고는 뺀다(tools/graphrag/region_filter.py, 결정 C-6 ②).
+  전 시도 태그지만 다른 시도 사업일 수 있는 공고는 빼지 않고 뒤로 보내며 '○○ 지역 사업일 수 있음'을 붙인다.
   그 조건 전체로 규칙 판정(tools/graphrag/evaluator.py, 규칙은 바꾸지 않는다)을 돌려 '신청 불가'(NOT_ELIGIBLE)인 공고도 뺀다.
   확인 필요·모르는 칸은 빼지 않는다(2026-12-03 사용자 결정, 팀 검토 전). 사용자당 10건까지.
 - 공고 데이터는 정리층(data/cleaned/LATEST + 마감 보관)을 읽는다(tools/graphrag/cleaned.py).
@@ -34,7 +35,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from api.repositories.supabase_rest import SupabaseRest, base_url  # noqa: E402
-from tools.notice_summary import summary_lines  # noqa: E402
 
 KST = timezone(timedelta(hours=9))
 NEW_CAP = 10
@@ -154,6 +154,18 @@ def _user_sidos(cond_row: dict | None, rg) -> set[str]:
     return sido_of(rid, rg) if rid else set()
 
 
+def mark_maybe_region(ns: list[dict], sidos: set[str], rg) -> list[dict]:
+    """전 시도 태그지만 다른 시도 사업일 수 있는 공고에 maybe_region(시도 약칭)을 붙이고 뒤로 보낸다(빼지 않는다).
+    공고 찾기 화면과 같은 규칙(region_filter.is_maybe_other_region, 2026-12-02 사용자 결정). 원본 dict는 바꾸지 않는다."""
+    if not sidos or rg is None:
+        return ns
+    from tools.graphrag.region_filter import is_maybe_other_region, maybe_regional_sidos, short_name
+
+    out = [{**n, "maybe_region": "·".join(short_name(x, rg) for x in sorted(maybe_regional_sidos(n, rg)))}
+           if is_maybe_other_region(n, sidos, rg) else n for n in ns]
+    return sorted(out, key=lambda n: bool(n.get("maybe_region")))  # 안정 정렬: 같은 무리 안의 순서는 그대로
+
+
 def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
          judge: Callable[[dict, dict], str | None] | None = None) -> list[dict]:
     """사용자별 보낼 알림: [{user_id, DEADLINE: [공고 dict], NEW_NOTICE: [공고 dict]}]. 보낼 것이 없는 사용자는 뺀다.
@@ -194,6 +206,7 @@ def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
                     and not (rg is not None and is_other_region(n, sidos, rg))
                     and not (prof is not None and judge(n, prof) == "NOT_ELIGIBLE")]
             new = sorted(cand, key=lambda n: (_published(n), n["notice_id"]), reverse=True)[:NEW_CAP]
+            new = mark_maybe_region(new, sidos, rg)
         if deadline or new:
             out.append({"user_id": uid, "DEADLINE": deadline, "NEW_NOTICE": new})
     return out
@@ -204,27 +217,11 @@ def counts(p: list[dict]) -> dict:
 
 
 # ---------- 메일 ----------
-def _line(n: dict, today: date, site: str | None) -> str:
-    d = _days_left(n, today)
-    dd = "" if d is None else ("오늘 마감" if d == 0 else f"D-{d}")
-    head = f"- {n.get('title') or n['notice_id']}" + (f" ({dd}, 마감 {n['application_end'][:10]})" if dd else "")
-    # 공고 요약(지원·대상·신청, 2026-12-03 사용자 결정·팀 검토 전). 못 찾은 줄은 넣지 않는다
-    body = "".join(f"\n  {x}" for x in summary_lines(n))
-    return head + body + (f"\n  {site}/notices/{n['notice_id']}" if site else "")
+def compose(item: dict, today: date, site: str | None) -> tuple[str, str, str]:
+    """(제목, 글자 본문, HTML 본문). 모양은 tools/alert_mail.py."""
+    from tools.alert_mail import compose as _compose
 
-
-def compose(item: dict, today: date, site: str | None) -> tuple[str, str]:
-    parts, subj = [], []
-    if item["DEADLINE"]:
-        subj.append(f"관심 공고 마감 임박 {len(item['DEADLINE'])}건")
-        parts.append("[관심 공고 마감 임박]\n" + "\n".join(_line(n, today, site) for n in item["DEADLINE"]))
-    if item["NEW_NOTICE"]:
-        subj.append(f"새 공고 {len(item['NEW_NOTICE'])}건")
-        parts.append("[새로 올라온 공고]\n" + "\n".join(_line(n, today, site) for n in item["NEW_NOTICE"]))
-    foot = ("이 메일은 지원각에서 메일 알림을 켜고 동의하셨기 때문에 보냈습니다. "
-            "자격 판정은 공고 원문을 기준으로 직접 확인하세요. "
-            "알림은 지원각 '관심 공고' 화면의 알림 설정에서 끌 수 있습니다.")
-    return "[지원각] " + " · ".join(subj), "\n\n".join(parts) + "\n\n" + foot
+    return _compose(item, today, site)
 
 
 def user_email(http, url: str, key: str, uid: str) -> str | None:
@@ -235,20 +232,22 @@ def user_email(http, url: str, key: str, uid: str) -> str | None:
     return (r.json() or {}).get("email") or None
 
 
-def ses_sender(region: str, sender: str) -> Callable[[str, str, str], None]:
+def ses_sender(region: str, sender: str) -> Callable[..., None]:
     import boto3
 
     ses = boto3.client("sesv2", region_name=region)
 
-    def send(to: str, subject: str, body: str) -> None:
+    def send(to: str, subject: str, text: str, html: str | None = None) -> None:
+        body = {"Text": {"Data": text, "Charset": "UTF-8"}}
+        if html:  # HTML을 못 보는 메일 프로그램은 글자 본문을 보인다
+            body["Html"] = {"Data": html, "Charset": "UTF-8"}
         ses.send_email(FromEmailAddress=sender, Destination={"ToAddresses": [to]},
-                       Content={"Simple": {"Subject": {"Data": subject, "Charset": "UTF-8"},
-                                           "Body": {"Text": {"Data": body, "Charset": "UTF-8"}}}})
+                       Content={"Simple": {"Subject": {"Data": subject, "Charset": "UTF-8"}, "Body": body}})
 
     return send
 
 
-def deliver(p: list[dict], db, email_of: Callable[[str], str | None], send: Callable[[str, str, str], None],
+def deliver(p: list[dict], db, email_of: Callable[[str], str | None], send: Callable[..., None],
             now: datetime, site: str | None) -> Counter:
     """보내고 발송 기록을 남긴다. 결과는 종류·상태별 건수만."""
     today = now.astimezone(KST).date()
@@ -262,9 +261,9 @@ def deliver(p: list[dict], db, email_of: Callable[[str], str | None], send: Call
         else:
             status = "SKIPPED" if not to else None
         if to:
-            subject, body = compose(item, today, site)
+            subject, text, html = compose(item, today, site)
             try:
-                send(to, subject, body)
+                send(to, subject, text, html)
                 status = "SENT"
             except Exception as e:  # noqa: BLE001
                 code = ((getattr(e, "response", None) or {}).get("Error") or {}).get("Code")  # 주소·메시지는 찍지 않는다
@@ -278,11 +277,32 @@ def deliver(p: list[dict], db, email_of: Callable[[str], str | None], send: Call
     return result
 
 
+def preview_item(notices: Mapping[str, dict], region: str, now: datetime, n_new: int = 6, n_deadline: int = 2) -> dict:
+    """견본 메일 내용: 마감 임박 공고 n_deadline건 + 최근 공고 n_new건(다른 지역일 수 있는 공고가 있으면 하나 넣는다)."""
+    from tools.graphrag.region_filter import is_maybe_other_region, is_other_region
+    from tools.graphrag.regions import RegionGraph
+
+    rg = RegionGraph()
+    rid = region if region in rg.nodes else rg.resolve_abbr(region)
+    from tools.graphrag.region_filter import sido_of
+
+    sidos = sido_of(rid, rg) if rid else set()
+    today = now.astimezone(KST).date()
+    open_ = [n for n in notices.values() if _is_open(n, today) and not is_other_region(n, sidos, rg)]  # 실제 알림처럼 다른 시도는 뺀다
+    soon = sorted((n for n in open_ if (_days_left(n, today) or 99) <= 3), key=lambda n: (n.get("application_end") or "", n["notice_id"]))
+    recent = sorted(open_, key=lambda n: (_published(n), n["notice_id"]), reverse=True)
+    maybe = [n for n in recent if is_maybe_other_region(n, sidos, rg)][:1]
+    new = [n for n in recent if n not in maybe][: n_new - len(maybe)] + maybe
+    return {"user_id": "preview", "DEADLINE": soon[:n_deadline], "NEW_NOTICE": mark_maybe_region(new, sidos, rg)}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--dry-run", action="store_true", help="건수만 보여 준다(기본)")
     g.add_argument("--send", action="store_true", help="SES로 보내고 발송 기록을 남긴다")
+    g.add_argument("--preview-to", metavar="ADDR", help="최근 모집 중 공고로 만든 견본 메일 1통만 ADDR로 보낸다(발송 기록 없음)")
+    ap.add_argument("--preview-region", default="서울", help="견본의 사용자 시도(다른 지역 표시 확인용, 기본 서울)")
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -293,12 +313,20 @@ def main(argv: list[str] | None = None) -> int:
     if db is None:
         print("SUPABASE_URL·SUPABASE_SECRET_KEY가 없다")
         return 1
-    if a.send and not (env.get("ALERT_EMAIL_FROM") or "").strip():
+    if (a.send or a.preview_to) and not (env.get("ALERT_EMAIL_FROM") or "").strip():
         print("ALERT_EMAIL_FROM(SES에서 확인한 보내는 주소)이 없다")
         return 1
+    now = datetime.now(timezone.utc)
+    site = (env.get("ALERT_SITE_URL") or "").strip().rstrip("/") or None
+    sender = lambda: ses_sender((env.get("AWS_REGION") or "ap-northeast-2").strip(), env["ALERT_EMAIL_FROM"].strip())  # noqa: E731
+    if a.preview_to:
+        item = preview_item(load_notices(), a.preview_region, now)
+        subj, text, html = compose(item, now.astimezone(KST).date(), site)
+        sender()(a.preview_to.strip(), "[견본] " + subj, text, html)
+        print(json.dumps({"mode": "preview", **counts([item])}, ensure_ascii=False))  # 주소는 찍지 않는다
+        return 0
     from tools.graphrag.engine import Engine
 
-    now = datetime.now(timezone.utc)
     state = fetch_state(db)
     engine = Engine(live=True) if any(s.get("new_notices") and s.get("condition_id") for s in state["settings"]) else None
     if engine is not None:
@@ -316,9 +344,7 @@ def main(argv: list[str] | None = None) -> int:
 
     url, key = env["SUPABASE_URL"].strip(), env["SUPABASE_SECRET_KEY"].strip()
     with httpx.Client(timeout=10) as http:
-        res = deliver(p, db, lambda uid: user_email(http, url, key, uid),
-                      ses_sender((env.get("AWS_REGION") or "ap-northeast-2").strip(), env["ALERT_EMAIL_FROM"].strip()),
-                      now, (env.get("ALERT_SITE_URL") or "").strip().rstrip("/") or None)
+        res = deliver(p, db, lambda uid: user_email(http, url, key, uid), sender(), now, site)
     print(json.dumps(dict(sorted(res.items())), ensure_ascii=False))
     return 0
 

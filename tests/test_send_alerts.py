@@ -160,9 +160,11 @@ class DeliverTest(unittest.TestCase):
         emails = {A: "a@example.test", B: None}
         out = io.StringIO()
         with redirect_stdout(out):
-            res = S.deliver(p, db, emails.get, lambda to, subj, body: sent.append((to, subj, body)), NOW, "https://site.test")
+            res = S.deliver(p, db, emails.get, lambda to, subj, body, html=None: sent.append((to, subj, body, html)), NOW, "https://site.test")
         self.assertEqual(len(sent), 1)
-        to, subj, body = sent[0]
+        to, subj, body, html = sent[0]
+        self.assertIn('<table', html)
+        self.assertIn('href="https://site.test/notices/N:soon"', html)
         self.assertEqual(to, "a@example.test")
         self.assertIn("관심 공고 마감 임박 1건", subj)
         self.assertIn("D-2", body)
@@ -229,10 +231,52 @@ class SummaryTest(unittest.TestCase):
 
     def test_compose_includes_summary(self):
         n = {**notice("N:s", end="2026-12-04"), "support_text": "기업당 2억원 이내", "apply_method_text": "온라인 접수(K-Startup)"}
-        _, body = S.compose({"DEADLINE": [n], "NEW_NOTICE": []}, date(2026, 12, 2), "https://www.jiwongak.site")
+        _, body, _html = S.compose({"DEADLINE": [n], "NEW_NOTICE": []}, date(2026, 12, 2), "https://www.jiwongak.site")
         self.assertIn("  지원: 최대 2억원(원문 확인)\n  신청: 온라인 접수(K-Startup)\n  https://www.jiwongak.site/notices/N:s", body)
         plain = S.compose({"DEADLINE": [notice("N:p", end="2026-12-04")], "NEW_NOTICE": []}, date(2026, 12, 2), None)[1]
         self.assertNotIn("지원:", plain)  # 요약 글이 없으면 줄을 만들지 않는다
+
+
+ULSAN = "REGION:3100000000"
+MAYBE = {**notice("BIZINFO:PBLN_1", end="2026-12-31", title="2026년 울산 남구 청년창업점포 지원사업 참여자 모집 공고"),
+         "source": "BIZINFO", "region_concept_ids": [ULSAN], "region_scope_hint": "ALL_SIDO_TAGGED",
+         "region_tags_hint": ["서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종", "경기", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주"]}
+
+
+class MailTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rg = RegionGraph()
+
+    def test_maybe_region_marked_and_last_not_dropped(self):
+        ns = [MAYBE, NOTICES["N:old"]]
+        out = S.mark_maybe_region(ns, {SEOUL}, self.rg)
+        self.assertEqual([n["notice_id"] for n in out], ["N:old", "BIZINFO:PBLN_1"])
+        self.assertEqual(out[1]["maybe_region"], "울산")
+        self.assertNotIn("maybe_region", MAYBE)  # 원본은 그대로
+        self.assertEqual(S.mark_maybe_region(ns, {ULSAN}, self.rg), ns)  # 같은 시도 사용자는 표시 없음
+        self.assertEqual(S.mark_maybe_region(ns, set(), self.rg), ns)  # 지역을 모르면 그대로
+
+    def test_text_and_html_show_maybe_region_and_escape(self):
+        evil = {**notice("N:x", end="2026-12-04", title='<script>alert(1)</script> & "공고"'), "maybe_region": "울산",
+                "support_text": "기업당 2억원 이내"}
+        subj, text, html = S.compose({"DEADLINE": [], "NEW_NOTICE": [evil]}, date(2026, 12, 2), "https://www.jiwongak.site")
+        self.assertEqual(subj, "[지원각] 새 공고 1건")
+        self.assertIn("※ 울산 지역 사업일 수 있음(원문 확인)", text)
+        self.assertIn("울산 지역 사업일 수 있음", html)
+        self.assertNotIn("<script>", html)
+        self.assertIn("&lt;script&gt;", html)
+        self.assertIn("https://www.jiwongak.site/my", html)
+        self.assertIn("D-2", html)
+        _, _, nosite = S.compose({"DEADLINE": [evil], "NEW_NOTICE": []}, date(2026, 12, 2), None)
+        self.assertNotIn("href=", nosite)  # 사이트 주소가 없으면 링크를 걸지 않는다
+
+    def test_preview_item_uses_open_notices(self):
+        item = S.preview_item({**NOTICES, MAYBE["notice_id"]: MAYBE}, "서울", NOW)
+        self.assertEqual([n["notice_id"] for n in item["DEADLINE"]], ["N:soon"])
+        self.assertNotIn("N:past", [n["notice_id"] for n in item["NEW_NOTICE"]])
+        self.assertEqual(item["NEW_NOTICE"][-1].get("maybe_region"), "울산")
+        self.assertNotIn("N:busan", [n["notice_id"] for n in item["NEW_NOTICE"]])  # 다른 시도 공고는 견본에도 없다
 
 
 if __name__ == "__main__":
