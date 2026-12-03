@@ -120,6 +120,8 @@ h2.sub { margin-top: 16px; margin-bottom: 4px; font-size: 14px; }
 .cite.missing { border-color: var(--muted); color: var(--muted); cursor: help; }
 .cite.static { vertical-align: baseline; cursor: default; }
 ol.chunks { list-style: none; padding: 0; margin: 8px 0 0; }
+.chunk-group { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.chunk-group:first-of-type { border-top: 0; }
 .chunk { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-top: 8px; transition: background 0.3s, border-color 0.3s; }
 .chunk.hit { border-color: var(--accent); background: var(--warn-bg); }
 .chunk-text { white-space: pre-wrap; font-size: 13px; margin-top: 6px; }
@@ -369,3 +371,8 @@ details.more-fields[open] > summary { margin-bottom: 4px; }
   .table-wrap .review-list td:nth-child(2) { white-space: normal; min-width: 180px; }
   .table-wrap .report-list td:nth-child(4) { white-space: normal; min-width: 200px; }
 }
+/* 공고 상세 '한눈에 보기' */
+.glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 16px; margin: 0; }
+.glance > div { border-left: 3px solid var(--line); padding: 2px 0 2px 8px; }
+.glance dt { font-size: 12px; color: var(--muted); }
+.glance dd { margin: 2px 0 0; }

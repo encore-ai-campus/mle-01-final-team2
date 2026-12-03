@@ -166,42 +166,67 @@ function Cited({ text, chunks, onJump }: { text: string; chunks: Chunk[]; onJump
   return <>{parts.map((p, i) => (typeof p === "string" ? <Fragment key={`t${i}`}>{p}</Fragment> : p))}</>;
 }
 
+/** 검색 근거를 공고별로 묶는다(같은 공고 제목·링크가 근거마다 되풀이되지 않게). 묶음 순서는 처음 나온 순서, 근거 번호는 그대로 */
+export function groupByNotice<T extends { notice_id?: unknown; chunk_id: string }>(chunks: T[]): { key: string; items: T[] }[] {
+  const groups = new Map<string, T[]>();
+  for (const c of chunks) {
+    const key = s(c.notice_id) || `chunk:${c.chunk_id}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(c);
+  }
+  return [...groups.entries()].map(([key, items]) => ({ key, items }));
+}
+
 function Retrieval({ v, turnKey, hit }: { v: TurnView; turnKey: string; hit: string | null }) {
   const found = v.chunks.filter((c) => c.agent !== UNPARSED);
+  const groups = groupByNotice(found);
   return (
     <div className="panel">
-      <h2>검색 근거 ({found.length}건)</h2>
+      <h2>
+        검색 근거 ({groups.length > 1 ? `공고 ${groups.length}건 · ` : ""}구역 {found.length}곳)
+      </h2>
       <div className="muted">답변의 번호를 누르면 해당 원문 구역으로 이동합니다. &lsquo;인용됨&rsquo;은 답변이 실제로 쓴 구역입니다.</div>
-      <ol className="chunks">
-        {found.map((c) => (
-          <li key={c.chunk_id} id={chunkDom(turnKey, c.chunk_id)} className={`chunk${hit === c.chunk_id ? " hit" : ""}`}>
+      {groups.map(({ key, items }) => {
+        const c0 = items[0];
+        return (
+          <section className="chunk-group" key={key}>
             <div className="card-head">
-              <span>
-                <span className="cite static">{c.n}</span> {s(c.title) || s(c.notice_id)}
-              </span>
-              {v.cited.has(c.chunk_id) && <span className="badge SATISFIED">인용됨</span>}
+              <strong>{s(c0.title) || s(c0.notice_id)}</strong>
+              <span className="muted">근거 {items.length}곳</span>
             </div>
-            <div className="meta" title={c.score != null ? `검색 점수 ${Number(c.score).toFixed(3)}` : undefined}>
-              {sectionLabel(c.section) || "공고 원문"} · 출처 {SOURCE[s(c.source)] ?? (s(c.source) || "미상")}
-              {c.notice_id ? (
+            <div className="meta">
+              출처 {SOURCE[s(c0.source)] ?? (s(c0.source) || "미상")}
+              {c0.notice_id ? (
                 <>
                   {" · "}
-                  <a href={`/notices/${encodeURIComponent(c.notice_id)}`}>공고 상세</a>
+                  <a href={`/notices/${encodeURIComponent(s(c0.notice_id))}`}>공고 상세</a>
                 </>
               ) : null}
-              {c.detail_url ? (
+              {c0.detail_url ? (
                 <>
                   {" · "}
-                  <a href={safeUrl(c.detail_url)} target="_blank" rel="noreferrer">
+                  <a href={safeUrl(c0.detail_url)} target="_blank" rel="noreferrer">
                     공고 원문
                   </a>
                 </>
               ) : null}
             </div>
-            {c.text && <div className="chunk-text">{c.text}</div>}
-          </li>
-        ))}
-      </ol>
+            <ol className="chunks">
+              {items.map((c) => (
+                <li key={c.chunk_id} id={chunkDom(turnKey, c.chunk_id)} className={`chunk${hit === c.chunk_id ? " hit" : ""}`}>
+                  <div className="card-head">
+                    <span title={c.score != null ? `검색 점수 ${Number(c.score).toFixed(3)}` : undefined}>
+                      <span className="cite static">{c.n}</span> {sectionLabel(c.section) || "공고 원문"}
+                    </span>
+                    {v.cited.has(c.chunk_id) && <span className="badge SATISFIED">인용됨</span>}
+                  </div>
+                  {c.text && <div className="chunk-text">{c.text}</div>}
+                </li>
+              ))}
+            </ol>
+          </section>
+        );
+      })}
     </div>
   );
 }
