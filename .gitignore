@@ -37,3 +37,6 @@ outputs/
 
 # kordoc(노드 패키지)은 tools/kordoc에서 npm ci로 설치한다
 tools/kordoc/node_modules/
+
+# 마감 보관소 학습·평가 나누기 결과(tools/build_archive_split.py, 로컬 전용)
+data/datasets/
