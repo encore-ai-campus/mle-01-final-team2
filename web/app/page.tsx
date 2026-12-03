@@ -435,7 +435,7 @@ export default function FindPage() {
               결과가 많아 관련도가 높은 {TOP}건만 보입니다. 검색어(예: 수출, 시제품, 채용)를 넣거나 조건을 더 채우면 좁혀집니다.
             </div>
           )}
-          <div className="row" role="tablist" aria-label="판정 결과">
+          <div className="row result-tabs" role="tablist" aria-label="판정 결과">
             {TABS.map((t) => (
               <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`tab ${tab === t.key ? "on" : ""}`} onClick={() => setTab(t.key)}>
                 {t.label} {listed(t.key)}

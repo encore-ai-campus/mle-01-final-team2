@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --bg: #f7f7f5;
   --panel: #ffffff;
   --text: #1d1d1b;
@@ -71,7 +71,7 @@ details { margin-top: 10px; }
 details summary { cursor: pointer; }
 pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 12px; overflow-x: auto; }
 
-/* 怨듯넻 癒몃━湲쨌瑗щ━湲(硫댁콉 臾멸뎄????蹂댁씠寃??붾㈃ ?꾨옒??遺숈씤?? */
+/* 공통 머리글·꼬리글(면책 문구는 페이지 맨 아래에 둔다. 2026-12-03 사용자 결정, 팀 검토 전) */
 .site-head { background: var(--panel); border-bottom: 1px solid var(--line); }
 .site-head nav { max-width: 980px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
 .site-head a { text-decoration: none; font-size: 14px; }
@@ -86,7 +86,7 @@ h2.sub { margin-top: 16px; margin-bottom: 4px; font-size: 14px; }
 .panel > summary { cursor: pointer; }
 .grid-form .grid, .panel .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 12px; }
 
-/* ????⑤꼸 */
+/* 대화 패널 */
 .chat { margin-top: 16px; }
 .chat .empty { padding: 16px 0; }
 .msg { margin-top: 14px; }
@@ -103,7 +103,7 @@ h2.sub { margin-top: 16px; margin-bottom: 4px; font-size: 14px; }
 .answer + .answer { margin-top: 8px; }
 .agent-tag { display: inline-block; font-size: 11px; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; margin-right: 6px; color: var(--muted); }
 
-/* ?ㅼ??ㅽ듃?덉씠????꾨씪??*/
+/* 오케스트레이션 타임라인 */
 .timeline { font-size: 13px; background: var(--panel); border: 1px dashed var(--line); border-radius: 10px; padding: 10px 12px; }
 .timeline ol { margin: 6px 0 0; padding-left: 20px; }
 .timeline li { margin-top: 2px; }
@@ -111,7 +111,7 @@ h2.sub { margin-top: 16px; margin-bottom: 4px; font-size: 14px; }
 .tl-status.end { background: var(--ok-bg); color: var(--ok); }
 .tl-status.run { background: var(--warn-bg); color: var(--warn); }
 
-/* ?몄슜쨌寃??洹쇨굅 */
+/* 인용·검색 근거 */
 .cite {
   display: inline-block; min-width: 18px; padding: 0 5px; margin: 0 2px; border-radius: 6px; border: 1px solid var(--accent);
   color: var(--accent); background: none; font-size: 11px; line-height: 16px; vertical-align: super; cursor: pointer; text-align: center;
@@ -124,13 +124,13 @@ ol.chunks { list-style: none; padding: 0; margin: 8px 0 0; }
 .chunk-text { white-space: pre-wrap; font-size: 13px; margin-top: 6px; }
 .unparsed { margin-top: 10px; padding: 10px; border: 1px dashed var(--border, #d0d7de); border-radius: 6px; }
 
-/* 怨듦퀬 紐⑸줉 */
+/* 공고 목록 */
 .notice-card h2 a { color: var(--text); text-decoration: none; }
 .notice-card h2 a:hover { color: var(--accent); text-decoration: underline; }
 .notice-list .panel { margin-top: 10px; }
 .pager { justify-content: center; }
 
-/* 寃쎈줈 洹몃옒??SVG) */
+/* 경로 그래프(SVG) */
 .graph { overflow-x: auto; margin-top: 10px; }
 .graph svg { display: block; font-size: 12px; }
 .g-col { fill: var(--muted); font-size: 11px; font-weight: 600; }
@@ -150,7 +150,7 @@ ol.chunks { list-style: none; padding: 0; margin: 8px 0 0; }
 .status-grid th { width: 40%; }
 .st-ok { color: var(--ok); font-weight: 600; }
 .st-bad { color: var(--bad); font-weight: 600; }
-/* ?붽굔 寃???붾㈃(/admin/reviews) */
+/* 요건 검수 화면(/admin/reviews) */
 .review-page { max-width: 1280px; }
 .review-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .review-grid { grid-template-columns: 1fr; } }
@@ -172,17 +172,17 @@ label.review-check { margin-top: 10px; color: var(--text); }
 .review-list td:nth-child(n+3) { white-space: nowrap; }
 .errs { color: var(--bad); font-size: 13px; }
 
-/* 諛붾떏湲 ?섏쭛 ?쒓컖(S-01) */
+/* 바닥글 수집 시각(S-01) */
 .site-foot .data-asof { margin-top: 4px; }
 .site-foot .stale { color: #b45309; font-weight: 600; }
 
-/* ?붾㈃?ㅺ퀎??v3.5: ?? ?덉쇅 ?곹깭 ?붾㈃(EX-01~06), ?먯젙 ?붿빟 留됰?. ?덉쇅 諛곗????뚮몢由щ쭔 ?덈뒗 ?ㅻえ???먯젙 諛곗?(梨꾩슫 ?κ렐 ?뚯빟)? ?ㅻⅤ寃?蹂댁씤??*/
+/* 화면설계서 v3.5: 탭, 예외 상태 화면(EX-01~06), 판정 요약 막대. 예외 배지는 테두리만 있는 네모라 판정 배지(채운 둥근 알약)와 다르게 보인다 */
 .tabs { gap: 4px; border-bottom: 1px solid var(--line); }
 button.tab { background: none; border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; padding: 6px 14px; cursor: pointer; color: var(--muted); font-size: 14px; }
 button.tab.on { border-color: var(--line); background: var(--panel); color: var(--text); font-weight: 600; margin-bottom: -1px; }
 button.tab:disabled { cursor: not-allowed; opacity: 0.6; }
 .ex-badge { display: inline-block; border: 1.5px solid currentColor; border-radius: 4px; padding: 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); background: transparent; }
-/* ?덉쇅 ?곹깭 移대뱶(?붾㈃?ㅺ퀎??18~23): 媛?대뜲 ?뺣젹, ?덈퉬 760 */
+/* 예외 상태 카드(화면설계서 18~23): 가운데 정렬, 너비 760 */
 .status-wrap { display: flex; justify-content: center; padding: 24px 0; }
 .status-screen { width: 100%; max-width: 760px; text-align: center; border-radius: 14px; padding: 28px 24px; }
 .status-screen .ex-badge { color: var(--warn); font-size: 14px; }
@@ -213,18 +213,18 @@ ol.steps > li { margin-top: 12px; }
 .kpi { border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 .kpi strong { font-size: 22px; }
 
-/* EX-03 ?ㅻ쪟 ?쒕낫 ?? ?곹깭 移대뱶 諛붾줈 ?꾨옒, 媛숈? ??*/
+/* EX-03 오류 제보 폼: 상태 카드 바로 아래, 같은 폭 */
 .report-form { max-width: 760px; margin: 0 auto 16px; }
 .report-form h3 { margin: 0 0 6px; }
 .report-form label { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
 
-/* 愿由ъ옄 ?ㅻ쪟 ?쒕낫: 泥섎━ ?곹깭 移?*/
+/* 관리자 오류 제보: 처리 상태 칸 */
 .report-status { display: flex; flex-direction: column; gap: 6px; min-width: 200px; }
 .report-status input { width: 100%; }
 .report-status-buttons { display: flex; flex-wrap: wrap; gap: 4px; }
 .report-status-buttons button { font-size: 12px; padding: 3px 8px; }
 
-/* 2026-12-01 怨듦퀬 李얘린쨌紐⑸줉쨌?곸꽭 媛쒖꽑: 吏?????④퀎 ?좏깮, D-day쨌??怨듦퀬쨌愿??怨듦퀬 諛곗?, ?뺤씤 ??ぉ, 愿??怨듦퀬 鍮꾧탳??*/
+/* 2026-12-01 공고 찾기·목록·상세 개선: 지역 두 단계 선택, D-day·새 공고·관심 공고 배지, 확인 항목, 관련 공고 비교표 */
 .region-pick { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; }
 .region-selects { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .region-selects select { min-width: 0; width: 100%; }
@@ -248,7 +248,7 @@ table.compare tr.current td { background: var(--bg); }
 details.chunk.hit { padding: 6px 8px; }
 input[type="checkbox"] { width: 18px; height: 18px; padding: 0; }
 
-/* ?대???375px): 媛濡??ㅽ겕濡??놁씠, ?꾨Ⅴ湲??ъ슫 ?ш린(44px ?덊뙉) */
+/* 휴대폰(375px): 가로 스크롤 없이, 누르기 쉬운 크기(44px 안팎) */
 @media (max-width: 600px) {
   main { padding: 16px 12px 72px; }
   .panel { padding: 12px; }
@@ -271,12 +271,12 @@ input[type="checkbox"] { width: 18px; height: 18px; padding: 0; }
   td.ev { max-width: none; }
 }
 
-/* 怨듦퀬 李얘린 ???붾㈃ ?덉쓽 蹂닿린 ?꾪솚: ??議곌굔 ?먯젙 / ?꾩껜 怨듦퀬 ?섎윭蹂닿린(2026-12-03) */
+/* 공고 찾기 한 화면 안의 보기 전환: 내 조건 판정 / 전체 공고 둘러보기(2026-12-03) */
 .view-switch { display: inline-flex; gap: 0; margin: 4px 0 12px; border: 1px solid var(--line); border-radius: 10px; padding: 3px; background: var(--panel); }
 .view-switch button { border: none; background: none; border-radius: 8px; padding: 8px 16px; cursor: pointer; color: var(--muted); font-size: 14px; }
 .view-switch button.on { background: var(--accent); color: #fff; font-weight: 600; }
 
-/* 2026-12-03 UI 媛쒖꽑(踰ㅼ튂留덊궧: 吏?먭툑AI쨌怨좎???. 寃곌낵 ?붿빟 ?レ옄, 異붿쿇 ?댁쑀, 鍮좊Ⅸ 寃?됱뼱, ?묓엺 議곌굔 移?*/
+/* 2026-12-03 UI 개선(벤치마킹: 지원금AI·고지원). 결과 요약 숫자, 추천 이유, 빠른 검색어, 접힌 조건 칸 */
 .result-summary .stat-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
 .result-summary .stat { flex: 1 1 110px; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
 .result-summary .stat.main { flex: 2 1 220px; border-color: var(--accent); }
@@ -300,7 +300,7 @@ button.chip.on { background: var(--accent); border-color: var(--accent); color: 
   button.chip { min-height: 36px; }
 }
 
-/* 留덉씠?섏씠吏 ?곷떞 ?대젰: 寃?됀룰났怨좊퀎 臾띠뼱 蹂닿린 */
+/* 마이페이지 상담 이력: 검색·공고별 묶어 보기 */
 .history-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 10px 0 6px; }
 .history-tools input[type="search"] { flex: 1 1 240px; min-width: 0; }
 .history-group { margin-top: 14px; }
@@ -308,14 +308,14 @@ button.chip.on { background: var(--accent); border-color: var(--accent); color: 
 .history-group-head h3 { font-size: 15px; margin: 0; }
 .history-group-head .row { gap: 12px; }
 
-/* ?붾㈃ 媛쒖꽑(2026-12-03 ?ъ슜??寃곗젙, ? 寃???? */
-/* 湲?議곌굔 ?쇱뿉?쒕룄 '留욌뒗 怨듦퀬 李얘린'媛 ??蹂댁씠寃????꾨옒??遺숈뿬 ?붾떎 */
+/* 화면 개선(2026-12-03 사용자 결정, 팀 검토 전) */
+/* 긴 조건 폼에서도 '맞는 공고 찾기'가 늘 보이게 폼 아래에 붙여 둔다 */
 .form-submit { position: sticky; bottom: 0; z-index: 5; background: var(--panel); border-top: 1px solid var(--line); margin: 12px -16px -16px; padding: 10px 16px; border-radius: 0 0 10px 10px; }
-/* ?먯＜ ???곕뒗 議곌굔(湲곗뾽 ?뺥깭쨌蹂댁쑀 ?몄쬆)? ?묐뒗??*/
+/* 자주 안 쓰는 조건(기업 형태·보유 인증)은 접는다 */
 details.more-fields { margin-top: 10px; border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; }
 details.more-fields > summary { cursor: pointer; font-weight: 600; }
 details.more-fields[open] > summary { margin-bottom: 4px; }
-/* ?ㅻⅨ履??꾨옒 梨쀫큸 踰꾪듉??諛붾떏湲??媛由ъ? ?딄쾶 */
+/* 오른쪽 아래 챗봇 버튼이 바닥글을 가리지 않게 */
 .site-foot { padding-bottom: 96px; }
 @media (max-width: 1140px) { .form-submit { padding-right: 140px; } }
 
@@ -329,3 +329,24 @@ details.more-fields[open] > summary { margin-bottom: 4px; }
 .status-grid td { overflow-wrap: anywhere; white-space: pre-line; }
 .status-grid { min-width: 0; }
 .status-grid > .panel { min-width: 0; }
+
+/* 휴대폰 화면 점검(2026-12-03 사용자 결정, 팀 검토 전) */
+.nav-short { display: none; }
+@media (max-width: 600px) {
+  h1 { font-size: 21px; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+  .nav-long { display: none; }
+  .nav-short { display: inline; }
+  /* 결과 요약 숫자는 2×2로 작게 */
+  .result-summary .stat, .result-summary .stat.main { flex: 1 1 calc(50% - 10px); padding: 8px 10px; }
+  .result-summary .stat-num, .result-summary .stat.main .stat-num { font-size: 20px; }
+  /* 판정 탭은 한 줄로 두고 옆으로 밀어 본다 */
+  .result-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .result-tabs button.tab { white-space: nowrap; flex: 0 0 auto; }
+  .result-tabs label.check { flex: 0 0 auto; }
+  /* 찾기 버튼 줄: 버튼은 꽉 차게, 안내는 작게 */
+  .form-submit { padding-right: 16px; }
+  .form-submit button.primary { flex: 1 1 100%; }
+  .form-submit .muted { font-size: 12px; }
+  /* 글 속 링크 버튼은 줄 간격을 벌리지 않는다 */
+  .muted button.link, p button.link { min-height: 0; padding: 2px; }
+}
