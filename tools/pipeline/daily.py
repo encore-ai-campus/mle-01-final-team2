@@ -52,7 +52,9 @@ MIN_OPEN_RATIO = 0.5  # 모집 중 공고가 이전 스냅숏의 이 비율 밑�
 DAILY_MAX_DELETE = 500  # 하루 Aura 삭제(요건·조건·기관 노드+관계) 상한. 넘으면 그날은 쓰지 않는다(사람이 확인 뒤 수동 실행)
 # 매일 지우는 노드 종류. 기관은 기관 이름 정리(ORG-1)로 이름이 바뀌면 옛 노드가 남아 공고가 두 기관에 이어지므로 함께 지운다
 # (2026-12-03 Aura에서 옛 기관 노드 237개·공고 654건 이중 연결 확인 뒤 추가). 사용자 결정(2026-12-03, 팀 검토 전)
-DAILY_PRUNE_LABELS = ("Requirement", "Condition", "Organization")
+# 공고도 지운다: 그래프 내보내기는 지금 스냅숏 + 마감 보관소(data/archive/closed, 지우지 않음) 공고를 모두 싣는다.
+# 그래서 Aura에만 남는 공고는 어디에도 원문이 없는 고아다(2026-12-03 K-Startup 45건을 보관소에 되살린 뒤 추가, 사용자 결정·팀 검토 전)
+DAILY_PRUNE_LABELS = ("Requirement", "Condition", "Organization", "Notice")
 
 
 def aura_sync_args(host: str, run_id: str, report: Path) -> list[str]:
