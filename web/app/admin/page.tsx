@@ -1,12 +1,12 @@
 "use client";
 // SCR-06 운영 현황. 위: M-01 운영 지표·수집 상태·큐(OpsStatus). 아래: /health·/health/llm·/health/graph·/health/index 카드.
 // 상태는 글자로도 적는다(색에만 의존하지 않음). 요건 검수 큐는 /admin/reviews, 오류 제보는 /admin/reports, 지표·Grafana는 /admin/monitoring.
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import OpsStatus from "@/components/OpsStatus";
 import { errorMessage, s } from "@/lib/labels";
 import { apiFetch } from "@/lib/auth";
+import AdminNav from "@/components/AdminNav";
 
 type Kind = "app" | "llm" | "graph" | "index";
 type Result = { loading: boolean; httpOk: boolean; status: number; data: Record<string, unknown> | null; error: string };
@@ -88,7 +88,7 @@ function judge(kind: Kind, r: Result): Judged {
     });
   }
   const roles = d.roles as Record<string, unknown> | undefined;
-  if (roles) facts.push({ label: "역할 배정", value: Object.entries(roles).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join("/") : s(v)}`).join(", ") });
+  if (roles) facts.push({ label: "역할 배정", value: Object.entries(roles).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(" → ") : s(v)}`).join("\n") });
   if (!list.length) facts.push({ label: "provider", value: "설정 안 됨", ok: false });
   // 규칙 템플릿만 붙어 있으면 판정·요건 목록은 나가지만 설명 문장은 없다 → '정상'이 아니라 '주의'
   if (models.length) return { level: "ok", facts };
@@ -121,9 +121,7 @@ export default function AdminPage() {
   return (
     <main>
       <h1>운영 현황</h1>
-      <Link href="/admin/monitoring" className="btn primary btn-big">
-        📈 모니터링 열기 (지표·Grafana)
-      </Link>
+      <AdminNav />
       <OpsStatus />
       <h2 className="sub">시스템 상태</h2>
       <div className="muted">
@@ -131,10 +129,6 @@ export default function AdminPage() {
         <button type="button" className="link" onClick={refresh}>
           다시 확인
         </button>
-        {" · "}
-        <Link href="/admin/reviews">요건 검수 큐</Link>
-        {" · "}
-        <Link href="/admin/reports">오류 제보</Link>
       </div>
       <div className="status-grid">
         {KINDS.map(({ kind, title, desc }) => {

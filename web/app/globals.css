@@ -78,7 +78,8 @@ pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; 
 .site-head a.nav-right { margin-left: auto; color: var(--muted); }
 .site-head a.brand { font-weight: 700; color: var(--text); font-size: 16px; margin-right: 8px; }
 .site-foot {
-  position: sticky; bottom: 0; z-index: 5; background: var(--panel); border-top: 1px solid var(--line);
+  /* 안내 바닥글은 페이지 맨 아래에만(스크롤을 따라다니지 않는다). 2026-12-03 사용자 결정, 팀 검토 전 */
+  background: var(--panel); border-top: 1px solid var(--line); margin-top: 32px;
   color: var(--muted); font-size: 12px; text-align: center; padding: 6px 16px;
 }
 h2.sub { margin-top: 16px; margin-bottom: 4px; font-size: 14px; }
@@ -94,7 +95,7 @@ h2.sub { margin-top: 16px; margin-bottom: 4px; font-size: 14px; }
 .msg.user .msg-meta { color: rgba(255, 255, 255, 0.8); }
 .msg.assistant { border-left: 3px solid var(--line); padding-left: 12px; }
 .msg.assistant .panel { margin-top: 10px; }
-.composer { position: sticky; bottom: 34px; z-index: 4; box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.06); }
+.composer { position: sticky; bottom: 8px; z-index: 4; box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.06); }
 .composer textarea { margin-top: 8px; }
 .modes { margin-top: 0; gap: 14px; }
 .panel.ask { border-color: var(--warn); }
@@ -317,3 +318,14 @@ details.more-fields[open] > summary { margin-bottom: 4px; }
 /* ?ㅻⅨ履??꾨옒 梨쀫큸 踰꾪듉??諛붾떏湲??媛由ъ? ?딄쾶 */
 .site-foot { padding-bottom: 96px; }
 @media (max-width: 1140px) { .form-submit { padding-right: 140px; } }
+
+/* 결과 카드·운영 화면 다듬기(2026-12-03 사용자 결정, 팀 검토 전) */
+.card-actions a.btn { text-decoration: none; }
+.card-sublinks { font-size: 13px; color: var(--muted); margin-left: auto; }
+.admin-nav { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); margin: 8px 0 12px; }
+.admin-nav a { padding: 8px 14px; text-decoration: none; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 14px; }
+.admin-nav a:hover { color: var(--text); }
+.admin-nav a.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 700; }
+.status-grid td { overflow-wrap: anywhere; white-space: pre-line; }
+.status-grid { min-width: 0; }
+.status-grid > .panel { min-width: 0; }
