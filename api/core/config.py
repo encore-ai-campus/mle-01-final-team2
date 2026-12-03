@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     supabase_url: str | None = _env("SUPABASE_URL")
     supabase_key: SecretStr | None = _env("SUPABASE_KEY")
     supabase_secret_key: SecretStr | None = _env("SUPABASE_SECRET_KEY")
+    # 메일 수신 거부 링크 서명 키(api/core/unsubscribe.py). 비우면 SUPABASE_SECRET_KEY에서 파생한다
+    alert_unsubscribe_secret: SecretStr | None = _env("ALERT_UNSUBSCRIBE_SECRET")
     supabase_jwt_secret: SecretStr | None = _env("SUPABASE_JWT_SECRET")  # 예전 HS256 프로젝트만. 지금 프로젝트는 ES256(JWKS)라 비워 둔다
     # 관리자 허용 목록(명세 §1 "역할은 서버 쪽 허용 목록으로 확인"). 쉼표로 구분. 비우면 관리자 없음
     admin_emails: str = Field(default="", validation_alias="ADMIN_EMAILS")
