@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -71,7 +72,9 @@ def parse_size_table(text: str) -> list[dict]:
 
 def match_industry(rows: list[dict], ksic: str) -> list[dict]:
     """한국표준산업분류 코드(예: C2811, J58, F) -> 맞는 별표 행. 가장 긴 접두 코드가 이긴다(E36이 E보다 먼저)."""
-    k = ksic.strip().upper()
+    k = ksic.strip().upper() if isinstance(ksic, str) else ''
+    if not re.fullmatch(r'[A-U](?:[0-9]{2,5})?', k):
+        return []
     hits = [r for r in rows if k.startswith(r["ksic"]) and not (r["ksic_excluded"] and k.startswith(r["ksic_excluded"]))]
     if not hits:
         return []
@@ -149,9 +152,16 @@ def evaluate_sme(rule: dict, facts: dict, sales_margin: float = 0.05) -> dict:
     sales_margin: 매출 기준 경계(E-2 ②, 기본 ±5%). 0이면 '이하'를 그대로 비교한다.
     """
     steps = []
+    def valid_number(value):
+        try:
+            return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0
+        except OverflowError:
+            return False
+
     k, sales = facts.get("main_industry_ksic"), facts.get("avg_sales_eok")
-    if k is None or sales is None:
-        steps.append(("S1", UNK, "주된 업종 또는 평균매출액등 미입력"))
+    k = k.strip().upper() if isinstance(k, str) else ''
+    if not re.fullmatch(r'[A-U](?:[0-9]{2,5})?', k) or not valid_number(sales):
+        steps.append(("S1", UNK, "주된 업종 코드 또는 평균매출액등이 없거나 유효하지 않음"))
     else:
         sp = _special(rule, k)
         rows = match_industry(rule["size_table"], k)
@@ -165,29 +175,75 @@ def evaluate_sme(rule: dict, facts: dict, sales_margin: float = 0.05) -> dict:
             r = rows[0]
             steps.append(("S1", *_sales_step(f"{r['industry']}({r['ksic']})", r["max_avg_sales_eok"], sales, sales_margin)))
     a = facts.get("total_assets_eok")
-    steps.append(("S2", UNK, "자산총액 미입력") if a is None else
+    steps.append(("S2", UNK, "자산총액 미입력 또는 유효하지 않은 값") if not valid_number(a) else
                  ("S2", SAT if a < ASSET_LIMIT_EOK else UNSAT, f"자산총액 {a:g}억원, 기준 {ASSET_LIMIT_EOK:,}억원 미만"))
     ind = facts.get("independence_ok")
+    ind = ind if isinstance(ind, bool) else None
     steps.append(("S3", UNK if ind is None else (SAT if ind else UNSAT), "독립성 기준(관계기업·대기업 출자) " + ("미입력" if ind is None else "입력값")))
     grp = facts.get("disclosure_group_member")
+    grp = grp if isinstance(grp, bool) else None
     steps.append(("S4", UNK if grp is None else (UNSAT if grp else SAT), "공시대상기업집단 소속 " + ("미입력" if grp is None else ("예" if grp else "아니오"))))
     st = [s for _, s, _ in steps]
     status = UNSAT if UNSAT in st else (SAT if all(s == SAT for s in st) else UNK)
-    if status == UNSAT and facts.get("in_grace_period") is True and not facts.get("disclosure_group_member"):
+    if status == UNSAT and facts.get("in_grace_period") is True and grp is not True:
         status, steps = UNK, steps + [("GRACE", UNK, "유예기간(법 제2조제3항) 입력. 시행령 제9조 제외 사유 확인 필요")]
     return {"status": status, "steps": [{"id": i, "status": s, "reason": r} for i, s, r in steps], "rule_id": rule["rule_id"]}
 
 
 RULES_FILE = Path(__file__).resolve().parents[2] / "data" / "graph" / "definition_rules.json"
-_CACHE: dict[str, dict] = {}
+_CACHE: dict[tuple[str, str], tuple[tuple[int, int], dict | None]] = {}
+
+
+def _valid_rule(rule) -> bool:
+    """실행에 필요한 필드·행·수치 형식만 확인한다. 법적 유효성을 인증하는 검사가 아니다."""
+    def number(value):
+        try:
+            return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0
+        except OverflowError:
+            return False
+
+    def code(value):
+        return isinstance(value, str) and bool(re.fullmatch(r'[A-U](?:[0-9]{2,5})?', value))
+
+    if not isinstance(rule, dict) or not isinstance(rule.get('rule_id'), str) or not rule['rule_id'].strip():
+        return False
+    rows, specials = rule.get('size_table'), rule.get('special_cases')
+    if not isinstance(rows, list) or not rows or not isinstance(specials, list):
+        return False
+    for row in rows:
+        if (not isinstance(row, dict) or not code(row.get('ksic'))
+                or not number(row.get('max_avg_sales_eok'))
+                or not isinstance(row.get('industry'), str)
+                or 'ksic_excluded' not in row
+                or (row['ksic_excluded'] is not None and not code(row['ksic_excluded']))):
+            return False
+    for special in specials:
+        if (not isinstance(special, dict) or not code(special.get('ksic'))
+                or not number(special.get('max_avg_sales_eok'))
+                or not isinstance(special.get('partial'), bool)
+                or (special['partial'] and not isinstance(special.get('item'), str))):
+            return False
+    return True
 
 
 def load_rule(def_id: str = "DEF:중소기업", path: Path = RULES_FILE) -> dict | None:
     """저장한 판정 기준(`run()`이 만든 파일)을 읽는다. 별표 원문 없이도 평가할 수 있게 파일을 쓴다. 없으면 None."""
-    if def_id not in _CACHE:
-        rules = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-        _CACHE[def_id] = rules.get(def_id)
-    return _CACHE[def_id]
+    path = Path(path)
+    key = (str(path.resolve()), def_id)
+    try:
+        stat = path.stat()
+        version = (stat.st_mtime_ns, stat.st_size)
+        cached = _CACHE.get(key)
+        if cached and cached[0] == version:
+            return cached[1]
+        rule = json.loads(path.read_text(encoding="utf-8")).get(def_id)
+        if rule is not None and not _valid_rule(rule):
+            raise ValueError('판정 기준의 필드·행·수치가 유효하지 않음')
+    except (OSError, ValueError, AttributeError):
+        _CACHE.pop(key, None)
+        return None  # 없는 파일·갱신 중 깨진 파일은 이전 기준으로 확정하지 않는다.
+    _CACHE[key] = (version, rule)
+    return rule
 
 
 def run() -> dict:

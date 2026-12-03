@@ -1,0 +1,15 @@
+{
+  "source_sha256": {
+    "tools/graphrag/orgs.py": "a17f02f4b658fbcea2e0f213f32ded6491b24acebd335c5ea37b28cba2689343",
+    "tools/graphrag/concept_aliases.py": "7f79c3e58d93ef4912f57dd8f540b7e630f5796164fd6d60661a9d24ce30d490",
+    "tools/graphrag/evaluator.py": "750038ef84344b0403e39bfbb552a6978084b929798f40fd0a47d0cf98e89107",
+    "tools/graphrag/gold_bridge.py": "b3743ff516ea20ca8b99950a6ac2fe3603a7d5f99dd27e740fb3845ab932183f",
+    "tools/graphrag/definition_rules.py": "30d1726797f614563b525f2d86b6a9c719d8065eb995be61f1bc72bcc40c2f33",
+    "tools/graphrag/label_eval.py": "a72946f74a2ee046ae7aec2e4a8e1eb78acae25dfda2e2f4b068cb44aff012ae"
+  },
+  "seeds": [
+    612047,
+    612048
+  ],
+  "method": "독립 참·거짓 완성 계산, 정수 비교, 사전 부모 체인. 사람이 독립 작성한 실공고 정답셋은 아님."
+}

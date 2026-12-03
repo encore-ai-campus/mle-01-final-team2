@@ -21,10 +21,11 @@ from typing import Annotated, Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from ..llm import AllProvidersFailed, LLMError, LLMRouter
+from .cypher_scope import scope_current_notices
 
 log = logging.getLogger("jiwongak.text2cypher")
 
-PROMPT_VERSION = "text2cypher-v0.3"
+PROMPT_VERSION = "text2cypher-v0.5"
 MAX_ROWS = 50          # 결과 행 상한. LIMIT이 없으면 붙이고, 더 크면 거부한다
 MAX_HOPS = 3           # 가변 길이 경로 상한(*1..3). 저장소의 MAX_HOPS와 같다
 MAX_RELS = 8           # 패턴 하나(쉼표로 나뉜 한 덩어리)의 관계 개수 상한. 고정 길이 체인을 길게 늘어놓는 것 방지
@@ -46,8 +47,10 @@ CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질�
 4. 항상 LIMIT {MAX_ROWS} 이하를 붙인다. 가변 길이 경로는 *0..{MAX_HOPS} 또는 *1..{MAX_HOPS}까지만 쓴다(상한 없는 * 금지).
    여러 패턴은 반드시 변수를 공유해 이어지게 쓴다(서로 연결 안 된 패턴을 쉼표로 나열하지 않는다).
 5. 아래 스키마의 라벨·관계·속성만 쓴다. 노드 전체가 아니라 필요한 속성만 AS 별칭으로 돌려준다.
-6. [상황]에 보고 있는 공고가 있으면 그 공고는 $notice_id 파라미터로 가리킨다. 다른 파라미터는 쓰지 않는다. 값은 작은따옴표 문자열로 쓴다.
-7. 다른 공고를 찾을 때는 사용자가 지난 공고를 묻지 않는 한 n.is_open = true로 거른다.
+6. [상황]에 보고 있는 공고가 있으면 그 공고는 $notice_id 파라미터로 가리킨다. 오늘 날짜('YYYY-MM-DD')는 $today 파라미터다.
+   다른 파라미터는 쓰지 않는다. 값은 작은따옴표 문자열로 쓴다.
+7. 다른 공고를 찾을 때는 [상황]의 마감 공고 포함 설정이 켜져 있지 않으면 n.is_open = true AND (n.deadline IS NULL OR n.deadline >= $today)로 거른다.
+   is_open은 적재 때 값이라 그 뒤에 마감된 공고가 남아 있을 수 있다.
 8. 특정 사람·회사·지역이 신청 대상이 "되는지" 묻는 자격 질문(예: "34살이면 되는 공고", "성남시 사람도 되는 공고", "직원 10명인데 대상이야?")은
    NONE을 출력한다. 나이·업력은 Condition.value 안의 JSON이고 지역 포함은 방향을 틀리기 쉬워서 자격 판정이 맡는다.
    "지역 조건이 대전인 공고"처럼 조건 값 자체를 찾는 질문은 조회한다.
@@ -102,7 +105,7 @@ CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질�
 질문: 이 공고랑 같은 기관에서 낸 다른 공고 있어?
 ```cypher
 MATCH (n:Notice {{notice_id: $notice_id}})-[:ANNOUNCED_BY]->(o:Organization)<-[:ANNOUNCED_BY]-(m:Notice)
-WHERE m.notice_id <> n.notice_id AND m.is_open = true
+WHERE m.notice_id <> n.notice_id AND m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today)
 RETURN m.notice_id AS notice_id, m.title AS title, m.deadline AS deadline, o.name AS org
 ORDER BY m.deadline LIMIT 20
 ```
@@ -118,7 +121,7 @@ LIMIT 20
 ```cypher
 MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(r:Region {{name: '경상남도'}})
 MATCH (n)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(k:Concept {{name: '예비창업자'}})
-WHERE n.is_open = true
+WHERE n.is_open = true AND (n.deadline IS NULL OR n.deadline >= $today)
 RETURN DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline
 ORDER BY n.deadline LIMIT 20
 ```
@@ -241,6 +244,13 @@ def _skeleton(q: str) -> str | None:
     return None if ("'" in sk.replace("''", "") or '"' in sk) else sk
 
 
+def today_kst() -> str:
+    """Text2Cypher의 $today(한국 날짜). 그래프의 is_open은 적재 때 값이라 마감일로 한 번 더 거른다(2026-12-03)."""
+    from tools.graphrag.clock import today_kst as current_date
+
+    return current_date().isoformat()
+
+
 def validate_cypher(query: str, params: frozenset[str] | set[str] = frozenset()) -> tuple[bool, str, str]:
     """(통과 여부, 사유, 실행할 쿼리). 통과하지 못하면 실행하지 않는다. LIMIT이 없으면 붙여서 돌려준다.
     params: 실행 때 넘길 파라미터 이름(그 밖의 $이름은 거부)."""
@@ -299,6 +309,8 @@ def validate_cypher(query: str, params: frozenset[str] | set[str] = frozenset())
 class CypherState(TypedDict, total=False):
     question: str
     notice_id: str | None
+    include_closed: bool
+    scoped_open: bool
     raw: str                       # 모델 출력에서 꺼낸 쿼리(검사 전)
     cypher: str | None             # 검사를 통과해 실행한 쿼리
     reject: str | None             # 마지막 거부 사유
@@ -313,7 +325,7 @@ class CypherState(TypedDict, total=False):
 def _messages(s: CypherState) -> list[dict]:
     ctx = ("[상황] 사용자가 공고 상세를 보고 있음. 그 공고는 $notice_id로 가리킨다." if s.get("notice_id")
            else "[상황] 보고 있는 공고 없음. $notice_id를 쓰지 않는다.")
-    user = f"{ctx}\n질문: {s.get('question', '')}"
+    user = f"{ctx}\n[상황] 마감 공고 포함 설정: {'켜짐' if s.get('include_closed') else '꺼짐'}.\n질문: {s.get('question', '')}"
     if s.get("reject"):
         user += f"\n\n이전 쿼리가 검사에서 거부됨(사유: {s['reject']}). 규칙에 맞게 다시 쓰거나, 조회로 답할 수 없으면 NONE만 출력한다."
     return [{"role": "system", "content": CYPHER_SYSTEM}, {"role": "user", "content": user}]
@@ -334,10 +346,17 @@ def build_text2cypher(router: LLMRouter | None, graph: Any):
         return {"attempts": n, "raw": extract_cypher(c.text), "provider": c.provider, "tools_used": ["generate_cypher"]}
 
     async def n_validate(s: CypherState) -> dict:
-        params = {"notice_id"} if s.get("notice_id") else set()
+        params = ({"notice_id"} if s.get("notice_id") else set()) | {"today"}
         ok, why, q = validate_cypher(s.get("raw", ""), params)
         if ok:
-            return {"cypher": q, "reject": None, "tools_used": ["validate_cypher"]}
+            try:
+                q, scoped = scope_current_notices(q, has_reference=bool(s.get("notice_id")),
+                                                  include_closed=bool(s.get("include_closed")))
+                ok, why, q = validate_cypher(q, params)
+            except ValueError as e:
+                ok, why, q = False, str(e), ""
+            if ok:
+                return {"cypher": q, "scoped_open": scoped, "reject": None, "tools_used": ["validate_cypher"]}
         log.warning("text2cypher rejected (%s), attempt %s", why, s.get("attempts"))
         return {"cypher": None, "reject": why, "tools_used": ["validate_cypher"]}
 
@@ -349,7 +368,7 @@ def build_text2cypher(router: LLMRouter | None, graph: Any):
         return "generate_cypher" if s.get("attempts", 0) < MAX_ATTEMPTS else "finalize"
 
     async def n_run(s: CypherState) -> dict:
-        params = {"notice_id": s["notice_id"]} if s.get("notice_id") else {}
+        params = {**({"notice_id": s["notice_id"]} if s.get("notice_id") else {}), "today": today_kst()}
         try:
             rows = await asyncio.to_thread(graph.read_cypher, s["cypher"], params)
         except Exception as e:  # 연결 끊김·문법 오류·시간 초과·(②를 통과한) 쓰기 시도 모두 실행 실패로 본다
@@ -375,9 +394,10 @@ def build_text2cypher(router: LLMRouter | None, graph: Any):
     return g.compile()
 
 
-async def run_text2cypher(app, question: str, notice_id: str | None = None) -> dict:
+async def run_text2cypher(app, question: str, notice_id: str | None = None, *, include_closed: bool = False) -> dict:
     """결과: {outcome, reason_code, cypher, rows, attempts, reject, tools_used, prompt_version}."""
-    s = await app.ainvoke({"question": question, "notice_id": notice_id, "attempts": 0, "tools_used": []},
+    s = await app.ainvoke({"question": question, "notice_id": notice_id, "include_closed": include_closed,
+                          "attempts": 0, "tools_used": []},
                           config={"recursion_limit": 12})
     keys = ("outcome", "reason_code", "cypher", "rows", "attempts", "reject", "tools_used", "provider")
     return {**{k: s.get(k) for k in keys}, "rows": s.get("rows") or [], "prompt_version": PROMPT_VERSION}

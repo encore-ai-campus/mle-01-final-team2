@@ -20,6 +20,7 @@ REPO = Path(__file__).resolve().parents[2]
 ALIASES = REPO / "data" / "ref" / "concept_aliases_v0.1.json"
 TERMS = REPO / "data" / "ref" / "term_standard_v0.1.json"
 _SEP = re.compile("[\\s·ㆍ・‧ᆞ]+")  # 공백과 가운뎃점 변이. ㆍ(U+318D)는 NFKC 뒤 U+119E가 된다
+_OPEN_ALIAS = re.compile(r"(?:\s|[,·ㆍ])등\s*$")
 
 
 def key(text: str) -> str:
@@ -51,16 +52,17 @@ def index() -> dict[str, str]:
     for t in terms["applicant_types"]:
         cid = by_name.get(t["label"])
         for a in t.get("aliases", []):
-            if cid:
+            if cid and not _OPEN_ALIAS.search(a):
                 idx.setdefault(key(a), cid)
     for a, cid in spec()["aliases"].items():
-        idx[key(a)] = cid
+        if not _OPEN_ALIAS.search(a):
+            idx[key(a)] = cid
     return idx
 
 
 def resolve(label) -> str | None:
     """표기 하나 -> 개념 ID. 일반 단어·열린 목록·모르는 값은 None."""
-    if label is None:
+    if label is None or _OPEN_ALIAS.search(str(label)):
         return None
     return index().get(key(label))
 

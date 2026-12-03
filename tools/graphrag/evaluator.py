@@ -191,6 +191,8 @@ def region_match(region: str, targets: list[str], rg: RegionGraph) -> tuple[str,
     hit = next((t for t in targets if t in anc or t == "REGION:NATIONWIDE"), None)
     if hit:
         return SAT, hit
+    if region not in rg.nodes or any(t not in rg.nodes for t in targets):
+        return UNK, None
     if any(region in rg.ancestors(t) for t in targets):
         return UNK, None
     return UNSAT, None
@@ -198,6 +200,8 @@ def region_match(region: str, targets: list[str], rg: RegionGraph) -> tuple[str,
 
 def _business_age_by_date(start: date, mx: int, refs: list[date]) -> tuple[str, str]:
     """사업 개시일로 'mx년 미만'을 기준일마다 계산한다(A-2)."""
+    if any(r < start for r in refs):
+        return UNK, '사업 개시일이 기준일 이후라 업력을 확정할 수 없음'
     limit = anniversary(start, mx)
     st = _same([SAT if r < limit else UNSAT for r in refs])
     days = ", ".join(r.isoformat() for r in refs)
@@ -219,6 +223,8 @@ def evaluate_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: RuleOpt
             return CondResult(**base, status=SAT, reason="전국 대상", flags=flags)
         if prof.region is None:
             return CondResult(**base, status=UNK, reason="사업장 소재지 미입력", flags=flags)
+        if prof.region not in rg.nodes or target not in rg.nodes:
+            return CondResult(**base, status=UNK, reason="지역 코드를 현재 사전에서 확인할 수 없음", flags=flags)
         status, hit = region_match(prof.region, [target], rg)
         if status == SAT and flags and opts.a6_unreviewed_group == "unknown":
             return CondResult(**base, status=UNK, reason=f"{rg.name(target)}은(는) 구성 검수 전 묶음이라 확정하지 않음(A-6)", flags=flags)
@@ -266,6 +272,8 @@ def evaluate_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: RuleOpt
         if sorted(map(tuple, v["ranges"])) == ALL_AGE_RANGES and opts.c3_age_all_options == "unknown":
             return CondResult(**base, status=UNK, reason="연령 옵션을 모두 골라 필터가 정보를 주지 않음(C-3)", flags=["all_options"])
         if birth is not None:  # A-4: 생년월일이 있으면 기준일마다 만 나이를 계산한다
+            if any(r < birth for r in refs):
+                return CondResult(**base, status=UNK, reason='생년월일이 기준일 이후라 연령을 확정할 수 없음')
             ages = [full_age(birth, r) for r in refs]
             st = _same([SAT if any(lo <= x < hi for lo, hi in v["ranges"]) else UNSAT for x in ages])
             shown = "~".join(str(x) for x in sorted(set(ages)))
@@ -326,6 +334,8 @@ def _gold_years(a: str, v: dict, prof: Profile, refs: list[date]) -> tuple[str, 
     n, op = v.get("value"), v["op"]
     if a == "business_age":
         start = _as_date(prof.business_start_date)
+        if start is not None and any(r < start for r in refs):
+            return UNK, '사업 개시일이 기준일 이후라 업력을 확정할 수 없음'
         if start is not None and float(n).is_integer():
             limit = anniversary(start, int(n))
             rel = {"LT": lambda r: r < limit, "LTE": lambda r: r <= limit, "GT": lambda r: r > limit,
@@ -342,6 +352,8 @@ def _gold_years(a: str, v: dict, prof: Profile, refs: list[date]) -> tuple[str, 
         ok = CMP[op](x, n)
         return (SAT if ok else UNSAT), f"{x:g} {op} {n:g}: " + ("충족" if ok else "불충족")
     birth = _as_date(prof.birth_date)
+    if birth is not None and any(r < birth for r in refs):
+        return UNK, '생년월일이 기준일 이후라 연령을 확정할 수 없음'
     xs = [full_age(birth, r) for r in refs] if birth is not None else ([prof.founder_age] if prof.founder_age is not None else [])
     if not xs:
         return UNK, "대표자 연령 미입력"
@@ -353,7 +365,8 @@ def _gold_years(a: str, v: dict, prof: Profile, refs: list[date]) -> tuple[str, 
 
 
 def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: RuleOptions = DEFAULT_OPTIONS,
-                            refs: list[date] | None = None) -> CondResult:
+                            refs: list[date] | None = None, notice: dict | None = None,
+                            profile_date: date | None = None) -> CondResult:
     """검수 정답에서 온 조건(`gold_bridge.to_condition`). 제외 조건(negate)은 '해당함'을 요건 불충족으로 뒤집는다."""
     refs = refs or reference_dates(None)
     a, v = cond["attribute"], cond["value"]
@@ -363,10 +376,23 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
     if v.get("unsupported"):
         pass
     elif a in ("business_age", "founder_age"):
-        if a == "business_age" and prof.pre_founder is True:
+        kind = cond.get('reference_date_type') or 'UNKNOWN'
+        fixed = _as_date(cond.get('reference_date')) if kind == 'SPECIFIC_DATE' else _as_date((notice or {}).get({
+            'PUBLICATION_DATE': 'published_at', 'APPLICATION_START': 'application_start', 'APPLICATION_END': 'deadline'
+        }.get(kind, '__missing__')))
+        if kind == 'APPLICATION_START' and fixed is None:
+            fixed = _as_date((notice or {}).get('start'))
+        if kind != 'UNKNOWN' and fixed is None:
+            reason = '본문에 명시된 기준일을 확인하거나 계산할 수 없음'
+        elif fixed is not None and fixed != (profile_date or date.today()) and (
+            (a == 'business_age' and _as_date(prof.business_start_date) is None)
+            or (a == 'founder_age' and _as_date(prof.birth_date) is None)
+        ):
+            reason = '다른 기준일의 업력·연령을 계산하려면 사업 개시일·생년월일이 필요함'
+        elif a == "business_age" and prof.pre_founder is True:
             reason = "예비창업자의 업력 조건 해석은 신규창업 확장 기능에서 정함(D-4 보류)"
         else:
-            status, reason = _gold_years(a, v, prof, refs)
+            status, reason = _gold_years(a, v, prof, [fixed] if fixed is not None else refs)
     elif a == "business_type" and v.get("labels"):
         status, reason, extra = _business_type(v["labels"], prof, opts, refs)
         base["flags"] = base["flags"] + extra
@@ -381,19 +407,36 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
             ok = _cmp(v["op"], float(x), v)
             status, reason = (SAT if ok else UNSAT), f"{label} {x:,.0f}{unit} {_shown(v['op'], v)}: " + ("충족" if ok else "불충족")
     elif a == "region":
-        if v["unresolved"] or not v["concept_ids"]:
-            reason = f"지역 표기를 개념으로 확정하지 못함({', '.join(v['unresolved']) or '없음'})"
-        elif prof.region is None:
-            reason = "사업장 소재지 미입력"
+        choices = []
+        for target in v['concept_ids']:
+            if target == 'REGION:NATIONWIDE':
+                choices.append((SAT, target, []))
+                continue
+            if target not in rg.nodes or prof.region not in rg.nodes:
+                choices.append((UNK, None, []))
+                continue
+            state, hit = region_match(prof.region, [target], rg)
+            flags = ['unreviewed_group'] if hit and rg.is_unreviewed(hit) else []
+            if flags and opts.a6_unreviewed_group == 'unknown':
+                state = UNK
+            choices.append((state, hit, flags))
+        if v['unresolved']:
+            choices.append((UNK, None, []))
+        status = combine('OR', [state for state, _, _ in choices])
+        supporting = next((entry for entry in choices if entry[0] == status), None)
+        hit = supporting[1] if supporting else None
+        if supporting:
+            base['flags'] += supporting[2]
+        if status == SAT:
+            reason = '전국 대상' if hit == 'REGION:NATIONWIDE' else f'{rg.name(prof.region)} → {rg.name(hit)}'
+        elif status == UNSAT:
+            reason = f"{rg.name(prof.region)}은(는) {', '.join(v['labels'])}에 속하지 않음"
         else:
-            status, hit = region_match(prof.region, v["concept_ids"], rg)
-            if hit:
-                path = rg.path(prof.region, hit) if hit in rg.ancestors(prof.region) else None
-                reason = f"{rg.name(prof.region)} → {rg.name(hit)}"
-            else:
-                reason = H3_REASON if status == UNK else f"{rg.name(prof.region)}은(는) {', '.join(v['labels'])}에 속하지 않음"
-            if v.get("exclude"):  # NOT_IN("수도권 제외"): 목록 안이면 불충족
-                status, reason = INVERT[status], f"제외 지역({', '.join(v['labels'])}) 기준: " + reason
+            reason = '지역 미입력·미해소 표기·미검수 묶음 또는 상위 지역 입력으로 확정할 수 없음'
+        if hit and prof.region in rg.nodes:
+            path = rg.path(prof.region, hit)
+        if v.get('exclude'):
+            status, reason = INVERT[status], f"제외 지역({', '.join(v['labels'])}) 기준: " + reason
     if cond.get("negate"):
         status, reason = INVERT[status], "제외 조건: " + reason
     return CondResult(**base, status=status, reason=reason, path=path)
@@ -406,7 +449,7 @@ SME_FAMILY = {SME_LABEL, *SME_PARENT}
 
 
 def _certification(labels: list[str], prof: Profile) -> tuple[str, str]:
-    """G-2: 인증·확인 조건. 입력한 인증 이름이 조건 낱말에 들어 있으면(기업부설연구소 ⊂ 기업부설연구소 인정서) 충족.
+    """G-2: 인증·확인 조건. 명시된 개념 별칭 또는 정확한 표기가 같을 때만 충족.
 
     사회적경제 기업(1-2 ①, 사용자 결정 2026-12-01, 팀 검토 전)은 이름이 같아야 충족이다(사회적기업 ⊂ 예비사회적기업이라 포함으로 보면 틀린다).
     예전에 사업 형태(business_types)로 저장한 사회적경제 기업도 인증으로 본다."""
@@ -417,9 +460,11 @@ def _certification(labels: list[str], prof: Profile) -> tuple[str, str]:
     have = (have or set()) | old
 
     def same(h: str, x: str) -> bool:
-        if h in SOCIAL_ECONOMY or x in SOCIAL_ECONOMY:
-            return h == x
-        return h in x or x in h
+        from .concept_aliases import key, resolve
+        hc, xc = resolve(h), resolve(x)
+        if hc and xc and hc.startswith('CERTIFICATION:') and xc.startswith('CERTIFICATION:'):
+            return hc == xc
+        return key(h) == key(x)
     hit = sorted({x for x in labels for h in have if h and same(h, x)})
     if hit:
         return SAT, f"인증 {', '.join(hit)} 보유(입력)"
@@ -476,7 +521,7 @@ def _business_type(labels: list[str], prof: Profile, opts: RuleOptions = DEFAULT
     expired = _cert_expired(prof)  # 유효기간이 모든 기준일 전에 끝난 확인서는 '중소기업 예정'과 같게 본다
     expected = ["sme_cert_expired"] if expired else (["sme_expected"] if prof.sme_status == "expected" else [])
     if rule is None:
-        return UNK, "중소기업 판정 기준 파일 없음", expected
+        return UNK, "중소기업 판정 기준 파일을 확인할 수 없음", expected
     if not prof.sme_facts:
         if expired:
             return UNK, f"중소기업확인서 유효기간({_as_date(prof.sme_cert_valid_until)})이 지남. 신청 전에 새 확인서를 받아야 함", expected
@@ -501,7 +546,7 @@ def _sme_state(prof: Profile, opts: RuleOptions, refs: list[date] | None = None)
     expired = _cert_expired(prof)  # 유효기간이 모든 기준일 전에 끝난 확인서는 '중소기업 예정'과 같게 본다
     expected = ["sme_cert_expired"] if expired else (["sme_expected"] if prof.sme_status == "expected" else [])
     if rule is None:
-        return UNK, "중소기업 판정 기준 파일 없음", expected
+        return UNK, "중소기업 판정 기준 파일을 확인할 수 없음", expected
     if not prof.sme_facts:
         if expired:
             return UNK, f"중소기업확인서 유효기간({_as_date(prof.sme_cert_valid_until)})이 지남. 신청 전에 새 확인서를 받아야 함", expected
@@ -627,10 +672,12 @@ def apply_condition_options(notice: dict, opts: RuleOptions) -> list[dict]:
     return out
 
 
-def _tally(req_id: str, status: str, rs: list[CondResult], hard_fail: list, soft_fail: list, unknown: list) -> None:
+def _tally(req_id: str, status: str, rs: list[CondResult], hard_fail: list, soft_fail: list, unknown: list,
+           hard_status: str | None = None) -> None:
     """요건 단위로 합친 결과를 사유 목록에 넣는다. 요건 안에 hard 조건이 있으면 hard 불충족이다."""
     if status == UNSAT:
-        (hard_fail if any(r.strength == "hard" for r in rs) else soft_fail).append(req_id)
+        proven_hard = hard_status == UNSAT if hard_status is not None else any(r.strength == "hard" for r in rs)
+        (hard_fail if proven_hard else soft_fail).append(req_id)
     elif status == UNK:
         unknown.append(req_id)
 
@@ -660,12 +707,16 @@ def evaluate_notice(notice: dict, prof: Profile, rg: RegionGraph, opts: RuleOpti
         else:
             _tally(req_id, status, rs, hard_fail, soft_fail, unknown)
     for g in notice.get("gold_requirements", []):  # 사람이 검수한 본문 요건(gold_bridge). 요건 단위로 합친다
-        rs = [evaluate_gold_condition(c, prof, rg, opts, refs) for c in g["conditions"]]
+        rs = [evaluate_gold_condition(c, prof, rg, opts, refs, notice, today) for c in g["conditions"]]
         results += rs
         status = evaluate_tree(g["logic_tree"], {r.cond_id: r.status for r in rs})
+        if status == SAT and g.get('logic_basis') == 'assumed' and len(rs) > 1:
+            status = UNK  # C-5: 본문의 가정한 연결 논리로 ELIGIBLE을 확정하지 않는다.
         requirements.append({"req_id": g["req_id"], "logic": g["logic_tree"].get("operator", "ATOM"), "logic_basis": g["logic_basis"],
                              "status": status, "cond_ids": [r.cond_id for r in rs], "source": "gold"})
-        _tally(g["req_id"], status, rs, hard_fail, soft_fail, unknown)
+        # soft 조건의 실패를 같은 트리의 hard 조건 탓으로 승격하지 않는다.
+        hard_status = evaluate_tree(g["logic_tree"], {r.cond_id: r.status if r.strength == "hard" else UNK for r in rs})
+        _tally(g["req_id"], status, rs, hard_fail, soft_fail, unknown, hard_status)
     varies = bool(hard_fail and notice.get("scope_varies") and opts.f1_scope_varies == "needs_check")
     if hard_fail and not varies:
         structured, verdict = "FAIL", NOT_ELIGIBLE

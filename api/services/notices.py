@@ -54,9 +54,14 @@ class NoticeService:
         self._chunks = None    # 공고 ID → 원문 구역 목록. 처음 상세를 볼 때 만든다
         self._groups = None    # related_group_id → 공고 목록. 처음 비슷한 공고를 볼 때 만든다
         self._elig = None      # 공고 ID → 신청 자격 요약(eligibility_api) 글. include_text 검색 때 만든다
-        if today is None:      # D-day 기준일 = 판정 기준일(정리층 스냅숏 날짜). 같은 데이터면 같은 값
-            from tools.graphrag.engine import TODAY as today
-        self._today = date.fromisoformat(today)
+        self._fixed_today = date.fromisoformat(today) if today is not None else None
+
+    @property
+    def _today(self) -> date:
+        from tools.graphrag.clock import today_kst
+
+        # 평가에서는 날짜를 명시해 고정할 수 있다. 서비스는 엔진과 같은 현재 날짜를 쓴다.
+        return self._fixed_today or getattr(self._engine, "reference_date", None) or today_kst()
 
     @property
     def _rg(self):
@@ -126,7 +131,7 @@ class NoticeService:
         rows = self._engine.notices
 
         if not include_closed:                                     # ① 마감 거르기
-            rows = [n for n in rows if self._engine.is_open(n)]
+            rows = [n for n in rows if getattr(self._engine, "is_listed", self._engine.is_open)(n)]  # 같은 공고 중복 등록은 하나만
         if source:                                                 # ② 출처
             rows = [n for n in rows if n["source"] == source.upper()]
         excluded = 0

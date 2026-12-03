@@ -9,6 +9,7 @@ from collections import Counter
 from datetime import date
 
 from . import cleaned, gold_bridge
+from .clock import today_kst
 from .data import load_all
 from .evaluator import DEFAULT_OPTIONS, NOT_ELIGIBLE, Profile, RuleOptions, evaluate_notice
 from .region_filter import SIDO, is_maybe_other_region, is_other_region, maybe_regional_sidos, notice_region, short_name, sido_of
@@ -27,7 +28,7 @@ def _snapshot_today(default: str = "2026-11-24") -> str:
     return f"{s[:4]}-{s[4:6]}-{s[6:8]}" if len(s) == 8 and s.isdigit() else default
 
 
-TODAY = _snapshot_today()
+TODAY = _snapshot_today()  # 기존 평가 도구의 재현 기준일. 서비스의 오늘 날짜와 구분한다.
 
 
 
@@ -58,7 +59,12 @@ def individual_ok(e: dict, mode: str, notice: dict | None = None) -> bool:
 
 
 class Engine:
-    def __init__(self, use_cleaned: bool | None = None):
+    def __init__(self, use_cleaned: bool | None = None, *, live: bool = False, as_of: date | None = None):
+        # 기본은 기존 평가·내보내기의 재현성을 유지한다. API는 live=True로 한국 날짜를 매번 읽는다.
+        if live and as_of is not None:
+            raise ValueError("live와 고정 기준일 as_of는 함께 쓸 수 없다")
+        self._live = live
+        self._as_of = as_of if as_of is not None else date.fromisoformat(TODAY)
         # 정리 층(data/cleaned)이 있으면 그것을 쓰고, 없으면 원본 파서 결과를 직접 읽는다
         use = cleaned.available() if use_cleaned is None else use_cleaned
         d = cleaned.load_cleaned() if use else load_all()
@@ -70,6 +76,23 @@ class Engine:
         self.gold_notices = gold_bridge.attach(self.notices, gold_bridge.load_all())
         self.by_id = {n["notice_id"]: n for n in self.notices}
         self.bm25 = BM25(self.chunks)
+        self.refresh_duplicates()
+
+    @property
+    def reference_date(self) -> date:
+        """목록·D-day·직접 판정이 공유하는 기준일. live에서는 서버 재시작 없이 날짜가 바뀐다."""
+        return today_kst() if self._live else self._as_of
+
+    def refresh_duplicates(self) -> None:
+        """같은 포털에 두 번 등록된 같은 공고(duplicates.py). 모집 중 목록·추천에서 다른 ID는 빼고, ID로는 둘 다 열린다."""
+        from .orgs import org_key
+        from .duplicates import duplicate_of
+
+        self.duplicate_of = duplicate_of(self.notices, self.is_open, org_key)
+
+    def is_listed(self, n: dict) -> bool:
+        """모집 중 목록·추천에 보일 공고: 모집 중이고 다른 공고의 중복 등록이 아니다."""
+        return self.is_open(n) and n["notice_id"] not in self.duplicate_of
 
     def reload_reviews(self, service_root=None) -> dict:
         """검수 결과(정답셋 + 서비스 검수 큐 ingest)를 다시 읽어 붙인다. API를 다시 띄우지 않고 판정에 반영한다.
@@ -78,20 +101,22 @@ class Engine:
         before = sum(1 for n in self.notices if "gold_requirements" in n)
         gold_bridge.detach(self.notices)
         self.gold_notices = gold_bridge.attach(self.notices, gold)
+        self.refresh_duplicates()  # 검수 요건이 붙은 쪽을 남기므로 다시 정한다
         return {"before": before, "after": self.gold_notices,
                 "reviewed": sum(1 for n in self.notices if n.get("gold_requirements") and n["text_requirements"] == "reviewed")}
 
     def is_open(self, n: dict) -> bool:
         if not n["is_open"]:
             return False
-        return not (n.get("deadline") and n["apply_status_kind"] == "DATE_RANGE" and n["deadline"] < TODAY)
+        return not (n.get("deadline") and n["apply_status_kind"] == "DATE_RANGE" and n["deadline"] < self.reference_date.isoformat())
 
     def evaluate_all(self, prof: Profile, include_closed: bool = False, opts: RuleOptions = DEFAULT_OPTIONS) -> list[dict]:
         out = []
+        today = self.reference_date
         for n in self.notices:
-            if not include_closed and not self.is_open(n):
+            if not include_closed and not self.is_listed(n):
                 continue
-            out.append(evaluate_notice(n, prof, self.rg, opts, today=date.fromisoformat(TODAY)))
+            out.append(evaluate_notice(n, prof, self.rg, opts, today=today))
         return out
 
     def query(self, prof: Profile, question: str = "", top: int = 10, include_closed: bool = False, source: str | None = None,

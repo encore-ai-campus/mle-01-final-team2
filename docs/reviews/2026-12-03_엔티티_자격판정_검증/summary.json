@@ -1,0 +1,480 @@
+{
+  "date": "2026-12-03",
+  "branch": "진명/review-feedback-1202",
+  "status": "정규화·규칙 구현 검토 및 확인된 오류 수정·로컬 검증 완료. 남은 설계 한계는 별도 기록.",
+  "entity_normalization": {
+    "organization": "추측한 접두 이름 병합 중단, 확인된 괄호 약칭만 통일, 가운뎃점 정규화",
+    "region": "충돌·모르는 상위 지역 보존, 일반구 해소, 미등록 코드·미검수 묶음 UNKNOWN",
+    "industry_and_concepts": "열린 목록 전체를 단일 개념으로 확정하지 않음, 업종 코드 형식 확인",
+    "certification": "확인된 별칭·정확한 이름 비교. 부분 문자열 포함으로 충족시키지 않음"
+  },
+  "eligibility": "hard 실패 증명, 조건별 기준일 보존, 단위·값 형식 검증, 미래 날짜, 가정 논리의 승인 방지, SME 사실 타입 및 기준 파일 갱신 반영",
+  "independent_checks": {
+    "counts": {
+      "formal_strength_logic": 648,
+      "numeric_and_unit_cases": 2000,
+      "canonical_concepts": 49
+    },
+    "failures": [],
+    "invalid_concept_targets": [],
+    "existing_org_corpus": {
+      "source": "기존 점검용 기관명. 과거에 사용한 자료여서 독립 정답으로 간주하지 않음.",
+      "names": 14341,
+      "normalized_groups": 14016,
+      "merged_groups": 259
+    },
+    "local_org_impact": {
+      "raw_unique": 1407,
+      "before_group_count": 1188,
+      "after_group_count": 1226,
+      "old_groups_no_longer_forced_together": [
+        [
+          "서울창업센터 관악",
+          "서울창업센터 관"
+        ],
+        [
+          "엠와이소셜컴퍼니(MYSC)",
+          "엠와이소셜컴퍼니",
+          "(주)엠와이소셜컴퍼니",
+          "주식회사 엠와이소셜컴퍼니"
+        ],
+        [
+          "소상공인시장진흥공단",
+          "소상공인시장진흥공"
+        ],
+        [
+          "군포산업진흥원",
+          "군포산업진흥원장"
+        ],
+        [
+          "창업진흥원 원스톱지원실",
+          "창업진흥원 원스톱지원"
+        ],
+        [
+          "한국저작권보호원장",
+          "한국저작권보호원"
+        ],
+        [
+          "중소벤처기업진흥공단",
+          "중소벤처기업진흥공"
+        ],
+        [
+          "중소상공인희망재",
+          "중소상공인희망재단",
+          "재단법인 중소상공인희망재단",
+          "(재)중소상공인희망재단"
+        ],
+        [
+          "서울바이오허브사업단",
+          "서울바이오허브사업단장"
+        ],
+        [
+          "전북지식재산센터",
+          "전북지식재산센터장"
+        ],
+        [
+          "사천시청년센터장",
+          "사천시청년센터"
+        ],
+        [
+          "서울특별시 서대문구청",
+          "서울특별시 서대문구청장"
+        ],
+        [
+          "(재)여성기업종합지원센터 제주센",
+          "(재)여성기업종합지원센터 제주센터"
+        ],
+        [
+          "성남산업진흥",
+          "성남산업진흥원"
+        ],
+        [
+          "단국대학교 기술지주회",
+          "단국대학교 기술지주회사",
+          "주식회사 단국대학교 기술지주회사"
+        ],
+        [
+          "전남광주통합특별시 북구청장",
+          "전남광주통합특별시 북구청"
+        ],
+        [
+          "(사)한국무역협회",
+          "한국무역협회",
+          "한국무역협"
+        ],
+        [
+          "한양대학교 ERICA 캠퍼스혁신파크사업단",
+          "한양대학교  ERICA 캠퍼스혁신파크사업단",
+          "한양대학교 ERICA 캠퍼스혁신파크사업"
+        ],
+        [
+          "(재)성북문화재",
+          "(재)성북문화재단",
+          "재단법인 성북문화재단"
+        ],
+        [
+          "한국여성벤처협회",
+          "(사)한국여성벤처협회",
+          "한국여성벤처협회장"
+        ],
+        [
+          "재단법인 강원창조경제혁신센터",
+          "강원창조경제혁신센터",
+          "(재)강원창조경제혁신센터",
+          "(재)강원창조경제혁신센"
+        ],
+        [
+          "메이커스쿨 도봉",
+          "메이커스쿨  도"
+        ],
+        [
+          "경기도사회적경제원",
+          "경기도사회적경제"
+        ],
+        [
+          "(재)경기도경제과학진흥원",
+          "재단법인 경기도경제과학진흥원",
+          "경기도경제과학진흥",
+          "경기도경제과학진흥원"
+        ],
+        [
+          "(재)서울경제진흥",
+          "서울경제진흥원",
+          "(재)서울경제진흥원",
+          "재단법인 서울경제진흥원",
+          "서울경제진흥원(SBA)"
+        ],
+        [
+          "서울기후테크산업지원센터장",
+          "서울기후테크산업지원센터"
+        ],
+        [
+          "부산광역시 북구청장",
+          "부산광역시 북구청"
+        ],
+        [
+          "한국관광공",
+          "한국관광공사"
+        ],
+        [
+          "성북구중장년기술창업센터장",
+          "성북구 중장년 기술창업센터"
+        ],
+        [
+          "동국대학교 창업보육센",
+          "동국대학교 창업보육센터"
+        ],
+        [
+          "대구디지털혁신진흥원",
+          "(재)대구디지털혁신진흥",
+          "(재)대구디지털혁신진흥원"
+        ],
+        [
+          "성북구청장",
+          "성북구청"
+        ],
+        [
+          "부산대학교병원장",
+          "부산대학교병원"
+        ],
+        [
+          "국립공주대학교 산학협력",
+          "국립공주대학교 산학협력단"
+        ],
+        [
+          "서울핀테크",
+          "서울핀테크랩"
+        ],
+        [
+          "한국지능정보사회진흥",
+          "한국지능정보사회진흥원"
+        ],
+        [
+          "울산과학기술원(UNIST)",
+          "울산과학기술원"
+        ]
+      ]
+    },
+    "source_unchanged_during_validation": true,
+    "external_model_calls": 0,
+    "db_writes": 0
+  },
+  "real_data_impact": {
+    "notices": 5259,
+    "synthetic_profiles": 12,
+    "notice_profile_pairs": 63108,
+    "reference_date": "2026-12-03",
+    "seed": 612048,
+    "verdict_changes": {
+      "NOT_ELIGIBLE -> NEEDS_CHECK": 35
+    },
+    "condition_changes": {
+      "region -> UNSATISFIED -> UNKNOWN": 11,
+      "business_age -> SATISFIED -> UNKNOWN": 6,
+      "business_age -> UNSATISFIED -> UNKNOWN": 2
+    },
+    "examples": [
+      {
+        "notice_id": "BIZINFO:PBLN_000000000126715",
+        "profile_index": 1,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:178507",
+        "profile_index": 1,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:177292",
+        "profile_index": 1,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "BIZINFO:PBLN_000000000126715",
+        "profile_index": 2,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:179386",
+        "profile_index": 2,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:178507",
+        "profile_index": 2,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:177292",
+        "profile_index": 2,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "BIZINFO:PBLN_000000000126715",
+        "profile_index": 3,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:179386",
+        "profile_index": 3,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:178507",
+        "profile_index": 3,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:177292",
+        "profile_index": 3,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "BIZINFO:PBLN_000000000126715",
+        "profile_index": 4,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:177292",
+        "profile_index": 4,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "BIZINFO:PBLN_000000000126715",
+        "profile_index": 5,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:179386",
+        "profile_index": 5,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:178507",
+        "profile_index": 5,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:179386",
+        "profile_index": 6,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:178507",
+        "profile_index": 6,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:177292",
+        "profile_index": 6,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "BIZINFO:PBLN_000000000126715",
+        "profile_index": 7,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED"
+        ]
+      }
+    ],
+    "before_source": "이번 작업 시작 전 변경이 없던 evaluator/gold_bridge/label_eval의 HEAD 버전. 원본 정답과 해시 기록은 수정하지 않음.",
+    "before_source_hashes": [
+      "65d0accf5a7a0bcf779a496f298360ea4c317d31208f238b22888b6822e3227f",
+      "f0cad2dd5f8c412b7c2c4ab66744b167000e74bc2acfd2eec2982cfbe9b80cc3",
+      "2876ebe91c6e289cc272987601b5107f2e2ff693cef3bcea3cb6188e05583766"
+    ],
+    "limitation": "실제 데이터에서 변화 범위를 확인한 것이며, 가상 프로필의 실제 정답을 독립 검수한 정확도 측정은 아님."
+  },
+  "full_tests": {
+    "api": {
+      "run": 773,
+      "passed": 738,
+      "skipped": 35,
+      "failed": 0
+    },
+    "tools": {
+      "run": 443,
+      "passed": 439,
+      "skipped": 4,
+      "failed": 0
+    }
+  },
+  "normalization_id_stability_remaining": {
+    "representative_frequency_can_change_id": true,
+    "migration_performed": false
+  },
+  "remaining": [
+    "원천 ID 기반의 안정적인 기관 식별자·기존 관계 이관 방침",
+    "증거가 부족한 약칭·잘린 이름은 같은 기관이어도 별도 그룹으로 남음",
+    "월·일 단위 업력 달력 계산 미지원: UNKNOWN",
+    "최신 법령·공고별 예외·인증의 실제 유효성 확인",
+    "새 실공고와 독립 작성 자격 정답셋 정확도 평가"
+  ],
+  "overfit_controls": [
+    "특정 공고 ID 예외 없음",
+    "기존 임계값·팀 정책을 점수에 맞춰 조정하지 않음",
+    "수정에 쓴 사례는 개발·회귀로 구분",
+    "수학적 참조 계산과 실제 정답 정확도를 구분",
+    "기존 기관명 말뭉치를 새 독립 정답으로 부르지 않음"
+  ],
+  "dataset_sha256": "39be8beeb91538ad50110b5a9f57f5629e925f426ea6441328e2ca07f4393200",
+  "external_llm_calls": 0,
+  "shared_db_access": false,
+  "shared_db_writes": 0,
+  "committed": false,
+  "pushed": false
+}

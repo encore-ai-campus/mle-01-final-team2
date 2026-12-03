@@ -1,0 +1,41 @@
+{
+  "unsafe_prefix_merge": {
+    "다온창업지원": {
+      "org_id": "ORG:a4f2821d79e4",
+      "name": "다온창업지원원",
+      "aliases": [
+        "다온창업지원"
+      ]
+    },
+    "다온창업지원원": {
+      "org_id": "ORG:a4f2821d79e4",
+      "name": "다온창업지원원",
+      "aliases": [
+        "다온창업지원"
+      ]
+    }
+  },
+  "branch_key_collision": true,
+  "nfkc_dot_equal": false,
+  "conflicting_region": [
+    "REGION:1219000000",
+    false
+  ],
+  "unknown_region_result": [
+    "UNSATISFIED",
+    null
+  ],
+  "partial_cert_false_positive": [
+    "SATISFIED",
+    "인증 비벤처기업 보유(입력)"
+  ],
+  "mixed_strength_result": "NOT_ELIGIBLE",
+  "before_sha256": {
+    "tools/graphrag/orgs.py": "cb7775557ee739b1d8fc3bf1f3a5f08b39c4df00ce422acb8f50a55093849f05",
+    "tools/graphrag/label_eval.py": "131ebd2a6d08369871a82bd394409efb91d70fcbdc68d85b7ee049ce9ee2ab2e",
+    "tools/graphrag/evaluator.py": "e6aa613358f58317741956cd8650677590239332e6610309c109ffbe24bbfa3f",
+    "tools/graphrag/gold_bridge.py": "a38b72af4f7288f5364dcf0473dc9c6dee043bcece9648c6672f7bc05c814b68",
+    "tools/graphrag/concept_aliases.py": "ad0d2d61ddf8e6b4beab3ac0c6670fa5828ab5df98f99d5293263c7ddfd5482d",
+    "data/ref/concept_aliases_v0.1.json": "c72c35d23ddc3afcc100468d1c78c7b77ede41a1cc9059599b387f43ddf19fed"
+  }
+}

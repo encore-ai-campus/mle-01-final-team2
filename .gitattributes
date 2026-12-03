@@ -1,4 +1,5 @@
 data/condition_inputs/** -text
+data/sft/conditions_v2/train_plus_silver.jsonl -text
 data/diagnostics/** -text
 data/evaluations/conditions/v1.1/** -text
 data/goldsets/conditions/v1.1/** -text

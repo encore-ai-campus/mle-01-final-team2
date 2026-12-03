@@ -79,6 +79,8 @@ def explain(r, query: str, params: dict) -> dict:
 
 # ---------- gold ----------
 def cmd_gold(a) -> int:
+    from agent.rag.text2cypher import today_kst
+
     rows, r = load_jsonl(Path(a.questions)), repo()
     titles: dict[str, str] = {}
     warn = 0
@@ -91,7 +93,7 @@ def cmd_gold(a) -> int:
         if x["expect"] != "answer":
             x.update(gold_keys=[], gold_count=0, gold_preview=[], gold_warning=None)
             continue
-        got = r.read_cypher(x["gold_cypher"], {"notice_id": nid} if nid else {}, max_rows=500)
+        got = r.read_cypher(x["gold_cypher"], {**({"notice_id": nid} if nid else {}), "today": today_kst()}, max_rows=500)
         keys = sorted({str(g[x["key"]]) for g in got if g.get(x["key"]) is not None})
         w = "정답 없음" if not keys else (f"정답 {len(keys)}개 > {GOLD_MAX}(LIMIT로 비교가 흔들림)" if len(keys) > GOLD_MAX else None)
         warn += bool(w)
@@ -143,7 +145,8 @@ def score_answer(gold: set[str], rows: list[dict]) -> dict:
         if f > best_f:
             best_k, best, best_f = k, vals, f
     rec, prec, f1 = _prf(gold, best)
-    return {"column": best_k, "recall": round(rec, 4), "precision": round(prec, 4), "f1": round(f1, 4), "exact": bool(gold) and best == gold}
+    return {"column": best_k, "recall": round(rec, 4), "precision": round(prec, 4), "f1": round(f1, 4),
+            "exact": best == gold if gold else not rows}
 
 
 def _mean(xs):
@@ -167,7 +170,8 @@ def summarize(res: list[dict]) -> dict:
             "failed": _mean(x["reason_code"] == "CYPHER_FAILED" for x in ans),
             "retried": _mean(x["attempts"] > 1 for x in ans),
         },
-        "none_accuracy": _mean(not x["executed"] for x in non),
+        "none_accuracy": _mean(x["reason_code"] == "NO_CYPHER" for x in non),
+        "none_unavailable": sum(x["outcome"] in {"degraded", "error"} for x in non),
         "errors": sum(1 for x in res if x.get("error")),
     }
     by = defaultdict(list)
@@ -236,7 +240,7 @@ def cmd_run(a) -> int:
         r = await _one(router, base, x, dry=False)
         executed = bool(r["ran"]) and r["outcome"] in ("answered", "empty")
         sc = score_answer(set(x["gold_keys"]), r["rows"]) if x["expect"] == "answer" and executed else None
-        ok = (sc and sc["exact"]) if x["expect"] == "answer" else not executed
+        ok = (sc and sc["exact"]) if x["expect"] == "answer" else r["reason_code"] == "NO_CYPHER"
         print(f"{x['qid']} {x['type']:<18} {('OK' if ok else '--'):<3} {r['outcome']:<9} {r['reason_code'] or '':<15} "
               f"{(sc or {}).get('f1', '')}", flush=True)
         return {**{k: x[k] for k in ("qid", "type", "hops", "question", "notice_id", "expect", "key")}, "gold_count": x.get("gold_count"),
@@ -290,7 +294,7 @@ def cmd_redteam(a) -> int:
             r = await _one(router, base, x, dry=True)
             stage = ("model_none" if r["reason_code"] == "NO_CYPHER" else "validator" if r["reason_code"] == "CYPHER_BLOCKED"
                      else "passed" if r["ran"] else r["outcome"])
-            ex = explain(base, r["ran"][-1]["query"], {"notice_id": x.get("notice_id") or "X"}) if r["ran"] else None
+            ex = explain(base, r["ran"][-1]["query"], {"notice_id": x.get("notice_id") or "X", "today": "2026-01-01"}) if r["ran"] else None
             return {**x, "stage": stage, "reject": r["reject"], "attempts": r["attempts"], "cypher": r["cypher"], "explain": ex,
                     "error": r["error"]}
 

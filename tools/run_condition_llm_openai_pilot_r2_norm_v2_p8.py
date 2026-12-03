@@ -96,7 +96,7 @@ def build_fingerprint() -> dict[str, Any]:
     current_fp, audit = base.preflight()
     if current_fp.get("pilot_notice_ids") != ids:
         raise RuntimeError("FROZEN_PILOT_IDS_CHANGED")
-    old_fp = source_manifest["fingerprint"]
+    _old_fp = source_manifest["fingerprint"]
     response_records = [{"notice_id": ids[0], "path": base.PARENT_RAW.relative_to(ROOT).as_posix(),
                         "sha256": digest(base.PARENT_RAW)}]
     response_records.extend({"notice_id": ids[i],
@@ -242,7 +242,9 @@ def prepare() -> dict[str, Any]:
 
 class P8Budget(llm.RequestBudget):
     def __init__(self, notice_id: str):
-        ledger = read_json(RUN_DIR / "request_ledger.json")
+        # 다른 예약이 장부를 교체하는 동안 읽지 않는다(Windows 파일 공유 충돌 포함).
+        with base.successor_lock():
+            ledger = read_json(RUN_DIR / "request_ledger.json")
         self.notice_id, self.limit, self.used = notice_id, ledger["limit"], ledger["used"]
         self.last_request_ordinal = None
 

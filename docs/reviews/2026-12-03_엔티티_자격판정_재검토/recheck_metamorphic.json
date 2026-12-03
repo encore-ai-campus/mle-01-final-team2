@@ -1,0 +1,8 @@
+{
+  "randomized_region_permutation_cases": 6000,
+  "seed": 612051,
+  "failures": [],
+  "method": "원시 계층 간선의 별도 BFS와 가능한 참·거짓 조합의 OR/부정 계산. 실공고의 독립 자격 정답셋은 아님.",
+  "source_unchanged": true,
+  "external_calls": 0
+}

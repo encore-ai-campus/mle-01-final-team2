@@ -1,0 +1,291 @@
+{
+  "date": "2026-12-03",
+  "branch": "진명/review-feedback-1202",
+  "findings_fixed": [
+    "지역 선택지 순서에 따라 판정이 달라지는 문제",
+    "전국 본문 조건의 불필요한 소재지 요구",
+    "과거 기준일에 현재 숫자만으로 판정",
+    "JSON 기준 파일 내부 구조 미검증"
+  ],
+  "full_tests": {
+    "api": {
+      "run": 781,
+      "passed": 746,
+      "skipped": 35,
+      "failed": 0
+    },
+    "tools": {
+      "run": 443,
+      "passed": 439,
+      "skipped": 4,
+      "failed": 0
+    }
+  },
+  "metamorphic": {
+    "randomized_region_permutation_cases": 6000,
+    "seed": 612051,
+    "failures": [],
+    "method": "원시 계층 간선의 별도 BFS와 가능한 참·거짓 조합의 OR/부정 계산. 실공고의 독립 자격 정답셋은 아님.",
+    "source_unchanged": true,
+    "external_calls": 0
+  },
+  "cumulative_data_impact": {
+    "notices": 5259,
+    "synthetic_profiles": 12,
+    "notice_profile_pairs": 63108,
+    "reference_date": "2026-12-03",
+    "seed": 612048,
+    "verdict_changes": {
+      "NOT_ELIGIBLE -> NEEDS_CHECK": 36
+    },
+    "condition_changes": {
+      "region -> UNSATISFIED -> UNKNOWN": 11,
+      "founder_age -> UNSATISFIED -> UNKNOWN": 2,
+      "business_age -> SATISFIED -> UNKNOWN": 12,
+      "founder_age -> SATISFIED -> UNKNOWN": 9,
+      "business_age -> UNSATISFIED -> UNKNOWN": 4
+    },
+    "examples": [
+      {
+        "notice_id": "BIZINFO:PBLN_000000000126715",
+        "profile_index": 1,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:178507",
+        "profile_index": 1,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:177292",
+        "profile_index": 1,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "BIZINFO:PBLN_000000000126715",
+        "profile_index": 2,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:179386",
+        "profile_index": 2,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:178507",
+        "profile_index": 2,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:177292",
+        "profile_index": 2,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "BIZINFO:PBLN_000000000126715",
+        "profile_index": 3,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:179386",
+        "profile_index": 3,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:178507",
+        "profile_index": 3,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:177292",
+        "profile_index": 3,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "BIZINFO:PBLN_000000000126715",
+        "profile_index": 4,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:177292",
+        "profile_index": 4,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "BIZINFO:PBLN_000000000126715",
+        "profile_index": 5,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:179386",
+        "profile_index": 5,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:178507",
+        "profile_index": 5,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "BIZINFO:PBLN_000000000126715",
+        "profile_index": 6,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:179386",
+        "profile_index": 6,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:178507",
+        "profile_index": 6,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      },
+      {
+        "notice_id": "KSTARTUP:177292",
+        "profile_index": 6,
+        "before": "NOT_ELIGIBLE",
+        "after": "NEEDS_CHECK",
+        "reasons": [
+          "REQ_UNPARSED",
+          "SOFT_CONDITION_UNSATISFIED",
+          "UNKNOWN_CONDITION"
+        ]
+      }
+    ],
+    "before_source": "이번 작업 시작 전 변경이 없던 evaluator/gold_bridge/label_eval의 HEAD 버전. 원본 정답과 해시 기록은 수정하지 않음.",
+    "before_source_hashes": [
+      "65d0accf5a7a0bcf779a496f298360ea4c317d31208f238b22888b6822e3227f",
+      "f0cad2dd5f8c412b7c2c4ab66744b167000e74bc2acfd2eec2982cfbe9b80cc3",
+      "2876ebe91c6e289cc272987601b5107f2e2ff693cef3bcea3cb6188e05583766"
+    ],
+    "limitation": "실제 데이터에서 변화 범위를 확인한 것이며, 가상 프로필의 실제 정답을 독립 검수한 정확도 측정은 아님.",
+    "comparison_scope": "처음 엔티티·규칙 검토 전 HEAD 대비 누적 변화. 바로 직전 수정본만과 비교한 값은 아님."
+  },
+  "source_sha256": {
+    "tools\\graphrag\\evaluator.py": "8429e221850f13f65cdc8a2c0aaab8343035546f4319d7ed996665e44b57c96f",
+    "tools\\graphrag\\definition_rules.py": "4a53a16533bb57018ed788c1d2f62fa676cf5524b68c20af7b742f30b8e4812f",
+    "tests\\test_rule_recheck.py": "b75240f3f86a6fb5efe2d932354b3f86008bbca198cff51ae139b50dbb9af1ee"
+  },
+  "limitations": [
+    "기관 ID 안정성 설계",
+    "월·일 단위 업력 달력 계산",
+    "최신 법령·실제 인증 유효성 확인",
+    "새 독립 실공고 자격 정답셋 정확도 평가"
+  ],
+  "external_llm_calls": 0,
+  "shared_db_access": false,
+  "shared_db_writes": 0,
+  "committed": false,
+  "pushed": false
+}

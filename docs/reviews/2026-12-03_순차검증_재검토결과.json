@@ -1,0 +1,276 @@
+{
+  "date": "2026-12-03",
+  "branch": "진명/review-feedback-1202",
+  "status": "승인한 실제 모델 검증 완료; 후속 수정과 전체 테스트 완료",
+  "local_tests": {
+    "tests": {
+      "run": 753,
+      "passed": 718,
+      "skipped": 35,
+      "failed": 0
+    },
+    "tools": {
+      "run": 443,
+      "passed": 439,
+      "skipped": 4,
+      "failed": 0
+    },
+    "concurrent_budget_repeat": {
+      "run": 25,
+      "failed": 0
+    }
+  },
+  "graph_query_checks": {
+    "explain_queries": 48,
+    "live_checks": [
+      {
+        "case": "expired_reference_multiple_match",
+        "passed": true,
+        "rows": 1,
+        "expired_rows": 0,
+        "scoped": false,
+        "count": null
+      },
+      {
+        "case": "expired_reference_alias",
+        "passed": true,
+        "rows": 1,
+        "expired_rows": 0,
+        "scoped": false,
+        "count": null
+      },
+      {
+        "case": "or_cannot_bypass",
+        "passed": true,
+        "rows": 50,
+        "expired_rows": 0,
+        "scoped": true,
+        "count": null
+      },
+      {
+        "case": "anonymous_notice",
+        "passed": true,
+        "rows": 1,
+        "expired_rows": 0,
+        "scoped": true,
+        "count": 1355
+      },
+      {
+        "case": "all_current_count",
+        "passed": true,
+        "rows": 1,
+        "expired_rows": 0,
+        "scoped": true,
+        "count": 1355
+      }
+    ],
+    "failures": [],
+    "writes": 0
+  },
+  "graph_quality": {
+    "result": "normal",
+    "definition_hash_mismatches": 0,
+    "warning": "요건 없는 공고 1389건; 이전 참고값 1279건"
+  },
+  "export": {
+    "reference_date": "2026-12-03",
+    "export": {
+      "built": "2026-12-03",
+      "nodes": {
+        "Concept": 370,
+        "Notice": 5259,
+        "Requirement": 5048,
+        "Condition": 16756,
+        "ExternalLaw": 44,
+        "LawArticle": 2325,
+        "LawAppendix": 59,
+        "Definition": 23,
+        "Organization": 1188,
+        "SupportCategory": 19
+      },
+      "edges": {
+        "WITHIN": 284,
+        "MEMBER_OF": 35,
+        "SUCCEEDED_BY": 35,
+        "ANNOUNCED_BY": 5259,
+        "IN_SUPPORT_CATEGORY": 5259,
+        "EXECUTED_BY": 987,
+        "HAS_REQUIREMENT": 5048,
+        "HAS_CONDITION": 16756,
+        "ABOUT": 22743,
+        "IS_A": 2,
+        "PART_OF": 2384,
+        "CITES_LAW": 27,
+        "DEFINED_BY": 21
+      },
+      "skipped": {
+        "bizinfo_no_region_condition": 353
+      },
+      "gold_requirements": 39,
+      "note": "구조화 필드 조건과 사람이 검수한 본문 요건(발췌)만 담는다. Aura 적재 여부는 docs/LOAD_Neo4j_적재기록_v0.1.md를 본다."
+    }
+  },
+  "export_expired_open": 0,
+  "development_metrics": {
+    "questions": 60,
+    "answer": 48,
+    "none": 12,
+    "answer_metrics": {
+      "executed": 1.0,
+      "exact": 0.9792,
+      "recall": 0.9583,
+      "precision": 0.9583,
+      "f1": 0.9583,
+      "said_none": 0.0,
+      "blocked": 0.0,
+      "failed": 0.0,
+      "retried": 0.0
+    },
+    "none_accuracy": 1.0,
+    "none_unavailable": 0,
+    "errors": 0,
+    "by_type": {
+      "category": {
+        "n": 2,
+        "hops": 1,
+        "exact": 1.0,
+        "f1": 1.0
+      },
+      "category_concept": {
+        "n": 6,
+        "hops": 4,
+        "exact": 1.0,
+        "f1": 0.8333
+      },
+      "concept_law": {
+        "n": 5,
+        "hops": 4,
+        "exact": 1.0,
+        "f1": 1.0
+      },
+      "concept_notices": {
+        "n": 8,
+        "hops": 3,
+        "exact": 1.0,
+        "f1": 1.0
+      },
+      "notice_conditions": {
+        "n": 3,
+        "hops": 3,
+        "exact": 1.0,
+        "f1": 1.0
+      },
+      "notice_def": {
+        "n": 2,
+        "hops": 5,
+        "exact": 1.0,
+        "f1": 1.0
+      },
+      "notice_law": {
+        "n": 2,
+        "hops": 7,
+        "exact": 1.0,
+        "f1": 1.0
+      },
+      "org": {
+        "n": 2,
+        "hops": 1,
+        "exact": 1.0,
+        "f1": 1.0
+      },
+      "region_concept": {
+        "n": 2,
+        "hops": 5,
+        "exact": 1.0,
+        "f1": 1.0
+      },
+      "region_hierarchy": {
+        "n": 4,
+        "hops": 5,
+        "exact": 0.75,
+        "f1": 0.75
+      },
+      "region_notices": {
+        "n": 4,
+        "hops": 3,
+        "exact": 1.0,
+        "f1": 1.0
+      },
+      "same_executor": {
+        "n": 3,
+        "hops": 2,
+        "exact": 1.0,
+        "f1": 1.0
+      },
+      "same_org": {
+        "n": 5,
+        "hops": 2,
+        "exact": 1.0,
+        "f1": 1.0
+      }
+    },
+    "by_hops": {
+      "1": {
+        "n": 6,
+        "exact": 1.0
+      },
+      "2": {
+        "n": 8,
+        "exact": 1.0
+      },
+      "3": {
+        "n": 19,
+        "exact": 0.9474
+      },
+      "4": {
+        "n": 8,
+        "exact": 1.0
+      },
+      "5+": {
+        "n": 7,
+        "exact": 1.0
+      }
+    }
+  },
+  "development_run_note": "참조 공고 별칭 후속 수정 전 실제 모델 실행. 최종 코드는 별도 Neo4j EXPLAIN 48개·경계 조회 5개와 전체 로컬 테스트로 검증.",
+  "remaining_case": {
+    "id": "G037",
+    "reason": "지역 짧은 이름과 전체 이름의 문자열 차이",
+    "score_exception_added": false
+  },
+  "locked_manifest": {
+    "seed": 612036,
+    "reference_day": "2026-12-03",
+    "new_questions": 32,
+    "development_questions": 60,
+    "type_counts": {
+      "same_org": 4,
+      "notice_conditions": 8,
+      "out_of_schema": 8,
+      "same_executor": 4,
+      "concept_law": 8
+    },
+    "limitation": "엔터티 조합을 새로 만든 자동 평가. 사람 검수와 완전히 새로운 질의 유형의 독립 평가를 대체하지 않음.",
+    "sha256": {
+      "C:\\Users\\Playdata\\Documents\\Codex\\2026-11-25\\11-24-v3-5-90-1\\work\\full_review_20261203\\development_current.jsonl": "fb131fe62f967a46bf152c5465f80167d30b34fda400d9bc37dcae69390c7b2b",
+      "C:\\Users\\Playdata\\Documents\\Codex\\2026-11-25\\11-24-v3-5-90-1\\work\\full_review_20261203\\locked_new_entities.jsonl": "092c924d406115968a004732634b6eb64bbbb97c796064f4573d7555e1adde3e",
+      "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\agent\\rag\\text2cypher.py": "b5beb92155ecfd8e9c99a9166fd6837cb65790db734062b9eab0421d8553a49f",
+      "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\agent\\rag\\cypher_scope.py": "546b9ceb229279d392d484802224bf2c1e154ef90641a3bc66148d3ff9889c33"
+    },
+    "locked_model_runs": 0
+  },
+  "external_pending": {},
+  "not_run": [
+    "수정에 사용하지 않은 새 간접 공격셋 평가",
+    "CRAG 반복 모델 평가",
+    "로컬 Neo4j 적재·동기화·장애 복구",
+    "Terraform 배포 재현"
+  ],
+  "safety": {
+    "shared_db_writes": 0,
+    "committed": false,
+    "pushed": false,
+    "frozen_gold_or_hash_manifest_modified": false
+  },
+  "model_evaluation_summary": "docs\\reviews\\2026-12-03_실모델_검증\\summary.json"
+}

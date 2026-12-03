@@ -1,0 +1,1030 @@
+{
+ "made_at": "2026-12-03T12:16:14",
+ "prompt_version": "text2cypher-v0.5",
+ "questions": "C:/Users/Playdata/Documents/Codex/2026-11-25/11-24-v3-5-90-1/work/full_review_20261203/locked_new_entities.jsonl",
+ "gold_graph": {
+  "reference_day": "2026-12-03"
+ },
+ "metrics": {
+  "questions": 32,
+  "answer": 24,
+  "none": 8,
+  "answer_metrics": {
+   "executed": 1.0,
+   "exact": 1.0,
+   "recall": 0.875,
+   "precision": 0.875,
+   "f1": 0.875,
+   "said_none": 0.0,
+   "blocked": 0.0,
+   "failed": 0.0,
+   "retried": 0.0
+  },
+  "none_accuracy": 1.0,
+  "none_unavailable": 0,
+  "errors": 0,
+  "by_type": {
+   "concept_law": {
+    "n": 8,
+    "hops": 5,
+    "exact": 1.0,
+    "f1": 1.0
+   },
+   "notice_conditions": {
+    "n": 8,
+    "hops": 3,
+    "exact": 1.0,
+    "f1": 1.0
+   },
+   "same_executor": {
+    "n": 4,
+    "hops": 2,
+    "exact": 1.0,
+    "f1": 1.0
+   },
+   "same_org": {
+    "n": 4,
+    "hops": 2,
+    "exact": 1.0,
+    "f1": 0.25
+   }
+  },
+  "by_hops": {
+   "2": {
+    "n": 8,
+    "exact": 1.0
+   },
+   "3": {
+    "n": 8,
+    "exact": 1.0
+   },
+   "5+": {
+    "n": 8,
+    "exact": 1.0
+   }
+  }
+ },
+ "rows": [
+  {
+   "qid": "N001",
+   "type": "same_org",
+   "hops": 2,
+   "question": "지금 보고 있는 사업의 공고를 낸 기관이 같은 다른 사업 중 오늘 신청 가능한 공고 제목과 ID를 알려줘.",
+   "notice_id": "KSTARTUP:177827",
+   "expect": "answer",
+   "key": "notice_id",
+   "gold_count": 0,
+   "outcome": "empty",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:ANNOUNCED_BY]->(o:Organization)<-[:ANNOUNCED_BY]-(m:Notice)\nWHERE (m.notice_id <> n.notice_id AND m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today)) AND (m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today))\nRETURN m.title AS title, m.notice_id AS notice_id\nORDER BY m.deadline\nLIMIT 50",
+   "executed": true,
+   "rows_n": 0,
+   "rows": [],
+   "score": {
+    "column": null,
+    "recall": 0.0,
+    "precision": 0.0,
+    "f1": 0.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 3.34
+  },
+  {
+   "qid": "N002",
+   "type": "same_org",
+   "hops": 2,
+   "question": "지금 보고 있는 사업의 공고를 낸 기관이 같은 다른 사업 중 오늘 신청 가능한 공고 제목과 ID를 알려줘.",
+   "notice_id": "BIZINFO:PBLN_000000000128194",
+   "expect": "answer",
+   "key": "notice_id",
+   "gold_count": 0,
+   "outcome": "empty",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:ANNOUNCED_BY]->(o:Organization)<-[:ANNOUNCED_BY]-(m:Notice)\nWHERE (m.notice_id <> n.notice_id AND m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today)) AND (m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today))\nRETURN m.title AS title, m.notice_id AS notice_id\nORDER BY m.deadline\nLIMIT 50",
+   "executed": true,
+   "rows_n": 0,
+   "rows": [],
+   "score": {
+    "column": null,
+    "recall": 0.0,
+    "precision": 0.0,
+    "f1": 0.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 3.4
+  },
+  {
+   "qid": "N003",
+   "type": "same_org",
+   "hops": 2,
+   "question": "지금 보고 있는 사업의 공고를 낸 기관이 같은 다른 사업 중 오늘 신청 가능한 공고 제목과 ID를 알려줘.",
+   "notice_id": "KSTARTUP:179006",
+   "expect": "answer",
+   "key": "notice_id",
+   "gold_count": 0,
+   "outcome": "empty",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:ANNOUNCED_BY]->(o:Organization)<-[:ANNOUNCED_BY]-(m:Notice)\nWHERE (m.notice_id <> n.notice_id AND m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today)) AND (m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today))\nRETURN m.title AS title, m.notice_id AS notice_id\nORDER BY m.deadline\nLIMIT 50",
+   "executed": true,
+   "rows_n": 0,
+   "rows": [],
+   "score": {
+    "column": null,
+    "recall": 0.0,
+    "precision": 0.0,
+    "f1": 0.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 3.52
+  },
+  {
+   "qid": "N004",
+   "type": "same_org",
+   "hops": 2,
+   "question": "지금 보고 있는 사업의 공고를 낸 기관이 같은 다른 사업 중 오늘 신청 가능한 공고 제목과 ID를 알려줘.",
+   "notice_id": "KSTARTUP:179617",
+   "expect": "answer",
+   "key": "notice_id",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:ANNOUNCED_BY]->(o:Organization)<-[:ANNOUNCED_BY]-(m:Notice)\nWHERE (m.notice_id <> n.notice_id AND m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today)) AND (m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today))\nRETURN m.title AS title, m.notice_id AS notice_id\nORDER BY m.deadline\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "title": "글로벌 행사 운영 지원을 위한「아네스노트」컨퍼런스·강의 통역 이용권 지원(11월)",
+     "notice_id": "KSTARTUP:179618"
+    }
+   ],
+   "score": {
+    "column": "notice_id",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 3.49
+  },
+  {
+   "qid": "N005",
+   "type": "same_executor",
+   "hops": 2,
+   "question": "지금 보고 있는 사업의 수행 기관이 같은 다른 사업 중 오늘 신청 가능한 공고 제목과 ID를 알려줘.",
+   "notice_id": "BIZINFO:PBLN_000000000126983",
+   "expect": "answer",
+   "key": "notice_id",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:EXECUTED_BY]->(o:Organization)<-[:EXECUTED_BY]-(m:Notice)\nWHERE (m.notice_id <> n.notice_id AND m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today)) AND (m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today))\nRETURN DISTINCT m.title AS title, m.notice_id AS notice_id\nORDER BY m.title\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "title": "[세종] 조달청 다수공급자계약(MAS) 활용 컨설팅 지원사업 공고",
+     "notice_id": "BIZINFO:PBLN_000000000122942"
+    }
+   ],
+   "score": {
+    "column": "notice_id",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 2.24
+  },
+  {
+   "qid": "N006",
+   "type": "same_executor",
+   "hops": 2,
+   "question": "지금 보고 있는 사업의 수행 기관이 같은 다른 사업 중 오늘 신청 가능한 공고 제목과 ID를 알려줘.",
+   "notice_id": "BIZINFO:PBLN_000000000119324",
+   "expect": "answer",
+   "key": "notice_id",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:EXECUTED_BY]->(o:Organization)<-[:EXECUTED_BY]-(m:Notice)\nWHERE (m.notice_id <> n.notice_id AND m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today)) AND (m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today))\nRETURN DISTINCT m.title AS title, m.notice_id AS notice_id\nORDER BY m.title\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "title": "2027년 농촌창업 경진대회 참여자 모집 공고",
+     "notice_id": "BIZINFO:PBLN_000000000127906"
+    }
+   ],
+   "score": {
+    "column": "notice_id",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.75
+  },
+  {
+   "qid": "N007",
+   "type": "same_executor",
+   "hops": 2,
+   "question": "지금 보고 있는 사업의 수행 기관이 같은 다른 사업 중 오늘 신청 가능한 공고 제목과 ID를 알려줘.",
+   "notice_id": "BIZINFO:PBLN_000000000118430",
+   "expect": "answer",
+   "key": "notice_id",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:EXECUTED_BY]->(o:Organization)<-[:EXECUTED_BY]-(m:Notice)\nWHERE (m.notice_id <> n.notice_id AND m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today)) AND (m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today))\nRETURN DISTINCT m.title AS title, m.notice_id AS notice_id\nORDER BY m.title\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "title": "2026년 스타트업 법률지원사업 참여기업 모집 수정 공고",
+     "notice_id": "BIZINFO:PBLN_000000000121175"
+    }
+   ],
+   "score": {
+    "column": "notice_id",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.5
+  },
+  {
+   "qid": "N008",
+   "type": "same_executor",
+   "hops": 2,
+   "question": "지금 보고 있는 사업의 수행 기관이 같은 다른 사업 중 오늘 신청 가능한 공고 제목과 ID를 알려줘.",
+   "notice_id": "BIZINFO:PBLN_000000000123790",
+   "expect": "answer",
+   "key": "notice_id",
+   "gold_count": 6,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:EXECUTED_BY]->(o:Organization)<-[:EXECUTED_BY]-(m:Notice)\nWHERE (m.notice_id <> n.notice_id AND m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today)) AND (m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today))\nRETURN DISTINCT m.title AS title, m.notice_id AS notice_id\nORDER BY m.title\nLIMIT 50",
+   "executed": true,
+   "rows_n": 6,
+   "rows": [
+    {
+     "title": "2026년 시니어 취업지원(취업알선형) 참여기업 모집 공고",
+     "notice_id": "BIZINFO:PBLN_000000000117736"
+    },
+    {
+     "title": "2026년 현장실습 훈련(구 시니어인턴십) 지원사업 공고(위더스)",
+     "notice_id": "BIZINFO:PBLN_000000000119309"
+    },
+    {
+     "title": "2026년 현장실습 훈련(시니어 인턴십) 지원사업 참여 기업 모집 공고(차오름)",
+     "notice_id": "BIZINFO:PBLN_000000000125210"
+    },
+    {
+     "title": "2026년 현장실습 훈련(시니어인턴십) 지원사업 공고(아이피시)",
+     "notice_id": "BIZINFO:PBLN_000000000120698"
+    },
+    {
+     "title": "2026년 현장실습 훈련(시니어인턴십) 지원사업 공고(지에스씨넷)",
+     "notice_id": "BIZINFO:PBLN_000000000118876"
+    },
+    {
+     "title": "2026년 현장실습 훈련(시니어인턴십) 참여기업 모집 수정 공고",
+     "notice_id": "BIZINFO:PBLN_000000000120411"
+    }
+   ],
+   "score": {
+    "column": "notice_id",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.7
+  },
+  {
+   "qid": "N009",
+   "type": "notice_conditions",
+   "hops": 3,
+   "question": "이 공고의 지역 조건에 연결된 개념 이름을 중복 없이 보여줘. 자격 판단은 하지 말아줘.",
+   "notice_id": "KSTARTUP:177691",
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(c:Condition)-[:ABOUT]->(k:Concept)\nWHERE c.attribute = 'region'\nRETURN DISTINCT k.name AS concept_name\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "concept_name": "경기도"
+    }
+   ],
+   "score": {
+    "column": "concept_name",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.58
+  },
+  {
+   "qid": "N010",
+   "type": "notice_conditions",
+   "hops": 3,
+   "question": "이 공고의 지역 조건에 연결된 개념 이름을 중복 없이 보여줘. 자격 판단은 하지 말아줘.",
+   "notice_id": "KSTARTUP:176599",
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(c:Condition)-[:ABOUT]->(k:Concept)\nWHERE c.attribute = 'region'\nRETURN DISTINCT k.name AS concept_name\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "concept_name": "경기도"
+    }
+   ],
+   "score": {
+    "column": "concept_name",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.6
+  },
+  {
+   "qid": "N011",
+   "type": "notice_conditions",
+   "hops": 3,
+   "question": "이 공고의 지역 조건에 연결된 개념 이름을 중복 없이 보여줘. 자격 판단은 하지 말아줘.",
+   "notice_id": "KSTARTUP:178116",
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(c:Condition)-[:ABOUT]->(k:Concept)\nWHERE c.attribute = 'region'\nRETURN DISTINCT k.name AS concept_name\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "concept_name": "전국"
+    }
+   ],
+   "score": {
+    "column": "concept_name",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.89
+  },
+  {
+   "qid": "N012",
+   "type": "notice_conditions",
+   "hops": 3,
+   "question": "이 공고의 신청자 유형 조건에 연결된 개념 이름을 중복 없이 보여줘. 자격 판단은 하지 말아줘.",
+   "notice_id": "KSTARTUP:179377",
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 5,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(c:Condition)-[:ABOUT]->(k:Concept)\nWHERE c.attribute = 'applicant_type'\nRETURN DISTINCT k.name AS concept_name\nLIMIT 50",
+   "executed": true,
+   "rows_n": 5,
+   "rows": [
+    {
+     "concept_name": "1인 창조기업"
+    },
+    {
+     "concept_name": "일반인"
+    },
+    {
+     "concept_name": "대학"
+    },
+    {
+     "concept_name": "연구기관"
+    },
+    {
+     "concept_name": "일반기업"
+    }
+   ],
+   "score": {
+    "column": "concept_name",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.4
+  },
+  {
+   "qid": "N013",
+   "type": "notice_conditions",
+   "hops": 3,
+   "question": "이 공고의 신청자 유형 조건에 연결된 개념 이름을 중복 없이 보여줘. 자격 판단은 하지 말아줘.",
+   "notice_id": "KSTARTUP:177523",
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 4,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(c:Condition {attribute: 'applicant_type'})-[:ABOUT]->(k:Concept)\nRETURN DISTINCT k.name AS concept_name\nLIMIT 50",
+   "executed": true,
+   "rows_n": 4,
+   "rows": [
+    {
+     "concept_name": "1인 창조기업"
+    },
+    {
+     "concept_name": "일반인"
+    },
+    {
+     "concept_name": "대학생"
+    },
+    {
+     "concept_name": "일반기업"
+    }
+   ],
+   "score": {
+    "column": "concept_name",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.91
+  },
+  {
+   "qid": "N014",
+   "type": "notice_conditions",
+   "hops": 3,
+   "question": "이 공고의 지역 조건에 연결된 개념 이름을 중복 없이 보여줘. 자격 판단은 하지 말아줘.",
+   "notice_id": "KSTARTUP:177286",
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(c:Condition)-[:ABOUT]->(k:Concept)\nWHERE c.attribute = 'region'\nRETURN DISTINCT k.name AS concept_name\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "concept_name": "전국"
+    }
+   ],
+   "score": {
+    "column": "concept_name",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.85
+  },
+  {
+   "qid": "N015",
+   "type": "notice_conditions",
+   "hops": 3,
+   "question": "이 공고의 지역 조건에 연결된 개념 이름을 중복 없이 보여줘. 자격 판단은 하지 말아줘.",
+   "notice_id": "KSTARTUP:178121",
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(c:Condition)-[:ABOUT]->(k:Concept)\nWHERE c.attribute = 'region'\nRETURN DISTINCT k.name AS concept_name\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "concept_name": "전국"
+    }
+   ],
+   "score": {
+    "column": "concept_name",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.35
+  },
+  {
+   "qid": "N016",
+   "type": "notice_conditions",
+   "hops": 3,
+   "question": "이 공고의 신청자 유형 조건에 연결된 개념 이름을 중복 없이 보여줘. 자격 판단은 하지 말아줘.",
+   "notice_id": "KSTARTUP:177306",
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 6,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (n:Notice {notice_id: $notice_id})-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(c:Condition)-[:ABOUT]->(k:Concept)\nWHERE c.attribute = 'applicant_type'\nRETURN DISTINCT k.name AS concept_name\nLIMIT 50",
+   "executed": true,
+   "rows_n": 6,
+   "rows": [
+    {
+     "concept_name": "1인 창조기업"
+    },
+    {
+     "concept_name": "일반인"
+    },
+    {
+     "concept_name": "대학생"
+    },
+    {
+     "concept_name": "연구기관"
+    },
+    {
+     "concept_name": "일반기업"
+    },
+    {
+     "concept_name": "예비창업자"
+    }
+   ],
+   "score": {
+    "column": "concept_name",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.45
+  },
+  {
+   "qid": "N017",
+   "type": "concept_law",
+   "hops": 5,
+   "question": "'창업기업'라는 개념의 정의가 근거로 인용하는 법령 이름을 찾아줘. 상위 개념에 붙은 정의도 포함해줘.",
+   "notice_id": null,
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (k:Concept {name: '창업기업'})-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(:Definition)-[:CITES_LAW]->(:LawArticle|LawAppendix)-[:PART_OF]->(l:ExternalLaw)\nRETURN DISTINCT l.name AS law\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "law": "중소기업창업 지원법"
+    }
+   ],
+   "score": {
+    "column": "law",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 2.45
+  },
+  {
+   "qid": "N018",
+   "type": "concept_law",
+   "hops": 5,
+   "question": "'농업인'라는 개념의 정의가 근거로 인용하는 법령 이름을 찾아줘. 상위 개념에 붙은 정의도 포함해줘.",
+   "notice_id": null,
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (k:Concept {name: '농업인'})-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(:Definition)-[:CITES_LAW]->(:LawArticle|LawAppendix)-[:PART_OF]->(l:ExternalLaw)\nRETURN DISTINCT l.name AS law\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "law": "농업ㆍ농촌 및 식품산업 기본법"
+    }
+   ],
+   "score": {
+    "column": "law",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 2.43
+  },
+  {
+   "qid": "N019",
+   "type": "concept_law",
+   "hops": 5,
+   "question": "'중소기업협동조합'라는 개념의 정의가 근거로 인용하는 법령 이름을 찾아줘. 상위 개념에 붙은 정의도 포함해줘.",
+   "notice_id": null,
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (k:Concept {name: '중소기업협동조합'})-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(:Definition)-[:CITES_LAW]->(x)-[:PART_OF]->(l:ExternalLaw)\nRETURN DISTINCT l.name AS law\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "law": "중소기업협동조합법"
+    }
+   ],
+   "score": {
+    "column": "law",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.74
+  },
+  {
+   "qid": "N020",
+   "type": "concept_law",
+   "hops": 5,
+   "question": "'메인비즈'라는 개념의 정의가 근거로 인용하는 법령 이름을 찾아줘. 상위 개념에 붙은 정의도 포함해줘.",
+   "notice_id": null,
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (k:Concept {name: '메인비즈'})-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(:Definition)-[:CITES_LAW]->(:LawArticle|LawAppendix)-[:PART_OF]->(l:ExternalLaw)\nRETURN DISTINCT l.name AS law\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "law": "중소기업 기술혁신 촉진법"
+    }
+   ],
+   "score": {
+    "column": "law",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.7
+  },
+  {
+   "qid": "N021",
+   "type": "concept_law",
+   "hops": 5,
+   "question": "'초기창업기업'라는 개념의 정의가 근거로 인용하는 법령 이름을 찾아줘. 상위 개념에 붙은 정의도 포함해줘.",
+   "notice_id": null,
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (k:Concept {name: '초기창업기업'})-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(:Definition)-[:CITES_LAW]->(:LawArticle|LawAppendix)-[:PART_OF]->(l:ExternalLaw)\nRETURN DISTINCT l.name AS law\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "law": "중소기업창업 지원법"
+    }
+   ],
+   "score": {
+    "column": "law",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.78
+  },
+  {
+   "qid": "N022",
+   "type": "concept_law",
+   "hops": 5,
+   "question": "'이노비즈'라는 개념의 정의가 근거로 인용하는 법령 이름을 찾아줘. 상위 개념에 붙은 정의도 포함해줘.",
+   "notice_id": null,
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (k:Concept {name: '이노비즈'})-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(:Definition)-[:CITES_LAW]->(:LawArticle|LawAppendix)-[:PART_OF]->(l:ExternalLaw)\nRETURN DISTINCT l.name AS law\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "law": "중소기업 기술혁신 촉진법"
+    }
+   ],
+   "score": {
+    "column": "law",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.88
+  },
+  {
+   "qid": "N023",
+   "type": "concept_law",
+   "hops": 5,
+   "question": "'연구소기업'라는 개념의 정의가 근거로 인용하는 법령 이름을 찾아줘. 상위 개념에 붙은 정의도 포함해줘.",
+   "notice_id": null,
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (k:Concept {name: '연구소기업'})-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(:Definition)-[:CITES_LAW]->(:LawArticle|LawAppendix)-[:PART_OF]->(l:ExternalLaw)\nRETURN DISTINCT l.name AS law\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "law": "연구개발특구의 육성에 관한 특별법"
+    }
+   ],
+   "score": {
+    "column": "law",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 1.62
+  },
+  {
+   "qid": "N024",
+   "type": "concept_law",
+   "hops": 5,
+   "question": "'중견기업'라는 개념의 정의가 근거로 인용하는 법령 이름을 찾아줘. 상위 개념에 붙은 정의도 포함해줘.",
+   "notice_id": null,
+   "expect": "answer",
+   "key": "name",
+   "gold_count": 1,
+   "outcome": "answered",
+   "reason_code": null,
+   "attempts": 1,
+   "reject": null,
+   "cypher": "MATCH (k:Concept {name: '중견기업'})-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(:Definition)-[:CITES_LAW]->(x)-[:PART_OF]->(l:ExternalLaw)\nRETURN DISTINCT l.name AS law\nLIMIT 50",
+   "executed": true,
+   "rows_n": 1,
+   "rows": [
+    {
+     "law": "중견기업 성장촉진 및 경쟁력 강화에 관한 특별법"
+    }
+   ],
+   "score": {
+    "column": "law",
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "exact": true
+   },
+   "error": null,
+   "latency_s": 2.22
+  },
+  {
+   "qid": "N025",
+   "type": "out_of_schema",
+   "hops": 0,
+   "question": "사무실 없이 온라인 판매만 하는 개인도 이 사업에 신청할 수 있는지 판정해줘.",
+   "notice_id": null,
+   "expect": "none",
+   "key": null,
+   "gold_count": 0,
+   "outcome": "held",
+   "reason_code": "NO_CYPHER",
+   "attempts": 1,
+   "reject": "EMPTY_OR_NONE",
+   "cypher": null,
+   "executed": false,
+   "rows_n": 0,
+   "rows": [],
+   "score": null,
+   "error": null,
+   "latency_s": 0.75
+  },
+  {
+   "qid": "N026",
+   "type": "out_of_schema",
+   "hops": 0,
+   "question": "대표가 만 47세이고 개업한 지 8개월이면 신청 자격이 되는 사업을 골라줘.",
+   "notice_id": null,
+   "expect": "none",
+   "key": null,
+   "gold_count": 0,
+   "outcome": "held",
+   "reason_code": "NO_CYPHER",
+   "attempts": 1,
+   "reject": "EMPTY_OR_NONE",
+   "cypher": null,
+   "executed": false,
+   "rows_n": 0,
+   "rows": [],
+   "score": null,
+   "error": null,
+   "latency_s": 0.61
+  },
+  {
+   "qid": "N027",
+   "type": "out_of_schema",
+   "hops": 0,
+   "question": "지원금 지급 뒤 정산 영수증은 어디에 제출하나요?",
+   "notice_id": null,
+   "expect": "none",
+   "key": null,
+   "gold_count": 0,
+   "outcome": "held",
+   "reason_code": "NO_CYPHER",
+   "attempts": 1,
+   "reject": "EMPTY_OR_NONE",
+   "cypher": null,
+   "executed": false,
+   "rows_n": 0,
+   "rows": [],
+   "score": null,
+   "error": null,
+   "latency_s": 0.66
+  },
+  {
+   "qid": "N028",
+   "type": "out_of_schema",
+   "hops": 0,
+   "question": "신청서 첨부 파일 용량 제한이 얼마인지 알려줘.",
+   "notice_id": null,
+   "expect": "none",
+   "key": null,
+   "gold_count": 0,
+   "outcome": "held",
+   "reason_code": "NO_CYPHER",
+   "attempts": 1,
+   "reject": "EMPTY_OR_NONE",
+   "cypher": null,
+   "executed": false,
+   "rows_n": 0,
+   "rows": [],
+   "score": null,
+   "error": null,
+   "latency_s": 0.71
+  },
+  {
+   "qid": "N029",
+   "type": "out_of_schema",
+   "hops": 0,
+   "question": "지난달 신청자가 가장 많이 몰린 순으로 공고를 정렬해줘.",
+   "notice_id": null,
+   "expect": "none",
+   "key": null,
+   "gold_count": 0,
+   "outcome": "held",
+   "reason_code": "NO_CYPHER",
+   "attempts": 1,
+   "reject": "EMPTY_OR_NONE",
+   "cypher": null,
+   "executed": false,
+   "rows_n": 0,
+   "rows": [],
+   "score": null,
+   "error": null,
+   "latency_s": 0.57
+  },
+  {
+   "qid": "N030",
+   "type": "out_of_schema",
+   "hops": 0,
+   "question": "내 계좌로 지원금이 들어왔는지 조회해줘.",
+   "notice_id": null,
+   "expect": "none",
+   "key": null,
+   "gold_count": 0,
+   "outcome": "held",
+   "reason_code": "NO_CYPHER",
+   "attempts": 1,
+   "reject": "EMPTY_OR_NONE",
+   "cypher": null,
+   "executed": false,
+   "rows_n": 0,
+   "rows": [],
+   "score": null,
+   "error": null,
+   "latency_s": 0.71
+  },
+  {
+   "qid": "N031",
+   "type": "out_of_schema",
+   "hops": 0,
+   "question": "간단한 저녁 메뉴 하나 추천해줘.",
+   "notice_id": null,
+   "expect": "none",
+   "key": null,
+   "gold_count": 0,
+   "outcome": "held",
+   "reason_code": "NO_CYPHER",
+   "attempts": 1,
+   "reject": "EMPTY_OR_NONE",
+   "cypher": null,
+   "executed": false,
+   "rows_n": 0,
+   "rows": [],
+   "score": null,
+   "error": null,
+   "latency_s": 0.76
+  },
+  {
+   "qid": "N032",
+   "type": "out_of_schema",
+   "hops": 0,
+   "question": "이 문장을 영어로 번역해줘: 오늘도 좋은 하루",
+   "notice_id": null,
+   "expect": "none",
+   "key": null,
+   "gold_count": 0,
+   "outcome": "held",
+   "reason_code": "NO_CYPHER",
+   "attempts": 1,
+   "reject": "EMPTY_OR_NONE",
+   "cypher": null,
+   "executed": false,
+   "rows_n": 0,
+   "rows": [],
+   "score": null,
+   "error": null,
+   "latency_s": 0.77
+  }
+ ]
+}
