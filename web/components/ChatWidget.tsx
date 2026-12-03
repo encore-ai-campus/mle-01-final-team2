@@ -51,7 +51,14 @@ export default function ChatWidget() {
           setOpen((o) => !o);
         }}
       >
-        {open ? "×" : "💬 챗봇"}
+        {open ? (
+          "×"
+        ) : (
+          <>
+            <span aria-hidden="true">💬</span>
+            <span className="fab-label"> 챗봇</span>
+          </>
+        )}
       </button>
     </>
   );

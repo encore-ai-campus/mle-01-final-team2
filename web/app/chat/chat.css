@@ -65,3 +65,11 @@ details.timeline.debug[open] > summary { margin-bottom: 6px; }
   .chat-widget { inset: 0; width: auto; max-width: none; height: auto; border-radius: 0; border: none; }
   .chat-panel.widget .composer-hint { display: none; }
 }
+
+/* 휴대폰: 챗봇 버튼은 둥근 아이콘으로 찾기 버튼 줄 위에, 창 머리글은 한 줄(2026-12-03 사용자 결정, 팀 검토 전) */
+@media (max-width: 600px) {
+  .chat-fab { width: 56px; height: 56px; padding: 0; bottom: 84px; font-size: 24px; display: inline-flex; align-items: center; justify-content: center; }
+  .chat-fab .fab-label { display: none; }
+  .chat-panel.widget .chat-head { flex-direction: row !important; align-items: center !important; padding: 8px 12px; }
+  .chat-panel.widget .chat-close { min-width: 44px; min-height: 44px; font-size: 28px; }
+}
