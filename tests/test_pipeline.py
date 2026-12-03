@@ -157,6 +157,21 @@ class HousekeepingTests(unittest.TestCase):
         self.assertEqual(D.attachment_dir(root).name, "20261124_101546")
 
 
+class AuraSyncArgsTests(unittest.TestCase):
+    def test_prunes_organizations_with_daily_limit(self):
+        from tools.sync_graph_neo4j import KEY
+
+        args = D.aura_sync_args("example.databases.neo4j.io", "20261204_053000", Path("plan.json"))
+        i = args.index("--prune-labels")
+        labels = args[i + 1:args.index("--max-delete")]
+        self.assertEqual(labels, ["Requirement", "Condition", "Organization"])  # 이름이 바뀐 옛 기관 노드도 지운다
+        self.assertTrue(set(labels) <= set(KEY))  # 동기화 도구가 받는 레이블만
+        self.assertIn("--prune", args)
+        self.assertEqual(args[args.index("--max-delete") + 1], str(D.DAILY_MAX_DELETE))
+        self.assertEqual(args[args.index("--confirm-host") + 1], "example.databases.neo4j.io")
+        self.assertEqual(args[args.index("--run-id") + 1], "20261204_053000")
+
+
 class CollectorTests(unittest.TestCase):
     def test_kstartup_since_rolls_365_days(self):
         self.assertEqual(K.default_since(datetime(2026, 12, 1, tzinfo=K.KST)), "2025-12-01")
