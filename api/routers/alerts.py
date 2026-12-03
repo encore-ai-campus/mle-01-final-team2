@@ -33,7 +33,7 @@ from ..repositories.supabase_rest import SupabaseError, SupabaseRest
 router = APIRouter(prefix="/api/me", tags=["alerts"])
 log = logging.getLogger("jiwongak.alerts")
 
-SAVED, SETTINGS, CONDITIONS = "saved_notices", "alert_settings", "user_conditions"
+SAVED, SETTINGS, CONDITIONS, CONSENTS = "saved_notices", "alert_settings", "user_conditions", "consents"
 SAVED_LIMIT = 500  # 한 사용자의 관심 공고 상한(임시 기본값)
 NOTICE_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_:.\-]{0,199}$")
 DEFAULTS = {"email_enabled": False, "deadline_days": 3, "new_notices": False, "condition_id": None, "consent_at": None, "updated_at": None}
@@ -216,6 +216,8 @@ def put_condition(body: ConditionIn, user: CurrentUser = Depends(get_current_use
     """내 기업 조건을 계정에 저장(있으면 덮어쓴다). 알림 설정의 '새 공고 지역' 조건으로도 고를 수 있다."""
     uid, form = _uid(user), _clean_form(body.form)
     now = datetime.now(timezone.utc).isoformat()
+    # '계정에 저장'을 누른 것이 조건 저장 동의다(RLS 정책과 같은 규칙: consents.store_conditions). 다른 동의 칸은 건드리지 않는다
+    _db_call(lambda: db.upsert(CONSENTS, [{"user_id": uid, "store_conditions": True, "updated_at": now}], on_conflict="user_id"))
     row = _default_condition(db, uid)
     if row:
         saved = _db_call(lambda: db.update(CONDITIONS, {"id": f"eq.{row['id']}", "user_id": f"eq.{uid}"},

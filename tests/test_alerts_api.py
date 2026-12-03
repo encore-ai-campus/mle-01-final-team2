@@ -38,7 +38,7 @@ class FakeDb:
     """SupabaseRest와 같은 메서드만 흉내 낸다. 호출한 필터를 남겨 사용자 ID로 걸렀는지 본다."""
 
     def __init__(self):
-        self.tables = {"saved_notices": [], "alert_settings": [],
+        self.tables = {"saved_notices": [], "alert_settings": [], "consents": [],
                        "user_conditions": [{"id": COND_A, "user_id": A, "name": "내 조건", "kind": "SUPPORT"},
                                            {"id": COND_B, "user_id": B, "name": "남의 조건", "kind": "SUPPORT"}]}
         self.calls: list[tuple] = []
@@ -173,6 +173,7 @@ class AlertsApiTest(unittest.TestCase):
         rows = [r for r in self.db.tables["user_conditions"] if r.get("is_default")]
         self.assertEqual((len(rows), rows[0]["user_id"], rows[0]["kind"]), (1, A, "SUPPORT"))
         self.assertTrue(rows[0]["consent_at"])
+        self.assertEqual([(c["user_id"], c["store_conditions"]) for c in self.db.tables["consents"]], [(A, True)])  # 저장 동의도 남긴다
         self.c.put("/api/me/condition", json={"form": {**form, "pre_founder": "no"}})  # 덮어쓴다(새 행 아님)
         self.assertEqual(len([r for r in self.db.tables["user_conditions"] if r.get("is_default")]), 1)
         self.assertEqual(self.c.get("/api/me/condition").json()["form"]["pre_founder"], "no")
@@ -186,6 +187,7 @@ class AlertsApiTest(unittest.TestCase):
             r = self.c.put("/api/me/condition", json={"form": bad})
             self.assertEqual(r.status_code, 422, bad)
         self.assertFalse(any(r.get("is_default") for r in self.db.tables["user_conditions"]))
+        self.assertEqual(self.db.tables["consents"], [])  # 거부되면 동의도 남기지 않는다
 
     def test_not_configured(self):
         del self.app.dependency_overrides[alerts.get_alert_db]
