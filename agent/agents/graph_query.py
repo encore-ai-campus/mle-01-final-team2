@@ -22,7 +22,8 @@ def rows_to_text(rows: list[dict[str, Any]]) -> str:
 
 
 async def run_graph_query(app, request: dict[str, Any]):
-    r = await run_text2cypher(app, request.get("question", ""), request.get("notice_id"))
+    r = await run_text2cypher(app, request.get("question", ""), request.get("notice_id"),
+                            include_closed=bool(request.get("include_closed", False)))
     rows = r["rows"]
     reason = r["reason_code"]
     yield {"type": "retrieval", "agent": AGENT, "mode": "graph", "count": len(rows)}

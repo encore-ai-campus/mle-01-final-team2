@@ -475,6 +475,51 @@ class OrganizationDedupTests(unittest.TestCase):
         self.assertNotEqual(org_key("중소벤처기업부"), org_key("중기부"))  # 약칭은 묶지 않는다
         self.assertNotEqual(org_key("서울산업진흥원"), org_key("서울산업진흥원 본부"))
 
+    def test_duplicate_notices_same_portal(self):
+        """같은 포털·기관·마감일에 제목이 띄어쓰기만 다른 모집 중 공고는 하나만 목록에(2026-12-03). 마감·다른 기관·다른 마감일은 그대로."""
+        from graphrag.duplicates import duplicate_of
+        from graphrag.orgs import org_key
+
+        def n(i, title, org="고용노동부", dl=None, src="BIZINFO", open_=True, gold=False):
+            return {"notice_id": f"{src}:PBLN_{i:015d}", "title": title, "org": org, "deadline": dl, "source": src, "open": open_,
+                    **({"gold_requirements": [1]} if gold else {})}
+        ns = [n(119137, "2026년 청년일자리 도약장려금 참여기업 모집 공고"), n(119490, "2026년 청년일자리도약장려금 참여기업 모집 공고"),
+              n(1, "A 모집"), n(2, "A 모집", open_=False), n(3, "B 모집", org="서울시"), n(4, "B 모집", org="부산시"),
+              n(5, "C 모집", dl="2026-12-01"), n(6, "C 모집", dl="2026-12-31"), n(7, "D 모집", gold=True), n(8, "D 모집")]
+        d = duplicate_of(ns, lambda x: x["open"], org_key)
+        self.assertEqual(d, {"BIZINFO:PBLN_000000000119137": "BIZINFO:PBLN_000000000119490",  # 늦게 올린 것을 남긴다
+                             "BIZINFO:PBLN_000000000000008": "BIZINFO:PBLN_000000000000007"})  # 검수 요건이 있는 쪽을 남긴다
+
+    def test_index_preserves_unverified_prefix_names(self):
+        """길이와 빈도는 동일 기관의 증거가 아니므로 추측으로 병합하지 않는다."""
+        from graphrag.build import org_index
+        idx = org_index(["한국관광공사"] * 3 + ["한국관광공"] + ["메이커스쿨 도봉", "메이커스쿨 도"]
+                        + ["경기테크노파크", "경남테크노파크"] + ["KT&G 상상플래닛 운영"] * 4 + ["KT&G 상상플래닛 운영팀"])
+        self.assertNotEqual(idx["한국관광공"]["org_id"], idx["한국관광공사"]["org_id"])
+        self.assertNotEqual(idx["메이커스쿨 도"]["org_id"], idx["메이커스쿨 도봉"]["org_id"])
+        self.assertNotEqual(idx["경기테크노파크"]["org_id"], idx["경남테크노파크"]["org_id"])
+        self.assertNotEqual(idx["KT&G 상상플래닛 운영"]["org_id"], idx["KT&G 상상플래닛 운영팀"]["org_id"])
+        self.assertEqual(org_index(["인천", "인천시"])["인천"]["name"], "인천")  # 4자 미만은 안 한다
+
+    def test_key_official_abbreviations(self):
+        """ORG-1(2026-12-03): 괄호 속 영문 약칭은 빼고, 이름 전체가 공식 약칭이면 정식 이름(표에 있는 것만)."""
+        from graphrag.build import org_key
+        self.assertNotEqual(org_key("서울경제진흥원(SBA)"), org_key("서울경제진흥원"))  # 현재 사전에 없는 약칭은 보존
+        self.assertEqual(org_key("한국과학기술연구원(KIST)"), org_key("한국과학기술연구원"))
+        self.assertEqual(org_key("KOTRA"), org_key("대한무역투자진흥공사"))
+        self.assertEqual(org_key("KISED"), org_key("창업진흥원"))
+        self.assertNotEqual(org_key("TBC"), org_key("대구테크노파크"))  # 표에 없는 약칭은 추측하지 않는다
+        self.assertEqual(org_key("(서울)RISE사업단"), "(서울)rise사업단")  # 한글 괄호는 그대로
+
+    def test_key_ignores_foundation_and_association_marks(self):
+        """ORG-1(2026-12-03): (재)·재단법인·(사)·사단법인·㈔ 표기만 다른 이름도 한 기관. 직함은 여기서 떼지 않는다(전처리 몫)."""
+        from graphrag.build import org_key
+        same = ["서울경제진흥원", "(재)서울경제진흥원", "재단법인 서울경제진흥원", "재단법인서울경제진흥원"]
+        self.assertEqual({org_key(n) for n in same}, {"서울경제진흥원"})
+        self.assertEqual(org_key("(사)한국무역협회"), org_key("사단법인 한국무역협회"))
+        self.assertEqual(org_key("㈔한국무역협회"), org_key("한국무역협회"))
+        self.assertNotEqual(org_key("중소벤처기업부 장관"), org_key("중소벤처기업부"))
+
     def test_index_keeps_old_id_for_single_spelling_and_most_used_spelling(self):
         import hashlib
 
@@ -503,7 +548,7 @@ class ConceptAliasTests(unittest.TestCase):
         self.assertEqual(resolve("소상공인 확인"), "CERTIFICATION:소상공인확인")
         self.assertEqual(resolve("사회적 기업"), "CERTIFICATION:사회적기업")  # term_standard 별칭
         self.assertEqual(resolve("바이오ㆍ헬스"), "INDUSTRY:바이오·헬스")  # 가운뎃점 변이
-        self.assertEqual(resolve("전문·과학·기술 서비스업 등"), "INDUSTRY:전문, 과학 및 기술 서비스업")
+        self.assertIsNone(resolve("전문·과학·기술 서비스업 등"))  # 열린 목록 전체를 단일 개념으로 확정하지 않는다
         self.assertIsNone(resolve("인증"))  # 일반 단어는 개념이 아니다
         self.assertIsNone(resolve("기타 시스템 또는 첨단 산업"))  # 열린 목록
         self.assertIsNone(resolve("벤처"))  # 부분 일치는 하지 않는다

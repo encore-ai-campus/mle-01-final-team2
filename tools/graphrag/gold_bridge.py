@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 from .social_economy import social_economy_field
@@ -47,6 +48,7 @@ def to_condition(g: dict, notice_id: str, resolve_region) -> dict | None:
     cond = {"cond_id": g["gold_condition_id"], "notice_id": notice_id, "attribute": attr, "strength": gold_strength(attr), "gold": True,
             "negate": g["condition_type"] == "EXCLUSION", "operator": op, "unit": g.get("unit"), "raw_value": val,
             "source_field": g["source_field"], "evidence": g["raw_text"], "reference_date_type": g.get("reference_date_type"),
+            "reference_date": g.get("reference_date"),
             "review_comment": g.get("review_comment")}
     between = _between(val) if op == "BETWEEN" else None
     if attr in ("business_age", "founder_age", "employee_count", "revenue") and op in NUMERIC and _num(val):
@@ -67,6 +69,15 @@ def to_condition(g: dict, notice_id: str, resolve_region) -> dict | None:
             cond["value"]["exclude"] = True
     else:
         cond["value"] = {"unsupported": True}  # 평가 규칙이 없거나 값 모양이 다르다 → 평가기에서 UNKNOWN
+    if attr in ('business_age', 'founder_age') and str(g.get('unit') or 'YEAR').upper() not in {'YEAR', 'YEARS', '년'}:
+        # 월·일을 년으로 읽지 않는다. 달력 단위 환산이 없는 입력은 미확인으로 남긴다.
+        cond['value'] = {'unsupported': True}
+    if attr == 'employee_count' and str(g.get('unit') or 'PERSON').upper() not in {'PERSON', 'COUNT', '명'}:
+        cond['value'] = {'unsupported': True}
+    if attr in {'certification', 'business_type'} and not cond['value'].get('unsupported'):
+        labels = val if isinstance(val, list) else [val]
+        if not all(isinstance(x, str) and x.strip() for x in labels):
+            cond['value'] = {'unsupported': True}
     if attr == "revenue" and not cond["value"].get("unsupported"):  # 매출은 원으로 맞춘다. 모르는 단위면 판정하지 않는다
         k = REVENUE_SCALE.get(str(g.get("unit") or "KRW"))
         if k is None:
@@ -80,16 +91,16 @@ REVENUE_SCALE = {"KRW": 1, "원": 1, "천원": 1e3, "만원": 1e4, "백만원": 
 
 
 def _num(x) -> bool:
-    return isinstance(x, (int, float)) and not isinstance(x, bool)
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
 
 
 def _between(val) -> dict | None:
     """BETWEEN 값 두 모양: [19, 39] 또는 {"lower": {"value", "inclusive"}, "upper": {...}}."""
-    if isinstance(val, list) and len(val) == 2 and all(_num(x) for x in val):
+    if isinstance(val, list) and len(val) == 2 and all(_num(x) for x in val) and val[0] <= val[1]:
         return {"lo": float(val[0]), "hi": float(val[1]), "lo_inc": True, "hi_inc": True}
     if isinstance(val, dict) and isinstance(val.get("lower"), dict) and isinstance(val.get("upper"), dict):
         lo, hi = val["lower"], val["upper"]
-        if _num(lo.get("value")) and _num(hi.get("value")):
+        if _num(lo.get("value")) and _num(hi.get("value")) and lo['value'] <= hi['value']:
             return {"lo": float(lo["value"]), "hi": float(hi["value"]), "lo_inc": lo.get("inclusive", True) is not False,
                     "hi_inc": hi.get("inclusive", True) is not False}
     return None

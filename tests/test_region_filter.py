@@ -76,11 +76,14 @@ def fake_engine(notices=None):
     from tools.graphrag.search import BM25
 
     e = Engine.__new__(Engine)
+    from datetime import date
+    e._live, e._as_of = False, date(2026, 11, 29)
     e.rg, e.notices, e.input_layer = RG, [dict(n) for n in (notices or NOTICES)], "cleaned"
     e.by_id = {n["notice_id"]: n for n in e.notices}
     e.chunks = [{"chunk_id": f"{n['notice_id']}#title:0", "notice_id": n["notice_id"], "section": "title_body", "origin": "API",
                  "text": n["title"] + " 창업 지원"} for n in e.notices]
     e.bm25 = BM25(e.chunks)
+    e.refresh_duplicates()
     return e
 
 

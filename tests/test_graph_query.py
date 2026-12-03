@@ -49,7 +49,7 @@ class GraphQueryTest(unittest.TestCase):
     def test_passes_notice_id(self):
         with patch("agent.agents.graph_query.run_text2cypher", return_value=fake("empty")) as m:
             asyncio.run(_drain(run_graph_query("app", {"question": "q", "notice_id": "N1"})))
-        m.assert_awaited_once_with("app", "q", "N1")
+        m.assert_awaited_once_with("app", "q", "N1", include_closed=False)
 
 
 async def _drain(gen):

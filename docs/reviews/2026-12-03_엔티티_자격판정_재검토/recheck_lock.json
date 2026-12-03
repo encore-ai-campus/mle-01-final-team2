@@ -1,0 +1,7 @@
+{
+  "source_sha256": {
+    "tools/graphrag/evaluator.py": "8429e221850f13f65cdc8a2c0aaab8343035546f4319d7ed996665e44b57c96f",
+    "tools/graphrag/definition_rules.py": "4a53a16533bb57018ed788c1d2f62fa676cf5524b68c20af7b742f30b8e4812f"
+  },
+  "seed": 612051
+}

@@ -20,6 +20,13 @@ from typing import Any
 log = logging.getLogger("jiwongak.graph")
 MAX_HOPS = 3
 
+
+def _today() -> str:
+    """모집 중 판단에 쓰는 오늘(한국 날짜). Aura의 is_open은 적재 때 값이라 마감일로 한 번 더 거른다(2026-12-03)."""
+    from tools.graphrag.clock import today_kst
+
+    return today_kst().isoformat()
+
 # 정의가 인용한 조항(조문 또는 별표)을 같은 필드로 돌려준다. 별표는 article_no를 "[별표 1]"처럼 만든다
 PROVISION = """CASE WHEN a IS NULL THEN null WHEN a:LawAppendix THEN 'LawAppendix' ELSE 'LawArticle' END AS provision_kind,
                coalesce(a.article_id, a.appendix_id) AS article_id,
@@ -34,11 +41,14 @@ Q_PATHS = f"""MATCH p=(u:Concept {{concept_id: $u}})-[:WITHIN|MEMBER_OF*0..{MAX_
               RETURN t.concept_id AS target, [n IN nodes(p) | {{id: n.concept_id, name: n.name}}] AS nodes,
                      [r IN relationships(p) | type(r)] AS rels ORDER BY length(p)"""
 Q_SAT = f"""MATCH (u:Concept {{concept_id: $u}})-[:WITHIN|MEMBER_OF*0..{MAX_HOPS}]->(:Concept)<-[:ABOUT]-(:Condition {{attribute: 'region'}})
-            <-[:HAS_CONDITION]-(:Requirement)<-[:HAS_REQUIREMENT]-(n:Notice {{is_open: true}}) RETURN DISTINCT n.notice_id AS id"""
+            <-[:HAS_CONDITION]-(:Requirement)<-[:HAS_REQUIREMENT]-(n:Notice {{is_open: true}})
+            WHERE n.deadline IS NULL OR n.deadline >= $today RETURN DISTINCT n.notice_id AS id"""
 Q_UNK = f"""MATCH (t:Concept)-[:WITHIN|MEMBER_OF*1..{MAX_HOPS}]->(:Concept {{concept_id: $u}}) MATCH (t)<-[:ABOUT]-(:Condition {{attribute: 'region'}})
-            <-[:HAS_CONDITION]-(:Requirement)<-[:HAS_REQUIREMENT]-(n:Notice {{is_open: true}}) RETURN DISTINCT n.notice_id AS id"""
+            <-[:HAS_CONDITION]-(:Requirement)<-[:HAS_REQUIREMENT]-(n:Notice {{is_open: true}})
+            WHERE n.deadline IS NULL OR n.deadline >= $today RETURN DISTINCT n.notice_id AS id"""
 Q_NATIONWIDE = """MATCH (:Concept {concept_id: 'REGION:NATIONWIDE'})<-[:ABOUT]-(:Condition {attribute: 'region'})
-                  <-[:HAS_CONDITION]-(:Requirement)<-[:HAS_REQUIREMENT]-(n:Notice {is_open: true}) RETURN DISTINCT n.notice_id AS id"""
+                  <-[:HAS_CONDITION]-(:Requirement)<-[:HAS_REQUIREMENT]-(n:Notice {is_open: true})
+                  WHERE n.deadline IS NULL OR n.deadline >= $today RETURN DISTINCT n.notice_id AS id"""
 Q_NOTICE = """MATCH (n:Notice {notice_id: $nid})
               OPTIONAL MATCH (n)-[:HAS_REQUIREMENT]->(q:Requirement)-[:HAS_CONDITION]->(c:Condition)
               OPTIONAL MATCH (c)-[:ABOUT]->(k:Concept)
@@ -170,18 +180,18 @@ class Neo4jGraphRepository:
     def region_candidates(self, user_region: str | None) -> dict[str, set[str]]:
         """지역 조건만 본 후보. sat=경로로 충족, unk=사용자가 상위 지역만 입력, nationwide=전국 대상. 질의 한 번."""
         out: dict[str, set[str]] = {"sat": set(), "unk": set(), "nationwide": set()}
-        for r in self._read(Q_CANDIDATES, u=user_region):
+        for r in self._read(Q_CANDIDATES, u=user_region, today=_today()):
             out[r["kind"]].add(r["id"])
         out["unk"] -= out["sat"]
         return out
 
     def region_candidates_split(self, user_region: str | None) -> dict[str, set[str]]:
         """예전 방식(질의 3번). 측정·회귀 비교용으로만 남긴다(tools/measure_service_latency.py)."""
-        nation = {r["id"] for r in self._read(Q_NATIONWIDE)}
+        nation = {r["id"] for r in self._read(Q_NATIONWIDE, today=_today())}
         if not user_region:
             return {"sat": set(), "unk": set(), "nationwide": nation}
-        sat = {r["id"] for r in self._read(Q_SAT, u=user_region)}
-        unk = {r["id"] for r in self._read(Q_UNK, u=user_region)} - sat
+        sat = {r["id"] for r in self._read(Q_SAT, u=user_region, today=_today())}
+        unk = {r["id"] for r in self._read(Q_UNK, u=user_region, today=_today())} - sat
         return {"sat": sat, "unk": unk, "nationwide": nation}
 
     def condition_paths(self, user_region: str | None, cond_ids: list[str]) -> list[dict]:

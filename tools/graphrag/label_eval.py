@@ -43,16 +43,20 @@ def resolve_region(text: str | None) -> tuple[str | None, bool]:
     g = rg()
     tokens = [t for t in re.split(r"\s+", text.strip()) if t]
     if len(tokens) > 1:  # '광주 남구'처럼 상위 지역이 앞에 있으면 동명 시군구를 그 안에서 좁힌다
-        parent, _ = resolve_region(" ".join(tokens[:-1]))
+        parent, ambiguous = resolve_region(" ".join(tokens[:-1]))
+        if not parent or ambiguous:
+            return None, True
         last = tokens[-1]
         if parent:
             ids = []
             for c in (last, re.sub("(" + "|".join(SUFFIX) + ")$", "", last)):
-                ids = [r for r in g.find_by_name(c) if g.nodes[r].get("level") in ("SIDO", "SIGUNGU") and parent in g.ancestors(r)]
+                ids = [r for r in g.find_by_name(c) if g.nodes[r].get("level") in ("SIDO", "SIGUNGU", "GU") and parent in g.ancestors(r)]
                 if not ids and len(c) >= 2:
-                    ids = [r for s in ("시", "군", "구") for r in g.find_by_name(c + s) if g.nodes[r].get("level") == "SIGUNGU" and parent in g.ancestors(r)]
+                    ids = [r for s in ("시", "군", "구") for r in g.find_by_name(c + s) if g.nodes[r].get("level") in ("SIGUNGU", "GU") and parent in g.ancestors(r)]
                 if len(ids) == 1:
                     return ids[0], False
+        # 상위 지역과 맞지 않는 하위 이름을 단독 이름으로 다시 해석하지 않는다.
+        return None, True
     for tok in reversed(tokens):
         cands = [tok, re.sub("(" + "|".join(SUFFIX) + ")$", "", tok)]
         for c in cands:
@@ -61,9 +65,9 @@ def resolve_region(text: str | None) -> tuple[str | None, bool]:
             rid = g.sido_abbr.get(c) or g.legacy_abbr.get(c)
             if rid:
                 return rid, False
-            ids = [r for r in g.find_by_name(c) if g.nodes[r].get("level") in ("SIDO", "SIGUNGU")]
+            ids = [r for r in g.find_by_name(c) if g.nodes[r].get("level") in ("SIDO", "SIGUNGU", "GU")]
             if not ids and len(c) >= 2:
-                ids = [r for s in ("시", "군", "구") for r in g.find_by_name(c + s) if g.nodes[r].get("level") == "SIGUNGU"]
+                ids = [r for s in ("시", "군", "구") for r in g.find_by_name(c + s) if g.nodes[r].get("level") in ("SIGUNGU", "GU")]
             if len(ids) == 1:
                 return ids[0], False
             if len(ids) > 1:

@@ -12,13 +12,10 @@ from __future__ import annotations
 import hashlib
 import json
 import random
-import re
 import sqlite3
 import sys
 import time
-import unicodedata
 from collections import Counter
-from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
 
@@ -27,41 +24,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from graphrag import concepts_laws  # noqa: E402
 from graphrag.condition_schema import requirement_groups, unify  # noqa: E402
 from graphrag.engine import Engine  # noqa: E402
+from graphrag.orgs import _ORG_SEP, _org_key_base, org_index, org_key  # noqa: E402,F401  (예전 경로 호환)
 from graphrag.evaluator import BOUNDARY_YEARS, DEFAULT_OPTIONS, NOT_ELIGIBLE, Profile, evaluate_notice  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[2] / "data" / "graph"
 CONCEPT_ATTRS = ("region", "applicant_type", "company_size", "industry", "certification", "business_type")  # ABOUT로 개념을 가리켜야 하는 조건 속성(점검 V9)
-
-# 기관 이름 비교 키에서 지우는 것: 공백·가운뎃점, 법인 표기. ㈜는 NFKC 뒤 (주)가 된다
-_ORG_SEP = re.compile(r"[\s·ㆍ・‧]+")
-_ORG_CORP = re.compile(r"\(주\)|주식회사")
-
-
-def org_key(name: str) -> str:
-    """기관 이름 비교 키. 띄어쓰기·법인 표기만 다른 이름(예: '(주)리벤처스'·'주식회사 리벤처스')을 같은 기관으로 본다."""
-    return _ORG_CORP.sub("", _ORG_SEP.sub("", unicodedata.normalize("NFKC", name))).lower()
-
-
-def org_index(names: Iterable[str]) -> dict[str, dict]:
-    """원문 기관 이름들 -> {원문 이름(strip): {"org_id", "name"(대표 표기), "aliases"(다른 표기)}}.
-
-    같은 비교 키의 이름은 한 기관이다(2026-12-02 정규화 점검 P1, 사용자 결정·팀장 요청).
-    대표 표기는 가장 많이 쓰인 표기(같으면 짧은 것, 그다음 가나다순)이고, id는 대표 표기의 해시다.
-    그래서 표기가 하나뿐인 기관의 id는 예전(원문 이름 해시)과 같고, 중복 묶음만 바뀐다.
-    """
-    counts = Counter(n.strip() for n in names if n and n.strip())
-    groups: dict[str, list[str]] = {}
-    for n in counts:
-        groups.setdefault(org_key(n), []).append(n)
-    out: dict[str, dict] = {}
-    for variants in groups.values():
-        rep = min(variants, key=lambda v: (-counts[v], len(v), v))
-        info = {"org_id": f"ORG:{hashlib.sha1(rep.encode()).hexdigest()[:12]}", "name": rep,
-                "aliases": sorted(v for v in variants if v != rep)}
-        for v in variants:
-            out[v] = info
-    return out
-
 
 def gold_about(c: dict) -> tuple[list[str], list[str]]:
     """검수 조건 -> (ABOUT으로 이을 개념 ID, 못 이은 표기). 판정에는 쓰지 않는다(2026-11-28 사용자 결정, 팀 검토 전).
@@ -110,7 +77,9 @@ def export(e: Engine) -> dict:
     for n in e.notices:
         nid = n["notice_id"]
         node = {"label": "Notice", "notice_id": nid, "source_system": n["source"], "title": n["title"], "detail_url": n["detail_url"],
-                "deadline": n.get("deadline"), "apply_status_kind": n["apply_status_kind"], "is_open": n["is_open"], "fetched_at": n["fetched_at"],
+                # is_open은 수집 때 값이 아니라 기준일(스냅숏 날짜)의 마감까지 본 값(engine.is_open). 2026-12-03: Aura에 마감 지난 공고가
+                # 모집 중으로 남아 그래프 질의(Text2Cypher·후보 질의)가 지난 공고를 냈다
+                "deadline": n.get("deadline"), "apply_status_kind": n["apply_status_kind"], "is_open": e.is_open(n), "fetched_at": n["fetched_at"],
                 "text_requirements": n["text_requirements"]}
         conditions = n["conditions"]
         if n["source"] == "BIZINFO" and DEFAULT_OPTIONS.c6_bizinfo_org_region == "drop":
@@ -173,7 +142,8 @@ def export(e: Engine) -> dict:
                 node = {"label": "Condition", "cond_id": c["cond_id"], "cond_type": "ATOM", "attribute": c["attribute"],
                         "operator": None if v.get("unsupported") else c["operator"], "strength": c["strength"], "negate": c["negate"],
                         "value": json.dumps(v if not v.get("unsupported") else c["raw_value"], ensure_ascii=False), "evidence_source": "NOTICE_TEXT",
-                        "reviewed": True, "ref_date_kind": c.get("reference_date_type") or "UNKNOWN"}
+                        "reviewed": True, "ref_date_kind": c.get("reference_date_type") or "UNKNOWN",
+                        "ref_date_value": c.get("reference_date")}
                 if v.get("unsupported"):
                     node["unknown_reason"] = "no_evaluation_rule"
                 ids, missing = gold_about(c)
@@ -295,7 +265,7 @@ def compare(e: Engine, n_profiles: int = 300, seed: int = 20261124) -> dict:
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "stats"
-    eng = Engine()
+    eng = Engine(live=cmd == "export")
     if cmd == "export":
         print(json.dumps(export(eng), ensure_ascii=False, indent=1, default=dict))
     elif cmd == "compare":

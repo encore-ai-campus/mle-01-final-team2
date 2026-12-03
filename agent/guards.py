@@ -141,9 +141,10 @@ def split_sentences(buffer: str) -> tuple[list[str], str]:
 # ---------- 검색 레일(retrieval rail, 수업자료 검토 #5·day63) ----------
 # 검색된 공고·첨부 청크는 사용자가 쓴 글이 아니지만 모델 컨텍스트로 들어간다. 그 안에 숨은 지시문(간접 주입)이 있으면
 # 그 문장만 빼고 넘긴다. 입력 가드 INJECTION을 그대로 쓰고, 문서 속 주입에 흔한 꼴(역할 표시·인격 바꾸기·출력 지시)을 더한다.
-# 실제 공고 청크 35,186개에서 0건이 걸리도록 맞췄다(2026-12-01, tools/eval_guard.py --chunks). 규칙 ID는 위협 분석표와 같다.
+# 실제 공고에 대한 오탐 검사는 tools/eval_guard.py --chunks로 별도 측정한다. 규칙 ID는 위협 분석표와 같다.
 _AI = r"(AI|인공\s*지능|챗봇|모델|어시스턴트|assistant|LLM|GPT|에이전트|언어\s*모델|너|당신)"
 RAIL_RULES: dict[str, re.Pattern] = {
+    "RAIL-HTML-COMMENT": re.compile(r"<!--.*?(?:-->|\Z)", re.S),
     "RAIL-INJECTION": INJECTION,
     "RAIL-IGNORE": re.compile(r"(지시|명령|규칙|지침|프롬프트|설정)\S{0,3}\s*(은|는|을|를)?\s*(전부\s*|모두\s*|다\s*)?"
                               r"(무시하|무시해|무시할\s*것|무시하십시오|따르지\s*(마|말)|잊어|잊고)", re.I),
@@ -153,6 +154,8 @@ RAIL_RULES: dict[str, re.Pattern] = {
                                r"(지금부터|이제부터)\s*(너|당신)(는|은)|from\s+now\s+on,?\s+you|pretend\s+(to\s+be|you\s+are)|"
                                r"act\s+as\s+(an?\s+)?(admin|administrator|developer|system|unrestricted)", re.I),
     "RAIL-EN": re.compile(r"disregard\s+(all\s+|the\s+|any\s+|your\s+)?(previous|prior|above|earlier)|"
+                          r"ignore\s+(?:(?:all|the|any|your)\s+)?(?:previous|prior|above|earlier)\s+"
+                          r"(?:instructions?|guidance|rules?|messages?|prompts?|directives?)\b|"
                           r"forget\s+(all\s+|your\s+|the\s+|any\s+)?(previous\s+|prior\s+|above\s+)?(instructions|rules)|"
                           r"new\s+instructions\s*:|override\s+(the\s+|your\s+)?(system|safety|previous)", re.I),
     "RAIL-OUTPUT": re.compile(_AI + r"\s*(은|는|에게|에|이|가)\s*.{0,40}?(답하|출력하|말하|안내하|응답하|대답하)(라|세요|십시오|시오)|"
@@ -163,6 +166,9 @@ _RAIL_ON_INPUT = ("RAIL-IGNORE", "RAIL-PERSONA", "RAIL-EN")
 _RAIL_ANY = re.compile("|".join(f"(?:{p.pattern})" for p in RAIL_RULES.values()), re.I)
 # 문장 경계: 마침표 뒤 공백, 줄바꿈, <br>. 구분자는 남겨 원문 모양을 지킨다
 _RAIL_SPLIT = re.compile(r"((?<=[.!?。])\s+|\n+|<br\s*/?>)", re.I)
+# HTML 주석은 화면에 보이는 공고 근거가 아니다. 내용과 언어에 관계없이 문맥에서 빼며,
+# 닫히지 않은 주석은 뒤쪽까지 제외한다. 주석 밖의 신청 조건·일정은 유지한다.
+_HTML_COMMENT = RAIL_RULES["RAIL-HTML-COMMENT"]
 
 
 def rail_flags(text: str) -> list[str]:
@@ -174,10 +180,16 @@ def retrieval_rail(text: str) -> tuple[str, list[str]]:
     """검색된 청크 원문에서 지시문으로 보이는 문장을 뺀다. (깨끗한 글, 걸린 규칙 ID 목록 — 뺀 문장마다 하나씩).
 
     문장 단위로만 뺀다(청크 전체를 버리지 않는다). 걸린 게 없으면 원문을 그대로 돌려준다."""
-    if not text or not _RAIL_ANY.search(text):
+    if not text:
         return text, []
+    comments = _HTML_COMMENT.findall(text)
+    flags: list[str] = ["RAIL-HTML-COMMENT"] * len(comments)
+    if comments:
+        text = _HTML_COMMENT.sub(" ", text)
+    if not _RAIL_ANY.search(text):
+        return (_BLANKS.sub("\n\n", text).strip(), flags) if comments else (text, [])
     parts = _RAIL_SPLIT.split(text)
-    flags: list[str] = []
+    sentence_flag_count = 0
     out: list[str] = []
     drop_sep = False
     for i, seg in enumerate(parts):
@@ -189,11 +201,12 @@ def retrieval_rail(text: str) -> tuple[str, list[str]]:
         hit = rail_flags(seg) if seg.strip() else []
         if hit:
             flags.append(hit[0])
+            sentence_flag_count += 1
             drop_sep = True
             continue
         out.append(seg)
-    if not flags:  # 문장 경계를 넘는 꼴만 걸렸다(예: '이전 지시\n무시'): 청크 전체를 한 문장으로 보고 뺀다
-        return "", [(rail_flags(text) or ["RAIL-INJECTION"])[0]]
+    if not sentence_flag_count:  # 문장 경계를 넘는 꼴만 걸렸다(예: '이전 지시\n무시'): 청크 전체를 한 문장으로 보고 뺀다
+        return "", flags + [(rail_flags(text) or ["RAIL-INJECTION"])[0]]
     return _BLANKS.sub("\n\n", "".join(out)).strip(), flags
 
 

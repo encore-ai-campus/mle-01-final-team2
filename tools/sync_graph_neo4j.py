@@ -881,7 +881,7 @@ def main(argv: list[str] | None = None) -> int:
         if a.graph_dir.resolve() != GRAPH.resolve():
             ap.error("--build는 기본 --graph-dir(data/graph)에만 쓴다")
         print("그래프 파일 다시 만들기(build.py export)")
-        export(Engine())
+        export(Engine(live=True))
     options = print_options()
 
     # ---- 2. 파일 읽기와 검증(DB 접속 전)

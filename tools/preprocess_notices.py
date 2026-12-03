@@ -23,6 +23,7 @@ import glob
 import hashlib
 import html
 import json
+import os
 import re
 import sys
 from collections import Counter, defaultdict
@@ -36,7 +37,6 @@ from graphrag.regions import REPO, RegionGraph  # noqa: E402
 BIZ = REPO / "data" / "bizinfo"
 TODAY = "2026-11-24"  # main()이 기업마당 수집 날짜(--today)로 바꾼다
 MIN_CHUNK, MAX_CHUNK = 20, 900
-TITLE_SUFFIX = ("본부장", "팀장", "센터장", "원장", "대표", "이사장", "처장", "국장", "부장", "과장", "실장", "소장", "단장", "관장", "총장", "학장", "담당")
 ENTITY = re.compile(r"&(?:[a-zA-Z]{2,8}|#\d{1,5});")
 REDACT = re.compile(r"\[REDACTED[^\]]*\]")
 APPLY_LABELS = {"aply_mthd_onli_rcpt_istc": "온라인 접수", "aply_mthd_eml_rcpt_istc": "이메일 접수", "aply_mthd_vst_rcpt_istc": "방문 접수",
@@ -80,15 +80,12 @@ def split_org(raw: str | None) -> dict:
     """K-Startup 기관 문자열 -> 기관 목록과 직함. 규칙으로만 나누고 원문은 보존한다."""
     raw = (raw or "").strip()
     names, roles, flags = [], [], []
-    for part in [p.strip() for p in raw.split(",") if p.strip()]:
-        toks = part.split()
-        if len(toks) >= 2 and toks[-1].endswith(TITLE_SUFFIX):
-            names.append(" ".join(toks[:-1]))
-            roles.append(toks[-1])
-            flags.append("title_split")
-        else:
-            names.append(part)
-            roles.append(None)
+    # 기관 여럿은 쉼표·빗금·세미콜론으로 나열된다(예: "중소벤처기업부 / 중소벤처기업진흥공단", 2026-12-03 빗금 추가 ORG-1)
+    # 직함은 여기서 떼지 않는다. 예전에는 띄어 쓴 마지막 낱말 전체를 직함으로 봐서 "재단법인 서울창조경제혁신센터장"이
+    # 기관 "재단법인"이 됐다. 직함 떼기는 split_org_titles(ORG-1, org_names.py)가 한 곳에서 한다(2026-12-03).
+    for part in [p.strip() for p in re.split(r"[,/;]", raw) if p.strip()]:
+        names.append(part)
+        roles.append(None)
     if len(names) > 1:
         flags.append("multiple_orgs")
     return {"org_raw": raw, "org_names": names, "org_role_titles": roles, "org_flags": sorted(set(flags))}
@@ -204,6 +201,53 @@ def clean_bizinfo(rg: RegionGraph, report: Counter, changed: Counter) -> tuple[l
                 report["bizinfo_distribution_doc_preview_chunks"] += 1
                 chunks += chunk(nid, "BIZINFO", "att_preview", "ATTACHMENT_PREVIEW", clean_text(t), meta, {"file": it["file"], "note": "배포용 문서의 저장된 미리보기(앞 1,022자). 본문 전체가 아니며 요건 판정 근거로 쓰지 않는다"})
     return notices, chunks
+
+
+def split_org_titles(notices: list[dict], rg: RegionGraph, use_llm: bool = False) -> dict:
+    """공고·수행 기관 이름에서 직함을 뗀다(ORG-1, org_names.py). 원문은 org_raw·executor_org_raw에 남는다.
+
+    split_org(띄어 쓴 직함)가 이미 뗀 이름은 건드리지 않는다. LLM은 use_llm이고 키가 있을 때만 쓴다."""
+    import org_names as O
+
+    names = [O.clean_name(x) for n in notices for x in (n.get("org_names") or [])] + [O.clean_name(n["executor_org_name"]) for n in notices if n.get("executor_org_name")]
+    ask = None
+    if use_llm:
+        try:
+            from dotenv import load_dotenv
+            load_dotenv(REPO / ".env")
+        except ImportError:
+            pass
+        ask = O.openai_asker()
+    sp = O.OrgTitleSplitter(names, (x.get("name") for x in rg.nodes.values()), O.load_table(), ask)
+    changed = []
+    for n in notices:
+        roles = list(n.get("org_role_titles") or [None] * len(n.get("org_names") or []))
+        for i, name in enumerate(n.get("org_names") or []):
+            name = n["org_names"][i] = O.clean_name(name)
+            if i < len(roles) and roles[i]:
+                continue
+            org, title, how = sp.split(name)
+            if title:
+                n["org_names"][i] = org
+                roles[i] = title
+                n["org_flags"] = sorted(set(n.get("org_flags") or []) | {f"title_split_{how}"})
+                changed.append((name, org, title, how))
+        if n.get("org_names"):
+            n["org_role_titles"] = roles
+        if n.get("executor_org_name"):
+            n["executor_org_name"] = O.clean_name(n["executor_org_name"])
+        if n.get("executor_org_name") and not n.get("executor_role_title"):
+            org, title, how = sp.split(n["executor_org_name"])
+            if title:
+                n["executor_org_raw"] = n["executor_org_name"]
+                n["executor_org_name"], n["executor_role_title"] = org, title
+                changed.append((n["executor_org_raw"], org, title, how))
+    if sp.new_entries:
+        O.save_table(sp.table)
+    by_how = Counter(h for *_, h in changed)
+    return {"split": len(changed), "distinct_names": len({c[0] for c in changed}), "by_method": dict(by_how),
+            "llm": {"enabled": bool(ask), "model": getattr(ask, "model", None), "new_table_entries": len(sp.new_entries)},
+            "unresolved_title_like": sp.stats.get("unresolved", 0) + sp.stats.get("llm_undecided", 0)}
 
 
 def read_preview(fname: str) -> str:
@@ -381,6 +425,8 @@ def main() -> None:
     prev = latest.read_text(encoding="utf-8").strip() if latest.exists() else None
     ap.add_argument("--no-latest", action="store_true", help="data/cleaned/LATEST를 바꾸지 않는다(파이프라인이 검증·마감 분리 뒤에 바꾼다)")
     ap.add_argument("--carry-closed-from", default=prev, help="이번 수집에 없는 공고(기업마당·K-Startup)를 이어 올 이전 정리층 폴더 이름(기본: 지금 LATEST). none이면 안 함")
+    ap.add_argument("--org-llm", action="store_true", default=os.environ.get("ORG_TITLE_LLM") == "1",
+                    help="기관 이름 직함 떼기에서 규칙으로 못 푼 이름을 LLM(기본 gpt-4.1-mini)에 묻는다(ORG-1). 결과는 data/ref/org_title_table.json에 저장")
     args = ap.parse_args()
     global TODAY
     TODAY = args.today
@@ -395,6 +441,7 @@ def main() -> None:
         carry_name = (json.loads(old.read_text(encoding="utf-8")).get("carried_closed") or {}).get("from") if old.exists() else None
     cn, cc, carried = carry_closed(REPO / "data" / "cleaned" / carry_name if carry_name else None, bn + kn, bc + kc)
     notices, chunks = bn + cn + kn, bc + cc + kc
+    org_titles = split_org_titles(notices, rg, use_llm=args.org_llm)
     rel = related_groups(notices)
     out = REPO / "data" / "cleaned" / TODAY.replace("-", "")
     out.mkdir(parents=True, exist_ok=True)
@@ -412,6 +459,7 @@ def main() -> None:
            "carried_closed": carried,
            "counts": dict(report), "fields_changed_by_cleaning": dict(sorted(changed.items())),
            "org_split": {"kstartup_with_flags": len(org_review), "title_split": sum(1 for r in org_review if "title_split" in r["flags"]), "multiple_orgs": sum(1 for r in org_review if "multiple_orgs" in r["flags"])},
+           "org_title_split": org_titles,
            "related_group_candidates": {"groups": len({r["related_group_id"] for r in rel}), "notices": len(rel), "with_extension_or_regong_signal": sum(1 for r in rel if r["signals"])},
            "guide_url_malformed": sum(1 for n in kn if n["guide_url_flags"]),
            "validation": validate(notices, chunks, kraw, report)}

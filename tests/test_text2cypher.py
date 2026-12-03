@@ -85,8 +85,10 @@ class ValidateTest(unittest.TestCase):
         examples = re.findall(r"```cypher\n(.*?)```", CYPHER_SYSTEM, re.S)
         self.assertGreaterEqual(len(examples), 4)
         for q in examples:
-            ok, why, _ = validate_cypher(q, {"notice_id"})
+            ok, why, _ = validate_cypher(q, {"notice_id", "today"})
             self.assertTrue(ok, f"{why}: {q}")
+        # 모집 중 공고를 찾는 예시는 마감일도 거른다(is_open은 적재 때 값, 2026-12-03)
+        self.assertTrue(all("$today" in q for q in examples if "is_open = true" in q))
         # 변수를 공유하면 쉼표·여러 MATCH·OPTIONAL MATCH, 별칭 이어 쓰기, 작은 range()는 통과
         for q in ["MATCH (n:Notice)-[:ANNOUNCED_BY]->(o:Organization), (n)-[:IN_SUPPORT_CATEGORY]->(s:SupportCategory) RETURN n.title LIMIT 5",
                   "MATCH (n:Notice) WITH n LIMIT 5 MATCH (n)-[:ANNOUNCED_BY]->(o) RETURN o.name",
@@ -150,7 +152,8 @@ class FlowTest(unittest.TestCase):
         r = run(FakeRouter([f"```cypher\n{GOOD}\n```"]), g)
         self.assertEqual(r["outcome"], "answered")
         self.assertEqual(r["rows"], [{"title": "A"}])
-        self.assertEqual(g.ran, [(GOOD, {"notice_id": "KSTARTUP:1"})])
+        from agent.rag.text2cypher import today_kst
+        self.assertEqual(g.ran, [(GOOD, {"notice_id": "KSTARTUP:1", "today": today_kst()})])  # 오늘 날짜도 넘긴다
 
     def test_write_never_runs_and_retries_once(self):
         router = FakeRouter(["MATCH (n) DETACH DELETE n", "MATCH (n) SET n.x = 1 RETURN n"])

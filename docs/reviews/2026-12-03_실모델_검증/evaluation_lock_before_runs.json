@@ -1,0 +1,21 @@
+{
+  "seed": 612036,
+  "reference_day": "2026-12-03",
+  "new_questions": 32,
+  "development_questions": 60,
+  "type_counts": {
+    "same_org": 4,
+    "notice_conditions": 8,
+    "out_of_schema": 8,
+    "same_executor": 4,
+    "concept_law": 8
+  },
+  "limitation": "엔터티 조합을 새로 만든 자동 평가. 사람 검수와 완전히 새로운 질의 유형의 독립 평가를 대체하지 않음.",
+  "sha256": {
+    "C:\\Users\\Playdata\\Documents\\Codex\\2026-11-25\\11-24-v3-5-90-1\\work\\full_review_20261203\\development_current.jsonl": "fb131fe62f967a46bf152c5465f80167d30b34fda400d9bc37dcae69390c7b2b",
+    "C:\\Users\\Playdata\\Documents\\Codex\\2026-11-25\\11-24-v3-5-90-1\\work\\full_review_20261203\\locked_new_entities.jsonl": "092c924d406115968a004732634b6eb64bbbb97c796064f4573d7555e1adde3e",
+    "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\agent\\rag\\text2cypher.py": "b5beb92155ecfd8e9c99a9166fd6837cb65790db734062b9eab0421d8553a49f",
+    "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\agent\\rag\\cypher_scope.py": "546b9ceb229279d392d484802224bf2c1e154ef90641a3bc66148d3ff9889c33"
+  },
+  "locked_model_runs": 0
+}

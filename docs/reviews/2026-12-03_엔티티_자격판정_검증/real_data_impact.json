@@ -1,0 +1,240 @@
+{
+  "notices": 5259,
+  "synthetic_profiles": 12,
+  "notice_profile_pairs": 63108,
+  "reference_date": "2026-12-03",
+  "seed": 612048,
+  "verdict_changes": {
+    "NOT_ELIGIBLE -> NEEDS_CHECK": 35
+  },
+  "condition_changes": {
+    "region -> UNSATISFIED -> UNKNOWN": 11,
+    "business_age -> SATISFIED -> UNKNOWN": 6,
+    "business_age -> UNSATISFIED -> UNKNOWN": 2
+  },
+  "examples": [
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126715",
+      "profile_index": 1,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ]
+    },
+    {
+      "notice_id": "KSTARTUP:178507",
+      "profile_index": 1,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ]
+    },
+    {
+      "notice_id": "KSTARTUP:177292",
+      "profile_index": 1,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ]
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126715",
+      "profile_index": 2,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED"
+      ]
+    },
+    {
+      "notice_id": "KSTARTUP:179386",
+      "profile_index": 2,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ]
+    },
+    {
+      "notice_id": "KSTARTUP:178507",
+      "profile_index": 2,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ]
+    },
+    {
+      "notice_id": "KSTARTUP:177292",
+      "profile_index": 2,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ]
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126715",
+      "profile_index": 3,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED"
+      ]
+    },
+    {
+      "notice_id": "KSTARTUP:179386",
+      "profile_index": 3,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ]
+    },
+    {
+      "notice_id": "KSTARTUP:178507",
+      "profile_index": 3,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ]
+    },
+    {
+      "notice_id": "KSTARTUP:177292",
+      "profile_index": 3,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ]
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126715",
+      "profile_index": 4,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ]
+    },
+    {
+      "notice_id": "KSTARTUP:177292",
+      "profile_index": 4,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ]
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126715",
+      "profile_index": 5,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED"
+      ]
+    },
+    {
+      "notice_id": "KSTARTUP:179386",
+      "profile_index": 5,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ]
+    },
+    {
+      "notice_id": "KSTARTUP:178507",
+      "profile_index": 5,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ]
+    },
+    {
+      "notice_id": "KSTARTUP:179386",
+      "profile_index": 6,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ]
+    },
+    {
+      "notice_id": "KSTARTUP:178507",
+      "profile_index": 6,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ]
+    },
+    {
+      "notice_id": "KSTARTUP:177292",
+      "profile_index": 6,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ]
+    },
+    {
+      "notice_id": "BIZINFO:PBLN_000000000126715",
+      "profile_index": 7,
+      "before": "NOT_ELIGIBLE",
+      "after": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED"
+      ]
+    }
+  ],
+  "before_source": "이번 작업 시작 전 변경이 없던 evaluator/gold_bridge/label_eval의 HEAD 버전. 원본 정답과 해시 기록은 수정하지 않음.",
+  "before_source_hashes": [
+    "65d0accf5a7a0bcf779a496f298360ea4c317d31208f238b22888b6822e3227f",
+    "f0cad2dd5f8c412b7c2c4ab66744b167000e74bc2acfd2eec2982cfbe9b80cc3",
+    "2876ebe91c6e289cc272987601b5107f2e2ff693cef3bcea3cb6188e05583766"
+  ],
+  "limitation": "실제 데이터에서 변화 범위를 확인한 것이며, 가상 프로필의 실제 정답을 독립 검수한 정확도 측정은 아님."
+}

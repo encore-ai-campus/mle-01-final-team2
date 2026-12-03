@@ -32,17 +32,24 @@ class CleanTests(unittest.TestCase):
 
 
 class OrgTests(unittest.TestCase):
-    def test_title_split_keeps_raw(self):
-        o = split_org("경기도일자리재단 남부사업본부장")
-        self.assertEqual(o["org_names"], ["경기도일자리재단"])
-        self.assertEqual(o["org_role_titles"], ["남부사업본부장"])
-        self.assertEqual(o["org_raw"], "경기도일자리재단 남부사업본부장")
-        self.assertIn("title_split", o["org_flags"])
+    def test_titles_are_left_to_org_title_step(self):
+        """직함은 split_org가 떼지 않는다(ORG-1 단계 몫). 예전 규칙은 마지막 낱말 전체를 직함으로 봐 '재단법인'을 기관으로 만들었다."""
+        o = split_org("재단법인 서울창조경제혁신센터장")
+        self.assertEqual(o["org_names"], ["재단법인 서울창조경제혁신센터장"])
+        self.assertEqual(o["org_role_titles"], [None])
+        self.assertEqual(o["org_raw"], "재단법인 서울창조경제혁신센터장")
 
     def test_multiple_orgs(self):
         o = split_org("파주시, (재)경기테크노파크")
         self.assertEqual(o["org_names"], ["파주시", "(재)경기테크노파크"])
         self.assertIn("multiple_orgs", o["org_flags"])
+
+    def test_multiple_orgs_with_slash(self):
+        o = split_org("중소벤처기업부 장관/중소벤처기업진흥공단 이사장")
+        self.assertEqual(o["org_names"], ["중소벤처기업부 장관", "중소벤처기업진흥공단 이사장"])  # 직함은 다음 단계(ORG-1 org_names)에서 뗀다
+        self.assertEqual(o["org_role_titles"], [None, None])
+        self.assertIn("multiple_orgs", o["org_flags"])
+        self.assertEqual(split_org("한국토지주택공사/한국표준협회")["org_names"], ["한국토지주택공사", "한국표준협회"])
 
     def test_single_token_org_not_split(self):
         self.assertEqual(split_org("서울경제진흥원")["org_names"], ["서울경제진흥원"])
