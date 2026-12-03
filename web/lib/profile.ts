@@ -35,6 +35,12 @@ export const EMPTY_PROFILE: ProfileForm = {
 
 // K-Startup 신청 대상 값(구조화 필드)
 export const APPLICANT_TYPES = ["일반기업", "1인 창조기업", "일반인", "대학생", "대학", "연구기관", "청소년"];
+// 개인으로 신청하는 사람(예비창업자 또는 개인 신청 대상만 고른 경우). 개인은 개인 창업자 공고만 보이기(2026-12-03 사용자 결정, 팀 검토 전)
+export const INDIVIDUAL_TYPES = ["일반인", "대학생", "청소년"];
+export function isIndividual(f: ProfileForm): boolean {
+  if (f.pre_founder === "yes") return true;
+  return f.applicant_type.length > 0 && f.applicant_type.every((t) => INDIVIDUAL_TYPES.includes(t));
+}
 // G-2(사용자 결정 2026-12-01, 팀 검토 전): 판정 가능한 속성 확대
 export const NONE = "해당 없음";
 export const BUSINESS_TYPES = ["협동조합", "사회적협동조합", "소셜벤처기업", "중견기업", "소상공인", NONE];
