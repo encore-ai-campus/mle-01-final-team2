@@ -36,8 +36,8 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from . import templates
-from .lc import build_input_rail, regex_step, tool_specs
 from .history import clean_history, last_user, reference_detail
+from .lc import build_input_rail, regex_step, tool_specs
 from .llm import AllProvidersFailed, LLMError, LLMRouter
 
 PROMPT_VERSION = "orchestrator-v0.1"
@@ -176,7 +176,7 @@ def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_ter
         if asks_elig:
             return ["eligibility"], "JUDGE_NOTICE", "지목한 공고의 자격 판정"
         # v0.2: 공고를 지목했는데 판정·내용 말투가 둘 다 없으면 규칙이 정하지 않고 모델 분류에 넘긴다(애매함).
-        # 모델이 없으면 기존처럼 자격 판정 기본값. (내용 쪽으로 기본값을 바꿔 보니 새 질문에서 판정 질문이 반대로 틀렸다)
+        # 모델이 없거나 실패하면 default_plan의 공고 내용 질의 기본값을 사용한다.
         return None, "UNKNOWN", "공고를 지목했지만 판정·내용 말투가 없음"
     if qa and elig:
         return ["eligibility", "notice_qa"], "FIND_AND_QA", "맞는 공고를 찾고 그 공고의 내용을 묻는 질문"
@@ -266,6 +266,15 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             return {**base, "notice_id": nid}
         return base
 
+    def _runner_failed(s: OrchState, name: str, step: int, asked: bool, why: str) -> dict:
+        done = {"outcome": "failed", "reason_code": "SERVICE_DEGRADED"}
+        _emit("banner", code="SERVICE_DEGRADED", text=templates.render("FAILED"))
+        _emit("agent", name=name, status="end", step=step + 1, **done)
+        run = {"name": name, **done}
+        return {"last": {**run, "asked": asked}, "runs": [run],
+                "failures": {**s.get("failures", {}), name: why},
+                "tools_used": [f"{name}:failed"]}
+
     async def n_run(s: OrchState) -> dict:
         step, plan = s.get("step", 0), s.get("plan", [])
         name = plan[step]
@@ -286,14 +295,15 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                 if kind in ("token", "retrieval", "citation", "definition") and "agent" not in ev:
                     ev = {**ev, "agent": name}
                 _emit(kind, **{k: v for k, v in ev.items() if k != "type"})
-        except Exception as e:  # 하위 에이전트 장애: 다른 단계는 막지 않되 기록한다
-            done = {"outcome": "failed", "reason_code": "SERVICE_DEGRADED"}
-            _emit("banner", code="SERVICE_DEGRADED", text=templates.render("FAILED"))
-            return {"last": {"name": name, **done, "asked": False}, "runs": [{"name": name, **done}],
-                    "failures": {**s.get("failures", {}), name: type(e).__name__}, "tools_used": [f"{name}:failed"]}
+        except Exception as e:  # noqa: BLE001 - 하위 에이전트 장애 경계에서 종료 이벤트 보장
+            return _runner_failed(s, name, step, asked, type(e).__name__)
+        if not done or not done.get("outcome"):
+            return _runner_failed(s, name, step, asked, "MissingDone")
         carry = s.get("carry") or []
         if name == "eligibility":  # 불가가 아닌 상위 공고를 다음 단계(공고 질의)의 범위로 넘긴다
-            carry = [v["notice_id"] for v in verdicts if v.get("verdict") != "NOT_ELIGIBLE"][:CARRY_TOP]
+            carry = list(dict.fromkeys(
+                v["notice_id"] for v in verdicts if v.get("verdict") and v["verdict"] != "NOT_ELIGIBLE"
+            ))[:CARRY_TOP]
         outcome = done.get("outcome") or "held"
         _emit("agent", name=name, status="end", step=step + 1, outcome=outcome, reason_code=done.get("reason_code"))
         run = {"name": name, "outcome": outcome, "reason_code": done.get("reason_code"), "provider": done.get("provider"),
@@ -313,12 +323,23 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                 _emit("route", plan=plan[:step + 1], method="replan", intent=s.get("intent"),
                       reason="판정 후보가 없어 공고 질의를 건너뜀")
                 plan = plan[:step + 1]
-        if last.get("name") == "definition" and last.get("reason_code") == "NO_DEFINITION" and "notice_qa" not in plan \
+        if (not stop and last.get("name") == "eligibility" and not s.get("carry")
+                and not (s.get("notice_id") or s.get("ref_ids"))
+                and "notice_qa" in plan[step + 1:]):
+            # 빈 판정 범위가 전체 검색으로 확대되지 않도록 QA만 제외한다.
+            plan = plan[:step + 1] + [a for a in plan[step + 1:] if a != "notice_qa"]
+            _emit("route", plan=plan, method="replan", intent=s.get("intent"),
+                  reason="공고 질의에 전달할 판정 후보가 없어 공고 질의를 건너뜀")
+        qa_scope_blocked = (
+            any(r.get("name") == "eligibility" for r in s.get("runs", []))
+            and not (s.get("carry") or s.get("notice_id") or s.get("ref_ids"))
+        )
+        if not stop and not qa_scope_blocked and last.get("name") == "definition" and last.get("reason_code") == "NO_DEFINITION" and "notice_qa" not in plan \
                 and len(plan) < MAX_STEPS:
             plan.append("notice_qa")
             _emit("route", plan=plan, method="replan", intent=s.get("intent"), reason="정의 사전에 없는 용어라 공고 원문에서 찾음")
             stop = False
-        if last.get("name") == "graph_query" and last.get("outcome") in ("empty", "held", "degraded") \
+        if not stop and not qa_scope_blocked and last.get("name") == "graph_query" and last.get("outcome") in ("empty", "held", "degraded") \
                 and "notice_qa" not in plan and len(plan) < MAX_STEPS:
             plan.append("notice_qa")
             _emit("route", plan=plan, method="replan", intent=s.get("intent"), reason="그래프에서 찾지 못해 공고 원문에서 찾음")
@@ -407,7 +428,7 @@ class _Timing:
         if kind == "token" and self.first_token is None:
             self.first_token = now
         elif kind == "agent" and ev.get("status") == "start":
-            if not self.started:
+            if "plan" not in self.stages:
                 self.stages["plan"] = self._ms(self.t0, now)
             self.started[ev.get("name", "?")] = now
         elif kind == "agent" and ev.get("status") == "end":
@@ -416,8 +437,11 @@ class _Timing:
             self.stages[key] = self.stages.get(key, 0) + self._ms(self.started.pop(name, now), now)
             self.mark = now
         elif kind == "done":
-            self.stages["finalize"] = self._ms(self.mark if self.mark > self.t0 else self.t0, now)
-            self.end = now
+            self.stages["finalize"] = self._ms(
+            max(self.mark, self.t0),
+            now,
+        )
+        self.end = now
 
     def result(self) -> dict:
         end = getattr(self, "end", self._now())

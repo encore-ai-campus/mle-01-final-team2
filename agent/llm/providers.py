@@ -52,7 +52,7 @@ class Provider(Protocol):
     async def health(self) -> bool: ...
 
 
-_JSON_BLOCK = re.compile(r"\{.*\}", re.S)
+_JSON_BLOCK = re.compile(r"\{.*\}", re.DOTALL)
 STRUCTURED_MODES = ("json_schema", "guided_json", "off")
 
 
@@ -83,7 +83,9 @@ class OpenAICompatProvider:
                  reasoning_effort: str | None = None):
         """reasoning=True: OpenAI 추론 모델(gpt-6-luna 등) 직접 호출용. temperature를 보내지 않고 max_completion_tokens·
         reasoning_effort를 쓴다(팀 도구들과 같은 방식). 기본값(False)은 vLLM·게이트웨이용 기존 요청 그대로다."""
-        from openai import AsyncOpenAI  # 설치 안 된 환경에서도 패키지 import는 되게 한다
+        from openai import (
+            AsyncOpenAI,  # 설치 안 된 환경에서도 패키지 import는 되게 한다
+        )
 
         self.name, self.model, self.data_policy = name, model, data_policy
         self.json_schema, self.temperature, self.max_tokens = json_schema, temperature, max_tokens
@@ -112,54 +114,167 @@ class OpenAICompatProvider:
         except openai.APIStatusError as e:  # 그 밖의 4xx(요청 형식 오류)는 다른 provider로 넘겨도 같으므로 그대로 알린다
             raise LLMError(f"{self.name}: HTTP {e.status_code}") from e
 
-    async def generate(self, messages: list[Message], schema: type[BaseModel] | None = None) -> Completion:
+    async def generate(
+        self,
+        messages: list[Message],
+        schema: type[BaseModel] | None = None,
+    ) -> Completion:
         msgs = list(messages)
         kw: dict[str, Any] = {}
+
         if schema is not None:
             mode = structured_mode(self.json_schema)
-            if mode == "json_schema":  # vLLM 최근판·OpenAI 공통 형식
-                kw["response_format"] = {"type": "json_schema",
-                                         "json_schema": {"name": schema.__name__, "schema": schema.model_json_schema()}}
-            elif mode == "guided_json":  # vLLM 옛 확장 필드(요청 본문 맨 위). 게이트웨이(OpenAI 경로)는 이 필드를 뺀다
-                kw["extra_body"] = {"guided_json": schema.model_json_schema()}
+
+            if mode == "json_schema":
+                kw["response_format"] = {
+                    "type": "json_schema",
+                    "json_schema": {
+                        "name": schema.__name__,
+                        "schema": schema.model_json_schema(),
+                    },
+                }
+
+            elif mode == "guided_json":
+                kw["extra_body"] = {
+                    "guided_json": schema.model_json_schema(),
+                }
+
             else:
-                msgs = [{"role": "system", "content": _json_instruction(schema)}, *msgs]
+                msgs = [
+                    {
+                        "role": "system",
+                        "content": _json_instruction(schema),
+                    },
+                    *msgs,
+                ]
+
         last_err: Exception | None = None
-        for attempt in range(2 if schema is not None else 1):  # 구조화 출력 검증 실패만 1회 다시 묻는다
+        usage: dict[str, int] = {}
+        max_attempts = 2 if schema is not None else 1
+
+        for attempt in range(max_attempts):
             r = await self._create(messages=msgs, **kw)
+
             text = (r.choices[0].message.content or "") if r.choices else ""
-            usage = {"prompt_tokens": r.usage.prompt_tokens, "completion_tokens": r.usage.completion_tokens} if r.usage else {}
+
+            # 구조화 출력 재시도 비용까지 누적한다.
+            if r.usage is not None:
+                for key in ("prompt_tokens", "completion_tokens"):
+                    value = getattr(r.usage, key, None)
+
+                    if isinstance(value, int):
+                        usage[key] = usage.get(key, 0) + value
+
             if schema is None:
-                return Completion(text=text, provider=self.name, model=r.model, usage=usage)
+                return Completion(
+                    text=text,
+                    provider=self.name,
+                    model=r.model,
+                    usage=usage,
+                )
+
             try:
-                return Completion(text=text, provider=self.name, model=r.model, parsed=_parse(text, schema), usage=usage)
+                parsed = _parse(text, schema)
+
             except (ValidationError, ValueError) as e:
                 last_err = e
-                msgs = [*msgs, {"role": "assistant", "content": text},
-                        {"role": "user", "content": "출력이 스키마 검증을 통과하지 못했다. 스키마에 맞는 JSON 객체만 다시 출력한다."}]
-        raise LLMOutputError(f"{self.name}: 스키마 검증 실패") from last_err
 
-    async def stream(self, messages: list[Message], usage: dict[str, int] | None = None) -> AsyncIterator[str]:
-        """설명 텍스트 조각을 낸다. usage dict를 넘기면 마지막 청크의 토큰 수를 채운다(vLLM stream_options 지원 시)."""
+                # 다음 호출이 있을 때만 재시도 메시지를 만든다.
+                if attempt + 1 < max_attempts:
+                    msgs = [
+                        *msgs,
+                        {
+                            "role": "assistant",
+                            "content": text,
+                        },
+                        {
+                            "role": "user",
+                            "content": (
+                                "출력이 스키마 검증을 통과하지 못했다. "
+                                "스키마에 맞는 JSON 객체만 다시 출력한다."
+                            ),
+                        },
+                    ]
+
+                continue
+
+            return Completion(
+                text=text,
+                provider=self.name,
+                model=r.model,
+                parsed=parsed,
+                usage=usage,
+            )
+
+        raise LLMOutputError(
+            f"{self.name}: 스키마 검증 실패"
+        ) from last_err
+
+    async def stream(
+        self,
+        messages: list[Message],
+        usage: dict[str, int] | None = None,
+    ) -> AsyncIterator[str]:
+        """설명 텍스트를 스트리밍하고 사용량을 기록한다.
+
+        정상 종료·예외·중도 종료 시 스트림 연결을 정리한다.
+        """
         import openai
 
-        s = await self._create(messages=messages, stream=True, stream_options={"include_usage": True})
+        s = await self._create(
+            messages=messages,
+            stream=True,
+            stream_options={"include_usage": True},
+        )
+
         try:
             async for chunk in s:
-                if chunk.usage and usage is not None:
-                    usage.update(prompt_tokens=chunk.usage.prompt_tokens, completion_tokens=chunk.usage.completion_tokens)
-                if chunk.choices and chunk.choices[0].delta and chunk.choices[0].delta.content:
-                    yield chunk.choices[0].delta.content
-        except (openai.APIConnectionError, openai.APITimeoutError) as e:
-            raise ProviderUnavailable(f"{self.name}: 스트림 중단 {type(e).__name__}") from e
+                if chunk.usage is not None and usage is not None:
+                    usage.update(
+                        prompt_tokens=chunk.usage.prompt_tokens,
+                        completion_tokens=chunk.usage.completion_tokens,
+                    )
+
+                if not chunk.choices:
+                    continue
+
+                delta = chunk.choices[0].delta
+
+                if delta and delta.content:
+                    yield delta.content
+
+        except (
+            openai.APIConnectionError,
+            openai.APITimeoutError,
+            openai.AuthenticationError,
+            openai.PermissionDeniedError,
+            openai.NotFoundError,
+            openai.RateLimitError,
+            openai.InternalServerError,
+        ) as e:
+            raise ProviderUnavailable(
+                f"{self.name}: 스트림 중단 {type(e).__name__}"
+            ) from e
+
+        except openai.APIStatusError as e:
+            raise LLMError(
+                f"{self.name}: 스트림 HTTP {e.status_code}"
+            ) from e
+
+        except openai.APIError as e:
+            raise LLMError(
+                f"{self.name}: 스트림 오류 {type(e).__name__}"
+            ) from e
+
+        finally:
+            await s.close()
 
     async def health(self) -> bool:
         try:
             await self._client.models.list()
             return True
-        except Exception:
+        except Exception:  # noqa: BLE001 - 상태 확인 실패 시 비가용으로 처리
             return False
-
 
 class TemplateProvider:
     """모델 없이 끝내는 마지막 단계. 텍스트를 만들지 않는다(설명은 에이전트의 고정 템플릿이 대신한다)."""

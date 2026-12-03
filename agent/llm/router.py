@@ -12,15 +12,25 @@ from __future__ import annotations
 
 import os
 import time
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
 
-from .providers import (Completion, LLMError, LLMOutputError, Message, OpenAICompatProvider, Provider, ProviderUnavailable,
-                        STRUCTURED_MODES, TemplateProvider)
+from .providers import (
+    STRUCTURED_MODES,
+    Completion,
+    LLMError,
+    LLMOutputError,
+    Message,
+    OpenAICompatProvider,
+    Provider,
+    ProviderUnavailable,
+    TemplateProvider,
+)
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = REPO / "config" / "models.yaml"
@@ -35,6 +45,7 @@ class AllProvidersFailed(LLMError):
 class _Breaker:
     failures: int = 0
     opened_at: float | None = None
+    probing: bool = False
 
 
 @dataclass
@@ -49,26 +60,65 @@ class StreamHandle:
     _rest: AsyncIterator[str] | None = None
     _obs: Any = None                     # Langfuse 하위 관측(없으면 None). 스트림이 끝날 때 토큰 수를 적고 닫는다
 
+    _on_ok: Callable[[], None] | None = None
+    _on_fail: Callable[[], None] | None = None
+    _on_release: Callable[[], None] | None = None
+    _closed: bool = field(default=False, init=False)
+    _started: bool = field(default=False, init=False)
+    _chunks: int = field(default=0, init=False)
+
+    async def aclose(self, *, failed: str | None = None) -> None:
+        """소비 중단 시에도 호출자가 명시적으로 닫을 수 있다."""
+        if self._closed:
+            return
+        self._closed = True
+        rest, self._rest = self._rest, None
+        self._first = None
+        try:
+            if rest is not None and (close := getattr(rest, "aclose", None)) is not None:
+                # 정리 오류가 원래 호출 오류를 가리지 않도록 한다.
+                with suppress(Exception):
+                    await close()
+        finally:
+            if self._on_release is not None:
+                self._on_release()
+            if self._obs is not None:
+                from agent.observability import usage_details
+
+                obs, self._obs = self._obs, None
+                try:
+                    obs.update(usage_details=usage_details(self.usage), metadata={"chunks": self._chunks},
+                               **({"level": "ERROR", "status_message": failed} if failed else {}))
+                finally:
+                    obs.end()
+
     async def tokens(self) -> AsyncIterator[str]:
-        n, failed = 0, None
+        if self._closed or self._started:
+            return
+        self._started = True
+        failed = None
         try:
             if self._first is not None:
-                n += 1
+                self._chunks += 1
                 yield self._first
             if self._rest is not None:
                 async for t in self._rest:
-                    n += 1
+                    self._chunks += 1
                     yield t
+                    if self._closed:
+                        return
+            if not self._closed and self._on_ok is not None:
+                self._on_ok()
+        except ProviderUnavailable as e:
+            failed = type(e).__name__
+            if self._on_fail is not None:
+                self._on_fail()
+            raise
         except BaseException as e:
             failed = type(e).__name__
             raise
         finally:
-            if self._obs is not None:
-                from agent.observability import usage_details
-                self._obs.update(usage_details=usage_details(self.usage), metadata={"chunks": n},
-                                 **({"level": "ERROR", "status_message": failed} if failed else {}))
-                self._obs.end()
-                self._obs = None
+            await self.aclose(failed=failed)
 
 
 class LLMRouter:
@@ -93,20 +143,39 @@ class LLMRouter:
 
     def _open(self, name: str) -> bool:
         b = self._breakers[name]
-        if b.opened_at is None:
-            return False
-        if self._clock() - b.opened_at >= self.cooldown_s:
-            return False  # 반쯤 열림: 한 건 시도해 보고 결과로 닫거나 다시 연다
-        return True
+        return b.opened_at is not None and (
+            b.probing or self._clock() - b.opened_at < self.cooldown_s
+        )
 
-    def _ok(self, name: str) -> None:
-        self._breakers[name] = _Breaker()
-
-    def _fail(self, name: str) -> None:
+    def _acquire(self, name: str) -> _Breaker | None:
+        # await 없는 검사·예약: 동일 이벤트 루프 내 동시 요청을 제한한다.
+        if self._open(name):
+            return None
         b = self._breakers[name]
+        if b.opened_at is not None:
+            b.probing = True
+        return b
+
+    @staticmethod
+    def _release(lease: _Breaker) -> None:
+        lease.probing = False
+
+    def _ok(self, name: str, lease: _Breaker | None = None) -> None:
+        b = self._breakers[name]
+        if lease is not None and b is not lease:
+            return  # 이전 세대의 늦은 완료가 복구 상태를 덮지 않는다
+        if b.opened_at is not None:
+            self._breakers[name] = _Breaker()
+        else:
+            b.failures = 0
+
+    def _fail(self, name: str, lease: _Breaker | None = None) -> None:
+        b = self._breakers[name]
+        if lease is not None and b is not lease:
+            return
         b.failures += 1
         if b.failures >= self.fail_threshold:
-            b.opened_at = self._clock()
+            self._breakers[name] = _Breaker(failures=b.failures, opened_at=self._clock())
 
     def status(self) -> dict[str, str]:
         return {n: ("open" if self._open(n) else "closed") for n in self.providers}
@@ -119,21 +188,23 @@ class LLMRouter:
                                   metadata={"role": role, "schema": schema.__name__ if schema else None}) as g:
             tried = []
             for depth, p in enumerate(self.chain(role)):
-                if self._open(p.name):
+                if (lease := self._acquire(p.name)) is None:
                     continue
                 tried.append(p.name)
                 try:
                     c = await p.generate(messages, schema)
-                    self._ok(p.name)
+                    self._ok(p.name, lease)
                     g.update(model=c.model, output=c.text, usage_details=usage_details(c.usage),
                              metadata={"provider": p.name, "fallback_depth": depth, "tried": tried, "parsed": c.parsed is not None})
                     return c
                 except ProviderUnavailable:
-                    self._fail(p.name)
+                    self._fail(p.name, lease)
                 except LLMOutputError:
-                    self._ok(p.name)  # 서버는 살아 있다. 출력 문제는 호출한 쪽이 unparsed로 처리한다
+                    self._ok(p.name, lease)  # 서버는 살아 있다. 출력 문제는 호출한 쪽이 unparsed로 처리한다
                     g.update(level="WARNING", status_message="LLMOutputError", metadata={"provider": p.name, "tried": tried})
                     raise
+                finally:
+                    self._release(lease)
             g.update(level="ERROR", status_message="AllProvidersFailed", metadata={"tried": tried})
             raise AllProvidersFailed(f"{role}: 시도 {tried or '없음'}")
 
@@ -141,35 +212,60 @@ class LLMRouter:
         h = await self._open_stream(role, messages)
         from agent.observability import get_observer
 
-        obs = get_observer().start_child(f"llm.{role}.stream", as_type="generation",
-                                         metadata={"role": role, "provider": h.provider, "fallback_depth": h.fallback_depth,
-                                                   "degraded": h.degraded, "tried": h.tried})
-        if h.degraded:
-            obs.end()
-        else:
-            h._obs = obs
+        try:
+            obs = get_observer().start_child(f"llm.{role}.stream", as_type="generation",
+                                             metadata={"role": role, "provider": h.provider, "fallback_depth": h.fallback_depth,
+                                                       "degraded": h.degraded, "tried": h.tried})
+            if h.degraded:
+                obs.end()
+            else:
+                h._obs = obs
+        except BaseException:
+            await h.aclose()
+            raise
         return h
 
     async def _open_stream(self, role: str, messages: list[Message]) -> StreamHandle:
         tried = []
         for depth, p in enumerate(self.chain(role)):
-            if self._open(p.name):
+            if (lease := self._acquire(p.name)) is None:
                 continue
             tried.append(p.name)
             if p.kind == "template":
+                self._release(lease)
                 return StreamHandle(provider=p.name, fallback_depth=depth, degraded=True, tried=tried)
             usage: dict[str, int] = {}
-            it = p.stream(messages, usage).__aiter__()
+            it = None
+            transferred = False
             try:
-                first = await it.__anext__()
-            except StopAsyncIteration:
-                first = None
+                it = p.stream(messages, usage).__aiter__()
+                prefix: list[str] = []
+                async for first in it:
+                    if first and first.strip():
+                        first = "".join(prefix) + first
+                        break
+                    prefix.append(first or "")
+                else:
+                    self._fail(p.name, lease)
+                    continue
+                name = p.name
+                handle = StreamHandle(provider=name, fallback_depth=depth, degraded=False, tried=tried,
+                                      usage=usage, _first=first, _rest=it,
+                                      _on_ok=lambda n=name, b=lease: self._ok(n, b),
+                                      _on_fail=lambda n=name, b=lease: self._fail(n, b),
+                                      _on_release=lambda b=lease: self._release(b))
+                transferred = True
+                return handle
             except ProviderUnavailable:
-                self._fail(p.name)
-                continue
-            self._ok(p.name)
-            return StreamHandle(provider=p.name, fallback_depth=depth, degraded=False, tried=tried, usage=usage,
-                                _first=first, _rest=it)
+                self._fail(p.name, lease)
+            finally:
+                if not transferred:
+                    try:
+                        if it is not None and (close := getattr(it, "aclose", None)) is not None:
+                            with suppress(Exception):
+                                await close()
+                    finally:
+                        self._release(lease)
         raise AllProvidersFailed(f"{role}: 시도 {tried or '없음'}")
 
     async def health(self) -> dict[str, bool]:
