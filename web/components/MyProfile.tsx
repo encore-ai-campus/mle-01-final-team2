@@ -1,11 +1,13 @@
 "use client";
 // 마이페이지의 '내 기업 조건' 관리(2026-12-03 사용자 결정, 팀 검토 전).
-// 공고 찾기와 같은 조건(ProfileFields)을 여기서 고치고 저장한다. 서버에는 보내지 않는다(Supabase 표 없음):
+// 공고 찾기와 같은 조건(ProfileFields)을 여기서 고치고 저장한다.
 // '이번 탭에 쓰기'는 브라우저 탭(sessionStorage), '이 기기에 저장'은 이 브라우저(localStorage)에만 둔다.
+// 로그인하면 '계정에 저장'으로 Supabase user_conditions에 둘 수 있다(사용자가 누를 때만, 언제든 지울 수 있다).
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import ProfileFields from "@/components/ProfileFields";
+import { apiFetch, useAuth } from "@/lib/auth";
 import { day } from "@/lib/labels";
 import { clearCondition, loadCondition, saveCondition } from "@/lib/local";
 import { EMPTY_PROFILE, isEmptyProfile, isIndividual, loadProfile, saveProfile, type ProfileForm } from "@/lib/profile";
@@ -14,6 +16,59 @@ export default function MyProfile() {
   const [form, setForm] = useState<ProfileForm>(EMPTY_PROFILE);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const { session } = useAuth();
+  const [account, setAccount] = useState<{ ok: boolean; updatedAt: string | null }>({ ok: false, updatedAt: null });
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!session) return setAccount({ ok: false, updatedAt: null });
+    let alive = true;
+    apiFetch("/api/me/condition", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { form: ProfileForm | null; updated_at: string | null } | null) => {
+        if (!alive) return;
+        setAccount({ ok: d !== null, updatedAt: d?.updated_at ?? null });
+        // 탭·기기에 쓰던 조건이 없을 때만 계정 조건을 불러온다
+        if (d?.form && !loadProfile() && !loadCondition()) setForm({ ...EMPTY_PROFILE, ...d.form });
+      })
+      .catch(() => alive && setAccount({ ok: false, updatedAt: null }));
+    return () => {
+      alive = false;
+    };
+  }, [session]);
+
+  async function storeAccount() {
+    setBusy(true);
+    try {
+      const r = await apiFetch("/api/me/condition", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ form }),
+      });
+      if (!r.ok) throw new Error(String(r.status));
+      const d = (await r.json()) as { updated_at: string | null };
+      saveProfile(form);
+      setAccount({ ok: true, updatedAt: d.updated_at ?? new Date().toISOString() });
+      setNote("계정에 조건을 저장했습니다. 다른 기기에서 로그인해도 불러옵니다.");
+    } catch {
+      setNote("계정에 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function forgetAccount() {
+    setBusy(true);
+    try {
+      const r = await apiFetch("/api/me/condition", { method: "DELETE" });
+      if (!r.ok) throw new Error(String(r.status));
+      setAccount({ ok: true, updatedAt: null });
+      setNote("계정에 저장한 조건을 지웠습니다.");
+    } catch {
+      setNote("계정 조건을 지우지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     const saved = loadCondition();
@@ -49,6 +104,7 @@ export default function MyProfile() {
       <div className="muted">
         공고 찾기와 공고 상세 판정에 쓰는 조건입니다. 비워 둔 칸은 &lsquo;모름&rsquo;으로 보고 &lsquo;확인 필요&rsquo;로 남깁니다.
         {savedAt ? ` 이 기기에 ${day(savedAt)} 저장한 조건이 있습니다.` : " 이 기기에 저장한 조건은 없습니다."}
+        {account.ok && (account.updatedAt ? ` 계정에 ${day(account.updatedAt)} 저장한 조건이 있습니다.` : " 계정에 저장한 조건은 없습니다.")}
       </div>
       <ProfileFields form={form} onChange={setForm} />
       {isIndividual(form) && (
@@ -60,12 +116,22 @@ export default function MyProfile() {
         <button type="button" className="primary" onClick={storeHere}>
           이 기기에 저장
         </button>
+        {account.ok && (
+          <button type="button" onClick={storeAccount} disabled={busy}>
+            계정에 저장
+          </button>
+        )}
         <button type="button" onClick={applyHere}>
           이번 탭에만 쓰기
         </button>
         {savedAt && (
           <button type="button" className="link" onClick={forget}>
             저장한 조건 지우기
+          </button>
+        )}
+        {account.ok && account.updatedAt && (
+          <button type="button" className="link" onClick={forgetAccount} disabled={busy}>
+            계정 조건 지우기
           </button>
         )}
         {!isEmptyProfile(form) && (
@@ -78,6 +144,11 @@ export default function MyProfile() {
           이 조건으로 공고 찾기 →
         </Link>
       </div>
+      {account.ok && (
+        <div className="muted">
+          &lsquo;계정에 저장&rsquo;을 누르면 입력한 조건이 로그인한 계정(Supabase)에 저장됩니다. 언제든 &lsquo;계정 조건 지우기&rsquo;로 지울 수 있습니다.
+        </div>
+      )}
       {note && (
         <div className="muted" role="status">
           {note}
