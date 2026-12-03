@@ -49,6 +49,9 @@ def individual_ok(e: dict, mode: str, notice: dict | None = None) -> bool:
         if st == "UNKNOWN" and options.get(c.cond_id):
             st = "SATISFIED" if options[c.cond_id] & INDIVIDUAL_TYPES else "UNSATISFIED"
         sts.add(st)
+    if not sts and notice:  # 신청 대상 필드가 없는 공고(기업마당): 글에서 추정한 값(individual.py)으로 거른다
+        hint = notice.get("individual_hint")
+        sts = {"SATISFIED"} if hint == "YES" else {"UNSATISFIED"} if hint == "NO" else set()
     if mode == "strict":
         return "SATISFIED" in sts
     return "UNSATISFIED" not in sts or "SATISFIED" in sts

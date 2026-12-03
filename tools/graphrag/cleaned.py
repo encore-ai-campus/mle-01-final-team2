@@ -15,6 +15,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from .evaluator import parse_age_options, parse_applicant_options, parse_business_age_options
+from .individual import individual_hint
 from .regions import REPO, RegionGraph
 from .text_guard import age_mismatch_hit, fingerprint, varies_hit
 
@@ -105,6 +106,9 @@ def load_cleaned(rg: RegionGraph | None = None, archive: Path | None = None) -> 
                         "start": r.get("application_start"), "apply_url": r.get("apply_url"), "contact_text": r.get("contact_text"),
                         "contact_phone_raw": r.get("contact_phone_raw"),
                         "target": st.get("target_group_text") or st.get("applicant_target_raw"),
+                        # 개인 신청 가능 추정(individual.py). 검색의 '개인 창업자 공고만' 거르기에만 쓰고 판정에는 쓰지 않는다
+                        "individual_hint": individual_hint(r["title"], r.get("eligibility_text"), st.get("target_group_text"))
+                        if r["source_system"] == "BIZINFO" else None,
                         "eligibility_sha256": fingerprint(r.get("eligibility_text")),
                         "scope_varies": varies_hit(r.get("eligibility_text"), r.get("body_text")),
                         "age_mismatch": age_mismatch_hit(st.get("business_age_raw"), r.get("eligibility_text"), r.get("body_text"))
