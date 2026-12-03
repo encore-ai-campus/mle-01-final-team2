@@ -84,6 +84,9 @@ bash deploy/aws/send_alerts.sh            # 건수만 본다(메일·기록 없�
 bash deploy/aws/send_alerts.sh --send     # SES로 보내고 alert_deliveries에 남긴다
 ```
 
+- 메일은 HTML(카드 모양, 표·인라인 스타일만)과 글자 본문을 함께 보낸다(`tools/alert_mail.py`, 2026-12-03 사용자 결정·팀 검토 전). HTML을 못 보는 메일 프로그램은 글자 본문을 보인다.
+- 전 시도 태그지만 다른 시도 사업일 수 있는 공고는 빼지 않고 맨 뒤에 '○○ 지역 사업일 수 있음(원문 확인)'을 붙인다(공고 찾기 화면과 같은 규칙).
+- 모양만 보려면 `bash deploy/aws/send_alerts.sh --preview-to 받을주소 [시도]`: 최근 모집 중 공고로 만든 견본 1통을 보내고 기록은 남기지 않는다. SES에서 인증한 주소로만 보낸다.
 - 같은 사용자·종류·공고는 한 번만 보낸다(`alert_deliveries`). 실패(FAILED)는 다음 실행에서 다시 보낸다.
 - 화면·로그에는 건수만 찍힌다. 사용자 ID·이메일 주소·키는 찍지 않는다.
 - 오류별 확인
