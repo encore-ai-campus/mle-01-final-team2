@@ -9,7 +9,7 @@ import AskButton from "@/components/AskButton";
 import NoticeBrowser from "@/components/NoticeBrowser";
 import ProfileFields from "@/components/ProfileFields";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
-import { apiFetch } from "@/lib/auth";
+import { apiFetch, useAuth } from "@/lib/auth";
 import { ATTR, REASON, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, safeUrl } from "@/lib/labels";
 import { reasonParts } from "@/lib/reason";
 import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
@@ -145,6 +145,26 @@ export default function FindPage() {
     if (p) setForm(p);
     setHasSavedCond(loadCondition() != null);
   }, []);
+
+  // 로그인했고 이 탭·이 기기에 쓰던 조건이 없으면 계정에 저장한 조건(마이페이지)으로 채운다(2026-12-03 사용자 결정, 팀 검토 전)
+  const { session } = useAuth();
+  useEffect(() => {
+    if (!session || loadProfile() || loadCondition()) return;
+    let alive = true;
+    apiFetch("/api/me/condition", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { form: Partial<ProfileForm> | null } | null) => {
+        if (!alive || !d?.form || loadProfile()) return;
+        setForm({ ...EMPTY_PROFILE, ...d.form });
+        setCondNote("계정에 저장한 조건(마이페이지)을 불러왔습니다.");
+      })
+      .catch(() => {
+        /* 계정 조건을 못 읽으면 빈 조건으로 둔다 */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [session]);
 
   // 저장 조건: 사용자 결정(2026-12-01, 팀 검토 전). 이 기기 브라우저(localStorage)에만 두고 서버로 보내지 않는다(Supabase 표 없음)
   function storeCondition() {

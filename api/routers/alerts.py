@@ -130,7 +130,7 @@ class AlertSettingsIn(BaseModel):
     email_enabled: bool = False
     deadline_days: int = Field(3, ge=1, le=30, description="관심 공고 마감 며칠 전부터 알릴지(1~30)")
     new_notices: bool = False
-    condition_id: uuid.UUID | None = Field(None, description="새 공고 알림의 지역을 가를 저장 조건(user_conditions.id). 없으면 지역을 거르지 않는다")
+    condition_id: uuid.UUID | None = Field(None, description="새 공고 알림을 거를 저장 조건(user_conditions.id): 다른 시도·신청 불가 공고를 뺀다. 없으면 거르지 않는다")
 
 
 def _conditions(db: SupabaseRest, uid: str) -> list[dict]:

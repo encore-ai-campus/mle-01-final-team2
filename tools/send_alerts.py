@@ -5,7 +5,9 @@
 메일을 켠(email_enabled, 동의 시각 있음) 사용자만 본다.
 - DEADLINE: 관심 공고 중 마감까지 남은 날이 0~deadline_days인 공고. 같은 공고는 한 번만 알린다.
 - NEW_NOTICE(new_notices를 켠 사용자): 마지막 새 공고 알림 뒤(없으면 최근 1일)에 올라온 모집 중 공고.
-  고른 저장 조건(condition_id)의 지역이 있으면 다른 시도 공고는 뺀다(tools/graphrag/region_filter.py, 결정 C-6 ②). 사용자당 10건까지.
+  고른 저장 조건(condition_id)의 지역이 있으면 다른 시도 공고는 뺀다(tools/graphrag/region_filter.py, 결정 C-6 ②).
+  그 조건 전체로 규칙 판정(tools/graphrag/evaluator.py, 규칙은 바꾸지 않는다)을 돌려 '신청 불가'(NOT_ELIGIBLE)인 공고도 뺀다.
+  확인 필요·모르는 칸은 빼지 않는다(2026-12-03 사용자 결정, 팀 검토 전). 사용자당 10건까지.
 - 공고 데이터는 정리층(data/cleaned/LATEST + 마감 보관)을 읽는다(tools/graphrag/cleaned.py).
 
 사용:
@@ -84,6 +86,63 @@ def _is_open(n: dict, today: date) -> bool:
     return bool(n.get("is_open", True)) and (d is None or d >= 0)
 
 
+_FORM_NUM = {"business_age_years": float, "founder_age": int, "employees": int}
+_NONE = "해당 없음"
+
+
+def profile_from_form(form: dict | None) -> dict | None:
+    """저장 조건(웹 ProfileForm, web/lib/profile.ts toApiProfile과 같은 규칙) → 판정 프로필 dict. 비었거나 못 읽으면 None."""
+    if not isinstance(form, dict):
+        return None
+    out: dict = {}
+    for k in ("region", "business_start_date", "birth_date", "sme_status"):
+        v = form.get(k)
+        out[k] = v.strip() if isinstance(v, str) and v.strip() else None
+    for k, typ in _FORM_NUM.items():
+        v = form.get(k)
+        try:
+            out[k] = typ(float(v)) if isinstance(v, (int, float, str)) and str(v).strip() != "" else None
+        except ValueError:
+            out[k] = None
+    pf = form.get("pre_founder")
+    out["pre_founder"] = None if pf in (None, "") else (pf is True or pf == "yes")
+    vu = form.get("sme_cert_valid_until")
+    out["sme_cert_valid_until"] = vu if out["sme_status"] == "certified" and isinstance(vu, str) and vu else None
+    at = form.get("applicant_type")
+    out["applicant_type"] = list(at) if isinstance(at, list) and at else None
+    for k in ("business_types", "certifications"):
+        xs = form.get(k)
+        out[k] = [x for x in xs if x != _NONE] if isinstance(xs, list) and xs else None
+    rm = form.get("revenue_million")
+    try:
+        out["revenue_krw"] = float(rm) * 1_000_000 if isinstance(rm, (int, float, str)) and str(rm).strip() != "" else None
+    except ValueError:
+        out["revenue_krw"] = None
+    return out if any(v is not None for v in out.values()) else None
+
+
+def engine_judge(engine, today: date) -> Callable[[dict, dict], str | None]:
+    """(공고, 판정 프로필 dict) → 판정(ELIGIBLE·NEEDS_CHECK·NOT_ELIGIBLE). 엔진에 없는 공고·못 읽는 조건은 None(빼지 않는다)."""
+    from api.schemas.eligibility import ApplicantProfile
+    from tools.graphrag.evaluator import Profile, evaluate_notice
+
+    cache: dict[str, Profile | None] = {}
+
+    def judge(n: dict, prof: dict) -> str | None:
+        key = json.dumps(prof, sort_keys=True, ensure_ascii=False)
+        if key not in cache:
+            try:
+                cache[key] = Profile(**ApplicantProfile(**prof).model_dump())
+            except Exception:  # 형식이 틀린 저장 조건은 판정하지 않는다
+                cache[key] = None
+        en = engine.by_id.get(n["notice_id"])
+        if cache[key] is None or en is None:
+            return None
+        return evaluate_notice(en, cache[key], engine.rg, today=today)["verdict"]
+
+    return judge
+
+
 def _user_sidos(cond_row: dict | None, rg) -> set[str]:
     """저장 조건의 지역(개념 ID 또는 시도 약칭) → 시도 집합. 모르면 빈 집합(지역을 거르지 않는다)."""
     if not cond_row or rg is None:
@@ -95,8 +154,10 @@ def _user_sidos(cond_row: dict | None, rg) -> set[str]:
     return sido_of(rid, rg) if rid else set()
 
 
-def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime) -> list[dict]:
-    """사용자별 보낼 알림: [{user_id, DEADLINE: [공고 dict], NEW_NOTICE: [공고 dict]}]. 보낼 것이 없는 사용자는 뺀다."""
+def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
+         judge: Callable[[dict, dict], str | None] | None = None) -> list[dict]:
+    """사용자별 보낼 알림: [{user_id, DEADLINE: [공고 dict], NEW_NOTICE: [공고 dict]}]. 보낼 것이 없는 사용자는 뺀다.
+    judge가 있으면 새 공고 중 고른 저장 조건으로 '신청 불가'인 것을 뺀다(관심 공고 마감 알림은 거르지 않는다)."""
     from tools.graphrag.region_filter import is_other_region
 
     today = now.astimezone(KST).date()
@@ -126,9 +187,12 @@ def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime) -> list[di
         new = []
         if st.get("new_notices"):
             since = (last_new.get(uid) or (now - NEW_LOOKBACK)).astimezone(KST).date().isoformat()
-            sidos = _user_sidos(state["conditions"].get(st.get("condition_id")), rg)
+            cond = state["conditions"].get(st.get("condition_id"))
+            sidos = _user_sidos(cond, rg)
+            prof = profile_from_form((cond or {}).get("conditions")) if judge is not None else None
             cand = [n for n in open_notices if _published(n) >= since and (uid, "NEW_NOTICE", n["notice_id"]) not in done
-                    and not (rg is not None and is_other_region(n, sidos, rg))]
+                    and not (rg is not None and is_other_region(n, sidos, rg))
+                    and not (prof is not None and judge(n, prof) == "NOT_ELIGIBLE")]
             new = sorted(cand, key=lambda n: (_published(n), n["notice_id"]), reverse=True)[:NEW_CAP]
         if deadline or new:
             out.append({"user_id": uid, "DEADLINE": deadline, "NEW_NOTICE": new})
@@ -232,10 +296,18 @@ def main(argv: list[str] | None = None) -> int:
     if a.send and not (env.get("ALERT_EMAIL_FROM") or "").strip():
         print("ALERT_EMAIL_FROM(SES에서 확인한 보내는 주소)이 없다")
         return 1
-    from tools.graphrag.regions import RegionGraph
+    from tools.graphrag.engine import Engine
 
     now = datetime.now(timezone.utc)
-    p = plan(fetch_state(db), load_notices(), RegionGraph(), now)
+    state = fetch_state(db)
+    engine = Engine(live=True) if any(s.get("new_notices") and s.get("condition_id") for s in state["settings"]) else None
+    if engine is not None:
+        rg, judge = engine.rg, engine_judge(engine, now.astimezone(KST).date())
+    else:
+        from tools.graphrag.regions import RegionGraph
+
+        rg, judge = RegionGraph(), None
+    p = plan(state, load_notices(), rg, now, judge)
     print(json.dumps({"mode": "send" if a.send else "dry-run", **counts(p)}, ensure_ascii=False))
     if not a.send:
         print("건수만 봤다. 보내려면 --send")

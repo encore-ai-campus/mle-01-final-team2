@@ -1,6 +1,6 @@
 "use client";
 // 메일 알림 설정(★ 관심 공고 탭). 사용자 결정(2026-12-02, 팀 검토 전).
-// 관심 공고 마감 알림(마감 N일 전)과 새 공고 알림(고른 저장 조건의 지역)을 로그인 계정 이메일로 받는다. 발송은 서버 도구(tools/send_alerts.py)가 한다.
+// 관심 공고 마감 알림(마감 N일 전)과 새 공고 알림(고른 저장 조건의 지역과 신청 자격)을 로그인 계정 이메일로 받는다. 발송은 서버 도구(tools/send_alerts.py)가 한다.
 // 메일을 켤 때는 동의 문구를 읽고 체크해야 저장된다. 서버 저장을 못 쓰면(503) 안내만 보인다.
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -131,9 +131,9 @@ export default function AlertSettings() {
         {draft.new_notices &&
           (cur.conditions.length > 0 ? (
             <label>
-              새 공고 지역 기준
+              새 공고를 거를 조건(지역이 다르거나 조건상 신청할 수 없는 공고는 빼고, 확인이 필요한 공고는 보냅니다)
               <select value={draft.condition_id ?? ""} onChange={(e) => set({ condition_id: e.target.value || null })} disabled={!draft.email_enabled}>
-                <option value="">지역 구분 없이</option>
+                <option value="">거르지 않기</option>
                 {cur.conditions.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name ?? "이름 없는 조건"}
@@ -142,7 +142,7 @@ export default function AlertSettings() {
               </select>
             </label>
           ) : (
-            <span className="muted">내 계정에 저장한 조건이 없어 지역 구분 없이 새 공고를 알립니다.</span>
+            <span className="muted">내 계정에 저장한 조건이 없어 새 공고를 거르지 않고 알립니다. 마이페이지에서 조건을 계정에 저장하면 고를 수 있습니다.</span>
           ))}
       </div>
       <div className="row">
