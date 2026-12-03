@@ -19,7 +19,7 @@ export default function ChatWidget() {
       const d = (e as CustomEvent<OpenChatDetail>).detail ?? {};
       setMounted(true);
       setOpen(true);
-      if (d.noticeId) setRequest({ noticeId: d.noticeId, title: d.title, nonce: Date.now() });
+      if (d.noticeId || d.threadId) setRequest({ noticeId: d.noticeId, title: d.title, threadId: d.threadId, nonce: Date.now() });
     };
     window.addEventListener(OPEN_CHAT, onOpen);
     return () => window.removeEventListener(OPEN_CHAT, onOpen);

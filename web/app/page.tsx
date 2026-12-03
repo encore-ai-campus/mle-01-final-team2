@@ -10,7 +10,8 @@ import NoticeBrowser from "@/components/NoticeBrowser";
 import ProfileFields from "@/components/ProfileFields";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch } from "@/lib/auth";
-import { ATTR, REASON, SOURCE, VERDICT_MARK, day, errorMessage, safeUrl } from "@/lib/labels";
+import { ATTR, REASON, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, safeUrl } from "@/lib/labels";
+import { reasonParts } from "@/lib/reason";
 import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
 import { EMPTY_PROFILE, hasPII, loadProfile, saveProfile, toApiProfile, type ProfileForm } from "@/lib/profile";
 
@@ -32,6 +33,7 @@ type Result = {
   application_start?: string | null;
   d_day?: number | null;
   region?: string | null;
+  region_label?: string | null;
   checklist?: CheckItem[] | null;
   maybe_other_region?: string | null;
 };
@@ -47,6 +49,7 @@ type Resp = {
   reason_codes?: string[];
   // 내 지역과 다른 지역 공고를 뺀 수(백엔드가 주면 보인다). include_other_regions=true로 다시 찾으면 포함한다
   excluded_other_region?: number | null;
+  region_filter?: { user_sido_label?: string | null } | null;
 };
 type Tab = "ALL" | "ELIGIBLE" | "NEEDS_CHECK" | "NOT_ELIGIBLE";
 
@@ -57,6 +60,28 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "NOT_ELIGIBLE", label: "✕ 조건 미충족" },
 ];
 const TOP = 50;
+// 빠른 검색어(벤치마킹: 지원금AI·고지원의 분야 버튼). 누르면 검색어로 넣고 바로 찾는다
+const QUICK = ["창업", "자금", "R&D", "수출", "마케팅", "시제품", "인력", "교육"];
+const CHECK_SHOWN = 2; // '직접 확인할 항목'은 앞 2개만 펼쳐 둔다
+
+/** 접힌 조건 칸에 보일 한 줄 요약 */
+function profileSummary(f: ProfileForm, sido: string | null | undefined): string {
+  const out: string[] = [];
+  if (sido) out.push(sido);
+  else if (f.region) out.push("지역 지정");
+  if (f.pre_founder === "yes") out.push("예비창업자");
+  if (f.pre_founder === "no") out.push("창업 후");
+  if (f.business_age_years) out.push(`업력 ${f.business_age_years}년`);
+  else if (f.business_start_date) out.push(`개시일 ${f.business_start_date}`);
+  if (f.founder_age) out.push(`대표 ${f.founder_age}세`);
+  else if (f.birth_date) out.push(`생년월일 입력`);
+  if (f.sme_status) out.push(f.sme_status === "yes" ? "중소기업" : f.sme_status === "no" ? "중소기업 아님" : f.sme_status);
+  if (f.employees) out.push(`근로자 ${f.employees}명`);
+  if (f.revenue_million) out.push(`매출 ${f.revenue_million}백만원`);
+  const n = f.applicant_type.length + f.business_types.length + f.certifications.length;
+  if (n) out.push(`유형·인증 ${n}개`);
+  return out.length ? out.join(" · ") : "입력한 조건 없음(모두 모름)";
+}
 
 /** 판정을 가른 사유: 미충족 조건 → 모르는 조건 → 공고 단위 사유 순 */
 function decisive(r: Result): string[] {
@@ -79,6 +104,8 @@ export default function FindPage() {
   const [includeOther, setIncludeOther] = useState(false);
   const [condNote, setCondNote] = useState("");
   const [hasSavedCond, setHasSavedCond] = useState(false);
+  const [formOpen, setFormOpen] = useState(true);
+  const [lastQuery, setLastQuery] = useState(""); // 마지막으로 찾은 검색어(추천 이유에 쓴다)
   const baseline = useVisitBaseline();
   // 공고 검색은 이 화면 하나로 합쳤다(2026-12-03 사용자 결정, 팀 검토 전): 내 조건 판정(match) / 전체 공고 둘러보기(all, ?view=all)
   const [view, setView] = useState<"match" | "all">("match");
@@ -129,6 +156,7 @@ export default function FindPage() {
   }
 
   async function find(ev?: React.FormEvent, question: string = query, withOther: boolean = includeOther) {
+    question = question ?? "";
     ev?.preventDefault();
     if (hasPII(query)) {
       setError({ code: "PII_BLOCKED", message: "" });
@@ -157,7 +185,10 @@ export default function FindPage() {
         return;
       }
       setResp(d as Resp);
+      setLastQuery(question);
       setTab("ALL");
+      setFormOpen(false); // 결과를 보이게 조건 칸을 한 줄로 접는다(벤치마킹: 지원금AI의 '내 정보' 요약)
+      setTimeout(() => document.getElementById("result-summary")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     } catch {
       setError({ code: "SERVICE_DEGRADED", message: "" });
     } finally {
@@ -213,7 +244,18 @@ export default function FindPage() {
         </button>
       </div>
 
-      <form className="panel" id="profile-form" onSubmit={find}>
+      {!formOpen && (
+        <section className="panel profile-summary" id="profile-form">
+          <div>
+            <span className="muted">내 조건</span> <strong>{profileSummary(form, resp?.region_filter?.user_sido_label)}</strong>
+            {query.trim() && <span className="muted"> · 검색어 &lsquo;{query.trim()}&rsquo;</span>}
+          </div>
+          <button type="button" onClick={() => setFormOpen(true)}>
+            조건 수정
+          </button>
+        </section>
+      )}
+      <form className="panel" id="profile-form-full" onSubmit={find} hidden={!formOpen}>
         <div className="card-head">
           <h2>내 기업 조건</h2>
           <span className="row" style={{ marginTop: 0 }}>
@@ -258,6 +300,24 @@ export default function FindPage() {
           <label className="check" htmlFor="find-include-closed">
             <input id="find-include-closed" type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} /> 마감 공고 포함
           </label>
+        </div>
+        <div className="row quick-chips" aria-label="빠른 검색어">
+          <span className="muted">빠른 검색어</span>
+          {QUICK.map((k) => (
+            <button
+              key={k}
+              type="button"
+              className={`chip${query.trim() === k ? " on" : ""}`}
+              disabled={running}
+              onClick={() => {
+                const next = query.trim() === k ? "" : k;
+                setQuery(next);
+                void find(undefined, next);
+              }}
+            >
+              {k}
+            </button>
+          ))}
         </div>
         <div className="row">
           <button className="primary" disabled={running}>
@@ -306,9 +366,29 @@ export default function FindPage() {
       )}
 
       {resp && (
-        <section className="panel">
-          <div>
-            판정한 공고 {resp.evaluated.toLocaleString()}건 ·{" "}
+        <section className="panel result-summary" id="result-summary">
+          <div className="stat-row">
+            <div className="stat main">
+              <span className="stat-num">{((resp.counts.ELIGIBLE ?? 0) + (resp.counts.NEEDS_CHECK ?? 0)).toLocaleString()}건</span>
+              <span className="stat-label">내 조건으로 신청을 검토할 공고</span>
+            </div>
+            <div className="stat">
+              <span className="stat-num ok">{(resp.counts.ELIGIBLE ?? 0).toLocaleString()}</span>
+              <span className="stat-label">✓ 조건 충족</span>
+            </div>
+            <div className="stat">
+              <span className="stat-num warn">{(resp.counts.NEEDS_CHECK ?? 0).toLocaleString()}</span>
+              <span className="stat-label">? 확인 필요</span>
+            </div>
+            <div className="stat">
+              <span className="stat-num">
+                {resp.results.filter((r) => r.verdict !== "NOT_ELIGIBLE" && (() => { const d = daysLeft(r.deadline, r.d_day); return d != null && d >= 0 && d <= 7; })()).length}
+              </span>
+              <span className="stat-label">이번 주 마감(목록 중)</span>
+            </div>
+          </div>
+          <div className="muted">
+            모집 중 공고 {resp.evaluated.toLocaleString()}건을 판정했습니다 ·{" "}
             {Object.entries(resp.counts)
               .map(([k, v]) => `${VERDICT_MARK[k] ?? k} ${v.toLocaleString()}`)
               .join(" · ")}
@@ -389,7 +469,7 @@ export default function FindPage() {
                           void find(undefined, "");
                         },
                       }
-                    : { label: "조건 수정", onClick: () => document.getElementById("profile-form")?.scrollIntoView({ behavior: "smooth", block: "start" }) },
+                    : { label: "조건 수정", onClick: () => { setFormOpen(true); setTimeout(() => document.getElementById("profile-form-full")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); } },
                   { label: "전체 공고 보기", onClick: () => switchView("all") },
                 ]}
               />
@@ -434,7 +514,7 @@ export default function FindPage() {
                 </span>
               </div>
               <div className="meta">
-                {r.region ? `지역 ${r.region} · ` : ""}출처 {SOURCE[r.source ?? ""] ?? r.source ?? "미상"} · 수집 {r.fetched_at ? day(r.fetched_at) : "미상"} · 마감 {r.deadline ?? "기간 확인"}
+                {(r.region_label ?? r.region) ? `지역 ${r.region_label ?? r.region} · ` : ""}출처 {SOURCE[r.source ?? ""] ?? r.source ?? "미상"} · 수집 {r.fetched_at ? day(r.fetched_at) : "미상"} · 마감 {r.deadline ?? "기간 확인"}
                 {r.detail_url && (
                   <>
                     {" · "}
@@ -445,6 +525,14 @@ export default function FindPage() {
                 )}
               </div>
               {r.maybe_other_region && <MaybeRegionNote sido={r.maybe_other_region} />}
+              {(() => {
+                const parts = reasonParts(r, { userSido: resp?.region_filter?.user_sido_label, query: lastQuery });
+                return parts.length ? (
+                  <div className="reason-line">
+                    <span className="reason-tag">추천 이유</span> {parts.join(" · ")}
+                  </div>
+                ) : null;
+              })()}
               <div className="muted">
                 조건 {c.length}개: ✓ 충족 {sat} · ✕ 미충족 {bad} · ? 모름 {unk}
               </div>
@@ -457,9 +545,9 @@ export default function FindPage() {
               )}
               {r.verdict === "NEEDS_CHECK" && checklist.length > 0 && (
                 <div className="checklist">
-                  <strong>직접 확인할 항목</strong>
+                  <strong>직접 확인할 항목 {checklist.length}개</strong>
                   <ul>
-                    {checklist.map((x, i) => (
+                    {checklist.slice(0, CHECK_SHOWN).map((x, i) => (
                       <li key={i}>
                         {x.text}
                         {x.user_value_hint && <span className="muted"> — {x.user_value_hint}</span>}
@@ -472,13 +560,32 @@ export default function FindPage() {
                       </li>
                     ))}
                   </ul>
+                  {checklist.length > CHECK_SHOWN && (
+                    <details className="more">
+                      <summary>나머지 {checklist.length - CHECK_SHOWN}개 더 보기</summary>
+                      <ul>
+                        {checklist.slice(CHECK_SHOWN).map((x, i) => (
+                          <li key={i}>
+                            {x.text}
+                            {x.user_value_hint && <span className="muted"> — {x.user_value_hint}</span>}
+                            {x.source_chunk_id && (
+                              <>
+                                {" "}
+                                <Link href={`/notices/${encodeURIComponent(r.notice_id)}?tab=source&chunk=${encodeURIComponent(x.source_chunk_id)}`}>근거 원문</Link>
+                              </>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                 </div>
               )}
               <div className="row card-actions">
                 <Link href={href("source")}>공고 상세</Link>
                 <Link href={href("verify")}>조건별 검증</Link>
                 <Link href={href("reasoning")}>추론 과정</Link>
-                <AskButton noticeId={r.notice_id} title={title} />
+                <AskButton noticeId={r.notice_id} title={title} className="btn primary" />
                 <button type="button" className="link" disabled title={r.verdict === "NOT_ELIGIBLE" ? "조건 미충족 공고는 신청 문서를 만들 수 없습니다" : "신청 문서 초안 기능은 준비 중입니다"}>
                   신청 문서 작성
                 </button>
