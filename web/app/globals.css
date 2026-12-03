@@ -331,18 +331,23 @@ details.more-fields[open] > summary { margin-bottom: 4px; }
 .status-grid > .panel { min-width: 0; }
 
 /* 휴대폰 화면 점검(2026-12-03 사용자 결정, 팀 검토 전) */
+.result-bar { justify-content: space-between; align-items: center; }
+.result-bar .result-tabs { margin-top: 0; flex: 1 1 auto; min-width: 0; }
+.result-sort { margin-left: auto; }
 .nav-short { display: none; }
 @media (max-width: 600px) {
   h1 { font-size: 21px; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
   .nav-long { display: none; }
   .nav-short { display: inline; }
+  .site-head nav { gap: 4px 12px; }
   /* 결과 요약 숫자는 2×2로 작게 */
   .result-summary .stat, .result-summary .stat.main { flex: 1 1 calc(50% - 10px); padding: 8px 10px; }
   .result-summary .stat-num, .result-summary .stat.main .stat-num { font-size: 20px; }
   /* 판정 탭은 한 줄로 두고 옆으로 밀어 본다 */
   .result-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .result-tabs button.tab { white-space: nowrap; flex: 0 0 auto; }
-  .result-tabs label.check { flex: 0 0 auto; }
+  .result-bar .result-tabs { flex-basis: 100%; }
+  .result-sort { margin-left: 0 !important; }
   /* 찾기 버튼 줄: 버튼은 꽉 차게, 안내는 작게 */
   .form-submit { padding-right: 16px; }
   .form-submit button.primary { flex: 1 1 100%; }

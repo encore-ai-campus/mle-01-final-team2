@@ -435,13 +435,15 @@ export default function FindPage() {
               결과가 많아 관련도가 높은 {TOP}건만 보입니다. 검색어(예: 수출, 시제품, 채용)를 넣거나 조건을 더 채우면 좁혀집니다.
             </div>
           )}
-          <div className="row result-tabs" role="tablist" aria-label="판정 결과">
-            {TABS.map((t) => (
-              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`tab ${tab === t.key ? "on" : ""}`} onClick={() => setTab(t.key)}>
-                {t.label} {listed(t.key)}
-              </button>
-            ))}
-            <label className="check" style={{ marginLeft: "auto" }}>
+          <div className="row result-bar">
+            <div className="row result-tabs" role="tablist" aria-label="판정 결과">
+              {TABS.map((t) => (
+                <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`tab ${tab === t.key ? "on" : ""}`} onClick={() => setTab(t.key)}>
+                  {t.label} {listed(t.key)}
+                </button>
+              ))}
+            </div>
+            <label className="check result-sort">
               정렬
               <select aria-label="결과 정렬" value={sort} onChange={(e) => setSort(e.target.value as "relevance" | "deadline")}>
                 <option value="relevance">관련순</option>
