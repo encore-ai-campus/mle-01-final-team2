@@ -68,6 +68,26 @@ class TestEngineIndividual(unittest.TestCase):
         b = {r["notice_id"]: r["verdict"] for r in self.e.query(self.prof, "", top=50, individual="loose")["results"]}
         self.assertTrue(b and all(a[k] == v for k, v in b.items()))
 
+    def test_bizinfo_hint_used_when_no_target_field(self):
+        # 기업마당 공고(신청 대상 필드 없음)는 글에서 추정한 individual_hint로 거른다(판정은 그대로)
+        e = fake_engine([{**notice("B:yes", "예비창업자 지원"), "individual_hint": "YES"},
+                         {**notice("B:no", "중소기업 지원"), "individual_hint": "NO"},
+                         notice("B:unk", "모름")])
+        ids = lambda m: sorted(r["notice_id"] for r in e.query(self.prof, "", top=50, individual=m)["results"])  # noqa: E731
+        self.assertEqual(ids("strict"), ["B:yes"])
+        self.assertEqual(ids("loose"), ["B:unk", "B:yes"])
+
+
+class TestIndividualHint(unittest.TestCase):
+    def test_rules(self):
+        from tools.graphrag.individual import individual_hint as h
+
+        self.assertEqual(h("2026 창업 지원", "서울 소재 소상공인 또는 예비창업자", "소상공인"), "YES")
+        self.assertEqual(h("공모", "사업자등록을 하지 않은 자(개인 또는 팀)", "창업벤처"), "YES")
+        self.assertEqual(h("특례보증", "개인 또는 법인사업자로 사업 중인 업체", "소상공인"), "NO")  # '개인' 한 낱말은 쓰지 않는다
+        self.assertEqual(h("착한가격업소", "개인서비스업소", "중소기업"), "NO")
+        self.assertIsNone(h("창업 지원", "7년 이내 창업기업", "창업벤처"))  # 기업 유형이 아니고 개인 낱말도 없으면 모름
+
 
 class TestServiceIndividual(unittest.TestCase):
     def service(self, notices):
