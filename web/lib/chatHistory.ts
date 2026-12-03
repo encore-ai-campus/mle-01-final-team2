@@ -177,6 +177,21 @@ export function deleteThread(id: string | null): void {
       .catch(() => serverFailed(0, apply));
 }
 
+/** 검색용 글: 질문·대상 공고·답변을 한 줄로(소문자) */
+export function threadText(t: ChatThread): string {
+  const answers = t.turns.map((turn) => buildTurn(turn.events).segments.map((g) => g.text).join(" "));
+  return [t.title, t.notice_title ?? "", ...t.turns.map((x) => x.question), ...answers].join(" ").replace(/\s+/g, " ").toLowerCase();
+}
+
+/** 대화가 다룬 공고(마지막으로 지정한 공고). 없으면 null */
+export function threadNotice(t: ChatThread): { id: string; title: string } | null {
+  for (let i = t.turns.length - 1; i >= 0; i--) {
+    const x = t.turns[i];
+    if (x.noticeId) return { id: x.noticeId, title: x.noticeTitle || t.notice_title || x.noticeId };
+  }
+  return t.notice_title ? { id: "", title: t.notice_title } : null;
+}
+
 /** 목록에 보일 첫 답변 앞부분 */
 export function answerPreview(t: ChatThread, chars = 110): string {
   for (const turn of t.turns) {
