@@ -355,3 +355,15 @@ details.more-fields[open] > summary { margin-bottom: 4px; }
   /* 글 속 링크 버튼은 줄 간격을 벌리지 않는다 */
   .muted button.link, p button.link { min-height: 0; padding: 2px; }
 }
+
+/* 휴대폰: 운영 화면(2026-12-03 사용자 결정, 팀 검토 전). 메뉴는 한 줄 가로 밀기, 지표는 두 칸, 표는 옆으로 밀어 본다 */
+@media (max-width: 600px) {
+  .admin-nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .admin-nav a { white-space: nowrap; flex: 0 0 auto; padding: 8px 12px; }
+  .kpis { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kpi { padding: 8px; }
+  .kpi strong { font-size: 19px; }
+  .table-wrap th { white-space: nowrap; }
+  .table-wrap .review-list td:nth-child(2) { min-width: 180px; }
+  .table-wrap .report-list td:nth-child(4) { min-width: 200px; }
+}
