@@ -13,7 +13,7 @@ import { apiFetch } from "@/lib/auth";
 import { ATTR, REASON, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, safeUrl } from "@/lib/labels";
 import { reasonParts } from "@/lib/reason";
 import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
-import { EMPTY_PROFILE, hasPII, loadProfile, saveProfile, toApiProfile, type ProfileForm } from "@/lib/profile";
+import { EMPTY_PROFILE, hasPII, isIndividual, loadProfile, saveProfile, toApiProfile, type ProfileForm } from "@/lib/profile";
 
 type Cond = { cond_id: string; attribute: string; status: string; strength: string; reason: string };
 // 확인 필요 공고에서 사용자가 직접 볼 항목(백엔드가 주면 보인다)
@@ -106,6 +106,7 @@ export default function FindPage() {
   const [condNote, setCondNote] = useState("");
   const [hasSavedCond, setHasSavedCond] = useState(false);
   const [formOpen, setFormOpen] = useState(true);
+  const [searchedForm, setSearchedForm] = useState<ProfileForm>(EMPTY_PROFILE); // 마지막으로 찾을 때 쓴 조건
   const [lastQuery, setLastQuery] = useState(""); // 마지막으로 찾은 검색어(추천 이유에 쓴다)
   const baseline = useVisitBaseline();
   // 공고 검색은 이 화면 하나로 합쳤다(2026-12-03 사용자 결정, 팀 검토 전): 내 조건 판정(match) / 전체 공고 둘러보기(all, ?view=all)
@@ -166,6 +167,7 @@ export default function FindPage() {
     setRunning(true);
     setError({ code: null, message: "" });
     saveProfile(form);
+    setSearchedForm(form);
     try {
       const r = await apiFetch("/api/eligibility", {
         method: "POST",
@@ -197,12 +199,22 @@ export default function FindPage() {
     }
   }
 
+  // 개인은 개인 창업자 공고만(2026-12-03 사용자 결정, 팀 검토 전): 신청 대상·예비창업자 조건이 '충족'으로 확인된 공고만 남긴다.
+  // 판정을 바꾸지 않고 목록만 거른다. 끄면 전체가 보인다.
+  const individual = isIndividual(searchedForm);
+  const [individualOnly, setIndividualOnly] = useState(true);
+  const forIndividual = (r: Result) => r.conditions.some((c) => c.attribute === "applicant_type" && c.status === "SATISFIED");
+  const base = useMemo(
+    () => (resp?.results ?? []).filter((r) => !(individual && individualOnly) || forIndividual(r)),
+    [resp, individual, individualOnly],
+  );
+  const hiddenForIndividual = (resp?.results.length ?? 0) - base.length;
   const shown = useMemo(() => {
-    const rows = (resp?.results ?? []).filter((r) => tab === "ALL" || r.verdict === tab);
+    const rows = base.filter((r) => tab === "ALL" || r.verdict === tab);
     if (sort === "deadline") return [...rows].sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999"));
     return rows;
-  }, [resp, tab, sort]);
-  const listed = (v: Tab) => (resp?.results ?? []).filter((r) => v === "ALL" || r.verdict === v).length;
+  }, [base, tab, sort]);
+  const listed = (v: Tab) => base.filter((r) => v === "ALL" || r.verdict === v).length;
 
   const viewSwitch = (
     <div className="row view-switch" role="tablist" aria-label="공고 찾기 방식">
@@ -434,6 +446,18 @@ export default function FindPage() {
           {resp.results.length >= TOP && (
             <div className="muted">
               결과가 많아 관련도가 높은 {TOP}건만 보입니다. 검색어(예: 수출, 시제품, 채용)를 넣거나 조건을 더 채우면 좁혀집니다.
+            </div>
+          )}
+          {individual && (
+            <div className="row" style={{ marginTop: 4 }}>
+              <label className="check">
+                <input type="checkbox" checked={individualOnly} onChange={(e) => setIndividualOnly(e.target.checked)} /> 개인(예비창업자)이 신청할 수 있는 공고만
+              </label>
+              {individualOnly && hiddenForIndividual > 0 && (
+                <span className="muted">
+                  개인 신청이 확인되지 않은 {hiddenForIndividual.toLocaleString()}건을 숨겼습니다(기업 대상이거나 원문에서 확인 필요).
+                </span>
+              )}
             </div>
           )}
           <div className="row result-bar">
