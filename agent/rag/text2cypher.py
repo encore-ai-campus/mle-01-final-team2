@@ -7,7 +7,7 @@
   ① 프롬프트: 조회 절만 쓰게 한다(CYPHER_SYSTEM)
   ② 코드 검사: validate_cypher. 모델 출력이 ①을 어겨도 여기서 막는다. 항상 같은 결과를 내도록 정규식·규칙만 쓴다
      (쓰기 절·우회 문법·긴 경로·관계 개수·큰 range()·끊긴 패턴(카테시안 곱))
-  ③ 실행: Neo4jGraphRepository.read_cypher(READ_ACCESS 세션 + 서버 시간 제한). 쓰기가 ②를 통과해도 서버가 거부한다
+  ③ 실행: Neo4jGraphRepository.read_cypher(READ_ACCESS 세션 + 서버 시간 제한). READ_ACCESS는 권한 강제가 아니므로 별도 읽기 전용 DB 권한이 필요하다
 입력 레일(NeMo 등)은 사용자 문장을 보는 별도 층이다. 여기는 모델이 만든 쿼리를 실행 직전에 본다.
 """
 from __future__ import annotations
@@ -155,6 +155,7 @@ PARAM = re.compile(r"\$(\w+)")
 CODE_BLOCK = re.compile(r"```(?:cypher)?\s*(.*?)```", re.IGNORECASE | re.DOTALL)
 # 관계 패턴 하나: )-[..]-( · )-[..]->( · )<-[..]-( · )--( · )-->( · )<--(
 REL_PATTERN = re.compile(r"\)\s*<?-\s*(?:\[[^\[\]]*\]\s*)?-\s*>?\s*(?=\()")
+RANGE_START = re.compile(r"\brange\s*\(", re.IGNORECASE)
 RANGE_CALL = re.compile(r"\brange\s*\(([^()]*)\)", re.IGNORECASE)
 CLAUSE = re.compile(r"\b(?:OPTIONAL\s+MATCH|MATCH|WHERE|WITH|RETURN|UNWIND|ORDER\s+BY|LIMIT|SKIP)\b", re.IGNORECASE)
 NODE_VAR = re.compile(r"\(\s*([A-Za-z_]\w*)\s*(?=[:{)])")
@@ -220,7 +221,10 @@ def _too_many_rels(sk: str) -> bool:
 
 def _range_too_large(sk: str) -> bool:
     """range(a, b[, step])는 정수 상수만, 개수는 MAX_RANGE 이하."""
-    for m in RANGE_CALL.finditer(sk):
+    for start in RANGE_START.finditer(sk):
+        m = RANGE_CALL.match(sk, start.start())
+        if m is None:
+            return True
         args = [a.strip() for a in m.group(1).split(",")]
         if not (2 <= len(args) <= 3) or not all(re.fullmatch(r"-?\d+", a) for a in args):
             return True
@@ -297,11 +301,28 @@ def validate_cypher(query: str, params: frozenset[str] | set[str] = frozenset())
     if unknown:
         return False, f"UNKNOWN_PARAM:{','.join(sorted(unknown))}", ""
     limits = LIMITS.findall(sk)
-    if not limits:
-        return True, "ok", f"{q}\nLIMIT {MAX_ROWS}"
     for v in limits:
         if not v.isdigit() or int(v) > MAX_ROWS:
             return False, "LIMIT_TOO_LARGE", ""
+    # WITH의 LIMIT은 최종 RETURN의 반환 행 상한을 보장하지 않는다.
+    # 문자열은 이미 마스킹됐으며 괄호 내부의 절은 제외한다.
+    depth = 0
+    top_level = []
+    for ch in sk:
+        if ch in "([{":
+            depth += 1
+            top_level.append(" ")
+        elif ch in ")]}":
+            depth -= 1
+            top_level.append(" ")
+        else:
+            top_level.append(ch if depth == 0 else " ")
+    top = "".join(top_level)
+    returns = list(RETURNS.finditer(top))
+    if not returns:
+        return False, "NO_RETURN", ""
+    if not LIMITS.search(top, returns[-1].end()):
+        return True, "ok", f"{q}\nLIMIT {MAX_ROWS}"
     return True, "ok", q
 
 
@@ -371,7 +392,7 @@ def build_text2cypher(router: LLMRouter | None, graph: Any):
         params = {**({"notice_id": s["notice_id"]} if s.get("notice_id") else {}), "today": today_kst()}
         try:
             rows = await asyncio.to_thread(graph.read_cypher, s["cypher"], params)
-        except Exception as e:  # 연결 끊김·문법 오류·시간 초과·(②를 통과한) 쓰기 시도 모두 실행 실패로 본다
+        except Exception as e:  # noqa: BLE001 - 연결 끊김·문법 오류·시간 초과·(②를 통과한) 쓰기 시도 모두 실행 실패로 본다
             log.warning("text2cypher run failed: %s", type(e).__name__)
             return {"rows": [], "outcome": "degraded", "reason_code": "CYPHER_FAILED", "tools_used": ["run_cypher"]}
         return {"rows": rows[:MAX_ROWS], "outcome": "answered" if rows else "empty", "tools_used": ["run_cypher"]}

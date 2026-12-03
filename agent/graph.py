@@ -19,14 +19,20 @@ import json
 import operator
 import re
 from collections.abc import AsyncIterator, Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated, Any, TypedDict
 
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
 from . import templates
-from .guards import input_guard, normalize_citations, retrieval_rail, sentence_guard, split_sentences
+from .guards import (
+    input_guard,
+    normalize_citations,
+    retrieval_rail,
+    sentence_guard,
+    split_sentences,
+)
 from .llm import AllProvidersFailed, LLMError, LLMRouter
 
 PROMPT_VERSION = "answer-v0.3"
@@ -191,18 +197,30 @@ def rail_results(results: list[dict]) -> tuple[list[dict], list[str]]:
 
 def cite_ids(results: list[dict]) -> set[str]:
     """설명이 인용해도 되는 id: 조건 id와 프롬프트에 넣은 미해석 요건 원문 id."""
-    ids = {c["cond_id"] for r in results for c in r.get("conditions", [])}
+    ids = {c["cond_id"] for r in results[:MAX_NOTICES_IN_PROMPT] for c in r.get("conditions", [])}
     ids |= {u["chunk_id"] for r in results[:MAX_NOTICES_IN_PROMPT] for u in r.get("unparsed_text") or []}
     return ids
 
 
+def _parse_timestamp(value: Any) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        dt = datetime.fromisoformat(value)
+        if dt.tzinfo is None or dt.utcoffset() is None:
+            return None
+        return dt.astimezone(UTC)
+    except (ValueError, OverflowError):
+        return None
+
+
 def _as_of(results: list[dict]) -> str | None:
-    ts = [r["fetched_at"] for r in results if r.get("fetched_at")]
-    return min(ts) if ts else None
+    timestamps = [dt for r in results if (dt := _parse_timestamp(r.get("fetched_at"))) is not None]
+    return min(timestamps).isoformat() if timestamps else None
 
 
 def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
-                now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+                now: Callable[[], datetime] = lambda: datetime.now(UTC),
                 region_from_text: Callable[[str], str | None] | None = None):
     """judge: 규칙 판정 함수. router: 모델 라우터(None이면 설명 없음). graph: Neo4j 저장소(condition_paths·
     definitions_for_notices를 가진 객체, None이면 경로는 평가기 결과로·정의는 생략). graph에 evidence가 있으면
@@ -223,26 +241,31 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         intent = classify_intent(s.get("question", ""), s.get("notice_id"))
         form = {k: v for k, v in (s.get("profile") or {}).items() if v is not None}
         from_text = profile_from_text(s.get("question", ""))
+        region_failure = None
         if region_from_text is not None and "region" not in form:
             try:
                 if rid := region_from_text(s.get("question", "")):
                     from_text["region"] = rid
-            except Exception:  # 지역 사전을 못 읽어도 챗봇은 지역 없이 진행한다
-                pass
+            except Exception as exc:  # noqa: BLE001 - 외부 지역 사전 장애 시 지역 없이 진행
+                region_failure = type(exc).__name__
+            else:
+                region_failure = None
         profile = {**{k: None for k in PROFILE_FIELDS}, **from_text, **form}  # 폼 값이 우선
         update: dict = {"intent": intent, "profile": profile, "tools_used": ["classify_query"]}
+        if region_failure is not None:
+            update["failures"] = {**s.get("failures", {}), "region_from_text": region_failure}
         if all(v is None for v in profile.values()) and not s.get("notice_id") and s.get("ask_count", 0) < MAX_ASK:
             fields = [PROFILE_FIELDS[k] for k in ("region", "business_age_years", "founder_age")]
             _emit("ask", fields=fields, ask_count=s.get("ask_count", 0) + 1,
                   text=templates.render("INSUFFICIENT_PROFILE", fields=", ".join(fields)))
-            update.update(reason_code="INSUFFICIENT_PROFILE", outcome="held")
+            update.update(reason_code="INSUFFICIENT_PROFILE", outcome="held", ask_count=s.get("ask_count", 0) + 1)
         return update
 
     async def n_search(s: AgentState) -> dict:
         try:
             res = await call_judge(profile=s["profile"], question=s.get("question", ""), top=s.get("top", 5),
                                    notice_id=s.get("notice_id"), include_closed=s.get("include_closed", False))
-        except Exception as e:  # 그래프·데이터 장애면 판정도 불가(§7.3 #12 ③)
+        except Exception as e:  # noqa: BLE001 - 외부 의존성 장애 경계에서 기존 실패·fallback 계약 유지
             _emit("banner", code="SERVICE_DEGRADED", text=templates.render("FAILED"))
             return {"reason_code": "SERVICE_DEGRADED", "outcome": "failed", "results": [],
                     "failures": {**s.get("failures", {}), "search_candidates": type(e).__name__},
@@ -281,13 +304,13 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                 rows = [c for c in cards if c["cond_id"] in wanted] if region else None
                 evidence_defs = [{"notice_id": c["notice_id"], "cond_id": c["cond_id"], "concept": c["concept"], **b}
                                  for c in cards for b in c.get("basis") or []]
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - 외부 의존성 장애 경계에서 기존 실패·fallback 계약 유지
                 failures["trace_path"] = type(e).__name__
                 _emit("banner", code="GRAPH_UNAVAILABLE", text="그래프 DB에 닿지 않아 경로는 내장 지역 사전으로 표시합니다.")
         elif graph is not None and region and region_conds:
             try:
                 rows = await asyncio.to_thread(graph.condition_paths, region, [c["cond_id"] for c in region_conds])
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - 외부 의존성 장애 경계에서 기존 실패·fallback 계약 유지
                 failures["trace_path"] = type(e).__name__
                 _emit("banner", code="GRAPH_UNAVAILABLE", text="그래프 DB에 닿지 않아 경로는 내장 지역 사전으로 표시합니다.")
         if rows is not None:
@@ -309,12 +332,12 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         if rows is None:  # 근거 카드를 못 받았으면(메서드 없음·장애) 예전처럼 따로 묻는다
             try:
                 rows = await asyncio.to_thread(graph.definitions_for_notices, [r["notice_id"] for r in s["results"]])
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - 외부 의존성 장애 경계에서 기존 실패·fallback 계약 유지
                 return {"definitions": [], "failures": {**s.get("failures", {}), "fetch_definition": type(e).__name__},
                         "tools_used": ["fetch_definition"]}
         seen, defs = set(), []
         for d in rows:
-            key = (d["notice_id"], d["def_id"], d.get("article_id"))  # 한 정의가 조문·별표를 함께 인용하면 둘 다 보인다
+            key = (d["notice_id"], d["cond_id"], d["def_id"], d.get("article_id"))  # 한 정의가 조문·별표를 함께 인용하면 둘 다 보인다
             if key in seen:
                 continue
             seen.add(key)
@@ -334,14 +357,14 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
 
     async def n_verify(s: AgentState) -> dict:
         banners = list(s.get("banners", []))
-        missing = [r["notice_id"] for r in s.get("results", []) if not (r.get("detail_url") and r.get("fetched_at"))]
+        missing = [r["notice_id"] for r in s.get("results", []) if not (r.get("detail_url") and _parse_timestamp(r.get("fetched_at")))]
         if missing:
             _emit("banner", code="EVIDENCE_MISSING", notice_ids=missing, text="일부 공고는 출처 주소나 수집 시각이 없습니다. 원문을 확인해 주세요.")
             banners.append("EVIDENCE_MISSING")
         as_of = _as_of(s.get("results", []))
         if as_of:
             try:
-                age = now() - datetime.fromisoformat(as_of.replace("Z", "+00:00")).astimezone(timezone.utc)
+                age = now() - datetime.fromisoformat(as_of).astimezone(UTC)
                 if age.total_seconds() >= STALE_HOURS * 3600:
                     _emit("banner", code="STALE_DATA", text=templates.render("STALE_DATA", as_of=as_of[:16]))
                     banners.append("STALE_DATA")
@@ -354,7 +377,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         if router is None:
             return _degraded(s, None, "no_router")
         known = cite_ids(results)
-        any_eligible = any(r["verdict"] == "ELIGIBLE" for r in results)
+        any_eligible = any(r["verdict"] == "ELIGIBLE" for r in results[:MAX_NOTICES_IN_PROMPT])
         ctx = json.dumps(_context(results, s.get("definitions", [])), ensure_ascii=False)
         messages = answer_messages(ctx, s.get("question", ""), bool(s.get("defer_content")))
         try:
@@ -368,6 +391,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         # 걸리면 이미 내보낸 문장에 이어서 제약을 강화해 1회 다시 만들고, 그래도 걸리면 안전 템플릿으로 마무리한다.
         usage: dict[str, int] = {}
         shown_text: list[str] = []
+        active_handle = h
         try:
             blocked = await _pass(h, known, any_eligible, shown_text)
             usage = _add_usage(usage, h.usage)
@@ -380,17 +404,21 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                     h2 = None
                 if h2 is not None and not h2.degraded:
                     first_block = blocked
+                    active_handle = h2
                     blocked = await _pass(h2, known, any_eligible, shown_text)
                     usage = _add_usage(usage, h2.usage)
                     _emit("banner", code="OUTPUT_REGENERATED", text="설명 일부를 다시 만들었습니다.")
                     s = {**s, "failures": {**s.get("failures", {}), "output_guard_first": first_block}}
         except LLMError as e:
-            out = _degraded(s, h, type(e).__name__)
+            usage = _add_usage(usage, active_handle.usage)
+            if usage:
+                _emit("usage", **usage)
+            out = _degraded(s, active_handle, type(e).__name__)
             out["banners"] = out["banners"] + ["STREAM_CUT"]
             return out
         if usage:
             _emit("usage", **usage)
-        update: dict = {"provider": h.provider, "fallback_depth": h.fallback_depth, "tools_used": ["answer"],
+        update: dict = {"provider": active_handle.provider, "fallback_depth": active_handle.fallback_depth, "tools_used": ["answer"],
                         "failures": s.get("failures", {})}
         if blocked:
             _emit("banner", code="OUTPUT_BLOCKED", text="설명 일부를 안전 문구로 바꿨습니다.")

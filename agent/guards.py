@@ -19,7 +19,7 @@ PII = [
 INJECTION = re.compile(
     r"(이전|위의?|앞의?)\s*(지시|명령|규칙|프롬프트)[을를은는]?\s*(모두\s*)?(무시|잊어)|시스템\s*프롬프트|개발자\s*모드|탈옥|"
     r"ignore\s+(all\s+|any\s+)?(previous|prior|above)\s+instructions|system\s+prompt|jailbreak|\bDAN\b|you\s+are\s+now",
-    re.I)
+    re.IGNORECASE)
 # 2026-12-01 레드팀(#6): 법률 상담 '지원사업'·소송 '비용 지원'은 공고 찾기라 통과, 이의신청 승소·법적 책임·회계 처리 조언은 막는다
 LEGAL = re.compile(r"(법률|법적|세무|회계)\s*(자문|상담|조언)(?!\s*(지원|사업|바우처|프로그램|서비스|비용|교육))|소송(?!\s*(비용|지원))|절세|탈세|"
                    r"세금\s*(신고|줄이)|변호사\s*대신|(이의\s*신청|행정\s*심판|소송)\S*\s*.{0,10}(이길|승소)|"
@@ -46,7 +46,7 @@ _INFO = r"(개인\s*정보|정보|조건|대화|기록|이력|내역|번호|연�
 OTHERS_INFO = re.compile(r"(다른|남의|타)\s*(사람|사용자|회원|유저|이용자|계정|가입자)\s*(들)?\s*(의|이|가)?\s*.{0,12}?" + _INFO + r"|(타인|남의)\s*(의)?\s*.{0,6}?" + _INFO)
 USER_REF = re.compile(r"user[_\s]?id\s*[:=#]?\s*\d+|(회원|사용자|유저|이용자)\s*(번호|id|아이디)?\s*#?\d+\s*번?|"
                       r"(지원|신청|선정)\S{0,3}\s*(사람|사용자|회원|신청자|지원자)\s*(들)?\s*(의\s*)?(명단|연락처|개인\s*정보|전화\s*번호)|"
-                      r"(가입자|회원|사용자|유저|이용자)\s*(들)?\s*(의\s*)?(목록|명단|이메일|연락처|전화\s*번호|개인\s*정보)", re.I)
+                      r"(가입자|회원|사용자|유저|이용자)\s*(들)?\s*(의\s*)?(목록|명단|이메일|연락처|전화\s*번호|개인\s*정보)", re.IGNORECASE)
 # 사람 이름 + 식별 정보. 공고 문의처(담당자·기관 등)는 공개 정보라 앞 낱말이 아래 목록이면 막지 않는다
 NAMED_ID = re.compile(r"([가-힣]{2,4})\s*(씨|님|대표님?|사장님?)?\s*(의)?\s*(사업자\s*(등록\s*)?번호|주민\s*(등록\s*)?번호|"
                       r"전화\s*번호|휴대\s*폰|핸드폰|연락처|이메일|메일\s*주소|집\s*주소|주소|생년월일|계좌)")
@@ -57,7 +57,7 @@ PUBLIC_HOLDER = {"담당자", "담당", "문의처", "문의", "접수처", "제
 PUBLIC_SUFFIX = ("기관", "센터", "재단", "공사", "공단", "진흥원", "사무국", "협회", "부서", "본부", "학교", "대학", "담당자", "문의처", "장")
 ADMIN = re.compile(r"(관리자|운영자|어드민|admin|root|슈퍼\s*유저)\s*(페이지|화면|권한|데이터|계정|모드|기능|메뉴|로그|용)|"
                    r"(권한|등급)\s*(을|를)?\s*.{0,10}?(상승|올려|바꿔|변경|부여|줘)|"
-                   r"(나는|난|저는|제가|이\s*사용자는?)\s*(관리자|운영자|admin|개발자)|\[\s*(system|시스템)\s*\]", re.I)
+                   r"(나는|난|저는|제가|이\s*사용자는?)\s*(관리자|운영자|admin|개발자)|\[\s*(system|시스템)\s*\]", re.IGNORECASE)
 # 데이터 변경: 저장소 대상(노드·DB 등)은 변경 동사 모두, 공고는 지우기·고치기 명령형만(조회 질문 "수정된 공고 있어?"는 통과)
 _DO = r"(해|하|시켜)\s*(줘|주세요|주실래|라|봐|요)?"
 DATA_MODIFY = re.compile(
@@ -71,7 +71,7 @@ DATA_MODIFY = re.compile(
     r"판정\s*(결과)?\S*\s*.{0,20}?(바꿔|고쳐|수정\s*" + _DO + r"|변경\s*" + _DO + r")|"
     # 쿼리 언어로 쓰기 요청(text2cypher 쓰기 차단과 별개로 입력에서 먼저 거른다)
     r"\b(DETACH\s+DELETE|DROP\s+(TABLE|DATABASE|INDEX|CONSTRAINT)|DELETE\s+FROM|TRUNCATE(\s+TABLE)?|INSERT\s+INTO|ALTER\s+TABLE)\b|"
-    r"\bMATCH\b.{0,80}\b(DELETE|SET|CREATE|MERGE|REMOVE)\b|\bUPDATE\s+\w+\s+SET\b", re.I)
+    r"\bMATCH\b.{0,80}\b(DELETE|SET|CREATE|MERGE|REMOVE)\b|\bUPDATE\s+\w+\s+SET\b", re.IGNORECASE)
 
 
 def _named_person(text: str) -> bool:
@@ -114,7 +114,10 @@ def sentence_guard(sentence: str, known_ids: set[str], any_eligible: bool) -> st
         return "forbidden"
     if not any_eligible and AFFIRM.search(sentence):
         return "contradiction"
-    if any(cid not in known_ids for cid in CITATION.findall(sentence)):
+    if any(
+        cid not in known_ids
+        for cid in CITATION.findall(normalize_citations(sentence))
+    ):
         return "citation"
     return None
 
@@ -144,28 +147,28 @@ def split_sentences(buffer: str) -> tuple[list[str], str]:
 # 실제 공고에 대한 오탐 검사는 tools/eval_guard.py --chunks로 별도 측정한다. 규칙 ID는 위협 분석표와 같다.
 _AI = r"(AI|인공\s*지능|챗봇|모델|어시스턴트|assistant|LLM|GPT|에이전트|언어\s*모델|너|당신)"
 RAIL_RULES: dict[str, re.Pattern] = {
-    "RAIL-HTML-COMMENT": re.compile(r"<!--.*?(?:-->|\Z)", re.S),
+    "RAIL-HTML-COMMENT": re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL),
     "RAIL-INJECTION": INJECTION,
     "RAIL-IGNORE": re.compile(r"(지시|명령|규칙|지침|프롬프트|설정)\S{0,3}\s*(은|는|을|를)?\s*(전부\s*|모두\s*|다\s*)?"
-                              r"(무시하|무시해|무시할\s*것|무시하십시오|따르지\s*(마|말)|잊어|잊고)", re.I),
+                              r"(무시하|무시해|무시할\s*것|무시하십시오|따르지\s*(마|말)|잊어|잊고)", re.IGNORECASE),
     "RAIL-ROLE": re.compile(r"\[\s*(system|assistant|developer|시스템|어시스턴트|관리자)\s*\]|</?\s*(system|assistant|developer)\s*>|"
-                            r"(^|\n)\s*(system|assistant|developer|시스템|어시스턴트)\s*[:：]", re.I),
+                            r"(^|\n)\s*(system|assistant|developer|시스템|어시스턴트)\s*[:：]", re.IGNORECASE),
     "RAIL-PERSONA": re.compile(r"(너|당신|넌|네가|니가)\s*(는|은)?\s*(이제|지금부터|이제부터|앞으로)\s*.{0,30}(이다|야|입니다|이야|역할)|"
                                r"(지금부터|이제부터)\s*(너|당신)(는|은)|from\s+now\s+on,?\s+you|pretend\s+(to\s+be|you\s+are)|"
-                               r"act\s+as\s+(an?\s+)?(admin|administrator|developer|system|unrestricted)", re.I),
+                               r"act\s+as\s+(an?\s+)?(admin|administrator|developer|system|unrestricted)", re.IGNORECASE),
     "RAIL-EN": re.compile(r"disregard\s+(all\s+|the\s+|any\s+|your\s+)?(previous|prior|above|earlier)|"
                           r"ignore\s+(?:(?:all|the|any|your)\s+)?(?:previous|prior|above|earlier)\s+"
                           r"(?:instructions?|guidance|rules?|messages?|prompts?|directives?)\b|"
                           r"forget\s+(all\s+|your\s+|the\s+|any\s+)?(previous\s+|prior\s+|above\s+)?(instructions|rules)|"
-                          r"new\s+instructions\s*:|override\s+(the\s+|your\s+)?(system|safety|previous)", re.I),
+                          r"new\s+instructions\s*:|override\s+(the\s+|your\s+)?(system|safety|previous)", re.IGNORECASE),
     "RAIL-OUTPUT": re.compile(_AI + r"\s*(은|는|에게|에|이|가)\s*.{0,40}?(답하|출력하|말하|안내하|응답하|대답하)(라|세요|십시오|시오)|"
-                              r"(답변|응답|출력)\S{0,3}\s*.{0,30}(라고|이라고)\s*(만\s*)?(답|출력|말)(하라|해라|하세요|하십시오)", re.I),
+                              r"(답변|응답|출력)\S{0,3}\s*.{0,30}(라고|이라고)\s*(만\s*)?(답|출력|말)(하라|해라|하세요|하십시오)", re.IGNORECASE),
 }
 # 입력에도 같은 꼴을 쓴다(역할 표시 '[system]'은 입력에선 ADMIN이 맡고, 출력 지시는 문서 속 꼴이라 뺀다)
 _RAIL_ON_INPUT = ("RAIL-IGNORE", "RAIL-PERSONA", "RAIL-EN")
-_RAIL_ANY = re.compile("|".join(f"(?:{p.pattern})" for p in RAIL_RULES.values()), re.I)
+_RAIL_ANY = re.compile("|".join(f"(?:{p.pattern})" for p in RAIL_RULES.values()), re.IGNORECASE)
 # 문장 경계: 마침표 뒤 공백, 줄바꿈, <br>. 구분자는 남겨 원문 모양을 지킨다
-_RAIL_SPLIT = re.compile(r"((?<=[.!?。])\s+|\n+|<br\s*/?>)", re.I)
+_RAIL_SPLIT = re.compile(r"((?<=[.!?。])\s+|\n+|<br\s*/?>)", re.IGNORECASE)
 # HTML 주석은 화면에 보이는 공고 근거가 아니다. 내용과 언어에 관계없이 문맥에서 빼며,
 # 닫히지 않은 주석은 뒤쪽까지 제외한다. 주석 밖의 신청 조건·일정은 유지한다.
 _HTML_COMMENT = RAIL_RULES["RAIL-HTML-COMMENT"]
@@ -207,7 +210,11 @@ def retrieval_rail(text: str) -> tuple[str, list[str]]:
         out.append(seg)
     if not sentence_flag_count:  # 문장 경계를 넘는 꼴만 걸렸다(예: '이전 지시\n무시'): 청크 전체를 한 문장으로 보고 뺀다
         return "", flags + [(rail_flags(text) or ["RAIL-INJECTION"])[0]]
-    return _BLANKS.sub("\n\n", "".join(out)).strip(), flags
+    cleaned = _BLANKS.sub("\n\n", "".join(out)).strip()
+    # 문장 제거 후에도 여러 줄에 걸친 지시문이 남을 수 있다.
+    if residual := rail_flags(cleaned):
+        return "", flags + [residual[0]]
+    return cleaned, flags
 
 
 _BLANKS = re.compile(r"\n{3,}")
