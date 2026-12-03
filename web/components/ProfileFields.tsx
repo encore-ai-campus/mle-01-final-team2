@@ -30,6 +30,7 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
       </div>
     </fieldset>
   );
+  const picked = form.business_types.length + form.certifications.length;
   return (
     <>
       <div className="grid">
@@ -89,8 +90,14 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
           ))}
         </div>
       </fieldset>
-      {checks("business_types", BUSINESS_TYPES, "기업 형태(여러 개 선택, 안 고르면 모름)")}
-      {checks("certifications", CERTIFICATIONS, "보유 인증·확인(여러 개 선택, 안 고르면 모름)")}
+      {/* 자주 안 쓰는 항목은 접어 둔다(고른 것이 있으면 펼쳐 둔다). 2026-12-03 사용자 결정, 팀 검토 전 */}
+      <details className="more-fields" open={picked > 0 || undefined}>
+        <summary>
+          기업 형태·보유 인증 <span className="muted">(선택{picked ? ` · ${picked}개 고름` : ", 안 고르면 모름"})</span>
+        </summary>
+        {checks("business_types", BUSINESS_TYPES, "기업 형태(여러 개 선택, 안 고르면 모름)")}
+        {checks("certifications", CERTIFICATIONS, "보유 인증·확인(여러 개 선택, 안 고르면 모름)")}
+      </details>
     </>
   );
 }

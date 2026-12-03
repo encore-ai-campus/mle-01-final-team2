@@ -319,7 +319,7 @@ export default function FindPage() {
             </button>
           ))}
         </div>
-        <div className="row">
+        <div className="row form-submit">
           <button className="primary" disabled={running}>
             {running ? "판정 중…" : "맞는 공고 찾기"}
           </button>

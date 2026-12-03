@@ -146,6 +146,14 @@ function highlight(text: string, phrases: string[]): React.ReactNode {
   return text.split(re).map((part, i) => (ps.includes(part) ? <mark key={i}>{part}</mark> : part));
 }
 
+/** 접수 기간 표기. 시작·마감을 모르면 그 쪽을 빼고, 둘 다 모르면 '상시·미정' */
+function period(start?: string | null, end?: string | null): string {
+  if (start && end) return `${start} ~ ${end}`;
+  if (end) return `~ ${end}`;
+  if (start) return `${start} ~ (마감 미정)`;
+  return "상시·미정";
+}
+
 export default function NoticeDetail({ id, initialTab = "source" }: { id: string; initialTab?: DetailTab }) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -293,7 +301,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   return (
     <main>
       <div className="muted">
-        <Link href="/">← 공고 찾기</Link> · <Link href="/?view=all">전체 공고</Link> · <Link href="/my">관심 공고</Link>
+        <Link href="/">← 공고 찾기</Link> · <Link href="/?view=all">전체 공고</Link> · <Link href="/my">마이페이지</Link>
       </div>
       {loadError && (
         <>
@@ -315,8 +323,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
           <div className="meta">
             {detail.organization ?? "기관 미상"}
             {detail.category ? ` · ${detail.category}` : ""}
-            {(detail.region_label ?? detail.region) ? ` · 지역 ${detail.region_label ?? detail.region}` : ""} · 접수 {detail.application_start ?? "미상"} ~{" "}
-            {detail.deadline ?? "상시·미정"}
+            {(detail.region_label ?? detail.region) ? ` · 지역 ${detail.region_label ?? detail.region}` : ""} · 접수 {period(detail.application_start, detail.deadline)}
             <br />
             출처 {SOURCE[detail.source_system] ?? detail.source_system} · 수집 {detail.fetched_at ? day(detail.fetched_at) : "미상"}
             {detail.detail_url && (
@@ -355,12 +362,18 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
         {!checking && check && verdict && (
           <>
             <span className={`badge ${verdict}`}>{VERDICT_MARK[verdict] ?? verdict}</span>{" "}
-            <span>
-              조건 {rows.length}개: ✓ 충족 {check.by_result.SATISFIED ?? 0} · ✕ 미충족 {check.by_result.UNSATISFIED ?? 0} · ? 모름 {check.by_result.UNKNOWN ?? 0}
-            </span>{" "}
-            <span className="muted">
-              · 내 값 입력 {check.by_source.INPUT ?? 0} · 도출 {check.by_source.DERIVED ?? 0} · 미입력 {check.by_source.MISSING ?? 0}
-            </span>
+            {rows.length === 0 ? (
+              <span>이 공고 원문에서 자동으로 따질 자격 조건을 찾지 못했습니다. 아래 원문에서 신청 대상을 직접 확인하세요.</span>
+            ) : (
+              <>
+                <span>
+                  조건 {rows.length}개: ✓ 충족 {check.by_result.SATISFIED ?? 0} · ✕ 미충족 {check.by_result.UNSATISFIED ?? 0} · ? 모름 {check.by_result.UNKNOWN ?? 0}
+                </span>{" "}
+                <span className="muted">
+                  · 내 값 입력 {check.by_source.INPUT ?? 0} · 도출 {check.by_source.DERIVED ?? 0} · 미입력 {check.by_source.MISSING ?? 0}
+                </span>
+              </>
+            )}
             <div className="muted">{check.meta?.disclaimer ?? DISCLAIMER}</div>
           </>
         )}
