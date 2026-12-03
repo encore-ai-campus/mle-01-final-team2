@@ -46,6 +46,7 @@ class _Breaker:
     failures: int = 0
     opened_at: float | None = None
     probing: bool = False
+    probe_at: float | None = None        # 시험 호출을 시작한 시각. 오래되면 막힌 것으로 보지 않는다
 
 
 @dataclass
@@ -143,9 +144,12 @@ class LLMRouter:
 
     def _open(self, name: str) -> bool:
         b = self._breakers[name]
-        return b.opened_at is not None and (
-            b.probing or self._clock() - b.opened_at < self.cooldown_s
-        )
+        if b.opened_at is None:
+            return False
+        now = self._clock()
+        # 시험 호출이 반환되지 않고 버려져도(스트림을 안 읽고 닫지도 않음) 쿨다운 한 번 뒤에는 다시 시도한다
+        probing = b.probing and b.probe_at is not None and now - b.probe_at < self.cooldown_s
+        return probing or now - b.opened_at < self.cooldown_s
 
     def _acquire(self, name: str) -> _Breaker | None:
         # await 없는 검사·예약: 동일 이벤트 루프 내 동시 요청을 제한한다.
@@ -153,12 +157,12 @@ class LLMRouter:
             return None
         b = self._breakers[name]
         if b.opened_at is not None:
-            b.probing = True
+            b.probing, b.probe_at = True, self._clock()
         return b
 
     @staticmethod
     def _release(lease: _Breaker) -> None:
-        lease.probing = False
+        lease.probing, lease.probe_at = False, None
 
     def _ok(self, name: str, lease: _Breaker | None = None) -> None:
         b = self._breakers[name]

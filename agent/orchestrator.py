@@ -437,11 +437,8 @@ class _Timing:
             self.stages[key] = self.stages.get(key, 0) + self._ms(self.started.pop(name, now), now)
             self.mark = now
         elif kind == "done":
-            self.stages["finalize"] = self._ms(
-            max(self.mark, self.t0),
-            now,
-        )
-        self.end = now
+            self.stages["finalize"] = self._ms(max(self.mark, self.t0), now)
+            self.end = now
 
     def result(self) -> dict:
         end = getattr(self, "end", self._now())

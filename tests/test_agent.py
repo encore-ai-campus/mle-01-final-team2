@@ -470,3 +470,30 @@ class TestChatApi(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(HAS_DEPS, "openai·langgraph·fastapi·httpx·pyyaml이 필요하다(pip install -r requirements-dev.txt)")
+class TestPr216Fixes(unittest.TestCase):
+    def test_abandoned_probe_lease_expires_after_cooldown(self):
+        """반쯤 열린 차단기에서 시험 호출 몫을 받고 반환 없이 버려도, 쿨다운 한 번 뒤에는 다시 시도한다."""
+        from agent.llm.router import LLMRouter, _Breaker
+
+        t = [0.0]
+        r = LLMRouter({}, {}, cooldown_s=30, clock=lambda: t[0])
+        r._breakers["p"] = _Breaker(failures=3, opened_at=0.0)
+        t[0] = 31.0
+        self.assertIsNotNone(r._acquire("p"))   # 시험 호출 몫을 받고 버린다(_release 없음)
+        self.assertIsNone(r._acquire("p"))      # 시험 중에는 동시 요청을 막는다
+        t[0] = 62.0
+        self.assertIsNotNone(r._acquire("p"))   # 버려진 몫은 쿨다운 뒤 풀린다
+
+    def test_timing_end_is_set_only_on_done(self):
+        from agent.orchestrator import _Timing
+
+        tm = _Timing()
+        tm.see({"type": "agent", "status": "start", "name": "eligibility"})
+        tm.see({"type": "agent", "status": "end", "name": "eligibility"})
+        self.assertFalse(hasattr(tm, "end"))
+        tm.see({"type": "done"})
+        self.assertTrue(hasattr(tm, "end"))
+        self.assertIn("finalize", tm.result()["stages_ms"])
