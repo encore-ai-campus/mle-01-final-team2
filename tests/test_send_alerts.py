@@ -98,6 +98,48 @@ class PlanTest(unittest.TestCase):
         st["settings"][0]["new_notices"] = False
         self.assertEqual(S.plan(st, many, self.rg, NOW), [])
 
+    def test_full_condition_drops_not_eligible_new_only(self):
+        form = {"region": SEOUL, "founder_age": "45", "pre_founder": "no", "business_types": ["해당 없음"], "revenue_million": "120"}
+        st = state(conditions={"C1": {"id": "C1", "user_id": A, "conditions": form}})
+        seen = []
+
+        def judge(n, prof):
+            seen.append(prof)
+            return "NOT_ELIGIBLE" if n["notice_id"] == "N:seoul" else "NEEDS_CHECK"
+
+        st["saved"].append({"user_id": A, "notice_id": "N:seoul"})  # 관심 공고 마감 알림은 판정으로 거르지 않는다
+        p = S.plan(st, {**NOTICES, "N:seoul": notice("N:seoul", end="2026-12-03", region=SEOUL)}, self.rg, NOW, judge)
+        self.assertEqual([n["notice_id"] for n in p[0]["NEW_NOTICE"]], [])
+        self.assertIn("N:seoul", [n["notice_id"] for n in p[0]["DEADLINE"]])
+        self.assertEqual(seen[0]["founder_age"], 45)
+        self.assertIs(seen[0]["pre_founder"], False)
+        self.assertEqual(seen[0]["business_types"], [])
+        self.assertEqual(seen[0]["revenue_krw"], 120_000_000)
+        # 판정을 모르면(None) 빼지 않는다
+        p = S.plan(state(), NOTICES, self.rg, NOW, lambda n, prof: None)
+        self.assertEqual([n["notice_id"] for n in p[0]["NEW_NOTICE"]], ["N:seoul"])
+
+    def test_profile_from_form(self):
+        self.assertIsNone(S.profile_from_form({}))
+        self.assertIsNone(S.profile_from_form({"region": "", "applicant_type": [], "certifications": []}))
+        self.assertIsNone(S.profile_from_form(None))
+        f = S.profile_from_form({"sme_status": "expected", "sme_cert_valid_until": "2027-03-31", "employees": "x", "certifications": ["벤처기업", "해당 없음"]})
+        self.assertIsNone(f["sme_cert_valid_until"])
+        self.assertIsNone(f["employees"])
+        self.assertEqual(f["certifications"], ["벤처기업"])
+
+    def test_engine_judge_uses_evaluator(self):
+        class Eng:
+            rg = self.rg
+            by_id = {"N:seoul": {"notice_id": "N:seoul"}}
+
+        with mock.patch("tools.graphrag.evaluator.evaluate_notice", return_value={"verdict": "NOT_ELIGIBLE"}) as ev:
+            j = S.engine_judge(Eng(), date(2026, 12, 2))
+            self.assertEqual(j({"notice_id": "N:seoul"}, {"region": SEOUL}), "NOT_ELIGIBLE")
+            self.assertIsNone(j({"notice_id": "N:none"}, {"region": SEOUL}))  # 엔진에 없는 공고
+            self.assertIsNone(j({"notice_id": "N:seoul"}, {"founder_age": -3}))  # 형식이 틀린 조건
+        self.assertEqual(ev.call_count, 1)
+
     def test_fetch_state_only_enabled_with_consent(self):
         db = FakeDb({"alert_settings": [{"user_id": A, "email_enabled": True, "consent_at": "x", "condition_id": None},
                                         {"user_id": B, "email_enabled": True, "consent_at": None, "condition_id": None}],
