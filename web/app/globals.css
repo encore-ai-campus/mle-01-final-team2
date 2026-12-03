@@ -194,8 +194,8 @@ button.tab:disabled { cursor: not-allowed; opacity: 0.6; }
 .status-action .row, .status-actions { justify-content: center; gap: 8px; align-items: center; }
 .status-action ul.why { display: inline-block; text-align: left; margin: 12px auto 0; }
 .status-action > .muted { margin-top: 12px; }
-a.btn { display: inline-block; border: 1px solid var(--line); border-radius: 9px; padding: 8px 18px; color: var(--text); background: var(--panel); text-decoration: none; font-size: 14px; font-weight: 600; }
-a.btn:hover { border-color: var(--accent); color: var(--accent); }
+a.btn, button.btn { display: inline-block; cursor: pointer; border: 1px solid var(--line); border-radius: 9px; padding: 8px 18px; color: var(--text); background: var(--panel); text-decoration: none; font-size: 14px; font-weight: 600; }
+a.btn:hover, button.btn:hover { border-color: var(--accent); color: var(--accent); }
 a.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 a.btn.btn-big { font-size: 17px; padding: 14px 32px; margin: 4px 0 18px; border-radius: 12px; }
 .verdict-bar .badge { font-size: 14px; padding: 2px 12px; }
@@ -239,7 +239,7 @@ button.star span[aria-hidden] { font-size: 16px; line-height: 1; }
 .banner.reminder ul { margin: 4px 0; padding-left: 18px; }
 .checklist { margin-top: 8px; padding: 8px 10px; border: 1px dashed var(--warn); border-radius: 8px; font-size: 13px; }
 .checklist ul { margin: 4px 0 0; padding-left: 18px; }
-.card-actions a.btn { padding: 4px 12px; font-size: 13px; }
+.card-actions a.btn, .card-actions button.btn { padding: 4px 12px; font-size: 13px; }
 details.ids { margin-top: 0; font-size: 12px; color: var(--muted); }
 details.ids code { margin-left: 6px; word-break: break-all; }
 details.status-code-wrap { margin-top: 8px; font-size: 12px; color: var(--muted); }
@@ -269,3 +269,8 @@ input[type="checkbox"] { width: 18px; height: 18px; padding: 0; }
   .site-head nav a { display: inline-flex; align-items: center; min-height: 40px; }
   td.ev { max-width: none; }
 }
+
+/* 공고 찾기 한 화면 안의 보기 전환: 내 조건 판정 / 전체 공고 둘러보기(2026-12-03) */
+.view-switch { display: inline-flex; gap: 0; margin: 4px 0 12px; border: 1px solid var(--line); border-radius: 10px; padding: 3px; background: var(--panel); }
+.view-switch button { border: none; background: none; border-radius: 8px; padding: 8px 16px; cursor: pointer; color: var(--muted); font-size: 14px; }
+.view-switch button.on { background: var(--accent); color: #fff; font-weight: 600; }

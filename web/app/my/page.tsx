@@ -1,0 +1,43 @@
+"use client";
+// 마이페이지(/my): 계정, 관심 공고, 마감 메일 알림 설정을 한곳에 둔다(2026-12-03 사용자 결정, 팀 검토 전).
+// 관심 공고는 예전 '공고 목록 > ★ 관심 공고' 탭에 있던 것을 옮겼다.
+import Link from "next/link";
+
+import AlertSettings from "@/components/AlertSettings";
+import { DeadlineReminder } from "@/components/NoticeBits";
+import SavedNotices from "@/components/SavedNotices";
+import { useAuth } from "@/lib/auth";
+import { useSaved } from "@/lib/local";
+
+export default function MyPage() {
+  const { ready, enabled, session, me } = useAuth();
+  const { saved } = useSaved();
+  return (
+    <main>
+      <h1>마이페이지</h1>
+      <section className="panel">
+        <h2 style={{ marginTop: 0 }}>계정</h2>
+        {!ready ? (
+          <div className="muted">확인 중…</div>
+        ) : enabled && session ? (
+          <div>
+            {session.user.email ?? "로그인됨"}
+            {me?.role === "admin" ? " (관리자)" : ""} · <Link href="/login">계정·로그아웃</Link>
+          </div>
+        ) : (
+          <div className="muted">
+            로그인하지 않았습니다. 관심 공고는 이 기기에만 저장됩니다. <Link href="/login">로그인</Link>하면 다른 기기에서도 보입니다.
+          </div>
+        )}
+      </section>
+
+      <DeadlineReminder />
+
+      <h2>★ 관심 공고 {saved.length}</h2>
+      <SavedNotices />
+
+      <h2>마감 알림</h2>
+      <AlertSettings />
+    </main>
+  );
+}

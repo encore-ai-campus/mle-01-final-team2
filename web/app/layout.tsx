@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import AuthNav from "@/components/AuthNav";
+import ChatWidget from "@/components/ChatWidget";
 import MetaFooter from "@/components/MetaFooter";
 import "./globals.css";
 
@@ -17,14 +18,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               지원각
             </Link>
             <Link href="/">공고 찾기</Link>
-            <Link href="/chat">챗봇</Link>
-            <Link href="/notices">공고 목록</Link>
+            <Link href="/my">마이페이지</Link>
             <Link href="/admin">운영</Link>
             <AuthNav />
           </nav>
         </header>
         {children}
         <MetaFooter />
+        <ChatWidget />
       </body>
     </html>
   );

@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import AskButton from "@/components/AskButton";
 import ChatResult from "@/components/ChatResult";
 import { DdayBadge, SaveStar } from "@/components/NoticeBits";
 import PathGraph from "@/components/PathGraph";
@@ -292,7 +293,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   return (
     <main>
       <div className="muted">
-        <Link href="/">← 공고 찾기</Link> · <Link href="/notices">공고 목록</Link>
+        <Link href="/">← 공고 찾기</Link> · <Link href="/?view=all">전체 공고</Link> · <Link href="/my">관심 공고</Link>
       </div>
       {loadError && (
         <>
@@ -339,9 +340,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
             <SaveStar
               notice={{ notice_id: detail.notice_id, title: detail.title, deadline: detail.deadline, source: detail.source_system, organization: detail.organization }}
             />
-            <Link className="btn" href={`/chat?notice=${encodeURIComponent(detail.notice_id)}`}>
-              이 공고에 질문(챗봇)
-            </Link>
+            <AskButton noticeId={detail.notice_id} title={detail.title} />
             <details className="ids">
               <summary>공고 번호</summary>
               <code>{detail.notice_id}</code>
