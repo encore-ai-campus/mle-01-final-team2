@@ -28,7 +28,8 @@ def _match(row: dict, filters: dict) -> bool:
     for k, v in (filters or {}).items():
         op, _, val = v.partition(".")
         assert op == "eq", v
-        if str(row.get(k)) != val:
+        got = row.get(k)
+        if (str(got).lower() if isinstance(got, bool) else str(got)) != val:  # PostgREST는 불리언을 true/false로 쓴다
             return False
     return True
 
@@ -65,6 +66,24 @@ class FakeDb:
             elif not ignore_duplicates:
                 cur.update(row, updated_at="2026-12-02T01:00:00+00:00")
             out.append(dict(cur))
+        return out if returning else []
+
+    def insert(self, table, rows, returning=False):
+        self._guard("insert", table)
+        out = []
+        for i, row in enumerate(rows):
+            cur = {"id": f"00000000-0000-0000-0000-0000000000e{i}", "updated_at": "2026-12-03T00:00:00+00:00", **row}
+            self.tables[table].append(cur)
+            out.append(dict(cur))
+        return out if returning else []
+
+    def update(self, table, filters, values, returning=True):
+        self._guard("update", table, filters)
+        out = []
+        for r in self.tables[table]:
+            if _match(r, filters):
+                r.update(values, updated_at="2026-12-03T01:00:00+00:00")
+                out.append(dict(r))
         return out if returning else []
 
     def delete(self, table, filters):
@@ -145,6 +164,28 @@ class AlertsApiTest(unittest.TestCase):
         del self.app.dependency_overrides[get_current_user]
         self.app.dependency_overrides[get_settings] = lambda: SimpleNamespace(environment="prod", dev_auth=False)
         self.assertEqual(self.c.get("/api/me/saved-notices").status_code, 401)
+
+    def test_condition_roundtrip(self):
+        self.assertEqual(self.c.get("/api/me/condition").json()["form"], None)
+        form = {"region": "REGION:1100000000", "pre_founder": "yes", "applicant_type": ["일반인"]}
+        d = self.c.put("/api/me/condition", json={"form": form}).json()
+        self.assertEqual(d["form"], form)
+        rows = [r for r in self.db.tables["user_conditions"] if r.get("is_default")]
+        self.assertEqual((len(rows), rows[0]["user_id"], rows[0]["kind"]), (1, A, "SUPPORT"))
+        self.assertTrue(rows[0]["consent_at"])
+        self.c.put("/api/me/condition", json={"form": {**form, "pre_founder": "no"}})  # 덮어쓴다(새 행 아님)
+        self.assertEqual(len([r for r in self.db.tables["user_conditions"] if r.get("is_default")]), 1)
+        self.assertEqual(self.c.get("/api/me/condition").json()["form"]["pre_founder"], "no")
+        self.assertIn(rows[0]["id"], [c["id"] for c in self.c.get("/api/me/alerts").json()["conditions"]])  # 알림 지역 조건으로 고를 수 있다
+        self.assertEqual(self.c.delete("/api/me/condition").json()["form"], None)
+        self.assertEqual(self.c.get("/api/me/condition").json()["form"], None)
+        self.assertTrue(any(r["id"] == COND_B for r in self.db.tables["user_conditions"]))  # 남의 조건은 그대로
+
+    def test_condition_rejects_unknown_fields(self):
+        for bad in ({"email": "a@b.c"}, {"region": ["x"]}, {"applicant_type": "일반인"}, {"region": "x" * 41}):
+            r = self.c.put("/api/me/condition", json={"form": bad})
+            self.assertEqual(r.status_code, 422, bad)
+        self.assertFalse(any(r.get("is_default") for r in self.db.tables["user_conditions"]))
 
     def test_not_configured(self):
         del self.app.dependency_overrides[alerts.get_alert_db]

@@ -5,6 +5,9 @@
   DELETE /api/me/saved-notices/{notice_id}   관심 공고에서 빼기
   GET    /api/me/alerts                      내 알림 설정 + 고를 수 있는 저장 조건 목록
   PUT    /api/me/alerts                      알림 설정 바꾸기. 메일을 켜면 동의 시각(consent_at)을 지금으로 남긴다
+  GET    /api/me/condition                   계정에 저장한 내 기업 조건(user_conditions 기본 1행, 2026-12-03 사용자 결정·팀 검토 전)
+  PUT    /api/me/condition                   내 기업 조건 저장(덮어쓰기, 동의 시각 남김)
+  DELETE /api/me/condition                   내 기업 조건 지우기
 
 - 표: supabase/migrations/20261202000000_alerts.sql(saved_notices·alert_settings). 메일 발송은 tools/send_alerts.py.
 - 서비스 키(SUPABASE_SECRET_KEY)로 부르므로 RLS를 건너뛴다. 그래서 모든 읽기·쓰기를 로그인 사용자 ID로 거른다.
@@ -167,3 +170,68 @@ def put_alerts(body: AlertSettingsIn, user: CurrentUser = Depends(get_current_us
            "condition_id": cid, "consent_at": consent_at}
     saved = _db_call(lambda: db.upsert(SETTINGS, [row], on_conflict="user_id", returning=True))
     return _out(saved[0] if saved else row, conditions)
+
+
+# ---------- 내 기업 조건(계정 저장) ----------
+# 사용자 결정(2026-12-03, 팀 검토 전): 마이페이지의 내 기업 조건을 계정(user_conditions, kind=SUPPORT, is_default)에 둔다.
+# 웹 조건 폼(web/lib/profile.ts ProfileForm) 그대로 저장한다. 알 수 있는 칸·값 모양만 받고, 저장하면 동의 시각(consent_at)을 남긴다.
+COND_NAME = "내 기업 조건"
+FORM_TEXT = {"region", "business_start_date", "business_age_years", "birth_date", "founder_age", "pre_founder", "sme_status",
+             "sme_cert_valid_until", "employees", "revenue_million"}
+FORM_LIST = {"applicant_type", "business_types", "certifications"}
+
+
+class ConditionIn(BaseModel):
+    form: dict = Field(description="웹 조건 폼(ProfileForm). 모르는 칸은 받지 않는다")
+
+
+def _clean_form(form: dict) -> dict:
+    out: dict = {}
+    for k, v in form.items():
+        if k in FORM_TEXT and isinstance(v, str) and len(v) <= 40:
+            out[k] = v
+        elif k in FORM_LIST and isinstance(v, list) and len(v) <= 20 and all(isinstance(x, str) and len(x) <= 30 for x in v):
+            out[k] = v
+        else:
+            raise api_error(422, "INVALID_CONDITION_FORM", f"조건 칸 '{k}'을(를) 저장할 수 없습니다.")
+    return out
+
+
+def _default_condition(db: SupabaseRest, uid: str) -> dict | None:
+    rows = _db_call(lambda: db.select(CONDITIONS, "id,conditions,updated_at",
+                                      {"user_id": f"eq.{uid}", "kind": "eq.SUPPORT", "is_default": "eq.true"}, limit=1))
+    return rows[0] if rows else None
+
+
+@router.get("/condition")
+def get_condition(user: CurrentUser = Depends(get_current_user), db: SupabaseRest = Depends(get_alert_db)) -> dict:
+    """계정에 저장한 내 기업 조건. 없으면 form=null."""
+    row = _default_condition(db, _uid(user))
+    return {"id": row["id"], "form": row.get("conditions"), "updated_at": row.get("updated_at")} if row else \
+        {"id": None, "form": None, "updated_at": None}
+
+
+@router.put("/condition")
+def put_condition(body: ConditionIn, user: CurrentUser = Depends(get_current_user), db: SupabaseRest = Depends(get_alert_db)) -> dict:
+    """내 기업 조건을 계정에 저장(있으면 덮어쓴다). 알림 설정의 '새 공고 지역' 조건으로도 고를 수 있다."""
+    uid, form = _uid(user), _clean_form(body.form)
+    now = datetime.now(timezone.utc).isoformat()
+    row = _default_condition(db, uid)
+    if row:
+        saved = _db_call(lambda: db.update(CONDITIONS, {"id": f"eq.{row['id']}", "user_id": f"eq.{uid}"},
+                                           {"conditions": form, "consent_at": now}))
+    else:
+        saved = _db_call(lambda: db.insert(CONDITIONS, [{"user_id": uid, "name": COND_NAME, "kind": "SUPPORT", "is_default": True,
+                                                          "conditions": form, "consent_at": now}], returning=True))
+    r = saved[0] if saved else {}
+    return {"id": r.get("id") or (row or {}).get("id"), "form": form, "updated_at": r.get("updated_at") or now}
+
+
+@router.delete("/condition")
+def delete_condition(user: CurrentUser = Depends(get_current_user), db: SupabaseRest = Depends(get_alert_db)) -> dict:
+    """계정에 저장한 내 기업 조건을 지운다. 알림 설정이 이 조건을 가리키면 FK(on delete set null)로 지역 거르기만 풀린다."""
+    uid = _uid(user)
+    row = _default_condition(db, uid)
+    if row:
+        _db_call(lambda: db.delete(CONDITIONS, {"id": f"eq.{row['id']}", "user_id": f"eq.{uid}"}))
+    return {"id": None, "form": None, "updated_at": None}
