@@ -49,7 +49,19 @@ DATA = REPO / "data"
 BIZ, KS, CLEANED = DATA / "bizinfo", DATA / "kstartup", DATA / "cleaned"
 RUNS = DATA / "pipeline" / "runs"
 MIN_OPEN_RATIO = 0.5  # 모집 중 공고가 이전 스냅숏의 이 비율 밑으로 줄면 멈춘다
-DAILY_MAX_DELETE = 500  # 하루 Aura 삭제(요건·조건 노드+관계) 상한. 넘으면 그날은 쓰지 않는다(사람이 확인 뒤 수동 실행)
+DAILY_MAX_DELETE = 500  # 하루 Aura 삭제(요건·조건·기관 노드+관계) 상한. 넘으면 그날은 쓰지 않는다(사람이 확인 뒤 수동 실행)
+# 매일 지우는 노드 종류. 기관은 기관 이름 정리(ORG-1)로 이름이 바뀌면 옛 노드가 남아 공고가 두 기관에 이어지므로 함께 지운다
+# (2026-12-03 Aura에서 옛 기관 노드 237개·공고 654건 이중 연결 확인 뒤 추가). 사용자 결정(2026-12-03, 팀 검토 전)
+DAILY_PRUNE_LABELS = ("Requirement", "Condition", "Organization")
+
+
+def aura_sync_args(host: str, run_id: str, report: Path) -> list[str]:
+    """매일 Aura 동기화 명령. 바뀐 공고에서 사라진 요건·조건·기관은 지운다(--prune).
+    사람이 검수한 노드는 도구가 보호하고, 한꺼번에 많이 지워지는 것을 막으려고 하루 삭제 상한을 둔다(넘으면 아무것도 쓰지 않고 경고).
+    실행 폴더 이름을 실행 ID로 넘겨 노드·관계에 first_run·last_run을 남긴다(--rollback-run으로 이 실행분만 되돌린다)."""
+    return ["tools/sync_graph_neo4j.py", "--apply", "--prune", "--prune-labels", *DAILY_PRUNE_LABELS,
+            "--max-delete", str(DAILY_MAX_DELETE), "--confirm-host", host, "--with-rules", "--run-id", run_id,
+            "--report", str(report)]
 
 
 class Stop(Exception):
@@ -265,12 +277,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             host = aura_host()
             if graph_ok and host:
-                # 바뀐 공고에서 사라진 요건·조건은 지운다(--prune, 2026-12-01). 사람이 검수한 노드는 도구가 보호하고,
-                # 파싱 실패 등으로 한꺼번에 많이 지워지는 것을 막으려고 하루 삭제 상한을 둔다(넘으면 아무것도 쓰지 않고 경고)
-                # 실행 폴더 이름을 실행 ID로 넘겨 노드·관계에 first_run·last_run을 남긴다(--rollback-run으로 이 실행분만 되돌린다)
-                run.sh("aura_sync", ["tools/sync_graph_neo4j.py", "--apply", "--prune", "--max-delete", str(DAILY_MAX_DELETE),
-                                     "--confirm-host", host, "--with-rules", "--run-id", run.out.name,
-                                     "--report", str(run.out / "aura_plan.json")], timeout=1800, fatal=False)
+                run.sh("aura_sync", aura_sync_args(host, run.out.name, run.out / "aura_plan.json"), timeout=1800, fatal=False)
             else:
                 run.step("aura_sync", "warn", reason="그래프 내보내기 실패" if not graph_ok else "NEO4J_URI 없음")
             if queue_ok:
