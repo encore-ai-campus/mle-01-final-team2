@@ -7,7 +7,10 @@ import { supabase } from "@/lib/auth";
 
 export const BUCKET = "user-documents";
 
-export type DocType = { id: string; label: string; re: RegExp; file?: RegExp };
+// caution: 올리기 전에 보이는 안내(주민등록번호 뒷자리 가리기 등). 이 종류를 목록에서 뺄지는 팀 결정(회의 결정표 A-1)
+export type DocType = { id: string; label: string; re: RegExp; file?: RegExp; caution?: string };
+
+const MASK_RRN = "주민등록번호 뒷자리(7자리)는 가리고 올리세요. 제출할 때 원본이 필요하면 그때 새로 발급받으세요.";
 
 export const DOC_TYPES: DocType[] = [
   { id: "biz_reg", label: "사업자등록증", re: /사업자\s*등록\s*증/, file: /사업자\s*등록|사업자등록증/ },
@@ -21,11 +24,12 @@ export const DOC_TYPES: DocType[] = [
   { id: "startup_cert", label: "창업기업확인서", re: /창업기업\s*확인서/, file: /창업기업/ },
   { id: "women_cert", label: "여성기업확인서", re: /여성기업\s*확인서/, file: /여성기업/ },
   { id: "insurance", label: "4대보험 가입자 명부", re: /(?:4대|사대)\s*보험[^\n]{0,10}(?:명부|가입)|가입자\s*명부/, file: /4대|사대|가입자\s*명부/ },
-  { id: "resident", label: "주민등록등·초본", re: /주민등록\s*(?:등|초)본/, file: /주민등록/ },
-  { id: "id_card", label: "신분증 사본", re: /신분증/, file: /신분증/ },
+  { id: "resident", label: "주민등록등·초본", re: /주민등록\s*(?:등|초)본/, file: /주민등록/, caution: MASK_RRN },
+  { id: "id_card", label: "신분증 사본", re: /신분증/, file: /신분증/, caution: MASK_RRN },
   { id: "biz_plan", label: "사업계획서", re: /사업\s*계획서/, file: /사업\s*계획/ },
 ];
 export const DOC_LABEL: Record<string, string> = Object.fromEntries(DOC_TYPES.map((d) => [d.id, d.label]));
+export const DOC_CAUTION: Record<string, string> = Object.fromEntries(DOC_TYPES.filter((d) => d.caution).map((d) => [d.id, d.caution!]));
 
 const SUBMIT_SECTIONS = new Set(["apply_method", "att_method", "att_documents", "att_apply"]);
 const SUBMIT_WORDS = /제출|서류|구비|첨부|사본|증빙|발급|원본|준비물/;

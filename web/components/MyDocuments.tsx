@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { supabase, useAuth } from "@/lib/auth";
-import { BUCKET, DOC_LABEL, DOC_TYPES, docKey, guessDocType, listDocs, type StoredDoc } from "@/lib/documents";
+import { BUCKET, DOC_CAUTION, DOC_LABEL, DOC_TYPES, docKey, guessDocType, listDocs, type StoredDoc } from "@/lib/documents";
 import { day } from "@/lib/labels";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -81,7 +81,7 @@ export default function MyDocuments() {
       const type = docType === "auto" ? guessDocType(name) : docType;
       const up = await sb.storage.from(BUCKET).upload(`${uid}/${docKey(name, type)}`, file, { contentType: TYPES[ext], upsert: false });
       if (up.error) throw up.error;
-      setNote(`'${name}'을(를) ${type ? `${DOC_LABEL[type]}(으)로` : "기타 서류로"} 올렸습니다.`);
+      setNote(`'${name}'을(를) ${type ? `${DOC_LABEL[type]}(으)로` : "기타 서류로"} 올렸습니다.${type && DOC_CAUTION[type] ? ` ${DOC_CAUTION[type]}` : ""}`);
       await load();
     } catch {
       setNote("서류를 올리지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
@@ -122,6 +122,7 @@ export default function MyDocuments() {
     <section className="panel">
       <div className="muted">
         사업자등록증, 재무제표, 신분 확인 서류처럼 신청할 때마다 내는 서류를 보관합니다. 나만 볼 수 있는 비공개 보관함이고, 언제든 지울 수 있습니다.
+        신분증·주민등록등·초본은 주민등록번호 뒷자리를 가린 사본만 올리세요.
         PDF·HWP·HWPX·DOCX·JPG·PNG, 한 파일 10MB, {MAX_FILES}개까지. 서류 종류를 정해 두면 공고 상세에서 제출 서류를 갖췄는지 맞춰 봅니다.
       </div>
       {docs === null ? (
@@ -171,6 +172,11 @@ export default function MyDocuments() {
             <option value="">기타</option>
           </select>
         </label>
+        {DOC_CAUTION[docType] && (
+          <div className="doc-caution" role="note">
+            ⚠ {DOC_CAUTION[docType]}
+          </div>
+        )}
         <input
           ref={fileRef}
           type="file"

@@ -3,7 +3,7 @@
 - 메일 프로그램(Gmail·네이버 메일 등)이 CSS 파일·<style>을 지우거나 바꾸므로 표(table)와 인라인 스타일만 쓴다
 - 색은 웹(web/app/globals.css)의 밝은 테마 값과 맞춘다. 그림·외부 글꼴·추적 픽셀은 넣지 않는다
 - HTML을 못 보는 메일 프로그램을 위해 같은 내용을 글자 본문으로도 보낸다(multipart/alternative)
-- 공고 글은 모두 이스케이프한다. 링크는 지원각 공고 상세와 알림 설정(마이페이지)만 건다
+- 공고 글은 모두 이스케이프한다. 링크는 지원각 공고 상세·알림 설정(마이페이지)·수신 거부(/unsubscribe)만 건다
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ C = {"bg": "#f7f7f5", "panel": "#ffffff", "text": "#1d1d1b", "muted": "#6b6b66",
      "bad": "#b42318", "bad_bg": "#fdecea", "warn": "#9a6700", "warn_bg": "#fff4d6", "ok": "#1f7a4d", "ok_bg": "#e7f4ec"}
 FONT = "-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif"
 FOOT = ("이 메일은 지원각에서 메일 알림을 켜고 동의하셨기 때문에 보냈습니다. 자격 판정은 공고 원문을 기준으로 직접 확인하세요. "
-        "알림은 지원각 마이페이지의 마감 알림 설정에서 끌 수 있습니다.")
+        "알림은 아래 '메일 알림 끄기'(로그인 없이 한 번에) 또는 지원각 마이페이지의 알림 설정에서 끌 수 있습니다.")
 SECTIONS = (("DEADLINE", "관심 공고 마감 임박", "관심 공고 마감 임박"), ("NEW_NOTICE", "새로 올라온 공고", "새 공고"))
 
 
@@ -50,9 +50,10 @@ def _text_line(n: dict, today: date, site: str | None) -> str:
     return head + "".join(f"\n  {x}" for x in rows) + (f"\n  {site}/notices/{n['notice_id']}" if site else "")
 
 
-def text_body(item: dict, today: date, site: str | None) -> str:
+def text_body(item: dict, today: date, site: str | None, unsub: str | None = None) -> str:
     parts = [f"[{title}]\n" + "\n".join(_text_line(n, today, site) for n in item[k]) for k, title, _ in SECTIONS if item.get(k)]
-    return "\n\n".join(parts) + "\n\n" + FOOT + (f"\n알림 설정: {site}/my" if site else "")
+    return ("\n\n".join(parts) + "\n\n" + FOOT + (f"\n알림 설정: {site}/my" if site else "")
+            + (f"\n메일 알림 끄기: {unsub}" if unsub else ""))
 
 
 # ---------- HTML 본문 ----------
@@ -89,7 +90,7 @@ def _card(n: dict, today: date, site: str | None) -> str:
             + button + "</td></tr></table></td></tr>")
 
 
-def html_body(item: dict, today: date, site: str | None) -> str:
+def html_body(item: dict, today: date, site: str | None, unsub: str | None = None) -> str:
     total = sum(len(item.get(k) or []) for k, _, _ in SECTIONS)
     summary = " · ".join(f"{short} {len(item[k])}건" for k, _, short in SECTIONS if item.get(k))
     body = ""
@@ -101,6 +102,9 @@ def html_body(item: dict, today: date, site: str | None) -> str:
         body += "".join(_card(n, today, site) for n in item[k])
     settings = (f'<a href="{escape(site, quote=True)}/my" style="color:{C["accent"]};">마이페이지에서 알림 설정 바꾸기</a>'
                 if site else "")
+    if unsub:
+        settings += (" · " if settings else "") + (f'<a href="{escape(unsub, quote=True)}" style="color:{C["muted"]};">'
+                                                   '메일 알림 끄기</a>')
     return (f'<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{escape(subject(item))}</title></head>'
             f'<body style="margin:0;padding:0;background:{C["bg"]};">'
@@ -119,6 +123,6 @@ def html_body(item: dict, today: date, site: str | None) -> str:
             f'</table></td></tr></table></body></html>')
 
 
-def compose(item: dict, today: date, site: str | None) -> tuple[str, str, str]:
-    """(제목, 글자 본문, HTML 본문)."""
-    return subject(item), text_body(item, today, site), html_body(item, today, site)
+def compose(item: dict, today: date, site: str | None, unsub: str | None = None) -> tuple[str, str, str]:
+    """(제목, 글자 본문, HTML 본문). unsub: 수신 거부 화면 주소(없으면 링크를 넣지 않는다)."""
+    return subject(item), text_body(item, today, site, unsub), html_body(item, today, site, unsub)

@@ -17,6 +17,8 @@
 
 --send 환경 변수: ALERT_EMAIL_FROM(SES에서 확인한 보내는 주소), AWS_REGION(기본 ap-northeast-2),
   ALERT_SITE_URL(메일의 공고 링크 앞부분, 없으면 링크 없이), AWS 자격 증명(boto3 기본 방식). boto3가 필요하다.
+메일마다 수신 거부 링크(본문)와 List-Unsubscribe·List-Unsubscribe-Post 헤더(RFC 8058 한 번에 끄기)를 넣는다.
+  토큰은 api/core/unsubscribe.py(ALERT_UNSUBSCRIBE_SECRET, 없으면 SUPABASE_SECRET_KEY에서 파생). ALERT_SITE_URL이 없으면 넣지 않는다.
 받는 주소는 표에 두지 않고 보낼 때 Supabase Auth 관리자 API(GET /auth/v1/admin/users/{id})에서 읽는다.
 화면에는 건수만 찍는다. 사용자 ID·이메일 주소·키 값은 찍지 않는다.
 """
@@ -217,11 +219,34 @@ def counts(p: list[dict]) -> dict:
 
 
 # ---------- 메일 ----------
-def compose(item: dict, today: date, site: str | None) -> tuple[str, str, str]:
+def compose(item: dict, today: date, site: str | None, unsub: str | None = None) -> tuple[str, str, str]:
     """(제목, 글자 본문, HTML 본문). 모양은 tools/alert_mail.py."""
     from tools.alert_mail import compose as _compose
 
-    return _compose(item, today, site)
+    return _compose(item, today, site, unsub)
+
+
+def unsub_links(site: str | None, secret: str | None) -> Callable[[str], tuple[str, list[dict]] | None]:
+    """사용자 ID → (수신 거부 화면 주소, 메일 헤더). 사이트 주소·서명 키가 없거나 ID가 uuid가 아니면 None."""
+    from urllib.parse import quote
+
+    from api.core.unsubscribe import make_token
+
+    def links(uid: str) -> tuple[str, list[dict]] | None:
+        if not (site and secret):
+            return None
+        try:
+            t = quote(make_token(uid, secret), safe="")
+        except ValueError:
+            return None
+        return f"{site}/unsubscribe?t={t}", unsub_headers(f"{site}/api/alerts/unsubscribe?t={t}")
+
+    return links
+
+
+def unsub_headers(one_click_url: str) -> list[dict]:
+    return [{"Name": "List-Unsubscribe", "Value": f"<{one_click_url}>"},
+            {"Name": "List-Unsubscribe-Post", "Value": "List-Unsubscribe=One-Click"}]
 
 
 def user_email(http, url: str, key: str, uid: str) -> str | None:
@@ -237,19 +262,22 @@ def ses_sender(region: str, sender: str) -> Callable[..., None]:
 
     ses = boto3.client("sesv2", region_name=region)
 
-    def send(to: str, subject: str, text: str, html: str | None = None) -> None:
+    def send(to: str, subject: str, text: str, html: str | None = None, headers: list[dict] | None = None) -> None:
         body = {"Text": {"Data": text, "Charset": "UTF-8"}}
         if html:  # HTML을 못 보는 메일 프로그램은 글자 본문을 보인다
             body["Html"] = {"Data": html, "Charset": "UTF-8"}
-        ses.send_email(FromEmailAddress=sender, Destination={"ToAddresses": [to]},
-                       Content={"Simple": {"Subject": {"Data": subject, "Charset": "UTF-8"}, "Body": body}})
+        simple = {"Subject": {"Data": subject, "Charset": "UTF-8"}, "Body": body}
+        if headers:  # SESv2 Simple 메시지의 사용자 헤더(List-Unsubscribe 등)
+            simple["Headers"] = headers
+        ses.send_email(FromEmailAddress=sender, Destination={"ToAddresses": [to]}, Content={"Simple": simple})
 
     return send
 
 
 def deliver(p: list[dict], db, email_of: Callable[[str], str | None], send: Callable[..., None],
-            now: datetime, site: str | None) -> Counter:
-    """보내고 발송 기록을 남긴다. 결과는 종류·상태별 건수만."""
+            now: datetime, site: str | None,
+            links: Callable[[str], tuple[str, list[dict]] | None] | None = None) -> Counter:
+    """보내고 발송 기록을 남긴다. 결과는 종류·상태별 건수만. links: 사용자별 수신 거부 링크·헤더(unsub_links)."""
     today = now.astimezone(KST).date()
     result: Counter = Counter()
     for item in p:
@@ -261,9 +289,13 @@ def deliver(p: list[dict], db, email_of: Callable[[str], str | None], send: Call
         else:
             status = "SKIPPED" if not to else None
         if to:
-            subject, text, html = compose(item, today, site)
+            unsub = links(uid) if links else None
+            subject, text, html = compose(item, today, site, unsub[0] if unsub else None)
             try:
-                send(to, subject, text, html)
+                if unsub:
+                    send(to, subject, text, html, headers=unsub[1])
+                else:
+                    send(to, subject, text, html)
                 status = "SENT"
             except Exception as e:  # noqa: BLE001
                 code = ((getattr(e, "response", None) or {}).get("Error") or {}).get("Code")  # 주소·메시지는 찍지 않는다
@@ -321,8 +353,10 @@ def main(argv: list[str] | None = None) -> int:
     sender = lambda: ses_sender((env.get("AWS_REGION") or "ap-northeast-2").strip(), env["ALERT_EMAIL_FROM"].strip())  # noqa: E731
     if a.preview_to:
         item = preview_item(load_notices(), a.preview_region, now)
-        subj, text, html = compose(item, now.astimezone(KST).date(), site)
-        sender()(a.preview_to.strip(), "[견본] " + subj, text, html)
+        # 견본은 실제 사용자가 아니라 토큰 대신 'preview'를 넣는다(눌러도 끌 알림이 없다는 안내가 뜬다)
+        unsub = (f"{site}/unsubscribe?t=preview", unsub_headers(f"{site}/api/alerts/unsubscribe?t=preview")) if site else None
+        subj, text, html = compose(item, now.astimezone(KST).date(), site, unsub[0] if unsub else None)
+        sender()(a.preview_to.strip(), "[견본] " + subj, text, html, headers=unsub[1] if unsub else None)
         print(json.dumps({"mode": "preview", **counts([item])}, ensure_ascii=False))  # 주소는 찍지 않는다
         return 0
     from tools.graphrag.engine import Engine
@@ -344,7 +378,9 @@ def main(argv: list[str] | None = None) -> int:
 
     url, key = env["SUPABASE_URL"].strip(), env["SUPABASE_SECRET_KEY"].strip()
     with httpx.Client(timeout=10) as http:
-        res = deliver(p, db, lambda uid: user_email(http, url, key, uid), sender(), now, site)
+        from api.core.unsubscribe import secret_from
+
+        res = deliver(p, db, lambda uid: user_email(http, url, key, uid), sender(), now, site, unsub_links(site, secret_from(env)))
     print(json.dumps(dict(sorted(res.items())), ensure_ascii=False))
     return 0
 
