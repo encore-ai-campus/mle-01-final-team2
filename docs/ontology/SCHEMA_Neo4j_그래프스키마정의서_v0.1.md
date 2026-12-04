@@ -713,7 +713,7 @@ Condition -ABOUT-> Concept -IS_A*0..2-> Concept -DEFINED_BY-> Definition -CITES_
 | 종류 | 자격 14,210 · 제외 3,043 |
 | 속성 | 기업 규모 3,660 · 제외 문장(`TEXT_ONLY`) 3,347 · 인증 2,926 · 법령 인용 2,572 · 지역 2,493 · 업력 1,857 · 대표자 연령 398 |
 | 공고 | 3,629건(추출 대상 5,116건 중) |
-| 이전 판과 차이 | v1 17,211건 → v2 17,253건. 사회적기업·여성기업·장애인기업 231건이 기업 규모에서 인증으로 옮겨지고 지역 42건이 늘었다(`docs/CONDITION_CANDIDATE_INPUT_HISTORY_RECOVERY_20261126.md`) |
+| 이전 판과 차이 | v1 17,211건 → v2 17,253건. 사회적기업·여성기업·장애인기업 231건이 기업 규모에서 인증으로 옮겨지고 지역 42건이 늘었다(`docs/old/condition_20261126/CONDITION_CANDIDATE_INPUT_HISTORY_RECOVERY_20261126.md`) |
 
 **검수 진척**
 - 사람 검수 정답(v1.1, 개발용)은 공고 30건이다(`data/goldsets/conditions/v1.1/20261126/final30/`, 모두 `VERIFIED`). 이 30건이 덮는 후보는 233건(1.4%)이다.

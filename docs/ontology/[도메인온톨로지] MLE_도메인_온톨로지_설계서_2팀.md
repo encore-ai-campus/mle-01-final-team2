@@ -149,7 +149,7 @@ flowchart TB
 
 **인스턴스 예시.** 아래 그림은 코드표와 실제 공고 위에 데이터가 올라간 모습이다. 질문의 사용자 값은 가상이고 평가는 손으로 계산했다(§7 시나리오 1).
 
-![인스턴스 예시: 광주 남구 사업장이 [광주] 소상공인 홍보지원 공고에 신청할 수 있는가](../diagrams/ontology_instance.png)
+![인스턴스 예시: 광주 남구 사업장이 [광주] 소상공인 홍보지원 공고에 신청할 수 있는가](../submission/ontology/ontology_instance.png)
 
 ### 4.1 클래스
 
@@ -340,7 +340,7 @@ Notice (루트)
 └─ Requirement (트랙이 없으면 공고에 바로 붙음)
 ```
 
-![조건 트리 도식: 공고 아래 자격·제외·우대 요건, 논리 게이트 GROUP, 값 비교 ATOM (조건 이름은 구조를 보이기 위한 예시)](../diagrams/ontology_condition_tree.png)
+![조건 트리 도식: 공고 아래 자격·제외·우대 요건, 논리 게이트 GROUP, 값 비교 ATOM (조건 이름은 구조를 보이기 위한 예시)](../submission/ontology/ontology_condition_tree.png)
 
 **세 종류 요건의 역할.** 판정에 쓰는 것은 자격과 제외뿐이다.
 
@@ -590,7 +590,7 @@ MATCH (:Definition)-[r:CITES_LAW]->(:LawAppendix) RETURN count(r) AS definition_
 
 판정값은 조건·요건 단위로 `SATISFIED`(충족) / `UNSATISFIED`(불충족) / `UNKNOWN`(알 수 없음), 공고 단위로 `ELIGIBLE`(신청 가능) / `NOT_ELIGIBLE`(신청 불가) / `NEEDS_CHECK`(확인 필요)다. **`UNKNOWN`과 `NEEDS_CHECK`는 오류가 아니라 정답**이며, 모르는 것을 충족이나 불충족으로 채우지 않는다.
 
-![논리 게이트별 3값 합성 규칙: AND, OR, NONE_OF, AT_LEAST](../diagrams/ontology_gate_rules.png)
+![논리 게이트별 3값 합성 규칙: AND, OR, NONE_OF, AT_LEAST](../submission/ontology/ontology_gate_rules.png)
 
 **(1) 조건 단위.**
 

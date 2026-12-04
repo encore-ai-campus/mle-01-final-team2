@@ -66,16 +66,16 @@ flowchart LR
 
 </details>
 
-![온톨로지 개념 모델](docs/diagrams/ontology_concept.png)
+![온톨로지 개념 모델](docs/submission/ontology/ontology_diagram.png)
 
 <details>
 <summary><b>조건 트리와 3값 합성 규칙 그림</b></summary>
 
 <br/>
 
-![조건 트리](docs/diagrams/ontology_condition_tree.png)
+![조건 트리](docs/submission/ontology/ontology_condition_tree.png)
 
-![3값 합성 규칙](docs/diagrams/ontology_gate_rules.png)
+![3값 합성 규칙](docs/submission/ontology/ontology_gate_rules.png)
 
 </details>
 

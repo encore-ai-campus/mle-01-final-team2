@@ -7,7 +7,7 @@
 
 사용:
   python tools/md_to_docx_template.py --template <양식.docx> --md <설계서.md> --out <결과.docx> \\
-      --footer "2팀 | 도메인 온톨로지 설계서 v0.2" --mermaid-image docs/diagrams/ontology_concept.png
+      --footer "2팀 | 도메인 온톨로지 설계서 v0.2" --mermaid-image docs/submission/ontology/ontology_diagram.png
 """
 from __future__ import annotations
 
