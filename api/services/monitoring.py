@@ -18,6 +18,7 @@ STARTED_AT = time.time()  # 라우터를 불러올 때(=앱이 뜰 때) 한 번 
 P_REQ = "jiwongak_http_requests"
 P_LAT = "jiwongak_http_request_duration_seconds"
 P_VERDICT = "jiwongak_verdicts"
+P_CHAT = "jiwongak_chat_outcomes"
 
 
 def quantile(q: float, buckets: list[tuple[float, float]]) -> float | None:
@@ -36,6 +37,22 @@ def quantile(q: float, buckets: list[tuple[float, float]]) -> float | None:
             return prev_le + (le - prev_le) * (rank - prev_n) / (n - prev_n)
         prev_le, prev_n = le, n
     return prev_le
+
+
+def chat_summary(rows: list[tuple[str, str, str, int]]) -> dict:
+    """채팅 결과 요약. 공고 질의(notice_qa)의 근거 없음 거절 비율을 따로 낸다(기준값 DENSE_MIN 지켜보기)."""
+    total = sum(n for *_, n in rows)
+    by_outcome: dict[str, int] = defaultdict(int)
+    by_reason: dict[str, int] = defaultdict(int)
+    for _, outcome, reason, n in rows:
+        by_outcome[outcome] += n
+        by_reason[reason] += n
+    qa = [r for r in rows if r[0] == "notice_qa"]
+    qa_total = sum(n for *_, n in qa)
+    qa_none = sum(n for _, _, reason, n in qa if reason == "NO_EVIDENCE")
+    return {"total": total, "by_outcome": dict(sorted(by_outcome.items())), "by_reason": dict(sorted(by_reason.items())),
+            "notice_qa": {"total": qa_total, "no_evidence": qa_none,
+                          "no_evidence_rate": round(qa_none / qa_total, 4) if qa_total else None}}
 
 
 def _samples(registry):
@@ -78,6 +95,7 @@ def summarize(registry, *, stale_hours: float = 0, llm: dict | None = None, graf
     buckets: dict[tuple[str, str], dict[float, float]] = defaultdict(dict)
     sums: dict[tuple[str, str], float] = defaultdict(float)
     verdicts: dict[str, int] = {}
+    chat: list[tuple[str, str, str, int]] = []
     notices: dict[str, int] = {}
     ages: dict[str, float] = {}
     snapshot = None
@@ -96,6 +114,8 @@ def summarize(registry, *, stale_hours: float = 0, llm: dict | None = None, graf
             sums[(lb["method"], lb["route"])] = s.value
         elif fam == P_VERDICT and s.name.endswith("_total"):
             verdicts[lb["verdict"]] = int(s.value)
+        elif fam == P_CHAT and s.name.endswith("_total"):
+            chat.append((lb["agent"], lb["outcome"], lb["reason"], int(s.value)))
         elif s.name == "jiwongak_notices":
             notices[lb["state"]] = int(s.value)
         elif s.name == "jiwongak_data_age_hours":
@@ -131,6 +151,7 @@ def summarize(registry, *, stale_hours: float = 0, llm: dict | None = None, graf
                      "p50_ms": ms(quantile(0.5, pairs)), "p95_ms": ms(quantile(0.95, pairs))},
         "routes": routes,
         "verdicts": dict(sorted(verdicts.items())),
+        "chat": chat_summary(chat),
         "data": {"loaded": bool(notices or ages), "notices": notices or None, "snapshot": snapshot, "stale_hours": stale_hours or None,
                  "sources": sources, "stale": any(s["stale"] for s in sources)},
         "llm": llm if llm is not None else llm_summary(None),

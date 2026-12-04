@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import logging
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
 from ..dependencies import get_orchestrator
@@ -23,7 +23,8 @@ def sse(ev: dict) -> str:
 
 
 @router.post("/chat")
-async def chat(req: ChatRequest, graph=Depends(get_orchestrator), user: CurrentUser = Depends(get_current_user)) -> StreamingResponse:
+async def chat(req: ChatRequest, request: Request, graph=Depends(get_orchestrator),
+               user: CurrentUser = Depends(get_current_user)) -> StreamingResponse:
     from agent.guards import input_guard
     from agent.orchestrator import run_orchestrated as run_events
 
@@ -35,6 +36,8 @@ async def chat(req: ChatRequest, graph=Depends(get_orchestrator), user: CurrentU
     if input_guard(req.question or "") == "INJECTION_BLOCKED":
         limiter.record(user.user_id)
 
+    metrics = getattr(request.app.state, "metrics", None)
+
     async def stream():
         from collections import Counter
 
@@ -45,6 +48,8 @@ async def chat(req: ChatRequest, graph=Depends(get_orchestrator), user: CurrentU
             try:
                 async for ev in run_events(graph, req.model_dump()):
                     kinds[ev.get("type", "message")] += 1
+                    if ev.get("type") == "done" and metrics is not None:
+                        metrics.count_chat(ev)
                     yield sse(ev)
             except Exception as e:  # 스트림 도중 예외는 error 이벤트로 알리고 끝낸다(내용은 남기지 않음)
                 log.exception("chat stream failed: %s", type(e).__name__)
