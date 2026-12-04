@@ -24,6 +24,8 @@ router = APIRouter(prefix="/api/me", tags=["account"])
 log = logging.getLogger("jiwongak.account")
 
 BUCKET = "user-documents"
+PAGE = 100  # Storage 목록·지우기 한 번에 다루는 수
+MAX_ROUNDS = 5
 CONFIRM = "탈퇴"
 
 
@@ -52,17 +54,43 @@ class AccountAdmin:
                               json=[{"actor_id": uid, "action": "account.delete", "target_type": "user",
                                      "target_id": uid, "allowed": True}]), "audit")
 
+    def _list_files(self, uid: str) -> list[str]:
+        """<uid>/ 아래 모든 파일 경로. 한 번에 PAGE개씩 offset을 늘려 끝까지 보고, 하위 폴더(id가 null인 항목)는 따라 들어간다."""
+        out: list[str] = []
+        folders = [uid]
+        while folders:
+            folder = folders.pop()
+            offset = 0
+            while True:
+                r = self._ok(self._c.post(f"{self._base}/storage/v1/object/list/{BUCKET}", headers=self._h,
+                                          json={"prefix": folder, "limit": PAGE, "offset": offset,
+                                                "sortBy": {"column": "name", "order": "asc"}}), "storage list")
+                items = r.json() if r.status_code < 300 else []
+                for o in items:
+                    name = o.get("name")
+                    if not name:
+                        continue
+                    path = f"{folder}/{name}"
+                    (folders if "id" in o and o["id"] is None else out).append(path)
+                if len(items) < PAGE:
+                    break
+                offset += PAGE
+        return out
+
     def delete_documents(self, uid: str) -> int:
+        """서류 보관함의 내 폴더(<uid>/)를 비운다. 목록을 끝까지 모은 뒤 PAGE개씩 지우고, 비었는지 다시 본다."""
         n = 0
-        while True:  # 한 번에 최대 100개씩 목록 → 지우기. 다 지워질 때까지
-            r = self._ok(self._c.post(f"{self._base}/storage/v1/object/list/{BUCKET}", headers=self._h,
-                                      json={"prefix": uid, "limit": 100, "offset": 0}), "storage list")
-            names = [f"{uid}/{o['name']}" for o in (r.json() if r.status_code < 300 else []) if o.get("name")]
-            if not names:
+        for _ in range(MAX_ROUNDS):  # 지우는 사이에 새로 올라온 파일까지. 끝없이 돌지 않게 횟수를 둔다
+            paths = self._list_files(uid)
+            if not paths:
                 return n
-            self._ok(self._c.request("DELETE", f"{self._base}/storage/v1/object/{BUCKET}", headers=self._h,
-                                     json={"prefixes": names}), "storage delete")
-            n += len(names)
+            if any(not p.startswith(f"{uid}/") for p in paths):  # 남의 폴더는 절대 건드리지 않는다
+                raise RuntimeError("storage list: path outside user folder")
+            for i in range(0, len(paths), PAGE):
+                self._ok(self._c.request("DELETE", f"{self._base}/storage/v1/object/{BUCKET}", headers=self._h,
+                                         json={"prefixes": paths[i:i + PAGE]}), "storage delete")
+            n += len(paths)
+        raise RuntimeError("storage delete: files remain")
 
     def delete_user(self, uid: str) -> None:
         self._ok(self._c.delete(f"{self._base}/auth/v1/admin/users/{uid}", headers=self._h), "auth delete")

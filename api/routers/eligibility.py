@@ -27,7 +27,7 @@ MAX_CLARIFY = 2  # 되묻기 최대 2회(명세 E-04)
 def eligibility(req: EligibilityRequest, request: Request, service: EligibilityService = Depends(get_eligibility_service),
                 user: CurrentUser = Depends(get_current_user), meta: ResponseMeta = Depends(get_response_meta)) -> EligibilityResponse:
     guard_text(req.question, user.user_id)
-    ev = get_cache().put(req.profile.model_dump(mode="json"), data_version(meta))
+    ev = get_cache().put(req.profile.model_dump(mode="json"), data_version(meta), owner=user.user_id)
     from collections import Counter
 
     from agent.observability import get_observer
@@ -58,8 +58,9 @@ def _expired(eid: str | None):
     return api_error(410, "EVALUATION_EXPIRED", "판정 기록이 만료되었습니다. 조건과 함께 다시 판정해 주세요.", evaluation_id=eid)
 
 
-def _evaluation(eid: str | None) -> Evaluation:
-    ev = get_cache().get(eid)
+def _evaluation(eid: str | None, user: CurrentUser) -> Evaluation:
+    """내가 만든 판정만 꺼낸다. 남의 evaluation_id는 모르는 ID와 같이 410(있는지 없는지도 알리지 않는다)."""
+    ev = get_cache().get(eid, owner=user.user_id)
     if ev is None:
         raise _expired(eid)
     return ev
@@ -78,7 +79,7 @@ def eligibility_clarify(req: ClarifyRequest, service: EligibilityService = Depen
     """E-04 되묻기 답을 프로필에 더해 그 공고를 다시 판정한다. 새 evaluation_id(부모·바뀐 필드 포함). 최대 2회."""
     from ..services.condition_checks import next_questions
 
-    parent = _evaluation(req.evaluation_id)
+    parent = _evaluation(req.evaluation_id, user)
     allowed = set(ApplicantProfile.model_fields)
     bad = sorted(set(req.answers) - allowed)
     if bad:
@@ -89,7 +90,7 @@ def eligibility_clarify(req: ClarifyRequest, service: EligibilityService = Depen
     merged = ApplicantProfile(**{**parent.profile, **req.answers}).model_dump(mode="json")  # 형식 검사
     changed = sorted(k for k in req.answers if merged.get(k) != parent.profile.get(k))
     before = _judge(service, req.notice_id, parent.profile)
-    child = get_cache().put(merged, data_version(meta), parent=parent, changed_fields=changed)
+    child = get_cache().put(merged, data_version(meta), owner=user.user_id, parent=parent, changed_fields=changed)
     after = _judge(service, req.notice_id, merged)
     remaining = next_questions(after, merged)
     qs = remaining if child.ask_count < MAX_CLARIFY else []
@@ -106,7 +107,7 @@ def eligibility_checks(notice_id: str, req: NoticeCheckRequest, service: Eligibi
     from ..services.condition_checks import checks
 
     profile = req.profile.model_dump(mode="json")
-    ev = get_cache().put(profile, data_version(meta))
+    ev = get_cache().put(profile, data_version(meta), owner=user.user_id)
     out = checks(_judge(service, notice_id, profile), profile)
     return {**out, "evaluation_id": ev.evaluation_id, "meta": meta.model_dump()}
 
@@ -118,7 +119,7 @@ def eligibility_detail(notice_id: str, evaluation_id: str = Query(max_length=80)
     """E-02 GET: evaluation_id의 조건으로 한 공고의 조건별 검증표. 만료면 410(그때는 POST로)."""
     from ..services.condition_checks import checks
 
-    ev = _evaluation(evaluation_id)
+    ev = _evaluation(evaluation_id, user)
     return {**checks(_judge(service, notice_id, ev.profile), ev.profile), "evaluation_id": ev.evaluation_id,
             "meta": meta.model_dump()}
 
@@ -131,6 +132,6 @@ def eligibility_path(notice_id: str, evaluation_id: str = Query(max_length=80),
     시각화용 노드·간선은 `GET /api/graph/path?notice_id=&region=`(Neo4j)가 준다(graph_url)."""
     from ..services.condition_checks import reasoning_path
 
-    ev = _evaluation(evaluation_id)
+    ev = _evaluation(evaluation_id, user)
     out = reasoning_path(_judge(service, notice_id, ev.profile), ev.profile)
     return {**out, "evaluation_id": ev.evaluation_id, "meta": meta.model_dump()}

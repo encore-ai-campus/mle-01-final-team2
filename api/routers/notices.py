@@ -69,7 +69,7 @@ def get_notice_spans(notice_id: str, evaluation_id: str = Query(max_length=80), 
     from ..schemas.eligibility import ApplicantProfile
     from ..services.evaluations import get_cache
 
-    ev = get_cache().get(evaluation_id)
+    ev = get_cache().get(evaluation_id, owner=user.user_id)  # 내가 만든 판정만. 남의 ID는 모르는 ID와 같이 410
     if ev is None:
         raise api_error(410, "EVALUATION_EXPIRED", "판정 기록이 만료되었습니다. 조건과 함께 다시 판정해 주세요.", evaluation_id=evaluation_id)
     detail = service.get(notice_id)
