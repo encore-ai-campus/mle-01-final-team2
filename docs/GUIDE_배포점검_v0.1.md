@@ -274,19 +274,28 @@ API가 `GET /metrics`로 Prometheus 형식 지표를 낸다(`api/core/metrics.py
 
 | 순서 | 단계 | 도구 | 실패하면 |
 |---|---|---|---|
-| 1 | 기업마당·K-Startup 수집(K-Startup은 실행일 기준 1년) | `collect_bizinfo.py`·`collect_kstartup_full.py` | 멈춤(어제 데이터 유지) |
+| 1 | 기업마당·K-Startup 수집(K-Startup은 실행일 기준 1년) | `collect_bizinfo.py`·`collect_kstartup_full.py` | 멈춤(어제 데이터 유지). 종료 코드 75 → `pipeline.sh`가 30분 뒤 **한 번만** 다시 |
 | 2 | 기업마당 파싱(이전 결과와 버전 비교) | `parse_bizinfo.py --prev` | 멈춤 |
 | 3 | 첨부: 새 공고 파일만 받고 새 파일만 **kordoc**으로 읽음(표는 GFM 표, 이미지·스캔 PDF는 kordoc OCR, DATA-4) | `download_bizinfo_attachments.py --resume`·`extract_attachment_text.py --incremental --ocr` | 경고(API 본문으로 계속) |
 | 4 | 정리층 만들기(LATEST는 아직 안 바꿈) | `preprocess_notices.py --no-latest` | 멈춤 |
 | 5 | 검증: 공고·청크 ID 중복, 공고 없는 청크, 모집 중 공고가 전날의 절반 밑 | `tools/pipeline/daily.py` | 멈춤 |
 | 6 | **마감 공고 분리**: 스냅숏에는 모집 중만, 마감은 `data/archive/closed/` | `tools/pipeline/archive.py` | 멈춤 |
-| 7 | `data/cleaned/LATEST` 교체 | | |
-| 8 | 그래프 내보내기 → Aura 적재(새로·바뀐 것만, 지우지 않음, `--with-rules`) | `graphrag/build.py export`·`sync_graph_neo4j.py --apply` | 경고 |
-| 9 | 요건 검수 큐 다시 만들기 → Supabase `review_queue`(검수한 행은 안 덮음) | `requirement_review_queue.py build`·`sync_review_queue_supabase.py --push` | 경고 |
+| 7 | `data/cleaned/LATEST` 교체(같은 폴더 임시 파일 → `os.replace`, 원자적) | | |
+| 8 | 그래프 내보내기 → Aura 적재(새로·바뀐 것만, 지우지 않음, `--with-rules`) | `graphrag/build.py export`·`sync_graph_neo4j.py --apply` | **부분 실패(degraded)** |
+| 9 | 요건 검수 큐 다시 만들기 → Supabase `review_queue`(검수한 행은 안 덮음) | `requirement_review_queue.py build`·`sync_review_queue_supabase.py --push` | **부분 실패(degraded)** |
 | 9-1 | **벡터 색인 다시 만들기**: 새 스냅숏 청크 중 내용이 바뀐 것만 임베딩(DATA-4). 임시 폴더에 쓴 뒤 바꿔 끼움 | `python -m agent.rag.build_index` | 경고(앞 색인 유지, 설정 없으면 건너뜀) |
-| 10 | 수집 기록 → Supabase `ingest_runs` | `record_ingest_runs.py --push` | 경고 |
+| 10 | 수집 기록 → Supabase `ingest_runs` | `record_ingest_runs.py --push` | **부분 실패(degraded)** |
 | 11 | 오래된 실행 폴더 정리(K-Startup 원본 3개, 기업마당 원본·파싱 14개, 정리층 5개, 실행 보고서 60개) | `daily.cleanup` | |
 | 12 | API 재시작 → `/health`·`/api/meta` 데이터 버전 확인, 안 맞으면 앞 스냅숏으로 되돌림 | `deploy/aws/pipeline.sh` | 되돌림 |
+
+**실패·부분 실패 알림(2026-12-04, 사용자 결정·팀 검토 전).** `tools/pipeline/daily.py` 종료 코드: 0 성공(경고 포함), 1 실패(검증 실패·예상 못 한 오류, 데이터 안 바뀜), 2 부분 실패(degraded: LATEST는 바뀌었지만 8~10 단계 중 실패, 정리층과 그래프·검수 큐·Supabase가 어긋날 수 있음), 75 수집 일시 실패(데이터 안 바뀜). degraded여도 LATEST는 되돌리지 않는다. 그래프·검수 큐·벡터 색인이 모두 LATEST 스냅숏을 읽어 먼저 바꿔야 하고, API가 시작할 때 꼭 읽는 것은 정리층(공고·판정)뿐이며 그래프는 Aura(어제 것), 색인·검수 큐는 앞 것으로 이어 가기 때문이다. 대신 실행 요약(`report.json`·Supabase `ingest_runs.steps.pipeline`)에 `status: degraded`와 `degraded_steps`를 남기고, `pipeline.sh`는 크론 로그에 `DEGRADED`를 크게 찍고 API를 새 데이터로 띄운 뒤 2로 끝난다. 실패·degraded는 관리자 메일로 바로 알린다(`tools/pipeline/notify.py`, 알림 메일과 같은 SES 보내는 주소, 새 AWS 자원 없음). 수집 일시 실패의 첫 시도는 알리지 않고 30분 뒤 다시 돌린 결과로 알린다. API 확인 실패로 되돌렸을 때도 알린다.
+
+| 서버 `.env` 이름 | 뜻 | 없으면 |
+|---|---|---|
+| `PIPELINE_ALERT_TO` | 파이프라인 실패·부분 실패를 받을 관리자 주소(쉼표로 여러 개). SES 샌드박스에서는 인증한 주소만 받는다 | 보내지 않고 로그만(`alert` 단계 `skip`) |
+| `ALERT_EMAIL_FROM` | SES에서 확인한 보내는 주소(알림 메일과 같은 값, `GUIDE_SES_메일발송_v0.1.md`) | 보내지 않고 로그만 |
+| `AWS_REGION` | SES 리전 | `ap-northeast-2` |
+| `PIPELINE_RETRY_DELAY` | 수집 일시 실패 뒤 다시 돌리기까지 초(`pipeline.sh`가 읽는 셸 환경 변수, 크론 줄에 붙인다) | 1800(30분) |
 
 **마감 공고 분리.** 마감 기준은 엔진과 같다(`is_open`이 거짓이거나, 접수 기간형인데 마감일이 지남). 마감 공고는 지우지 않고 보관소로 옮기며 처음 보관된 날(`archived_at`)과 마감 이유(`NOT_IN_CURRENT_API`·`SOURCE_CLOSED`·`DEADLINE_PASSED`)를 남긴다. 엔진·API는 보관 공고를 ID로 찾을 수 있게 읽지만(정답셋·검수·판정 기록 보호) 판정 목록에는 나오지 않고, 검색 청크는 마감 90일 안 것만 싣는다(`ARCHIVE_CHUNK_DAYS`). 다시 열린 공고는 보관소에서 빠진다. Aura에서는 같은 Notice 노드가 `is_open=false`가 된다.
 
