@@ -45,6 +45,21 @@ APPLY_LABELS = {"aply_mthd_onli_rcpt_istc": "온라인 접수", "aply_mthd_eml_r
 ZERO_WIDTH = dict.fromkeys(map(ord, "​‌‍﻿"), None)
 
 
+def _write_latest(path: Path, value: str) -> None:
+    """LATEST 포인터를 원자적으로 바꾼다(같은 폴더 임시 파일 → os.replace). 반쯤 쓰인 LATEST를 다른 도구가 읽지 않게 한다.
+    tools/pipeline/daily.write_latest와 같다(이 스크립트는 파일로 바로 돌아 패키지를 가져오지 않는다)."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(value)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+
 def sha(obj) -> str:
     b = obj if isinstance(obj, bytes) else json.dumps(obj, ensure_ascii=False, sort_keys=True).encode("utf-8")
     return hashlib.sha256(b).hexdigest()
@@ -486,7 +501,7 @@ def main() -> None:
                 w.writeheader()
                 w.writerows(rows)
     if not args.no_latest:
-        (REPO / "data" / "cleaned" / "LATEST").write_text(out.name, encoding="utf-8")
+        _write_latest(REPO / "data" / "cleaned" / "LATEST", out.name)
     rep = {"cleaned_at": datetime.now().isoformat(timespec="seconds"), "inputs": {"bizinfo_run": (BIZ / "raw" / "LATEST").read_text().strip(), "kstartup_raw": kraw.name},
            "carried_closed": carried,
            "counts": dict(report), "fields_changed_by_cleaning": dict(sorted(changed.items())),

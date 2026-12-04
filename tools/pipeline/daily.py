@@ -25,7 +25,20 @@
   python -m tools.pipeline.daily --skip-attachments
   python -m tools.pipeline.daily --no-embed         # 벡터 색인을 다시 만들지 않음
   python -m tools.pipeline.daily --cleanup          # 오래된 실행 폴더 정리(서버 크론이 준다)
-끝나면 API를 다시 띄워야 새 데이터가 보인다(deploy/aws/pipeline.sh가 한다). 종료 코드: 0 성공(경고 포함), 1 실패(데이터 안 바뀜)
+  python -m tools.pipeline.daily --retry-pending    # 수집 일시 실패면 알림을 미룬다(pipeline.sh가 30분 뒤 한 번 더 돌린다)
+끝나면 API를 다시 띄워야 새 데이터가 보인다(deploy/aws/pipeline.sh가 한다).
+종료 코드(2026-12-04 사용자 결정, 팀 검토 전)
+  0  성공(경고 포함)
+  1  실패(데이터 안 바뀜. 검증 실패·예상 못 한 오류)
+  2  부분 실패(degraded): 서비스 데이터(LATEST)는 바뀌었지만 그래프 내보내기·Aura·검수 큐·Supabase 쓰기 중 실패가 있다.
+     정리층과 그래프·검수 큐가 어긋날 수 있어 사람이 확인해야 한다
+  75 수집 일시 실패(네트워크·수집 불완전, 데이터 안 바뀜). pipeline.sh가 한 번 다시 돌린다
+실패·부분 실패는 관리자 메일(PIPELINE_ALERT_TO, tools/pipeline/notify.py)로 바로 알린다. 설정이 없으면 로그만 남긴다
+
+LATEST를 그래프·검수 큐보다 먼저 바꾸는 이유: 그래프 내보내기(graphrag/build.py)·검수 큐·벡터 색인은 모두 data/cleaned/LATEST가
+가리키는 스냅숏을 읽는다. API가 시작할 때 꼭 읽는 것은 정리층 스냅숏(공고·판정 엔진)뿐이고, 그래프는 Aura에서 그때그때 읽어
+(실패하면 어제 그래프), 벡터 색인·검수 큐는 앞 것을 그대로 쓴다. 그래서 뒤 단계가 실패해도 새 공고·마감을 서비스하는 편이 낫다고 보고
+LATEST는 그대로 두되, 상태를 degraded로 남기고 크게 알린다. Aura 적재는 중간에 실패하면 되돌릴 수 없어 LATEST를 되돌려도 맞춰지지 않는다
 """
 from __future__ import annotations
 
@@ -42,7 +55,7 @@ from urllib.parse import urlparse
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from tools.pipeline import archive, run_summary
+from tools.pipeline import archive, notify, run_summary
 
 KST = timezone(timedelta(hours=9))
 DATA = REPO / "data"
@@ -55,6 +68,25 @@ DAILY_MAX_DELETE = 500  # 하루 Aura 삭제(요건·조건·기관 노드+관�
 # 공고도 지운다: 그래프 내보내기는 지금 스냅숏 + 마감 보관소(data/archive/closed, 지우지 않음) 공고를 모두 싣는다.
 # 그래서 Aura에만 남는 공고는 어디에도 원문이 없는 고아다(2026-12-03 K-Startup 45건을 보관소에 되살린 뒤 추가, 사용자 결정·팀 검토 전)
 DAILY_PRUNE_LABELS = ("Requirement", "Condition", "Organization", "Notice")
+# LATEST를 바꾼 뒤 이 단계가 실패하면 degraded(종료 코드 2). 정리층과 그래프·검수 큐·수집 기록이 어긋난다.
+# 벡터 색인·첨부는 설계상 앞 것으로 이어 가므로(BM25로 낮춤·API 본문) 경고로 둔다
+DEGRADE_STEPS = ("graph_export", "aura_sync", "review_queue_build", "review_queue_supabase", "ingest_runs_supabase")
+EXIT_OK, EXIT_FAIL, EXIT_DEGRADED, EXIT_TRANSIENT = 0, 1, 2, 75
+
+
+def write_latest(path: Path, value: str) -> None:
+    """포인터 파일(LATEST)을 원자적으로 바꾼다. 같은 폴더에 임시 파일을 쓰고 os.replace로 바꿔 끼워,
+    API나 다른 도구가 반쯤 쓰인(빈) LATEST를 읽지 않게 한다. 권한은 보통 파일과 같다(API 컨테이너가 읽는다)."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(value)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
 
 
 def aura_sync_args(host: str, run_id: str, report: Path) -> list[str]:
@@ -67,7 +99,11 @@ def aura_sync_args(host: str, run_id: str, report: Path) -> list[str]:
 
 
 class Stop(Exception):
-    """이 단계에서 멈추고 서비스 데이터는 바꾸지 않는다."""
+    """이 단계에서 멈추고 서비스 데이터는 바꾸지 않는다. transient: 수집(네트워크) 일시 실패라 다시 돌려 볼 만하다."""
+
+    def __init__(self, msg: str, transient: bool = False):
+        super().__init__(msg)
+        self.transient = transient
 
 
 class Run:
@@ -82,7 +118,8 @@ class Run:
         self.log.write(line + "\n")
         self.log.flush()
 
-    def sh(self, name: str, args: list[str], timeout: int = 1800, fatal: bool = True) -> subprocess.CompletedProcess | None:
+    def sh(self, name: str, args: list[str], timeout: int = 1800, fatal: bool = True,
+           transient: bool = False) -> subprocess.CompletedProcess | None:
         """도구 하나를 돌린다. 출력은 로그에만 남긴다(키·주소가 섞일 수 있는 줄은 도구가 이미 가린다)."""
         t = time.time()
         self.say(f"▶ {name}")
@@ -95,7 +132,7 @@ class Run:
         self.log.write(f"--- {name} (rc={rc}) ---\n{tail[-20000:]}\n")
         self.step(name, "ok" if ok else ("fail" if fatal else "warn"), seconds=round(time.time() - t, 1), rc=rc)
         if not ok and fatal:
-            raise Stop(f"{name} 실패(rc={rc})")
+            raise Stop(f"{name} 실패(rc={rc})", transient=transient)
         return r if ok else None
 
     def step(self, name: str, status: str, **info) -> None:
@@ -214,6 +251,24 @@ def aura_host() -> str | None:
     return urlparse(uri).hostname if uri and "://" in uri else None
 
 
+def degraded_steps(steps: list[dict]) -> list[str]:
+    """LATEST를 바꾼 뒤 실패한 단계 중 정리층과 그래프·검수 큐·Supabase가 어긋나게 하는 것."""
+    return [s["step"] for s in steps if s["step"] in DEGRADE_STEPS and s.get("status") in ("fail", "warn")]
+
+
+def alert(run: Run, status: str, summary: dict) -> None:
+    """실패·부분 실패를 관리자에게 바로 알린다(notify.send_alert). 보내지 못해도 파이프라인 결과는 그대로다."""
+    title = {"fail": "실패(서비스 데이터 그대로)", "degraded": "부분 실패(degraded, 데이터는 바뀜·그래프 등 확인 필요)"}.get(status, status)
+    body = (f"일일 데이터 파이프라인 {title}\n실행: {run.out.name}\n"
+            f"로그: data/pipeline/runs/{run.out.name}/pipeline.log · report.json\n\n"
+            + json.dumps(summary, ensure_ascii=False, indent=1))
+    try:
+        r = notify.send_alert(f"[지원각 파이프라인] {title} {run.out.name}", body)
+    except Exception as e:  # noqa: BLE001
+        r = f"error:{type(e).__name__}"
+    run.step("alert", "ok" if r == "sent" else ("skip" if r == "skip" else "warn"), result=r)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--no-load", action="store_true", help="Aura·Supabase에 쓰지 않는다")
@@ -221,6 +276,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--skip-attachments", action="store_true")
     ap.add_argument("--no-embed", action="store_true", help="벡터 색인을 다시 만들지 않는다")
     ap.add_argument("--cleanup", action="store_true", help="오래된 실행 폴더를 지운다(서버 디스크용. 로컬에서는 주지 않는다)")
+    ap.add_argument("--retry-pending", action="store_true",
+                    help="수집 일시 실패(종료 코드 75)면 알림을 보내지 않는다(pipeline.sh가 다시 돌린다)")
     a = ap.parse_args(argv)
     started = datetime.now(KST)
     run = Run(RUNS / f"{started:%Y%m%d_%H%M%S}")
@@ -233,19 +290,19 @@ def main(argv: list[str] | None = None) -> int:
         # 1. 수집
         if not a.skip_collect:
             try:
-                run.sh("collect_bizinfo", ["tools/collect_bizinfo.py"], timeout=900)
+                run.sh("collect_bizinfo", ["tools/collect_bizinfo.py"], timeout=900, transient=True)
                 new_raw = _read(BIZ / "raw" / "LATEST")
                 m = _json(BIZ / "raw" / new_raw / "manifest.json")
                 if m.get("complete") is not True:
-                    raise Stop(f"기업마당 수집 불완전(complete={m.get('complete')})")
+                    raise Stop(f"기업마당 수집 불완전(complete={m.get('complete')})", transient=True)
             except Stop:
                 if prev_raw:  # 불완전한 수집을 기준으로 삼지 않는다
-                    (BIZ / "raw" / "LATEST").write_text(prev_raw, encoding="utf-8")
+                    write_latest(BIZ / "raw" / "LATEST", prev_raw)
                 raise
-            run.sh("collect_kstartup", ["tools/collect_kstartup_full.py"], timeout=1200)
+            run.sh("collect_kstartup", ["tools/collect_kstartup_full.py"], timeout=1200, transient=True)
             kdir = max(KS.glob("raw/*_full"))
             if _json(kdir / "manifest.json").get("complete") is not True:
-                raise Stop(f"K-Startup 수집 불완전({kdir.name})")
+                raise Stop(f"K-Startup 수집 불완전({kdir.name})", transient=True)
         raw = _read(BIZ / "raw" / "LATEST")
         today = f"{raw[:4]}-{raw[4:6]}-{raw[6:8]}"
         # 2. 파싱(이전 파싱 결과와 버전 비교)
@@ -281,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
         # 5. 마감 공고 분리 → 지금 데이터 교체
         split = archive.split(snap, today)
         run.step("archive_closed", "ok", **{k: split[k] for k in ("open", "newly_archived", "reopened", "archive_total", "by_reason")})
-        (CLEANED / "LATEST").write_text(snap.name, encoding="utf-8")
+        write_latest(CLEANED / "LATEST", snap.name)
         result.update(snapshot=snap.name, data_changed=True, archive=split,
                       validation={k: rep["validation"].get(k) for k in ("notice_count", "chunk_count", "open_by_source", "notices_by_source")})
         run.step("swap_latest", "ok", previous=prev_latest, now=snap.name)
@@ -304,28 +361,39 @@ def main(argv: list[str] | None = None) -> int:
             run.sh("ingest_runs_supabase", ["tools/record_ingest_runs.py", "--push"], timeout=600, fatal=False)
         if a.cleanup:
             run.step("cleanup", "ok", removed=cleanup(keep={snap.name, prev_latest or ""}))
-        status = "ok" if all(s["status"] in ("ok", "skip") for s in run.steps) else "warn"
+        degraded = degraded_steps(run.steps)
+        status = "degraded" if degraded else ("ok" if all(s["status"] in ("ok", "skip") for s in run.steps) else "warn")
         summary = run_summary.pipeline_summary(run.steps, status, prev_latest, snap.name,
-                                               _json(run.out / "aura_plan.json") or None, DAILY_MAX_DELETE)
+                                               _json(run.out / "aura_plan.json") or None, DAILY_MAX_DELETE, degraded=degraded)
         if not a.no_load:
             push_summary(run, "pipeline", summary)
         run.say("요약 " + json.dumps(summary, ensure_ascii=False))
+        if degraded:
+            run.say(f"!! DEGRADED: 서비스 데이터는 {snap.name}로 바뀌었지만 실패한 단계가 있다: {', '.join(degraded)}. "
+                    "정리층과 그래프·검수 큐·Supabase가 어긋날 수 있다(사람 확인 필요)")
+            alert(run, "degraded", summary)
         run.say(f"끝: {status}, 스냅숏 {prev_latest} → {snap.name}")
-        run.report(status=status, **result)
-        return 0
+        run.report(status=status, degraded_steps=degraded, **result)
+        return EXIT_DEGRADED if degraded else EXIT_OK
     except Exception as e:  # noqa: BLE001 — 어떤 실패든 서비스 데이터를 어제 것으로 두고 보고서를 남긴다
         if not isinstance(e, Stop):
             run.step("unexpected", "fail", error=f"{type(e).__name__}: {str(e)[:300]}")
+        transient = isinstance(e, Stop) and e.transient
         run.say(f"멈춤: {e}. 서비스 데이터는 {prev_latest} 그대로")
-        summary = {"status": "fail", "error": str(e)[:300], "snapshot": {"previous": prev_latest, "now": prev_latest},
+        if _read(CLEANED / "LATEST") != prev_latest and prev_latest:
+            write_latest(CLEANED / "LATEST", prev_latest)
+        summary = {"status": "fail", "error": str(e)[:300], "transient": transient,
+                   "snapshot": {"previous": prev_latest, "now": prev_latest},
                    "warn_steps": [s["step"] for s in run.steps if s.get("status") in ("fail", "warn")]}
         if not a.no_load:
             push_summary(run, "pipeline", summary)
         run.say("요약 " + json.dumps(summary, ensure_ascii=False))
-        if _read(CLEANED / "LATEST") != prev_latest and prev_latest:
-            (CLEANED / "LATEST").write_text(prev_latest, encoding="utf-8")
-        run.report(status="fail", error=str(e), **result)
-        return 1
+        if transient and a.retry_pending:
+            run.say("수집 일시 실패: 알림은 미루고 pipeline.sh가 한 번 다시 돌린다")
+        else:
+            alert(run, "fail", summary)
+        run.report(status="fail", error=str(e), transient=transient, **result)
+        return EXIT_TRANSIENT if transient else EXIT_FAIL
 
 
 if __name__ == "__main__":

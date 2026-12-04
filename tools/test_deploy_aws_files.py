@@ -109,6 +109,9 @@ class PipelineTests(unittest.TestCase):
         sh = (ROOT / "deploy/aws/pipeline.sh").read_text(encoding="utf-8")
         self.assertIn("flock", sh)
         self.assertIn("--profile pipeline run --rm pipeline", sh)
+        self.assertIn("--retry-pending", sh)  # 수집 일시 실패(75)만 한 번 다시(2026-12-04)
+        self.assertIn("PIPELINE_RETRY_DELAY", sh)
+        self.assertIn("tools.pipeline.notify", sh)  # API 확인 실패 알림
         docker = (ROOT / "api/Dockerfile").read_text(encoding="utf-8")
         self.assertIn("COPY tools/ tools/", docker)
         self.assertIn("requirements-pipeline.txt", docker)

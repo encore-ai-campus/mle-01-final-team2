@@ -1,7 +1,7 @@
 // /api/chat 호출과 이벤트 묶기. 홈 대화 패널과 공고 상세(판정·질문)가 같이 쓴다.
 import { readSse, type AgentEvent } from "@/lib/sse";
 import { errorMessage, s } from "@/lib/labels";
-import { apiFetch } from "@/lib/auth";
+import { apiFetch, supabase } from "@/lib/auth";
 
 export type AgentMode = "auto" | "eligibility" | "notice_qa" | "definition";
 
@@ -227,6 +227,9 @@ export const CITE_RE = /\[\s*([^\[\]\s]+#[^\[\]\s]+)\s*\]/g; // 모델이 괄호
 
 // ---------- 대화 보관(탭 안에서만) ----------
 // 다른 화면으로 갔다 와도 대화가 남게 sessionStorage에 둔다(탭을 닫으면 사라진다). 저장 실패(사생활 보호 모드·용량)는 조용히 넘긴다.
+// 공용 기기에서 다음 사람이 이어 보지 않게(2026-12-04 수정) 대화에 주인(로그인 사용자 ID, 익명은 null)을 붙인다:
+//   - 로그아웃하거나 다른 사용자로 바뀌면 지우고 CHAT_RESET_EVENT로 화면 대화도 비운다.
+//   - 익명 대화는 이 탭에서 처음 로그인한 사용자만 이어 쓴다(상담 이력 lib/chatHistory와 같은 규칙). 한 번 로그인한 탭의 익명 대화는 다음 로그인 때 지운다.
 export type StoredTurn = {
   id: string;
   question: string;
@@ -237,30 +240,53 @@ export type StoredTurn = {
   events: AgentEvent[];
   error: string;
 };
-const CHAT_KEY = "jiwongak.chat.v1";
+const CHAT_KEY = "jiwongak.chat.v1"; // {owner, turns}. 예전 형식(턴 배열)은 익명으로 본다
+const LOGGED_IN_KEY = "jiwongak.chat.logged-in.v1"; // 이 탭에서 로그인한 적이 있는지
 const MAX_TURNS = 12; // 최근 턴만 남긴다
 const MAX_BYTES = 1_500_000; // 대략 1.5MB(문자 수 기준). 넘으면 오래된 턴부터 버린다
 
-export function loadTurns(): StoredTurn[] {
+export const CHAT_RESET_EVENT = "jiwongak:chat-reset";
+
+type ChatStore = { owner: string | null; turns: StoredTurn[] };
+let chatOwner: string | null | undefined; // 확인한 로그인 사용자(undefined: 아직 모름)
+let watching = false;
+
+const validTurns = (v: unknown): StoredTurn[] =>
+  Array.isArray(v) ? (v as StoredTurn[]).filter((t) => t && typeof t.id === "string" && Array.isArray(t.events)) : [];
+
+function readStore(): ChatStore {
   try {
     const raw = window.sessionStorage.getItem(CHAT_KEY);
-    const v = raw ? JSON.parse(raw) : [];
-    return Array.isArray(v) ? (v as StoredTurn[]).filter((t) => t && typeof t.id === "string" && Array.isArray(t.events)) : [];
+    const v: unknown = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(v)) return { owner: null, turns: validTurns(v) };
+    if (v && typeof v === "object") {
+      const o = v as { owner?: unknown; turns?: unknown };
+      return { owner: typeof o.owner === "string" ? o.owner : null, turns: validTurns(o.turns) };
+    }
   } catch {
-    return [];
+    /* 못 읽으면 빈 대화 */
   }
+  return { owner: null, turns: [] };
+}
+
+export function loadTurns(): StoredTurn[] {
+  const s = readStore();
+  // 확인한 사용자와 다른 사람의 대화는 보이지 않는다
+  if (chatOwner !== undefined && s.owner !== null && s.owner !== chatOwner) return [];
+  return s.turns;
 }
 
 export function saveTurns(turns: StoredTurn[]): void {
   try {
+    const owner = chatOwner !== undefined ? chatOwner : readStore().owner; // 확인 전이면 저장된 주인을 그대로
     let keep = turns.slice(-MAX_TURNS);
     let raw = JSON.stringify(keep);
     while (keep.length > 1 && raw.length > MAX_BYTES) {
       keep = keep.slice(1);
       raw = JSON.stringify(keep);
     }
-    if (raw.length > MAX_BYTES) raw = "[]";
-    if (keep.length) window.sessionStorage.setItem(CHAT_KEY, raw);
+    if (raw.length > MAX_BYTES) keep = [];
+    if (keep.length) window.sessionStorage.setItem(CHAT_KEY, JSON.stringify({ owner, turns: keep } satisfies ChatStore));
     else window.sessionStorage.removeItem(CHAT_KEY);
   } catch {
     /* 저장하지 못해도 화면 대화는 그대로 */
@@ -273,4 +299,53 @@ export function clearTurns(): void {
   } catch {
     /* 무시 */
   }
+}
+
+/** 로그인 사용자(uid, 익명은 null)가 정해지거나 바뀌었을 때 부른다. 이전 사람 대화를 지웠으면 true(화면도 비우라고 알린다) */
+export function setChatOwner(uid: string | null): boolean {
+  const prev = chatOwner;
+  chatOwner = uid;
+  let seen = false;
+  try {
+    seen = window.sessionStorage.getItem(LOGGED_IN_KEY) != null;
+    if (uid != null) window.sessionStorage.setItem(LOGGED_IN_KEY, "1");
+  } catch {
+    /* 무시 */
+  }
+  const s = readStore();
+  let reset = prev != null && prev !== uid; // 화면에 있던 로그인 사용자 대화(저장 실패로 저장소에 없어도)
+  if (s.turns.length && s.owner !== uid) {
+    if (s.owner === null && uid != null && !seen) {
+      saveTurns(s.turns); // 익명 → 이 탭의 첫 로그인: 이어 쓴다(주인을 uid로)
+    } else reset = true;
+  }
+  if (reset) {
+    clearTurns();
+    try {
+      window.dispatchEvent(new Event(CHAT_RESET_EVENT));
+    } catch {
+      /* 무시 */
+    }
+  }
+  return reset;
+}
+
+/** 로그인 상태를 보고 대화 주인을 맞춘다. 로그인·로그아웃하면 다시 맞춘다(한 번만 연결) */
+export function watchChatOwner(): void {
+  if (watching) return;
+  watching = true;
+  void supabase().then(async (sb) => {
+    if (!sb) {
+      watching = false; // 로그인을 쓰지 않거나 설정을 못 읽었다: 대화는 건드리지 않는다
+      return;
+    }
+    const uid = await sb.auth
+      .getSession()
+      .then((r) => r.data.session?.user?.id ?? null)
+      .catch(() => undefined);
+    if (uid !== undefined) setChatOwner(uid);
+    sb.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") setChatOwner(session?.user?.id ?? null);
+    });
+  });
 }

@@ -34,6 +34,21 @@ REPO = Path(__file__).resolve().parent.parent
 TOKEN_RE = re.compile(r"(downloadToken=)[^&\"\s]+")
 
 
+def _write_latest(path: Path, value: str) -> None:
+    """LATEST 포인터를 원자적으로 바꾼다(같은 폴더 임시 파일 → os.replace). 반쯤 쓰인 LATEST를 다른 도구가 읽지 않게 한다.
+    tools/pipeline/daily.write_latest와 같다(이 스크립트는 파일로 바로 돌아 패키지를 가져오지 않는다)."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(value)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+
 def load_key() -> str:
     key = os.environ.get("BIZINFO_API_KEY", "").strip()
     if key:
@@ -131,7 +146,7 @@ def main() -> None:
         "scope_note": "공식 API는 마감되지 않은 공고 범위만 제공. 인증키·다운로드 토큰은 저장하지 않음(downloadToken=[REDACTED]).",
     }
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    (Path(args.out) / "LATEST").write_text(run, encoding="utf-8")
+    _write_latest(Path(args.out) / "LATEST", run)
     print(f"완료: {out}  rows={rows} unique={uniq} totCnt={tot} complete={manifest['complete']}")
     if not manifest["complete"]:
         print("경고: 보고된 totCnt보다 적게 수집했습니다(--max-pages 확인).", file=sys.stderr)
