@@ -21,6 +21,16 @@
   토큰은 api/core/unsubscribe.py(ALERT_UNSUBSCRIBE_SECRET, 없으면 SUPABASE_SECRET_KEY에서 파생). ALERT_SITE_URL이 없으면 넣지 않는다.
 받는 주소는 표에 두지 않고 보낼 때 Supabase Auth 관리자 API(GET /auth/v1/admin/users/{id})에서 읽는다.
 화면에는 건수만 찍는다. 사용자 ID·이메일 주소·키 값은 찍지 않는다.
+
+발송 신뢰성(2026-12-04 사용자 결정, 팀 검토 전). 표는 바꾸지 않는다(alert_deliveries의 status·sent_at만 쓴다):
+- SES 일시 오류(속도 제한·5xx·연결 오류)는 한 실행 안에서 2·4초 간격으로 다시 보낸다(모두 3번). 그 밖의 오류는 다시 보내지 않는다
+- 영구 오류(주소 형식 오류·MessageRejected·수신 거부 목록)는 SKIPPED로 끝낸다(다시 보내지 않음). 단 이번 실행에서
+  한 통이라도 보냈을 때만 끝낸다. 한 통도 못 보냈으면 보내는 쪽 설정 문제일 수 있어 FAILED로 두고 다음 날 다시 본다
+- FAILED 행의 sent_at은 첫 실패 시각으로 둔다(다시 실패해도 덮지 않는다). 첫 실패 날(KST)부터 MAX_FAIL_DAYS일이
+  지나면 다시 보내지 않는다(하루 1번 실행이면 최대 3번). 행은 FAILED로 남아 실패 사실이 보인다
+- 보내기 전에 행을 SKIPPED로 먼저 써 둔다(이 쓰기가 실패하면 그 사용자는 보내지 않고 다음 실행으로 미룬다).
+  보낸 뒤 SENT·FAILED 쓰기는 몇 번 다시 시도하고, 끝내 실패해도 SKIPPED가 남아 다음 날 같은 메일을 또 보내지 않는다
+- 발송·기록 실패가 하나라도 있으면 요약을 남긴 뒤 종료 코드 1을 돌려준다
 """
 from __future__ import annotations
 
@@ -28,9 +38,11 @@ import argparse
 import json
 import os
 import sys
+import time
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
 from datetime import date, datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,7 +53,12 @@ from api.repositories.supabase_rest import SupabaseRest, base_url  # noqa: E402
 KST = timezone(timedelta(hours=9))
 NEW_CAP = 10
 NEW_LOOKBACK = timedelta(days=1)
-DONE = {"SENT", "SKIPPED"}  # FAILED는 다음 실행에서 다시 보낸다(행은 덮어쓴다)
+DONE = {"SENT", "SKIPPED"}  # FAILED는 다음 실행에서 다시 보낸다(첫 실패부터 MAX_FAIL_DAYS일까지)
+KINDS = ("DEADLINE", "NEW_NOTICE")
+MAX_FAIL_DAYS = 3  # 첫 실패 날(KST)부터 이 날수가 지나면 FAILED를 다시 보내지 않는다(하루 1번 → 최대 3번)
+SEND_ATTEMPTS = 3  # 한 실행 안에서 일시 오류일 때 보내기 시도 횟수(처음 포함)
+WRITE_ATTEMPTS = 3  # 발송 기록 쓰기 시도 횟수(처음 포함)
+BACKOFF_BASE = 2.0  # 다시 시도 전 기다림: 2초, 4초, …
 
 
 # ---------- 읽기 ----------
@@ -176,12 +193,19 @@ def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
 
     today = now.astimezone(KST).date()
     done: set[tuple[str, str, str]] = set()
+    first_failed: dict[tuple[str, str, str], str] = {}  # 아직 다시 보낼 FAILED → 첫 실패 시각(deliver가 그대로 둔다)
     last_new: dict[str, datetime] = {}
     for d in state["deliveries"]:
+        key = (d["user_id"], d["kind"], d["notice_id"])
         if d.get("status") in DONE:
-            done.add((d["user_id"], d["kind"], d["notice_id"]))
+            done.add(key)
+        elif d.get("status") == "FAILED" and d.get("sent_at"):
+            if (today - _ts(d["sent_at"]).astimezone(KST).date()).days >= MAX_FAIL_DAYS:
+                done.add(key)  # 여러 날 실패한 것은 그만 보낸다(행은 FAILED로 남긴다)
+            else:
+                first_failed[key] = d["sent_at"]
         if d["kind"] == "NEW_NOTICE" and d.get("status") == "SENT" and d.get("sent_at"):
-            t = datetime.fromisoformat(d["sent_at"].replace("Z", "+00:00"))
+            t = _ts(d["sent_at"])
             last_new[d["user_id"]] = max(t, last_new.get(d["user_id"], t))
     saved: dict[str, list[str]] = defaultdict(list)
     for s in state["saved"]:
@@ -210,8 +234,14 @@ def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
             new = sorted(cand, key=lambda n: (_published(n), n["notice_id"]), reverse=True)[:NEW_CAP]
             new = mark_maybe_region(new, sidos, rg)
         if deadline or new:
-            out.append({"user_id": uid, "DEADLINE": deadline, "NEW_NOTICE": new})
+            ff = {f"{k}:{n['notice_id']}": first_failed[(uid, k, n["notice_id"])] for k, ns in (("DEADLINE", deadline), ("NEW_NOTICE", new))
+                  for n in ns if (uid, k, n["notice_id"]) in first_failed}
+            out.append({"user_id": uid, "DEADLINE": deadline, "NEW_NOTICE": new, **({"first_failed": ff} if ff else {})})
     return out
+
+
+def _ts(s: str) -> datetime:
+    return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
 def counts(p: list[dict]) -> dict:
@@ -250,10 +280,13 @@ def unsub_headers(one_click_url: str) -> list[dict]:
 
 
 def user_email(http, url: str, key: str, uid: str) -> str | None:
-    """Supabase Auth 관리자 API로 받는 주소를 읽는다. 없거나 실패하면 None(주소·응답 본문은 찍지 않는다)."""
+    """Supabase Auth 관리자 API로 받는 주소를 읽는다. 사용자·주소가 없으면 None(SKIPPED).
+    그 밖의 응답(5xx·429 등)은 예외로 올려 FAILED(다음 실행에서 다시)로 남긴다. 주소·응답 본문은 찍지 않는다."""
     r = http.get(f"{base_url(url)}/auth/v1/admin/users/{uid}", headers={"apikey": key, "Authorization": f"Bearer {key}"})
-    if r.status_code != 200:
+    if r.status_code == 404:
         return None
+    if r.status_code != 200:
+        raise RuntimeError(f"auth admin HTTP {r.status_code}")
     return (r.json() or {}).get("email") or None
 
 
@@ -274,39 +307,135 @@ def ses_sender(region: str, sender: str) -> Callable[..., None]:
     return send
 
 
+# ---------- 발송 오류 나누기·다시 시도 ----------
+# 일시 오류: 잠시 뒤 다시 보내면 될 수 있는 것(SES 속도 제한·서버 오류·연결 오류)
+TRANSIENT_CODES = {"Throttling", "ThrottlingException", "TooManyRequestsException", "ServiceUnavailable",
+                   "ServiceUnavailableException", "InternalFailure", "InternalServerError", "InternalServiceError",
+                   "RequestTimeout", "RequestTimeoutException"}
+# 영구 오류: 같은 주소로 다시 보내도 안 되는 것(수신 거부·반송 계열만. SNS 주제 등 AWS 자원은 만들지 않는다)
+PERMANENT_CODES = {"MessageRejected"}
+PERMANENT_WORDS = ("suppression list", "suppressed", "illegal address", "invalid address", "missing final '@domain'",
+                   "domain contains illegal", "local address contains")
+CONN_ERRORS = {"EndpointConnectionError", "ConnectionClosedError", "ReadTimeoutError", "ConnectTimeoutError",
+               "HTTPClientError", "ConnectionError"}  # botocore 연결 오류(이름으로 본다. botocore를 들이지 않으려고)
+
+
+def _err(e: BaseException) -> tuple[str, str, int | None]:
+    resp = getattr(e, "response", None) or {}
+    err, meta = resp.get("Error") or {}, resp.get("ResponseMetadata") or {}
+    return str(err.get("Code") or ""), str(err.get("Message") or "").lower(), meta.get("HTTPStatusCode")
+
+
+def classify_send_error(e: BaseException) -> str:
+    """SES 발송 예외 → 'permanent'(다시 보내지 않음)·'transient'(이번 실행에서 다시)·'other'(다음 실행에서 다시)."""
+    code, msg, http = _err(e)
+    if code in PERMANENT_CODES or any(w in msg for w in PERMANENT_WORDS):
+        return "permanent"
+    if code in TRANSIENT_CODES or (isinstance(http, int) and (http == 429 or http >= 500)):
+        return "transient"
+    if isinstance(e, (ConnectionError, TimeoutError)) or {c.__name__ for c in type(e).__mro__} & CONN_ERRORS:
+        return "transient"
+    return "other"
+
+
+def send_with_retry(fn: Callable[[], None], sleep: Callable[[float], None] = time.sleep,
+                    attempts: int = SEND_ATTEMPTS) -> tuple[str, int]:
+    """fn()으로 한 통 보낸다. 일시 오류면 2·4초… 기다려 다시. (SENT·FAILED·PERMANENT, 다시 시도한 횟수).
+    오류는 종류와 코드만 찍는다(메시지에 주소가 들어 있을 수 있다)."""
+    for i in range(attempts):
+        try:
+            fn()
+            return "SENT", i
+        except Exception as e:  # noqa: BLE001
+            kind = classify_send_error(e)
+            code = _err(e)[0]
+            label = f"{type(e).__name__}{f' ({code})' if code else ''}"
+            if kind == "transient" and i + 1 < attempts:
+                delay = BACKOFF_BASE * 2 ** i
+                print(f"발송 일시 오류: {label}. {delay:g}초 뒤 다시({i + 2}/{attempts})")
+                sleep(delay)
+                continue
+            print(f"발송 실패 1건: {label}{' — 영구 오류(다시 보내지 않음)' if kind == 'permanent' else ''}")
+            return ("PERMANENT" if kind == "permanent" else "FAILED"), i
+    return "FAILED", attempts - 1  # 닿지 않는다(attempts < 1일 때만)
+
+
+def write_rows(db, rows: list[dict], sleep: Callable[[float], None] = time.sleep, attempts: int = WRITE_ATTEMPTS) -> bool:
+    """발송 기록을 쓴다. 실패하면 2·4초… 기다려 다시. 끝내 실패하면 False(예외 종류만 찍는다)."""
+    for i in range(attempts):
+        try:
+            db.upsert("alert_deliveries", rows, on_conflict="user_id,kind,notice_id")
+            return True
+        except Exception as e:  # noqa: BLE001
+            if i + 1 < attempts:
+                sleep(BACKOFF_BASE * 2 ** i)
+            else:
+                print(f"발송 기록 쓰기 실패 1명({len(rows)}행): {type(e).__name__}")
+    return False
+
+
+def delivery_rows(item: dict, status: str, now: datetime) -> list[dict]:
+    """한 사용자 알림의 발송 기록 행. FAILED는 첫 실패 시각(item['first_failed'])을 그대로 둔다(며칠째 실패인지 셀 수 있게)."""
+    first = item.get("first_failed") or {}
+    return [{"user_id": item["user_id"], "kind": kind, "notice_id": n["notice_id"], "status": status,
+             "sent_at": (first.get(f"{kind}:{n['notice_id']}") if status == "FAILED" else None) or now.isoformat()}
+            for kind in KINDS for n in item[kind]]
+
+
 def deliver(p: list[dict], db, email_of: Callable[[str], str | None], send: Callable[..., None],
             now: datetime, site: str | None,
-            links: Callable[[str], tuple[str, list[dict]] | None] | None = None) -> Counter:
-    """보내고 발송 기록을 남긴다. 결과는 종류·상태별 건수만. links: 사용자별 수신 거부 링크·헤더(unsub_links)."""
+            links: Callable[[str], tuple[str, list[dict]] | None] | None = None,
+            sleep: Callable[[float], None] = time.sleep) -> Counter:
+    """보내고 발송 기록을 남긴다. 결과는 종류·상태별 건수와 실패 건수만. links: 사용자별 수신 거부 링크·헤더(unsub_links).
+    한 사용자의 주소 조회·발송·기록 실패로 나머지 사용자를 멈추지 않는다.
+    - 보내기 전 SKIPPED를 먼저 쓴다: 보낸 뒤 기록이 실패해도 다음 날 같은 메일을 또 보내지 않는다
+    - 영구 오류는 일단 FAILED로 쓰고, 이번 실행에서 한 통이라도 보냈으면 끝에 SKIPPED로 바꾼다(설정 문제일 때 모두 끊기지 않게)
+    결과 키: '종류:상태'(행 수), send_retries(다시 보낸 횟수), permanent_failures·write_failures(사용자 수)"""
     today = now.astimezone(KST).date()
     result: Counter = Counter()
+    permanent: list[list[dict]] = []
     for item in p:
         uid = item["user_id"]
+        msg = None
         try:
             to = email_of(uid)
-        except Exception:  # noqa: BLE001 - 한 사람의 주소 조회 실패로 전체를 멈추지 않는다
-            to, status = None, "FAILED"
-        else:
             status = "SKIPPED" if not to else None
-        if to:
-            unsub = links(uid) if links else None
-            subject, text, html = compose(item, today, site, unsub[0] if unsub else None)
-            try:
-                if unsub:
-                    send(to, subject, text, html, headers=unsub[1])
-                else:
-                    send(to, subject, text, html)
-                status = "SENT"
-            except Exception as e:  # noqa: BLE001
-                code = ((getattr(e, "response", None) or {}).get("Error") or {}).get("Code")  # 주소·메시지는 찍지 않는다
-                print(f"발송 실패 1건: {type(e).__name__}{f' ({code})' if code else ''}")
+            if to:
+                unsub = links(uid) if links else None
+                subject, text, html = compose(item, today, site, unsub[0] if unsub else None)
+                msg = (to, subject, text, html, unsub)
+        except Exception as e:  # noqa: BLE001 - 한 사람의 주소 조회·본문 만들기 실패로 전체를 멈추지 않는다
+            print(f"주소 조회·본문 실패 1명: {type(e).__name__}")
+            status = "FAILED"
+        if msg is not None:
+            if not write_rows(db, delivery_rows(item, "SKIPPED", now), sleep):  # 먼저 '보냄 처리'를 잡는다. 못 잡으면 보내지 않는다
+                result["write_failures"] += 1
+                print("발송 기록을 못 남겨 이 사용자는 보내지 않았다(다음 실행에서 다시)")
+                continue
+            to, subject, text, html, unsub = msg
+            kw = {"headers": unsub[1]} if unsub else {}
+            status, retried = send_with_retry(partial(send, to, subject, text, html, **kw), sleep)
+            if retried:
+                result["send_retries"] += retried
+            if status == "PERMANENT":
+                result["permanent_failures"] += 1
+                permanent.append(delivery_rows(item, "SKIPPED", now))
                 status = "FAILED"
-        rows = [{"user_id": uid, "kind": kind, "notice_id": n["notice_id"], "status": status, "sent_at": now.isoformat()}
-                for kind in ("DEADLINE", "NEW_NOTICE") for n in item[kind]]
-        db.upsert("alert_deliveries", rows, on_conflict="user_id,kind,notice_id")
+        rows = delivery_rows(item, status, now)
+        if not write_rows(db, rows, sleep):
+            result["write_failures"] += 1  # 보낸 메일은 앞서 쓴 SKIPPED가 있어 다시 보내지 않는다
         for r in rows:
             result[f"{r['kind']}:{status}"] += 1
+    if permanent and any(k.endswith(":SENT") for k in result):
+        for rows in permanent:
+            if not write_rows(db, rows, sleep):
+                result["write_failures"] += 1
     return result
+
+
+def run_failed(res: Mapping[str, int]) -> bool:
+    """발송·주소 조회·기록 실패가 하나라도 있으면 True(종료 코드 1)."""
+    return any(v and (k.endswith(":FAILED") or k in ("write_failures", "permanent_failures")) for k, v in res.items())
 
 
 def preview_item(notices: Mapping[str, dict], region: str, now: datetime, n_new: int = 6, n_deadline: int = 2) -> dict:
@@ -377,12 +506,23 @@ def main(argv: list[str] | None = None) -> int:
     import httpx
 
     url, key = env["SUPABASE_URL"].strip(), env["SUPABASE_SECRET_KEY"].strip()
-    with httpx.Client(timeout=10) as http:
-        from api.core.unsubscribe import secret_from
+    error = None
+    res: Counter = Counter()
+    try:
+        with httpx.Client(timeout=10) as http:
+            from api.core.unsubscribe import secret_from
 
-        res = deliver(p, db, lambda uid: user_email(http, url, key, uid), sender(), now, site, unsub_links(site, secret_from(env)))
+            res = deliver(p, db, lambda uid: user_email(http, url, key, uid), sender(), now, site, unsub_links(site, secret_from(env)))
+    except Exception as e:  # noqa: BLE001 - 예상 못 한 실패도 요약은 남긴다
+        error = type(e).__name__
+        print(f"!! 발송 중단: {error}")
     print(json.dumps(dict(sorted(res.items())), ensure_ascii=False))
-    record_summary(db, {**counts(p), **res, "at": now.isoformat(timespec="seconds")}, now)
+    failed = error is not None or run_failed(res)
+    record_summary(db, {**counts(p), **res, "ok": not failed, **({"error": error} if error else {}),
+                        "at": now.isoformat(timespec="seconds")}, now)
+    if failed:
+        print("!! 발송·기록 실패가 있다(종료 코드 1)")
+        return 1
     return 0
 
 

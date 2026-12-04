@@ -36,7 +36,9 @@ def aura_summary(step: dict, plan: dict | None, max_delete: int) -> dict:
 
 
 def pipeline_summary(steps: list[dict], status: str, prev: str | None, now: str | None, plan: dict | None,
-                     max_delete: int) -> dict:
+                     max_delete: int, degraded: list[str] | None = None) -> dict:
+    """status: ok / warn / degraded(LATEST는 바뀌었지만 그래프·검수 큐·Supabase 쓰기 실패) / fail.
+    degraded_steps에 어긋난 단계 이름을 남긴다(아침 점검에서 ingest_runs.steps.pipeline으로 본다)."""
     v, arch, dense = _info(steps, "validate"), _info(steps, "archive_closed"), _info(steps, "dense_index_summary")
     failed = [s["step"] for s in steps if s.get("status") in ("fail", "warn")]
     return {"status": status, "snapshot": {"previous": prev, "now": now},
@@ -44,7 +46,7 @@ def pipeline_summary(steps: list[dict], status: str, prev: str | None, now: str 
             "newly_archived": arch.get("newly_archived"), "archive_total": arch.get("archive_total"),
             "embedded_now": dense.get("embedded_now"),
             "aura": aura_summary(_info(steps, "aura_sync"), plan, max_delete),
-            "warn_steps": failed}
+            "warn_steps": failed, "degraded_steps": list(degraded or [])}
 
 
 def attach(db, key: str, summary: dict, since_iso: str) -> int:

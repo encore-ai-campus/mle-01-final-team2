@@ -2,6 +2,7 @@
 
 실행: python -m unittest tests.test_send_alerts -v
 """
+import importlib.util
 import io
 import sys
 import unittest
@@ -213,6 +214,210 @@ class MainTest(unittest.TestCase):
         self.assertEqual(db.upserts, [])
         self.assertIn('"DEADLINE": 1', out.getvalue())
         self.assertNotIn(A, out.getvalue())
+
+
+class SesError(Exception):
+    """botocore ClientError 모양(response 속성)만 흉내 낸다."""
+
+    def __init__(self, code, message="", http=400):
+        super().__init__(f"{code}: {message}")
+        self.response = {"Error": {"Code": code, "Message": message}, "ResponseMetadata": {"HTTPStatusCode": http}}
+
+
+class EndpointConnectionError(Exception):  # botocore 연결 오류와 같은 이름
+    pass
+
+
+class FlakyDb(FakeDb):
+    """fail(rows)가 True인 upsert는 예외를 낸다."""
+
+    def __init__(self, tables, fail):
+        super().__init__(tables)
+        self.fail = fail
+
+    def upsert(self, table, rows, on_conflict, ignore_duplicates=False, returning=False):
+        if self.fail(rows):
+            raise RuntimeError("db down")
+        return super().upsert(table, rows, on_conflict)
+
+
+def item(uid, *nids, kind="DEADLINE"):
+    other = "NEW_NOTICE" if kind == "DEADLINE" else "DEADLINE"
+    return {"user_id": uid, kind: [NOTICES[n] for n in nids], other: []}
+
+
+def final_status(db):
+    """마지막에 쓴 (user, kind, notice) → (status, sent_at)."""
+    out = {}
+    for _, _, rows in db.upserts:
+        for r in rows:
+            out[(r["user_id"], r["kind"], r["notice_id"])] = (r["status"], r["sent_at"])
+    return out
+
+
+class ReliabilityTest(unittest.TestCase):
+    """발송 신뢰성(2026-12-04 사용자 결정, 팀 검토 전): 다시 시도·영구 오류·여러 날 상한·기록 실패·종료 코드."""
+
+    def run_deliver(self, p, db, send, emails=None):
+        waits = []
+        with redirect_stdout(io.StringIO()) as out:
+            res = S.deliver(p, db, (emails or {A: "a@example.test", B: "b@example.test"}).get, send, NOW, None, sleep=waits.append)
+        self.assertNotIn("example.test", out.getvalue())
+        return res, waits
+
+    def test_classify(self):
+        self.assertEqual(S.classify_send_error(SesError("TooManyRequestsException", http=429)), "transient")
+        self.assertEqual(S.classify_send_error(SesError("Whatever", http=503)), "transient")
+        self.assertEqual(S.classify_send_error(EndpointConnectionError()), "transient")
+        self.assertEqual(S.classify_send_error(ConnectionResetError()), "transient")
+        self.assertEqual(S.classify_send_error(SesError("MessageRejected", "Email address is not verified")), "permanent")
+        self.assertEqual(S.classify_send_error(SesError("BadRequestException", "Illegal address")), "permanent")
+        self.assertEqual(S.classify_send_error(SesError("BadRequestException", "address is on the suppression list")), "permanent")
+        self.assertEqual(S.classify_send_error(SesError("SendingPausedException")), "other")  # 계정 문제: 다음 날 다시
+        self.assertEqual(S.classify_send_error(RuntimeError("x")), "other")
+
+    def test_transient_retry_then_success(self):
+        calls = []
+
+        def send(*a, **k):
+            calls.append(1)
+            if len(calls) <= 2:
+                raise SesError("Throttling", "Maximum sending rate exceeded.", http=400)
+
+        db = FakeDb({})
+        res, waits = self.run_deliver([item(A, "N:soon")], db, send)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(waits, [2.0, 4.0])  # 지수 백오프
+        self.assertEqual(res["DEADLINE:SENT"], 1)
+        self.assertEqual(res["send_retries"], 2)
+        self.assertEqual(final_status(db)[(A, "DEADLINE", "N:soon")][0], "SENT")
+        self.assertFalse(S.run_failed(res))
+
+    def test_transient_gives_up_after_attempts(self):
+        calls = []
+
+        def send(*a, **k):
+            calls.append(1)
+            raise EndpointConnectionError()
+
+        res, _ = self.run_deliver([item(A, "N:soon")], FakeDb({}), send)
+        self.assertEqual(len(calls), S.SEND_ATTEMPTS)
+        self.assertEqual(res["DEADLINE:FAILED"], 1)
+        self.assertTrue(S.run_failed(res))
+
+    def test_permanent_not_retried_and_finalized_only_if_something_sent(self):
+        calls = []
+
+        def send(to, *a, **k):
+            calls.append(to)
+            if to == "a@example.test":
+                raise SesError("MessageRejected", "Address blacklisted.")
+
+        db = FakeDb({})
+        res, waits = self.run_deliver([item(A, "N:soon"), item(B, "N:far")], db, send)
+        self.assertEqual(calls.count("a@example.test"), 1)  # 다시 보내지 않는다
+        self.assertEqual(waits, [])
+        self.assertEqual(res["permanent_failures"], 1)
+        self.assertEqual(res["DEADLINE:SENT"], 1)
+        self.assertEqual(final_status(db)[(A, "DEADLINE", "N:soon")][0], "SKIPPED")  # 다른 사람은 보냈으니 끝낸다
+        self.assertTrue(S.run_failed(res))
+        # 한 통도 못 보냈으면(보내는 쪽 설정 문제일 수 있음) FAILED로 두고 다음 날 다시 본다
+        db2 = FakeDb({})
+        self.run_deliver([item(A, "N:soon")], db2, send)
+        self.assertEqual(final_status(db2)[(A, "DEADLINE", "N:soon")][0], "FAILED")
+
+    def test_cross_day_retry_cap(self):
+        rg = RegionGraph()
+
+        def failed(at):
+            return [{"user_id": A, "kind": "DEADLINE", "notice_id": "N:soon", "status": "FAILED", "sent_at": at}]
+
+        st = state(deliveries=failed("2026-11-30T00:00:00+00:00"), saved=[{"user_id": A, "notice_id": "N:soon"}])
+        st["settings"][0]["new_notices"] = False
+        p = S.plan(st, NOTICES, rg, NOW)  # 첫 실패 2일 전 → 아직 다시 보낸다
+        self.assertEqual(p[0]["first_failed"], {"DEADLINE:N:soon": "2026-11-30T00:00:00+00:00"})
+        db = FakeDb({})
+
+        def boom(*a, **k):
+            raise RuntimeError("x")
+
+        self.run_deliver(p, db, boom)
+        self.assertEqual(final_status(db)[(A, "DEADLINE", "N:soon")], ("FAILED", "2026-11-30T00:00:00+00:00"))  # 첫 실패 시각 유지
+        st["deliveries"] = failed("2026-11-29T00:00:00+00:00")  # 첫 실패 3일 전 → 그만 보낸다
+        self.assertEqual(S.plan(st, NOTICES, rg, NOW), [])
+        st["deliveries"] = failed("2026-11-28T23:00:00+00:00")  # KST로는 11-29 08:00 → 3일 전
+        self.assertEqual(S.plan(st, NOTICES, rg, NOW), [])
+
+    def test_delivery_write_failure_continues_with_other_users(self):
+        sent = []
+        db = FlakyDb({}, fail=lambda rows: rows[0]["user_id"] == A)  # A의 기록은 늘 실패
+        res, waits = self.run_deliver([item(A, "N:soon"), item(B, "N:far")], db, lambda to, *a, **k: sent.append(to))
+        self.assertEqual(sent, ["b@example.test"])  # A는 '보냄 처리'를 못 잡아 보내지 않고, B는 보낸다
+        self.assertEqual(res["write_failures"], 1)
+        self.assertEqual(res["DEADLINE:SENT"], 1)
+        self.assertEqual(len(waits), S.WRITE_ATTEMPTS - 1)  # 기록 쓰기는 다시 시도했다
+        self.assertTrue(S.run_failed(res))
+
+    def test_write_after_send_fails_keeps_claim_so_no_resend(self):
+        sent = []
+        db = FlakyDb({}, fail=lambda rows: rows[0]["status"] == "SENT")  # 보낸 뒤 기록만 실패
+        res, _ = self.run_deliver([item(A, "N:soon"), item(B, "N:far")], db, lambda to, *a, **k: sent.append(to))
+        self.assertEqual(len(sent), 2)
+        self.assertEqual(res["write_failures"], 2)
+        st = final_status(db)
+        self.assertEqual(st[(A, "DEADLINE", "N:soon")][0], "SKIPPED")  # 보내기 전 쓴 행이 남는다
+        deliveries = [{"user_id": u, "kind": k, "notice_id": n, "status": s, "sent_at": t} for (u, k, n), (s, t) in st.items()]
+        nxt = S.plan(state(deliveries=deliveries, saved=[{"user_id": A, "notice_id": "N:soon"}]), NOTICES, RegionGraph(), NOW)
+        self.assertFalse(any(x["DEADLINE"] for x in nxt))  # 다음 실행에서 같은 마감 알림을 또 보내지 않는다
+
+    def test_lookup_failure_does_not_stop_others(self):
+        def email_of(uid):
+            if uid == A:
+                raise RuntimeError("auth admin HTTP 503")
+            return "b@example.test"
+
+        sent, db = [], FakeDb({})
+        with redirect_stdout(io.StringIO()):
+            res = S.deliver([item(A, "N:soon"), item(B, "N:far")], db, email_of, lambda to, *a, **k: sent.append(to), NOW, None,
+                            sleep=lambda s: None)
+        self.assertEqual(sent, ["b@example.test"])
+        self.assertEqual(res["DEADLINE:FAILED"], 1)
+        self.assertEqual(final_status(db)[(A, "DEADLINE", "N:soon")][0], "FAILED")  # 다음 실행에서 다시
+
+    def test_user_email_server_error_is_not_skipped(self):
+        http = mock.Mock()
+        http.get.return_value = mock.Mock(status_code=503)
+        with self.assertRaises(RuntimeError):
+            S.user_email(http, "https://x.supabase.co", "k", A)
+
+    def main_send(self, send):
+        db = FakeDb({"alert_settings": [{"user_id": A, "email_enabled": True, "consent_at": "x", "deadline_days": 3,
+                                         "new_notices": False, "condition_id": None}],
+                     "saved_notices": [{"user_id": A, "notice_id": "N:soon"}], "alert_deliveries": [], "ingest_runs": []})
+        env = {"SUPABASE_URL": "https://x.supabase.test", "SUPABASE_SECRET_KEY": "k", "ALERT_EMAIL_FROM": "from@example.test",
+               "ALERT_SITE_URL": ""}
+        out = io.StringIO()
+        with mock.patch.dict(S.os.environ, env), mock.patch.object(S.SupabaseRest, "from_env", return_value=db), \
+                mock.patch.object(S, "load_notices", return_value=NOTICES), mock.patch.object(S, "datetime", wraps=datetime) as dt, \
+                mock.patch.object(S, "ses_sender", return_value=send), mock.patch.object(S, "user_email", return_value="a@example.test"), \
+                mock.patch.object(S.time, "sleep"), redirect_stdout(out):
+            dt.now.return_value = NOW
+            rc = S.main(["--send"])
+        self.assertNotIn("example.test", out.getvalue())
+        return rc, out.getvalue()
+
+    @unittest.skipUnless(importlib.util.find_spec("httpx"), "httpx가 없다(--send 경로가 쓴다)")
+    def test_main_exit_code_reflects_failures(self):
+        def boom(*a, **k):
+            raise SesError("Throttling", http=400)
+
+        rc, out = self.main_send(boom)
+        self.assertEqual(rc, 1)
+        self.assertIn('"ok": false', out)  # 요약은 그래도 남긴다
+        self.assertIn('"DEADLINE:FAILED": 1', out)
+        rc, out = self.main_send(lambda *a, **k: None)
+        self.assertEqual(rc, 0)
+        self.assertIn('"ok": true', out)
 
 
 class SummaryTest(unittest.TestCase):

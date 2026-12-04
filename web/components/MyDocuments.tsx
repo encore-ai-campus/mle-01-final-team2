@@ -8,9 +8,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { supabase, useAuth } from "@/lib/auth";
 import { BUCKET, DOC_CAUTION, DOC_LABEL, DOC_TYPES, docKey, guessDocType, listDocs, type StoredDoc } from "@/lib/documents";
+import { MAX_DOC_BYTES, matchesExtension, SNIFF_BYTES } from "@/lib/fileMagic";
 import { day } from "@/lib/labels";
 
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = MAX_DOC_BYTES; // 버킷 file_size_limit(10MB)과 같게
 const MAX_FILES = 30;
 const TYPES: Record<string, string> = {
   pdf: "application/pdf",
@@ -72,6 +73,12 @@ export default function MyDocuments() {
     setBusy(true);
     setNote("");
     try {
+      // 확장자만 바꾼 파일은 올리지 않는다: 파일 앞부분(매직 바이트)이 확장자 형식과 맞아야 한다(lib/fileMagic.ts)
+      const head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer().catch(() => new ArrayBuffer(0)));
+      if (!matchesExtension(ext, head)) {
+        setNote(`파일 내용이 ${ext.toUpperCase()} 형식이 아닙니다. 확장자를 바꾼 파일이거나 손상된 파일일 수 있습니다. 원본 파일을 올려 주세요.`);
+        return;
+      }
       if (!consented) {
         const c = await sb.from("consents").upsert({ user_id: uid, store_documents: true }, { onConflict: "user_id" });
         if (c.error) throw c.error;
