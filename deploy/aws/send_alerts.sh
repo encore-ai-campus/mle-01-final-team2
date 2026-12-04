@@ -33,7 +33,7 @@ exec 9>/tmp/jiwongak-alerts.lock
 flock -n 9 || { echo "!! 다른 알림 발송이 돌고 있다"; exit 1; }
 
 # 오늘(KST) 파이프라인(tools/pipeline/daily.py)이 성공했고 서비스 데이터가 오늘 것인지 본다. 이 스크립트는 그 파일을 읽기만 한다
-# - 성공: data/pipeline/runs/<KST 날짜>_<시각>/report.json의 맨 위 status가 ok·warn(warn = 데이터는 바꾸고 일부 적재만 경고)
+# - 성공: data/pipeline/runs/<KST 날짜>_<시각>/report.json의 맨 위 status가 ok·warn·degraded(warn·degraded = 데이터는 바꾸고 그래프·적재 일부만 실패, 공고 데이터는 오늘 것)
 #   report.json은 indent=1이라 맨 위 키만 공백 하나로 시작한다(단계별 status는 더 깊이 들여 써 있다)
 # - 오늘 데이터: data/cleaned/LATEST(스냅숏 이름 YYYYMMDD, 수집 날짜 KST)가 오늘. pipeline.sh가 API 확인 실패로 앞 스냅숏으로
 #   되돌렸거나 파이프라인이 실패해 어제 데이터로 서비스 중이면 여기서 걸린다(어제 데이터로 '새 공고'·마감 알림을 보내지 않는다)
@@ -41,7 +41,7 @@ fresh_check() {
   local today latest rep ok=""
   today="$(TZ=Asia/Seoul date +%Y%m%d)"
   for rep in data/pipeline/runs/"${today}"_*/report.json; do
-    [ -f "$rep" ] && grep -Eq '^ "status": "(ok|warn)"' "$rep" && ok=1
+    [ -f "$rep" ] && grep -Eq '^ "status": "(ok|warn|degraded)"' "$rep" && ok=1
   done
   if [ -z "$ok" ]; then
     echo "!! 오늘(${today}, KST) 성공한 파이프라인 실행이 없다(data/pipeline/runs/${today}_*/report.json). 보내지 않는다"
