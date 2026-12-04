@@ -1,0 +1,160 @@
+{
+ "index": "dense_text-embedding-3-small_512",
+ "index_meta": {
+  "model": "text-embedding-3-small",
+  "dim": 512,
+  "chunks": 35186,
+  "embedded_now": 13408,
+  "truncated": 0,
+  "max_chars": 2000,
+  "built_at": "2026-11-30T21:02:45+0900"
+ },
+ "vectors": 35186,
+ "cleaned_snapshot": "20261130",
+ "query_vectors": "data/eval/embedding_compare/openai-3-small/qvecs.npy (text-embedding-3-small, 512)",
+ "model_api_calls": 0,
+ "top": 5,
+ "results": [
+  {
+   "qid": "Q01",
+   "query": "예비창업자 사업화 자금 지원",
+   "search_ms": 4.7,
+   "hits": [
+    {
+     "rank": 1,
+     "notice_id": "KSTARTUP:176241",
+     "title": "2026 부니콘 육성지원 사업(부산시 창업지원사업) 통합 공고",
+     "is_open": false,
+     "chunk_section": "support_details:0",
+     "score": 0.7441
+    },
+    {
+     "rank": 2,
+     "notice_id": "KSTARTUP:176571",
+     "title": "[LIVE] 3無서점 기획전 완벽 공략법",
+     "is_open": false,
+     "chunk_section": "eligibility_api:0",
+     "score": 0.744
+    },
+    {
+     "rank": 3,
+     "notice_id": "KSTARTUP:177788",
+     "title": "2026.청년 임팩트창업프로젝트『소셜NOVA』참가자모집",
+     "is_open": false,
+     "chunk_section": "support_details:0",
+     "score": 0.7429
+    },
+    {
+     "rank": 4,
+     "notice_id": "KSTARTUP:177064",
+     "title": "기술기반 예비창업가 사업화자금지원 모집공고",
+     "is_open": false,
+     "chunk_section": "title_body:0",
+     "score": 0.7285
+    },
+    {
+     "rank": 5,
+     "notice_id": "KSTARTUP:176816",
+     "title": "2026년 지역특화 일자리창출 지원사업 「청년 창업 일자리창출 사업」청년 예비창업자 모집 공고",
+     "is_open": false,
+     "chunk_section": "support_details:0",
+     "score": 0.7118
+    }
+   ]
+  },
+  {
+   "qid": "Q02",
+   "query": "창업 3년 이내 초기창업기업 지원사업",
+   "search_ms": 3.8,
+   "hits": [
+    {
+     "rank": 1,
+     "notice_id": "KSTARTUP:176019",
+     "title": "2026년도 초기창업패키지(일반형) 창업기업 모집공고",
+     "is_open": false,
+     "chunk_section": "eligibility_api:0",
+     "score": 0.8289
+    },
+    {
+     "rank": 2,
+     "notice_id": "KSTARTUP:176216",
+     "title": "제17회 초기관광벤처 사업 공모",
+     "is_open": false,
+     "chunk_section": "eligibility_api:0",
+     "score": 0.8125
+    },
+    {
+     "rank": 3,
+     "notice_id": "KSTARTUP:177441",
+     "title": "제18회 초기관광벤처 사업 공모",
+     "is_open": false,
+     "chunk_section": "eligibility_api:0",
+     "score": 0.8093
+    },
+    {
+     "rank": 4,
+     "notice_id": "KSTARTUP:179731",
+     "title": "한국공항공사 창업보육센터 입주기업 모집 공고",
+     "is_open": false,
+     "chunk_section": "eligibility_api:0",
+     "score": 0.7698
+    },
+    {
+     "rank": 5,
+     "notice_id": "KSTARTUP:175984",
+     "title": "제18기 기보벤처캠프 참여기업 모집 공고",
+     "is_open": false,
+     "chunk_section": "eligibility_api:0",
+     "score": 0.7692
+    }
+   ]
+  },
+  {
+   "qid": "Q03",
+   "query": "청년 창업 공간 입주 모집",
+   "search_ms": 3.8,
+   "hits": [
+    {
+     "rank": 1,
+     "notice_id": "KSTARTUP:176271",
+     "title": "청년 창업의 꿈, 『성동청년 창업이룸센터』 입주자 모집 공고【6차】",
+     "is_open": false,
+     "chunk_section": "title_body:0",
+     "score": 0.7674
+    },
+    {
+     "rank": 2,
+     "notice_id": "KSTARTUP:175944",
+     "title": "공공임대주택 청년창업공간 입주기업 모집",
+     "is_open": false,
+     "chunk_section": "title_body:0",
+     "score": 0.7602
+    },
+    {
+     "rank": 3,
+     "notice_id": "KSTARTUP:179712",
+     "title": "청년 창업의 꿈, 『성동청년 창업이룸센터』 입주자 모집 공고【10차】",
+     "is_open": false,
+     "chunk_section": "title_body:0",
+     "score": 0.7597
+    },
+    {
+     "rank": 4,
+     "notice_id": "KSTARTUP:178724",
+     "title": "청년 창업의 꿈, 『성동청년 창업이룸센터』 입주자 모집 공고【9차】",
+     "is_open": false,
+     "chunk_section": "title_body:0",
+     "score": 0.755
+    },
+    {
+     "rank": 5,
+     "notice_id": "KSTARTUP:176891",
+     "title": "청년 창업의 꿈, 『성동청년 창업이룸센터』 입주자 모집 공고【7차】",
+     "is_open": false,
+     "chunk_section": "title_body:0",
+     "score": 0.7539
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,5 @@
+# 12-01 LLM 추출 예측(저장본)을 정책 1.2.0 정답 v1.2로 다시 채점(2026-12-04, 모델 호출 없음)
+## ontology
+{"tp": 32, "fp": 79, "fn": 84, "precision": 0.2883, "recall": 0.2759, "f1": 0.2819, "policy_version": "1.2.0", "aux_ignoring_evidence": {"tp": 44, "precision": 0.3964, "recall": 0.3793, "f1": 0.3877}, "ci": {"unit": "notice", "clusters": 30, "reps": 2000, "seed": 20261201, "level": 0.95, "precision": {"point": 0.2883, "low": 0.2, "high": 0.395, "se": 0.0493}, "recall": {"point": 0.2759, "low": 0.1915, "high": 0.3737, "se": 0.0477}, "f1": {"point": 0.2819, "low": 0.1976, "high": 0.3814, "se": 0.0473}}}
+## flat
+{"tp": 13, "fp": 106, "fn": 103, "precision": 0.1092, "recall": 0.1121, "f1": 0.1106, "policy_version": "1.2.0", "aux_ignoring_evidence": {"tp": 21, "precision": 0.1765, "recall": 0.181, "f1": 0.1787}, "ci": {"unit": "notice", "clusters": 30, "reps": 2000, "seed": 20261201, "level": 0.95, "precision": {"point": 0.1092, "low": 0.0593, "high": 0.1696, "se": 0.0286}, "recall": {"point": 0.1121, "low": 0.0619, "high": 0.1735, "se": 0.0292}, "f1": {"point": 0.1106, "low": 0.0609, "high": 0.1712, "se": 0.0288}}}

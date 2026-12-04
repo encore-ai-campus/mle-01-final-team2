@@ -1,0 +1,14 @@
+{
+ "pairs": 51,
+ "in_process_repeats": 5,
+ "separate_processes": 2,
+ "total_runs": 7,
+ "verdict_flip_pairs": 0,
+ "verdict_flip_rate": 0.0,
+ "condition_status_flip_pairs": 0,
+ "verdict_distribution": {
+  "NEEDS_CHECK": 26,
+  "NOT_ELIGIBLE": 25
+ },
+ "distinct_notices": 48
+}

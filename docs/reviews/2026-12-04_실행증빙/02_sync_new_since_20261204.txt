@@ -1,0 +1,4 @@
+first_run >= 20261204_000000 (473b794e.databases.neo4j.io, 읽기 전용)
+  노드 324: {"Condition": {"backfill_20261203": 194, "20261204_053005": 25}, "Notice": {"20261204_053005": 25}, "Organization": {"20261204_053005": 1, "backfill_20261203": 13}, "Requirement": {"backfill_20261203": 59, "20261204_053005": 7}}
+  관계 686: {"ABOUT": {"backfill_20261203": 286, "20261204_053005": 38}, "ANNOUNCED_BY": {"backfill_20261203": 19, "20261204_053005": 25}, "EXECUTED_BY": {"20261204_053005": 8}, "HAS_CONDITION": {"backfill_20261203": 194, "20261204_053005": 25}, "HAS_REQUIREMENT": {"backfill_20261203": 59, "20261204_053005": 7}, "IN_SUPPORT_CATEGORY": {"20261204_053005": 25}}
+rc=0
