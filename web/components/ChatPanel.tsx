@@ -3,13 +3,13 @@
 // 판정은 규칙 평가기가 하고, 모델은 설명만 한다. 처리 과정(의도·계획·검색)은 답변 아래 '처리 과정 보기'에 접어 둔다.
 // 최근 3턴 이력과 마지막 답이 가리킨 공고를 같이 보내 "그 공고 마감은?" 같은 이어 묻기를 푼다('새 대화'로 비운다).
 // 대상 공고: /chat?notice=<id>로 들어오거나 판정 카드의 '이 공고에 질문'을 누르면 칩으로 보이고 notice_id로 보낸다.
-// 대화는 탭 안(sessionStorage)에 남겨 다른 화면에 갔다 와도 이어진다.
+// 대화는 탭 안(sessionStorage)에 남겨 다른 화면에 갔다 와도 이어진다. 로그아웃·다른 사용자로 바뀌면 비운다.
 // variant="widget"이면 오른쪽 아래 떠 있는 챗봇 창(ChatWidget) 안에 들어간다. 대상 공고는 request로 받는다.
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import ChatResult from "@/components/ChatResult";
 import RegionSelect from "@/components/RegionSelect";
-import { chatContext, clearTurns, loadTurns, saveTurns, streamChat, type AgentMode, type ChatBody, type StoredTurn } from "@/lib/chat";
+import { CHAT_RESET_EVENT, chatContext, clearTurns, loadTurns, saveTurns, streamChat, watchChatOwner, type AgentMode, type ChatBody, type StoredTurn } from "@/lib/chat";
 import { archiveThread, getThread } from "@/lib/chatHistory";
 import { AGENT, num, PII_WARNING } from "@/lib/labels";
 import { loadProfile } from "@/lib/profile";
@@ -107,6 +107,19 @@ export default function ChatPanel({
     }
     setLoaded(true);
   }, [pickNotice, widget]);
+
+  // 로그아웃하거나 다른 사용자로 바뀌면 이전 사람 대화를 화면에서도 비운다(lib/chat의 setChatOwner가 알린다)
+  useEffect(() => {
+    const reset = () => {
+      abort.current?.abort();
+      setTurns([]);
+      setQuestion("");
+      setCondOpen(true);
+    };
+    window.addEventListener(CHAT_RESET_EVENT, reset);
+    watchChatOwner();
+    return () => window.removeEventListener(CHAT_RESET_EVENT, reset);
+  }, []);
 
   // 떠 있는 챗봇: '이 공고에 질문'을 누를 때마다(nonce) 그 공고를 대상으로 정하고 입력창에 둔다
   useEffect(() => {
