@@ -1,0 +1,8 @@
+{
+  "before_nationwide_candidate_result": "StopIteration",
+  "after_nationwide_candidates": [
+    null,
+    "REGION:1100000000",
+    "REGION:NATIONWIDE"
+  ]
+}

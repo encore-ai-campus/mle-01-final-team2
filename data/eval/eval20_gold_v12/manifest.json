@@ -1,0 +1,40 @@
+{
+  "version": "1.2",
+  "created_at": "2026-12-02",
+  "status": "사용자 결정(2026-11-29, N4·S4·N5는 2026-12-01, 팀 검토 전). v1.1을 기계적으로 바꾼 판이며 사람 재검수는 하지 않았다",
+  "source": {
+    "dir": "data/goldsets/conditions/v1/20261126_balanced/evaluation",
+    "reviewed_condition_gold.jsonl": "aeb06b295a1cf95f4af2f3c32d30c0315a198a39ace884c38b13d5bc8edd559c",
+    "reviewed_logic_gold.jsonl": "7ef1c721c924706ee9230518e6bbadade4c73e6a86c7b4d980e8a4d59e8d6a52"
+  },
+  "field_map": "configs/condition_field_map_v1.json",
+  "transforms": [
+    "N1",
+    "N3",
+    "S1",
+    "S2",
+    "S3",
+    "N4",
+    "S4",
+    "N5"
+  ],
+  "notices": 20,
+  "conditions": 55,
+  "changed_conditions_by_transform": {
+    "N3": 9,
+    "S3": 1
+  },
+  "span_changes": [
+    {
+      "notice_id": "KSTARTUP:179309",
+      "gold_condition_id": "GOLD:HAQX3QYV2KBJW37KYBEYHG6A",
+      "before": "신산업 창업 분야는 10년 이내 기업",
+      "after": "신산업 창업 분야는 10년 이내"
+    }
+  ],
+  "decisions": "docs/DECISIONS_조건정답_v1.2_정책1.2.0_v0.1.md",
+  "files": {
+    "reviewed_condition_gold.jsonl": "00070281fa051d13d5b604b79b248a15bd0dccaeb7a1050ae0f0ff977e81b3ae",
+    "reviewed_logic_gold.jsonl": "7ef1c721c924706ee9230518e6bbadade4c73e6a86c7b4d980e8a4d59e8d6a52"
+  }
+}

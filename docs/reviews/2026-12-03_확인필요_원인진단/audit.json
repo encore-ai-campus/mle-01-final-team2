@@ -1,0 +1,718 @@
+{
+  "as_of": "2026-12-03",
+  "snapshot": "20261129",
+  "scope": "Local snapshot, generic synthetic profiles. No production user frequency or accuracy claim.",
+  "counting": "Blockers overlap per NEEDS_CHECK notice; combinations are exclusive. Unknown leaves also include nonblocking OR branches.",
+  "source_sha256": {
+    "tools\\audit_needs_check.py": "1ce92ddf638b63606886e0349147fab12164c6f936280e93e4e4a89fba1d35c4",
+    "tools\\graphrag\\evaluator.py": "307a9554f8ed0e72282c87ad8602f6d5de9848f9aef4e0f0f51d37181d17b37b",
+    "tools\\graphrag\\gold_bridge.py": "b3743ff516ea20ca8b99950a6ac2fe3603a7d5f99dd27e740fb3845ab932183f",
+    "tools\\graphrag\\engine.py": "e884d24f745775f3be15ec45efd283397cd70aa12290ccaaef36646239b571de"
+  },
+  "source_unchanged": true,
+  "coverage": {
+    "all": {
+      "notices": 5259,
+      "by_source": {
+        "BIZINFO": 1381,
+        "KSTARTUP": 3878
+      },
+      "text_requirements": {
+        "unparsed": 5229,
+        "partially_reviewed": 30
+      },
+      "with_body_requirements": 30,
+      "body_requirement_count": 39,
+      "body_condition_count": 113,
+      "stale_reviews": 0,
+      "with_eligibility_sections": 4883,
+      "with_attachment_eligibility_sections": 1221
+    },
+    "listed": {
+      "notices": 1315,
+      "by_source": {
+        "BIZINFO": 1189,
+        "KSTARTUP": 126
+      },
+      "text_requirements": {
+        "unparsed": 1303,
+        "partially_reviewed": 12
+      },
+      "with_body_requirements": 12,
+      "body_requirement_count": 13,
+      "body_condition_count": 47,
+      "stale_reviews": 0,
+      "with_eligibility_sections": 1278,
+      "with_attachment_eligibility_sections": 1051
+    }
+  },
+  "listed_body_conditions": {
+    "by_attribute": {
+      "business_type": 12,
+      "license_status": 1,
+      "compliance_status": 1,
+      "compliance_plan_content": 1,
+      "optional_duty_count": 1,
+      "document_submission": 1,
+      "qualitative_qualification": 2,
+      "business_age": 1,
+      "certification": 8,
+      "region": 9,
+      "employee_count": 1,
+      "supporting_company_status": 1,
+      "hire_status": 2,
+      "family_friendly_practice": 1,
+      "work_life_balance_practice": 1,
+      "for_profit_status": 2,
+      "applicant_address": 2
+    },
+    "unsupported_by_attribute": {
+      "license_status": 1,
+      "compliance_status": 1,
+      "compliance_plan_content": 1,
+      "optional_duty_count": 1,
+      "document_submission": 1,
+      "qualitative_qualification": 2,
+      "supporting_company_status": 1,
+      "hire_status": 2,
+      "family_friendly_practice": 1,
+      "work_life_balance_practice": 1,
+      "for_profit_status": 2,
+      "applicant_address": 2
+    }
+  },
+  "numeric_to_dates_transitions": {
+    "NEEDS_CHECK -> NEEDS_CHECK": 1304,
+    "NEEDS_CHECK -> NOT_ELIGIBLE": 10,
+    "NOT_ELIGIBLE -> NOT_ELIGIBLE": 1
+  },
+  "service_review_queue": {
+    "exists": false,
+    "statuses": {},
+    "loaded_service_review_notices": 0
+  },
+  "scenarios": {
+    "empty": {
+      "profile": {
+        "region": null,
+        "business_age_years": null,
+        "pre_founder": null,
+        "founder_age": null,
+        "applicant_type": null,
+        "sme_facts": null,
+        "sme_status": null,
+        "sme_cert_valid_until": null,
+        "business_start_date": null,
+        "birth_date": null,
+        "business_types": null,
+        "certifications": null,
+        "employees": null,
+        "revenue_krw": null
+      },
+      "all_listed_verdicts": {
+        "NEEDS_CHECK": 1315
+      },
+      "default_query_after_region_filter": {
+        "counts": {
+          "NEEDS_CHECK": 1315
+        },
+        "evaluated": 1315,
+        "candidates": 1315,
+        "region_filter": {
+          "applied": false,
+          "user_sido": [],
+          "maybe_other_region": 0,
+          "user_sido_label": null,
+          "include_other_regions": false,
+          "other_region": 0,
+          "other_region_counts": {},
+          "excluded_other_region": 0
+        }
+      },
+      "blocker_notice_counts_nonexclusive": {
+        "REQ_UNPARSED": 1315,
+        "PROFILE_MISSING": 136,
+        "MIXED_REGION_UNCERTAINTY": 7,
+        "UNSUPPORTED_CONDITION": 6,
+        "PROFILE_DATE_REQUIRED": 1
+      },
+      "blocker_combinations_exclusive": {
+        "REQ_UNPARSED": 1177,
+        "PROFILE_MISSING + REQ_UNPARSED": 128,
+        "MIXED_REGION_UNCERTAINTY + PROFILE_MISSING + REQ_UNPARSED": 3,
+        "MIXED_REGION_UNCERTAINTY + PROFILE_MISSING + REQ_UNPARSED + UNSUPPORTED_CONDITION": 3,
+        "PROFILE_MISSING + REQ_UNPARSED + UNSUPPORTED_CONDITION": 1,
+        "REQ_UNPARSED + UNSUPPORTED_CONDITION": 1,
+        "PROFILE_DATE_REQUIRED + PROFILE_MISSING + REQ_UNPARSED": 1,
+        "MIXED_REGION_UNCERTAINTY + REQ_UNPARSED + UNSUPPORTED_CONDITION": 1
+      },
+      "unknown_leaf_attributes_including_nonblocking": {
+        "applicant_type": 160,
+        "founder_age": 126,
+        "region": 67,
+        "business_age": 65,
+        "business_type": 12,
+        "certification": 8,
+        "qualitative_qualification": 2,
+        "hire_status": 2,
+        "for_profit_status": 2,
+        "applicant_address": 2,
+        "license_status": 1,
+        "compliance_status": 1,
+        "compliance_plan_content": 1,
+        "optional_duty_count": 1,
+        "document_submission": 1,
+        "employee_count": 1,
+        "supporting_company_status": 1,
+        "family_friendly_practice": 1,
+        "work_life_balance_practice": 1
+      },
+      "unknown_leaf_reasons_including_nonblocking": {
+        "대표자 연령 미입력": 126,
+        "신청자 유형 미입력": 126,
+        "업력 미입력": 64,
+        "사업장 소재지 미입력": 58,
+        "예비창업자 여부 미입력": 34,
+        "지역 미입력·미해소 표기·미검수 묶음 또는 상위 지역 입력으로 확정할 수 없음": 8,
+        "중소기업확인서 보유 여부나 판정 입력(업종·매출·자산 등) 없음": 3,
+        "평가 규칙 없는 속성 qualitative_qualification": 2,
+        "평가 규칙 없는 속성 hire_status": 2,
+        "평가 규칙 없는 속성 for_profit_status": 2,
+        "기업 유형(소상공인) 미입력": 2,
+        "평가 규칙 없는 속성 applicant_address": 2,
+        "기업 유형(등록 어업인 등) 미입력": 1,
+        "기업 유형(상법상 회사) 미입력": 1,
+        "평가 규칙 없는 속성 license_status": 1,
+        "평가 규칙 없는 속성 compliance_status": 1,
+        "평가 규칙 없는 속성 compliance_plan_content": 1,
+        "평가 규칙 없는 속성 optional_duty_count": 1,
+        "평가 규칙 없는 속성 document_submission": 1,
+        "기업 유형(기업, 대학, 연구기관, 의료기관) 미입력": 1,
+        "다른 기준일의 업력·연령을 계산하려면 사업 개시일·생년월일이 필요함": 1,
+        "보유 인증(기업부설연구소 인정서) 미입력": 1,
+        "보유 인증(사회적기업, 예비사회적기업) 미입력": 1,
+        "보유 인증(마을기업, 예비마을기업) 미입력": 1,
+        "기업 유형(사회적협동조합) 미입력": 1,
+        "상시 근로자 수 미입력": 1,
+        "평가 규칙 없는 속성 supporting_company_status": 1,
+        "제외 지역(서울특별시, 인천광역시, 경기도) 기준: 지역 미입력·미해소 표기·미검수 묶음 또는 상위 지역 입력으로 확정할 수 없음": 1,
+        "평가 규칙 없는 속성 family_friendly_practice": 1,
+        "평가 규칙 없는 속성 work_life_balance_practice": 1,
+        "보유 인증(사회적기업) 미입력": 1,
+        "보유 인증(예비사회적기업) 미입력": 1,
+        "기업 유형(협동조합) 미입력": 1,
+        "보유 인증(마을기업) 미입력": 1,
+        "보유 인증(예비마을기업) 미입력": 1,
+        "기업 유형(소비자생활협동조합) 미입력": 1,
+        "보유 인증(자활기업) 미입력": 1,
+        "기업 유형(소셜벤처기업) 미입력": 1
+      },
+      "examples": {
+        "REQ_UNPARSED": [
+          "BIZINFO:PBLN_000000000128177",
+          "BIZINFO:PBLN_000000000128176",
+          "BIZINFO:PBLN_000000000128175"
+        ],
+        "PROFILE_MISSING": [
+          "BIZINFO:PBLN_000000000128028",
+          "BIZINFO:PBLN_000000000126715",
+          "BIZINFO:PBLN_000000000125345"
+        ],
+        "UNSUPPORTED_CONDITION": [
+          "BIZINFO:PBLN_000000000128028",
+          "BIZINFO:PBLN_000000000127992",
+          "BIZINFO:PBLN_000000000119490"
+        ],
+        "PROFILE_DATE_REQUIRED": [
+          "BIZINFO:PBLN_000000000126715"
+        ],
+        "MIXED_REGION_UNCERTAINTY": [
+          "BIZINFO:PBLN_000000000125094",
+          "BIZINFO:PBLN_000000000119490",
+          "BIZINFO:PBLN_000000000118927"
+        ]
+      },
+      "sole_review_gate_with_other_checks_passing": 1177,
+      "no_evaluated_conditions": 1177
+    },
+    "seoul_numeric": {
+      "profile": {
+        "region": "REGION:1100000000",
+        "business_age_years": 3,
+        "pre_founder": false,
+        "founder_age": 35,
+        "applicant_type": "일반기업",
+        "sme_facts": null,
+        "sme_status": "certified",
+        "sme_cert_valid_until": "2027-03-31",
+        "business_start_date": null,
+        "birth_date": null,
+        "business_types": [],
+        "certifications": [],
+        "employees": 5,
+        "revenue_krw": 100000000
+      },
+      "all_listed_verdicts": {
+        "NEEDS_CHECK": 1314,
+        "NOT_ELIGIBLE": 1
+      },
+      "default_query_after_region_filter": {
+        "counts": {
+          "NEEDS_CHECK": 430,
+          "NOT_ELIGIBLE": 1
+        },
+        "evaluated": 431,
+        "candidates": 430,
+        "region_filter": {
+          "applied": true,
+          "user_sido": [
+            "REGION:1100000000"
+          ],
+          "maybe_other_region": 41,
+          "user_sido_label": "서울",
+          "include_other_regions": false,
+          "other_region": 884,
+          "other_region_counts": {
+            "NEEDS_CHECK": 884
+          },
+          "excluded_other_region": 884
+        }
+      },
+      "blocker_notice_counts_nonexclusive": {
+        "REQ_UNPARSED": 1314,
+        "SOFT_CONDITION_UNSATISFIED": 54,
+        "BOUNDARY_OR_REFERENCE_DATE": 12,
+        "UNSUPPORTED_CONDITION": 2,
+        "MIXED_REGION_UNCERTAINTY": 1
+      },
+      "blocker_combinations_exclusive": {
+        "REQ_UNPARSED": 1251,
+        "REQ_UNPARSED + SOFT_CONDITION_UNSATISFIED": 48,
+        "BOUNDARY_OR_REFERENCE_DATE + REQ_UNPARSED + SOFT_CONDITION_UNSATISFIED": 6,
+        "BOUNDARY_OR_REFERENCE_DATE + REQ_UNPARSED": 6,
+        "REQ_UNPARSED + UNSUPPORTED_CONDITION": 2,
+        "MIXED_REGION_UNCERTAINTY + REQ_UNPARSED": 1
+      },
+      "unknown_leaf_attributes_including_nonblocking": {
+        "business_age": 13,
+        "qualitative_qualification": 2,
+        "hire_status": 2,
+        "for_profit_status": 2,
+        "applicant_address": 2,
+        "license_status": 1,
+        "compliance_status": 1,
+        "compliance_plan_content": 1,
+        "optional_duty_count": 1,
+        "document_submission": 1,
+        "region": 1,
+        "supporting_company_status": 1,
+        "family_friendly_practice": 1,
+        "work_life_balance_practice": 1
+      },
+      "unknown_leaf_reasons_including_nonblocking": {
+        "업력 3년이 3년 경계 근처이고 기준일을 알 수 없음": 12,
+        "평가 규칙 없는 속성 qualitative_qualification": 2,
+        "평가 규칙 없는 속성 hire_status": 2,
+        "평가 규칙 없는 속성 for_profit_status": 2,
+        "평가 규칙 없는 속성 applicant_address": 2,
+        "평가 규칙 없는 속성 license_status": 1,
+        "평가 규칙 없는 속성 compliance_status": 1,
+        "평가 규칙 없는 속성 compliance_plan_content": 1,
+        "평가 규칙 없는 속성 optional_duty_count": 1,
+        "평가 규칙 없는 속성 document_submission": 1,
+        "다른 기준일의 업력·연령을 계산하려면 사업 개시일·생년월일이 필요함": 1,
+        "지역 미입력·미해소 표기·미검수 묶음 또는 상위 지역 입력으로 확정할 수 없음": 1,
+        "평가 규칙 없는 속성 supporting_company_status": 1,
+        "평가 규칙 없는 속성 family_friendly_practice": 1,
+        "평가 규칙 없는 속성 work_life_balance_practice": 1
+      },
+      "examples": {
+        "REQ_UNPARSED": [
+          "BIZINFO:PBLN_000000000128177",
+          "BIZINFO:PBLN_000000000128176",
+          "BIZINFO:PBLN_000000000128175"
+        ],
+        "SOFT_CONDITION_UNSATISFIED": [
+          "BIZINFO:PBLN_000000000128028",
+          "BIZINFO:PBLN_000000000126715",
+          "BIZINFO:PBLN_000000000125345"
+        ],
+        "UNSUPPORTED_CONDITION": [
+          "BIZINFO:PBLN_000000000127992",
+          "BIZINFO:PBLN_000000000119490"
+        ],
+        "MIXED_REGION_UNCERTAINTY": [
+          "BIZINFO:PBLN_000000000125094"
+        ],
+        "BOUNDARY_OR_REFERENCE_DATE": [
+          "KSTARTUP:179884",
+          "KSTARTUP:179871",
+          "KSTARTUP:179862"
+        ]
+      },
+      "sole_review_gate_with_other_checks_passing": 1251,
+      "no_evaluated_conditions": 1177
+    },
+    "seoul_dates": {
+      "profile": {
+        "region": "REGION:1100000000",
+        "business_age_years": 3,
+        "pre_founder": false,
+        "founder_age": 35,
+        "applicant_type": "일반기업",
+        "sme_facts": null,
+        "sme_status": "certified",
+        "sme_cert_valid_until": "2027-03-31",
+        "business_start_date": "2023-12-03",
+        "birth_date": "1991-12-03",
+        "business_types": [],
+        "certifications": [],
+        "employees": 5,
+        "revenue_krw": 100000000
+      },
+      "all_listed_verdicts": {
+        "NEEDS_CHECK": 1304,
+        "NOT_ELIGIBLE": 11
+      },
+      "default_query_after_region_filter": {
+        "counts": {
+          "NEEDS_CHECK": 425,
+          "NOT_ELIGIBLE": 6
+        },
+        "evaluated": 431,
+        "candidates": 425,
+        "region_filter": {
+          "applied": true,
+          "user_sido": [
+            "REGION:1100000000"
+          ],
+          "maybe_other_region": 41,
+          "user_sido_label": "서울",
+          "include_other_regions": false,
+          "other_region": 884,
+          "other_region_counts": {
+            "NEEDS_CHECK": 879,
+            "NOT_ELIGIBLE": 5
+          },
+          "excluded_other_region": 884
+        }
+      },
+      "blocker_notice_counts_nonexclusive": {
+        "REQ_UNPARSED": 1304,
+        "SOFT_CONDITION_UNSATISFIED": 50,
+        "UNSUPPORTED_CONDITION": 2,
+        "MIXED_REGION_UNCERTAINTY": 1
+      },
+      "blocker_combinations_exclusive": {
+        "REQ_UNPARSED": 1251,
+        "REQ_UNPARSED + SOFT_CONDITION_UNSATISFIED": 50,
+        "REQ_UNPARSED + UNSUPPORTED_CONDITION": 2,
+        "MIXED_REGION_UNCERTAINTY + REQ_UNPARSED": 1
+      },
+      "unknown_leaf_attributes_including_nonblocking": {
+        "qualitative_qualification": 2,
+        "hire_status": 2,
+        "for_profit_status": 2,
+        "applicant_address": 2,
+        "license_status": 1,
+        "compliance_status": 1,
+        "compliance_plan_content": 1,
+        "optional_duty_count": 1,
+        "document_submission": 1,
+        "region": 1,
+        "supporting_company_status": 1,
+        "family_friendly_practice": 1,
+        "work_life_balance_practice": 1
+      },
+      "unknown_leaf_reasons_including_nonblocking": {
+        "평가 규칙 없는 속성 qualitative_qualification": 2,
+        "평가 규칙 없는 속성 hire_status": 2,
+        "평가 규칙 없는 속성 for_profit_status": 2,
+        "평가 규칙 없는 속성 applicant_address": 2,
+        "평가 규칙 없는 속성 license_status": 1,
+        "평가 규칙 없는 속성 compliance_status": 1,
+        "평가 규칙 없는 속성 compliance_plan_content": 1,
+        "평가 규칙 없는 속성 optional_duty_count": 1,
+        "평가 규칙 없는 속성 document_submission": 1,
+        "지역 미입력·미해소 표기·미검수 묶음 또는 상위 지역 입력으로 확정할 수 없음": 1,
+        "평가 규칙 없는 속성 supporting_company_status": 1,
+        "평가 규칙 없는 속성 family_friendly_practice": 1,
+        "평가 규칙 없는 속성 work_life_balance_practice": 1
+      },
+      "examples": {
+        "REQ_UNPARSED": [
+          "BIZINFO:PBLN_000000000128177",
+          "BIZINFO:PBLN_000000000128176",
+          "BIZINFO:PBLN_000000000128175"
+        ],
+        "SOFT_CONDITION_UNSATISFIED": [
+          "BIZINFO:PBLN_000000000128028",
+          "BIZINFO:PBLN_000000000126715",
+          "BIZINFO:PBLN_000000000125345"
+        ],
+        "UNSUPPORTED_CONDITION": [
+          "BIZINFO:PBLN_000000000127992",
+          "BIZINFO:PBLN_000000000119490"
+        ],
+        "MIXED_REGION_UNCERTAINTY": [
+          "BIZINFO:PBLN_000000000125094"
+        ]
+      },
+      "sole_review_gate_with_other_checks_passing": 1251,
+      "no_evaluated_conditions": 1177
+    },
+    "busan_dates": {
+      "profile": {
+        "region": "REGION:2600000000",
+        "business_age_years": 3,
+        "pre_founder": false,
+        "founder_age": 35,
+        "applicant_type": "일반기업",
+        "sme_facts": null,
+        "sme_status": "certified",
+        "sme_cert_valid_until": "2027-03-31",
+        "business_start_date": "2023-12-03",
+        "birth_date": "1991-12-03",
+        "business_types": [],
+        "certifications": [],
+        "employees": 5,
+        "revenue_krw": 100000000
+      },
+      "all_listed_verdicts": {
+        "NEEDS_CHECK": 1304,
+        "NOT_ELIGIBLE": 11
+      },
+      "default_query_after_region_filter": {
+        "counts": {
+          "NEEDS_CHECK": 437,
+          "NOT_ELIGIBLE": 5
+        },
+        "evaluated": 442,
+        "candidates": 437,
+        "region_filter": {
+          "applied": true,
+          "user_sido": [
+            "REGION:2600000000"
+          ],
+          "maybe_other_region": 39,
+          "user_sido_label": "부산",
+          "include_other_regions": false,
+          "other_region": 873,
+          "other_region_counts": {
+            "NEEDS_CHECK": 867,
+            "NOT_ELIGIBLE": 6
+          },
+          "excluded_other_region": 873
+        }
+      },
+      "blocker_notice_counts_nonexclusive": {
+        "REQ_UNPARSED": 1304,
+        "SOFT_CONDITION_UNSATISFIED": 61,
+        "UNSUPPORTED_CONDITION": 2,
+        "MIXED_REGION_UNCERTAINTY": 1
+      },
+      "blocker_combinations_exclusive": {
+        "REQ_UNPARSED": 1240,
+        "REQ_UNPARSED + SOFT_CONDITION_UNSATISFIED": 61,
+        "REQ_UNPARSED + UNSUPPORTED_CONDITION": 2,
+        "MIXED_REGION_UNCERTAINTY + REQ_UNPARSED": 1
+      },
+      "unknown_leaf_attributes_including_nonblocking": {
+        "qualitative_qualification": 2,
+        "hire_status": 2,
+        "for_profit_status": 2,
+        "applicant_address": 2,
+        "license_status": 1,
+        "compliance_status": 1,
+        "compliance_plan_content": 1,
+        "optional_duty_count": 1,
+        "document_submission": 1,
+        "region": 1,
+        "supporting_company_status": 1,
+        "family_friendly_practice": 1,
+        "work_life_balance_practice": 1
+      },
+      "unknown_leaf_reasons_including_nonblocking": {
+        "평가 규칙 없는 속성 qualitative_qualification": 2,
+        "평가 규칙 없는 속성 hire_status": 2,
+        "평가 규칙 없는 속성 for_profit_status": 2,
+        "평가 규칙 없는 속성 applicant_address": 2,
+        "평가 규칙 없는 속성 license_status": 1,
+        "평가 규칙 없는 속성 compliance_status": 1,
+        "평가 규칙 없는 속성 compliance_plan_content": 1,
+        "평가 규칙 없는 속성 optional_duty_count": 1,
+        "평가 규칙 없는 속성 document_submission": 1,
+        "지역 미입력·미해소 표기·미검수 묶음 또는 상위 지역 입력으로 확정할 수 없음": 1,
+        "평가 규칙 없는 속성 supporting_company_status": 1,
+        "평가 규칙 없는 속성 family_friendly_practice": 1,
+        "평가 규칙 없는 속성 work_life_balance_practice": 1
+      },
+      "examples": {
+        "REQ_UNPARSED": [
+          "BIZINFO:PBLN_000000000128177",
+          "BIZINFO:PBLN_000000000128176",
+          "BIZINFO:PBLN_000000000128175"
+        ],
+        "SOFT_CONDITION_UNSATISFIED": [
+          "BIZINFO:PBLN_000000000128028",
+          "BIZINFO:PBLN_000000000126715",
+          "BIZINFO:PBLN_000000000125345"
+        ],
+        "UNSUPPORTED_CONDITION": [
+          "BIZINFO:PBLN_000000000127992",
+          "BIZINFO:PBLN_000000000119490"
+        ],
+        "MIXED_REGION_UNCERTAINTY": [
+          "BIZINFO:PBLN_000000000125094"
+        ]
+      },
+      "sole_review_gate_with_other_checks_passing": 1240,
+      "no_evaluated_conditions": 1177
+    },
+    "pre_founder_seoul": {
+      "profile": {
+        "region": "REGION:1100000000",
+        "business_age_years": null,
+        "pre_founder": true,
+        "founder_age": null,
+        "applicant_type": "예비창업자",
+        "sme_facts": null,
+        "sme_status": null,
+        "sme_cert_valid_until": null,
+        "business_start_date": null,
+        "birth_date": "1991-12-03",
+        "business_types": null,
+        "certifications": null,
+        "employees": null,
+        "revenue_krw": null
+      },
+      "all_listed_verdicts": {
+        "NEEDS_CHECK": 1287,
+        "NOT_ELIGIBLE": 28
+      },
+      "default_query_after_region_filter": {
+        "counts": {
+          "NEEDS_CHECK": 411,
+          "NOT_ELIGIBLE": 20
+        },
+        "evaluated": 431,
+        "candidates": 411,
+        "region_filter": {
+          "applied": true,
+          "user_sido": [
+            "REGION:1100000000"
+          ],
+          "maybe_other_region": 41,
+          "user_sido_label": "서울",
+          "include_other_regions": false,
+          "other_region": 884,
+          "other_region_counts": {
+            "NEEDS_CHECK": 876,
+            "NOT_ELIGIBLE": 8
+          },
+          "excluded_other_region": 884
+        }
+      },
+      "blocker_notice_counts_nonexclusive": {
+        "REQ_UNPARSED": 1287,
+        "SOFT_CONDITION_UNSATISFIED": 103,
+        "PROFILE_MISSING": 6,
+        "UNSUPPORTED_CONDITION": 3,
+        "PROFILE_DATE_REQUIRED": 1,
+        "MIXED_REGION_UNCERTAINTY": 1
+      },
+      "blocker_combinations_exclusive": {
+        "REQ_UNPARSED": 1177,
+        "REQ_UNPARSED + SOFT_CONDITION_UNSATISFIED": 103,
+        "PROFILE_MISSING + REQ_UNPARSED + UNSUPPORTED_CONDITION": 2,
+        "PROFILE_MISSING + REQ_UNPARSED": 2,
+        "REQ_UNPARSED + UNSUPPORTED_CONDITION": 1,
+        "PROFILE_DATE_REQUIRED + PROFILE_MISSING + REQ_UNPARSED": 1,
+        "MIXED_REGION_UNCERTAINTY + PROFILE_MISSING + REQ_UNPARSED": 1
+      },
+      "unknown_leaf_attributes_including_nonblocking": {
+        "business_type": 12,
+        "certification": 8,
+        "qualitative_qualification": 2,
+        "hire_status": 2,
+        "for_profit_status": 2,
+        "applicant_address": 2,
+        "license_status": 1,
+        "compliance_status": 1,
+        "compliance_plan_content": 1,
+        "optional_duty_count": 1,
+        "document_submission": 1,
+        "business_age": 1,
+        "region": 1,
+        "employee_count": 1,
+        "supporting_company_status": 1,
+        "family_friendly_practice": 1,
+        "work_life_balance_practice": 1
+      },
+      "unknown_leaf_reasons_including_nonblocking": {
+        "중소기업확인서 보유 여부나 판정 입력(업종·매출·자산 등) 없음": 3,
+        "평가 규칙 없는 속성 qualitative_qualification": 2,
+        "평가 규칙 없는 속성 hire_status": 2,
+        "평가 규칙 없는 속성 for_profit_status": 2,
+        "기업 유형(소상공인) 미입력": 2,
+        "평가 규칙 없는 속성 applicant_address": 2,
+        "기업 유형(등록 어업인 등) 미입력": 1,
+        "기업 유형(상법상 회사) 미입력": 1,
+        "평가 규칙 없는 속성 license_status": 1,
+        "평가 규칙 없는 속성 compliance_status": 1,
+        "평가 규칙 없는 속성 compliance_plan_content": 1,
+        "평가 규칙 없는 속성 optional_duty_count": 1,
+        "평가 규칙 없는 속성 document_submission": 1,
+        "기업 유형(기업, 대학, 연구기관, 의료기관) 미입력": 1,
+        "다른 기준일의 업력·연령을 계산하려면 사업 개시일·생년월일이 필요함": 1,
+        "보유 인증(기업부설연구소 인정서) 미입력": 1,
+        "보유 인증(사회적기업, 예비사회적기업) 미입력": 1,
+        "보유 인증(마을기업, 예비마을기업) 미입력": 1,
+        "기업 유형(사회적협동조합) 미입력": 1,
+        "지역 미입력·미해소 표기·미검수 묶음 또는 상위 지역 입력으로 확정할 수 없음": 1,
+        "상시 근로자 수 미입력": 1,
+        "평가 규칙 없는 속성 supporting_company_status": 1,
+        "평가 규칙 없는 속성 family_friendly_practice": 1,
+        "평가 규칙 없는 속성 work_life_balance_practice": 1,
+        "보유 인증(사회적기업) 미입력": 1,
+        "보유 인증(예비사회적기업) 미입력": 1,
+        "기업 유형(협동조합) 미입력": 1,
+        "보유 인증(마을기업) 미입력": 1,
+        "보유 인증(예비마을기업) 미입력": 1,
+        "기업 유형(소비자생활협동조합) 미입력": 1,
+        "보유 인증(자활기업) 미입력": 1,
+        "기업 유형(소셜벤처기업) 미입력": 1
+      },
+      "examples": {
+        "REQ_UNPARSED": [
+          "BIZINFO:PBLN_000000000128177",
+          "BIZINFO:PBLN_000000000128176",
+          "BIZINFO:PBLN_000000000128175"
+        ],
+        "PROFILE_MISSING": [
+          "BIZINFO:PBLN_000000000128028",
+          "BIZINFO:PBLN_000000000126715",
+          "BIZINFO:PBLN_000000000125345"
+        ],
+        "UNSUPPORTED_CONDITION": [
+          "BIZINFO:PBLN_000000000128028",
+          "BIZINFO:PBLN_000000000127992",
+          "BIZINFO:PBLN_000000000119490"
+        ],
+        "PROFILE_DATE_REQUIRED": [
+          "BIZINFO:PBLN_000000000126715"
+        ],
+        "MIXED_REGION_UNCERTAINTY": [
+          "BIZINFO:PBLN_000000000125094"
+        ],
+        "SOFT_CONDITION_UNSATISFIED": [
+          "BIZINFO:PBLN_000000000118927",
+          "BIZINFO:PBLN_000000000118182",
+          "BIZINFO:PBLN_000000000117526"
+        ]
+      },
+      "sole_review_gate_with_other_checks_passing": 1177,
+      "no_evaluated_conditions": 1177
+    }
+  }
+}
