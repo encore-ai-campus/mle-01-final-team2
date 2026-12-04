@@ -1,0 +1,88 @@
+{
+ "as_of": "2026-12-03",
+ "seed": 20261203,
+ "per_notice": 300,
+ "requested_notices": 20,
+ "evaluated_notices": 19,
+ "skipped_notice_count": 1,
+ "skipped_notices": [
+  {
+   "notice_id": "KSTARTUP:176197",
+   "reason": "no_gold_requirements"
+  }
+ ],
+ "coverage_complete": false,
+ "unique_conditions": 54,
+ "oracle_supported_unique_conditions": 24,
+ "oracle_unsupported_unique_conditions": 30,
+ "coverage_limit": "조건·논리 라벨에 대한 정책 일관성 검사. 사람이 직접 판정한 실제 자격 정확도가 아님. 날짜·정확한 개시일·대표자 연령·근로자 수·매출·상세 SME 사실·인증 만료 입력은 프로필 생성 범위 밖.",
+ "verdict_scope": "본문을 전부 검수했다고 가정한 시험 결과. 실제 서비스의 신청 가능 판정이나 완전한 최종 판정 정답 비교가 아님.",
+ "pairs": 1100,
+ "conditions_checked": 4000,
+ "requirements_checked": 1100,
+ "condition_mismatch": 0,
+ "requirement_mismatch": 0,
+ "invariant_violations": 0,
+ "per_attribute": {
+  "applicant_type:total": 880,
+  "business_age:total": 524,
+  "business_type:total": 352,
+  "certification:total": 760,
+  "industry:total": 352,
+  "qualitative_qualification:total": 200,
+  "region:total": 932
+ },
+ "oracle_status_distribution": {
+  "applicant_type:UNKNOWN": 880,
+  "business_age:SATISFIED": 16,
+  "business_age:UNKNOWN": 492,
+  "business_age:UNSATISFIED": 16,
+  "business_type:SATISFIED": 144,
+  "business_type:UNKNOWN": 144,
+  "business_type:UNSATISFIED": 64,
+  "certification:SATISFIED": 224,
+  "certification:UNKNOWN": 136,
+  "certification:UNSATISFIED": 400,
+  "industry:UNKNOWN": 352,
+  "qualitative_qualification:UNKNOWN": 200,
+  "region:SATISFIED": 320,
+  "region:UNKNOWN": 405,
+  "region:UNSATISFIED": 207
+ },
+ "verdicts": {
+  "NEEDS_CHECK": 1052,
+  "ELIGIBLE": 48
+ },
+ "condition_mismatch_examples": [],
+ "requirement_mismatch_examples": [],
+ "invariant_examples": [],
+ "mutations": {
+  "age_margin_02": {
+   "condition_mismatch": 32,
+   "requirement_mismatch": 0,
+   "detected": true
+  },
+  "upper_region_satisfied": {
+   "condition_mismatch": 205,
+   "requirement_mismatch": 40,
+   "detected": true
+  },
+  "or_as_and": {
+   "condition_mismatch": 48,
+   "requirement_mismatch": 51,
+   "detected": true
+  }
+ },
+ "baseline_passed": true,
+ "validation_passed": false,
+ "goldset": "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\data\\eval\\eval20_gold_v12",
+ "missing_source_files": [],
+ "source_sha256": {
+  "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\tools\\verdict_oracle_check.py": "7658ff04a456d4ddd55c90181226ee2d347af08f8f0d0a149ea9c1cbf05520a8",
+  "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\tools\\graphrag\\evaluator.py": "307a9554f8ed0e72282c87ad8602f6d5de9848f9aef4e0f0f51d37181d17b37b",
+  "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\tools\\graphrag\\gold_bridge.py": "b3743ff516ea20ca8b99950a6ac2fe3603a7d5f99dd27e740fb3845ab932183f",
+  "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\data\\eval\\eval20_gold_v12\\reviewed_condition_gold.jsonl": "00070281fa051d13d5b604b79b248a15bd0dccaeb7a1050ae0f0ff977e81b3ae",
+  "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\data\\eval\\eval20_gold_v12\\reviewed_logic_gold.jsonl": "7ef1c721c924706ee9230518e6bbadade4c73e6a86c7b4d980e8a4d59e8d6a52"
+ },
+ "source_unchanged_during_run": true
+}

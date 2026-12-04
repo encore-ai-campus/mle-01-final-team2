@@ -1,0 +1,26 @@
+{
+ "goldset": "data/eval/eval20_gold_v12 (평가용 20건, 판정기 수정에 쓰지 않음)",
+ "as_of": "2026-12-03",
+ "pairs": 1108,
+ "conditions_checked": 4000,
+ "requirements_checked": 1100,
+ "condition_mismatch": 0,
+ "requirement_mismatch": 0,
+ "invariant_violations": 0,
+ "per_attribute": {
+  "applicant_type:total": 880,
+  "business_age:total": 524,
+  "business_type:total": 352,
+  "certification:total": 760,
+  "industry:total": 352,
+  "qualitative_qualification:total": 200,
+  "region:total": 932
+ },
+ "verdicts": {
+  "NEEDS_CHECK": 1060,
+  "ELIGIBLE": 48
+ },
+ "condition_mismatch_examples": [],
+ "requirement_mismatch_examples": [],
+ "invariant_examples": []
+}
