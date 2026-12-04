@@ -1,12 +1,18 @@
 """FastAPI 의존성. 시험에서는 app.dependency_overrides로 가짜 서비스·라우터·그래프를 넣는다."""
 from __future__ import annotations
 
+from copy import copy
 from functools import lru_cache
 
 from fastapi import Depends
 
 from ..core.config import get_settings
-from ..services.eligibility import EligibilityService, EngineEligibilityService, judge_for_agent, region_from_question
+from ..services.eligibility import (
+    EligibilityService,
+    EngineEligibilityService,
+    judge_for_agent,
+    region_from_question,
+)
 from ..services.notices import NoticeService
 
 
@@ -99,6 +105,46 @@ def get_retriever():
 _ORCH: dict[tuple[int, int, int], object] = {}
 
 
+def prepare_search_dependencies(service, *, discovery_metadata: list[dict], qa_metadata: list[dict]) -> dict:
+    """Prepare an explicit offline eligibility context; never change startup DI.
+
+    The caller owns this context's lifetime. Recreate it on source, metadata or
+    search configuration changes; do not mutate its chunk lists. Only fixed
+    default BM25/Hybrid settings are supported here, with no Dense path lookup.
+    Separate Hybrid instances isolate purpose-local errors and query caches;
+    identical filtered data shares the read-only BM25 index.
+    """
+    from agent.rag.hybrid import HybridRetriever
+
+    source = service._engine
+    discovery = source.with_search_eligibility(discovery_metadata)
+    qa = source.with_search_eligibility(qa_metadata, reuse=discovery)
+    discovery_retriever = HybridRetriever(discovery.chunks, discovery.bm25)
+    qa_retriever = HybridRetriever(qa.chunks, qa.bm25)
+    staged_service = copy(service)
+    staged_service._engine = discovery
+    staged_service._chunks_by = None  # Never retain excerpts from the source service.
+    staged_service.attach_retriever(discovery_retriever)
+    return {"service": staged_service, "discovery_engine": discovery, "notice_qa_engine": qa,
+            "discovery_retriever": discovery_retriever, "notice_qa_retriever": qa_retriever,
+            "orchestrators": {}}
+
+
+def get_search_orchestrator(prepared: dict, router=None, graph=None):
+    """Build runners from an explicit eligibility context, cached only within it."""
+    from agent.graph import build_graph
+
+    key = (id(router), id(graph))
+    cache = prepared["orchestrators"]
+    if key not in cache:
+        service = prepared["service"]
+        agent_graph = build_graph(judge_for_agent(service), router, graph, region_from_text=region_from_question)
+        app = _orchestrator_for_retriever(agent_graph, router, service, graph, prepared["notice_qa_retriever"])
+        # Strong references prevent identity reuse during the context lifetime.
+        cache[key] = (router, graph, app)
+    return cache[key][2]
+
+
 def get_orchestrator(agent_graph=Depends(get_agent_graph), router=Depends(get_llm_router),
                      service: EligibilityService = Depends(get_eligibility_service),
                      graph=Depends(get_graph_repo)):
@@ -108,32 +154,40 @@ def get_orchestrator(agent_graph=Depends(get_agent_graph), router=Depends(get_ll
     retriever = get_retriever() if engine is not None else None
     key = (id(agent_graph), id(router), id(retriever), id(graph))
     if key not in _ORCH:
-        from agent.agents import build_definition, build_notice_qa, find_term, load_terms
-        from agent.orchestrator import build_orchestrator, make_runners
-        from agent.rag.text2cypher import build_text2cypher
-
-        qa = None
-        if retriever is not None:
-            meta = lambda nid: engine.by_id.get(nid)  # noqa: E731
-            qa = build_notice_qa(retriever, router, meta, lambda: {n["notice_id"] for n in engine.notices if engine.is_open(n)})
-        terms_cache: dict = {}
-
-        def terms() -> dict:
-            if not terms_cache:
-                try:
-                    terms_cache.update(load_terms())
-                except (OSError, KeyError, ValueError) as e:  # 법령 파일이 없는 환경(시험·CI): 정의 없음
-                    import logging
-
-                    logging.getLogger("jiwongak.definition").warning("definition terms unavailable: %s", type(e).__name__)
-                    terms_cache["__empty__"] = None
-            return {k: v for k, v in terms_cache.items() if v is not None}
-
-        dg = build_definition(router, terms)
-        # 읽기 전용 실행(read_cypher: READ_ACCESS·시간 제한·50행). 없으면 None → graph_query는 notice_qa가 대신한다
-        cypher_app = build_text2cypher(router, graph) if graph is not None and router is not None else None
-        _ORCH[key] = build_orchestrator(make_runners(agent_graph, qa, dg, cypher_app), router, is_term=lambda q: find_term(q, terms()) is not None)
+        _ORCH[key] = _orchestrator_for_retriever(agent_graph, router, service, graph, retriever)
     return _ORCH[key]
+
+
+def _orchestrator_for_retriever(agent_graph, router, service, graph, retriever):
+    """Keep runner construction identical for startup and staged search contexts."""
+    engine = getattr(service, "_engine", None)
+    from agent.agents import build_definition, build_notice_qa, find_term, load_terms
+    from agent.orchestrator import build_orchestrator, make_runners
+    from agent.rag.text2cypher import build_text2cypher
+
+    qa = None
+    if retriever is not None:
+        def meta(nid):
+            return engine.by_id.get(nid)
+
+        qa = build_notice_qa(retriever, router, meta, lambda: {n["notice_id"] for n in engine.notices if engine.is_open(n)})
+    terms_cache: dict = {}
+
+    def terms() -> dict:
+        if not terms_cache:
+            try:
+                terms_cache.update(load_terms())
+            except (OSError, KeyError, ValueError) as e:  # 법령 파일이 없는 환경(시험·CI): 정의 없음
+                import logging
+
+                logging.getLogger("jiwongak.definition").warning("definition terms unavailable: %s", type(e).__name__)
+                terms_cache["__empty__"] = None
+        return {k: v for k, v in terms_cache.items() if v is not None}
+
+    dg = build_definition(router, terms)
+    # 읽기 전용 실행(read_cypher: READ_ACCESS·시간 제한·50행). 없으면 None → graph_query는 notice_qa가 대신한다
+    cypher_app = build_text2cypher(router, graph) if graph is not None and router is not None else None
+    return build_orchestrator(make_runners(agent_graph, qa, dg, cypher_app), router, is_term=lambda q: find_term(q, terms()) is not None)
 
 
 @lru_cache

@@ -6,17 +6,31 @@ LLM은 쓰지 않는다. 설명 생성은 이 출력(근거 문장·경로)을 �
 from __future__ import annotations
 
 from collections import Counter
+from copy import copy
 from datetime import date
 
 from . import cleaned, gold_bridge
 from .clock import today_kst
 from .data import load_all
-from .evaluator import DEFAULT_OPTIONS, NOT_ELIGIBLE, Profile, RuleOptions, evaluate_notice
-from .region_filter import SIDO, is_maybe_other_region, is_other_region, maybe_regional_sidos, notice_region, short_name, sido_of
+from .evaluator import (
+    DEFAULT_OPTIONS,
+    NOT_ELIGIBLE,
+    Profile,
+    RuleOptions,
+    evaluate_notice,
+)
+from .region_filter import (
+    SIDO,
+    is_maybe_other_region,
+    is_other_region,
+    maybe_regional_sidos,
+    notice_region,
+    short_name,
+    sido_of,
+)
 
 LOCAL_MIN_RATIO = 0.5  # 같은 지역 공고를 앞으로 올리는 관련도 하한(가장 높은 검색 점수 대비). 2026-12-02 사용자 결정(팀 검토 전)
 from .search import BM25
-
 
 
 def _snapshot_today(default: str = "2026-11-24") -> str:
@@ -78,6 +92,23 @@ class Engine:
         self.bm25 = BM25(self.chunks)
         self.refresh_duplicates()
 
+    def with_search_eligibility(self, metadata: list[dict], *, reuse: Engine | None = None) -> Engine:
+        """Return an isolated, fail-closed search view for explicit validation.
+
+        Not wired into service startup: current-snapshot eligibility data must be
+        supplied and validated before production rollout. Structured eligibility
+        conditions and notice scope are shared unchanged with the source engine.
+        """
+        result = copy(self)
+        result.chunks, result.search_eligibility_counts = cleaned.select_search_chunks(self.chunks, metadata)
+        if (reuse is not None and result.chunks == reuse.chunks and reuse.bm25.docs is reuse.chunks
+                and reuse.bm25.k1 == 1.5 and reuse.bm25.b == 0.75):
+            result.chunks = reuse.chunks
+            result.bm25 = reuse.bm25
+        else:
+            result.bm25 = BM25(result.chunks)
+        return result
+
     @property
     def reference_date(self) -> date:
         """목록·D-day·직접 판정이 공유하는 기준일. live에서는 서버 재시작 없이 날짜가 바뀐다."""
@@ -85,8 +116,8 @@ class Engine:
 
     def refresh_duplicates(self) -> None:
         """같은 포털에 두 번 등록된 같은 공고(duplicates.py). 모집 중 목록·추천에서 다른 ID는 빼고, ID로는 둘 다 열린다."""
-        from .orgs import org_key
         from .duplicates import duplicate_of
+        from .orgs import org_key
 
         self.duplicate_of = duplicate_of(self.notices, self.is_open, org_key)
 

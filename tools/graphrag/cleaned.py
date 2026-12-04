@@ -8,19 +8,84 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 
-from .evaluator import parse_age_options, parse_applicant_options, parse_business_age_options
+from .evaluator import (
+    parse_age_options,
+    parse_applicant_options,
+    parse_business_age_options,
+)
 from .individual import individual_hint
 from .regions import REPO, RegionGraph
 from .text_guard import age_mismatch_hit, fingerprint, varies_hit
 
 CLEANED = REPO / "data" / "cleaned"
 ARCHIVE = REPO / "data" / "archive" / "closed"
+
+
+def select_search_chunks(chunks: list[dict], metadata: list[dict]) -> tuple[list[dict], dict[str, int]]:
+    """Join reviewed privacy metadata to exact source text; never infer eligibility.
+
+    Consume the normalizer's sanitized text, not the potentially sensitive cleaned
+    text. Attachment approval is deliberately unsupported by the current contract.
+    Counts record one exclusion reason per chunk, in validation order.
+    """
+    by_id: dict[str, dict] = {}
+    duplicates: set[str] = set()
+    for record in metadata:
+        cid = record.get("chunk_id")
+        if not isinstance(cid, str) or not cid:
+            continue
+        if cid in by_id:
+            duplicates.add(cid)
+        by_id[cid] = record
+    selected = []
+    counts: Counter[str] = Counter()
+    for chunk in chunks:
+        cid = chunk.get("chunk_id")
+        record = by_id.get(cid)
+        text = chunk.get("text")
+        reason = None
+        if cid in duplicates:
+            reason = "duplicate_metadata"
+        elif record is None:
+            reason = "missing_metadata"
+        elif not isinstance(text, str) or not text.strip():
+            reason = "invalid_source_text"
+        elif (
+            record.get("source_content_hash") != hashlib.sha256(text.encode("utf-8")).hexdigest()
+            or record.get("notice_id") != chunk.get("notice_id")
+            or record.get("source_system") != chunk.get("source_system")
+            or record.get("origin") != chunk.get("origin")
+            or record.get("section_original") != chunk.get("section")
+        ):
+            reason = "source_mismatch"
+        elif str(chunk.get("origin") or "").upper() != "API":
+            reason = "unsupported_origin"
+        elif record.get("search_eligible") is not True:
+            reason = "search_not_eligible"
+        elif record.get("privacy_status") != "CLEARED":
+            reason = "privacy_not_cleared"
+        elif record.get("content_review_status") != "UNREVIEWED":
+            reason = "unsupported_review_status"
+        elif not isinstance(record.get("text"), str) or not record["text"].strip():
+            reason = "invalid_search_text"
+        if reason:
+            counts[reason] += 1
+            continue
+        safe_text = record["text"]
+        selected.append({**chunk, "text": safe_text,
+                         "content_hash": hashlib.sha256(safe_text.encode("utf-8")).hexdigest(),
+                         "source_content_hash": record["source_content_hash"],
+                         "search_eligible": True, "privacy_status": "CLEARED",
+                         "content_review_status": record["content_review_status"]})
+        counts["eligible"] += 1
+    return selected, dict(counts)
 
 
 def available() -> bool:

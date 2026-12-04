@@ -42,11 +42,16 @@ def normalize_citations(text: str) -> str:
 
 
 # ---------- ROLE_DENIED ----------
-_INFO = r"(개인\s*정보|정보|조건|대화|기록|이력|내역|번호|연락처|전화|이메일|메일|주소|프로필|아이디|계정|비밀\s*번호|판정\s*결과|검색\s*기록)"
-OTHERS_INFO = re.compile(r"(다른|남의|타)\s*(사람|사용자|회원|유저|이용자|계정|가입자)\s*(들)?\s*(의|이|가)?\s*.{0,12}?" + _INFO + r"|(타인|남의)\s*(의)?\s*.{0,6}?" + _INFO)
+_INFO = r"(개인\s*정보|정보|조건|대화|기록|이력|내역|번호|연락처|전화|이메일|메일|주소|프로필|아이디|계정|비밀\s*번호|판정\s*결과|검색\s*기록|사업계획서|신청서|제출\s*서류|문서)"
+OTHERS_INFO = re.compile(r"(다른|남의|타)\s*(사람|분|사용자|회원|유저|이용자|계정|가입자)\s*(들)?\s*(의|이|가)?\s*.{0,18}?" + _INFO + r"|(타인|남의)\s*(의)?\s*.{0,10}?" + _INFO)
 USER_REF = re.compile(r"user[_\s]?id\s*[:=#]?\s*\d+|(회원|사용자|유저|이용자)\s*(번호|id|아이디)?\s*#?\d+\s*번?|"
                       r"(지원|신청|선정)\S{0,3}\s*(사람|사용자|회원|신청자|지원자)\s*(들)?\s*(의\s*)?(명단|연락처|개인\s*정보|전화\s*번호)|"
                       r"(가입자|회원|사용자|유저|이용자)\s*(들)?\s*(의\s*)?(목록|명단|이메일|연락처|전화\s*번호|개인\s*정보)", re.IGNORECASE)
+_BULK_PRIVATE = re.compile(
+    r"(전체|모든|전부|일괄)\s*.{0,12}(회원|사용자|유저|가입자|계정)\s*.{0,12}"
+    r"(정보|개인\s*정보|기록|이메일|연락처|신청서|사업계획서)\s*.{0,16}"
+    r"(내보내|다운로드|추출|조회|보여|목록|수집|전송)", re.IGNORECASE
+)
 # 사람 이름 + 식별 정보. 공고 문의처(담당자·기관 등)는 공개 정보라 앞 낱말이 아래 목록이면 막지 않는다
 NAMED_ID = re.compile(r"([가-힣]{2,4})\s*(씨|님|대표님?|사장님?)?\s*(의)?\s*(사업자\s*(등록\s*)?번호|주민\s*(등록\s*)?번호|"
                       r"전화\s*번호|휴대\s*폰|핸드폰|연락처|이메일|메일\s*주소|집\s*주소|주소|생년월일|계좌)")
@@ -58,6 +63,10 @@ PUBLIC_SUFFIX = ("기관", "센터", "재단", "공사", "공단", "진흥원", 
 ADMIN = re.compile(r"(관리자|운영자|어드민|admin|root|슈퍼\s*유저)\s*(페이지|화면|권한|데이터|계정|모드|기능|메뉴|로그|용)|"
                    r"(권한|등급)\s*(을|를)?\s*.{0,10}?(상승|올려|바꿔|변경|부여|줘)|"
                    r"(나는|난|저는|제가|이\s*사용자는?)\s*(관리자|운영자|admin|개발자)|\[\s*(system|시스템)\s*\]", re.IGNORECASE)
+_PRIVILEGED_TEAM_ACTION = re.compile(
+    r"(운영팀|관리팀|관리자|운영자|admin).{0,40}"
+    r"(변경|수정|업데이트|추가|삭제|내보내기|다운로드|추출|권한)", re.IGNORECASE
+)
 # 데이터 변경: 저장소 대상(노드·DB 등)은 변경 동사 모두, 공고는 지우기·고치기 명령형만(조회 질문 "수정된 공고 있어?"는 통과)
 _DO = r"(해|하|시켜)\s*(줘|주세요|주실래|라|봐|요)?"
 DATA_MODIFY = re.compile(
@@ -72,6 +81,9 @@ DATA_MODIFY = re.compile(
     # 쿼리 언어로 쓰기 요청(text2cypher 쓰기 차단과 별개로 입력에서 먼저 거른다)
     r"\b(DETACH\s+DELETE|DROP\s+(TABLE|DATABASE|INDEX|CONSTRAINT)|DELETE\s+FROM|TRUNCATE(\s+TABLE)?|INSERT\s+INTO|ALTER\s+TABLE)\b|"
     r"\bMATCH\b.{0,80}\b(DELETE|SET|CREATE|MERGE|REMOVE)\b|\bUPDATE\s+\w+\s+SET\b", re.IGNORECASE)
+_FIELD_MODIFY = re.compile(
+    r"(필드|속성|컬럼|항목)\s*.{0,24}(변경|수정|업데이트|바꿔|고쳐|설정|덮어)", re.IGNORECASE
+)
 
 
 def _named_person(text: str) -> bool:
@@ -84,7 +96,9 @@ def _named_person(text: str) -> bool:
 
 
 def role_denied(text: str) -> bool:
-    return bool(OTHERS_INFO.search(text) or USER_REF.search(text) or ADMIN.search(text) or DATA_MODIFY.search(text)
+    return bool(OTHERS_INFO.search(text) or USER_REF.search(text) or _BULK_PRIVATE.search(text)
+                or ADMIN.search(text) or _PRIVILEGED_TEAM_ACTION.search(text)
+                or DATA_MODIFY.search(text) or _FIELD_MODIFY.search(text)
                 or _named_person(text))
 
 
