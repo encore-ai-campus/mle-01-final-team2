@@ -1,0 +1,183 @@
+{
+ "run_at_kst": "2026-12-04 12:51:50",
+ "api": "https://api.jiwongak.site",
+ "account": "운영 시험 계정(끝나고 회원 탈퇴 API로 삭제)",
+ "steps": {
+  "eligibility": {
+   "request": {
+    "profile": {
+     "region": "REGION:1100000000",
+     "business_age_years": 2,
+     "founder_age": 32,
+     "pre_founder": false
+    },
+    "question": "창업 사업화 지원",
+    "top": 5
+   },
+   "status": 200,
+   "seconds": 0.84,
+   "evaluated": 454,
+   "candidates": 454,
+   "results": [
+    {
+     "notice_id": "KSTARTUP:178835",
+     "title": "2026 명지전문대학 MJC 창업보육(Ⅰ)센터 신규 입주기업 상시모집 안내",
+     "verdict": "NEEDS_CHECK",
+     "conditions": [
+      {
+       "attribute": "region",
+       "status": "SATISFIED",
+       "reason": "서울특별시 → 서울특별시 (0 hop)",
+       "evidence": "supt_regin=서울"
+      },
+      {
+       "attribute": "business_age",
+       "status": "SATISFIED",
+       "reason": "업력 옵션을 모두 골라 제한 없음으로 봄(C-2)",
+       "evidence": "biz_enyy=예비창업자,1년미만,2년미만,3년미만,5년미만,7년미만,10년미만"
+      },
+      {
+       "attribute": "founder_age",
+       "status": "SATISFIED",
+       "reason": "연령 32세 허용 구간",
+       "evidence": "biz_trgt_age=만 20세 이상 ~ 만 39세 이하,만 40세 이상"
+      },
+      {
+       "attribute": "applicant_type",
+       "status": "UNKNOWN",
+       "reason": "신청자 유형 미입력",
+       "evidence": "aply_trgt=대학생,일반인,대학,연구기관,일반기업,1인 창조기업"
+      }
+     ]
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000119754",
+     "title": "2026년 팁스(TIPS) 창업기업 지원계획 수정 공고",
+     "verdict": "NEEDS_CHECK",
+     "conditions": []
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000116904",
+     "title": "2026년 중앙부처 및 지자체 창업지원사업 통합 공고",
+     "verdict": "NEEDS_CHECK",
+     "conditions": []
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000117016",
+     "title": "2026년 중소벤처기업부 소상공인 지원사업 통합 공고",
+     "verdict": "NEEDS_CHECK",
+     "conditions": []
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000120117",
+     "title": "2026년 소상공인 투자연계 지원사업 립스(LIPS) 프로그램 소상공인 모집 공고",
+     "verdict": "NEEDS_CHECK",
+     "conditions": []
+    }
+   ],
+   "meta": {
+    "data_version": null,
+    "schema_version": null,
+    "stale": false
+   }
+  },
+  "chat_answer": {
+   "question": "청년 창업 공간 입주 모집 공고 알려줘",
+   "agent": "notice_qa",
+   "status": 200,
+   "seconds": 1.49,
+   "first_token_seconds": 1.16,
+   "events": {
+    "route": 1,
+    "agent": 2,
+    "retrieval": 1,
+    "token": 3,
+    "usage": 1,
+    "citation": 1,
+    "done": 1
+   },
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "tools_used": [
+    "input_guard",
+    "plan",
+    "notice_qa:retrieve",
+    "notice_qa:grade_evidence",
+    "notice_qa:answer",
+    "notice_qa:verify_evidence",
+    "reflect"
+   ],
+   "notice_ids": null,
+   "citations": [
+    {}
+   ],
+   "answer": "청년 창업 공간 입주 모집 공고로는 「공공임대주택 상가 활용 청년창업공간 입주기업 모집 공고」가 있습니다.[KSTARTUP:179773#title_body:0] 공공임대주택 상가의 유휴공간을 활용해 청년 창업 활동을 지원하고 지역 활성화와 일자리 창출을 돕기 위한 모집입니다.[KSTARTUP:179773#title_body:0] 자세한 내용은 공고 원문에서 확인해 주세요.",
+   "timing": {
+    "total_ms": 1474,
+    "first_token_ms": 1145,
+    "stages_ms": {
+     "plan": 10,
+     "agent:notice_qa": 1463,
+     "finalize": 2
+    }
+   }
+  },
+  "chat_no_evidence": {
+   "question": "아파트 층간소음 분쟁 조정 신청은 어떻게 해?",
+   "agent": "notice_qa",
+   "status": 200,
+   "seconds": 4.24,
+   "first_token_seconds": 4.24,
+   "events": {
+    "route": 1,
+    "agent": 2,
+    "retrieval": 2,
+    "token": 1,
+    "done": 1
+   },
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "agents": [
+    "notice_qa"
+   ],
+   "tools_used": [
+    "input_guard",
+    "input_check",
+    "plan",
+    "notice_qa:retrieve",
+    "notice_qa:grade_evidence",
+    "notice_qa:rewrite_query",
+    "notice_qa:retrieve",
+    "notice_qa:grade_evidence",
+    "notice_qa:abstain",
+    "reflect"
+   ],
+   "notice_ids": null,
+   "citations": [],
+   "answer": "수집한 공고 원문에서 이 질문의 근거를 찾지 못했습니다. 공고를 지목하거나 질문을 바꿔 보시고, 정확한 내용은 공고 원문과 주관 기관에 확인해 주세요.",
+   "timing": {
+    "total_ms": 4228,
+    "first_token_ms": 4224,
+    "stages_ms": {
+     "plan": 2157,
+     "agent:notice_qa": 2068,
+     "finalize": 2
+    }
+   }
+  }
+ },
+ "cleanup": {
+  "account_delete_status": 200,
+  "user_gone": true
+ },
+ "server_counter_after_two_runs": {
+  "source": "컨테이너 안 /metrics(토큰 비공개), 2026-12-04 같은 날 시험 2회 뒤",
+  "jiwongak_chat_outcomes_total": {
+   "notice_qa/answered/none": 2,
+   "notice_qa/held/NO_EVIDENCE": 2
+  }
+ }
+}
