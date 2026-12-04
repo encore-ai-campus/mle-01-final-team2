@@ -42,7 +42,7 @@ from urllib.parse import urlparse
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from tools.pipeline import archive
+from tools.pipeline import archive, run_summary
 
 KST = timezone(timedelta(hours=9))
 DATA = REPO / "data"
@@ -107,6 +107,23 @@ class Run:
                "steps": self.steps, **extra}
         (self.out / "report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
         return rep
+
+
+def push_summary(run: Run, key: str, summary: dict) -> None:
+    """실행 요약을 이번 실행에 생긴 Supabase 수집 기록(ingest_runs.steps)에 붙인다. 실패해도 파이프라인은 그대로 끝낸다."""
+    try:
+        from dotenv import dotenv_values
+
+        from api.repositories.supabase_rest import SupabaseRest
+
+        db = SupabaseRest.from_env({**dotenv_values(REPO / ".env"), **os.environ})
+        if db is None:
+            run.step("summary_supabase", "skip", reason="SUPABASE 설정 없음")
+            return
+        since = datetime.fromtimestamp(run.t0, timezone.utc).isoformat(timespec="seconds")
+        run.step("summary_supabase", "ok", rows=run_summary.attach(db, key, summary, since))
+    except Exception as e:  # noqa: BLE001
+        run.step("summary_supabase", "warn", error=type(e).__name__)
 
 
 def dense_index(run: Run, a) -> None:
@@ -288,6 +305,11 @@ def main(argv: list[str] | None = None) -> int:
         if a.cleanup:
             run.step("cleanup", "ok", removed=cleanup(keep={snap.name, prev_latest or ""}))
         status = "ok" if all(s["status"] in ("ok", "skip") for s in run.steps) else "warn"
+        summary = run_summary.pipeline_summary(run.steps, status, prev_latest, snap.name,
+                                               _json(run.out / "aura_plan.json") or None, DAILY_MAX_DELETE)
+        if not a.no_load:
+            push_summary(run, "pipeline", summary)
+        run.say("요약 " + json.dumps(summary, ensure_ascii=False))
         run.say(f"끝: {status}, 스냅숏 {prev_latest} → {snap.name}")
         run.report(status=status, **result)
         return 0
@@ -295,6 +317,11 @@ def main(argv: list[str] | None = None) -> int:
         if not isinstance(e, Stop):
             run.step("unexpected", "fail", error=f"{type(e).__name__}: {str(e)[:300]}")
         run.say(f"멈춤: {e}. 서비스 데이터는 {prev_latest} 그대로")
+        summary = {"status": "fail", "error": str(e)[:300], "snapshot": {"previous": prev_latest, "now": prev_latest},
+                   "warn_steps": [s["step"] for s in run.steps if s.get("status") in ("fail", "warn")]}
+        if not a.no_load:
+            push_summary(run, "pipeline", summary)
+        run.say("요약 " + json.dumps(summary, ensure_ascii=False))
         if _read(CLEANED / "LATEST") != prev_latest and prev_latest:
             (CLEANED / "LATEST").write_text(prev_latest, encoding="utf-8")
         run.report(status="fail", error=str(e), **result)

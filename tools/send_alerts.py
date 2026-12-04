@@ -382,7 +382,20 @@ def main(argv: list[str] | None = None) -> int:
 
         res = deliver(p, db, lambda uid: user_email(http, url, key, uid), sender(), now, site, unsub_links(site, secret_from(env)))
     print(json.dumps(dict(sorted(res.items())), ensure_ascii=False))
+    record_summary(db, {**counts(p), **res, "at": now.isoformat(timespec="seconds")}, now)
     return 0
+
+
+def record_summary(db, summary: dict, now: datetime) -> None:
+    """발송 요약을 그날(KST) 수집 기록(ingest_runs.steps.alerts)에 붙이고 로그 끝에 한 줄 남긴다. 실패해도 발송 결과는 그대로."""
+    from tools.pipeline.run_summary import attach
+
+    day0 = now.astimezone(KST).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+    try:
+        summary = {**summary, "recorded_rows": attach(db, "alerts", summary, day0.isoformat(timespec="seconds"))}
+    except Exception as e:  # noqa: BLE001
+        summary = {**summary, "recorded_rows": 0, "record_error": type(e).__name__}
+    print("요약 " + json.dumps(summary, ensure_ascii=False))
 
 
 if __name__ == "__main__":
