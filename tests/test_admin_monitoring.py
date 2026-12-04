@@ -106,7 +106,7 @@ class EndpointTest(unittest.TestCase):
         r = c.get("/api/admin/monitoring", headers={"X-Dev-Role": "admin"})
         self.assertEqual(r.status_code, 200)
         body = r.json()
-        self.assertEqual(set(body), {"generated_at", "process", "requests", "routes", "verdicts", "data", "llm", "grafana"})
+        self.assertEqual(set(body), {"generated_at", "process", "requests", "routes", "verdicts", "chat", "data", "llm", "grafana"})
         self.assertGreaterEqual(body["requests"]["total"], 2)
         self.assertIn("/health", {x["route"] for x in body["routes"]})
         self.assertEqual(set(body["grafana"]), {"dashboard_url", "embed_url"})

@@ -88,6 +88,23 @@ class EndpointTest(unittest.TestCase):
         self.assertIn('jiwongak_verdicts_total{verdict="NEEDS_CHECK"} 2.0', text)
         self.assertIn('jiwongak_verdicts_total{verdict="NOT_ELIGIBLE"} 1.0', text)
 
+    def test_chat_outcome_counter_and_summary(self):
+        from api.core.metrics import Metrics
+        from api.services.monitoring import summarize
+
+        m = Metrics()
+        m.count_chat({"agents": ["notice_qa"], "outcome": "answered", "reason_code": None})
+        m.count_chat({"agents": ["notice_qa"], "outcome": "held", "reason_code": "NO_EVIDENCE"})
+        m.count_chat({"agents": ["eligibility", "notice_qa"], "outcome": "held", "reason_code": "NO_EVIDENCE"})
+        m.count_chat({"agents": [], "outcome": "refused", "reason_code": "INJECTION_BLOCKED"})
+        text = m.render().decode()
+        self.assertIn('jiwongak_chat_outcomes_total{agent="notice_qa",outcome="held",reason="NO_EVIDENCE"} 2.0', text)
+        self.assertIn('agent="none",outcome="refused",reason="INJECTION_BLOCKED"', text)
+        chat = summarize(m.registry, grafana={})["chat"]
+        self.assertEqual(chat["total"], 4)
+        self.assertEqual(chat["notice_qa"], {"total": 3, "no_evidence": 2, "no_evidence_rate": 0.6667})
+        self.assertEqual(chat["by_outcome"], {"answered": 1, "held": 2, "refused": 1})
+
     def test_real_app_exposes_metrics_locally(self):
         from fastapi.testclient import TestClient
 

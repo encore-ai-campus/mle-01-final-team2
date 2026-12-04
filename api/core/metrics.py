@@ -2,6 +2,7 @@
 
 - HTTP: 요청 수·지연(라우트 템플릿 단위, 예: `/api/eligibility/{notice_id}`. 실제 ID는 넣지 않아 라벨 수가 늘지 않는다)
 - 판정: 사용자에게 돌려준 공고별 판정 수(`jiwongak_verdicts_total{verdict}`)
+- 채팅: 응답 결과 수(`jiwongak_chat_outcomes_total{agent,outcome,reason}`). 근거 없음 거절(reason=NO_EVIDENCE) 비율을 본다(2026-12-04, 기준값 0.56 지켜보기)
 - 데이터: 출처별 수집 후 지난 시간, 열린 공고 수·전체 공고 수, 정리층 스냅숏 날짜. 엔진이 이미 올라와 있을 때만 낸다(지표 때문에 엔진을 올리지 않는다)
 - 사용자 입력·질문·공고 본문·사용자 ID는 지표에 넣지 않는다
 - 보호: `METRICS_TOKEN`을 넣으면 `Authorization: Bearer <값>`이 있어야 열린다. 운영(prod)에서 비어 있으면 404(닫힘).
@@ -56,6 +57,8 @@ class Metrics:
         self.latency = Histogram("jiwongak_http_request_duration_seconds", "HTTP 요청 지연", ["method", "route"],
                                  buckets=BUCKETS, registry=self.registry)
         self.verdicts = Counter("jiwongak_verdicts_total", "응답한 공고별 판정 수", ["verdict"], registry=self.registry)
+        self.chat = Counter("jiwongak_chat_outcomes_total", "채팅 응답 결과 수(마지막 에이전트·결과·사유)", ["agent", "outcome", "reason"],
+                            registry=self.registry)
         if collector is not None:
             self.registry.register(collector)
 
@@ -66,6 +69,12 @@ class Metrics:
     def count_verdicts(self, verdicts) -> None:
         for v in verdicts:
             self.verdicts.labels(v).inc()
+
+    def count_chat(self, done: dict) -> None:
+        """done 이벤트 하나를 센다. 라벨은 정해진 값(에이전트 이름·결과·사유 코드)만 쓰고 질문·사용자는 넣지 않는다."""
+        agents = done.get("agents") or []
+        agent = str(agents[-1]) if agents else "none"
+        self.chat.labels(agent[:40], str(done.get("outcome") or "unknown")[:40], str(done.get("reason_code") or "none")[:60]).inc()
 
     def render(self) -> bytes:
         return generate_latest(self.registry)
