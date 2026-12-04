@@ -1,0 +1,25 @@
+{
+ "description": "K-Startup 업력·대상 연령 선택값 -> 기대 경계. tools/normalize_values.py의 business_age_structured·founder_age_structured가 받도록 만든 형식(evaluator.BUSINESS_AGE_ALL, AGE_OPTION_RANGES)에서 손으로 정했다. 범위는 [하한, 상한) 반열린 구간이다.",
+ "business_age": [
+  {"surface": "예비창업자,1년미만,2년미만,3년미만", "expected": {"parse_status": "OK", "pre_founder_allowed": true, "upper_exclusive_years": 3, "all_options": false, "filter_informative": true}},
+  {"surface": "3년미만", "expected": {"parse_status": "OK", "pre_founder_allowed": false, "upper_exclusive_years": 3, "all_options": false, "filter_informative": true}},
+  {"surface": "1년미만, 2년미만", "expected": {"parse_status": "OK", "pre_founder_allowed": false, "upper_exclusive_years": 2, "all_options": false, "filter_informative": true}},
+  {"surface": "예비창업자", "expected": {"parse_status": "OK", "pre_founder_allowed": true, "upper_exclusive_years": null, "all_options": false, "filter_informative": true}},
+  {"surface": "7년미만,10년미만", "expected": {"parse_status": "OK", "pre_founder_allowed": false, "upper_exclusive_years": 10, "all_options": false, "filter_informative": true}},
+  {"surface": "예비창업자,1년미만,2년미만,3년미만,5년미만,7년미만,10년미만", "expected": {"parse_status": "OK", "pre_founder_allowed": true, "upper_exclusive_years": 10, "all_options": true, "filter_informative": false}},
+  {"surface": "3년 미만", "expected": {"parse_status": "UNPARSED_OPTION"}, "note": "선택지에 없는 표기(띄어쓰기)는 추측하지 않는다"},
+  {"surface": "3년이내", "expected": {"parse_status": "UNPARSED_OPTION"}},
+  {"surface": "", "expected": null},
+  {"surface": null, "expected": null}
+ ],
+ "founder_age": [
+  {"surface": "만 20세 미만", "expected": {"parse_status": "OK", "allowed_ranges_half_open": [[0, 20]], "all_options": false, "filter_informative": true}},
+  {"surface": "만 20세 이상 ~ 만 39세 이하", "expected": {"parse_status": "OK", "allowed_ranges_half_open": [[20, 40]], "all_options": false, "filter_informative": true}},
+  {"surface": "만 40세 이상", "expected": {"parse_status": "OK", "allowed_ranges_half_open": [[40, 200]], "all_options": false, "filter_informative": true}},
+  {"surface": "만 20세 미만,만 20세 이상 ~ 만 39세 이하", "expected": {"parse_status": "OK", "allowed_ranges_half_open": [[0, 40]], "all_options": false, "filter_informative": true}, "note": "이어지는 구간은 합친다"},
+  {"surface": "만 20세 미만,만 40세 이상", "expected": {"parse_status": "OK", "allowed_ranges_half_open": [[0, 20], [40, 200]], "all_options": false, "filter_informative": true}},
+  {"surface": "만 20세 미만,만 20세 이상 ~ 만 39세 이하,만 40세 이상", "expected": {"parse_status": "OK", "allowed_ranges_half_open": [[0, 200]], "all_options": true, "filter_informative": false}},
+  {"surface": "만 39세 이하", "expected": {"parse_status": "UNPARSED_OPTION"}},
+  {"surface": "", "expected": null}
+ ]
+}
