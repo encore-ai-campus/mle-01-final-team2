@@ -27,25 +27,44 @@ class Resp:
 
 
 class FakeHttp:
-    """Storage 파일 목록을 들고 있다가 지우기 요청에 맞춰 줄인다. 부른 순서를 남긴다."""
+    """Storage 버킷 전체(여러 사용자 폴더)를 경로 목록으로 들고 Supabase 목록·지우기를 흉내 낸다. 부른 순서를 남긴다.
 
-    def __init__(self, files=(), fail=None):
-        self.files, self.calls, self.fail = list(files), [], fail
+    목록은 prefix 폴더 바로 아래 항목만 이름순으로 offset·limit만큼 준다. 하위 폴더는 id가 null인 항목이다(Supabase와 같다)."""
+
+    def __init__(self, files=(), fail=None, others=()):
+        self.paths = [f"{A}/{f}" for f in files] + list(others)
+        self.calls, self.fail, self.deleted_paths, self.delete_batches = [], fail, [], []
+
+    @property
+    def files(self):
+        return [p.split("/", 1)[1] for p in self.paths if p.startswith(f"{A}/")]
 
     def _r(self, kind):
         self.calls.append(kind)
         return Resp(500) if kind == self.fail else None
 
+    def _children(self, folder):
+        files, dirs = set(), set()
+        for p in self.paths:
+            if p.startswith(folder + "/"):
+                head, _, rest = p[len(folder) + 1:].partition("/")
+                (dirs if rest else files).add(head)
+        items = [{"name": d, "id": None} for d in dirs] + [{"name": f, "id": f"id-{folder}/{f}", "metadata": {}} for f in files]
+        return sorted(items, key=lambda o: o["name"])
+
     def post(self, url, headers=None, json=None):
         if "/audit_logs" in url:
             self.audit = json
             return self._r("audit") or Resp(201)
-        return self._r("list") or Resp(200, [{"name": n} for n in self.files[:json["limit"]]])
+        self.list_bodies = getattr(self, "list_bodies", []) + [json]
+        off, lim = json.get("offset", 0), json["limit"]
+        return self._r("list") or Resp(200, self._children(json["prefix"])[off:off + lim])
 
     def request(self, method, url, headers=None, json=None):
-        gone = {p.split("/", 1)[1] for p in json["prefixes"]}
-        self.files = [f for f in self.files if f not in gone]
-        self.deleted_paths = json["prefixes"]
+        gone = set(json["prefixes"])
+        self.delete_batches.append(list(json["prefixes"]))
+        self.paths = [p for p in self.paths if p not in gone]
+        self.deleted_paths = self.deleted_paths + list(json["prefixes"])
         return self._r("remove") or Resp(200, [])
 
     def delete(self, url, headers=None):
@@ -78,6 +97,44 @@ class AccountDeleteTest(unittest.TestCase):
         self.assertTrue(self.http.user_url.endswith(f"/auth/v1/admin/users/{A}"))
         self.assertEqual(self.http.audit[0]["action"], "account.delete")
         self.assertNotIn("email", self.http.audit[0])
+
+    def test_paginates_over_100_files(self):
+        """100개를 넘어도(250개) 끝까지 목록을 넘겨 모두 지운다. 지우기도 한 번에 100개 이하."""
+        self.http.paths = [f"{A}/{i:04d}-f.pdf" for i in range(250)]
+        r = self.c.request("DELETE", "/api/me/account", json={"confirm": "탈퇴"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["documents_deleted"], 250)
+        self.assertEqual(self.http.files, [])
+        self.assertTrue(all(len(b) <= account.PAGE for b in self.http.delete_batches))
+        self.assertEqual(sorted({b["offset"] for b in self.http.list_bodies}), [0, 100, 200])
+
+    def test_nested_folders_are_emptied(self):
+        self.http.paths = [f"{A}/top.pdf", f"{A}/sub/a.pdf", f"{A}/sub/deeper/b.pdf"] + [f"{A}/sub/{i:03d}.png" for i in range(120)]
+        r = self.c.request("DELETE", "/api/me/account", json={"confirm": "탈퇴"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["documents_deleted"], 123)
+        self.assertEqual(self.http.files, [])
+        self.assertNotIn(f"{A}/sub", self.http.deleted_paths)  # 폴더 이름이 아니라 파일 경로로 지운다
+
+    def test_only_own_prefix_is_touched(self):
+        """남의 폴더(이름이 비슷한 것 포함)는 목록에도 지우기에도 들어가지 않는다."""
+        other = "00000000-0000-0000-0000-00000000000b"
+        others = [f"{other}/x.pdf", f"{other}/sub/y.pdf", f"{A}x/z.pdf"]  # 마지막은 내 ID로 시작하지만 다른 폴더
+        self.http.paths += others
+        r = self.c.request("DELETE", "/api/me/account", json={"confirm": "탈퇴"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["documents_deleted"], 2)
+        self.assertTrue(all(p.startswith(f"{A}/") for p in self.http.deleted_paths))
+        self.assertEqual(sorted(self.http.paths), sorted(others))
+        self.assertTrue(all(b["prefix"] == A or b["prefix"].startswith(f"{A}/") for b in self.http.list_bodies))
+
+    def test_files_that_never_go_away_fail_before_user_delete(self):
+        """지워도 계속 남으면(끝없이 돌지 않고) 502, 계정은 지우지 않는다."""
+        self.http.request = lambda method, url, headers=None, json=None: (self.http.calls.append("remove"), Resp(200, []))[1]
+        r = self.c.request("DELETE", "/api/me/account", json={"confirm": "탈퇴"})
+        self.assertEqual(r.status_code, 502)
+        self.assertNotIn("auth", self.http.calls)
+        self.assertEqual(self.http.calls.count("remove"), account.MAX_ROUNDS)
 
     def test_failure_returns_502_and_keeps_user(self):
         self.http.fail = "remove"
