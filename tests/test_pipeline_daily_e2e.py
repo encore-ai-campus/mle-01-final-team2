@@ -1,0 +1,236 @@
+"""일일 파이프라인 끝에서 끝 시험: daily.main()을 바깥 단계(수집·도구 실행·Aura·Supabase·메일)를 모두 가짜로 바꿔 돌린다.
+
+- 성공: data/cleaned/LATEST가 새 스냅숏으로 원자적으로(같은 폴더 임시 파일 → os.replace) 바뀐다
+- 검증 실패: 어제 LATEST 그대로, 종료 코드 1, 알림
+- 그래프 내보내기 실패: LATEST는 바뀌고 degraded(종료 코드 2), 실행 요약에 degraded_steps, 알림 훅 호출
+- 예상 못 한 오류: 어제 LATEST로 되돌림, 종료 코드 1
+- 수집 일시 실패: 종료 코드 75, --retry-pending이면 알림을 미룬다
+
+네트워크(Neo4j·Supabase·AWS·수집 사이트)에는 닿지 않는다. 임시 폴더만 쓴다.
+실행: python -m unittest tests.test_pipeline_daily_e2e -v
+"""
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from tools.pipeline import archive as A
+from tools.pipeline import daily as D
+
+PREV, PREV_RAW, NEW_RAW, NEW = "20261203", "20261203_053000", "20261204_053000", "20261204"
+
+
+def notice(nid, source="KSTARTUP", is_open=True):
+    return {"notice_id": nid, "source_system": source, "is_open": is_open, "application_end": "2026-12-31",
+            "apply_status_kind": "DATE_RANGE", "title": nid}
+
+
+def write_snapshot(d: Path, ids, report_extra=None):
+    d.mkdir(parents=True, exist_ok=True)
+    ns = [notice(i) for i in ids]
+    (d / "notices.jsonl").write_text("".join(json.dumps(n, ensure_ascii=False) + "\n" for n in ns), encoding="utf-8")
+    (d / "chunks.jsonl").write_text("".join(json.dumps({"chunk_id": f"{i}#0", "notice_id": i, "source_system": "KSTARTUP",
+                                                         "text": "본문", "is_open": True}, ensure_ascii=False) + "\n" for i in ids),
+                                    encoding="utf-8")
+    v = {"notice_count": len(ids), "chunk_count": len(ids), "open_by_source": {"KSTARTUP": len(ids)},
+         "notices_by_source": {"KSTARTUP": len(ids)}, **(report_extra or {})}
+    (d / "cleaning_report.json").write_text(json.dumps({"validation": v}), encoding="utf-8")
+
+
+class DailyEndToEndTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        data = self.tmp / "data"
+        self.biz, self.ks, self.cleaned = data / "bizinfo", data / "kstartup", data / "cleaned"
+        self.archive_dir = data / "archive" / "closed"
+        # 어제 상태: 서비스 중인 스냅숏과 기업마당 원본
+        write_snapshot(self.cleaned / PREV, [f"K:{i}" for i in range(30)])
+        (self.cleaned / "LATEST").write_text(PREV, encoding="utf-8")
+        (self.biz / "raw" / PREV_RAW).mkdir(parents=True)
+        (self.biz / "raw" / PREV_RAW / "manifest.json").write_text(json.dumps({"complete": True}), encoding="utf-8")
+        (self.biz / "raw" / "LATEST").write_text(PREV_RAW, encoding="utf-8")
+        # 도구별 가짜 동작: 이름 → 종료 코드(또는 예외)
+        self.rc: dict[str, object] = {}
+        self.calls: list[str] = []
+        self.report_extra: dict = {}
+        self.bizinfo_complete = True
+        self.alerts: list[tuple[str, str]] = []
+        self.summaries: list[dict] = []
+        self.runs: list = []
+        runs = self.runs
+
+        class Run(D.Run):
+            def __init__(self, out):
+                super().__init__(out)
+                runs.append(self)
+
+        real_split = A.split
+        patches = [
+            mock.patch.object(D, "DATA", data), mock.patch.object(D, "BIZ", self.biz), mock.patch.object(D, "KS", self.ks),
+            mock.patch.object(D, "CLEANED", self.cleaned), mock.patch.object(D, "RUNS", data / "pipeline" / "runs"),
+            mock.patch.object(D, "Run", Run), mock.patch("sys.stdout", new_callable=io.StringIO),  # 진행 출력은 감춘다
+            mock.patch.object(D.subprocess, "run", side_effect=self.fake_run),
+            mock.patch.object(D.archive, "split", side_effect=lambda snap, today: real_split(snap, today, self.archive_dir)),
+            mock.patch.object(D, "aura_host", return_value="aura.invalid"),
+            mock.patch.object(D, "push_summary", side_effect=lambda run, key, s: self.summaries.append(s)),
+            mock.patch.object(D.notify, "send_alert", side_effect=lambda subj, body: self.alerts.append((subj, body)) or "sent"),
+        ]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def tearDown(self):
+        for r in self.runs:
+            r.log.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    # ---------- 가짜 하위 도구 ----------
+    def fake_run(self, cmd, **kw):
+        args = cmd[1:]
+        name = args[1] if args[0] == "-m" else args[0]
+        self.calls.append(name)
+        rc = self.rc.get(name, 0)
+        if isinstance(rc, BaseException):
+            raise rc
+        if rc == 0:
+            self.side_effect(name)
+        return subprocess.CompletedProcess(cmd, rc, "", "")
+
+    def side_effect(self, name):
+        if name == "tools/collect_bizinfo.py":
+            d = self.biz / "raw" / NEW_RAW
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "manifest.json").write_text(json.dumps({"complete": self.bizinfo_complete}), encoding="utf-8")
+            (self.biz / "raw" / "LATEST").write_text(NEW_RAW, encoding="utf-8")
+        elif name == "tools/collect_kstartup_full.py":
+            d = self.ks / "raw" / f"{NEW}_full"
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "manifest.json").write_text(json.dumps({"complete": True}), encoding="utf-8")
+        elif name == "tools/preprocess_notices.py":
+            write_snapshot(self.cleaned / NEW, [f"K:{i}" for i in range(32)], self.report_extra)
+
+    def latest(self) -> str:
+        return (self.cleaned / "LATEST").read_text(encoding="utf-8").strip()
+
+    def main(self, *extra) -> int:
+        return D.main(["--skip-attachments", "--no-embed", *extra])
+
+    def report(self) -> dict:
+        return json.loads((self.runs[-1].out / "report.json").read_text(encoding="utf-8"))
+
+    # ---------- 시험 ----------
+    def test_success_swaps_latest_atomically(self):
+        with mock.patch.object(D.os, "replace", wraps=os.replace) as rep:
+            rc = self.main()
+        self.assertEqual(rc, D.EXIT_OK)
+        self.assertEqual(self.latest(), NEW)
+        self.assertIn(self.cleaned / "LATEST", [Path(c.args[1]) for c in rep.call_args_list])
+        src = [Path(c.args[0]) for c in rep.call_args_list if Path(c.args[1]) == self.cleaned / "LATEST"][0]
+        self.assertEqual(src.parent, self.cleaned)  # 같은 폴더의 임시 파일에서 바꿔 끼운다
+        self.assertEqual([p.name for p in self.cleaned.iterdir() if p.name.endswith(".tmp")], [])
+        self.assertEqual(self.alerts, [])
+        r = self.report()
+        self.assertEqual((r["status"], r["degraded_steps"]), ("ok", []))
+        self.assertEqual(self.summaries[-1]["degraded_steps"], [])
+        self.assertIn("tools/sync_graph_neo4j.py", self.calls)
+        self.assertIn("tools/record_ingest_runs.py", self.calls)
+
+    def test_validation_failure_keeps_yesterday(self):
+        self.report_extra = {"notice_id_duplicates": 2}
+        rc = self.main()
+        self.assertEqual(rc, D.EXIT_FAIL)
+        self.assertEqual(self.latest(), PREV)
+        self.assertNotIn("tools/graphrag/build.py", self.calls)
+        self.assertEqual(self.report()["status"], "fail")
+        self.assertFalse(self.report()["transient"])  # 검증 실패는 다시 돌리지 않는다
+        self.assertEqual(len(self.alerts), 1)
+
+    def test_graph_failure_is_degraded_and_alerts(self):
+        self.rc["tools/graphrag/build.py"] = 1
+        rc = self.main()
+        self.assertEqual(rc, D.EXIT_DEGRADED)
+        self.assertEqual(self.latest(), NEW)  # 새 공고는 서비스한다(이유는 daily.py 머리말)
+        r = self.report()
+        self.assertEqual(r["status"], "degraded")
+        self.assertEqual(r["degraded_steps"], ["graph_export", "aura_sync"])  # 그래프가 없으니 Aura도 못 씀
+        self.assertNotIn("tools/sync_graph_neo4j.py", self.calls)
+        self.assertEqual(self.summaries[-1]["status"], "degraded")
+        self.assertEqual(self.summaries[-1]["degraded_steps"], ["graph_export", "aura_sync"])
+        self.assertEqual(len(self.alerts), 1)
+        self.assertIn("degraded", self.alerts[0][0])
+        self.assertIn("graph_export", self.alerts[0][1])
+
+    def test_supabase_failure_is_degraded(self):
+        self.rc["tools/sync_review_queue_supabase.py"] = 1
+        self.assertEqual(self.main(), D.EXIT_DEGRADED)
+        self.assertEqual(self.report()["degraded_steps"], ["review_queue_supabase"])
+        self.assertEqual(len(self.alerts), 1)
+
+    def test_unexpected_exception_restores_yesterday(self):
+        self.rc["tools/graphrag/build.py"] = RuntimeError("boom")  # LATEST를 바꾼 뒤 터진다
+        rc = self.main()
+        self.assertEqual(rc, D.EXIT_FAIL)
+        self.assertEqual(self.latest(), PREV)
+        self.assertEqual(self.report()["status"], "fail")
+        self.assertEqual(len(self.alerts), 1)
+
+    def test_transient_collect_failure_defers_alert_when_retry_pending(self):
+        self.rc["tools/collect_bizinfo.py"] = 1
+        self.assertEqual(self.main("--retry-pending"), D.EXIT_TRANSIENT)
+        self.assertEqual(self.latest(), PREV)
+        self.assertEqual((self.biz / "raw" / "LATEST").read_text(encoding="utf-8"), PREV_RAW)
+        self.assertEqual(self.alerts, [])  # pipeline.sh가 다시 돌린 결과로 알린다
+        self.assertEqual(self.main(), D.EXIT_TRANSIENT)  # 마지막 시도
+        self.assertEqual(len(self.alerts), 1)
+
+    def test_incomplete_collect_restores_raw_latest(self):
+        self.bizinfo_complete = False
+        self.assertEqual(self.main("--retry-pending"), D.EXIT_TRANSIENT)
+        self.assertEqual((self.biz / "raw" / "LATEST").read_text(encoding="utf-8"), PREV_RAW)
+        self.assertNotIn("tools/parse_bizinfo.py", self.calls)
+
+
+class WriteLatestTests(unittest.TestCase):
+    def test_replaces_without_leftover(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        (d / "LATEST").write_text("old", encoding="utf-8")
+        D.write_latest(d / "LATEST", "new")
+        self.assertEqual((d / "LATEST").read_text(encoding="utf-8"), "new")
+        self.assertEqual(sorted(p.name for p in d.iterdir()), ["LATEST"])
+
+
+class NotifyTests(unittest.TestCase):
+    def test_skip_without_settings(self):
+        from tools.pipeline import notify
+
+        self.assertEqual(notify.send_alert("s", "b", env={}), "skip")
+        self.assertEqual(notify.send_alert("s", "b", env={"PIPELINE_ALERT_TO": "a@example.com"}), "skip")  # 보내는 주소 없음
+        self.assertEqual(notify.recipients({"PIPELINE_ALERT_TO": " a@example.com, ,b@example.com "}),
+                         ["a@example.com", "b@example.com"])
+
+    def test_send_uses_ses_and_swallows_errors(self):
+        from tools.pipeline import notify
+
+        client = mock.MagicMock()
+        fake_boto3 = mock.MagicMock(client=mock.MagicMock(return_value=client))
+        env = {"PIPELINE_ALERT_TO": "a@example.com", "ALERT_EMAIL_FROM": "alerts@example.com"}
+        with mock.patch.dict(sys.modules, {"boto3": fake_boto3}):
+            self.assertEqual(notify.send_alert("제목", "본문", env=env), "sent")
+            kw = client.send_email.call_args.kwargs
+            self.assertEqual(kw["Destination"], {"ToAddresses": ["a@example.com"]})
+            client.send_email.side_effect = RuntimeError("x")
+            self.assertEqual(notify.send_alert("제목", "본문", env=env), "error:RuntimeError")
+
+
+if __name__ == "__main__":
+    unittest.main()
