@@ -13,7 +13,7 @@
 - P4 `--run-remaining`은 현재 `ids[1:]`을 선택한다. 요청 장부에 ordinal 2, 3이 이미 있어 기존 응답 중복 방지 검사에 걸릴 수 있으므로 수정 전 실행하지 않는다.
 - 실행·평가 관련 코드는 다수 미추적 상태이고, 현재 작업 트리에는 이 작업과 별개인 수정 사항도 있다. 공유 준비 목록은 §10을 확인하고, 커밋·푸시는 수행하지 않았다.
 
-세부 장애 절차는 [Troubleshooting](CONDITION_EXTRACTION_TROUBLESHOOTING.md), 우선순위별 작업은 [Next TODO](CONDITION_EXTRACTION_NEXT_TODO.md)를 참조한다.
+세부 장애 절차는 [Troubleshooting](CONDITION_EXTRACTION_TROUBLESHOOTING.md), 우선순위별 작업은 [Next TODO](old/condition_20261126/CONDITION_EXTRACTION_NEXT_TODO.md)를 참조한다.
 
 ## 2. 작업 이력과 산출물 위치
 
@@ -24,7 +24,7 @@
 | 조건 스키마 v1.0/v1.1 | 공통 조건, 논리 그룹, 공고별 조건 집합과 검수·평가 스키마를 분리했다. v1.1은 temporal 및 평가/충족 시점 등을 포함한다. | `schemas/conditions/condition-v1.schema.json`, `condition-v1.1.schema.json`, `condition-common-v1*.schema.json`, `notice-condition-set-v1*.schema.json`; 상세는 `docs/condition/CONDITION_SCHEMA_V1.md` 및 `docs/CONDITION_EVALUATION_V11_POLICY.md` |
 | 조건 입력·골든셋 | 추출 입력 및 검토 가능한 개발 정답셋을 만들었다. 파일럿 10건과 개발용 30건은 다른 범위다. | 입력: `data/condition_inputs/v2/20261126/extraction_inputs.jsonl`; 정답: `data/goldsets/conditions/v1.1/20261126/final30/development/`; 파일럿 ID: `data/evaluations/conditions/v1.1/20261126/llm_pilot_preparation/development/pilot_notice_ids.json` |
 | 규칙 추출·개선 실험 | 기존 규칙 v1과 개선 규칙 E를 비교했다. 개발 10건 평가를 30건 전체 평가와 혼동하지 않는다. | `data/evaluations/conditions/v1.1/20261126/development/baseline_v1/`, `rule_improved_2_5c/`; 규칙 추출 결과·상세 보고 참조 |
-| LLM 추출기·P12 | OpenAI 호환 provider, 중간/최종 검증, 요청 장부, 응답 보존, 실패 산출물 및 실행 계보를 구현했다. P12는 10건 응답을 확보했고 178507의 `UNKNOWN` operator는 스키마 위반 실패로 보존해 평가 입력에서 빈 예측으로 처리했다. | `tools/extract_condition_candidates_llm.py`, `tools/run_condition_llm_p12.py`; P12: `.../llm_pilot_2_5c3_r2_p12/`; 기존 추출기 안내 `docs/CONDITION_LLM_EXTRACTOR_PILOT_20261126.md` |
+| LLM 추출기·P12 | OpenAI 호환 provider, 중간/최종 검증, 요청 장부, 응답 보존, 실패 산출물 및 실행 계보를 구현했다. P12는 10건 응답을 확보했고 178507의 `UNKNOWN` operator는 스키마 위반 실패로 보존해 평가 입력에서 빈 예측으로 처리했다. | `tools/extract_condition_candidates_llm.py`, `tools/run_condition_llm_p12.py`; P12: `.../llm_pilot_2_5c3_r2_p12/`; 기존 추출기 안내 `docs/old/condition_20261126/CONDITION_LLM_EXTRACTOR_PILOT_20261126.md` |
 | P12 오류 진단 | 속성·근거·스키마·실행 상태 문제를 공고 단위로 추적했다. | `tools/diagnose_condition_llm_p12.py`; `.../llm_pilot_2_5c3d1_diagnosis/` |
 | 표준 표현 draft 및 N0–N5 | draft-v1 계약에서 안전한 실험 subset을 사용해 단위·값·범위·alias 정규화를 비교했다. 운영 기본값이나 골든셋은 바꾸지 않았다. N1/N5가 단위 표현을 정규화해 F1 6.38%였고 나머지는 기준 P12 2.13%와 같았다. | `schemas/conditions/contracts/draft-v1/`, `tools/condition_safe_normalization_experiment.py`, `tools/run_condition_normalization_experiments.py`; 결과 `.../condition_normalization_2_5c3d2c_v1/`; draft는 미승격 |
 | 논리 평가 adapter | 원본 논리 산출물 구조 전달을 개선한 별도 평가 adapter를 구현했다. 다만 LLM strict 그룹/관계 F1은 여전히 0%였다. | `tools/condition_logic_evaluation_adapter.py`, `tools/run_logic_adapter_experiments.py`; `.../logic_adapter_2_5c3d3_v1/`; 미지원 예외 효과·미해결 관계는 미측정으로 남김 |
@@ -111,7 +111,7 @@ P4 변경 시 관련 offline 회귀 테스트는 다음과 같이 실행한다(�
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-`docs/CONDITION_LLM_EXTRACTOR_PILOT_20261126.md`에 기록된 217개 전체 테스트 결과는 이전 상태의 기록이며, 이번 handover 작성 중 테스트를 재실행한 결과가 아니다. P4 관련 테스트도 새 source 변경 후 다시 실행해야 한다.
+`docs/old/condition_20261126/CONDITION_LLM_EXTRACTOR_PILOT_20261126.md`에 기록된 217개 전체 테스트 결과는 이전 상태의 기록이며, 이번 handover 작성 중 테스트를 재실행한 결과가 아니다. P4 관련 테스트도 새 source 변경 후 다시 실행해야 한다.
 
 조건 strict evaluator 정책/사전검사는 `tools/evaluate_condition_pipeline_v11.py`이며, 정책 설명과 실행 예시는 [CONDITION_EVALUATION_V11_POLICY.md](CONDITION_EVALUATION_V11_POLICY.md)에 있다. Goldset·입력 고정 해시 검사가 실패하면 점수 생성 전에 원인을 조사한다.
 
@@ -134,7 +134,7 @@ P4 변경 시 관련 offline 회귀 테스트는 다음과 같이 실행한다(�
 | `.../llm_pilot_2_5c3_r2_p12/` | 부모 P12 원본 응답, 요청 장부, 검증/평가 | 작업 트리에서 미추적 subtree 있음. 원본 보존, 13/13 사용 |
 | `.../llm_pilot_2_5c3d5a_p4/` | 신규 P4 manifest, 장부, `responses.jsonl`, preflight, runbook, notice별 하위 결과 | 미추적 subtree; 응답 공유 전 데이터/저장소 정책 검토, 수정 금지 |
 | `tests/test_condition_llm_p4_pilot.py` | P4 오프라인 통합 및 예산/실행 흐름 테스트 | 미추적; 다음 수정은 임시 장부/경로에서 검증 |
-| `docs/CONDITION_LLM_EXTRACTOR_PILOT_20261126.md` | 이전 LLM 파일럿 사용·회귀 기록 | 기존 문서. 이 handover는 P4 후속 내용을 보충 |
+| `docs/old/condition_20261126/CONDITION_LLM_EXTRACTOR_PILOT_20261126.md` | 이전 LLM 파일럿 사용·회귀 기록 | 기존 문서. 이 handover는 P4 후속 내용을 보충 |
 | `docs/CONDITION_EVALUATION_V11_POLICY.md` | exact/partial, logic 및 v1.1 평가 정책 | 기존 문서. 평가 해석 전 필독 |
 
 `...`는 `data/evaluations/conditions/v1.1/20261126/development/`를 뜻한다.
@@ -154,8 +154,8 @@ P4 변경 시 관련 offline 회귀 테스트는 다음과 같이 실행한다(�
 
 - 데이터 정규화 전체 설계: `docs/SUPPORT_DATA_NORMALIZATION_V1.md`
 - 조건 스키마/입력/골든셋/추출 작업 일지: `docs/condition/CONDITION_SCHEMA_V1.md`, `CONDITION_INPUTS_STAGE_2_1_FINAL.md`, `CONDITION_GOLDSET_STAGE_2_4_REPORT.md`, `WORKLOG_20261125_CONDITION_PIPELINE.md`
-- LLM P12 실행 가이드 및 평가 규칙: `docs/CONDITION_LLM_EXTRACTOR_PILOT_20261126.md`, `docs/CONDITION_EVALUATION_V11_POLICY.md`
-- P12 실행 준비 및 차단 이력: `docs/CONDITION_LLM_PILOT_R2_READINESS_20261126.md`, `docs/CONDITION_LLM_PILOT_R2_RETRY_READY_20261126.md`
+- LLM P12 실행 가이드 및 평가 규칙: `docs/old/condition_20261126/CONDITION_LLM_EXTRACTOR_PILOT_20261126.md`, `docs/CONDITION_EVALUATION_V11_POLICY.md`
+- P12 실행 준비 및 차단 이력: `docs/old/condition_20261126/CONDITION_LLM_PILOT_R2_READINESS_20261126.md`, `docs/old/condition_20261126/CONDITION_LLM_PILOT_R2_RETRY_READY_20261126.md`
 - 이 문서들은 기존 설계/결과를 복제하지 않고 현재 P4 handover 상태, 장애, 인계 순서를 덧붙인다.
 
 ## 10. Git 공유 준비 스냅샷
