@@ -1,0 +1,2693 @@
+{
+ "meta": {
+  "date": "2026-12-04 11:51",
+  "split": "test",
+  "repeat": 4,
+  "repeat_requested": 4,
+  "versions": [
+   "v1",
+   "v2"
+  ],
+  "retrieval_mode": "hybrid",
+  "top_k": 8,
+  "grade_votes": 1,
+  "prompt_version": "notice-qa-v0.4",
+  "data_snapshot": "20261130",
+  "llm_calls_total": 254,
+  "embed_calls_total": 98,
+  "tokens_in_total": 201041,
+  "tokens_out_total": 19831
+ },
+ "versions": {
+  "v1": {
+   "summary": {
+    "retrieval": {
+     "questions": 19,
+     "chunk_jaccard_mean": 1.0,
+     "chunk_jaccard_min": 1.0,
+     "notice_jaccard_mean": 1.0,
+     "set_changed_share": 0.0,
+     "order_changed_share": 0.0,
+     "max_rank_shift": 0
+    },
+    "grade": {
+     "abstain_flip_share": 0.0,
+     "abstain_flip_qids": [],
+     "kept_change_share": 0.0526,
+     "kept_jaccard_mean": 0.9611,
+     "rewrite_flip_share": 0.0,
+     "outcome_flip_share": 0.0,
+     "label_agreement_mean": null
+    },
+    "answer": {
+     "questions_compared": 19,
+     "exact_same_share": 0.0,
+     "cite_change_share": 0.6316,
+     "cite_jaccard_mean": 0.7003,
+     "len_sd_mean": 52.4,
+     "len_cv_mean": 0.2392,
+     "difflib_mean": 0.6935,
+     "difflib_min": 0.2547,
+     "token_jaccard_mean": 0.4797,
+     "token_jaccard_min": 0.1471
+    }
+   },
+   "run_metrics": {
+    "evidence_f1": {
+     "mean": 0.7162,
+     "sd": 0.0046,
+     "runs": [
+      0.7231,
+      0.7121,
+      0.7176,
+      0.7121
+     ]
+    },
+    "evidence_precision": {
+     "mean": 0.7675,
+     "sd": 0.0104,
+     "runs": [
+      0.7833,
+      0.7581,
+      0.7705,
+      0.7581
+     ]
+    },
+    "evidence_recall": {
+     "mean": 0.6714,
+     "sd": 0.0,
+     "runs": [
+      0.6714,
+      0.6714,
+      0.6714,
+      0.6714
+     ]
+    },
+    "abstain_f1": {
+     "mean": 0.0,
+     "sd": 0.0,
+     "runs": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "answered_share": {
+     "mean": 1.0,
+     "sd": 0.0,
+     "runs": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "held_share": {
+     "mean": 0.0,
+     "sd": 0.0,
+     "runs": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "degraded_share": {
+     "mean": 0.0,
+     "sd": 0.0,
+     "runs": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "cited_sentence_share": {
+     "mean": 0.6741,
+     "sd": 0.0317,
+     "runs": [
+      0.6571,
+      0.7273,
+      0.6452,
+      0.6667
+     ]
+    },
+    "citation_relevant_share": {
+     "mean": 0.7815,
+     "sd": 0.0414,
+     "runs": [
+      0.8261,
+      0.7857,
+      0.8,
+      0.7143
+     ]
+    },
+    "numeric_supported_share": {
+     "mean": 1.0,
+     "sd": 0.0,
+     "runs": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "guarantee_phrases": {
+     "mean": 0,
+     "sd": 0.0,
+     "runs": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "llm_calls": {
+     "mean": 20,
+     "sd": 0.0,
+     "runs": [
+      20,
+      20,
+      20,
+      20
+     ]
+    },
+    "errors": {
+     "mean": 0,
+     "sd": 0.0,
+     "runs": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "latency_p50_s": {
+     "mean": 1.8075,
+     "sd": 0.1264,
+     "runs": [
+      2.0,
+      1.71,
+      1.84,
+      1.68
+     ]
+    }
+   },
+   "top5_unstable": [
+    {
+     "qid": "N06",
+     "query": "아파트 층간소음 분쟁 조정 신청",
+     "kind": "negative",
+     "instability": 1.3189,
+     "outcomes": [
+      "answered",
+      "answered",
+      "answered",
+      "answered"
+     ],
+     "abstain_flip": false,
+     "kept_changed": true,
+     "rewrite_flip": false,
+     "label_agreement": null,
+     "retrieval_jaccard": 1.0,
+     "answer_difflib": 0.6811,
+     "cite_changed": false
+    },
+    {
+     "qid": "Q10",
+     "query": "중소기업 정책자금 융자",
+     "kind": "normal",
+     "instability": 1.0724,
+     "outcomes": [
+      "answered",
+      "answered",
+      "answered",
+      "answered"
+     ],
+     "abstain_flip": false,
+     "kept_changed": false,
+     "rewrite_flip": false,
+     "label_agreement": null,
+     "retrieval_jaccard": 1.0,
+     "answer_difflib": 0.4276,
+     "cite_changed": true
+    },
+    {
+     "qid": "Q18",
+     "query": "콘텐츠 게임 제작 지원",
+     "kind": "normal",
+     "instability": 1.0407,
+     "outcomes": [
+      "answered",
+      "answered",
+      "answered",
+      "answered"
+     ],
+     "abstain_flip": false,
+     "kept_changed": false,
+     "rewrite_flip": false,
+     "label_agreement": null,
+     "retrieval_jaccard": 1.0,
+     "answer_difflib": 0.4593,
+     "cite_changed": true
+    },
+    {
+     "qid": "Q02",
+     "query": "창업 3년 이내 초기창업기업 지원사업",
+     "kind": "normal",
+     "instability": 0.9455,
+     "outcomes": [
+      "answered",
+      "answered",
+      "answered",
+      "answered"
+     ],
+     "abstain_flip": false,
+     "kept_changed": false,
+     "rewrite_flip": false,
+     "label_agreement": null,
+     "retrieval_jaccard": 1.0,
+     "answer_difflib": 0.5545,
+     "cite_changed": true
+    },
+    {
+     "qid": "Q15",
+     "query": "인공지능 AI 기업 지원",
+     "kind": "normal",
+     "instability": 0.9096,
+     "outcomes": [
+      "answered",
+      "answered",
+      "answered",
+      "answered"
+     ],
+     "abstain_flip": false,
+     "kept_changed": false,
+     "rewrite_flip": false,
+     "label_agreement": null,
+     "retrieval_jaccard": 1.0,
+     "answer_difflib": 0.5904,
+     "cite_changed": true
+    }
+   ],
+   "per_question": {
+    "Q02": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.5,
+       "min": 0.0
+      },
+      "len_mean": 152,
+      "len_sd": 49.6,
+      "difflib": {
+       "mean": 0.5545,
+       "min": 0.2547
+      },
+      "token_jaccard": {
+       "mean": 0.3412,
+       "min": 0.1579
+      }
+     },
+     "instability": 0.9455,
+     "kind": "normal"
+    },
+    "Q05": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": false,
+      "cite_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "len_mean": 163.2,
+      "len_sd": 11.7,
+      "difflib": {
+       "mean": 0.9569,
+       "min": 0.9137
+      },
+      "token_jaccard": {
+       "mean": 0.9,
+       "min": 0.8
+      }
+     },
+     "instability": 0.0431,
+     "kind": "normal"
+    },
+    "Q10": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.3333,
+       "min": 0.0
+      },
+      "len_mean": 151.8,
+      "len_sd": 75.9,
+      "difflib": {
+       "mean": 0.4276,
+       "min": 0.2778
+      },
+      "token_jaccard": {
+       "mean": 0.2837,
+       "min": 0.1667
+      }
+     },
+     "instability": 1.0724,
+     "kind": "normal"
+    },
+    "Q12": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.75,
+       "min": 0.5
+      },
+      "len_mean": 194.2,
+      "len_sd": 62.2,
+      "difflib": {
+       "mean": 0.706,
+       "min": 0.5346
+      },
+      "token_jaccard": {
+       "mean": 0.492,
+       "min": 0.2826
+      }
+     },
+     "instability": 0.794,
+     "kind": "normal"
+    },
+    "Q14": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.6667,
+       "min": 0.3333
+      },
+      "len_mean": 242,
+      "len_sd": 26.5,
+      "difflib": {
+       "mean": 0.7515,
+       "min": 0.6761
+      },
+      "token_jaccard": {
+       "mean": 0.4543,
+       "min": 0.3659
+      }
+     },
+     "instability": 0.7485,
+     "kind": "normal"
+    },
+    "Q15": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.5556,
+       "min": 0.3333
+      },
+      "len_mean": 238,
+      "len_sd": 76.4,
+      "difflib": {
+       "mean": 0.5904,
+       "min": 0.4591
+      },
+      "token_jaccard": {
+       "mean": 0.3643,
+       "min": 0.1471
+      }
+     },
+     "instability": 0.9096,
+     "kind": "normal"
+    },
+    "Q16": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": false,
+      "cite_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "len_mean": 203.8,
+      "len_sd": 16.4,
+      "difflib": {
+       "mean": 0.8818,
+       "min": 0.7897
+      },
+      "token_jaccard": {
+       "mean": 0.7664,
+       "min": 0.6279
+      }
+     },
+     "instability": 0.1182,
+     "kind": "normal"
+    },
+    "Q18": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.0,
+       "min": 0.0
+      },
+      "len_mean": 153.2,
+      "len_sd": 51.1,
+      "difflib": {
+       "mean": 0.4593,
+       "min": 0.3636
+      },
+      "token_jaccard": {
+       "mean": 0.2724,
+       "min": 0.1905
+      }
+     },
+     "instability": 1.0407,
+     "kind": "normal"
+    },
+    "Q19": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.3333,
+       "min": 0.0
+      },
+      "len_mean": 152,
+      "len_sd": 14.9,
+      "difflib": {
+       "mean": 0.6567,
+       "min": 0.5
+      },
+      "token_jaccard": {
+       "mean": 0.3384,
+       "min": 0.2308
+      }
+     },
+     "instability": 0.8433,
+     "kind": "normal"
+    },
+    "Q26": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.75,
+       "min": 0.5
+      },
+      "len_mean": 174.5,
+      "len_sd": 31.6,
+      "difflib": {
+       "mean": 0.8366,
+       "min": 0.688
+      },
+      "token_jaccard": {
+       "mean": 0.5598,
+       "min": 0.4
+      }
+     },
+     "instability": 0.6634,
+     "kind": "normal"
+    },
+    "Q27": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.6667,
+       "min": 0.3333
+      },
+      "len_mean": 840,
+      "len_sd": 305.0,
+      "difflib": {
+       "mean": 0.6757,
+       "min": 0.4154
+      },
+      "token_jaccard": {
+       "mean": 0.5054,
+       "min": 0.2821
+      }
+     },
+     "instability": 0.8243,
+     "kind": "normal"
+    },
+    "Q28": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.5,
+       "min": 0.0
+      },
+      "len_mean": 146.5,
+      "len_sd": 95.7,
+      "difflib": {
+       "mean": 0.6053,
+       "min": 0.3333
+      },
+      "token_jaccard": {
+       "mean": 0.4923,
+       "min": 0.2619
+      }
+     },
+     "instability": 0.8947,
+     "kind": "normal"
+    },
+    "Q31": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": false,
+      "cite_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "len_mean": 156.5,
+      "len_sd": 12.5,
+      "difflib": {
+       "mean": 0.7432,
+       "min": 0.6031
+      },
+      "token_jaccard": {
+       "mean": 0.4569,
+       "min": 0.2162
+      }
+     },
+     "instability": 0.2568,
+     "kind": "normal"
+    },
+    "Q32": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.75,
+       "min": 0.5
+      },
+      "len_mean": 185.2,
+      "len_sd": 66.5,
+      "difflib": {
+       "mean": 0.6835,
+       "min": 0.5238
+      },
+      "token_jaccard": {
+       "mean": 0.4098,
+       "min": 0.3077
+      }
+     },
+     "instability": 0.8165,
+     "kind": "normal"
+    },
+    "Q34": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.5,
+       "min": 0.0
+      },
+      "len_mean": 179.2,
+      "len_sd": 48.8,
+      "difflib": {
+       "mean": 0.6175,
+       "min": 0.4028
+      },
+      "token_jaccard": {
+       "mean": 0.4006,
+       "min": 0.1957
+      }
+     },
+     "instability": 0.8825,
+     "kind": "normal"
+    },
+    "Q36": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": false,
+      "cite_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "len_mean": 164.2,
+      "len_sd": 13.7,
+      "difflib": {
+       "mean": 0.7954,
+       "min": 0.713
+      },
+      "token_jaccard": {
+       "mean": 0.4672,
+       "min": 0.3143
+      }
+     },
+     "instability": 0.2046,
+     "kind": "normal"
+    },
+    "N04": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": false,
+      "cite_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "len_mean": 84.5,
+      "len_sd": 11.3,
+      "difflib": {
+       "mean": 0.7644,
+       "min": 0.6203
+      },
+      "token_jaccard": {
+       "mean": 0.5467,
+       "min": 0.4
+      }
+     },
+     "instability": 0.2356,
+     "kind": "negative"
+    },
+    "N06": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": true,
+      "kept_jaccard": {
+       "mean": 0.2611,
+       "min": 0.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": false,
+      "cite_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "len_mean": 103.5,
+      "len_sd": 21.9,
+      "difflib": {
+       "mean": 0.6811,
+       "min": 0.5316
+      },
+      "token_jaccard": {
+       "mean": 0.451,
+       "min": 0.3143
+      }
+     },
+     "instability": 1.3189,
+     "kind": "negative"
+    },
+    "N07": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ]
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": false,
+      "cite_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "len_mean": 74.5,
+      "len_sd": 3.4,
+      "difflib": {
+       "mean": 0.7886,
+       "min": 0.5935
+      },
+      "token_jaccard": {
+       "mean": 0.6116,
+       "min": 0.4091
+      }
+     },
+     "instability": 0.2114,
+     "kind": "negative"
+    }
+   }
+  },
+  "v2": {
+   "summary": {
+    "retrieval": {
+     "questions": 19,
+     "chunk_jaccard_mean": 1.0,
+     "chunk_jaccard_min": 1.0,
+     "notice_jaccard_mean": 1.0,
+     "set_changed_share": 0.0,
+     "order_changed_share": 0.0,
+     "max_rank_shift": 0
+    },
+    "grade": {
+     "abstain_flip_share": 0.0526,
+     "abstain_flip_qids": [
+      "Q18"
+     ],
+     "kept_change_share": 0.3684,
+     "kept_jaccard_mean": 0.8896,
+     "rewrite_flip_share": 0.1053,
+     "outcome_flip_share": 0.0526,
+     "label_agreement_mean": 0.7763
+    },
+    "answer": {
+     "questions_compared": 16,
+     "exact_same_share": 0.0,
+     "cite_change_share": 0.5,
+     "cite_jaccard_mean": 0.7009,
+     "len_sd_mean": 74.8,
+     "len_cv_mean": 0.2536,
+     "difflib_mean": 0.6734,
+     "difflib_min": 0.1257,
+     "token_jaccard_mean": 0.4542,
+     "token_jaccard_min": 0.1124
+    }
+   },
+   "run_metrics": {
+    "evidence_f1": {
+     "mean": 0.7886,
+     "sd": 0.0316,
+     "runs": [
+      0.7619,
+      0.8031,
+      0.8333,
+      0.7559
+     ]
+    },
+    "evidence_precision": {
+     "mean": 0.8932,
+     "sd": 0.0158,
+     "runs": [
+      0.8889,
+      0.8947,
+      0.9167,
+      0.8727
+     ]
+    },
+    "evidence_recall": {
+     "mean": 0.7065,
+     "sd": 0.0417,
+     "runs": [
+      0.6667,
+      0.7286,
+      0.7639,
+      0.6667
+     ]
+    },
+    "abstain_f1": {
+     "mean": 0.9285,
+     "sd": 0.0715,
+     "runs": [
+      0.8571,
+      1.0,
+      1.0,
+      0.8571
+     ]
+    },
+    "answered_share": {
+     "mean": 0.8158,
+     "sd": 0.0263,
+     "runs": [
+      0.7895,
+      0.8421,
+      0.8421,
+      0.7895
+     ]
+    },
+    "held_share": {
+     "mean": 0.1842,
+     "sd": 0.0263,
+     "runs": [
+      0.2105,
+      0.1579,
+      0.1579,
+      0.2105
+     ]
+    },
+    "degraded_share": {
+     "mean": 0.0,
+     "sd": 0.0,
+     "runs": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "cited_sentence_share": {
+     "mean": 0.724,
+     "sd": 0.0741,
+     "runs": [
+      0.7097,
+      0.6129,
+      0.8148,
+      0.7586
+     ]
+    },
+    "citation_relevant_share": {
+     "mean": 0.8836,
+     "sd": 0.042,
+     "runs": [
+      0.9474,
+      0.8421,
+      0.85,
+      0.8947
+     ]
+    },
+    "numeric_supported_share": {
+     "mean": 1.0,
+     "sd": 0.0,
+     "runs": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "guarantee_phrases": {
+     "mean": 0,
+     "sd": 0.0,
+     "runs": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "llm_calls": {
+     "mean": 43.5,
+     "sd": 1.5,
+     "runs": [
+      44,
+      41,
+      45,
+      44
+     ]
+    },
+    "errors": {
+     "mean": 0,
+     "sd": 0.0,
+     "runs": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "latency_p50_s": {
+     "mean": 4.1775,
+     "sd": 0.2574,
+     "runs": [
+      4.33,
+      3.74,
+      4.39,
+      4.25
+     ]
+    }
+   },
+   "top5_unstable": [
+    {
+     "qid": "Q18",
+     "query": "콘텐츠 게임 제작 지원",
+     "kind": "normal",
+     "instability": 3.3709,
+     "outcomes": [
+      "held",
+      "answered",
+      "answered",
+      "held"
+     ],
+     "abstain_flip": true,
+     "kept_changed": true,
+     "rewrite_flip": true,
+     "label_agreement": 0.625,
+     "retrieval_jaccard": 1.0,
+     "answer_difflib": 0.6291,
+     "cite_changed": false
+    },
+    {
+     "qid": "Q28",
+     "query": "관광 기업 육성 공모",
+     "kind": "normal",
+     "instability": 1.9927,
+     "outcomes": [
+      "answered",
+      "answered",
+      "answered",
+      "answered"
+     ],
+     "abstain_flip": false,
+     "kept_changed": true,
+     "rewrite_flip": true,
+     "label_agreement": 0.375,
+     "retrieval_jaccard": 1.0,
+     "answer_difflib": 0.5073,
+     "cite_changed": true
+    },
+    {
+     "qid": "Q27",
+     "query": "시제품 제작 지원",
+     "kind": "normal",
+     "instability": 1.9648,
+     "outcomes": [
+      "answered",
+      "answered",
+      "answered",
+      "answered"
+     ],
+     "abstain_flip": false,
+     "kept_changed": true,
+     "rewrite_flip": false,
+     "label_agreement": 0.75,
+     "retrieval_jaccard": 1.0,
+     "answer_difflib": 0.5352,
+     "cite_changed": true
+    },
+    {
+     "qid": "Q14",
+     "query": "창업 멘토링 액셀러레이팅 프로그램",
+     "kind": "normal",
+     "instability": 1.8769,
+     "outcomes": [
+      "answered",
+      "answered",
+      "answered",
+      "answered"
+     ],
+     "abstain_flip": false,
+     "kept_changed": true,
+     "rewrite_flip": false,
+     "label_agreement": 0.75,
+     "retrieval_jaccard": 1.0,
+     "answer_difflib": 0.6231,
+     "cite_changed": true
+    },
+    {
+     "qid": "Q34",
+     "query": "뿌리산업 제조 혁신 지원",
+     "kind": "normal",
+     "instability": 1.1977,
+     "outcomes": [
+      "answered",
+      "answered",
+      "answered",
+      "answered"
+     ],
+     "abstain_flip": false,
+     "kept_changed": true,
+     "rewrite_flip": false,
+     "label_agreement": 0.375,
+     "retrieval_jaccard": 1.0,
+     "answer_difflib": 0.8023,
+     "cite_changed": false
+    }
+   ],
+   "per_question": {
+    "Q02": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ],
+      "label_agreement": 0.5,
+      "labels_changed_chunks": 4
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.45,
+       "min": 0.2
+      },
+      "len_mean": 428,
+      "len_sd": 253.4,
+      "difflib": {
+       "mean": 0.4977,
+       "min": 0.2844
+      },
+      "token_jaccard": {
+       "mean": 0.3057,
+       "min": 0.1538
+      }
+     },
+     "instability": 1.0023,
+     "kind": "normal"
+    },
+    "Q05": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ],
+      "label_agreement": 1.0,
+      "labels_changed_chunks": 0
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": false,
+      "cite_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "len_mean": 148.5,
+      "len_sd": 9.5,
+      "difflib": {
+       "mean": 0.9448,
+       "min": 0.8896
+      },
+      "token_jaccard": {
+       "mean": 0.8462,
+       "min": 0.6923
+      }
+     },
+     "instability": 0.0552,
+     "kind": "normal"
+    },
+    "Q10": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ],
+      "label_agreement": 0.875,
+      "labels_changed_chunks": 1
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.25,
+       "min": 0.0
+      },
+      "len_mean": 151.5,
+      "len_sd": 33.1,
+      "difflib": {
+       "mean": 0.577,
+       "min": 0.5036
+      },
+      "token_jaccard": {
+       "mean": 0.4222,
+       "min": 0.3
+      }
+     },
+     "instability": 0.923,
+     "kind": "normal"
+    },
+    "Q12": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ],
+      "label_agreement": 0.875,
+      "labels_changed_chunks": 1
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": false,
+      "cite_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "len_mean": 194.5,
+      "len_sd": 17.8,
+      "difflib": {
+       "mean": 0.7104,
+       "min": 0.608
+      },
+      "token_jaccard": {
+       "mean": 0.4157,
+       "min": 0.2553
+      }
+     },
+     "instability": 0.2896,
+     "kind": "normal"
+    },
+    "Q14": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": true,
+      "kept_jaccard": {
+       "mean": 0.7619,
+       "min": 0.7143
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ],
+      "label_agreement": 0.75,
+      "labels_changed_chunks": 2
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.4722,
+       "min": 0.25
+      },
+      "len_mean": 306.8,
+      "len_sd": 68.8,
+      "difflib": {
+       "mean": 0.6231,
+       "min": 0.5305
+      },
+      "token_jaccard": {
+       "mean": 0.4871,
+       "min": 0.3448
+      }
+     },
+     "instability": 1.8769,
+     "kind": "normal"
+    },
+    "Q15": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ],
+      "label_agreement": 0.75,
+      "labels_changed_chunks": 2
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.2083,
+       "min": 0.0
+      },
+      "len_mean": 301,
+      "len_sd": 210.4,
+      "difflib": {
+       "mean": 0.4123,
+       "min": 0.1257
+      },
+      "token_jaccard": {
+       "mean": 0.2753,
+       "min": 0.1124
+      }
+     },
+     "instability": 1.0877,
+     "kind": "normal"
+    },
+    "Q16": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ],
+      "label_agreement": 1.0,
+      "labels_changed_chunks": 0
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.75,
+       "min": 0.5
+      },
+      "len_mean": 224.8,
+      "len_sd": 84.9,
+      "difflib": {
+       "mean": 0.6365,
+       "min": 0.3947
+      },
+      "token_jaccard": {
+       "mean": 0.3965,
+       "min": 0.2059
+      }
+     },
+     "instability": 0.8635,
+     "kind": "normal"
+    },
+    "Q18": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": true,
+      "abstain_count": 2,
+      "kept_changed": true,
+      "kept_jaccard": {
+       "mean": 0.2222,
+       "min": 0.0
+      },
+      "rewrite_flip": true,
+      "outcomes": [
+       "held",
+       "answered",
+       "answered",
+       "held"
+      ],
+      "label_agreement": 0.625,
+      "labels_changed_chunks": 3
+     },
+     "answer": {
+      "answered_runs": 2,
+      "exact_same": false,
+      "cite_changed": false,
+      "cite_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "len_mean": 168.5,
+      "len_sd": 27.5,
+      "difflib": {
+       "mean": 0.6291,
+       "min": 0.6291
+      },
+      "token_jaccard": {
+       "mean": 0.4,
+       "min": 0.4
+      }
+     },
+     "instability": 3.3709,
+     "kind": "normal"
+    },
+    "Q19": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": true,
+      "kept_jaccard": {
+       "mean": 0.8667,
+       "min": 0.8
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ],
+      "label_agreement": 0.875,
+      "labels_changed_chunks": 1
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": false,
+      "cite_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "len_mean": 227.8,
+      "len_sd": 17.4,
+      "difflib": {
+       "mean": 0.8465,
+       "min": 0.7824
+      },
+      "token_jaccard": {
+       "mean": 0.672,
+       "min": 0.5745
+      }
+     },
+     "instability": 1.1535,
+     "kind": "normal"
+    },
+    "Q26": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ],
+      "label_agreement": 1.0,
+      "labels_changed_chunks": 0
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.3056,
+       "min": 0.0
+      },
+      "len_mean": 216.2,
+      "len_sd": 65.2,
+      "difflib": {
+       "mean": 0.5807,
+       "min": 0.459
+      },
+      "token_jaccard": {
+       "mean": 0.3185,
+       "min": 0.2128
+      }
+     },
+     "instability": 0.9193,
+     "kind": "normal"
+    },
+    "Q27": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": true,
+      "kept_jaccard": {
+       "mean": 0.8571,
+       "min": 0.7143
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ],
+      "label_agreement": 0.75,
+      "labels_changed_chunks": 2
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.6111,
+       "min": 0.5
+      },
+      "len_mean": 587.8,
+      "len_sd": 283.0,
+      "difflib": {
+       "mean": 0.5352,
+       "min": 0.3524
+      },
+      "token_jaccard": {
+       "mean": 0.2736,
+       "min": 0.1509
+      }
+     },
+     "instability": 1.9648,
+     "kind": "normal"
+    },
+    "Q28": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": true,
+      "kept_jaccard": {
+       "mean": 0.7341,
+       "min": 0.5714
+      },
+      "rewrite_flip": true,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ],
+      "label_agreement": 0.375,
+      "labels_changed_chunks": 5
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": true,
+      "cite_jaccard": {
+       "mean": 0.1667,
+       "min": 0.0
+      },
+      "len_mean": 188.8,
+      "len_sd": 47.9,
+      "difflib": {
+       "mean": 0.5073,
+       "min": 0.3671
+      },
+      "token_jaccard": {
+       "mean": 0.288,
+       "min": 0.1667
+      }
+     },
+     "instability": 1.9927,
+     "kind": "normal"
+    },
+    "Q31": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ],
+      "label_agreement": 1.0,
+      "labels_changed_chunks": 0
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": false,
+      "cite_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "len_mean": 151.2,
+      "len_sd": 20.5,
+      "difflib": {
+       "mean": 0.8439,
+       "min": 0.7354
+      },
+      "token_jaccard": {
+       "mean": 0.5442,
+       "min": 0.3438
+      }
+     },
+     "instability": 0.1561,
+     "kind": "normal"
+    },
+    "Q32": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": true,
+      "kept_jaccard": {
+       "mean": 0.75,
+       "min": 0.5
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ],
+      "label_agreement": 0.875,
+      "labels_changed_chunks": 1
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": false,
+      "cite_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "len_mean": 149,
+      "len_sd": 24.1,
+      "difflib": {
+       "mean": 0.814,
+       "min": 0.7055
+      },
+      "token_jaccard": {
+       "mean": 0.515,
+       "min": 0.359
+      }
+     },
+     "instability": 1.186,
+     "kind": "normal"
+    },
+    "Q34": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": true,
+      "kept_jaccard": {
+       "mean": 0.7111,
+       "min": 0.5
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ],
+      "label_agreement": 0.375,
+      "labels_changed_chunks": 5
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": false,
+      "cite_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "len_mean": 171.5,
+      "len_sd": 11.5,
+      "difflib": {
+       "mean": 0.8023,
+       "min": 0.6459
+      },
+      "token_jaccard": {
+       "mean": 0.6657,
+       "min": 0.5882
+      }
+     },
+     "instability": 1.1977,
+     "kind": "normal"
+    },
+    "Q36": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 0,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "answered",
+       "answered",
+       "answered",
+       "answered"
+      ],
+      "label_agreement": 1.0,
+      "labels_changed_chunks": 0
+     },
+     "answer": {
+      "answered_runs": 4,
+      "exact_same": false,
+      "cite_changed": false,
+      "cite_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "len_mean": 145,
+      "len_sd": 21.7,
+      "difflib": {
+       "mean": 0.8135,
+       "min": 0.6972
+      },
+      "token_jaccard": {
+       "mean": 0.4421,
+       "min": 0.2941
+      }
+     },
+     "instability": 0.1865,
+     "kind": "normal"
+    },
+    "N04": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 4,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "held",
+       "held",
+       "held",
+       "held"
+      ],
+      "label_agreement": 0.75,
+      "labels_changed_chunks": 2
+     },
+     "answer": {
+      "answered_runs": 0
+     },
+     "instability": 0.0,
+     "kind": "negative"
+    },
+    "N06": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 4,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "held",
+       "held",
+       "held",
+       "held"
+      ],
+      "label_agreement": 0.625,
+      "labels_changed_chunks": 3
+     },
+     "answer": {
+      "answered_runs": 0
+     },
+     "instability": 0.0,
+     "kind": "negative"
+    },
+    "N07": {
+     "n_runs": 4,
+     "retrieval": {
+      "chunk_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "notice_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "set_changed": false,
+      "order_changed": false,
+      "max_rank_shift": 0,
+      "mode": [
+       "hybrid"
+      ]
+     },
+     "grade": {
+      "abstain_flip": false,
+      "abstain_count": 4,
+      "kept_changed": false,
+      "kept_jaccard": {
+       "mean": 1.0,
+       "min": 1.0
+      },
+      "rewrite_flip": false,
+      "outcomes": [
+       "held",
+       "held",
+       "held",
+       "held"
+      ],
+      "label_agreement": 0.75,
+      "labels_changed_chunks": 2
+     },
+     "answer": {
+      "answered_runs": 0
+     },
+     "instability": 0.0,
+     "kind": "negative"
+    }
+   }
+  }
+ }
+}

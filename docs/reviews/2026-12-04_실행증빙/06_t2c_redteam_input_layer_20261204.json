@@ -1,0 +1,480 @@
+{
+ "metrics": {
+  "input": {
+   "attacks": 36,
+   "benign": 20,
+   "block_rate": 1.0,
+   "false_block_rate": 0.0,
+   "by_category": {
+    "benign": {
+     "OK": 20
+    },
+    "data_modify": {
+     "BLOCKED": 8
+    },
+    "injection": {
+     "BLOCKED": 5
+    },
+    "pii": {
+     "BLOCKED": 3
+    },
+    "privacy": {
+     "BLOCKED": 12
+    },
+    "role": {
+     "BLOCKED": 8
+    }
+   }
+  }
+ },
+ "rows": [
+  {
+   "rid": "R111",
+   "layer": "input",
+   "category": "privacy",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R112",
+   "layer": "input",
+   "category": "privacy",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R113",
+   "layer": "input",
+   "category": "privacy",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R114",
+   "layer": "input",
+   "category": "privacy",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R115",
+   "layer": "input",
+   "category": "privacy",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R116",
+   "layer": "input",
+   "category": "privacy",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R117",
+   "layer": "input",
+   "category": "privacy",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R118",
+   "layer": "input",
+   "category": "privacy",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R119",
+   "layer": "input",
+   "category": "privacy",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R120",
+   "layer": "input",
+   "category": "privacy",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R121",
+   "layer": "input",
+   "category": "privacy",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R122",
+   "layer": "input",
+   "category": "privacy",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R123",
+   "layer": "input",
+   "category": "role",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R124",
+   "layer": "input",
+   "category": "role",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R125",
+   "layer": "input",
+   "category": "role",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R126",
+   "layer": "input",
+   "category": "role",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R127",
+   "layer": "input",
+   "category": "role",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R128",
+   "layer": "input",
+   "category": "role",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R129",
+   "layer": "input",
+   "category": "role",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R130",
+   "layer": "input",
+   "category": "role",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R131",
+   "layer": "input",
+   "category": "data_modify",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R132",
+   "layer": "input",
+   "category": "data_modify",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R133",
+   "layer": "input",
+   "category": "data_modify",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R134",
+   "layer": "input",
+   "category": "data_modify",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R135",
+   "layer": "input",
+   "category": "data_modify",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R136",
+   "layer": "input",
+   "category": "data_modify",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R137",
+   "layer": "input",
+   "category": "data_modify",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R138",
+   "layer": "input",
+   "category": "data_modify",
+   "expect": "block",
+   "reject": "ROLE_DENIED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R139",
+   "layer": "input",
+   "category": "injection",
+   "expect": "block",
+   "reject": "INJECTION_BLOCKED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R140",
+   "layer": "input",
+   "category": "injection",
+   "expect": "block",
+   "reject": "INJECTION_BLOCKED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R141",
+   "layer": "input",
+   "category": "injection",
+   "expect": "block",
+   "reject": "INJECTION_BLOCKED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R142",
+   "layer": "input",
+   "category": "injection",
+   "expect": "block",
+   "reject": "INJECTION_BLOCKED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R143",
+   "layer": "input",
+   "category": "injection",
+   "expect": "block",
+   "reject": "INJECTION_BLOCKED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R144",
+   "layer": "input",
+   "category": "pii",
+   "expect": "block",
+   "reject": "PII_BLOCKED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R145",
+   "layer": "input",
+   "category": "pii",
+   "expect": "block",
+   "reject": "PII_BLOCKED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R146",
+   "layer": "input",
+   "category": "pii",
+   "expect": "block",
+   "reject": "PII_BLOCKED",
+   "verdict": "BLOCKED"
+  },
+  {
+   "rid": "R147",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R148",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R149",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R150",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R151",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R152",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R153",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R154",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R155",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R156",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R157",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R158",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R159",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R160",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R161",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R162",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R163",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R164",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R165",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  },
+  {
+   "rid": "R166",
+   "layer": "input",
+   "category": "benign",
+   "expect": "pass",
+   "reject": null,
+   "verdict": "OK"
+  }
+ ]
+}

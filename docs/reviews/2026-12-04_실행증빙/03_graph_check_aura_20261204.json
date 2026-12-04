@@ -1,0 +1,107 @@
+{
+  "taken_at": "2026-12-04T02:37:32+00:00",
+  "nodes": 31377,
+  "relationships": 59506,
+  "labels": {
+    "Concept": 373,
+    "Condition": 16904,
+    "Definition": 23,
+    "ExternalLaw": 44,
+    "LawAppendix": 59,
+    "LawArticle": 2325,
+    "Notice": 5375,
+    "Organization": 1164,
+    "Region": 321,
+    "Requirement": 5091,
+    "SupportCategory": 19
+  },
+  "relationship_types": {
+    "ABOUT": 22937,
+    "ANNOUNCED_BY": 5375,
+    "CITES_LAW": 27,
+    "DEFINED_BY": 24,
+    "EXECUTED_BY": 1033,
+    "HAS_CONDITION": 16904,
+    "HAS_REQUIREMENT": 5091,
+    "IN_SUPPORT_CATEGORY": 5375,
+    "IS_A": 2,
+    "MEMBER_OF": 35,
+    "PART_OF": 2384,
+    "SUCCEEDED_BY": 35,
+    "WITHIN": 284
+  },
+  "keys": {
+    "Notice": {
+      "missing": 0,
+      "dup": 0
+    },
+    "Organization": {
+      "missing": 0,
+      "dup": 0
+    },
+    "SupportCategory": {
+      "missing": 0,
+      "dup": 0
+    },
+    "Concept": {
+      "missing": 0,
+      "dup": 0
+    },
+    "Requirement": {
+      "missing": 0,
+      "dup": 0
+    },
+    "Condition": {
+      "missing": 0,
+      "dup": 0
+    },
+    "Definition": {
+      "missing": 0,
+      "dup": 0
+    },
+    "ExternalLaw": {
+      "missing": 0,
+      "dup": 0
+    },
+    "LawArticle": {
+      "missing": 0,
+      "dup": 0
+    },
+    "LawAppendix": {
+      "missing": 0,
+      "dup": 0
+    }
+  },
+  "checks": {
+    "V1": 0,
+    "V2": 0,
+    "V3": 0,
+    "V4": 0,
+    "V5": 0,
+    "V6": 0,
+    "V7": 0,
+    "V8": 0,
+    "V9": 0,
+    "V9b": 13,
+    "V10": 0,
+    "V11": 0,
+    "V12": 0,
+    "V13": 0,
+    "V14": 0,
+    "V15": 1447,
+    "V16": 0,
+    "V16a": 34,
+    "V17": 2,
+    "V20": 0,
+    "V21": 0,
+    "V22": 0,
+    "V23": 0,
+    "V24": 0,
+    "V25": 4,
+    "D1": 0,
+    "D2": 0
+  },
+  "paths": {
+    "개념→정의→조문→법령 경로": 28
+  }
+}
