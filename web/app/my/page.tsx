@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import AlertSettings from "@/components/AlertSettings";
 import ChatHistory from "@/components/ChatHistory";
+import DeleteAccount from "@/components/DeleteAccount";
 import MyDocuments from "@/components/MyDocuments";
 import MyProfile from "@/components/MyProfile";
 import { DeadlineReminder } from "@/components/NoticeBits";
@@ -50,6 +51,13 @@ export default function MyPage() {
 
       <h2>마감 알림</h2>
       <AlertSettings />
+
+      {enabled && session && !me?.dev && (
+        <>
+          <h2>회원 탈퇴</h2>
+          <DeleteAccount />
+        </>
+      )}
     </main>
   );
 }

@@ -393,3 +393,10 @@ details.more-fields[open] > summary { margin-bottom: 4px; }
 .doc-check { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .doc-check li.have { color: var(--ok); }
 .doc-check li.missing { color: var(--text); }
+
+/* 마이페이지 회원 탈퇴(2026-12-04) */
+.danger-zone { border-color: var(--bad); }
+.danger-zone .row { justify-content: space-between; gap: 12px; }
+.btn.danger { background: var(--bad); color: #fff; border-color: var(--bad); }
+.btn.danger:disabled { opacity: 0.45; cursor: not-allowed; }
+.danger-zone .error { color: var(--bad); margin-top: 8px; }
