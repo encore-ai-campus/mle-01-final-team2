@@ -1,0 +1,91 @@
+"""회원 탈퇴 `DELETE /api/me/account`. 사용자 결정(2026-12-04, 팀 검토 전).
+
+- 로그인한 본인만 지운다. 실수 방지로 본문에 {"confirm": "탈퇴"}가 있어야 한다.
+- 순서: 감사 로그 1줄(남는다) → 서류 보관함 파일(Storage user-documents/<ID>/) → Supabase Auth 사용자.
+  Auth 사용자를 지우면 조건·동의·대화·관심 공고·알림 설정·발송 기록·상담 이력이 on delete cascade로 함께 지워진다.
+- 감사 로그(audit_logs)는 추가 전용이라 남는다(사용자 ID·행동만, 이메일·내용 없음). 처리방침 §5와 같다.
+- 서비스 키(SUPABASE_SECRET_KEY)로 부른다. 키·주소·사용자 ID를 로그에 남기지 않는다.
+"""
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+
+from ..core.config import Settings, get_settings
+from ..core.errors import api_error
+from ..dependencies.auth import CurrentUser, get_current_user
+from ..repositories.supabase_rest import base_url
+from .alerts import _uid
+
+router = APIRouter(prefix="/api/me", tags=["account"])
+log = logging.getLogger("jiwongak.account")
+
+BUCKET = "user-documents"
+CONFIRM = "탈퇴"
+
+
+class DeleteRequest(BaseModel):
+    confirm: str = ""
+
+
+class AccountAdmin:
+    """Supabase 관리 호출(서비스 키). 시험에서는 get_account_admin을 바꿔 끼운다."""
+
+    def __init__(self, url: str, key: str, client: Any = None):
+        if client is None:
+            import httpx
+
+            client = httpx.Client(timeout=15)
+        self._c, self._base = client, base_url(url)
+        self._h = {"apikey": key, "Authorization": f"Bearer {key}"}
+
+    def _ok(self, r, what: str):
+        if r.status_code >= 300 and r.status_code != 404:
+            raise RuntimeError(f"{what}: HTTP {r.status_code}")
+        return r
+
+    def audit(self, uid: str) -> None:
+        self._ok(self._c.post(f"{self._base}/rest/v1/audit_logs", headers={**self._h, "Prefer": "return=minimal"},
+                              json=[{"actor_id": uid, "action": "account.delete", "target_type": "user",
+                                     "target_id": uid, "allowed": True}]), "audit")
+
+    def delete_documents(self, uid: str) -> int:
+        n = 0
+        while True:  # 한 번에 최대 100개씩 목록 → 지우기. 다 지워질 때까지
+            r = self._ok(self._c.post(f"{self._base}/storage/v1/object/list/{BUCKET}", headers=self._h,
+                                      json={"prefix": uid, "limit": 100, "offset": 0}), "storage list")
+            names = [f"{uid}/{o['name']}" for o in (r.json() if r.status_code < 300 else []) if o.get("name")]
+            if not names:
+                return n
+            self._ok(self._c.request("DELETE", f"{self._base}/storage/v1/object/{BUCKET}", headers=self._h,
+                                     json={"prefixes": names}), "storage delete")
+            n += len(names)
+
+    def delete_user(self, uid: str) -> None:
+        self._ok(self._c.delete(f"{self._base}/auth/v1/admin/users/{uid}", headers=self._h), "auth delete")
+
+
+def get_account_admin(settings: Settings = Depends(get_settings)) -> AccountAdmin:
+    if not (settings.supabase_url and settings.supabase_secret_key):
+        raise api_error(503, "ACCOUNT_NOT_CONFIGURED", "서버 계정 설정이 없어 탈퇴를 처리할 수 없습니다.")
+    return AccountAdmin(settings.supabase_url, settings.supabase_secret_key.get_secret_value())
+
+
+@router.delete("/account")
+def delete_account(body: DeleteRequest, user: CurrentUser = Depends(get_current_user),
+                   admin: AccountAdmin = Depends(get_account_admin)) -> dict:
+    if body.confirm.strip() != CONFIRM:
+        raise api_error(400, "CONFIRM_REQUIRED", f"확인을 위해 '{CONFIRM}'를 입력해 주세요.")
+    uid = _uid(user)
+    try:
+        admin.audit(uid)
+        files = admin.delete_documents(uid)
+        admin.delete_user(uid)
+    except Exception as e:  # noqa: BLE001
+        log.warning("account delete failed: %s", type(e).__name__ if not isinstance(e, RuntimeError) else e)
+        raise api_error(502, "ACCOUNT_DELETE_FAILED", "탈퇴 처리 중 오류가 났습니다. 잠시 뒤 다시 시도해 주세요.") from None
+    log.info("account deleted (files=%d)", files)
+    return {"deleted": True, "documents_deleted": files}

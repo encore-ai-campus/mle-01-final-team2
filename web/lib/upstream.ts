@@ -91,7 +91,9 @@ export async function proxyAdmin(path: string, req: Request, allow: string[] = [
 /** 로그인 사용자 API 중계(관심 공고·알림 설정). 메서드·본문과 로그인 토큰만 넘긴다(다른 헤더·쿠키·개발용 역할 헤더는 넘기지 않는다). */
 export async function proxyUser(path: string, req: Request): Promise<Response> {
   const headers: Record<string, string> = authHeader(req);
-  const hasBody = req.method === "PUT" || req.method === "POST" || req.method === "PATCH";
+  // DELETE는 본문이 있을 때만 넘긴다(회원 탈퇴 확인 단어). 다른 DELETE는 본문이 없다
+  const text = req.method === "GET" || req.method === "HEAD" ? "" : await req.text();
+  const hasBody = text.length > 0 || req.method === "PUT" || req.method === "POST" || req.method === "PATCH";
   if (hasBody) headers["content-type"] = "application/json";
   try {
     const r = await fetch(`${API_BASE_URL}${path}`, {
@@ -99,7 +101,7 @@ export async function proxyUser(path: string, req: Request): Promise<Response> {
       cache: "no-store",
       signal: req.signal,
       headers,
-      body: hasBody ? await req.text() : undefined,
+      body: hasBody ? text : undefined,
     });
     return new Response(r.body, { status: r.status, headers: { "content-type": r.headers.get("content-type") ?? "application/json" } });
   } catch {
