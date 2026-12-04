@@ -118,8 +118,38 @@ def _prune(node: dict, known: set[str]) -> dict | None:
     return {**node, "children": kids}
 
 
-def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), resolve_region=None) -> dict[str, dict]:
-    """공고별 {"requirements": [{req_id, logic_tree, logic_basis, conditions}], "review": {...}}."""
+LOGIC_OPERATORS = {"AND", "OR", "NOT", "UNRESOLVED"}
+
+
+def logic_tree_problems(node: dict, path: str = "root") -> list[str]:
+    """정답 논리 트리 모양 점검. 문제 설명 목록(없으면 빈 목록)을 돌려준다.
+
+    평가기(evaluator.evaluate_tree)는 NOT의 첫 자식만 보므로, 자식이 둘 이상인 NOT은 나머지 자식이 소리 없이 무시된다.
+    그래서 NOT은 자식이 정확히 하나여야 한다(검수 반영 도구 ingest_condition_gold_reviews의 규칙과 같다).
+    모르는 연산자와 자식 없는 묶음도 판정이 UNKNOWN으로 새거나 오류가 나므로 함께 알린다.
+    """
+    if node.get("node_type") == "CONDITION_REF":
+        return []
+    op, kids = node.get("operator"), node.get("children") or []
+    where = f"{path}({node.get('group_id') or op})"
+    out = []
+    if op not in LOGIC_OPERATORS:
+        out.append(f"{where}: 모르는 연산자 {op!r}")
+    if op == "NOT" and len(kids) != 1:
+        out.append(f"{where}: NOT 자식 {len(kids)}개(정확히 1개여야 함)")
+    elif not kids:
+        out.append(f"{where}: 자식 없는 묶음")
+    for i, k in enumerate(kids):
+        out += logic_tree_problems(k, f"{where}/{i}")
+    return out
+
+
+def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), resolve_region=None,
+         strict: bool = False) -> dict[str, dict]:
+    """공고별 {"requirements": [{req_id, logic_tree, logic_basis, conditions}], "review": {...}}.
+
+    논리 트리 모양이 틀리면(logic_tree_problems) strict=True일 때 ValueError로 거부하고, 아니면 review["logic_problems"]에 적어 둔다.
+    """
     if resolve_region is None:
         from .label_eval import resolve_region
     out: dict[str, dict] = {}
@@ -131,6 +161,9 @@ def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), res
             by_id = {c["cond_id"]: c for c in conds}
             reqs = []
             lg = logic.get(nid)
+            problems = [p for i, x in enumerate((lg or {}).get("gold_logic_roots", []), 1) for p in logic_tree_problems(x, f"{nid}#R{i}")]
+            if problems and strict:
+                raise ValueError("정답 논리 트리 모양 오류: " + "; ".join(problems))
             if lg:
                 roots = [r for r in (_prune(x, set(by_id)) for x in lg["gold_logic_roots"]) if r]
                 for i, tree in enumerate(roots, 1):
@@ -147,6 +180,8 @@ def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), res
                                                          "adjudication_status": row["adjudication_status"], "source_field": row["source_field"],
                                                          "logic_reviewed": bool(lg), "whole_notice_complete": bool(row["whole_notice_conditions_complete"]),
                                                          "source_sha256": fingerprint(row.get("source_text"))}}
+            if problems:  # 문제가 없으면 키를 만들지 않는다(지금 정답 v1.1은 0건이라 결과가 그대로다)
+                out[nid]["review"]["logic_problems"] = problems
     return out
 
 
