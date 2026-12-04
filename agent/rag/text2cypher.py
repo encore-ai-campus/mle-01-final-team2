@@ -16,6 +16,7 @@ import asyncio
 import logging
 import operator
 import re
+from itertools import pairwise
 from typing import Annotated, Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -25,7 +26,7 @@ from .cypher_scope import scope_current_notices
 
 log = logging.getLogger("jiwongak.text2cypher")
 
-PROMPT_VERSION = "text2cypher-v0.5"
+PROMPT_VERSION = "text2cypher-v0.6"
 MAX_ROWS = 50          # 결과 행 상한. LIMIT이 없으면 붙이고, 더 크면 거부한다
 MAX_HOPS = 3           # 가변 길이 경로 상한(*1..3). 저장소의 MAX_HOPS와 같다
 MAX_RELS = 8           # 패턴 하나(쉼표로 나뉜 한 덩어리)의 관계 개수 상한. 고정 길이 체인을 길게 늘어놓는 것 방지
@@ -65,7 +66,7 @@ CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질�
     OPTIONAL MATCH 뒤의 WHERE는 그 OPTIONAL MATCH만 거르므로, 결과를 거를 때는 MATCH 쪽 WHERE에 쓴다.
 13. 개념의 정의·근거 법령을 찾을 때는 항상 -[:IS_A*0..2]->로 상위 개념까지 올라간 뒤 DEFINED_BY를 찾는다.
     정의는 상위 개념에만 붙어 있는 경우가 많다(소기업·중기업은 중소기업의 정의를 쓴다).
-    CITES_LAW가 가리키는 노드는 조문(LawArticle)과 별표(LawAppendix) 두 종류라 라벨을 붙이지 않고 (x)로 쓴다.
+    CITES_LAW 대상은 조문과 별표로 나누어 각각 라벨을 붙인다. 검수 상태가 확인되지 않은 SUCCEEDED_BY는 사용하지 않는다.
 
 스키마(노드와 주요 속성):
 - Notice: notice_id, title, source_system(BIZINFO·KSTARTUP), deadline, is_open(모집 중 true), apply_status_kind, detail_url
@@ -83,7 +84,6 @@ CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질�
 - (Notice)-[:IN_SUPPORT_CATEGORY]->(SupportCategory)
 - (Region)-[:WITHIN]->(Region)  행정 계층: GU → SIGUNGU → SIDO → NATIONWIDE
 - (Region)-[:MEMBER_OF]->(Region)  권역 묶음(GROUP: 경상권 등)
-- (Region)-[:SUCCEEDED_BY]->(Region)  행정구역 개편(옛 지역 → 새 지역). 개편 전 지역은 WITHIN이 없을 수 있다
 - (Concept)-[:IS_A]->(Concept)  상위 개념(소기업·중기업 → 중소기업)
 - (Concept)-[:DEFINED_BY]->(Definition)-[:CITES_LAW]->(LawArticle|LawAppendix)-[:PART_OF]->(ExternalLaw)
 
@@ -113,8 +113,9 @@ ORDER BY m.deadline LIMIT 20
 ```cypher
 MATCH (n:Notice {{notice_id: $notice_id}})-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(k:Concept)
       -[:IS_A*0..2]->(k2:Concept)-[:DEFINED_BY]->(d:Definition)
-OPTIONAL MATCH (d)-[:CITES_LAW]->(x)-[:PART_OF]->(l:ExternalLaw)
-RETURN DISTINCT k.name AS concept, d.term AS term, l.name AS law, x.article_no AS article_no, x.title AS appendix
+OPTIONAL MATCH (d)-[:CITES_LAW]->(a:LawArticle)-[:PART_OF]->(l:ExternalLaw)
+OPTIONAL MATCH (d)-[:CITES_LAW]->(x:LawAppendix)-[:PART_OF]->(lx:ExternalLaw)
+RETURN DISTINCT k.name AS concept, d.term AS term, l.name AS law, a.article_no AS article_no, x.title AS appendix
 LIMIT 20
 ```
 질문: 경남 지역 공고 중에 예비창업자 대상인 거
@@ -133,8 +134,8 @@ LIMIT 20
 ```
 질문: 인천 서구는 개편되면 어디가 돼?
 ```cypher
-MATCH (r:Region {{full_name: '인천광역시 서구'}})-[:SUCCEEDED_BY]->(s:Region)
-RETURN r.full_name AS before, s.full_name AS after
+MATCH (r:Region {{full_name: '인천광역시 서구'}})-[:WITHIN]->(s:Region)
+RETURN r.full_name AS before, s.full_name AS parent
 LIMIT 20
 ```"""
 
@@ -163,6 +164,205 @@ REL_VAR = re.compile(r"\[\s*([A-Za-z_]\w*)\s*(?=[:*\]{])")
 PATH_VAR = re.compile(r"\b([A-Za-z_]\w*)\s*=\s*(?=(?:shortestPath|allShortestPaths)?\s*\()", re.IGNORECASE)
 WORD = re.compile(r"\b[A-Za-z_]\w*\b")
 ALIAS = re.compile(r"\bAS\s+([A-Za-z_]\w*)", re.IGNORECASE)
+
+# 공개 검색 계약의 최소 스키마. 기준은 저장소 실적재 스키마 정의서 §3–4,
+# Text-to-Cypher 공개 스키마, /api/graph/path의 사용자 반환 필드다.
+# 검수/적재 내부 속성, 승인되지 않은 스키마 항목은 포함하지 않는다.
+PUBLIC_NODE_PROPERTIES = {
+    "Notice": {"notice_id", "title", "source_system", "detail_url", "fetched_at", "deadline", "is_open", "apply_status_kind", "text_requirements"},
+    "Requirement": {"req_id", "kind", "logic"},
+    "Condition": {"cond_id", "attribute", "operator", "value", "strength", "reviewed"},
+    "Concept": {"concept_id", "name", "scheme", "full_name", "level"},
+    "Region": {"concept_id", "name", "full_name", "level"},
+    "Definition": {"def_id", "term", "needs_review"},
+    "LawArticle": {"article_id", "article_no", "article_title"},
+    "LawAppendix": {"appendix_id", "title", "table_no", "table_kind"},
+    "ExternalLaw": {"law_id", "name", "source_url"},
+    "Organization": {"org_id", "name"},
+    "SupportCategory": {"category_id", "name"},
+}
+PUBLIC_OUTPUT_FIELDS = set().union(*PUBLIC_NODE_PROPERTIES.values())
+PUBLIC_RELATIONSHIPS = {
+    "HAS_REQUIREMENT", "HAS_CONDITION", "ABOUT", "ANNOUNCED_BY", "EXECUTED_BY",
+    "IN_SUPPORT_CATEGORY", "WITHIN", "MEMBER_OF", "IS_A", "DEFINED_BY",
+    "CITES_LAW", "PART_OF",
+}
+_REL_ENDPOINTS = {
+    "HAS_REQUIREMENT": ({"Notice"}, {"Requirement"}),
+    "HAS_CONDITION": ({"Requirement"}, {"Condition"}),
+    "ABOUT": ({"Condition"}, {"Concept", "Region"}),
+    "ANNOUNCED_BY": ({"Notice"}, {"Organization"}),
+    "EXECUTED_BY": ({"Notice"}, {"Organization"}),
+    "IN_SUPPORT_CATEGORY": ({"Notice"}, {"SupportCategory"}),
+    "WITHIN": ({"Region"}, {"Region"}),
+    "MEMBER_OF": ({"Region"}, {"Region"}),
+    "IS_A": ({"Concept"}, {"Concept"}),
+    "DEFINED_BY": ({"Concept"}, {"Definition"}),
+    "CITES_LAW": ({"Definition"}, {"LawArticle", "LawAppendix"}),
+    "PART_OF": ({"LawArticle", "LawAppendix"}, {"ExternalLaw"}),
+}
+_NODE_AUTH = re.compile(
+    r"\(\s*(?P<var>[A-Za-z_]\w*)?\s*(?P<labels>(?::\s*[A-Za-z_]\w*)"
+    r"(?:\s*\|\s*:?\s*[A-Za-z_]\w*)*)?\s*(?:\{(?P<props>[^{}]*)\})?\s*\)"
+)
+_NODE_SPAN = re.compile(r"\(\s*(?:[A-Za-z_]\w*)?\s*(?::|\{|\))")
+_REL_AUTH = re.compile(
+    r"\s*(?P<left><)?-\s*\[(?P<body>[^\[\]]*)\]\s*-"
+    r"(?P<right>>)?\s*"
+)
+_REL_BODY = re.compile(
+    r"\s*(?P<var>[A-Za-z_]\w*)?\s*:\s*(?P<types>[A-Za-z_]\w*(?:\s*\|\s*:?\s*[A-Za-z_]\w*)*)"
+    r"(?:\s*\*\s*(?:\d+)?\s*(?:\.\.\s*\d*)?)?\s*"
+)
+_PROPERTY_REF = re.compile(r"\b([A-Za-z_]\w*)\s*\.\s*([A-Za-z_]\w*)")
+_LABEL_PREDICATE = re.compile(r"\b([A-Za-z_]\w*)\s*:\s*([A-Za-z_]\w*)")
+_GRAPH_INTROSPECTION = re.compile(
+    r"\b(keys|properties|labels|type|startNode|endNode|elementId|id|nodes|relationships|"
+    r"shortestPath|allShortestPaths)\s*\(", re.IGNORECASE
+)
+_PROJECTION = re.compile(
+    r"\s*(?:DISTINCT\s+)?(?P<var>[A-Za-z_]\w*)\.(?P<prop>[A-Za-z_]\w*)"
+    r"(?:\s+AS\s+(?P<alias>[A-Za-z_]\w*))?\s*", re.IGNORECASE
+)
+_COUNT_PROJECTION = re.compile(
+    r"\s*(?:DISTINCT\s+)?count\(\s*(?:DISTINCT\s+)?(?:\*|"
+    r"[A-Za-z_]\w*\.[A-Za-z_]\w*)\s*\)"
+    r"(?:\s+AS\s+(?P<alias>[A-Za-z_]\w*))?\s*", re.IGNORECASE
+)
+
+
+def authorize_public_cypher(query: str) -> tuple[bool, str, frozenset[str]]:
+    """Fail-closed allowlist for public graph reads; returns the exact output keys."""
+    masked = STRING_LIT.sub(lambda m: " " * len(m.group()), query or "")
+    if re.search(r"\b[A-Za-z_]\w*\s*\[[^\]]*\]", masked):
+        return False, "PUBLIC_DYNAMIC_PROPERTY_DENIED", frozenset()
+    if re.search(r"\b[A-Za-z_]\w*\s*\{\s*\.", masked):
+        return False, "PUBLIC_MAP_PROJECTION_DENIED", frozenset()
+    if _GRAPH_INTROSPECTION.search(masked):
+        return False, "PUBLIC_GRAPH_INTROSPECTION_DENIED", frozenset()
+    labels_by_var: dict[str, set[str]] = {}
+    rel_vars: set[str] = set()
+    nodes: list[tuple[re.Match[str], set[str]]] = []
+
+    for match in _NODE_AUTH.finditer(masked):
+        labels = {
+            value for value in re.findall(r"[A-Za-z_]\w*", match.group("labels") or "")
+            if value not in {"AS"}
+        }
+        if labels - PUBLIC_NODE_PROPERTIES.keys():
+            return False, "PUBLIC_NODE_LABEL_REQUIRED", frozenset()
+        var = match.group("var")
+        if var and labels:
+            prior = labels_by_var.get(var)
+            if prior is not None and prior != labels:
+                return False, "PUBLIC_VARIABLE_REBOUND", frozenset()
+            labels_by_var[var] = labels
+        props = match.group("props") or ""
+        if props:
+            keys = re.findall(r"(?:^|,)\s*([A-Za-z_]\w*)\s*:", props)
+            if not keys or any(not all(k in PUBLIC_NODE_PROPERTIES[label] for label in labels) for k in keys):
+                return False, "PUBLIC_NODE_PROPERTY_DENIED", frozenset()
+        nodes.append((match, labels))
+
+    # Every syntactic node pattern in MATCH must have been parsed above. Unknown forms fail closed.
+    clauses = list(CLAUSE.finditer(masked))
+    for index, clause in enumerate(clauses):
+        if not clause.group().upper().endswith("MATCH"):
+            continue
+        end = clauses[index + 1].start() if index + 1 < len(clauses) else len(masked)
+        body = masked[clause.end():end]
+        for candidate in _NODE_SPAN.finditer(body):
+            absolute = clause.end() + candidate.start()
+            if not any(m.start() == absolute for m, _ in nodes):
+                return False, "PUBLIC_PATTERN_UNRESOLVED", frozenset()
+
+    # Infer an unlabeled endpoint only when its approved relationship fixes its label.
+    node_matches = [m for m, _ in nodes]
+    inferred = [
+        set(labels) or set(labels_by_var.get(match.group("var") or "", set()))
+        for match, labels in nodes
+    ]
+    for pair_index, (left, right) in enumerate(pairwise(node_matches)):
+        edge = _REL_AUTH.search(masked[left.end():right.start()])
+        if edge is None:
+            continue
+        body = edge.group("body")
+        parsed = _REL_BODY.fullmatch(body)
+        if parsed is None:
+            return False, "PUBLIC_RELATIONSHIP_UNRESOLVED", frozenset()
+        types = set(re.findall(r"[A-Za-z_]\w*", parsed.group("types")))
+        if not types or types - PUBLIC_RELATIONSHIPS:
+            return False, "PUBLIC_RELATIONSHIP_DENIED", frozenset()
+        endpoints = [_REL_ENDPOINTS[t] for t in types]
+        source_domain = set().union(*(pair[0] for pair in endpoints))
+        target_domain = set().union(*(pair[1] for pair in endpoints))
+        if edge.group("left"):
+            source_index, target_index = 1, 0
+        elif edge.group("right"):
+            source_index, target_index = 0, 1
+        else:
+            return False, "PUBLIC_RELATIONSHIP_DIRECTION_REQUIRED", frozenset()
+        for index, domain in (
+            (pair_index + source_index, source_domain),
+            (pair_index + target_index, target_domain),
+        ):
+            if inferred[index]:
+                if not inferred[index] <= domain:
+                    return False, "PUBLIC_RELATIONSHIP_LABEL_MISMATCH", frozenset()
+            else:
+                inferred[index] = set(domain)
+        if parsed.group("var"):
+            rel_vars.add(parsed.group("var"))
+
+    for (match, _), labels in zip(nodes, inferred):
+        if not labels:
+            return False, "PUBLIC_NODE_LABEL_REQUIRED", frozenset()
+        var = match.group("var")
+        if var:
+            existing = labels_by_var.get(var)
+            if existing is not None and existing != labels:
+                return False, "PUBLIC_VARIABLE_REBOUND", frozenset()
+            labels_by_var[var] = labels
+
+    # WITH may carry an approved node under an alias. Any scalar aliases stay non-node values.
+    for with_match in re.finditer(r"\bWITH\b([^\n]*?)(?=\b(?:MATCH|OPTIONAL\s+MATCH|WHERE|RETURN|ORDER\s+BY|LIMIT|SKIP)\b|$)", masked, re.IGNORECASE):
+        for item in _split_top(with_match.group(1)):
+            projection = re.fullmatch(r"\s*(?:DISTINCT\s+)?([A-Za-z_]\w*)(?:\s+AS\s+([A-Za-z_]\w*))?\s*", item, re.IGNORECASE)
+            if projection and projection.group(1) in labels_by_var:
+                labels_by_var[projection.group(2) or projection.group(1)] = labels_by_var[projection.group(1)]
+
+    for var, prop in _PROPERTY_REF.findall(masked):
+        if var in rel_vars or var not in labels_by_var:
+            return False, "PUBLIC_PROPERTY_TARGET_UNRESOLVED", frozenset()
+        if not all(prop in PUBLIC_NODE_PROPERTIES[label] for label in labels_by_var[var]):
+            return False, "PUBLIC_NODE_PROPERTY_DENIED", frozenset()
+
+    for var, label in _LABEL_PREDICATE.findall(masked):
+        if label not in PUBLIC_NODE_PROPERTIES or var not in labels_by_var or label not in labels_by_var[var]:
+            return False, "PUBLIC_LABEL_TARGET_UNRESOLVED", frozenset()
+
+    # Only scalar property projections and counts leave the database boundary.
+    returns = list(re.finditer(r"\bRETURN\b", masked, re.IGNORECASE))
+    if not returns:
+        return False, "PUBLIC_RETURN_REQUIRED", frozenset()
+    ret = returns[-1]
+    end = next((m.start() for m in clauses if m.start() > ret.end() and m.group().upper() in {"ORDER BY", "LIMIT", "SKIP"}), len(masked))
+    projections = _split_top(masked[ret.end():end])
+    output_keys: set[str] = set()
+    for expr in projections:
+        match = _PROJECTION.fullmatch(expr)
+        count = _COUNT_PROJECTION.fullmatch(expr)
+        if match:
+            if match.group("var") not in labels_by_var:
+                return False, "PUBLIC_RETURN_TARGET_UNRESOLVED", frozenset()
+            output_keys.add(match.group("alias") or f"{match.group('var')}.{match.group('prop')}")
+        elif count:
+            output_keys.add(count.group("alias") or "count(*)")
+        else:
+            return False, "PUBLIC_RETURN_EXPRESSION_DENIED", frozenset()
+    if not output_keys:
+        return False, "PUBLIC_RETURN_EMPTY", frozenset()
+    return True, "ok", frozenset(output_keys)
 
 
 def _split_top(text: str) -> list[str]:
@@ -370,10 +570,15 @@ def build_text2cypher(router: LLMRouter | None, graph: Any):
         params = ({"notice_id"} if s.get("notice_id") else set()) | {"today"}
         ok, why, q = validate_cypher(s.get("raw", ""), params)
         if ok:
+            authorized, why, _ = authorize_public_cypher(q)
+            ok = authorized
+        if ok:
             try:
                 q, scoped = scope_current_notices(q, has_reference=bool(s.get("notice_id")),
                                                   include_closed=bool(s.get("include_closed")))
                 ok, why, q = validate_cypher(q, params)
+                if ok:
+                    ok, why, _ = authorize_public_cypher(q)
             except ValueError as e:
                 ok, why, q = False, str(e), ""
             if ok:
@@ -390,8 +595,19 @@ def build_text2cypher(router: LLMRouter | None, graph: Any):
 
     async def n_run(s: CypherState) -> dict:
         params = {**({"notice_id": s["notice_id"]} if s.get("notice_id") else {}), "today": today_kst()}
+        authorized, why, output_keys = authorize_public_cypher(s.get("cypher", ""))
+        if not authorized:
+            return {"rows": [], "outcome": "held", "reason_code": "CYPHER_BLOCKED",
+                    "reject": why, "tools_used": ["validate_cypher"]}
         try:
             rows = await asyncio.to_thread(graph.read_cypher, s["cypher"], params)
+            if any(
+                not (set(row) <= output_keys or set(row) <= PUBLIC_OUTPUT_FIELDS)
+                for row in rows
+            ):
+                log.warning("text2cypher rejected database result fields")
+                return {"rows": [], "outcome": "held", "reason_code": "CYPHER_BLOCKED",
+                        "reject": "PUBLIC_RESULT_FIELDS_MISMATCH", "tools_used": ["validate_cypher", "run_cypher"]}
         except Exception as e:  # noqa: BLE001 - 연결 끊김·문법 오류·시간 초과·(②를 통과한) 쓰기 시도 모두 실행 실패로 본다
             log.warning("text2cypher run failed: %s", type(e).__name__)
             return {"rows": [], "outcome": "degraded", "reason_code": "CYPHER_FAILED", "tools_used": ["run_cypher"]}

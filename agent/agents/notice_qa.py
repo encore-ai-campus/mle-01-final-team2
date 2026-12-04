@@ -43,6 +43,7 @@ import operator
 import os
 import re
 from collections.abc import Callable
+from contextlib import aclosing
 from typing import Annotated, Any, Literal, TypedDict
 
 from langgraph.config import get_stream_writer
@@ -50,7 +51,13 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from .. import templates
-from ..guards import CITATION, retrieval_rail, sentence_guard, split_sentences
+from ..guards import (
+    CITATION,
+    normalize_citations,
+    retrieval_rail,
+    sentence_guard,
+    split_sentences,
+)
 from ..history import contextual_query
 from ..llm import AllProvidersFailed, LLMError, LLMRouter
 from ..rag.rerank import RERANK_POOL, rerank_hits
@@ -251,6 +258,8 @@ class QAState(TypedDict, total=False):
     notice_ids: list[str] | None
     include_closed: bool
     query: str
+    search_query: str
+    evidence_assessment: dict
     rewrites: int
     mode: str
     hits: list[dict]
@@ -292,6 +301,212 @@ def detect_intents(question: str) -> list[str]:
     if "period" in names and NOT_APPLY_PERIOD.search(q):
         names.remove("period")  # 발표·입주·사업 기간 등은 신청 기간이 아니다
     return names
+
+
+# STEP 3 frozen E1 rules. Search vocabulary only; never evidence or answer facts.
+SEARCH_EXPANSIONS = {
+    "apply_method": "신청 접수 접수처 신청 절차",
+    "documents": "제출 구비서류 증빙서류",
+    "benefit": "지원금 지급액 단가 한도 산정",
+    "cost": "참가비 비용 자부담",
+    "period": "접수 기간 신청 기간 마감",
+    "target": "신청 자격 지원 대상 요건",
+    "evaluation": "선정 심사 평가",
+    "age": "나이 연령", "business_age": "업력 창업 설립 개업",
+    "region": "지역 소재 거주", "exclusion": "제외 제한 중복",
+    "contact": "문의 연락처 담당부서",
+}
+SEARCH_INTENT_PATTERNS = [
+    ("apply_method", re.compile(r"(?:신청|접수|제출).{0,20}(?:어디|어떻게|방법|절차)|어디.{0,20}(?:신청|접수|제출)")),
+    ("documents", re.compile(r"(?:뭘|무엇을|어떤\s*것을).{0,8}(?:내|제출)|준비.{0,8}서류")),
+    ("cost", re.compile(r"참가비|등록비|수강료|자부담|신청\s*비용|참여\s*비용")),
+]
+
+
+def expand_search_query(query: str) -> str:
+    """Append frozen E1 vocabulary without altering the input or duplicating words."""
+    names = list(dict.fromkeys(detect_intents(query) + [n for n, pat in SEARCH_INTENT_PATTERNS if pat.search(query)]))
+    seen = set(query.split())
+    extra = []
+    for name in names:
+        for word in SEARCH_EXPANSIONS.get(name, "").split():
+            if word not in seen:
+                extra.append(word)
+                seen.add(word)
+    return query + (" " + " ".join(extra) if extra else "")
+
+
+REQUIREMENT_LABELS = {
+    "apply_method": "접수 방법", "online": "온라인 접수 가능 여부", "documents": "제출 서류",
+    "benefit": "지급 기준", "amount_limit": "최대 지급액", "cost": "참여 비용",
+    "rent_cost": "임대료", "management_cost": "관리비", "cost_share": "자부담",
+    "interest": "금리", "repayment": "상환기간", "period": "모집 기간",
+    "operating_period": "운영 기간", "consultant_selection": "컨설턴트 선택 방식",
+    "age": "연령 요건", "business_age": "업력 요건", "region": "지역 요건",
+    "target": "신청 자격", "exclusion": "제외 요건", "evaluation": "선정 절차",
+    "contact": "문의처", "unresolved": "그 밖의 질문 내용", "complete_documents": "서류 목록의 완전성",
+    "evaluation_period": "심사 일정", "eligibility_context": "대상 조건 원문",
+    "frequency": "이용 횟수 제한",
+    "consulting_fields": "상담 분야", "support_items": "지원 항목",
+}
+
+
+def answer_requirements(question: str) -> list[str]:
+    """Interpret answer demands separately from the frozen search vocabulary.
+
+    These fields describe requested information, never applicant eligibility.
+    Unsupported demands remain unresolved instead of being silently discarded.
+    """
+    q = question or ""
+    names = [n for n in detect_intents(q) if n not in {"benefit", "period", "contact", "apply_method", "target"}]
+    for name, pat in SEARCH_INTENT_PATTERNS:
+        if pat.search(q):
+            names.append(name)
+    if re.search(r"접수\s*(방법|처)|신청\s*(방법|절차)|어떻게\s*(신청|접수)|어디.{0,12}(신청|접수)", q):
+        names.append("apply_method")
+    if "온라인" in q and re.search(r"신청|접수|온라인\s*(?:가능|돼|되)", q):
+        names += ["online", "apply_method"]
+    if "금리" in q or "이자율" in q:
+        names.append("interest")
+    if re.search(r"상환|거치", q):
+        names.append("repayment")
+    if re.search(r"임대료|임차료", q):
+        names.append("rent_cost")
+    if "관리비" in q:
+        names.append("management_cost")
+    if re.search(r"자부담|본인\s*부담", q):
+        names.append("cost_share")
+    cost_context = bool(re.search(r"비용|참가비|등록비|수강료|자부담|임대료|관리비", q))
+    if cost_context and not any(n in names for n in ("rent_cost", "management_cost", "cost_share")):
+        names.append("cost")
+    money = bool(re.search(r"지원\s*(금액|한도)|지급액|얼마(?!나)|몇\s*원|금액|단가", q))
+    if money and not re.search(r"임대료|관리비|참가비|등록비|수강료", q):
+        names.append("benefit")
+        if re.search(r"최대|한도|얼마까지", q):
+            names.append("amount_limit")
+    if re.search(r"(?:상담|컨설팅).{0,12}분야|분야.{0,12}(?:상담|컨설팅)", q):
+        names.append("consulting_fields")
+    if not money and re.search(r"지원\s*(내용|항목)|(?:무엇을|뭘|뭐|어떤\s*것을)\s*지원", q):
+        names.append("support_items")
+    if re.search(r"언제|기간|마감|일정", q) and not re.search(r"상환|거치", q):
+        if re.search(r"심사|선정|평가", q):
+            names.append("evaluation_period")
+        else:
+            names.append("operating_period" if re.search(r"운영|행사|교육|입주|사업\s*기간", q) else "period")
+    if re.search(r"컨설턴트|전문가", q) and re.search(r"고르|골라|선택|배정|지정", q):
+        names.append("consultant_selection")
+    if re.search(r"문의처|연락처|어디.{0,8}문의|담당\s*부서", q):
+        names.append("contact")
+    if "documents" in names and re.search(r"모든|전체|빠짐없이", q):
+        names.append("complete_documents")
+    # A method question is not an applicant eligibility decision.
+    if re.search(r"자격|대상|요건|신청할\s*수|신청\s*(가능|돼|되)", q) and not any(
+        n in names for n in ("apply_method", "online", "age", "region", "business_age")
+    ):
+        names.append("target")
+    if re.search(r"(?:사업자|사업체).{0,8}등록.{0,5}(?:안|않|못)|미등록", q):
+        names.append("target")
+    frequency = bool(re.search(r"몇\s*번|횟수|몇\s*회|회까지", q))
+    if frequency:
+        names.append("frequency")
+    if not frequency and "consulting_fields" not in names and (any(n in names for n in ("target", "business_age", "age", "region")) or re.search(
+        r"(?:신청|참가|상담|지원금).{0,8}(?:할\s*수|받을\s*수|못\s*해)", q
+    )):
+        # Quote explicit target constraints, but do not determine qualification.
+        names.append("eligibility_context")
+        if not any(n in names for n in ("target", "business_age", "age", "region")):
+            names.append("target")
+    # An unrecognized conjunct must not disappear behind a recognized demand.
+    clauses = [c.strip() for c in re.split(r"[?？]|그리고|또한|(?:와|과|랑|고|며)\s+", q) if c.strip()]
+    topic = re.compile(r"신청|접수|제출|서류|증빙|내야|금리|이자|상환|거치|기간|일정|언제|마감|얼마|금액|한도|단가|지원금|참가비|비용|자부담|임대료|관리비|컨설턴트|컨설팅|상담|분야|전문가|선정|심사|평가|자격|대상|요건|나이|연령|업력|지역|거주|문의|연락처|담당|창업")
+    if len(clauses) > 1 and any(not topic.search(c) for c in clauses):
+        names.append("unresolved")
+    return list(dict.fromkeys(names)) or ["unresolved"]
+
+
+_MONEY_VALUE = r"(?:\d[\d,.]*\s*(?:만|천|억)?\s*원)"
+_DURATION_VALUE = r"\d+\s*(?:년|개월|일)"
+_DOCUMENT_NAMES = re.compile(r"신청서|사업계획서|증명서|등록증|동의서|등본|확인서|서약서")
+
+
+def _supported_statement(requirement: str, statement: str, question: str) -> bool:
+    """Recognize narrow field/value propositions, not section names or token hits.
+
+    Deliberately leave applicant qualification and unknown semantics to review.
+    A quotation proves a reported field, not the user's qualification.
+    """
+    patterns = {
+        "apply_method": r"(?:온라인|이메일|유선|방문|우편|구글폼).{0,12}(?:접수|신청)|(?:접수|신청).{0,12}(?:온라인|이메일|유선|방문|우편|구글폼)",
+        "online": r"온라인.{0,12}(?:접수|신청).{0,8}(?:가능|불가|금지)|온라인\s*(?:접수|신청)(?:\s|$|[(:：])",
+        "documents": r"(?:제출|구비|필요)\s*서류\s*[:：].+|(?:신청서|사업계획서|증명서|등록증|동의서|등본|확인서|서약서).{0,20}(?:제출|첨부)",
+        "benefit": rf"(?:지급|지원|단가|보조).{{0,35}}{_MONEY_VALUE}|{_MONEY_VALUE}.{{0,15}}(?:지급|지원)",
+        "amount_limit": rf"(?:최대|한도).{{0,20}}{_MONEY_VALUE}|{_MONEY_VALUE}\s*(?:이내|한도)",
+        "cost": rf"(?:참가비|비용|수강료|등록비).{{0,15}}(?:{_MONEY_VALUE}|무료|없음|무상)",
+        "rent_cost": rf"(?:임대료|임차료).{{0,15}}(?:{_MONEY_VALUE}|무료|없음|무상)",
+        "management_cost": rf"관리비.{{0,15}}(?:{_MONEY_VALUE}|무료|없음|무상)",
+        "cost_share": rf"(?:자부담|본인\s*부담).{{0,15}}(?:\d+(?:\.\d+)?\s*%|{_MONEY_VALUE}|없음)",
+        "interest": r"(?:금리|이자율).{0,20}(?:\d+(?:\.\d+)?\s*%|무이자)",
+        "repayment": rf"(?:상환|거치).{{0,20}}{_DURATION_VALUE}|{_DURATION_VALUE}.{{0,15}}(?:상환|거치)",
+        "period": r"(?:모집|접수|신청|마감).{0,25}\d{1,4}\s*[.년월/-].{0,20}|(?:접수|모집)\s*(?:기간|기한)\s*[:：].*(?:상시|소진)",
+        "operating_period": r"(?:운영|행사|교육|사업)\s*(?:기간|일정)\s*[:：].*\d{1,4}\s*[.년월/-]",
+        "consultant_selection": r"(?:컨설턴트|전문가).{0,20}(?:신청자가\s*(?:선택|선정)|직접\s*선택|기관이\s*배정|자동\s*배정)",
+        "evaluation": r"(?:요건검토|서면평가|서류\s*심사|발표평가).{0,50}(?:→|[-·]|및|와|과).{0,40}(?:평가|심사|인터뷰|결과\s*안내)|1차.{0,60}2차",
+        "evaluation_period": r"(?:심사|평가|선정)\s*일정\s*[:：].*(?:\d{1,4}\s*[.년월/-]|매월\s*첫째\s*주)",
+        "eligibility_context": r"(?:지원|신청)\s*대상\s*[:：].{2,}|(?:기업|창업자).{0,20}(?:,|및).{0,20}(?:기업|창업자|소상공인)|(?:농업법인|지원대상)\s*[:：].{2,}|(?:면허|허가).{0,30}받은.{0,20}(?:중|자)|(?:본사|공장|연구소).{0,20}보유한.{0,15}기업",
+        "consulting_fields": r"(?:상담|컨설팅)\s*(?:분야|범위)\s*[:：].{2,}(?:,|및|·).{2,}|.{2,}(?:,|및|·|ㆍ).{2,}분야별.{0,20}(?:상담|컨설팅)",
+        "support_items": r"지원\s*(?:내용|항목)\s*[:：].{2,}(?:,|및|·).{2,}|.{2,}(?:,|및|·).{2,}(?:지원|제공|연계)(?:합니다|됩니다)?[.!]?\s*$",
+    }
+    pat = patterns.get(requirement)
+    if pat is None or re.search(r"예시|미정|추후|검토\s*중|확인\s*필요", statement) or not re.search(pat, statement):
+        return False
+    if requirement == "documents":
+        docs = set(_DOCUMENT_NAMES.findall(statement))
+        return bool(docs) and (not re.search(r"말고|외에|다른", question) or len(docs) >= 2)
+    if requirement == "eligibility_context":
+        subjects = re.findall(r"가족|연구소|예비창업|법인|소상공인", question)
+        if subjects and not all(subject in statement for subject in subjects):
+            return False
+    if requirement in ("support_items", "consulting_fields") and re.search(
+        r"제외|불가|미지원|지원하지|제공하지|상담하지", statement
+    ):
+        return False
+    return not (requirement == "amount_limit" and "개인" in question and "개인" not in statement)
+
+
+def assess_answer_evidence(question: str, hits: list[dict]) -> dict:
+    """Separate lexical relevance from conservative, quoted field coverage."""
+    requirements = answer_requirements(question)
+    covered: dict[str, list[dict]] = {}
+    related_ids = []
+    relevance = []
+    sections = {sec for name, _, _, secs, _ in QA_INTENTS if name in requirements for sec in secs}
+    if any(n in requirements for n in ("interest", "repayment", "amount_limit", "cost", "cost_share")):
+        sections.update(("support_details", "title_summary", "title_body"))
+    qt = _tokens(question)
+    for h in hits:
+        for c in context_chunks(h):
+            statements = [t.strip() for t in re.split(r"\n|(?<=[.!?])\s+", c.get("text") or "") if t.strip()]
+            # Ordered stages may span separate lines; quote the bounded window.
+            statements += [" ".join(statements[i:i + 3]) for i in range(len(statements) - 1)
+                           if re.search(r"1차|요건검토", statements[i])
+                           and len(" ".join(statements[i:i + 3])) <= 250]
+            supported = False
+            for req in requirements:
+                for statement in statements:
+                    if _supported_statement(req, statement, question):
+                        item = {"chunk_id": c["chunk_id"], "text": statement}
+                        if item not in covered.setdefault(req, []):
+                            covered[req].append(item)
+                        supported = True
+            overlap = len(qt & _tokens(c.get("text") or "")) / (len(qt) or 1)
+            relevance.append({"chunk_id": c["chunk_id"], "overlap": overlap, "field_support": supported,
+                              "section_match": c.get("section", "").split("@")[0] in sections})
+            if (supported or overlap >= OVERLAP_MIN) and c["chunk_id"] not in related_ids:
+                related_ids.append(c["chunk_id"])
+    missing = [n for n in requirements if n not in covered]
+    status = "FULL" if covered and not missing else "PARTIAL" if covered else "INSUFFICIENT"
+    return {"status": status, "requirements": requirements, "covered": covered,
+            "missing": missing, "related_ids": related_ids, "relevance": relevance}
 
 
 def meta_kinds(question: str) -> list[str]:
@@ -436,7 +651,8 @@ def rail_hits(hits: list[dict]) -> tuple[list[dict], list[str]]:
         if f:
             flags += f
             h = {**h, "chunk": {**h["chunk"], "text": clean}, "rail_flags": f}
-        out.append(h)
+        if clean.strip():
+            out.append(h)
     return out, flags
 
 
@@ -478,7 +694,10 @@ def expand_hits(hits: list[dict], smap: dict[tuple[str, str], list[dict]], cap: 
             out += members if len(members) > 1 else [h]
             continue
         lo, hi = (0, len(seq) - 1) if len(idx) >= 2 else (max(0, idx[0] - 1), min(len(seq) - 1, idx[0] + 1))
-        size = lambda i: len(seq[i]["text"])  # noqa: E731
+
+        def size(i: int, seq: list[dict] = seq) -> int:
+            return len(seq[i]["text"])
+
         a, b = idx[0], idx[-1]
         if sum(size(i) for i in range(a, b + 1)) > cap:  # 잡힌 청크 사이도 다 못 넣으면 잡힌 청크만(검색 순)
             chosen, total = [], 0
@@ -499,7 +718,9 @@ def expand_hits(hits: list[dict], smap: dict[tuple[str, str], list[dict]], cap: 
                         a, b = min(a, nxt), max(b, nxt)
                         grew = True
             picked = list(range(a, b + 1))
-        ext = [_railed(seq[i]) for i in picked]  # 이웃 청크도 검색 레일을 거친 사본으로
+        ext = [c for i in picked if (c := _railed(seq[i]))["text"].strip()]
+        if not ext:
+            continue
         if len(ext) == 1 and ext[0]["chunk_id"] == h["chunk"]["chunk_id"]:
             out.append(h)
         else:
@@ -532,11 +753,14 @@ _NO_RERANKER = object()
 
 
 def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: Callable[[], set[str]], crag: str | None = None,
-                    expand: bool | None = None, reranker=_NO_RERANKER):
+                    expand: bool | None = None, reranker=_NO_RERANKER, *, intent_expansion: bool = False,
+                    evidence_validation: bool = False):
     """retriever: agent.rag.HybridRetriever. meta(notice_id) -> {title, source, detail_url, fetched_at} 또는 None.
     crag: "v1"(규칙 grade, 기본) 또는 "v2"(모델 3단계 grade·모호 경로·지식 정제). 비우면 NOTICE_QA_CRAG 환경변수.
     expand: 근거 앞뒤 확장. None이면 NOTICE_QA_EXPAND 환경변수(없으면 EXPAND_DEFAULT).
-    reranker: agent.rag.rerank.Reranker 또는 None(끔). 주지 않으면 RERANKER_MODEL 환경변수로 만든다(없으면 끔)."""
+    reranker: agent.rag.rerank.Reranker 또는 None(끔). 주지 않으면 RERANKER_MODEL 환경변수로 만든다(없으면 끔).
+    intent_expansion: 명시적 BM25 검증 옵션. Dense 준비 상태가 False일 때만 E1 적용(기본 끔).
+    evidence_validation: 요구 항목별 명시적 사실을 확인하는 보수적 검증 경로(기본 끔)."""
     crag = (crag or os.environ.get("NOTICE_QA_CRAG") or "v1").strip().lower()
     if crag not in ("v1", "v2"):
         raise ValueError(f"crag must be v1 or v2: {crag}")
@@ -590,26 +814,47 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
     async def n_retrieve(s: QAState) -> dict:
         noted = _note(s)
         query = s.get("query") or s.get("question", "")
+        search_query = (expand_search_query(query)
+                        if intent_expansion and getattr(retriever, "dense_ready", None) is False else query)
         scope = s.get("notice_ids")
         allowed = set(scope) if scope else (None if s.get("include_closed") else open_ids())
         try:
-            res = await asyncio.to_thread(retriever.search_detailed, query, allowed, RERANK_POOL if reranker else TOP_K)
-        except Exception as e:  # 검색 장애: 근거 없이 답하지 않는다
-            return {"hits": [], "mode": "error", "failures": {**s.get("failures", {}), "retrieve": type(e).__name__},
+            res = await asyncio.to_thread(retriever.search_detailed, search_query, allowed, RERANK_POOL if reranker else TOP_K)
+        except Exception as e:  # noqa: BLE001 - 검색 장애: 근거 없이 답하지 않는다
+            return {"hits": [], "mode": "error", "query": query, "search_query": search_query,
+                    "failures": {**s.get("failures", {}), "retrieve": type(e).__name__},
                     "tools_used": ["retrieve"], **noted}
         hits, flagged = rail_hits(res["hits"])
         used = ["retrieve"] + (["retrieval_rail"] if flagged else [])
+        failures = dict(s.get("failures", {}))
         if reranker and hits:
-            hits = await asyncio.to_thread(rerank_hits, reranker, query, hits, TOP_K)
-            used.append("rerank")
-        _emit("retrieval", agent="notice_qa", query=query, rewritten=s.get("rewrites", 0) > 0, mode=res["mode"],
+            try:
+                hits = await asyncio.to_thread(rerank_hits, reranker, query, hits, TOP_K)
+                used.append("rerank")
+            except Exception as e:  # noqa: BLE001 - 보조 검색기 장애 시 기존 검색 결과 유지
+                hits = hits[:TOP_K]
+                failures["rerank"] = type(e).__name__
+        _emit("retrieval", agent="notice_qa", query=search_query, rewritten=s.get("rewrites", 0) > 0, mode=res["mode"],
               scope=len(scope) if scope else None, chunks=[_chunk_view(h) for h in hits])
-        out = {"hits": hits, "mode": res["mode"], "query": query, "tools_used": used, **noted}
+        out = {"hits": hits, "mode": res["mode"], "query": query, "search_query": search_query, "tools_used": used, **noted}
+        if failures != s.get("failures", {}):
+            out["failures"] = failures
         if flagged:
             out["rail_flags"] = s.get("rail_flags", 0) + len(flagged)
         return out
 
     async def n_grade(s: QAState) -> dict:
+        if evidence_validation:
+            assessment = assess_answer_evidence(s.get("question", ""), s.get("hits", []))
+            related = set(assessment["related_ids"])
+            supported = {item["chunk_id"] for items in assessment["covered"].values() for item in items}
+            preferred = {item["chunk_id"] for item in assessment["relevance"] if item["section_match"]}
+            selected = sorted([h for h in s.get("hits", []) if h["chunk"]["chunk_id"] in related],
+                              key=lambda h: (h["chunk"]["chunk_id"] not in supported,
+                                             h["chunk"]["chunk_id"] not in preferred))[:MAX_CONTEXT]
+            assessment = assess_answer_evidence(s.get("question", ""), selected)
+            return {"relevant": selected,
+                    "evidence_assessment": assessment, "tools_used": ["grade_evidence"]}
         text = s.get("query") or s.get("question", "")
         q = _tokens(text)
         scoped = bool(s.get("notice_ids"))
@@ -637,7 +882,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         if router is not None:
             try:
                 c = await router.generate("route", [{"role": "system", "content": REWRITE_SYSTEM}, {"role": "user", "content": qc}])
-                new = (c.text or "").strip().splitlines()[0].strip(' "\'') if c.text else None
+                lines = (c.text or "").strip().splitlines()
+                new = lines[0].strip(' "\'') if lines else None
             except (AllProvidersFailed, LLMError):
                 new = None
         new = new or rule_rewrite(qc)
@@ -676,9 +922,16 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                   "원문": h["chunk"]["text"][:GRADE_TEXT]} for i, h in enumerate(hits)]
         messages = [{"role": "system", "content": GRADE_SYSTEM},
                     {"role": "user", "content": f"질문: {s.get('question', '')}\n<sources>{json.dumps(cands, ensure_ascii=False)}</sources>"}]
+        expected = {f"c{i}" for i in range(len(hits))}
+
         async def _vote() -> dict[str, str]:
             c = await router.generate("route", messages, schema=GradeOut)
-            return {it.id: it.label for it in c.parsed.items}  # type: ignore[union-attr]
+            if not isinstance(c.parsed, GradeOut):
+                raise LLMError("grade: missing structured output")
+            labels = {it.id: it.label for it in c.parsed.items}
+            if len(c.parsed.items) != len(expected) or labels.keys() != expected:
+                raise LLMError("grade: invalid candidate IDs")
+            return labels
 
         results = await asyncio.gather(*[_vote() for _ in range(GRADE_VOTES)], return_exceptions=True)
         for r in results:
@@ -698,6 +951,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         # 관련 청크가 있으면 모호 청크를 그 뒤에 붙여 근거를 보충한다(CRAG의 ambiguous = 관련 + 보충).
         # 관련 청크가 없으면 모호 청크만으로는 답하지 않는다(재작성 → 그래도 없으면 abstain).
         context = _diverse(_merge(rel, amb), MAX_CONTEXT) if rel else []
+        if evidence_validation:
+            return await n_grade({**s, "hits": context})
         return {"relevant": context, "ambiguous": amb, "grade_method": "llm", "tools_used": ["grade_evidence_llm"]}
 
     async def n_use_ambiguous(s: QAState) -> dict:
@@ -766,10 +1021,15 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             if not sents or c is None:
                 return None
             name = f"「{m.get('title') or nid}」의 "
-            out.append((f"공고 원문 기준으로 {name}{' '.join(sents)} [{c['chunk_id']}]", _railed(c)))
+            c = _railed(c)
+            if not c["text"].strip():
+                return None
+            out.append((f"공고 원문 기준으로 {name}{' '.join(sents)} [{c['chunk_id']}]", c))
         return out
 
     def meta_route(s: QAState) -> str:
+        if evidence_validation:
+            return "retrieve"  # No unchecked metadata shortcut in the validation path.
         q = s.get("question", "")
         return "meta" if is_meta_question(q) and _meta_lines(s, meta_kinds(q)) else "retrieve"
 
@@ -795,14 +1055,41 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             cands += [_railed(c) for nid in list(dict.fromkeys(s.get("notice_ids") or []))[:3] for c in notice_chunks(nid)]
         seen, pool = set(), []
         for c in cands:
-            if c["chunk_id"] not in seen:
+            if c["text"].strip() and c["chunk_id"] not in seen:
                 seen.add(c["chunk_id"])
                 pool.append(c)
         return pool
 
+    def _assessed_extractive(s: QAState, why: str) -> dict:
+        assessment = s.get("evidence_assessment", {})
+        known = set(context_ids(s.get("relevant", [])))
+        lines, cited = [], []
+        for req, items in assessment.get("covered", {}).items():
+            # One explicit proposition per field; do not extrapolate a maximum,
+            # applicant decision, or a negative from an unmentioned alternative.
+            item = next((item for item in items if item["chunk_id"] in known), None)
+            if item is None:
+                continue
+            sent = f"· {REQUIREMENT_LABELS.get(req, req)} 원문: {item['text']} [{item['chunk_id']}]"
+            if sentence_guard(sent, known, False):
+                lines.append(f"· {REQUIREMENT_LABELS.get(req, req)}: 공고 원문에서 확인해 주세요.")
+                continue
+            lines.append(sent)
+            if item["chunk_id"] not in cited:
+                cited.append(item["chunk_id"])
+        for req in assessment.get("missing", []):
+            lines.append(f"· {REQUIREMENT_LABELS.get(req, req)}: 근거가 확인되지 않아 공고 원문이나 주관 기관에 확인이 필요합니다.")
+        text = "\n".join(lines) + "\n자세한 내용은 공고 원문에서 확인해 주세요."
+        _emit("token", agent="notice_qa", source="template", text=text)
+        return {"answer_text": text, "cited": cited, "outcome": "degraded" if cited else "held",
+                "reason_code": "EVIDENCE_WEAK" if assessment.get("status") == "PARTIAL" else "SERVICE_DEGRADED",
+                "tools_used": ["answer"], "failures": {**s.get("failures", {}), "answer": why}}
+
     def _extractive(s: QAState, why: str) -> dict:
         """모델 없이 쓰는 추출형 답. 질문 의도(나이·서류·신청 방법 등)마다 가장 맞는 원문 청크 하나를 골라 그 대목을 보여 준다.
         범위 공고가 있으면 마감·기관·문의처 같은 메타 항목은 메타로 답한다. 의도가 없거나 하나도 못 고르면 예전처럼 근거 상위 3개."""
+        if evidence_validation:
+            return _assessed_extractive(s, why)
         _emit("banner", code="SERVICE_DEGRADED", text="설명 모델을 쓸 수 없어 검색된 원문 구역만 보여 드립니다.")
         q, rel = s.get("question", ""), s.get("relevant", [])
         lines: list[str] = []
@@ -850,11 +1137,26 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         _emit("token", agent="notice_qa", source="template", text="\n".join(lines) + "\n원문과 주관 기관 안내를 확인해 주세요.")
         known = set(context_ids(rel))
         return {"outcome": "degraded", "reason_code": "SERVICE_DEGRADED", "cited": [c["chunk_id"] for c in picked],
-                "relevant": rel + [h for h in new if h["chunk"]["chunk_id"] not in known],
+                "relevant": rel + [{"chunk": c, "score": 0.0} for c in picked if c["chunk_id"] not in known],
                 "failures": {**s.get("failures", {}), "answer": why}, "tools_used": ["answer"]}
 
     async def n_answer(s: QAState) -> dict:
         rel = s.get("relevant", [])
+        if evidence_validation:
+            assessment = s.get("evidence_assessment", {})
+            if assessment.get("status") not in ("FULL", "PARTIAL"):
+                return await n_abstain(s)
+            if assessment["status"] == "PARTIAL":
+                return _assessed_extractive(s, "partial_evidence")
+            # Limit FULL model sources to the propositions actually checked.
+            statements: dict[str, list[str]] = {}
+            for items in assessment["covered"].values():
+                for item in items:
+                    texts = statements.setdefault(item["chunk_id"], [])
+                    if item["text"] not in texts:
+                        texts.append(item["text"])
+            rel = [{"chunk": {**c, "text": "\n".join(statements[c["chunk_id"]])}, "score": h["score"]}
+                   for h in rel for c in context_chunks(h) if c["chunk_id"] in statements]
         if router is None:
             return _extractive(s, "no_router")
         sources = [{"id": c["chunk_id"], "공고": (meta(c["notice_id"]) or {}).get("title"), "구역": section_label(c["section"]),
@@ -871,23 +1173,31 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         known = set(context_ids(rel))
         buf, shown, blocked = "", [], None
         try:
-            async for piece in h.tokens():
-                buf += piece
-                done, buf = split_sentences(buf)
-                for sent in done:
-                    if (blocked := sentence_guard(sent, known, False)):
+            async with aclosing(h.tokens()) as tokens:
+                async for piece in tokens:
+                    buf += piece
+                    done, buf = split_sentences(buf)
+                    for sent in done:
+                        if (blocked := sentence_guard(sent, known, False)):
+                            break
+                        _emit("token", agent="notice_qa", text=sent + " ")
+                        shown.append(sent)
+                    if blocked:
                         break
-                    _emit("token", agent="notice_qa", text=sent + " ")
-                    shown.append(sent)
-                if blocked:
-                    break
-            if not blocked and buf.strip():
-                if (blocked := sentence_guard(buf, known, False)) is None:
-                    _emit("token", agent="notice_qa", text=buf)
-                    shown.append(buf)
+            if (not blocked and buf.strip()
+                    and (blocked := sentence_guard(buf, known, False)) is None):
+                _emit("token", agent="notice_qa", text=buf)
+                shown.append(buf)
         except LLMError as e:
-            out = _extractive(s, type(e).__name__)
-            return out
+            if h.usage:
+                _emit("usage", **h.usage)
+            if not shown:
+                return _extractive(s, type(e).__name__)
+            _emit("banner", code="SERVICE_DEGRADED", text="설명 모델의 응답이 중단되었습니다.")
+            _emit("token", agent="notice_qa", source="template", text="나머지 내용은 공고 원문에서 확인해 주세요.")
+            return {"answer_text": " ".join(shown), "provider": h.provider, "fallback_depth": h.fallback_depth,
+                    "outcome": "degraded", "reason_code": "SERVICE_DEGRADED",
+                    "failures": {**s.get("failures", {}), "answer": type(e).__name__}, "tools_used": ["answer"]}
         if h.usage:
             _emit("usage", **h.usage)
         update: dict = {"answer_text": " ".join(shown), "provider": h.provider, "fallback_depth": h.fallback_depth,
@@ -902,7 +1212,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
     async def n_reflect(s: QAState) -> dict:
         """자기 점검: 답이 실제 검색 결과를 인용했는지 코드로 확인한다. 인용이 없으면 근거 목록을 붙여 보이게 한다."""
         known = set(context_ids(s.get("relevant", [])))
-        cited =[c for c in dict.fromkeys(CITATION.findall(s.get("answer_text", ""))) if c in known] or s.get("cited", [])
+        cited = [c for c in dict.fromkeys(CITATION.findall(normalize_citations(s.get("answer_text", ""))))
+                 if c in known] or [c for c in s.get("cited", []) if c in known]
         if s.get("outcome") == "answered" and not cited:
             _emit("banner", code="EVIDENCE_MISSING", text="답변에 근거 표시가 없어 검색된 원문 구역을 함께 보여 드립니다.")
             cited = [h["chunk"]["chunk_id"] for h in s.get("relevant", [])[:3]]
@@ -920,6 +1231,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         return {"outcome": outcome}
 
     def after_grade(s: QAState) -> str:
+        if evidence_validation:
+            if s.get("evidence_assessment", {}).get("status") in ("FULL", "PARTIAL"):
+                return "answer"
+            return "rewrite" if s.get("rewrites", 0) < MAX_REWRITE and s.get("mode") != "error" else "abstain"
         if s.get("relevant"):
             return "answer"
         if s.get("rewrites", 0) < MAX_REWRITE and s.get("mode") != "error":
@@ -927,12 +1242,16 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         return "abstain"
 
     def after_grade_v2(s: QAState) -> str:
+        if evidence_validation:
+            route = after_grade(s)
+            return "refine" if route == "answer" else route
         if s.get("relevant"):
             return "refine"
         if s.get("rewrites", 0) < MAX_REWRITE and s.get("mode") != "error":
             return "rewrite"
         # 모델 판정이 실패해 규칙으로 내려갔을 때만 모호 청크로 답한다(모델이 '관련 없음'으로 본 경우는 abstain)
-        return "use_ambiguous" if s.get("ambiguous") and s.get("grade_method") != "llm" else "abstain"
+        return ("use_ambiguous" if s.get("mode") != "error" and s.get("ambiguous")
+                and s.get("grade_method") != "llm" else "abstain")
 
     g = StateGraph(QAState)
     if crag == "v2":
@@ -978,5 +1297,6 @@ async def run_qa(graph, request: dict[str, Any]):
         state["history"] = request["history"]
     if request.get("assumed"):
         state["assumed"] = request["assumed"]
-    async for ev in graph.astream(state, stream_mode="custom", config={"recursion_limit": 20}):
-        yield ev
+    async with aclosing(graph.astream(state, stream_mode="custom", config={"recursion_limit": 20})) as events:
+        async for ev in events:
+            yield ev
