@@ -27,6 +27,9 @@ services:
       # OpenAI 기본(OPENAI_API_KEY, OPENAI_MODEL 기본 gpt-6-luna). RunPod vLLM을 켜면 .env의 VLLM_BASE_URL·VLLM_MODEL·VLLM_API_KEY가 먼저 쓰인다. 허용 범위는 config/models.yaml(allow_external_roles). 긴급 차단은 .env에 LLM_DENY_EXTERNAL_ANSWER=1
       VLLM_DATA_POLICY: self_hosted
       RAG_INDEX_DIR: /app/data/index
+      # glibc가 스레드마다 메모리 구역(arena)을 따로 잡아 동기 엔드포인트(스레드 풀)에서 메모리가 부풀지 않게 2개로 묶는다.
+      # 2026-12-05 운영 측정: API 1.25GB(로컬 같은 요청 0.69GB), 스왑 875MB, 응답 최대 55초
+      MALLOC_ARENA_MAX: "2"
     volumes:
       - ../../data:/app/data:ro
       # 요건 검수 큐(검수 화면이 쓴다). 나머지 data는 읽기 전용

@@ -53,7 +53,7 @@ def get_response_meta(service: EligibilityService = Depends(get_eligibility_serv
 @lru_cache
 def get_notice_service() -> NoticeService:
     """공고 목록(N-01). 판정 서비스와 같은 엔진을 써서 데이터를 한 번만 읽는다."""
-    return NoticeService(get_eligibility_service()._engine)
+    return NoticeService(get_eligibility_service()._engine, raw_loader=cleaned_raw)  # 정리층 원본은 운영 현황·알림과 한 벌을 같이 쓴다
 
 
 @lru_cache

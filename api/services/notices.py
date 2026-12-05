@@ -17,13 +17,19 @@ from ..schemas.notices import NoticeDetail, NoticeListResponse, NoticeSection, N
 SORTS = ("deadline", "recent", "latest", "relevance")  # latest = recent(웹 이름). 모르는 값은 deadline으로
 
 
+# 정리층 원본에서 API가 실제로 쓰는 필드만 남긴다(공고 상세·운영 현황·알림). 원본 행 전체(본문·구조화 원문 등)를 들고 있으면
+# 메모리를 150MB 넘게 더 써서 t3.small(2GB)이 스왑을 쓰고 응답이 수십 초 멈췄다(2026-12-05 운영 측정). 새 필드가 필요하면 여기에 더한다
+RAW_FIELDS = ("application_start", "application_end", "period_status", "apply_url", "contact_text", "attachments",
+              "title", "source_system", "org_names")
+
+
 def load_cleaned_raw() -> dict[str, dict]:
     """정리층 원본 공고(notices.jsonl)를 ID별로 읽는다. 엔진이 버린 필드(접수 시작일·연락처·첨부 상태)용. 없으면 빈 dict."""
     from tools.graphrag import cleaned
 
     if not cleaned.available():
         return {}
-    return {r["notice_id"]: r for r in cleaned.raw_rows()}  # 마감 보관 공고도 ID로 찾는다
+    return {r["notice_id"]: {k: r[k] for k in RAW_FIELDS if k in r} for r in cleaned.raw_rows()}  # 마감 보관 공고도 ID로 찾는다
 
 
 def _norm(s: str | None) -> str:
@@ -48,9 +54,10 @@ class InvalidRegion(ValueError):
 
 
 class NoticeService:
-    def __init__(self, engine, raw: dict[str, dict] | None = None, today: str | None = None):
+    def __init__(self, engine, raw: dict[str, dict] | None = None, today: str | None = None, raw_loader=None):
         self._engine = engine  # 판정 서비스와 같은 엔진을 같이 쓴다(데이터를 두 번 읽지 않게)
         self._raw = raw        # 정리층 원본. None이면 처음 상세를 볼 때 읽는다
+        self._raw_loader = raw_loader or load_cleaned_raw  # 운영에서는 dependencies.cleaned_raw(한 벌을 같이 쓴다)
         self._chunks = None    # 공고 ID → 원문 구역 목록. 처음 상세를 볼 때 만든다
         self._groups = None    # related_group_id → 공고 목록. 처음 비슷한 공고를 볼 때 만든다
         self._elig = None      # 공고 ID → 신청 자격 요약(eligibility_api) 글. include_text 검색 때 만든다
@@ -183,7 +190,7 @@ class NoticeService:
         if n is None:
             return None
         if self._raw is None:
-            self._raw = load_cleaned_raw()
+            self._raw = self._raw_loader()
         r = self._raw.get(notice_id, {})
         sections = [NoticeSection(chunk_id=c["chunk_id"], section=c["section"], origin=c["origin"], text=c["text"],
                                 source_span=c.get("source_span")) for c in self._sections_of(notice_id)]
