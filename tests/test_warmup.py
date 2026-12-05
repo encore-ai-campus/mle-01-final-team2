@@ -31,10 +31,12 @@ class WarmUpTest(unittest.TestCase):
             called.append("get_retriever")
             raise RuntimeError("no data")
 
+        store = SimpleNamespace(available=lambda: called.append("review_store.available"))
         names = ("get_eligibility_service", "get_notice_service", "cleaned_raw", "data_snapshot")
-        with mock.patch.multiple(d, get_retriever=boom, **{n: ok(n) for n in names}):
+        with mock.patch.multiple(d, get_retriever=boom, get_review_store=lambda: store, **{n: ok(n) for n in names}):
             main.warm_up()
-        self.assertEqual(called, ["get_eligibility_service", "get_retriever", "get_notice_service", "cleaned_raw", "data_snapshot"])
+        self.assertEqual(called, ["get_eligibility_service", "get_retriever", "get_notice_service", "cleaned_raw", "data_snapshot",
+                                  "review_store.available"])
 
 
 if __name__ == "__main__":

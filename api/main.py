@@ -47,6 +47,10 @@ def warm_up() -> None:
             getattr(d, name)()
         except Exception as e:  # noqa: BLE001 — 데이터가 없는 환경 등. 요청 때 원래 오류가 난다
             log.warning("warm-up %s failed: %s", name, type(e).__name__)
+    try:  # 검수 대기열 요약(Supabase 5천여 행). 운영 현황·검수 큐 첫 화면이 이걸 기다리지 않게
+        d.get_review_store().available()
+    except Exception as e:  # noqa: BLE001
+        log.warning("warm-up get_review_store failed: %s", type(e).__name__)
     log.info("warm-up done in %.1fs", time.monotonic() - t)
 
 

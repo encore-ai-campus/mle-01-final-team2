@@ -91,6 +91,45 @@ class StoreTests(unittest.TestCase):
         self.db = FakeDb({"review_queue": [a, b]})
         self.now = [0.0]
         self.store = RQ.SupabaseReviewQueueStore(self.db, Path("svc"), ttl_s=60, clock=lambda: self.now[0])
+        self.pending = []  # 뒤에서 새로 읽기를 시험에서는 손으로 돌린다
+        self.store._spawn = self.pending.append
+
+    def run_pending(self):
+        while self.pending:
+            self.pending.pop(0)()
+
+    def selects(self):
+        return sum(1 for c in self.db.calls if c[0] == "select")
+
+    def test_stale_rows_served_while_refreshing(self):
+        self.store.rows()
+        self.db.t["review_queue"][1]["review_status"] = "VERIFIED"
+        self.now[0] = 61
+        self.assertNotEqual(self.store.rows()[1]["review_status"], "VERIFIED")  # 기다리지 않고 옛 값
+        self.store.rows()
+        self.assertEqual(len(self.pending), 1)  # 새로 읽기는 한 번만 건다
+        self.run_pending()
+        self.assertEqual(self.store.rows()[1]["review_status"], "VERIFIED")
+        self.assertEqual(self.pending, [])  # 새로 읽은 뒤엔 TTL 안
+
+    def test_refresh_does_not_overwrite_concurrent_update(self):
+        self.store.rows()
+        self.now[0] = 61
+        self.store.rows()  # 새로 읽기 예약
+        self.store.update("KSTARTUP:2", lambda r: {**r, "review_status": "NEEDS_REVIEW"})
+        refresh = self.pending.pop()
+        self.db.t["review_queue"][1]["review_status"] = "옛 값"  # 고치기 전에 읽힌 것처럼
+        refresh()
+        self.assertEqual(self.store.rows()[1]["review_status"], "NEEDS_REVIEW")
+        self.assertEqual(len(self.pending), 1)  # 버리고 다음 요청 때 다시 읽는다
+
+    def test_refresh_failure_keeps_old_rows(self):
+        self.store.rows()
+        self.now[0] = 61
+        self.store.rows()
+        self.db.select = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("down"))
+        self.run_pending()
+        self.assertEqual(len(self.store.rows()), 2)
 
     def test_list_get_update_and_cache(self):
         self.assertTrue(self.store.available())
@@ -107,6 +146,7 @@ class StoreTests(unittest.TestCase):
         self.assertIsNone(self.store.update("없음", lambda r: r))
         self.now[0] = 61
         self.store.rows()
+        self.run_pending()
         self.assertGreater(sum(1 for c in self.db.calls if c[0] == "select"), n_select)
 
     def test_export_only_verified(self):
