@@ -28,6 +28,27 @@ type Status = {
 const PERIOD: Record<string, string> = { open_with_deadline: "모집 중(마감일 있음)", open_no_date: "모집 중(상시·미정)", closed: "마감", other: "기타" };
 const v = (x: number | null | undefined) => (x == null ? "연결 전" : x.toLocaleString());
 // 서비스 중 여부: bool이면 예/아니오, 숫자(건수)면 0건을 아니오로 본다. 날 값(true)을 그대로 보이지 않는다
+// 첨부 추출 실패 사유(tools/extract_attachment_text.py). 2026-12-05 운영 시험에서 코드가 그대로 보이던 문제. 원래 코드는 마우스를 올리면 보인다
+const EXTRACT_STATUS: Record<string, string> = {
+  DISTRIBUTION_DOC_UNSUPPORTED: "복사 방지(배포용) 문서",
+  ENCRYPTED: "암호 걸린 문서",
+  CORRUPT_STREAM: "깨진 파일",
+  NOT_PDF_OR_CORRUPT: "PDF가 아니거나 깨짐",
+  NOT_HWPX_OR_CORRUPT: "HWPX가 아니거나 깨짐",
+  UNSUPPORTED_FORMAT: "지원하지 않는 형식",
+  NEEDS_OCR: "글자 인식(OCR) 필요",
+  IMAGE_NEEDS_OCR: "이미지라 글자 인식 필요",
+  OCR_LOW_CONF: "글자 인식 신뢰도 낮음",
+  OCR_LOW_CONFIDENCE: "글자 인식 신뢰도 낮음",
+  OCR_LOW_TRUST: "글자 인식 결과 의심",
+  OCR_PAGES_TRUNCATED: "글자 인식 쪽수 잘림",
+  TESSERACT_NOT_FOUND: "글자 인식 도구 없음",
+  LOW_HANGUL_RATIO: "한글 비율 낮음",
+  REPLACEMENT_CHARS: "깨진 글자 많음",
+  NO_SECTIONS: "구역을 못 찾음",
+  KORDOC_FAILED: "문서 변환 실패",
+  ERROR: "추출 오류",
+};
 const inService = (x: boolean | number | null | undefined) =>
   typeof x === "number" ? (x > 0 ? `예 (${x.toLocaleString()}건)` : "아니오") : x ? "예" : "아니오";
 
@@ -122,7 +143,15 @@ export default function OpsStatus() {
                   <td>{v(x.last_run?.new)}</td>
                   <td>{v(x.last_run?.changed)}</td>
                   <td>{v(x.last_run?.failed)}</td>
-                  <td>{x.stale ? <span className="st-bad">○ 늦음</span> : <span className="st-ok">● 정상</span>}</td>
+                  <td>
+                    {!x.in_service && !x.last_success_at && !x.last_run?.run_id ? (
+                      <span className="muted">— 연결 전</span>
+                    ) : x.stale ? (
+                      <span className="st-bad">○ 늦음</span>
+                    ) : (
+                      <span className="st-ok">● 정상</span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -137,7 +166,7 @@ export default function OpsStatus() {
             <tbody>
               {Object.entries(st.queues.reprocess_by_status).map(([k, n]) => (
                 <tr key={k}>
-                  <th>{k}</th>
+                  <th title={k}>{EXTRACT_STATUS[k] ?? k}</th>
                   <td>{n.toLocaleString()}</td>
                 </tr>
               ))}

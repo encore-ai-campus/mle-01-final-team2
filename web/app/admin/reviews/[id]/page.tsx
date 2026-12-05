@@ -7,6 +7,7 @@ import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { errorMessage, safeUrl } from "@/lib/labels";
 import { apiFetch } from "@/lib/auth";
+import { candidateText } from "@/lib/reviewLabels";
 
 type Segment = { chunk_id: string; section: string; label: string; condition_type: string; start: number; end: number };
 type Candidate = {
@@ -318,9 +319,8 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
             <ul className="cand-list">
               {review.prefill_candidates.map((c) => (
                 <li key={c.candidate_id}>
-                  <span className="badge">{c.extraction_method === "llm" ? "모델" : "규칙"}</span> {TYPE[c.condition_type] ?? c.condition_type} · {c.attribute} {c.operator}{" "}
-                  <code>{JSON.stringify(c.value)}</code>
-                  {c.unit && <span className="muted"> {c.unit}</span>}
+                  <span className="badge">{c.extraction_method === "llm" ? "모델" : "규칙"}</span> {TYPE[c.condition_type] ?? c.condition_type} ·{" "}
+                  <span title={`${c.attribute} ${c.operator} ${JSON.stringify(c.value)}${c.unit ? ` ${c.unit}` : ""}`}>{candidateText(c)}</span>
                   {c.condition_text && <div>조건 문구: <mark>{c.condition_text}</mark></div>}
                   <div className="muted">“{c.raw_text.slice(0, 80)}”</div>
                   {!locked && (

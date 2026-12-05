@@ -231,9 +231,9 @@ export default function MonitoringPage() {
           <div className="status-grid">
             <section className="panel">
               <h2>판정 수</h2>
-              <div className="meta">사용자에게 돌려준 공고별 판정(누적 {n(verdictTotal)}건)</div>
+              <div className="meta">공고 찾기(목록)에서 돌려준 공고별 판정(누적 {n(verdictTotal)}건). 공고 상세의 조건별 검증은 세지 않습니다.</div>
               {verdictTotal === 0 ? (
-                <div className="muted">아직 판정이 없습니다.</div>
+                <div className="muted">아직 공고 찾기 판정이 없습니다.</div>
               ) : (
                 <table>
                   <tbody>
