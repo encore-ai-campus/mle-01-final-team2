@@ -1,8 +1,9 @@
 """FastAPI 의존성. 시험에서는 app.dependency_overrides로 가짜 서비스·라우터·그래프를 넣는다."""
 from __future__ import annotations
 
+import threading
 from copy import copy
-from functools import lru_cache
+from functools import lru_cache, wraps
 
 from fastapi import Depends
 
@@ -16,12 +17,32 @@ from ..services.eligibility import (
 from ..services.notices import NoticeService
 
 
-@lru_cache
+def _once(fn):
+    """인자 없는 의존성을 한 번만 만든다(lru_cache + 잠금).
+
+    lru_cache만 쓰면 첫 요청 여러 개가 동시에 들어올 때 캐시가 차기 전에 저마다 만든다. 화면 첫 로드가 요청 5~6개를
+    한꺼번에 보내 판정 엔진(약 300MB)이 6번 올라가 메모리가 2GB를 넘던 문제(2026-12-05, 운영 1.25GB·스왑의 원인)."""
+    cached = lru_cache(fn)
+    lock = threading.RLock()
+
+    @wraps(fn)
+    def wrapper():
+        if cached.cache_info().currsize:
+            return cached()
+        with lock:
+            return cached()
+
+    wrapper.cache_info = cached.cache_info
+    wrapper.cache_clear = cached.cache_clear
+    return wrapper
+
+
+@_once
 def get_eligibility_service() -> EligibilityService:
     return EngineEligibilityService(use_cleaned=get_settings().use_cleaned)
 
 
-@lru_cache
+@_once
 def data_snapshot() -> str | None:
     """정리층 스냅샷 이름(data/cleaned/LATEST). 없으면 None."""
     from tools.graphrag import cleaned
@@ -31,7 +52,7 @@ def data_snapshot() -> str | None:
     return (cleaned.CLEANED / "LATEST").read_text().strip()
 
 
-@lru_cache
+@_once
 def cleaned_raw() -> dict[str, dict]:
     """정리층 원본 공고(ID별). 운영 현황(M-01)의 기간 상태용. 한 번만 읽는다."""
     from ..services.notices import load_cleaned_raw
@@ -50,13 +71,13 @@ def get_response_meta(service: EligibilityService = Depends(get_eligibility_serv
                                         model=settings.llm_model, data_snapshot=data_snapshot()))
 
 
-@lru_cache
+@_once
 def get_notice_service() -> NoticeService:
     """공고 목록(N-01). 판정 서비스와 같은 엔진을 써서 데이터를 한 번만 읽는다."""
     return NoticeService(get_eligibility_service()._engine, raw_loader=cleaned_raw)  # 정리층 원본은 운영 현황·알림과 한 벌을 같이 쓴다
 
 
-@lru_cache
+@_once
 def get_llm_router():
     """config/models.yaml + 환경변수로 만든 모델 라우터. VLLM_BASE_URL이 없으면 템플릿 단계만 남는다(설명 없이 판정만)."""
     from agent.llm import load_router
@@ -64,7 +85,7 @@ def get_llm_router():
     return load_router()
 
 
-@lru_cache
+@_once
 def get_graph_repo():
     """Neo4j 읽기 전용 저장소. NEO4J_* 설정이 없으면 None(경로는 평가기 결과로, 정의는 생략)."""
     from ..repositories.graph import from_settings
@@ -86,7 +107,7 @@ def get_agent_graph(service: EligibilityService = Depends(get_eligibility_servic
     return _GRAPHS[key]
 
 
-@lru_cache
+@_once
 def get_retriever():
     """하이브리드 검색기(BM25 + 벡터 RRF, agent/rag). 엔진 청크를 쓰므로 실제 엔진이 있을 때만 만든다.
     판정 서비스의 후보 검색에도 붙인다(설계서 §7 "후보 검색(하이브리드)"). 벡터 색인이 없으면 BM25만."""
@@ -190,7 +211,7 @@ def _orchestrator_for_retriever(agent_graph, router, service, graph, retriever):
     return build_orchestrator(make_runners(agent_graph, qa, dg, cypher_app), router, is_term=lambda q: find_term(q, terms()) is not None)
 
 
-@lru_cache
+@_once
 def get_review_store():
     """요건 검수 큐(B-3 ②). 기본은 로컬 jsonl(data/reviews/requirements/queue.jsonl).
     `REVIEW_STORE=supabase`면 Supabase `review_queue` 표(서비스 키). 판정 반영 파일은 둘 다 같은 폴더에 쓴다."""
@@ -210,7 +231,7 @@ def get_review_store():
     return ReviewQueueStore(QUEUE)
 
 
-@lru_cache
+@_once
 def get_report_store():
     """오류 제보(EX-03). 임시 기본값 R-1: 로컬 jsonl(data/reviews/error_reports.jsonl). 팀이 받을 곳을 정하면 바꾼다."""
     from ..repositories.error_reports import ErrorReportStore
