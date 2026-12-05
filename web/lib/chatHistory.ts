@@ -7,7 +7,7 @@
 //     같은 사용자가 다음에 서버와 맞출 때 다시 올린다. 다른 사용자에게는 보이지도 올라가지도 않는다.
 //   - 로그아웃하면 바로 계정 사본을 지우고 익명 이력만 보인다.
 import { apiFetch, supabase } from "@/lib/auth";
-import { buildTurn, type StoredTurn } from "@/lib/chat";
+import { answerTokens, buildTurn, type StoredTurn } from "@/lib/chat";
 
 export type ChatThread = { id: string; updated_at: string; title: string; notice_title?: string; turns: StoredTurn[] };
 const KEY = "jiwongak.chat-history.v1"; // 로그인하지 않은 이 기기 이력
@@ -294,9 +294,19 @@ export function threadNotice(t: ChatThread): { id: string; title: string } | nul
 }
 
 /** 목록에 보일 첫 답변 앞부분 */
+const NO_IDS: ReadonlySet<string> = new Set();
+
 export function answerPreview(t: ChatThread, chars = 110): string {
   for (const turn of t.turns) {
-    const text = buildTurn(turn.events).segments.map((g) => g.text).join(" ").replace(/\[[^\]]*#[^\]]*\]/g, "").replace(/\s+/g, " ").trim();
+    // 답변 화면과 같은 규칙으로 마크다운(**·목록·제목)과 인용 표시를 걷어 낸 글만 쓴다(2026-12-05 운영 시험)
+    const raw = buildTurn(turn.events).segments.map((g) => g.text).join(" ");
+    const text = answerTokens(raw, NO_IDS)
+      .map((k) => (k.kind === "text" || k.kind === "strong" ? k.text : ""))
+      .join("")
+      .replace(/\s*•\s*/g, " · ")
+      .replace(/\s+/g, " ")
+      .replace(/^·\s*/, "")
+      .trim();
     if (text) return text.length > chars ? `${text.slice(0, chars)}…` : text;
   }
   return "";
