@@ -26,9 +26,12 @@ export function selfPay(text: string): string | null {
   return m ? `${m[2]}%` : null;
 }
 
+/** 첨부 추출 글의 쪽 구분 표시('=== p.3 ===')를 지운다. 화면에 보일 글이 아니다 */
+export const stripPageMarks = (text: string) => text.replace(/={2,}\s*p\.?\s*\d+\s*={2,}/gi, " ");
+
 /** 원문 구역 글의 첫 의미 있는 줄(머리 번호·기호를 떼고 최대 n자) */
 export function firstLine(text: string, n = 90): string | null {
-  for (const raw of text.split(/\n+/)) {
+  for (const raw of stripPageMarks(text).split(/\n+/)) {
     const line = raw
       .replace(/^[\s\-–•·※☞○●□■▶>#*]+/, "")
       .replace(/^(\d{1,2}|[가-하])\s*[.)]\s*/, "")

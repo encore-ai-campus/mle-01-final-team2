@@ -101,7 +101,8 @@ type Run = { events: AgentEvent[]; running: boolean; error: string; key: number 
 const REQ_STATUS: Record<string, string> = { parsed: "자격 요건 자동 해석 완료", partial: "자격 요건 일부만 자동 해석", unparsed: "자격 요건 원문 확인 필요" };
 const TAB_LABEL: Record<DetailTab, string> = { source: "원문", verify: "조건별 검증", reasoning: "추론 과정" };
 const SME: Record<string, string> = { certified: "중소기업확인서 보유", expected: "중소기업 예정" };
-const FIELD_LABEL: Record<string, string> = { region: "지역", business_start_date: "사업 개시일", business_age_years: "업력", birth_date: "대표자 생년월일", founder_age: "대표자 나이", pre_founder: "예비창업자", sme_status: "중소기업 여부", applicant_type: "신청 대상" };
+const FIELD_LABEL: Record<string, string> = { region: "지역", business_start_date: "사업 개시일", business_age_years: "업력", birth_date: "대표자 생년월일", founder_age: "대표자 나이", pre_founder: "예비창업자", sme_status: "중소기업 여부", applicant_type: "신청 대상",
+  sme_cert_valid_until: "중소기업확인서 유효기간", business_types: "사업 형태", certifications: "보유 인증", employees: "상시 근로자", revenue_krw: "매출액" };
 const EMPTY_RUN: Run = { events: [], running: false, error: "", key: 0 };
 
 /** 자격 판정·공고 질의 한 묶음을 돌리는 훅. 새로 보내면 앞 결과를 지운다. */
@@ -132,6 +133,8 @@ function shown(v: unknown, field: string | null, regions: Region[] = []): string
   if (field === "sme_status") return SME[String(v)] ?? String(v);
   if (field === "business_age_years") return `${v}년`;
   if (field === "founder_age") return `만 ${v}세`;
+  if (field === "employees") return `${v}명`;
+  if (field === "revenue_krw") return `${(Number(v) / 1_000_000).toLocaleString()}백만 원`;
   const str = String(v);
   if (field === "region" || str.startsWith("REGION:")) return regionName(regions, str) ?? "선택한 지역";
   return str;
@@ -583,7 +586,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
           <h2 className="sub">모델 설명(선택)</h2>
           <div className="muted">자격 판정 에이전트가 위 판정을 문장으로 풀어 줍니다. 모델을 부르므로 버튼을 눌렀을 때만 돕니다.</div>
           <div className="row">
-            <button type="button" disabled={explain.run.running} onClick={() => explain.start("이 공고에 내 조건으로 신청 자격이 되는지 확인해 줘", toChatProfile(form))}>
+            <button type="button" disabled={explain.run.running} onClick={() => explain.start("이 공고에 내 조건으로 신청 자격이 되는지 확인해 줘", toApiProfile(form))}>
               {explain.run.running ? "설명 만드는 중…" : "모델 설명 보기"}
             </button>
             {explain.run.running && (

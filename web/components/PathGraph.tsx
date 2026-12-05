@@ -18,8 +18,14 @@ const KIND: Record<string, string> = {
   Concept: "개념",
   Definition: "정의",
   LawArticle: "조문",
+  LawAppendix: "별표",
   ExternalLaw: "법령",
   Missing: "미보유",
+};
+/** 열 제목. 한 열에 종류가 섞이면(조문·별표) 함께 적는다 */
+const colHead = (ns: { kind: string }[]) => {
+  const real = ns.filter((n) => n.kind !== "Missing");
+  return [...new Set((real.length ? real : ns).map((n) => KIND[n.kind] ?? n.kind))].join("·");
 };
 const REL: Record<string, string> = {
   HAS_REQUIREMENT: "요건",
@@ -104,7 +110,7 @@ function GraphSvg({ g }: { g: Subgraph }) {
         </defs>
         {used.map((c, ci) => (
           <text key={c} x={PAD + ci * (W + GAP_X)} y={PAD + 8} className="g-col">
-            {KIND[columns.get(c)![0].kind] ?? columns.get(c)![0].kind}
+            {colHead(columns.get(c)!)}
           </text>
         ))}
         {edges.map((e, i) => {

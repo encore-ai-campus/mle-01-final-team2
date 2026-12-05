@@ -12,7 +12,7 @@ export type ReasonInput = {
   d_day?: number | null;
 };
 
-/** 추천 이유 조각(앞쪽이 더 중요). 신청 불가 공고는 빈 목록 */
+/** 추천 이유 조각(앞쪽이 더 중요). 조건 미충족 공고는 빈 목록 */
 export function reasonParts(r: ReasonInput, ctx: { userSido?: string | null; query?: string } = {}): string[] {
   if (r.verdict === "NOT_ELIGIBLE") return [];
   const out: string[] = [];
@@ -20,13 +20,13 @@ export function reasonParts(r: ReasonInput, ctx: { userSido?: string | null; que
   if (sat.length) out.push(`${sat.slice(0, 3).join("·")} 조건 충족`);
   const label = (r.region_label ?? "").trim();
   const sido = (ctx.userSido ?? "").trim();
-  if (label && sido && label !== "전국" && label.split(/[·,\s]/).some((x) => x && sido.includes(x))) out.push(`내 지역(${sido}) 공고`);
+  if (label && sido && label !== "전국" && label.split(/[·,\s]/).some((x) => x && sido.includes(x))) out.push(`${sido} 대상 공고(시·군·구 범위는 원문 확인)`);
   else if (label === "전국") out.push("전국 대상");
   const q = (ctx.query ?? "").trim();
   if (q && r.score != null) out.push(`검색어 '${q.length > 12 ? `${q.slice(0, 12)}…` : q}' 관련`);
   const d = daysLeft(r.deadline, r.d_day);
   if (d != null && d >= 0 && d <= 7) out.push(d === 0 ? "오늘 마감" : `마감 D-${d}`);
-  if (!sat.length && r.verdict === "NEEDS_CHECK") out.push("막는 조건 없음 · 요건은 직접 확인");
+  if (!sat.length && r.verdict === "NEEDS_CHECK") out.push("자동 판정으로 걸린 조건 없음 · 세부 대상·자격은 원문 확인");
   if (!sat.length && r.verdict === "ELIGIBLE") out.push("확인한 조건 모두 통과");
   return out;
 }
