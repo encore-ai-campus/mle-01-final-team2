@@ -32,8 +32,8 @@ jobs:
       TF_IN_AUTOMATION: "1"
       TF_INPUT: "0"
     steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/checkout@v5
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: "1.17.2"
           terraform_wrapper: false
@@ -48,7 +48,7 @@ jobs:
         run: |
           if [ -n "${{ vars.AWS_TF_PLAN_ROLE_ARN }}" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else
             echo "::notice::AWS_TF_PLAN_ROLE_ARN이 없어 plan을 건너뜁니다(fmt·validate만)"; echo "ok=false" >> "$GITHUB_OUTPUT"; fi
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v6
         if: steps.role.outputs.ok == 'true'
         with:
           role-to-assume: ${{ vars.AWS_TF_PLAN_ROLE_ARN }}
