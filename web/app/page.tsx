@@ -435,7 +435,7 @@ export default function FindPage() {
           </div>
           <div className="muted">
             {resp.results.length
-              ? `아래에는 관련도가 높은 ${resp.results.length}건을 보입니다(최대 ${TOP}건). 신청 불가 공고는 판정 사유만 보입니다.`
+              ? `아래에는 관련도가 높은 ${resp.results.length}건을 보입니다(최대 ${TOP}건). 조건 미충족 공고는 판정 사유만 보입니다.`
               : "보여 드릴 공고가 없습니다. 아래 안내를 보세요."}
           </div>
           {!!resp.excluded_other_region && resp.excluded_other_region > 0 && !includeOther && (

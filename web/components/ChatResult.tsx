@@ -87,6 +87,12 @@ export default function ChatResult({ events, turnKey, running, onAskContinue, sh
 }
 
 /** 진행 중일 때만 보이는 한 줄(지금 어느 단계인지). 자세한 과정은 '처리 과정 보기'에. */
+/** 지역 이름. 이름 대신 개념 ID(REGION:1100000000)가 오면 내부 코드라 보이지 않는다(2026-12-05 운영 시험) */
+const placeName = (v: unknown) => {
+  const t = typeof v === "string" ? v.trim() : "";
+  return /^(KR:)?REGION:\d+$/.test(t) ? "" : t;
+};
+
 function Progress({ v }: { v: TurnView }) {
   const cur = [...v.steps].reverse().find((st) => st.started && !st.ended);
   return <div className="muted">확인 중…{cur ? ` (${AGENT[cur.name] ?? "처리"})` : ""}</div>;
@@ -296,14 +302,17 @@ export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null, 
         <div className="chain" key={`p-${s(p.cond_id)}`}>
           지역 경로({p.source === "neo4j" ? "그래프" : "평가기"}):{" "}
           {p.reached ? (
-            ((p.nodes as { name: string }[]) ?? []).map((x, i) => (
-              <span key={i}>
-                {i > 0 && " → "}
-                <code>{x.name}</code>
-              </span>
-            ))
+            ((p.nodes as { name?: string | null }[]) ?? [])
+              .map((x) => placeName(x.name))
+              .filter(Boolean)
+              .map((name, i) => (
+                <span key={i}>
+                  {i > 0 && " → "}
+                  <code>{name}</code>
+                </span>
+              ))
           ) : (
-            <span className="muted">사용자 지역에서 조건 지역({s(p.target)})으로 가는 경로 없음</span>
+            <span className="muted">사용자 지역에서 조건 지역({placeName(p.target_name) || "공고 지역"})으로 가는 경로 없음</span>
           )}
         </div>
       ))}

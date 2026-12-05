@@ -252,6 +252,18 @@ function pushText(out: AnswerToken[], text: string) {
   if (last < text.length) out.push({ kind: "text", text: text.slice(last) });
 }
 
+/** 모델이 판정·조건 코드(NEEDS_CHECK 등)를 그대로 쓰면 화면 말로 바꾼다(2026-12-05 운영 시험). "확인 필요(NEEDS_CHECK)"처럼 겹치면 하나만 남긴다 */
+const CODE_LABEL: Record<string, string> = {
+  NOT_ELIGIBLE: "조건 미충족", ELIGIBLE: "조건 충족(참고)", NEEDS_CHECK: "확인 필요",
+  UNSATISFIED: "미충족", SATISFIED: "충족", UNKNOWN: "모름", REQ_UNPARSED: "본문 요건 미해석",
+};
+const CODE_RE = /\b(NOT_ELIGIBLE|ELIGIBLE|NEEDS_CHECK|UNSATISFIED|SATISFIED|UNKNOWN|REQ_UNPARSED)\b/g;
+const LABELS = "조건 미충족|조건 충족\\(참고\\)|확인 필요|미충족|충족|모름|본문 요건 미해석";
+const DUP_RE = new RegExp(`(${LABELS})\\s*\\((${LABELS})\\)`, "g");
+export function plainCodes(text: string): string {
+  return text.replace(CODE_RE, (c) => CODE_LABEL[c]).replace(DUP_RE, (m, x: string, y: string) => (x === y ? x : m));
+}
+
 export function answerTokens(raw: string, chunkIds: ReadonlySet<string>): AnswerToken[] {
   const text = raw
     .replace(HEADING_RE, "$1")
@@ -275,6 +287,7 @@ export function answerTokens(raw: string, chunkIds: ReadonlySet<string>): Answer
     last = idx + m[0].length;
   }
   pushText(out, text.slice(last));
+  for (const t of out) if (t.kind === "text" || t.kind === "strong") t.text = plainCodes(t.text);
   return out;
 }
 
