@@ -73,13 +73,33 @@ class SupabaseReviewQueueStore:
         self._lock = threading.Lock()
         self._rows: list[dict] | None = None
         self._loaded_at = 0.0
+        self._gen = 0  # update()마다 오른다. 새로 읽는 사이 고친 행이 옛 값으로 덮이지 않게 한다
+        self._refreshing = False
+        self._spawn: Callable[[Callable[[], None]], object] = lambda fn: threading.Thread(target=fn, name="review-refresh", daemon=True).start()
+
+    def _fetch(self) -> list[dict]:
+        recs = self.db.select(TABLE, SUMMARY, order="priority_rank.asc.nullslast,notice_id.asc")
+        return [from_db(r) for r in recs]
 
     def _summaries(self) -> list[dict]:
-        if self._rows is None or self._clock() - self._loaded_at > self.ttl_s:
-            recs = self.db.select(TABLE, SUMMARY, order="priority_rank.asc.nullslast,notice_id.asc")
-            self._rows = [from_db(r) for r in recs]
-            self._loaded_at = self._clock()
+        """요약 행(5천여 행, 읽는 데 1초 안팎). 처음에만 기다리고, TTL이 지나면 옛 값을 바로 주고 뒤에서 새로 읽는다. 잠금 안에서 부른다."""
+        if self._rows is None:
+            self._rows, self._loaded_at = self._fetch(), self._clock()
+        elif self._clock() - self._loaded_at > self.ttl_s and not self._refreshing:
+            self._refreshing = True
+            gen = self._gen  # 예약한 때의 세대. 그 뒤 update()가 있었으면 읽은 값을 버린다
+            self._spawn(lambda: self._refresh(gen))
         return self._rows
+
+    def _refresh(self, gen: int) -> None:
+        try:
+            rows = self._fetch()
+        except Exception:  # noqa: BLE001 — 실패하면 옛 값을 두고 다음 요청 때 다시 시도한다
+            rows = None
+        with self._lock:
+            self._refreshing = False
+            if rows is not None and gen == self._gen:
+                self._rows, self._loaded_at = rows, self._clock()
 
     def available(self) -> bool:
         try:
@@ -107,6 +127,7 @@ class SupabaseReviewQueueStore:
             vals.pop("notice_id")
             saved = self.db.update(TABLE, {"notice_id": f"eq.{notice_id}"}, vals)
             out = from_db(saved[0]) if saved else new
+            self._gen += 1
             if self._rows is not None:
                 for i, r in enumerate(self._rows):
                     if r["notice_id"] == notice_id:
