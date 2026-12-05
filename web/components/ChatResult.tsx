@@ -4,7 +4,7 @@
 import { Fragment, useState } from "react";
 
 import type { AgentEvent } from "@/lib/sse";
-import { buildTurn, CITE_RE, UNPARSED, type Chunk, type NoticeView, type TurnView } from "@/lib/chat";
+import { answerTokens, buildTurn, UNPARSED, type Chunk, type NoticeView, type TurnView } from "@/lib/chat";
 import { OUTCOME, reasonText, sectionLabel } from "@/lib/chatLabels";
 import { MaybeRegionNote } from "@/components/NoticeBits";
 import { AGENT, ATTR, day, REASON, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, VERDICT } from "@/lib/labels";
@@ -143,27 +143,26 @@ function Timeline({ v, running }: { v: TurnView; running?: boolean }) {
 
 function Cited({ text, chunks, onJump }: { text: string; chunks: Chunk[]; onJump: (id: string) => void }) {
   const byId = new Map(chunks.map((c) => [c.chunk_id, c]));
-  const parts: React.ReactNode[] = [];
-  let last = 0;
-  for (const m of text.matchAll(CITE_RE)) {
-    const idx = m.index ?? 0;
-    parts.push(text.slice(last, idx));
-    const c = byId.get(m[1]);
-    parts.push(
-      c ? (
-        <button type="button" className="cite" key={idx} onClick={() => onJump(c.chunk_id)} title={`${s(c.title)} · ${sectionLabel(c.section)}`}>
-          {c.n}
-        </button>
-      ) : (
-        <span className="cite missing" key={idx} title="검색 결과에 없는 근거">
-          ?
-        </span>
-      ),
-    );
-    last = idx + m[0].length;
-  }
-  parts.push(text.slice(last));
-  return <>{parts.map((p, i) => (typeof p === "string" ? <Fragment key={`t${i}`}>{p}</Fragment> : p))}</>;
+  return (
+    <>
+      {answerTokens(text, new Set(byId.keys())).map((t, i) => {
+        if (t.kind === "text") return <Fragment key={i}>{t.text}</Fragment>;
+        if (t.kind === "strong") return <strong key={i}>{t.text}</strong>;
+        if (t.kind === "def")
+          return (
+            <span className="cite static def" key={i} title={`위 ‘용어 정의’의 법령 원문${t.term ? ` (${t.term})` : ""}`}>
+              정의
+            </span>
+          );
+        const c = byId.get(t.id)!;
+        return (
+          <button type="button" className="cite" key={i} onClick={() => onJump(c.chunk_id)} title={`${s(c.title)} · ${sectionLabel(c.section)}`}>
+            {c.n}
+          </button>
+        );
+      })}
+    </>
+  );
 }
 
 /** 검색 근거를 공고별로 묶는다(같은 공고 제목·링크가 근거마다 되풀이되지 않게). 묶음 순서는 처음 나온 순서, 근거 번호는 그대로 */

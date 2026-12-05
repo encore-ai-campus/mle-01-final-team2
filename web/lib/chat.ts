@@ -225,6 +225,59 @@ export function buildTurn(events: AgentEvent[]): TurnView {
 /** 답변 문장의 [chunk_id] 표시를 찾는다. chunk_id는 `KS_123#apply_method:0`처럼 #을 품는다. */
 export const CITE_RE = /\[\s*([^\[\]\s]+#[^\[\]\s]+)\s*\]/g; // 모델이 괄호 안에 빈칸을 넣어도 인용으로 본다
 
+/** 설명 문장을 화면 조각으로 나눈다(2026-12-05: 실제 시험에서 "?"와 `**` 기호가 그대로 보인 문제).
+ * - 검색 근거 구역(chunk_id)과 맞는 [id] → cite(번호 버튼)
+ * - [def#용어] → def(용어 정의 카드의 법령 원문을 가리킴)
+ * - 그 밖의 [id](판정 조건 id 등 화면에 이을 원문이 없는 것) → 표시하지 않는다(사용자에게 "?"로 보이던 것)
+ * - 모델이 섞어 쓰는 마크다운: **굵게** → strong, 문장 사이 "- " 목록 → 줄바꿈 + "• ", 줄머리 "#" 제목 기호는 뺀다 */
+export type AnswerToken =
+  | { kind: "text"; text: string }
+  | { kind: "strong"; text: string }
+  | { kind: "cite"; id: string }
+  | { kind: "def"; term: string };
+
+const LIST_RE = /(^|\n|[.!?:。)\]]\s)\s*[-*•]\s+(?=\S)/g;
+const HEADING_RE = /(^|\n)\s*#{1,6}\s+/g;
+const STRONG_RE = /\*\*([^*\n]+?)\*\*/g;
+
+function pushText(out: AnswerToken[], text: string) {
+  if (!text) return;
+  let last = 0;
+  for (const m of text.matchAll(STRONG_RE)) {
+    const idx = m.index ?? 0;
+    if (idx > last) out.push({ kind: "text", text: text.slice(last, idx) });
+    out.push({ kind: "strong", text: m[1] });
+    last = idx + m[0].length;
+  }
+  if (last < text.length) out.push({ kind: "text", text: text.slice(last) });
+}
+
+export function answerTokens(raw: string, chunkIds: ReadonlySet<string>): AnswerToken[] {
+  const text = raw
+    .replace(HEADING_RE, "$1")
+    .replace(LIST_RE, (_m, pre: string) => (pre === "" || pre === "\n" ? pre : pre.trimEnd() + "\n") + "• ");
+  const out: AnswerToken[] = [];
+  let last = 0;
+  for (const m of text.matchAll(CITE_RE)) {
+    const idx = m.index ?? 0;
+    let before = text.slice(last, idx);
+    const id = m[1];
+    if (chunkIds.has(id)) {
+      pushText(out, before);
+      out.push({ kind: "cite", id });
+    } else if (id.startsWith("def#")) {
+      pushText(out, before);
+      out.push({ kind: "def", term: id.slice(4) });
+    } else {
+      before = before.replace(/[ \t]+$/, ""); // 숨기는 표시 앞의 빈칸이 마침표 앞에 남지 않게
+      pushText(out, before);
+    }
+    last = idx + m[0].length;
+  }
+  pushText(out, text.slice(last));
+  return out;
+}
+
 // ---------- 대화 보관(탭 안에서만) ----------
 // 다른 화면으로 갔다 와도 대화가 남게 sessionStorage에 둔다(탭을 닫으면 사라진다). 저장 실패(사생활 보호 모드·용량)는 조용히 넘긴다.
 // 공용 기기에서 다음 사람이 이어 보지 않게(2026-12-04 수정) 대화에 주인(로그인 사용자 ID, 익명은 null)을 붙인다:
