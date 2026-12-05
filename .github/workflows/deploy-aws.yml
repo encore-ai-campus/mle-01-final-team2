@@ -46,8 +46,8 @@ jobs:
     outputs:
       image: ${{ steps.meta.outputs.image }}:${{ github.sha }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: actions/checkout@v5
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
@@ -57,8 +57,8 @@ jobs:
       - name: 이미지 이름
         id: meta
         run: echo "image=${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY || 'jiwongak/api' }}" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
         with:
           context: .
           file: api/Dockerfile
@@ -92,7 +92,7 @@ jobs:
           [ -n "${{ vars.AWS_REGION }}" ] || miss="$miss AWS_REGION"
           [ -n "$INSTANCE_ID" ] || miss="$miss EC2_INSTANCE_ID"
           if [ -n "$miss" ]; then echo "::error::저장소 Variables가 비었다:$miss (GUIDE_배포점검 §6-1)"; exit 1; fi
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}

@@ -31,6 +31,35 @@ def _loaded_engine():
     return getattr(get_eligibility_service(), "_engine", None)
 
 
+def warm_up() -> None:
+    """무거운 의존성(판정 엔진·검색기·공고 서비스·원본 공고)을 미리 만든다. 실패해도 첫 요청 때 다시 만든다.
+
+    재시작 직후 첫 사용자가 엔진 로딩(6~9초)을 기다리지 않게 한다. 동시 요청과 겹쳐도 의존성은 한 번만 만든다(dependencies._once)."""
+    import logging
+    import time
+
+    from . import dependencies as d
+
+    log = logging.getLogger("uvicorn.error")  # 컨테이너 로그에 보이게(uvicorn이 설정한 로거)
+    t = time.monotonic()
+    for name in ("get_eligibility_service", "get_retriever", "get_notice_service", "cleaned_raw", "data_snapshot"):
+        try:
+            getattr(d, name)()
+        except Exception as e:  # noqa: BLE001 — 데이터가 없는 환경 등. 요청 때 원래 오류가 난다
+            log.warning("warm-up %s failed: %s", name, type(e).__name__)
+    log.info("warm-up done in %.1fs", time.monotonic() - t)
+
+
+def _should_warm_up(settings) -> bool:
+    """배포 환경(APP_ENV가 local이 아님)에서만 미리 올린다. 로컬·시험은 APP_WARMUP=1일 때만. APP_WARMUP=0이면 끈다."""
+    import os
+
+    flag = os.environ.get("APP_WARMUP", "").strip()
+    if flag in ("0", "1"):
+        return flag == "1"
+    return settings.environment != "local"
+
+
 def create_app() -> FastAPI:
     from .core.metrics import DataCollector, Metrics, install
     from .dependencies import data_snapshot
@@ -71,6 +100,13 @@ def create_app() -> FastAPI:
     app.include_router(alerts.router)
     app.include_router(chat_threads.router)
     app.include_router(unsubscribe.router)
+
+    @app.on_event("startup")
+    def _warm_up() -> None:  # 요청을 막지 않게 뒤에서 올린다(/health는 바로 응답)
+        if _should_warm_up(settings):
+            import threading
+
+            threading.Thread(target=warm_up, name="warm-up", daemon=True).start()
 
     @app.on_event("shutdown")
     def _flush_langfuse() -> None:  # 남은 관측을 보내고 닫는다(키가 없으면 아무것도 안 함)
