@@ -32,24 +32,26 @@ def admin_status(user: CurrentUser = Depends(require_admin), settings: Settings 
                         stale_hours=settings.stale_hours, runs=ingest_runs(settings))
 
 
-_RUNS: dict = {"at": 0.0, "value": None}
+_RUNS: dict = {"cache": None}
 
 
 def ingest_runs(settings: Settings, ttl_s: float = 60) -> dict | None:
-    """Supabase `ingest_runs`의 출처별 마지막 실행(1분 캐시). 설정이 없거나 실패하면 None."""
-    import time
+    """Supabase `ingest_runs`의 출처별 마지막 실행. 설정이 없거나 실패하면 None.
 
+    1분이 지나면 옛 값을 바로 주고 뒤에서 새로 읽는다(api/core/stale.py). 요청 안에서 Supabase를 기다리면 0.5초쯤 걸렸다."""
     if not (settings.supabase_url and settings.supabase_secret_key):
         return None
-    if time.monotonic() - _RUNS["at"] < ttl_s and _RUNS["value"] is not None:
-        return _RUNS["value"]
-    from ..repositories.supabase_rest import SupabaseRest, quiet
-    from ..services.admin_status import latest_runs
+    if _RUNS["cache"] is None:
+        from ..core.stale import StaleCache
+        from ..repositories.supabase_rest import SupabaseRest
+        from ..services.admin_status import latest_runs
 
-    db = SupabaseRest(settings.supabase_url, settings.supabase_secret_key.get_secret_value(), timeout=5)
-    val = quiet(lambda: latest_runs(db))
-    _RUNS.update(at=time.monotonic(), value=val)
-    return val
+        db = SupabaseRest(settings.supabase_url, settings.supabase_secret_key.get_secret_value(), timeout=5)
+        _RUNS["cache"] = StaleCache(lambda: latest_runs(db), ttl_s)
+    try:
+        return _RUNS["cache"].get()
+    except Exception:  # noqa: BLE001 — 첫 읽기 실패는 캐시하지 않고 다음 요청 때 다시 읽는다
+        return None
 
 
 class ReprocessRequest(BaseModel):

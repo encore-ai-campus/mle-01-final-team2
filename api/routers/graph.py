@@ -49,7 +49,19 @@ async def concepts(user: CurrentUser = Depends(get_current_user), scheme: str = 
     """입력 폼용 지역 목록. 그래프가 없거나 닿지 않으면 내장 지역 사전을 쓴다."""
     if repo is not None:
         try:
-            return {"scheme": scheme, "source": "neo4j", "items": await asyncio.to_thread(repo.regions)}
+            return {"scheme": scheme, "source": "neo4j", "items": await asyncio.to_thread(_regions_cache(repo).get)}
         except GraphUnavailable:
             pass
     return {"scheme": scheme, "source": "local", "items": _local_regions()}
+
+
+_REGIONS: dict = {"repo": None, "cache": None}
+
+
+def _regions_cache(repo):
+    """지역 목록은 거의 바뀌지 않는다. 화면마다 Aura에 묻느라 0.5초 넘게 걸려 10분 캐시(지나면 옛 값을 주고 뒤에서 새로 읽기)."""
+    from ..core.stale import StaleCache
+
+    if _REGIONS["repo"] is not repo:  # 저장소가 바뀌면(시험의 가짜 저장소 등) 새 캐시
+        _REGIONS.update(repo=repo, cache=StaleCache(repo.regions, ttl_s=600))
+    return _REGIONS["cache"]
