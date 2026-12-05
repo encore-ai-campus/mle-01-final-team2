@@ -120,6 +120,31 @@ class TestRouter(unittest.TestCase):
         c = asyncio.run(router(provider()).generate("extract", [{"role": "user", "content": "업력 7년 이내"}], schema=Req))
         self.assertIsInstance(c.parsed, Req)
 
+    def test_vllm_thinking_off_only_for_self_hosted(self):
+        """Qwen3.5는 생각 모드가 기본으로 켜져 있어 자체 호스팅 vLLM에는 enable_thinking=false를 보낸다. 외부 API에는 보내지 않는다."""
+        from unittest import mock
+
+        from agent.llm import load_router
+
+        env = {"VLLM_BASE_URL": "http://localhost:8001/v1", "VLLM_MODEL": MODEL, "OPENAI_API_KEY": "sk-test"}
+        r = load_router(env=env, env_file=None)
+        self.assertEqual(r.providers["vllm_primary"].chat_template_kwargs, {"enable_thinking": False})
+        self.assertEqual(r.providers["openai_default"].chat_template_kwargs, {})
+        ext = load_router(env={**env, "VLLM_DATA_POLICY": "external"}, env_file=None)
+        self.assertEqual(ext.providers["vllm_primary"].chat_template_kwargs, {})  # 게이트웨이는 모르는 인자를 거절한다
+
+        p = r.providers["vllm_primary"]
+        sent = {}
+
+        async def fake_create(**kw):
+            sent.update(kw)
+            raise RuntimeError("stop")
+
+        with mock.patch.object(p._client.chat.completions, "create", fake_create):
+            with self.assertRaises(RuntimeError):
+                asyncio.run(p._create(messages=[], extra_body={"guided_json": {"type": "object"}}))
+        self.assertEqual(sent["extra_body"], {"guided_json": {"type": "object"}, "chat_template_kwargs": {"enable_thinking": False}})
+
     def test_load_router_skips_unconfigured_providers(self):
         from agent.llm import load_router
 

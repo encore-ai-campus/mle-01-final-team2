@@ -18,6 +18,8 @@ providers:
     timeout_s_env: VLLM_TIMEOUT_S
     data_policy: self_hosted
     data_policy_env: VLLM_DATA_POLICY # 로컬 게이트웨이(gpt-6-luna, 외부 모델)를 쓸 때 external로 둔다
+    chat_template_kwargs:             # Qwen3.5 등 생각 모드가 기본으로 켜진 모델: 끄지 않으면 느리고 JSON이 깨진다. 자체 호스팅일 때만 보낸다
+      enable_thinking: false
     capabilities:
       json_schema: false              # vLLM 구조화 출력은 PoC 전(§6.4). false면 프롬프트 JSON + Pydantic 검증 + 1회 재시도
     structured_output_env: VLLM_STRUCTURED_OUTPUT  # json_schema|guided_json|off. vLLM 경로(self_hosted)에서만 받는다. 기본 off(측정 전, GUIDE_Qwen §2-5a)
@@ -28,6 +30,8 @@ providers:
     api_key_env: VLLM_ALT_API_KEY
     timeout_s_env: VLLM_TIMEOUT_S
     data_policy: self_hosted
+    chat_template_kwargs:             # Qwen3.5 등 생각 모드가 기본으로 켜진 모델: 끄지 않으면 느리고 JSON이 깨진다. 자체 호스팅일 때만 보낸다
+      enable_thinking: false
     capabilities:
       json_schema: false
     structured_output_env: VLLM_STRUCTURED_OUTPUT
