@@ -30,13 +30,14 @@ export function selfPay(text: string): string | null {
 export const stripPageMarks = (text: string) => text.replace(/={2,}\s*p\.?\s*\d+\s*={2,}/gi, " ");
 
 /** 원문 구역 글의 첫 의미 있는 줄(머리 번호·기호를 떼고 최대 n자) */
-export function firstLine(text: string, n = 90): string | null {
+export function firstLine(text: string, n = 90, skip?: RegExp): string | null {
   for (const raw of stripPageMarks(text).split(/\n+/)) {
     const line = raw
       .replace(/^[\s\-–•·※☞○●□■▶>#*]+/, "")
       .replace(/^(\d{1,2}|[가-하])\s*[.)]\s*/, "")
       .replace(/\s+/g, " ")
       .trim();
+    if (skip?.test(line)) continue;
     if (line.length >= 6 && !/^\|/.test(line)) return line.length > n ? `${line.slice(0, n)}…` : line;
   }
   return null;
@@ -47,6 +48,9 @@ const base = (k: string) => k.split("@")[0].replace(/_\d+$/, "");
 export const BENEFIT = new Set(["support_details", "att_benefit"]);
 export const METHOD = new Set(["apply_method", "att_method"]);
 
+// 구역 제목 줄('4 신청 방법 및 제출서류', '신청방법')은 내용이 아니라 건너뛴다(2026-12-05 운영 시험)
+const METHOD_HEADING = /^(\d{1,2}\s*[.)]?\s*)?(신청|접수|제출)\s*(방법|절차|서류)[\s및·,/]*((신청|접수|제출)?\s*(방법|절차|서류))?\s*[:：]?$/;
+
 export function noticeSummary(sections: Sec[]) {
   const pick = (keys: Set<string>) => sections.filter((s) => keys.has(base(s.section))).map((s) => s.text).join("\n");
   const benefit = pick(BENEFIT);
@@ -55,6 +59,6 @@ export function noticeSummary(sections: Sec[]) {
     amount: maxAmount(benefit) ?? null,
     selfPay: selfPay(benefit) ?? selfPay(all),
     benefitLine: firstLine(benefit),
-    method: firstLine(pick(METHOD)),
+    method: firstLine(pick(METHOD), 90, METHOD_HEADING),
   };
 }
