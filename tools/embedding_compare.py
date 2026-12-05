@@ -6,8 +6,11 @@
 - bge-m3: BAAI/bge-m3(dense 출력만)
 - e5-large: intfloat/multilingual-e5-large(질의 "query: ", 문서 "passage: " 접두어가 필요하다)
 - e5-small: intfloat/multilingual-e5-small(참고용. 접두어 배선 확인과 크기에 따른 차이를 보려고 넣었다. 후보가 아니다)
+- embeddinggemma-2: google/embeddinggemma-2(Apache-2.0, 768차원, 8,192토큰). 텍스트 탑만 올린다(270M). 질의 "task: search result | query: ",
+  문서 "title: none | text: " 접두어. fp16을 쓰면 NaN이 나므로 bf16(GPU) 또는 fp32(CPU)로 돌린다(모델 카드). 사용자 결정(2026-12-06, 팀 검토 전)
 
 로컬 모델은 HF 캐시(~/.cache/huggingface/hub)에 있을 때만 돈다. 없으면 내려받지 않고 '다운로드 승인 필요(크기)'로 적는다.
+--allow-download를 주면 내려받는다(GPU 서버용). --device cuda면 GPU에서 돈다(KURE·bge는 fp16, Gemma는 bf16).
 
 재는 것: recall@5·nDCG@10·MRR(retrieval_eval.metrics와 같은 규칙: 판정 없는 공고는 순위에서 뺀다), 차원, 색인 생성 시간,
 CPU 질의 지연(한 건씩, 중앙값·p95), 토큰 길이·잘림 수(모델 입력 상한 기준), 라이선스. OpenAI는 토큰 수와 비용도 적는다.
@@ -19,6 +22,9 @@ CPU 질의 지연(한 건씩, 중앙값·p95), 토큰 길이·잘림 수(모델 
   python tools/embedding_compare.py evaluate [--data-root ...]          # 캐시된 모델 전부를 같은 qrels로 평가
   python tools/embedding_compare.py tokens                              # 토크나이저만으로 말뭉치 전체 토큰 길이·잘림 수
   python tools/embedding_compare.py status                              # 모델별 캐시·HF 캐시 상태
+  python tools/embedding_compare.py augment pool|judge|qrels            # 판정 보강: 각 모델 상위의 판정 없는 쌍 → A/B 판정(외부 API) → v1_2_embed
+  python tools/embedding_compare.py evaluate --qrels-dir data/eval/retrieval/v1_2_embed
+  python tools/embedding_compare.py log-mlflow <결과 JSON>              # 모델 × dense·hybrid run(기본 sqlite:///data/mlflow/mlflow.db)
 
 캐시와 결과는 data/eval/ 아래(추적하지 않는다, 커밋하지 않는다). 기본 캐시: data/eval/embedding_compare/
 """
@@ -53,6 +59,10 @@ MODELS: dict[str, dict] = {
                  "query_prefix": "query: ", "doc_prefix": "passage: ", "download_gb": 2.2},
     "e5-small": {"kind": "st", "model_id": "intfloat/multilingual-e5-small", "max_tokens": 512, "license": "MIT",
                  "query_prefix": "query: ", "doc_prefix": "passage: ", "download_gb": 0.47, "reference_only": True},
+    "embeddinggemma-2": {"kind": "st", "model_id": "google/embeddinggemma-2", "max_tokens": 8192, "license": "Apache-2.0",
+                         "query_prefix": "task: search result | query: ", "doc_prefix": "title: none | text: ",
+                         "download_gb": 1.5, "gpu_dtype": "bfloat16", "no_fp16": True,
+                         "config_kwargs": {"vision_config": None, "audio_config": None}},
 }
 
 
@@ -120,21 +130,28 @@ def availability(key: str, hub: Path | None = None) -> dict:
 # ---------- 임베더 ----------
 
 class STEmbedder:
-    """로컬 sentence-transformers(CPU). 내려받지 않는다(캐시 폴더 경로로 직접 연다)."""
+    """로컬 sentence-transformers. 기본은 CPU·캐시 전용(내려받지 않는다). GPU 서버에서는 device="cuda", allow_download=True."""
 
-    def __init__(self, key: str, threads: int | None = None, hub: Path | None = None):
-        os.environ.setdefault("HF_HUB_OFFLINE", "1")
-        os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+    def __init__(self, key: str, threads: int | None = None, hub: Path | None = None, device: str = "cpu",
+                 allow_download: bool = False):
+        if not allow_download:
+            os.environ.setdefault("HF_HUB_OFFLINE", "1")
+            os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
         import torch
         from sentence_transformers import SentenceTransformer
 
         if threads:
             torch.set_num_threads(threads)
-        self.key, self.spec = key, MODELS[key]
+        self.key, self.spec, self.device = key, MODELS[key], device
         snap = hf_snapshot(self.spec["model_id"], hub)
-        if snap is None:
+        if snap is None and not allow_download:
             raise FileNotFoundError(availability(key, hub)["note"])
-        self.model = SentenceTransformer(str(snap), device="cpu")
+        kw: dict = {}
+        if self.spec.get("config_kwargs"):
+            kw["config_kwargs"] = self.spec["config_kwargs"]
+        if device != "cpu":  # GPU: 반정밀도. fp16에서 깨지는 모델(no_fp16)은 bf16
+            kw["model_kwargs"] = {"torch_dtype": getattr(torch, self.spec.get("gpu_dtype", "float16"))}
+        self.model = SentenceTransformer(str(snap) if snap else self.spec["model_id"], device=device, **kw)
         self.model.max_seq_length = min(self.model.max_seq_length or self.spec["max_tokens"], self.spec["max_tokens"])
         self.dim = int(self.model.get_sentence_embedding_dimension())
         self.usage_tokens = 0
@@ -179,7 +196,8 @@ class OpenAIEmbedder:
         return None  # tiktoken이 없어 청크별 길이는 못 센다. 합계는 usage_tokens
 
 
-def make_embedder(key: str, threads: int | None = None, env_file: Path | None = None):
+def make_embedder(key: str, threads: int | None = None, env_file: Path | None = None, device: str = "cpu",
+                  allow_download: bool = False):
     spec = MODELS[key]
     if spec["kind"] == "openai":
         sys.path.insert(0, str(ROOT / "tools"))
@@ -188,7 +206,7 @@ def make_embedder(key: str, threads: int | None = None, env_file: Path | None = 
         if not api_key:
             raise RuntimeError("OPEN_API 키가 없다")
         return OpenAIEmbedder(key, api_key)
-    return STEmbedder(key, threads)
+    return STEmbedder(key, threads, device=device, allow_download=allow_download)
 
 
 # ---------- 측정 ----------
@@ -249,7 +267,7 @@ def embed_model(key: str, emb, corpus: list[dict], queries: list[dict], out: Pat
     qtexts = [q["query"] for q in queries]
     qvecs = emb.encode(qtexts, "query")
     lat = {"default": query_latency(emb, qtexts)}
-    if latency_threads and MODELS[key]["kind"] == "st":
+    if latency_threads and MODELS[key]["kind"] == "st" and getattr(emb, "device", "cpu") == "cpu":
         import torch
         keep = torch.get_num_threads()
         for n in latency_threads:
@@ -262,7 +280,7 @@ def embed_model(key: str, emb, corpus: list[dict], queries: list[dict], out: Pat
     (d / "qids.json").write_text(json.dumps([q["qid"] for q in queries]), encoding="utf-8")
     per_doc = (build_s / len(todo)) if todo else None
     meta = {"model": key, **{k: MODELS[key][k] for k in ("model_id", "license", "max_tokens", "query_prefix", "doc_prefix")},
-            "dim": int(emb.dim), "chunks": len(texts), "embedded_now": len(todo), "reused": len(reused),
+            "dim": int(emb.dim), "device": getattr(emb, "device", "api"), "chunks": len(texts), "embedded_now": len(todo), "reused": len(reused),
             "build_seconds": round(build_s, 1), "build_seconds_full_estimate": round(per_doc * len(texts), 1) if per_doc else None,
             "docs_per_second": round(len(todo) / build_s, 2) if todo and build_s else None,
             "query_latency": lat, "doc_tokens": token_stats(emb.token_lengths(texts, "doc"), MODELS[key]["max_tokens"]),
@@ -309,14 +327,34 @@ class QueryVecs:
         return [self.map[t].tolist() for t in texts]
 
 
-def evaluate_models(engine, keys: list[str], cache: Path, qrels: dict[str, dict], queries: list[dict]) -> dict:
+def model_retrievers(engine, key: str, cache: Path, queries: list[dict]):
+    """캐시된 벡터로 (dense 검색 함수, hybrid 검색 함수, 색인에 없는 모집 중 청크 수)를 만든다. 질의 벡터는 미리 잰 것을 쓴다."""
     from agent.rag.dense import DenseIndex
     from agent.rag.hybrid import HybridRetriever
-    from retrieval_eval import _mean, metrics, notice_rank
 
     open_ids = {n["notice_id"] for n in engine.notices if engine.is_open(n)}
     by_chunk = {c["chunk_id"]: c for c in engine.chunks}
-    qtexts = [q["query"] for q in queries]
+    d = cache / key
+    ids = json.loads((d / "ids.json").read_text(encoding="utf-8"))
+    qids = json.loads((d / "qids.json").read_text(encoding="utf-8"))
+    qv = np.load(d / "qvecs.npy")
+    order = {qid: i for i, qid in enumerate(qids)}
+    dense = DenseIndex(ids, np.load(d / "vectors.npy"), json.loads((d / "meta.json").read_text(encoding="utf-8")))
+    qmap = QueryVecs([q["query"] for q in queries], np.vstack([qv[order[q["qid"]]] for q in queries]))
+    hy = HybridRetriever(engine.chunks, engine.bm25, dense, qmap)
+    missing = sum(1 for c in engine.chunks if c["notice_id"] in open_ids and c["chunk_id"] not in dense.pos)
+
+    def dense_fn(q):
+        hits = dense.search(qmap.embed([q])[0], lambda cid: (c := by_chunk.get(cid)) is not None and c["notice_id"] in open_ids, top=200)
+        return [(s, by_chunk[cid]) for cid, s in hits]
+
+    return dense_fn, (lambda q: hy.search(q, open_ids, top=200)), missing
+
+
+def evaluate_models(engine, keys: list[str], cache: Path, qrels: dict[str, dict], queries: list[dict]) -> dict:
+    from retrieval_eval import _mean, metrics, notice_rank
+
+    open_ids = {n["notice_id"] for n in engine.notices if engine.is_open(n)}
 
     def score(rank_fn) -> dict:
         per = []
@@ -333,22 +371,8 @@ def evaluate_models(engine, keys: list[str], cache: Path, qrels: dict[str, dict]
 
     res = {"bm25": {"method": "bm25", **score(lambda q: engine.bm25.search(q, open_ids, top=200))}}
     for key in keys:
-        d = cache / key
-        ids = json.loads((d / "ids.json").read_text(encoding="utf-8"))
-        qids = json.loads((d / "qids.json").read_text(encoding="utf-8"))
-        qv = np.load(d / "qvecs.npy")
-        order = {qid: i for i, qid in enumerate(qids)}
-        dense = DenseIndex(ids, np.load(d / "vectors.npy"), json.loads((d / "meta.json").read_text(encoding="utf-8")))
-        qmap = QueryVecs(qtexts, np.vstack([qv[order[q["qid"]]] for q in queries]))
-        hy = HybridRetriever(engine.chunks, engine.bm25, dense, qmap)
-        missing = sum(1 for c in engine.chunks if c["notice_id"] in open_ids and c["chunk_id"] not in dense.pos)
-
-        def dense_fn(q, _dense=dense, _qmap=qmap):
-            hits = _dense.search(_qmap.embed([q])[0], lambda cid: (c := by_chunk.get(cid)) is not None and c["notice_id"] in open_ids, top=200)
-            return [(s, by_chunk[cid]) for cid, s in hits]
-
-        res[key] = {"dense": score(dense_fn), "hybrid_rrf": score(lambda q, _hy=hy: _hy.search(q, open_ids, top=200)),
-                    "open_chunks_missing_from_index": missing}
+        dense_fn, hybrid_fn, missing = model_retrievers(engine, key, cache, queries)
+        res[key] = {"dense": score(dense_fn), "hybrid_rrf": score(hybrid_fn), "open_chunks_missing_from_index": missing}
         print(key, json.dumps({m: {k: v for k, v in res[key][m].items() if not k.startswith("per_query")} for m in ("dense", "hybrid_rrf")},
                               ensure_ascii=False), flush=True)
     base = res.get("openai-3-small")
@@ -420,13 +444,14 @@ def cmd_export(a) -> int:
 
 def cmd_embed(a) -> int:
     av = availability(a.model)
-    if not av["available"]:
+    if not av["available"] and not a.allow_download:
         print(f"{a.model}: {av['note']} — 내려받지 않는다", file=sys.stderr)
         return 2
     corpus, queries = _jsonl(CACHE / "corpus.jsonl"), _jsonl(CACHE / "queries.jsonl")
     if a.limit:
         corpus = corpus[: a.limit]
-    emb = make_embedder(a.model, a.threads, Path(a.env_file) if a.env_file else None)
+    emb = make_embedder(a.model, a.threads, Path(a.env_file) if a.env_file else None, device=a.device,
+                        allow_download=a.allow_download)
     reuse = Path(a.reuse_index) if a.reuse_index and MODELS[a.model]["kind"] == "openai" else None
     meta = embed_model(a.model, emb, corpus, queries, CACHE, reuse, batch=a.batch,
                        latency_threads=[int(x) for x in a.latency_threads.split(",")] if a.latency_threads else None)
@@ -457,6 +482,144 @@ def cmd_evaluate(a) -> int:
     p = Path(a.out) if a.out else ROOT / f"data/eval/embedding_compare_{date.today():%Y%m%d}.json"
     _write_json(p, out)
     print(f"→ {p}")
+    return 0
+
+
+def unjudged_pairs(rankings: dict[str, dict[str, list[str]]], known: set[tuple[str, str]], k_dense: int, k_hybrid: int) -> list[dict]:
+    """rankings[model][방식][qid] = 공고 순위. 각 모델 dense 상위 k_dense ∪ hybrid 상위 k_hybrid 중 판정 없는 (질의, 공고) 쌍.
+    같은 쌍을 여러 모델이 찾으면 한 줄로 합치고 found_by에 모델을 모두 적는다."""
+    rows: dict[tuple[str, str], dict] = {}
+    for model, by_method in rankings.items():
+        for method, k in (("dense", k_dense), ("hybrid_rrf", k_hybrid)):
+            for qid, ranked in by_method.get(method, {}).items():
+                for rank, nid in enumerate(ranked[:k], 1):
+                    if (qid, nid) in known:
+                        continue
+                    r = rows.setdefault((qid, nid), {"qid": qid, "notice_id": nid, "found_by": []})
+                    if model not in r["found_by"]:
+                        r["found_by"].append(model)
+                    r[f"rank_{model}_{method}"] = rank
+    return sorted(rows.values(), key=lambda r: (r["qid"], r["notice_id"]))
+
+
+def cmd_augment(a) -> int:
+    """판정 보강(모델 편향 줄이기). pool: 네 모델이 찾은 판정 없는 쌍 → judge: A/B 판정(외부 API) → qrels: 기존 qrels + 새 판정.
+    기존 qrels 폴더(v1_1)는 건드리지 않고 --out 폴더에만 쓴다."""
+    root = Path(a.data_root).resolve() if a.data_root else ROOT
+    sys.path.insert(0, str(ROOT / "tools"))
+    _use_data_root(root)
+    import retrieval_eval as rev
+    base = Path(a.qrels_dir) if a.qrels_dir else root / "data/eval/retrieval/v1_1"
+    out = Path(a.out) if a.out else root / "data/eval/retrieval/v1_2_embed"
+    out.mkdir(parents=True, exist_ok=True)
+    base_rows = _jsonl(base / "qrels.jsonl")
+    pool_p, log_p = out / "pool_new.jsonl", out / "judge_log.jsonl"
+    if a.step == "pool":
+        from graphrag.engine import Engine
+        e = Engine()
+        queries = [q for q in _jsonl(CACHE / "queries.jsonl") if q["kind"] == "normal"]
+        keys = [k for k in MODELS if (CACHE / k / "meta.json").exists() and not MODELS[k].get("reference_only")
+                and (not a.models or k in a.models.split(","))]
+        rankings = {}
+        for key in keys:
+            dense_fn, hybrid_fn, _ = model_retrievers(e, key, CACHE, _jsonl(CACHE / "queries.jsonl"))
+            rankings[key] = {m: {q["qid"]: [n for n, _ in rev.notice_rank(fn(q["query"]), a.k_dense)] for q in queries}
+                             for m, fn in (("dense", dense_fn), ("hybrid_rrf", hybrid_fn))}
+        known = {(r["qid"], r["notice_id"]) for r in base_rows}
+        rows = unjudged_pairs(rankings, known, a.k_dense, a.k_hybrid)
+        (pool_p).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
+        by_model = {k: sum(k in r["found_by"] for r in rows) for k in keys}
+        print(f"판정 없는 새 쌍 {len(rows)}(질의 {len({r['qid'] for r in rows})}), 모델별 {by_model} → {pool_p}")
+        return 0
+    if a.step == "judge":
+        from silver_labels import load_key
+        key = load_key()
+        if not key:
+            print("OPEN_API 키가 없다", file=sys.stderr)
+            return 1
+        client, summ = rev.Judge(key, a.judge_model), rev.summaries()
+        qtext = {q["qid"]: q["query"] for q in _jsonl(CACHE / "queries.jsonl")}
+        by_q: dict[str, list[str]] = {}
+        for r in _jsonl(pool_p):
+            by_q.setdefault(r["qid"], []).append(r["notice_id"])
+        log = _jsonl(log_p)
+        done = {(j["qid"], j["notice_id"], j["pass"]) for r in log for j in r["rows"]}
+        jobs = []
+        for q, nids in by_q.items():
+            for pz in ("A", "B"):
+                todo = [n for n in nids if (q, n, pz) not in done]
+                for i in range(0, len(todo), a.chunk):  # 한 번에 너무 많이 묻지 않는다
+                    jobs.append((q, pz, todo[i:i + a.chunk]))
+        print(f"판정 묶음 {len(jobs)}, 쌍 {sum(len(t) for *_, t in jobs)}", flush=True)
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=a.workers) as ex:
+            for f in [ex.submit(rev.judge_one, client, q, qtext[q], t, summ, pz) for q, pz, t in jobs]:
+                try:
+                    r = f.result()
+                except Exception as exc:  # noqa: BLE001 — 실패한 묶음은 다음 실행에서 다시 묻는다
+                    print("실패:", exc, flush=True)
+                    continue
+                log.append(r)
+                print(f"{r['qid']}/{r['pass']}: {len(r['rows'])}/{r['asked']} ({r['seconds']}s)", flush=True)
+                log_p.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in log), encoding="utf-8", newline="\n")
+        return 0
+    rows, stats = rev.augment_qrels(base_rows, _jsonl(log_p), {})
+    have = {(b["qid"], b["notice_id"]) for b in base_rows}
+    for r in rows:
+        if (r["qid"], r["notice_id"]) not in have:
+            r["added_in"] = "v1.2-embed"
+    log = _jsonl(log_p)
+    stats["judge"] = {"model": a.judge_model, "calls": len(log), "pairs_asked": sum(r["asked"] for r in log),
+                      "prompt_tokens": sum(r["usage"].get("prompt_tokens") or 0 for r in log),
+                      "completion_tokens": sum(r["usage"].get("completion_tokens") or 0 for r in log)}
+    (out / "qrels.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
+    _write_json(out / "qrels_stats.json", {"measured_at": date.today().isoformat(), "base": str(base / "qrels.jsonl"), **stats})
+    print(json.dumps(stats, ensure_ascii=False))
+    return 0
+
+
+def mlflow_runs(result: dict) -> list[dict]:
+    """evaluate 결과 → MLflow run 목록(모델 × dense·hybrid). 원문은 넣지 않고 지표·설정만."""
+    runs = []
+    for key, m in result["models"].items():
+        r, meta = m.get("retrieval"), m.get("meta") or {}
+        if not r:
+            continue
+        for method in ("dense", "hybrid_rrf"):
+            x = r[method]
+            diff = x.get("ndcg@10_diff_vs_openai") or {}
+            metrics = {k.replace("@", "_at_"): x[k] for k in ("recall@5", "ndcg@10", "mrr", "recall@5_strict", "unjudged@10") if x.get(k) is not None}
+            if diff:
+                metrics.update({"ndcg_at_10_diff_vs_openai": diff["mean"], "ndcg_diff_ci_low": diff["ci95"][0], "ndcg_diff_ci_high": diff["ci95"][1],
+                                "wins_vs_openai": diff["wins"], "losses_vs_openai": diff["losses"]})
+            lat = (meta.get("query_latency") or {}).get("default") or {}
+            if lat:
+                metrics.update({"query_latency_median_ms": lat["median_ms"], "query_latency_p95_ms": lat["p95_ms"]})
+            if meta.get("docs_per_second"):
+                metrics["docs_per_second"] = meta["docs_per_second"]
+            runs.append({"name": f"{key}-{method}",
+                         "params": {"model": key, "model_id": m["model_id"], "method": method, "dim": meta.get("dim"), "device": meta.get("device", "api"),
+                                    "license": m["license"], "chunks": meta.get("chunks"), "qrels": Path(result["qrels"]).parent.name,
+                                    "normal_queries": x["normal_queries"]},
+                         "metrics": metrics, "tags": {"suite": "embedding_compare", "baseline_role": "baseline" if key == "openai-3-small" else "candidate"}})
+    return runs
+
+
+def cmd_log_mlflow(a) -> int:
+    result = json.loads(Path(a.result).read_text(encoding="utf-8"))
+    runs = mlflow_runs(result)
+    if a.dry_run:
+        print(json.dumps(runs, ensure_ascii=False, indent=1))
+        return 0
+    import mlflow
+    mlflow.set_tracking_uri(a.tracking_uri)
+    mlflow.set_experiment(a.experiment)
+    for r in runs:
+        with mlflow.start_run(run_name=r["name"]):
+            mlflow.log_params(r["params"])
+            mlflow.log_metrics(r["metrics"])
+            mlflow.set_tags({**r["tags"], "measured_at": result["measured_at"]})
+    print(f"MLflow run {len(runs)}개 → {a.tracking_uri} / {a.experiment}")
     return 0
 
 
@@ -499,6 +662,24 @@ def main(argv: list[str] | None = None) -> int:
     em.add_argument("--limit", type=int, default=0, help="앞 N개 청크만(시험용)")
     em.add_argument("--reuse-index", default=None, help="OpenAI: 다시 쓸 기존 색인 폴더(data/index/dense_text-embedding-3-small_512)")
     em.add_argument("--env-file", default=None, help="OpenAI: OPEN_API 키를 읽을 .env(기본: 이 저장소 .env)")
+    em.add_argument("--device", default="cpu", help="cpu | cuda (GPU 서버)")
+    em.add_argument("--allow-download", action="store_true", help="HF 캐시에 없으면 내려받는다(GPU 서버용)")
+    ag = sub.add_parser("augment", help="판정 보강: pool → judge(외부 API) → qrels")
+    ag.add_argument("step", choices=("pool", "judge", "qrels"))
+    ag.add_argument("--data-root", default=None)
+    ag.add_argument("--qrels-dir", default=None, help="기존 qrels 폴더(기본 data/eval/retrieval/v1_1, 읽기만)")
+    ag.add_argument("--out", default=None, help="보강 qrels 폴더(기본 data/eval/retrieval/v1_2_embed)")
+    ag.add_argument("--models", default=None)
+    ag.add_argument("--k-dense", type=int, default=20)
+    ag.add_argument("--k-hybrid", type=int, default=10)
+    ag.add_argument("--workers", type=int, default=6)
+    ag.add_argument("--chunk", type=int, default=25, help="판정 한 번에 묻는 후보 수")
+    ag.add_argument("--judge-model", default="gpt-6-luna")
+    lm = sub.add_parser("log-mlflow", help="evaluate 결과 JSON을 MLflow run(모델 × 방식)으로 남긴다")
+    lm.add_argument("result")
+    lm.add_argument("--tracking-uri", default=os.environ.get("MLFLOW_TRACKING_URI", "sqlite:///data/mlflow/mlflow.db"))
+    lm.add_argument("--experiment", default="embedding_compare")
+    lm.add_argument("--dry-run", action="store_true")
     ev = sub.add_parser("evaluate")
     ev.add_argument("--data-root", default=None)
     ev.add_argument("--qrels-dir", default=None, help="기본 <data-root>/data/eval/retrieval/v1_1")
@@ -507,7 +688,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("status")
     sub.add_parser("tokens")
     a = ap.parse_args(argv)
-    return {"export": cmd_export, "embed": cmd_embed, "evaluate": cmd_evaluate, "status": cmd_status, "tokens": cmd_tokens}[a.cmd](a)
+    return {"export": cmd_export, "embed": cmd_embed, "evaluate": cmd_evaluate, "status": cmd_status, "tokens": cmd_tokens,
+            "augment": cmd_augment, "log-mlflow": cmd_log_mlflow}[a.cmd](a)
 
 
 if __name__ == "__main__":
