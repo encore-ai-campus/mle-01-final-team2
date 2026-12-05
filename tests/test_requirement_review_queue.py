@@ -155,6 +155,15 @@ class TestBuild(unittest.TestCase):
         self.assertEqual([c for c in Q.rule_prefill(NID, "BIZINFO", text, [{**seg, "end": len(text)}]) if c["attribute"] == "region"
                           and c["value"].get("label") == "도내"], [])  # 소관 지역을 모르면(테스트 공고) 내지 않는다
 
+    def test_business_age_phrase_starts_at_nearest_word(self):
+        """"예비창업자 또는 창업 1년 미만"의 조건 문구는 "창업 1년 미만"부터. "예비창업자"의 "창업"부터 잡으면 낱말이 잘린다."""
+        seg = {"start": 0, "section": "eligibility_api", "condition_type": "ELIGIBILITY"}
+        for text, want in [("- 틔움 : 예비창업자 또는 창업 1년 미만의 스타트업", "창업 1년 미만"),
+                           ("업력 3년 이내 기업", "업력 3년 이내 기업"),
+                           ("창업 후 7년 미만의 중소기업", "창업 후 7년 미만의 중소기업")]:
+            got = [c for c in Q.rule_prefill(NID, "BIZINFO", text, [{**seg, "end": len(text)}]) if c["attribute"] == "business_age"]
+            self.assertEqual([c["condition_text"] for c in got], [want], text)
+
     def test_repeats_and_region_lists(self):
         """되풀이 후보 제거·지역 나열 IN·낱말 속 형태 무시(사용자 결정 2026-12-01, 팀 검토 전)."""
         api = "「중소기업기본법」 제2조에 따른 중소기업, 중소ㆍ중견기업\n"

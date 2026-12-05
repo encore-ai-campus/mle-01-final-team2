@@ -117,10 +117,21 @@ def evid(line: str, m: re.Match | None = None) -> str:
     return line[a:m.end() + 150]
 
 
+R_BAGE_KEY = re.compile(r"업력|창업|설립")
+
+
 def with_tail(line: str, m: re.Match) -> tuple[int, int]:
-    """업력 문구 뒤에 바로 붙은 대상 명사(…의 기업)까지 조건 문구로 본다."""
+    """업력 문구 뒤에 바로 붙은 대상 명사(…의 기업)까지 조건 문구로 본다.
+
+    문구는 숫자 바로 앞의 업력 낱말부터 잡는다. "예비창업자 또는 창업 1년 미만"에서 "예비창업자"의 "창업"부터 잡으면
+    "창업자 또는 창업 1년 미만"처럼 낱말 가운데가 잘린다."""
+    start = m.start()
+    if m.re is R_BAGE:
+        keys = list(R_BAGE_KEY.finditer(line, m.start(), m.start(1)))
+        if keys:
+            start = keys[-1].start()
     t = R_TAIL.match(line, m.end())
-    return m.start(), t.end() if t else m.end()
+    return start, t.end() if t else m.end()
 
 
 def size_value(m: re.Match) -> tuple[str, list[str]]:
