@@ -49,6 +49,14 @@ class PrefixTest(unittest.TestCase):
         self.assertEqual(ec.MODELS["e5-large"]["doc_prefix"], "passage: ")
         self.assertEqual(ec.with_prefix(["가", "나"], "query: "), ["query: 가", "query: 나"])
 
+    def test_embeddinggemma2_spec(self):
+        """모델 카드의 검색용 접두어, 텍스트 탑만 올리기, fp16 금지(bf16)."""
+        g = ec.MODELS["embeddinggemma-2"]
+        self.assertEqual((g["query_prefix"], g["doc_prefix"]), ("task: search result | query: ", "title: none | text: "))
+        self.assertEqual(g["config_kwargs"], {"vision_config": None, "audio_config": None})
+        self.assertEqual(g["gpu_dtype"], "bfloat16")
+        self.assertEqual(g["license"], "Apache-2.0")
+
     def test_no_prefix_for_others(self):
         for k in ("kure-v1", "bge-m3", "openai-3-small"):
             self.assertEqual(ec.MODELS[k]["query_prefix"] + ec.MODELS[k]["doc_prefix"], "")
@@ -134,6 +142,34 @@ class CacheTest(unittest.TestCase):
             (p / "sha.json").write_text(json.dumps([ec.text_sha("가"), ec.text_sha("old")]))
             got = ec.reuse_openai_vectors(p, ["c1", "c2", "c3"], [ec.text_sha("가"), ec.text_sha("new"), ec.text_sha("x")])
             self.assertEqual(list(got), [0])  # c2는 내용이 바뀌어 다시 임베딩, c3는 없음
+
+
+class AugmentPoolTest(unittest.TestCase):
+    def test_unjudged_pairs_merge_models_and_skip_known(self):
+        rankings = {"kure-v1": {"dense": {"Q01": ["n1", "n2", "n3"]}, "hybrid_rrf": {"Q01": ["n4", "n1"]}},
+                    "bge-m3": {"dense": {"Q01": ["n2", "n9"]}, "hybrid_rrf": {}}}
+        rows = ec.unjudged_pairs(rankings, {("Q01", "n1")}, k_dense=2, k_hybrid=1)
+        got = {r["notice_id"]: r["found_by"] for r in rows}
+        self.assertEqual(got, {"n2": ["kure-v1", "bge-m3"], "n4": ["kure-v1"], "n9": ["bge-m3"]})  # n1은 이미 판정, n3은 상위 2 밖
+        n2 = next(r for r in rows if r["notice_id"] == "n2")
+        self.assertEqual((n2["rank_kure-v1_dense"], n2["rank_bge-m3_dense"]), (2, 1))
+
+
+class MlflowRunsTest(unittest.TestCase):
+    def test_runs_per_model_and_method(self):
+        m = {"dense": {"normal_queries": 40, "ndcg@10": 0.6, "recall@5": 0.2, "mrr": 0.9, "recall@5_strict": 0.3, "unjudged@10": 0.09,
+                       "ndcg@10_diff_vs_openai": {"mean": 0.1, "ci95": [0.05, 0.15], "wins": 30, "losses": 8}}}
+        m["hybrid_rrf"] = dict(m["dense"])
+        res = {"measured_at": "2026-12-06", "qrels": "data/eval/retrieval/v1_2_embed/qrels.jsonl",
+               "models": {"kure-v1": {"model_id": "nlpai-lab/KURE-v1", "license": "MIT", "retrieval": m,
+                                      "meta": {"dim": 1024, "device": "cuda", "query_latency": {"default": {"median_ms": 15.0, "p95_ms": 21.4}}}},
+                          "e5-large": {"model_id": "x", "license": "MIT", "retrieval": None, "meta": None}}}
+        runs = ec.mlflow_runs(res)
+        self.assertEqual([r["name"] for r in runs], ["kure-v1-dense", "kure-v1-hybrid_rrf"])
+        self.assertEqual(runs[0]["metrics"]["ndcg_at_10"], 0.6)
+        self.assertEqual(runs[0]["metrics"]["ndcg_diff_ci_low"], 0.05)
+        self.assertEqual(runs[0]["params"]["qrels"], "v1_2_embed")
+        self.assertEqual(runs[0]["tags"]["baseline_role"], "candidate")
 
 
 class QueryVecsTest(unittest.TestCase):
