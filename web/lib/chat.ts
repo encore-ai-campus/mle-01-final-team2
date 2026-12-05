@@ -278,6 +278,23 @@ export function answerTokens(raw: string, chunkIds: ReadonlySet<string>): Answer
   return out;
 }
 
+/** 법령 근거 표시. article_no는 세 가지 모양으로 온다(2026-12-05 운영 시험: "제1항~제3항조", "제[별표 1]조"로 보이던 문제):
+ * - 조 번호만("2", "2의2", "제2조") → "제2조"
+ * - 조항 문구("제2조 제1항~제3항") → 그대로
+ * - 별표("[별표 1]") → "별표 1" */
+export function lawArticleLabel(law: string, articleNo: string, title?: string): string {
+  const a = articleNo.trim();
+  // "2", "2의2", "제2조", "제2조의2" 모양이면 조 번호(m[1])와 가지 번호(m[2])
+  const m = a.match(/^(?:제\s*)?(\d+)\s*(?:조)?\s*(?:의\s*(\d+))?\s*(?:조)?$/);
+  let article: string;
+  if (!a) article = "";
+  else if (a.includes("별표")) article = a.replace(/^\[\s*|\s*\]$/g, "");
+  else if (m) article = `제${m[1]}조${m[2] ? `의${m[2]}` : ""}`;
+  else article = a;
+  const head = [law.trim(), article].filter(Boolean).join(" ");
+  return title?.trim() ? `${head}(${title.trim()})` : head;
+}
+
 // ---------- 대화 보관(탭 안에서만) ----------
 // 다른 화면으로 갔다 와도 대화가 남게 sessionStorage에 둔다(탭을 닫으면 사라진다). 저장 실패(사생활 보호 모드·용량)는 조용히 넘긴다.
 // 공용 기기에서 다음 사람이 이어 보지 않게(2026-12-04 수정) 대화에 주인(로그인 사용자 ID, 익명은 null)을 붙인다:

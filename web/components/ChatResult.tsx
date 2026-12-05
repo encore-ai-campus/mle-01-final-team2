@@ -4,7 +4,7 @@
 import { Fragment, useState } from "react";
 
 import type { AgentEvent } from "@/lib/sse";
-import { answerTokens, buildTurn, UNPARSED, type Chunk, type NoticeView, type TurnView } from "@/lib/chat";
+import { answerTokens, buildTurn, lawArticleLabel, UNPARSED, type Chunk, type NoticeView, type TurnView } from "@/lib/chat";
 import { OUTCOME, reasonText, sectionLabel } from "@/lib/chatLabels";
 import { MaybeRegionNote } from "@/components/NoticeBits";
 import { AGENT, ATTR, day, REASON, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, VERDICT } from "@/lib/labels";
@@ -345,7 +345,7 @@ export function RequirementTable({ rows }: { rows: AgentEvent[] }) {
 }
 
 function lawLabel(d: AgentEvent) {
-  return `${s(d.law)} 제${s(d.article_no).replace(/^제|조$/g, "")}조${d.article_title ? `(${s(d.article_title)})` : ""}`;
+  return lawArticleLabel(s(d.law), s(d.article_no), s(d.article_title));
 }
 
 function DefinitionLine({ d }: { d: AgentEvent }) {
