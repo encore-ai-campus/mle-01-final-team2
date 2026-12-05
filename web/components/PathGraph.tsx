@@ -3,7 +3,8 @@
 // 끊긴 구간(사용자 지역에서 닿지 않음·법령 미보유)은 점선과 글자로 표시한다(색에만 의존하지 않음).
 import { useEffect, useState } from "react";
 
-import { errorMessage, s } from "@/lib/labels";
+import { ATTR, errorMessage, s } from "@/lib/labels";
+import { lawArticleLabel } from "@/lib/chat";
 import { apiFetch } from "@/lib/auth";
 
 type GNode = { id: string; kind: string; label: string; broken?: boolean; user?: boolean; needs_review?: boolean; [k: string]: unknown };
@@ -27,6 +28,25 @@ const colHead = (ns: { kind: string }[]) => {
   const real = ns.filter((n) => n.kind !== "Missing");
   return [...new Set((real.length ? real : ns).map((n) => KIND[n.kind] ?? n.kind))].join("·");
 };
+// 조건 연산자(2026-12-05 운영 시험: 그래프에 'region WITHIN'처럼 영어가 그대로 보이던 문제)
+const OP: Record<string, string> = {
+  WITHIN: "포함", IN: "중 하나", NOT_IN: "제외", EQ: "같음", GTE: "이상", LTE: "이하", GT: "초과", LT: "미만", BETWEEN: "범위", RANGE: "범위",
+};
+/** 조건은 속성·연산자를 한국어로, 조문·별표는 '제2조(정의)'·'별표 1(…)' 꼴로 바꾼다. 나머지는 그대로 */
+export function koreanLabels(g: Subgraph): Subgraph {
+  const nodes = g.nodes.map((n) => {
+    if (n.kind === "Condition" && typeof n.attribute === "string") {
+      const op = typeof n.operator === "string" ? (OP[n.operator] ?? "") : "";
+      return { ...n, label: `${ATTR[n.attribute] ?? n.attribute} ${op}`.trim() };
+    }
+    if ((n.kind === "LawArticle" || n.kind === "LawAppendix") && typeof n.article_no === "string") {
+      return { ...n, label: lawArticleLabel("", n.article_no, typeof n.article_title === "string" ? n.article_title : undefined) };
+    }
+    return n;
+  });
+  return { ...g, nodes };
+}
+
 const REL: Record<string, string> = {
   HAS_REQUIREMENT: "요건",
   HAS_CONDITION: "조건",
@@ -60,7 +80,7 @@ export default function PathGraph({ noticeId, region, reloadKey = 0 }: { noticeI
         const d = await r.json().catch(() => null);
         if (r.status === 503) setState({ loading: false, error: "그래프 DB가 꺼져 있거나 닿지 않습니다. 판정과 요건 카드는 그래프 없이도 그대로 볼 수 있습니다.", g: null });
         else if (!r.ok) setState({ loading: false, error: errorMessage(d, r.status), g: null });
-        else setState({ loading: false, error: "", g: d as Subgraph });
+        else setState({ loading: false, error: "", g: koreanLabels(d as Subgraph) });
       })
       .catch((e) => {
         if ((e as Error).name !== "AbortError") setState({ loading: false, error: "그래프를 불러오지 못했습니다.", g: null });

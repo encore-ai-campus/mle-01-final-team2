@@ -271,7 +271,8 @@ class Neo4jGraphRepository:
                 edge(d["concept"], d["defined_concept"], "IS_A")
             edge(d["defined_concept"], d["def_id"], "DEFINED_BY")
             if d.get("article_id"):
-                node(d["article_id"], d.get("provision_kind") or "LawArticle", f"{d.get('article_no')} {d.get('article_title') or ''}".strip())
+                node(d["article_id"], d.get("provision_kind") or "LawArticle", f"{d.get('article_no')} {d.get('article_title') or ''}".strip(),
+                     article_no=d.get("article_no"), article_title=d.get("article_title"))
                 node(d["law_id"], "ExternalLaw", d.get("law_name") or d["law_id"], source_url=d.get("law_url"))
                 edge(d["def_id"], d["article_id"], "CITES_LAW")
                 edge(d["article_id"], d["law_id"], "PART_OF")
