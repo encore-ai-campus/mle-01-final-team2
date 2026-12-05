@@ -48,6 +48,14 @@ def create_app() -> FastAPI:
     from .core.security import BodyLimitMiddleware
 
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)  # 본문 상한(로그인 확인 전에 큰 본문을 읽지 않게)
+
+    from .core.memory import maybe_trim
+
+    @app.middleware("http")
+    async def _return_freed_memory(request, call_next):  # 응답을 돌려준 뒤 1분에 한 번 glibc가 붙든 빈 메모리를 돌려준다(core/memory.py)
+        response = await call_next(request)
+        maybe_trim()
+        return response
     app.include_router(health.router)
     app.include_router(eligibility.router)
     app.include_router(chat.router)
