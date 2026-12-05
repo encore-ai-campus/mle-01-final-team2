@@ -47,6 +47,22 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
   return fetch(input, { ...init, headers });
 }
 
+// 같은 토큰의 /api/me는 한 번만 부른다. 화면 조각마다 useAuth를 써서 마이페이지 한 번에 6번 가던 문제(2026-12-05 운영 시험).
+// 실패(null)는 담아 두지 않아 다음에 다시 부른다. 토큰이 바뀌면(로그인·갱신·로그아웃) 새로 부른다.
+let meCache: { token: string; p: Promise<Me | null> } | null = null;
+function loadMe(token: string, headers: Record<string, string>): Promise<Me | null> {
+  if (meCache && meCache.token === token) return meCache.p;
+  const p = fetch("/api/me", { headers })
+    .then((r) => (r.ok ? (r.json() as Promise<Me>) : null))
+    .catch(() => null)
+    .then((me) => {
+      if (me === null && meCache?.p === p) meCache = null;
+      return me;
+    });
+  meCache = { token, p };
+  return p;
+}
+
 /** 현재 세션과 서버가 본 사용자(역할). 로그인·로그아웃하면 다시 읽는다. */
 export function useAuth(): { ready: boolean; enabled: boolean; session: Session | null; me: Me | null } {
   const [state, setState] = useState<{ ready: boolean; enabled: boolean; session: Session | null; me: Me | null }>({ ready: false, enabled: false, session: null, me: null });
@@ -55,9 +71,7 @@ export function useAuth(): { ready: boolean; enabled: boolean; session: Session 
     let unsub: (() => void) | undefined;
     const load = async (session: Session | null, enabled: boolean) => {
       const headers: Record<string, string> = session ? { authorization: `Bearer ${session.access_token}` } : {};
-      const me = await fetch("/api/me", { headers })
-        .then((r) => (r.ok ? (r.json() as Promise<Me>) : null))
-        .catch(() => null);
+      const me = await loadMe(session?.access_token ?? "", headers);
       if (alive) setState({ ready: true, enabled, session, me });
     };
     supabase().then(async (sb) => {
