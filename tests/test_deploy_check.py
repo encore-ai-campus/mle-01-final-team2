@@ -56,9 +56,11 @@ class DeployCheckTest(unittest.TestCase):
         self.assertIn("APP_DEV_AUTH", msgs)
         self.assertIn("APP_CORS_ORIGINS", msgs)
 
-    def test_external_llm_allowed_is_error_only_in_prod(self):
+    def test_external_llm_flags_warn_only_in_prod(self):
         ext = {"LLM_ALLOW_EXTERNAL_ANSWER": "1", "VLLM_DATA_POLICY": "external"}
-        self.assertEqual({lv for lv, _ in levels(environ=ext)}, {"ERROR", "WARN"})
+        out = levels(environ=ext)
+        self.assertEqual({lv for lv, _ in out}, {"WARN"})
+        self.assertTrue(any("LLM_ALLOW_EXTERNAL_ANSWER" in m for _, m in out))
         self.assertEqual(levels("local", environ=ext), [])
 
     def test_messages_never_contain_values(self):

@@ -19,7 +19,7 @@
 | ERROR(배포) | `SUPABASE_KEY`가 publishable 키가 아님 |
 | ERROR(항상) | `SUPABASE_KEY`에 비밀(서비스) 키를 넣음 |
 | ERROR(배포) | `ADMIN_EMAILS`·`ADMIN_USER_IDS`가 비어 관리자가 없음 |
-| ERROR(배포) | `LLM_ALLOW_EXTERNAL_ANSWER` 켜짐(외부 모델 허용은 로컬 전용, U-10) |
+| WARN(배포) | `LLM_ALLOW_EXTERNAL_ANSWER` 켜짐(로컬 시험·평가용 스위치. 배포의 외부 모델 허용은 `config/models.yaml`의 `allow_external_roles`가 정하며 지금 `[answer]`, 2026-12-02 결정. 긴급 차단은 `LLM_DENY_EXTERNAL_ANSWER=1`) |
 | WARN(배포) | `VLLM_DATA_POLICY=external` |
 | WARN | `APP_DEV_AUTH` 켜짐 |
 | WARN | `APP_CORS_ORIGINS`에 `*`·localhost |
@@ -90,7 +90,7 @@ Supabase 주소·키는 웹에 넣지 않는다. 웹이 API(`/api/auth/config`)�
    - `SUPABASE_URL`·`SUPABASE_KEY`(publishable)·`SUPABASE_SECRET_KEY`, `ADMIN_EMAILS`
    - `NEO4J_*`(Aura), `VLLM_BASE_URL`·`VLLM_MODEL`·`VLLM_API_KEY`(RunPod), `EMBED_*`
    - `APP_CORS_ORIGINS=["https://<웹 주소>"]`, `API_DOMAIN=<도메인 또는 IP-대시.sslip.io>`
-   - `LLM_ALLOW_EXTERNAL_ANSWER`·`APP_DEV_AUTH`는 넣지 않는다(compose가 비운다)
+   - `LLM_ALLOW_EXTERNAL_ANSWER`·`APP_DEV_AUTH`는 넣지 않는다. 챗봇 설명을 외부(OpenAI)로 보내지 않아야 할 때만 `LLM_DENY_EXTERNAL_ANSWER=1`을 넣는다
 5. **띄우기·점검**
    ```bash
    cd ~/jiwongak

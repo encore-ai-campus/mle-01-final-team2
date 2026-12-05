@@ -2,10 +2,10 @@
 
 - 스트리밍은 **첫 조각이 오기 전까지만** 다음 provider로 넘긴다. 이미 화면에 나간 문장을 다른 모델로 이어 쓰지 않는다.
 - 사용자 결정(2026-12-02, 팀 검토 전): 기본은 OpenAI(gpt-6-luna), vLLM이 연결돼 있으면 vLLM 먼저(config/models.yaml).
-  설정 파일의 allow_external_roles에 든 역할은 external provider를 쓸 수 있다(지금 answer).
-- 그 밖에는 answer 역할이 사용자 조건·판정 결과를 담으므로 external provider를 쓰지 않는다.
-  예외: 로컬 시험에서 외부 모델(gpt-6-luna 게이트웨이)을 쓸 때만 LLM_ALLOW_EXTERNAL_ANSWER=1로 허용한다
-  (사용자 결정 2026-11-28, 로컬 시험 전용, 팀 검토 전). 이때 provider의 data_policy는 external로 표시한다.
+- 외부 모델 허용(answer 역할은 질문 문장·판정 결과를 담으므로 기본으로는 external provider를 쓰지 않는다):
+  1) 설정 파일 allow_external_roles: 배포에서 실제로 정하는 곳. 지금 [answer](2026-12-02 결정, 처리방침에 OpenAI 기재).
+  2) LLM_ALLOW_EXTERNAL_ANSWER=1: 설정 파일이 막아 둔 경우에도 로컬 시험·평가에서만 켠다(2026-11-28). 끄는 값(0)은 아무것도 막지 않는다.
+  3) LLM_DENY_EXTERNAL_ANSWER=1: 긴급 차단. 위 두 가지보다 우선해 answer를 외부로 보내지 않는다(설명은 vLLM 또는 규칙 템플릿).
 - 연속 N회 실패하면 cooldown_s 동안 그 provider를 건너뛰고, 시간이 지나면 한 건씩 다시 시도한다.
 """
 from __future__ import annotations
@@ -298,6 +298,19 @@ def _structured_output(p: Mapping, env: Mapping[str, str], data_policy: str) -> 
     return False if raw == "off" else raw
 
 
+_TRUE = ("1", "true", "yes", "on")
+
+
+def external_answer_roles(cfg: Mapping[str, Any], env: Mapping[str, str]) -> set[str]:
+    """외부 provider를 쓸 수 있는 역할(모듈 설명 참고). 차단 스위치가 허용보다 우선한다."""
+    allow = set(cfg.get("allow_external_roles") or [])
+    if env.get("LLM_ALLOW_EXTERNAL_ANSWER", "").strip().lower() in _TRUE:
+        allow.add("answer")
+    if env.get("LLM_DENY_EXTERNAL_ANSWER", "").strip().lower() in _TRUE:
+        allow.discard("answer")
+    return allow
+
+
 def load_router(config_path: str | Path | None = None, env: Mapping[str, str] | None = None,
                 env_file: Path | None = REPO / ".env", http_client=None) -> LLMRouter:
     """config/models.yaml을 읽어 라우터를 만든다. base_url·model 환경변수가 비어 있는 provider는 등록하지 않는다."""
@@ -340,9 +353,6 @@ def load_router(config_path: str | Path | None = None, env: Mapping[str, str] | 
             raise ValueError(f"알 수 없는 provider type: {p['type']} ({name})")
     roles = {r: [v["primary"], *v.get("fallbacks", [])] for r, v in (cfg.get("roles") or {}).items()}
     cb = cfg.get("circuit_breaker") or {}
-    # 설명 역할의 외부 모델 허용: 설정 파일(allow_external_roles, 2026-12-02 OpenAI 기본 결정) 또는 로컬 시험용 환경변수
-    allow = set(cfg.get("allow_external_roles") or [])
-    if env.get("LLM_ALLOW_EXTERNAL_ANSWER", "").strip() in ("1", "true", "yes"):
-        allow.add("answer")
+    allow = external_answer_roles(cfg, env)
     return LLMRouter(providers, roles, fail_threshold=int(cb.get("failures", 3)), cooldown_s=float(cb.get("cooldown_s", 30)),
                      allow_external_roles=allow)
