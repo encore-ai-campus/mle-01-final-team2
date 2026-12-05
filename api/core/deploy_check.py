@@ -61,7 +61,7 @@ def problems(settings: Settings, env: str | None = None, environ: dict | None = 
     if not settings.llm_configured:
         out.append(("WARN", "OPENAI_API_KEY도 VLLM_BASE_URL·VLLM_MODEL도 없습니다. 판정은 되지만 설명 문장이 고정 문구로만 나갑니다."))
     if prod and environ.get("LLM_ALLOW_EXTERNAL_ANSWER", "").strip().lower() in ("1", "true", "yes"):
-        out.append(("ERROR", "LLM_ALLOW_EXTERNAL_ANSWER가 켜져 있습니다. 설명 역할의 외부 모델 허용은 로컬 시험 전용입니다(U-10). 배포에서는 비우세요."))
+        out.append(("WARN", "LLM_ALLOW_EXTERNAL_ANSWER는 로컬 시험·평가용입니다. 배포의 외부 모델 허용 범위는 config/models.yaml(allow_external_roles)이 정합니다. 배포에서는 비우세요."))
     if prod and environ.get("VLLM_DATA_POLICY", "").strip() == "external":
         out.append(("WARN", "VLLM_DATA_POLICY=external입니다. 배포는 RunPod vLLM(self_hosted)을 씁니다."))
     if prod and environ.get("LANGFUSE_CAPTURE_CONTENT", "").strip() == "1":

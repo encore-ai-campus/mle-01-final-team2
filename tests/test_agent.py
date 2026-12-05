@@ -145,6 +145,19 @@ class TestRouter(unittest.TestCase):
         r = load_router(env={"OPENAI_API_KEY": "sk-test", "OPENAI_MODEL": "other-model"}, env_file=None)
         self.assertEqual(r.providers["openai_default"].model, "other-model")
 
+    def test_external_answer_switches(self):
+        """설정 파일이 answer를 허용한다(2026-12-02). 끄는 값(0)은 막지 않고, 차단 스위치만 막는다."""
+        from agent.llm import load_router
+
+        key = {"OPENAI_API_KEY": "sk-test"}
+        for extra in ({}, {"LLM_ALLOW_EXTERNAL_ANSWER": "0"}):
+            r = load_router(env={**key, **extra}, env_file=None)
+            self.assertIn("openai_default", [p.name for p in r.chain("answer")])
+        for extra in ({"LLM_DENY_EXTERNAL_ANSWER": "1"}, {"LLM_DENY_EXTERNAL_ANSWER": "1", "LLM_ALLOW_EXTERNAL_ANSWER": "1"}):
+            r = load_router(env={**key, **extra}, env_file=None)
+            self.assertEqual([p.name for p in r.chain("answer")], ["rule_template"])
+            self.assertEqual([p.name for p in r.chain("extract")], ["openai_default"])  # 공개 공고 문장 추출은 그대로
+
     def test_vllm_down_falls_back_to_openai(self):
         import asyncio
 
