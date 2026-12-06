@@ -198,5 +198,28 @@ class QueryVecsTest(unittest.TestCase):
         self.assertEqual(hits[0][1]["notice_id"], "n2")
 
 
+class SentenceQueriesTest(unittest.TestCase):
+    def test_sentence_queries_are_unique_normal_rows(self):
+        from retrieval_queries_sentence import as_rows
+        rows = as_rows()
+        self.assertEqual(len(rows), 60)
+        self.assertEqual(len({r["qid"] for r in rows}), 60)
+        self.assertTrue(all(r["qid"].startswith("S") and r["kind"] == "normal" and r["query"] for r in rows))
+
+    def test_embed_queries_needs_doc_vectors_and_writes_qvecs(self):
+        emb = FakeEmbedder()
+        qs = [{"qid": "q1", "query": "가"}, {"qid": "S01", "query": "나다"}]
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td)
+            with self.assertRaises(FileNotFoundError):
+                ec.embed_queries("e5-small", emb, qs, out)
+            (out / "e5-small").mkdir()
+            np.save(out / "e5-small" / "vectors.npy", np.zeros((1, 8), dtype=np.float32))
+            r = ec.embed_queries("e5-small", emb, qs, out)
+            self.assertEqual(r["queries"], 2)
+            self.assertEqual(np.load(out / "e5-small" / "qvecs.npy").shape, (2, 8))
+            self.assertEqual(json.loads((out / "e5-small" / "qids.json").read_text(encoding="utf-8")), ["q1", "S01"])
+
+
 if __name__ == "__main__":
     unittest.main()
