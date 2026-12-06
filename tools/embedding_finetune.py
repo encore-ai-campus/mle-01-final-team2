@@ -276,6 +276,22 @@ def ir_evaluator(rows: list[dict], text: dict[str, str], name: str):
                                          mrr_at_k=[10], map_at_k=[10], show_progress_bar=False, batch_size=64)
 
 
+def freeze_token_embeddings(model) -> int:
+    """입력 토큰 임베딩 표(get_input_embeddings)만 학습에서 뺀다. 고정한 파라미터 수를 돌려준다."""
+    n = 0
+    for mod in model.modules():
+        get = getattr(mod, "get_input_embeddings", None)
+        if callable(get):
+            emb = get()
+            if emb is not None:
+                for prm in emb.parameters():
+                    if prm.requires_grad:
+                        prm.requires_grad = False
+                        n += prm.numel()
+                break
+    return n
+
+
 def cmd_train(a) -> int:
     from datasets import Dataset
     try:
@@ -303,6 +319,9 @@ def cmd_train(a) -> int:
     evaluator = ir_evaluator(va, val_corpus, "synthetic-val")
     model = _load_model(a.base)
     model.max_seq_length = a.max_seq_length
+    if a.freeze_embeddings:
+        frozen = freeze_token_embeddings(model)
+        print(f"토큰 임베딩 표 고정: 파라미터 {frozen / 1e6:.0f}M", flush=True)
     before = evaluator(model)
     print("before", json.dumps({k: round(v, 4) for k, v in before.items()}), flush=True)
     args = SentenceTransformerTrainingArguments(
@@ -320,7 +339,7 @@ def cmd_train(a) -> int:
     hist = [h for h in trainer.state.log_history if "loss" in h or any(k.endswith("ndcg@10") for k in h)]
     _write_json(Path(a.out) / "train_stats.json", {
         "base": a.base, "train_triplets": len(tr), "val_queries": len(va), "val_corpus": len(val_corpus), "epochs": a.epochs,
-        "batch": a.batch, "mini_batch": a.mini_batch, "lr": a.lr, "max_seq_length": a.max_seq_length, "loss": "CachedMNRL + hard negative",
+        "batch": a.batch, "mini_batch": a.mini_batch, "freeze_embeddings": a.freeze_embeddings, "lr": a.lr, "max_seq_length": a.max_seq_length, "loss": "CachedMNRL + hard negative",
         "seconds": round(time.perf_counter() - t0, 1), "before": before, "after": after, "history": hist})
     return 0
 
@@ -400,6 +419,7 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--eval-steps", type=int, default=20)
     t.add_argument("--val-max", type=int, default=500)
     t.add_argument("--val-distractors", type=int, default=3000)
+    t.add_argument("--freeze-embeddings", action="store_true", help="토큰 임베딩 표를 고정한다(GPU 메모리 절약, Gemma 어휘 262k라 약 200M)")
     for name in ("hf-push", "hf-pull"):
         h = sub.add_parser(name)
         h.add_argument("--repo", default="jiwongak-embedding-finetune", help="데이터셋 저장소(이름만 주면 토큰 주인 아래)")

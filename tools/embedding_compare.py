@@ -63,6 +63,10 @@ MODELS: dict[str, dict] = {
                          "query_prefix": "task: search result | query: ", "doc_prefix": "title: none | text: ",
                          "download_gb": 1.5, "gpu_dtype": "bfloat16", "no_fp16": True,
                          "config_kwargs": {"vision_config": None, "audio_config": None}},
+    # 파인튜닝판(tools/embedding_finetune.py train 결과 폴더). 접두어·bf16은 원본과 같다. 저장본은 이미 텍스트 전용이다
+    "embeddinggemma-2-ft": {"kind": "st", "model_id": os.environ.get("EMBED_FT_MODEL", "data/eval/embedding_finetune/models/embeddinggemma-2-ft/final"),
+                            "max_tokens": 8192, "license": "Apache-2.0(파인튜닝판)", "query_prefix": "task: search result | query: ",
+                            "doc_prefix": "title: none | text: ", "gpu_dtype": "bfloat16", "no_fp16": True, "local": True},
 }
 
 
@@ -117,10 +121,21 @@ def hf_size_gb(model_id: str, hub: Path | None = None) -> float | None:
     return round(total / 1e9, 2)
 
 
+def model_dir(spec: dict, hub: Path | None = None) -> Path | None:
+    """로컬 폴더 모델(local)은 그 폴더, 아니면 HF 캐시 스냅숏."""
+    if spec.get("local"):
+        d = Path(spec["model_id"])
+        return d if (d / "modules.json").exists() else None
+    return hf_snapshot(spec["model_id"], hub)
+
+
 def availability(key: str, hub: Path | None = None) -> dict:
     spec = MODELS[key]
     if spec["kind"] == "openai":
         return {"available": True, "note": "API"}
+    if spec.get("local"):
+        d = model_dir(spec)
+        return {"available": d is not None, "note": "로컬 폴더" if d else f"폴더 없음: {spec['model_id']}(EMBED_FT_MODEL)"}
     snap = hf_snapshot(spec["model_id"], hub)
     if snap is None:
         return {"available": False, "note": f"다운로드 승인 필요(약 {spec.get('download_gb', '?')}GB)"}
@@ -143,7 +158,7 @@ class STEmbedder:
         if threads:
             torch.set_num_threads(threads)
         self.key, self.spec, self.device = key, MODELS[key], device
-        snap = hf_snapshot(self.spec["model_id"], hub)
+        snap = model_dir(self.spec, hub)
         if snap is None and not allow_download:
             raise FileNotFoundError(availability(key, hub)["note"])
         kw: dict = {}
