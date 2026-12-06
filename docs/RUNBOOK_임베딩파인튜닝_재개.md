@@ -11,7 +11,8 @@
 | generate | 끝 | Pod vLLM Qwen3.5-35B-A3B(생각 모드 끔)로 청크마다 질의 2개. 질의 10,312개, 실패 150청크, 평가 질의와 글자가 겹쳐 버린 질의 36개. 47분, 입력 171만·출력 49만 토큰 |
 | mine | 끝 | 기본 EmbeddingGemma 2로 hard negative를 골랐다. 평가 질의와 코사인 0.9 이상인 질의 138개를 버렸다. triplet 6,973개(학습 6,301·검증 672). 기본 모델의 정답 공고 상위 10 포함률 0.724 |
 | train | 끝(2026-12-07) | 토큰 임베딩 표 고정, 배치 128·미니배치 8, 13.5분. 모델은 HF 비공개 `jiwongak-embeddinggemma-2-ft` |
-| 색인·평가 | 끝(2026-12-07) | dense는 좋아지고 hybrid는 나빠졌다. 결과는 `docs/ADR_001_임베딩모델_v0.3.md` 4절 |
+| 색인·평가 | 끝(2026-12-07) | dense는 좋아지고 hybrid는 나빠졌다. 결과는 `docs/ADR_001_임베딩모델_v0.4.md` 4절 |
+| 2차(문장형) | 끝(2026-12-07) | `generate --style natural --tag natural` → `mine --tag natural` → `train --tag natural`. dense 1위(0.692), hybrid는 기본보다 낮음. 모델은 HF 비공개 `jiwongak-embeddinggemma-2-ft-nat`. 결과는 ADR-1 v0.4 5절 |
 
 - 데이터는 HF 비공개 데이터셋 `jiwongak-embedding-finetune`(HF_TOKEN 주인 계정)에 올렸다. 로컬 사본은 `data/eval/embedding_finetune/`에 있다(커밋하지 않음).
 - `triplets_top50.jsonl`은 처음 상위 50까지만 오답을 찾던 판(4,986개)이다. 비교용으로만 남겼다.

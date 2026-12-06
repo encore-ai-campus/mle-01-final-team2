@@ -67,6 +67,10 @@ MODELS: dict[str, dict] = {
     "embeddinggemma-2-ft": {"kind": "st", "model_id": os.environ.get("EMBED_FT_MODEL", "data/eval/embedding_finetune/models/embeddinggemma-2-ft/final"),
                             "max_tokens": 8192, "license": "Apache-2.0(파인튜닝판)", "query_prefix": "task: search result | query: ",
                             "doc_prefix": "title: none | text: ", "gpu_dtype": "bfloat16", "no_fp16": True, "local": True},
+    # 2차 파인튜닝판: 문장형(자연어) 합성 질의만으로 학습(embedding_finetune.py --tag natural)
+    "embeddinggemma-2-ft-nat": {"kind": "st", "model_id": os.environ.get("EMBED_FT_NAT_MODEL", "data/eval/embedding_finetune/models/embeddinggemma-2-ft-nat/final"),
+                                "max_tokens": 8192, "license": "Apache-2.0(파인튜닝판)", "query_prefix": "task: search result | query: ",
+                                "doc_prefix": "title: none | text: ", "gpu_dtype": "bfloat16", "no_fp16": True, "local": True},
 }
 
 
