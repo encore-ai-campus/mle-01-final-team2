@@ -367,7 +367,11 @@ def model_retrievers(engine, key: str, cache: Path, queries: list[dict]):
         hits = dense.search(qmap.embed([q])[0], lambda cid: (c := by_chunk.get(cid)) is not None and c["notice_id"] in open_ids, top=200)
         return [(s, by_chunk[cid]) for cid, s in hits]
 
-    return dense_fn, (lambda q: hy.search(q, open_ids, top=200)), missing
+    def hybrid_fn(q):
+        return hy.search(q, open_ids, top=200)
+
+    hybrid_fn.retriever, hybrid_fn.allowed = hy, open_ids  # rrf-cv가 BM25·dense 순위를 꺼내 쓴다
+    return dense_fn, hybrid_fn, missing
 
 
 def evaluate_models(engine, keys: list[str], cache: Path, qrels: dict[str, dict], queries: list[dict]) -> dict:
@@ -475,6 +479,119 @@ def cmd_embed(a) -> int:
     meta = embed_model(a.model, emb, corpus, queries, CACHE, reuse, batch=a.batch,
                        latency_threads=[int(x) for x in a.latency_threads.split(",")] if a.latency_threads else None)
     print(json.dumps(meta, ensure_ascii=False))
+    return 0
+
+
+# --- RRF 가중치 재조정(교차검증) ---
+RRF_KS = (10, 30, 60)
+RRF_RATIOS = (0.25, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 8.0, None)  # w_dense / w_bm25, None = dense만(w_bm25=0)
+
+
+def rrf_configs(ks=RRF_KS, ratios=RRF_RATIOS) -> list[dict]:
+    """격자의 (k, w_bm25, w_dense). dense만은 k와 상관없이 순위가 같아 한 번만 넣는다."""
+    out = []
+    for r in ratios:
+        if r is None:
+            out.append({"name": "dense_only", "k": 60, "w_bm25": 0.0, "w_dense": 1.0})
+            continue
+        for k in ks:
+            out.append({"name": f"k{k}_d{r:g}", "k": k, "w_bm25": 1.0, "w_dense": float(r)})
+    return out
+
+
+def rrf_rerank(rows: list[dict], k: int, w_bm25: float, w_dense: float) -> list[tuple[float, dict]]:
+    """agent/rag/hybrid.py _search_detailed와 같은 식·같은 안정 정렬. rows는 그 함수의 hits(rank_bm25·rank_dense·chunk).
+    w_bm25=0이면 BM25에만 있는 청크는 점수 0으로 뒤로 간다."""
+    # 운영 코드는 BM25 순위대로 넣고 dense에만 있는 청크를 dense 순위대로 뒤에 붙인 뒤 안정 정렬한다. 동점 처리를 같게 하려고 그 순서로 되돌린다
+    rows = sorted(rows, key=lambda r: (0, r["rank_bm25"]) if r["rank_bm25"] is not None else (1, r["rank_dense"]))
+    scored = []
+    for r in rows:
+        sb = w_bm25 / (k + r["rank_bm25"]) if r["rank_bm25"] is not None else 0.0
+        sd = w_dense / (k + r["rank_dense"]) if r["rank_dense"] is not None else 0.0
+        scored.append((sb + sd, r["chunk"]))
+    return sorted(scored, key=lambda x: -x[0])
+
+
+def cv_select(scores: dict[str, dict[str, float | None]], groups: dict[str, str], folds: int = 5, repeats: int = 20,
+              seed: int = 0) -> dict:
+    """scores[설정][qid] = nDCG@10. 질의를 묶음(groups, 예: 키워드형/문장형)별로 고르게 folds개로 나눠,
+    학습 몫 평균이 가장 높은 설정을 시험 몫에 쓴다. repeats번 섞어 질의별 시험 점수를 평균낸다.
+    같은 질의로 고르고 재는 과대평가를 피하려는 것이다."""
+    rng = np.random.default_rng(seed)
+    names = list(scores)
+    qids = [q for q in groups if all(scores[n].get(q) is not None for n in names)]
+    test: dict[str, list[float]] = {q: [] for q in qids}
+    picks: dict[str, int] = {}
+    for _ in range(repeats):
+        fold_of: dict[str, int] = {}
+        for g in sorted(set(groups[q] for q in qids)):
+            members = [q for q in qids if groups[q] == g]
+            for i, q in enumerate(rng.permutation(members)):
+                fold_of[str(q)] = i % folds
+        for f in range(folds):
+            train = [q for q in qids if fold_of[q] != f]
+            best = max(names, key=lambda n: (float(np.mean([scores[n][q] for q in train])), -names.index(n)))
+            picks[best] = picks.get(best, 0) + 1
+            for q in qids:
+                if fold_of[q] == f:
+                    test[q].append(scores[best][q])
+    per_query = {q: float(np.mean(v)) for q, v in test.items()}
+    return {"queries": len(qids), "folds": folds, "repeats": repeats, "cv_ndcg@10": round(float(np.mean(list(per_query.values()))), 4),
+            "per_query_ndcg@10": per_query, "picks": dict(sorted(picks.items(), key=lambda x: -x[1]))}
+
+
+def cmd_rrf_cv(a) -> int:
+    """모델마다 BM25·dense 순위를 질의당 한 번 구하고, RRF 격자를 다시 매겨 nDCG@10을 잰 뒤 교차검증으로 설정을 고른다."""
+    root = Path(a.data_root).resolve() if a.data_root else ROOT
+    sys.path.insert(0, str(ROOT / "tools"))
+    _use_data_root(root)
+    from graphrag.engine import Engine
+    from retrieval_eval import _mean, metrics, notice_rank
+    qd = Path(a.qrels_dir)
+    qrels: dict[str, dict] = {}
+    for r in _jsonl(qd / "qrels.jsonl"):
+        qrels.setdefault(r["qid"], {})[r["notice_id"]] = r["rel"]
+    queries = [q for q in _jsonl(CACHE / "queries.jsonl") if q["kind"] == "normal"]
+    groups = {q["qid"]: ("sentence" if q["qid"].startswith("S") else "keyword") for q in queries}
+    keys = [k for k in MODELS if (CACHE / k / "meta.json").exists() and (not a.models or k in a.models.split(","))]
+    cfgs = rrf_configs()
+    engine = Engine()
+    out = {"measured_at": date.today().isoformat(), "qrels": str(qd / "qrels.jsonl"), "configs": cfgs,
+           "note": "격자는 agent/rag/hybrid.py와 같은 RRF 식(BM25·dense 각 상위 100). 교차검증은 키워드형·문장형을 고르게 나눈 5겹 x 20회. "
+                   "baseline은 운영 설정(k=60, 1:1). 판정 없는 공고는 순위에서 뺐다", "models": {}}
+    for key in keys:
+        _, hybrid_fn, _ = model_retrievers(engine, key, CACHE, queries)
+        hy, allowed = hybrid_fn.retriever, hybrid_fn.allowed
+        rows = {q["qid"]: hy.search_detailed(q["query"], allowed, 200)["hits"] for q in queries}
+        table, scores = [], {}
+        for c in cfgs:
+            per = {}
+            for q in queries:
+                ids = [n for n, _ in notice_rank(rrf_rerank(rows[q["qid"]], c["k"], c["w_bm25"], c["w_dense"]), 50)]
+                per[q["qid"]] = metrics(ids, qrels.get(q["qid"], {}))
+            scores[c["name"]] = {q: m["ndcg@10"] for q, m in per.items()}
+            row = {"name": c["name"], **{x: _mean([m[x] for m in per.values()]) for x in ("ndcg@10", "recall@5", "unjudged@10")}}
+            for g in ("keyword", "sentence"):
+                row[f"ndcg@10_{g}"] = _mean([per[q]["ndcg@10"] for q in per if groups[q] == g])
+            table.append(row)
+        cv = cv_select(scores, groups, folds=a.folds, repeats=a.repeats)
+        base = scores["k60_d1"]
+        best_all = max(table, key=lambda r: r["ndcg@10"] or 0)
+        out["models"][key] = {"grid": table, "baseline": next(r for r in table if r["name"] == "k60_d1"), "best_in_sample": best_all, "cv": cv,
+                              "cv_diff_vs_baseline": paired_diff(cv["per_query_ndcg@10"], base),
+                              "cv_diff_vs_baseline_sentence": paired_diff({q: v for q, v in cv["per_query_ndcg@10"].items() if groups[q] == "sentence"}, base),
+                              "cv_diff_vs_baseline_keyword": paired_diff({q: v for q, v in cv["per_query_ndcg@10"].items() if groups[q] == "keyword"}, base),
+                              "per_config_ndcg@10": scores}
+        print(key, json.dumps({"baseline": out["models"][key]["baseline"]["ndcg@10"], "best_in_sample": [best_all["name"], best_all["ndcg@10"]],
+                               "cv": cv["cv_ndcg@10"], "picks": list(cv["picks"].items())[:3],
+                               "diff": out["models"][key]["cv_diff_vs_baseline"]}, ensure_ascii=False), flush=True)
+    ref = out["models"].get("openai-3-small")
+    if ref:
+        for key, m in out["models"].items():
+            m["cv_diff_vs_openai_baseline"] = paired_diff(m["cv"]["per_query_ndcg@10"], ref["per_config_ndcg@10"]["k60_d1"])
+    p = Path(a.out) if a.out else ROOT / f"data/eval/rrf_cv_{date.today():%Y%m%d}.json"
+    _write_json(p, out)
+    print(f"→ {p}")
     return 0
 
 
@@ -742,6 +859,13 @@ def main(argv: list[str] | None = None) -> int:
     eq.add_argument("--allow-download", action="store_true")
     eq.add_argument("--env-file", default=None)
     sub.add_parser("add-sentence-queries", help="문장형 평가 질의 v2를 캐시 queries.jsonl에 더한다")
+    rc = sub.add_parser("rrf-cv", help="RRF 가중치·k 격자를 교차검증으로 고른다")
+    rc.add_argument("--data-root", default=None)
+    rc.add_argument("--qrels-dir", required=True)
+    rc.add_argument("--models", default=None)
+    rc.add_argument("--folds", type=int, default=5)
+    rc.add_argument("--repeats", type=int, default=20)
+    rc.add_argument("--out", default=None)
     ev = sub.add_parser("evaluate")
     ev.add_argument("--data-root", default=None)
     ev.add_argument("--qrels-dir", default=None, help="기본 <data-root>/data/eval/retrieval/v1_1")
@@ -750,7 +874,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("status")
     sub.add_parser("tokens")
     a = ap.parse_args(argv)
-    return {"export": cmd_export, "embed": cmd_embed, "evaluate": cmd_evaluate, "status": cmd_status, "tokens": cmd_tokens,
+    return {"export": cmd_export, "embed": cmd_embed, "evaluate": cmd_evaluate, "rrf-cv": cmd_rrf_cv, "status": cmd_status, "tokens": cmd_tokens,
             "augment": cmd_augment, "log-mlflow": cmd_log_mlflow, "embed-queries": cmd_embed_queries,
             "add-sentence-queries": cmd_add_sentence_queries}[a.cmd](a)
 
