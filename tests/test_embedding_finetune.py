@@ -44,6 +44,13 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(ft.parse_queries('{"queries": ["가", 3, "수출 바우처"]}'), ["수출 바우처"])
 
 
+class TagPathTest(unittest.TestCase):
+    def test_tagged_paths(self):
+        self.assertEqual(ft._syn_path("").name, "synthetic.jsonl")
+        self.assertEqual(ft._trip_path("natural").name, "triplets_natural.jsonl")
+        self.assertIn("문장형", ft.GEN_SYSTEM_NATURAL)
+
+
 class NegativeTest(unittest.TestCase):
     def test_pick_negative_skips_positive_notice_and_near_ties(self):
         ranked = [("p#a:0", "P", 0.9)] * 4 + [("p#b:0", "P", 0.8), ("x#a:0", "X", 0.89), ("y#a:0", "Y", 0.7)]

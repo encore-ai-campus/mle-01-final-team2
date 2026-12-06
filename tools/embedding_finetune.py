@@ -50,6 +50,23 @@ GEN_SYSTEM = (
 )
 
 
+GEN_SYSTEM_NATURAL = (
+    "너는 한국 정부·지자체 지원사업 검색 서비스의 사용자 질의를 만든다. 주어진 공고 조각이 답이 되는 사용자를 떠올리고, "
+    "그 사람이 자기 상황과 필요를 말하듯 쓴 문장형 질의 2개를 만든다. 공고 본문의 고유한 단어(사업명·제도명·인증명 등)를 "
+    "그대로 쓰지 말고 일상어로 풀어 쓴다. 기관명·연도·공고번호는 넣지 않는다. 각 질의는 15~60자 한 문장이다. "
+    "예) 본문이 '수출바우처 해외마케팅 지원'이면 → '해외에 제품을 팔고 싶은데 홍보나 마케팅 비용을 도와주는 곳이 있나요?' "
+    'JSON {"queries": ["문장형 질의", "문장형 질의"]}만 답한다.'
+)
+
+
+def _syn_path(tag: str) -> Path:
+    return WORK / f"synthetic{'_' + tag if tag else ''}.jsonl"
+
+
+def _trip_path(tag: str) -> Path:
+    return WORK / f"triplets{'_' + tag if tag else ''}.jsonl"
+
+
 def _jsonl(p: Path) -> list[dict]:
     return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()] if p.exists() else []
 
@@ -164,7 +181,8 @@ def cmd_generate(a) -> int:
     client = OpenAI(base_url=a.base_url, api_key=_api_key(), timeout=120)
     text = {c["chunk_id"]: c["text"] for c in _jsonl(CACHE / "corpus.jsonl")}
     eval_q = [q["query"] for q in _jsonl(CACHE / "queries.jsonl")]
-    out_p = WORK / "synthetic.jsonl"
+    out_p = _syn_path(a.tag)
+    system = GEN_SYSTEM_NATURAL if a.style == "natural" else GEN_SYSTEM
     done = {r["chunk_id"] for r in _jsonl(out_p)}
     todo = [r for r in _jsonl(WORK / "sample.jsonl") if r["chunk_id"] not in done]
     print(f"생성할 청크 {len(todo)}(이미 {len(done)})", flush=True)
@@ -174,7 +192,7 @@ def cmd_generate(a) -> int:
             try:
                 resp = client.chat.completions.create(
                     model=a.model, temperature=0.7, max_tokens=200,
-                    messages=[{"role": "system", "content": GEN_SYSTEM}, {"role": "user", "content": text[r["chunk_id"]][:1500]}],
+                    messages=[{"role": "system", "content": system}, {"role": "user", "content": text[r["chunk_id"]][:1500]}],
                     extra_body={"chat_template_kwargs": {"enable_thinking": False}})
                 return r, parse_queries(resp.choices[0].message.content or ""), resp.usage
             except Exception:  # noqa: BLE001 — 잠깐 실패면 다시
@@ -201,7 +219,8 @@ def cmd_generate(a) -> int:
                 print(f"{i}/{len(todo)} {time.perf_counter() - t0:.0f}s", flush=True)
     stats.update({"chunks": len(todo), "queries": sum(1 for r in rows if not r.get("dropped")), "seconds": round(time.perf_counter() - t0, 1),
                   "model": a.model})
-    _write_json(WORK / "generate_stats.json", dict(stats))
+    stats["style"] = a.style
+    _write_json(WORK / f"generate_stats{'_' + a.tag if a.tag else ''}.json", dict(stats))
     print(json.dumps(dict(stats), ensure_ascii=False))
     return 0
 
@@ -226,7 +245,7 @@ def cmd_mine(a) -> int:
     import numpy as np
     corpus = _jsonl(CACHE / "corpus.jsonl")
     ids, nids = [c["chunk_id"] for c in corpus], [c["notice_id"] for c in corpus]
-    syn = [r for r in _jsonl(WORK / "synthetic.jsonl") if not r.get("dropped")]
+    syn = [r for r in _jsonl(_syn_path(a.tag)) if not r.get("dropped")]
     model = _load_model(a.base)
     vec_p = CACHE / a.base_vectors / "vectors.npy" if a.base_vectors else None
     if vec_p and vec_p.exists() and json.loads((CACHE / a.base_vectors / "ids.json").read_text(encoding="utf-8")) == ids:
@@ -252,10 +271,10 @@ def cmd_mine(a) -> int:
             st["no_negative"] += 1
             continue
         out.append({**r, "negative_chunk_id": neg, "pos_score": round(pos_s, 4), "leak_cosine": round(float(leak[k]), 3)})
-    _write_jsonl(WORK / "triplets.jsonl", out)
+    _write_jsonl(_trip_path(a.tag), out)
     st.update({"synthetic": len(syn), "triplets": len(out), "train": sum(r["split"] == "train" for r in out), "val": sum(r["split"] == "val" for r in out),
                "base_pos_in_top10_share": round(st["pos_in_top10"] / max(1, len(syn)), 4)})
-    _write_json(WORK / "mine_stats.json", dict(st))
+    _write_json(WORK / f"mine_stats{'_' + a.tag if a.tag else ''}.json", dict(st))
     print(json.dumps(dict(st), ensure_ascii=False))
     return 0
 
@@ -304,7 +323,7 @@ def cmd_train(a) -> int:
         from sentence_transformers.training_args import BatchSamplers
     corpus = _jsonl(CACHE / "corpus.jsonl")
     text = {c["chunk_id"]: c["text"] for c in corpus}
-    trip = _jsonl(WORK / "triplets.jsonl")
+    trip = _jsonl(_trip_path(a.tag))
     tr = [r for r in trip if r["split"] == "train"]
     va = [r for r in trip if r["split"] == "val"][: a.val_max]
     random.Random(0).shuffle(tr)
@@ -339,13 +358,14 @@ def cmd_train(a) -> int:
     hist = [h for h in trainer.state.log_history if "loss" in h or any(k.endswith("ndcg@10") for k in h)]
     _write_json(Path(a.out) / "train_stats.json", {
         "base": a.base, "train_triplets": len(tr), "val_queries": len(va), "val_corpus": len(val_corpus), "epochs": a.epochs,
-        "batch": a.batch, "mini_batch": a.mini_batch, "freeze_embeddings": a.freeze_embeddings, "lr": a.lr, "max_seq_length": a.max_seq_length, "loss": "CachedMNRL + hard negative",
+        "batch": a.batch, "mini_batch": a.mini_batch, "freeze_embeddings": a.freeze_embeddings, "tag": a.tag, "lr": a.lr, "max_seq_length": a.max_seq_length, "loss": "CachedMNRL + hard negative",
         "seconds": round(time.perf_counter() - t0, 1), "before": before, "after": after, "history": hist})
     return 0
 
 
 HF_FILES_WORK = ("sample.jsonl", "synthetic.jsonl", "triplets.jsonl", "triplets_top50.jsonl", "generate_stats.json", "mine_stats.json",
-                 "mine_stats_top50.json")
+                 "mine_stats_top50.json", "synthetic_natural.jsonl", "triplets_natural.jsonl", "generate_stats_natural.json",
+                 "mine_stats_natural.json")
 HF_FILES_CACHE = ("corpus.jsonl", "queries.jsonl", "corpus_meta.json")
 
 
@@ -405,12 +425,16 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--base-url", default="http://localhost:8000/v1")
     g.add_argument("--model", default="Qwen/Qwen3.5-35B-A3B-GPTQ-Int4")
     g.add_argument("--workers", type=int, default=24)
+    g.add_argument("--tag", default="", help="출력 synthetic_<tag>.jsonl(기본 synthetic.jsonl)")
+    g.add_argument("--style", choices=("mixed", "natural"), default="mixed", help="natural: 상황을 풀어 쓴 문장형(본문 단어 덜 겹치게)")
     m = sub.add_parser("mine")
     m.add_argument("--base", default="google/embeddinggemma-2")
+    m.add_argument("--tag", default="", help="synthetic_<tag>.jsonl → triplets_<tag>.jsonl")
     m.add_argument("--base-vectors", default="embeddinggemma-2", help="embedding_compare 캐시의 기본 모델 벡터 폴더(있으면 문서 임베딩을 다시 하지 않는다)")
     t = sub.add_parser("train")
     t.add_argument("--base", default="google/embeddinggemma-2")
     t.add_argument("--out", default=str(WORK / "models/embeddinggemma-2-ft"))
+    t.add_argument("--tag", default="", help="triplets_<tag>.jsonl로 학습")
     t.add_argument("--epochs", type=int, default=1)
     t.add_argument("--batch", type=int, default=128)
     t.add_argument("--mini-batch", type=int, default=16)
