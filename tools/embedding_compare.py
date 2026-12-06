@@ -504,6 +504,37 @@ def cmd_evaluate(a) -> int:
     return 0
 
 
+def embed_queries(key: str, emb, queries: list[dict], out: Path) -> dict:
+    """문서 벡터는 그대로 두고 질의 벡터(qvecs.npy·qids.json)만 다시 만든다. 평가 질의를 늘릴 때 쓴다."""
+    d = out / key
+    if not (d / "vectors.npy").exists():
+        raise FileNotFoundError(f"{d}: 문서 벡터가 없다. 먼저 embed를 돈다")
+    qvecs = emb.encode([q["query"] for q in queries], "query")
+    np.save(d / "qvecs.npy", qvecs.astype(np.float32))
+    (d / "qids.json").write_text(json.dumps([q["qid"] for q in queries]), encoding="utf-8")
+    return {"model": key, "queries": len(queries), "dim": int(qvecs.shape[1])}
+
+
+def cmd_embed_queries(a) -> int:
+    queries = _jsonl(CACHE / "queries.jsonl")
+    emb = make_embedder(a.model, None, Path(a.env_file) if a.env_file else None, device=a.device, allow_download=a.allow_download)
+    print(json.dumps(embed_queries(a.model, emb, queries, CACHE), ensure_ascii=False))
+    return 0
+
+
+def cmd_add_sentence_queries(a) -> int:
+    """캐시 queries.jsonl에 문장형 평가 질의 v2(S01~S60)를 더한다(이미 있으면 건너뛴다)."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    from retrieval_queries_sentence import as_rows
+    p = CACHE / "queries.jsonl"
+    rows = _jsonl(p)
+    have = {r["qid"] for r in rows}
+    add = [r for r in as_rows() if r["qid"] not in have]
+    p.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows + add), encoding="utf-8", newline="\n")
+    print(f"질의 {len(rows)} + {len(add)} → {len(rows) + len(add)}")
+    return 0
+
+
 def unjudged_pairs(rankings: dict[str, dict[str, list[str]]], known: set[tuple[str, str]], k_dense: int, k_hybrid: int) -> list[dict]:
     """rankings[model][방식][qid] = 공고 순위. 각 모델 dense 상위 k_dense ∪ hybrid 상위 k_hybrid 중 판정 없는 (질의, 공고) 쌍.
     같은 쌍을 여러 모델이 찾으면 한 줄로 합치고 found_by에 모델을 모두 적는다."""
@@ -536,10 +567,14 @@ def cmd_augment(a) -> int:
     if a.step == "pool":
         from graphrag.engine import Engine
         e = Engine()
-        queries = [q for q in _jsonl(CACHE / "queries.jsonl") if q["kind"] == "normal"]
+        queries = [q for q in _jsonl(CACHE / "queries.jsonl") if q["kind"] == "normal" and (not a.qids or q["qid"].startswith(a.qids))]
         keys = [k for k in MODELS if (CACHE / k / "meta.json").exists() and not MODELS[k].get("reference_only")
                 and (not a.models or k in a.models.split(","))]
         rankings = {}
+        if a.with_bm25:  # v1 풀처럼 BM25 상위도 넣는다(새 질의는 판정이 하나도 없어서 필요하다)
+            open_ids = {n["notice_id"] for n in e.notices if e.is_open(n)}
+            bm = {q["qid"]: [n for n, _ in rev.notice_rank(e.bm25.search(q["query"], open_ids, top=200), a.k_dense)] for q in queries}
+            rankings["bm25"] = {"dense": bm}
         for key in keys:
             dense_fn, hybrid_fn, _ = model_retrievers(e, key, CACHE, _jsonl(CACHE / "queries.jsonl"))
             rankings[key] = {m: {q["qid"]: [n for n, _ in rev.notice_rank(fn(q["query"]), a.k_dense)] for q in queries}
@@ -691,6 +726,8 @@ def main(argv: list[str] | None = None) -> int:
     ag.add_argument("--models", default=None)
     ag.add_argument("--k-dense", type=int, default=20)
     ag.add_argument("--k-hybrid", type=int, default=10)
+    ag.add_argument("--with-bm25", action="store_true", help="BM25 상위 k-dense도 풀에 넣는다")
+    ag.add_argument("--qids", default=None, help="이 질의 접두어만(예: S)")
     ag.add_argument("--workers", type=int, default=6)
     ag.add_argument("--chunk", type=int, default=25, help="판정 한 번에 묻는 후보 수")
     ag.add_argument("--judge-model", default="gpt-6-luna")
@@ -699,6 +736,12 @@ def main(argv: list[str] | None = None) -> int:
     lm.add_argument("--tracking-uri", default=os.environ.get("MLFLOW_TRACKING_URI", "sqlite:///data/mlflow/mlflow.db"))
     lm.add_argument("--experiment", default="embedding_compare")
     lm.add_argument("--dry-run", action="store_true")
+    eq = sub.add_parser("embed-queries", help="질의 벡터만 다시 만든다(문서 벡터 유지)")
+    eq.add_argument("--model", required=True, choices=list(MODELS))
+    eq.add_argument("--device", default="cpu")
+    eq.add_argument("--allow-download", action="store_true")
+    eq.add_argument("--env-file", default=None)
+    sub.add_parser("add-sentence-queries", help="문장형 평가 질의 v2를 캐시 queries.jsonl에 더한다")
     ev = sub.add_parser("evaluate")
     ev.add_argument("--data-root", default=None)
     ev.add_argument("--qrels-dir", default=None, help="기본 <data-root>/data/eval/retrieval/v1_1")
@@ -708,7 +751,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("tokens")
     a = ap.parse_args(argv)
     return {"export": cmd_export, "embed": cmd_embed, "evaluate": cmd_evaluate, "status": cmd_status, "tokens": cmd_tokens,
-            "augment": cmd_augment, "log-mlflow": cmd_log_mlflow}[a.cmd](a)
+            "augment": cmd_augment, "log-mlflow": cmd_log_mlflow, "embed-queries": cmd_embed_queries,
+            "add-sentence-queries": cmd_add_sentence_queries}[a.cmd](a)
 
 
 if __name__ == "__main__":
