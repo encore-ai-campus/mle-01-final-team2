@@ -221,5 +221,34 @@ class SentenceQueriesTest(unittest.TestCase):
             self.assertEqual(json.loads((out / "e5-small" / "qids.json").read_text(encoding="utf-8")), ["q1", "S01"])
 
 
+class RrfCvTest(unittest.TestCase):
+    def _rows(self):
+        c = lambda i: {"chunk_id": f"c{i}", "notice_id": f"n{i}"}  # noqa: E731
+        # c1: BM25 1위만, c2: dense 1위만, c3: 둘 다 2위
+        return [{"chunk": c(1), "rank_bm25": 1, "rank_dense": None}, {"chunk": c(3), "rank_bm25": 2, "rank_dense": 2},
+                {"chunk": c(2), "rank_bm25": None, "rank_dense": 1}]
+
+    def test_rrf_rerank_matches_service_formula_and_weights(self):
+        order = [ch["chunk_id"] for _, ch in ec.rrf_rerank(self._rows(), 60, 1.0, 1.0)]
+        self.assertEqual(order, ["c3", "c1", "c2"])  # 둘 다 잡힌 청크가 1위, 동점(c1·c2)은 BM25 쪽이 먼저
+        order = [ch["chunk_id"] for _, ch in ec.rrf_rerank(self._rows(), 60, 0.0, 1.0)]
+        self.assertEqual(order[0], "c2")  # dense만
+        self.assertEqual([ch["chunk_id"] for _, ch in ec.rrf_rerank(self._rows(), 60, 1.0, 8.0)][:2], ["c3", "c2"])
+
+    def test_configs_include_baseline_and_dense_only_once(self):
+        names = [c["name"] for c in ec.rrf_configs()]
+        self.assertIn("k60_d1", names)
+        self.assertEqual(names.count("dense_only"), 1)
+        self.assertEqual(len(names), len(set(names)))
+
+    def test_cv_select_picks_config_better_on_train_and_scores_every_query(self):
+        groups = {f"Q{i}": "keyword" for i in range(10)} | {f"S{i}": "sentence" for i in range(10)}
+        scores = {"a": {q: 0.5 for q in groups}, "b": {q: 0.7 for q in groups}}
+        r = ec.cv_select(scores, groups, folds=5, repeats=3)
+        self.assertEqual(r["queries"], 20)
+        self.assertEqual(r["picks"], {"b": 15})
+        self.assertAlmostEqual(r["cv_ndcg@10"], 0.7)
+
+
 if __name__ == "__main__":
     unittest.main()
