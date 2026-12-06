@@ -12,9 +12,11 @@
 | mine | 끝 | 기본 EmbeddingGemma 2로 hard negative를 골랐다. 평가 질의와 코사인 0.9 이상인 질의 138개를 버렸다. triplet 6,973개(학습 6,301·검증 672). 기본 모델의 정답 공고 상위 10 포함률 0.724 |
 | train | 끝(2026-12-07) | 토큰 임베딩 표 고정, 배치 128·미니배치 8, 13.5분. 모델은 HF 비공개 `jiwongak-embeddinggemma-2-ft` |
 | 색인·평가 | 끝(2026-12-07) | 키워드형 질의 40개에선 dense만 좋아졌고, 문장형을 더한 100개에선 2차 모델이 hybrid도 1위이고, RRF를 dense 8배로 바꾸면 0.681이다. 결과는 `docs/ADR_001_임베딩모델_v0.6.md` 4~7절 |
-| 2차(문장형) | 끝(2026-12-07) | `generate --style natural --tag natural` → `mine --tag natural` → `train --tag natural`. dense 1위(0.692), hybrid는 기본보다 낮음. 모델은 HF 비공개 `jiwongak-embeddinggemma-2-ft-nat`. 결과는 ADR-1 v0.4 5절 |
+| 2차(문장형) | 끝(2026-12-07) | `generate --style natural --tag natural` → `mine --tag natural` → `train --tag natural`. dense 1위(0.692). 평가 질의 100개·RRF dense 8배에서는 hybrid도 1위(0.681). 모델은 HF 비공개 `jiwongak-embeddinggemma-2-ft-nat`. 결과는 ADR-1 v0.6 5~7절 |
 
 - 데이터는 HF 비공개 데이터셋 `jiwongak-embedding-finetune`(HF_TOKEN 주인 계정)에 올렸다. 로컬 사본은 `data/eval/embedding_finetune/`에 있다(커밋하지 않음).
+- 같은 데이터셋에 평가 기록도 백업했다(2026-12-07): `eval/qrels/`(판정 v1_1·v1_2_embed·v1_3_ft·v1_4_ftnat·v2_sentence, 판정 로그 포함), `eval/results/`(4종·파인튜닝·문장형·RRF 교차검증 결과 JSON), `eval/mlflow/mlflow.db`(로컬 MLflow, run 48개), `logs/`(Pod 학습·생성·질의 임베딩 로그), `corpus/queries.jsonl`(평가 질의 108개: 일반 100 + 부정 8). 로컬 `data/eval`을 잃으면 여기서 되살린다.
+- 파인튜닝 모델 두 개의 `model.safetensors` SHA-256은 Pod 원본과 HF가 같은 것을 확인했다.
 - `triplets_top50.jsonl`은 처음 상위 50까지만 오답을 찾던 판(4,986개)이다. 비교용으로만 남겼다.
 
 ## 2. 새 Pod에서 이어 가기
