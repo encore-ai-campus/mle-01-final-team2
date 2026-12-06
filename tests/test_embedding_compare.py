@@ -57,6 +57,15 @@ class PrefixTest(unittest.TestCase):
         self.assertEqual(g["gpu_dtype"], "bfloat16")
         self.assertEqual(g["license"], "Apache-2.0")
 
+    def test_finetuned_gemma_is_local_folder_with_same_prefixes(self):
+        g, f = ec.MODELS["embeddinggemma-2"], ec.MODELS["embeddinggemma-2-ft"]
+        self.assertTrue(f["local"])
+        self.assertEqual((f["query_prefix"], f["doc_prefix"], f["gpu_dtype"]), (g["query_prefix"], g["doc_prefix"], g["gpu_dtype"]))
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(ec.model_dir({"local": True, "model_id": d}))
+            (Path(d) / "modules.json").write_text("[]")
+            self.assertEqual(ec.model_dir({"local": True, "model_id": d}), Path(d))
+
     def test_no_prefix_for_others(self):
         for k in ("kure-v1", "bge-m3", "openai-3-small"):
             self.assertEqual(ec.MODELS[k]["query_prefix"] + ec.MODELS[k]["doc_prefix"], "")
