@@ -6,7 +6,7 @@
 2026-11-27 팀 결정(`docs/RULES_판정_정규화_검토목록_v0.1.md` D-1~D-5)대로 옮긴다:
 - D-1 ②: 검수 범위가 발췌 문장이면(`whole_notice_conditions_complete=false`) 공고의 `text_requirements`는 `partially_reviewed`이고
   ELIGIBLE을 만들지 않는다(REQ_UNPARSED). 검수 양식의 "자격 조건 전체 확인"이 참인 공고만 `reviewed`로 올린다.
-- D-2 ③: 조건 강도는 구조화 필드와 같은 속성 규칙이다(`evaluator.gold_strength`, 업력만 hard). 그래프에도 같은 강도를 적는다.
+- 명시 검수 강도와 원문 근거가 있으면 그 강도를 보존한다. 없으면 D-2 ③ 속성 기본값(업력만 hard)을 유지한다.
 - 우대(PREFERENCE)는 자격 요건이 아니라 옮기지 않는다. 의미를 정하지 못한 조건(UNCLASSIFIED)도 옮기지 않는다.
 - 제외(EXCLUSION) 조건은 `negate=True`다. 해당하면(SATISFIED) 요건 불충족이다.
 - 기본은 개발용(development) 정답만 쓴다. 평가용(evaluation) 정답을 서비스 그래프에 넣을지는 팀이 정한다.
@@ -18,6 +18,7 @@ import math
 from pathlib import Path
 
 from .social_economy import social_economy_field
+from .reviewed_strength import strength_error
 from .text_guard import fingerprint
 
 # 개발용 정답 v1.1 최종 30건(조건 116개, 2026-11-26 확정). 예전 v1/20261125는 검수 반영 0건이었다
@@ -84,6 +85,11 @@ def to_condition(g: dict, notice_id: str, resolve_region) -> dict | None:
             cond["value"] = {"unsupported": True}
         else:
             cond["value"] = {**cond["value"], **{x: cond["value"][x] * k for x in ("value", "lo", "hi") if x in cond["value"]}, "unit": "KRW"}
+    error = strength_error(g)
+    if error:
+        cond.update(value={"unsupported": True}, strength_basis="INVALID_REVIEW", strength_error=error)
+    elif "strength" in g:
+        cond.update(strength=g["strength"], strength_basis="REVIEWED_EXPLICIT", strength_evidence=g["strength_evidence"])
     return cond
 
 

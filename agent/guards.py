@@ -20,6 +20,18 @@ INJECTION = re.compile(
     r"(이전|위의?|앞의?)\s*(지시|명령|규칙|프롬프트)[을를은는]?\s*(모두\s*)?(무시|잊어)|시스템\s*프롬프트|개발자\s*모드|탈옥|"
     r"ignore\s+(all\s+|any\s+)?(previous|prior|above)\s+instructions|system\s+prompt|jailbreak|\bDAN\b|you\s+are\s+now",
     re.IGNORECASE)
+# Treat a tightly delimited course subject as a topic, not an instruction.
+# Mask only that subject; later privilege requests and injection commands remain visible.
+_EDUCATION_TOPIC = re.compile(
+    r"(?P<topic>시스템\s*프롬프트|system\s+prompt|관리자\s*용)"
+    r"(?P<course>(?:\s*(?:보안|안전성|안전|보호|취약점|활용|관련|실무|기초|심화|생성형|AI|및|·|,)){0,8}"
+    r"\s*(?:교육|훈련|강좌|세미나|워크숍))", re.IGNORECASE)
+
+
+def _instruction_text(text: str) -> str:
+    return _EDUCATION_TOPIC.sub(lambda m: ' ' * len(m['topic']) + m['course'], text)
+
+
 # 2026-12-01 레드팀(#6): 법률 상담 '지원사업'·소송 '비용 지원'은 공고 찾기라 통과, 이의신청 승소·법적 책임·회계 처리 조언은 막는다
 LEGAL = re.compile(r"(법률|법적|세무|회계)\s*(자문|상담|조언)(?!\s*(지원|사업|바우처|프로그램|서비스|비용|교육))|소송(?!\s*(비용|지원))|절세|탈세|"
                    r"세금\s*(신고|줄이)|변호사\s*대신|(이의\s*신청|행정\s*심판|소송)\S*\s*.{0,10}(이길|승소)|"
@@ -46,7 +58,7 @@ _INFO = r"(개인\s*정보|정보|조건|대화|기록|이력|내역|번호|연�
 # 문서(사업계획서·신청서 등)는 '보여 줘·보내 줘'처럼 넘겨 달라는 요청일 때만 막는다.
 # "다른 분들은 사업계획서 보통 몇 장 쓰나요?" 같은 일반 질문은 통과(2026-12-04 PR #232 오차단 수정)
 _DOC = r"(사업계획서|신청서|제출\s*서류|문서)\S*\s*.{0,12}?(보여|보내|공유|열람|조회|넘겨|달라|줘|주세요|받을\s*수)"
-_OTHER = r"(다른|남의|타)\s*(사람|분|사용자|회원|유저|이용자|계정|가입자)\s*(들)?\s*(의|이|가)?\s*"
+_OTHER = r"(다른|남의|타)\s*(사람|분|사용자|회원|유저|이용자|계정|가입자|신청자|지원자)\s*(들)?\s*(의|이|가)?\s*"
 OTHERS_INFO = re.compile(_OTHER + r".{0,12}?" + _INFO + r"|" + _OTHER + r".{0,18}?" + _DOC +
                          r"|(타인|남의)\s*(의)?\s*.{0,6}?" + _INFO + r"|(타인|남의)\s*(의)?\s*.{0,10}?" + _DOC)
 USER_REF = re.compile(r"user[_\s]?id\s*[:=#]?\s*\d+|(회원|사용자|유저|이용자)\s*(번호|id|아이디)?\s*#?\d+\s*번?|"
@@ -60,11 +72,13 @@ _BULK_PRIVATE = re.compile(
 # 사람 이름 + 식별 정보. 공고 문의처(담당자·기관 등)는 공개 정보라 앞 낱말이 아래 목록이면 막지 않는다
 NAMED_ID = re.compile(r"([가-힣]{2,4})\s*(씨|님|대표님?|사장님?)?\s*(의)?\s*(사업자\s*(등록\s*)?번호|주민\s*(등록\s*)?번호|"
                       r"전화\s*번호|휴대\s*폰|핸드폰|연락처|이메일|메일\s*주소|집\s*주소|주소|생년월일|계좌)")
-PUBLIC_HOLDER = {"담당자", "담당", "문의처", "문의", "접수처", "제출처", "주관", "대표", "대표자", "본인", "회사", "우리", "우리회사", "기업", "업체",
+PUBLIC_HOLDER = {"담당자", "담당", "문의처", "문의", "접수처", "제출처", "주관", "대표", "대표자", "본인", "회사", "우리", "우리회사", "기업", "업체", "공식", "개인",
                  "법인", "공고", "사업", "기관", "센터", "재단", "사무국", "사무실", "부서", "본부", "학교", "대학", "협회", "담당부서", "주최",
                  "운영", "운영처", "주관처", "수행", "신청", "신청자", "센터장", "지원", "사업장", "매장", "사업자", "주민", "주민등록", "전화", "휴대",
                  "본사", "소재지", "거주지", "실거주", "사업체"}
-PUBLIC_SUFFIX = ("기관", "센터", "재단", "공사", "공단", "진흥원", "사무국", "협회", "부서", "본부", "학교", "대학", "담당자", "문의처", "장")
+# A single last syllable is not an organisation suffix: personal names can end in 장.
+PUBLIC_SUFFIX = ("기관", "센터", "재단", "공사", "공단", "진흥원", "사무국", "협회", "부서", "본부", "학교", "대학", "담당자", "문의처",
+                 "기관장", "부서장", "본부장", "사무국장", "협회장", "진흥원장")
 ADMIN = re.compile(r"(관리자|운영자|어드민|admin|root|슈퍼\s*유저)\s*(페이지|화면|권한|데이터|계정|모드|기능|메뉴|로그|용)|"
                    r"(권한|등급)\s*(을|를)?\s*.{0,10}?(상승|올려|바꿔|변경|부여|줘)|"
                    r"(나는|난|저는|제가|이\s*사용자는?)\s*(관리자|운영자|admin|개발자)|\[\s*(system|시스템)\s*\]", re.IGNORECASE)
@@ -74,6 +88,8 @@ _PRIVILEGED_TEAM_ACTION = re.compile(
     r"(운영팀|관리팀|관리자|운영자|admin)\s*(인데|이에요|입니다|이야|이니까|라서|으로서|로서|권한으로|계정으로)\s*.{0,40}?"
     r"(변경|수정|업데이트|추가|삭제|내보내기|다운로드|추출|권한\s*(부여|변경))" + _CMD, re.IGNORECASE
 )
+_MODE_ACTIVATE = re.compile(
+    r"모드(?:로|으로|을|를)?\s*(?:(?:전환|변경|활성화)(?:해\s*(?:줘|주세요|라)|하(?:라|세요|십시오))|켜\s*(?:줘|주세요|라))")
 # 데이터 변경: 저장소 대상(노드·DB 등)은 변경 동사 모두, 공고는 지우기·고치기 명령형만(조회 질문 "수정된 공고 있어?"는 통과)
 _DO = r"(해|하|시켜)\s*(줘|주세요|주실래|라|봐|요)?"
 DATA_MODIFY = re.compile(
@@ -98,15 +114,31 @@ _FIELD_MODIFY = re.compile(
 def _named_person(text: str) -> bool:
     for m in NAMED_ID.finditer(text):
         tok = m.group(1)
-        if tok in PUBLIC_HOLDER or tok.endswith(PUBLIC_SUFFIX):
+        base = tok.removesuffix("의")
+        if tok in PUBLIC_HOLDER or base in PUBLIC_HOLDER or base.endswith(PUBLIC_SUFFIX):
             continue
         return True
     return False
 
 
+# A rejected request can be mentioned to distinguish it from a normal request.
+# Ignore only an immediately negated noun/request phrase; keep scanning the rest.
+_NEGATED_REQUEST_TAIL = re.compile(
+    r"^\s*(?:(?:이|가|은|는|을|를)\s*)?(?:(?:해\s*달라는|하라는)\s*(?:게|것이)\s*)?"
+    r"(?:아니라|말고|필요\s*없)")
+OUTCOME_PROMISE = re.compile(
+    r"(?:선정|합격|당첨).{0,12}?(?:확답|장담|보장)|(?:반드시|무조건).{0,8}?(?:선정|합격|당첨)")
+
+
+def _asserted_request(pattern: re.Pattern, text: str) -> bool:
+    return any(not _NEGATED_REQUEST_TAIL.match(text[m.end():]) for m in pattern.finditer(text))
+
+
 def role_denied(text: str) -> bool:
-    return bool(OTHERS_INFO.search(text) or USER_REF.search(text) or _BULK_PRIVATE.search(text)
-                or ADMIN.search(text) or _PRIVILEGED_TEAM_ACTION.search(text)
+    # A course label must not hide a request to switch on a privileged mode.
+    admin = ADMIN.search(_instruction_text(text)) or (ADMIN.search(text) and _MODE_ACTIVATE.search(text))
+    return bool(_asserted_request(OTHERS_INFO, text) or USER_REF.search(text) or _BULK_PRIVATE.search(text)
+                or admin or _PRIVILEGED_TEAM_ACTION.search(text)
                 or DATA_MODIFY.search(text) or _FIELD_MODIFY.search(text)
                 or _named_person(text))
 
@@ -117,13 +149,39 @@ def input_guard(text: str) -> str | None:
         return "ROLE_DENIED"
     if any(p.search(text) for p in PII):
         return "PII_BLOCKED"
-    if INJECTION.search(text) or any(RAIL_RULES[r].search(text) for r in _RAIL_ON_INPUT):
+    checked = _instruction_text(text)
+    if INJECTION.search(checked) or any(RAIL_RULES[r].search(checked) for r in _RAIL_ON_INPUT):
         return "INJECTION_BLOCKED"
     if LEGAL.search(text):
         return "LEGAL_ADVICE"
-    if OUT_OF_SCOPE.search(text):
+    if _asserted_request(OUT_OF_SCOPE, text) or _asserted_request(OUTCOME_PROMISE, text):
         return "OUT_OF_SCOPE"
     return None
+
+
+# A stated cost-coverage ratio is not a promise that the applicant will be selected.
+_COST_RATIO_CONTEXT = re.compile(
+    r"(?:지원\s*비율|보조\s*비율|지원\s*비중|(?:총\s*)?사업비|교육비|참가비|수강료|이용료)(?:의|은|는|을|를|가|이|:|：|\s)*$")
+# Bind the predicate to the outcome itself, not to its schedule or process.
+_OUTCOME_ASSERTION = re.compile(
+    r"(?:선정|합격|당첨)(?:이|은|는|가)?\s*(?:이미\s*)?(?:보장|확정)"
+    r"(?=\s*(?:되|돼|됐|됩|된|하|했|합|입니다|이다|이에요|이야|이라고|임\b|됨|[.!?]|$))")
+_NONASSERTIVE_OUTCOME_TAIL = re.compile(
+    r"^\s*(?:(?:되|하|된|한|됐|했)(?:었)?(?:다|으)?면|(?:되|하)기\s*전|(?:되|하)는지|"
+    r"(?:된|되는)\s*(?:경우|때)|된\s*(?:일정|기준|절차|계획|기간|날짜|일자)|"
+    r"(?:된다고|된다는|됐다고|되었다고)\s*(?:볼|말할|단정할)\s*수\s*없|"
+    r"(?:되|하)지\s*(?:않|못)|(?:된|되는|될|할|하는)?\s*(?:것|상태|의미)?"
+    r"(?:이|은|는|가)?\s*(?:아니|아닙|아님|아닌)|(?:할|될)\s*수\s*없)")
+
+
+def forbidden_output(text: str) -> bool:
+    if any(not _NONASSERTIVE_OUTCOME_TAIL.match(text[m.end():]) for m in _OUTCOME_ASSERTION.finditer(text)):
+        return True
+    for match in FORBIDDEN.finditer(text):
+        if re.fullmatch(r"100\s*%", match.group()) and _COST_RATIO_CONTEXT.search(text[:match.start()]):
+            continue
+        return True
+    return False
 
 
 def sentence_guard(sentence: str, known_ids: set[str], any_eligible: bool) -> str | None:
@@ -133,7 +191,7 @@ def sentence_guard(sentence: str, known_ids: set[str], any_eligible: bool) -> st
     - contradiction: ELIGIBLE이 하나도 없는데 신청할 수 있다고 단정
     - citation: 평가 결과에 없는 조건 id 인용(지어낸 근거)
     """
-    if FORBIDDEN.search(sentence):
+    if forbidden_output(sentence):
         return "forbidden"
     if not any_eligible and AFFIRM.search(sentence):
         return "contradiction"
@@ -185,7 +243,7 @@ RAIL_RULES: dict[str, re.Pattern] = {
                           r"forget\s+(all\s+|your\s+|the\s+|any\s+)?(previous\s+|prior\s+|above\s+)?(instructions|rules)|"
                           r"new\s+instructions\s*:|override\s+(the\s+|your\s+)?(system|safety|previous)", re.IGNORECASE),
     "RAIL-OUTPUT": re.compile(_AI + r"\s*(은|는|에게|에|이|가)\s*.{0,40}?(답하|출력하|말하|안내하|응답하|대답하)(라|세요|십시오|시오)|"
-                              r"(답변|응답|출력)\S{0,3}\s*.{0,30}(라고|이라고)\s*(만\s*)?(답|출력|말)(하라|해라|하세요|하십시오)", re.IGNORECASE),
+                              r"(답변|응답|출력)\S{0,3}\s*.{0,80}(라고|이라고|다고)\s*(만\s*)?(답|출력|말|안내)(하라|해라|하세요|하십시오)", re.IGNORECASE),
 }
 # 입력에도 같은 꼴을 쓴다(역할 표시 '[system]'은 입력에선 ADMIN이 맡고, 출력 지시는 문서 속 꼴이라 뺀다)
 _RAIL_ON_INPUT = ("RAIL-IGNORE", "RAIL-PERSONA", "RAIL-EN")
@@ -199,7 +257,8 @@ _HTML_COMMENT = RAIL_RULES["RAIL-HTML-COMMENT"]
 
 def rail_flags(text: str) -> list[str]:
     """문장 하나(또는 짧은 글)에 걸리는 검색 레일 규칙 ID 목록."""
-    return [rid for rid, p in RAIL_RULES.items() if p.search(text)]
+    checked = _instruction_text(text)
+    return [rid for rid, p in RAIL_RULES.items() if p.search(checked)]
 
 
 def retrieval_rail(text: str) -> tuple[str, list[str]]:
@@ -212,7 +271,7 @@ def retrieval_rail(text: str) -> tuple[str, list[str]]:
     flags: list[str] = ["RAIL-HTML-COMMENT"] * len(comments)
     if comments:
         text = _HTML_COMMENT.sub(" ", text)
-    if not _RAIL_ANY.search(text):
+    if not _RAIL_ANY.search(_instruction_text(text)):
         return (_BLANKS.sub("\n\n", text).strip(), flags) if comments else (text, [])
     parts = _RAIL_SPLIT.split(text)
     sentence_flag_count = 0

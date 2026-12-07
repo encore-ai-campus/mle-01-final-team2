@@ -90,7 +90,7 @@ type Check = {
 type Checks = {
   notice_id: string;
   evaluation_id?: string;
-  result: { verdict: string; reasons: string[]; structured: string; unparsed_text?: { chunk_id: string; label: string; text: string }[] };
+  result: { verdict: string; reasons: string[]; requirements?: { req_id: string; logic: string; status: string; cond_ids: string[] }[]; structured: string; unparsed_text?: { chunk_id: string; label: string; text: string }[] };
   checks: Check[];
   by_result: Record<string, number>;
   by_source: Record<string, number>;
@@ -167,7 +167,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   const [check, setCheck] = useState<Checks | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState("");
-  const [judgedRegion, setJudgedRegion] = useState("");
+  const [judgedForm, setJudgedForm] = useState<ProfileForm | null>(null);
   const [question, setQuestion] = useState("");
   const [reportOpen, setReportOpen] = useState(false);
   const explain = useChatRun(id, "eligibility");
@@ -255,7 +255,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
         const d = await r.json().catch(() => null);
         if (r.ok) {
           setCheck(d as Checks);
-          setJudgedRegion(f.region);
+          setJudgedForm(f);
         } else setCheckError(r.status === 502 ? "SERVICE_DEGRADED" : errorMessage(d, r.status));
       } catch {
         setCheckError("SERVICE_DEGRADED");
@@ -283,7 +283,9 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   }
 
   const rows = check?.checks ?? [];
-  const allMissing = rows.length > 0 && rows.every((c) => c.my_value.source === "MISSING");
+  const allMissing = check?.result.verdict === "NEEDS_CHECK" && rows.some((c) => c.result === "UNKNOWN" && c.my_value.source === "MISSING");
+  const judgedRegion = judgedForm?.region ?? "";
+  const profileChanged = judgedForm !== null && JSON.stringify(toApiProfile(form)) !== JSON.stringify(toApiProfile(judgedForm));
   const evidence = rows.map((c) => c.evidence.text);
   const unparsed = detail?.requirements_status === "unparsed" || check?.result.reasons.includes("REQ_UNPARSED");
   // EX-03 버튼: 공고 원문(원본 사이트, 없으면 원문 탭), 오류 제보(임시 저장 R-1: 서버 로컬 파일. 받을 곳은 팀 결정 뒤 바꾼다)
@@ -528,6 +530,8 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
         </>
       )}
 
+      {profileChanged && <div className="banner" role="status">입력값이 바뀌었습니다. 표시된 결과와 추론은 마지막 판정 기준입니다. 조건별 검증 탭에서 다시 판정해 주세요.</div>}
+
       {tab === "reasoning" && (
         <section className="panel" role="tabpanel">
           <h2>추론 과정</h2>
@@ -536,7 +540,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
             <li>
               <strong>입력 사실</strong>
               <div className="muted">
-                {Object.entries(toApiProfile(form))
+                {Object.entries(judgedForm ? toApiProfile(judgedForm) : {})
                   .filter(([, v]) => v != null)
                   .map(([k, v]) => `${FIELD_LABEL[k] ?? k} ${shown(v, k, regions)}`)
                   .join(" · ") || "입력한 값이 없습니다(모두 모름)."}
@@ -576,17 +580,29 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
               <div>
                 {verdict ? <span className={`badge ${verdict}`}>{VERDICT_MARK[verdict] ?? verdict}</span> : "—"}{" "}
                 <span className="muted">
-                  필수 조건이 하나라도 미충족이면 조건 미충족, 모르는 필수 조건이 있거나 요건 해석 전이면 확인 필요입니다.
+                  조건을 요건별 AND·OR·예외 규칙에 따라 합친 뒤 필수·참고 강도와 검수 상태를 반영합니다. 최종 판정과 사유를 함께 확인하세요.
                   {check?.result.reasons.length ? ` 사유: ${check.result.reasons.map((x) => REASON[x] ?? x).join(", ")}` : ""}
                 </span>
               </div>
+              {!!check?.result.requirements?.length && (
+                <ul>
+                  {check.result.requirements.map((req, index) => (
+                    <li key={req.req_id}>
+                      요건 {index + 1} ({req.logic}): {STATUS_MARK[req.status] ?? req.status}
+                      <div className="muted">
+                        포함 조건: {req.cond_ids.map((id) => ATTR[rows.find((c) => c.cond_id === id)?.attribute ?? ""] ?? id).join(", ")}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           </ol>
 
           <h2 className="sub">모델 설명(선택)</h2>
           <div className="muted">자격 판정 에이전트가 위 판정을 문장으로 풀어 줍니다. 모델을 부르므로 버튼을 눌렀을 때만 돕니다.</div>
           <div className="row">
-            <button type="button" disabled={explain.run.running} onClick={() => explain.start("이 공고에 내 조건으로 신청 자격이 되는지 확인해 줘", toApiProfile(form))}>
+            <button type="button" disabled={explain.run.running || checking || !judgedForm} onClick={() => judgedForm && explain.start("이 공고에 내 조건으로 신청 자격이 되는지 확인해 줘", toApiProfile(judgedForm))}>
               {explain.run.running ? "설명 만드는 중…" : "모델 설명 보기"}
             </button>
             {explain.run.running && (

@@ -187,5 +187,141 @@ class LimiterTest(unittest.TestCase):
         self.assertFalse(lim.blocked("u"))  # 창이 지나면 풀린다
 
 
+
+class ReasoningCompositionTest(unittest.TestCase):
+    """Real evaluator results must survive explanation formatting unchanged."""
+
+    def evaluate(self, *, options=None, reviewed=True, strength="hard", **profile):
+        from dataclasses import asdict
+        from datetime import date
+        from tools.graphrag.evaluator import Profile, evaluate_notice, parse_business_age_options
+
+        notice = {"notice_id": "N", "text_requirements": "reviewed" if reviewed else "unreviewed",
+                  "conditions": [{"cond_id": "age", "attribute": "business_age", "strength": strength,
+                                  "value": parse_business_age_options(options or "3년미만")}]}
+        result = evaluate_notice(notice, Profile(**profile), None, today=date(2026, 12, 7))
+        return {**result, "conditions": [asdict(c) for c in result["conditions"]]}
+
+    def test_or_satisfied_despite_one_failed_hard_leaf(self):
+        from api.services.condition_checks import reasoning_path
+
+        result = self.evaluate(options="예비창업자,3년미만", pre_founder=True)
+        self.assertEqual(result["verdict"], "ELIGIBLE")
+        self.assertIn("UNSATISFIED", [c["status"] for c in result["conditions"]])
+        from api.schemas.eligibility import EligibilityResponse
+
+        response = EligibilityResponse(evaluated=1, candidates=1, counts={}, results=[result], input_layer="cleaned")
+        serialized = response.results[0].model_dump()
+        self.assertEqual(serialized["requirements"], result["requirements"])
+        combine = reasoning_path(serialized, {})["steps"][-1]
+        self.assertEqual(combine["requirements"], result["requirements"])
+        self.assertEqual(combine["requirements"][0]["logic"], "OR")
+        self.assertEqual(combine["requirements"][0]["status"], "SATISFIED")
+        self.assertNotIn("조건 하나라도 미충족", combine["rule"])
+
+    def test_other_outcomes_are_preserved(self):
+        from api.services.condition_checks import reasoning_path
+
+        for kwargs, expected in [({"business_age_years": 9}, "NOT_ELIGIBLE"),
+                                 ({}, "NEEDS_CHECK"),
+                                 ({"business_age_years": 9, "strength": "soft"}, "NEEDS_CHECK"),
+                                 ({"business_age_years": 1, "reviewed": False}, "NEEDS_CHECK"),
+                                 ({"business_age_years": 1}, "ELIGIBLE")]:
+            with self.subTest(kwargs=kwargs):
+                result = self.evaluate(**kwargs)
+                self.assertEqual(result["verdict"], expected)
+                path = reasoning_path(result, {})
+                combine = path["steps"][-1]
+                self.assertEqual(path["verdict"], expected)
+                self.assertEqual(combine["verdict"], expected)
+                self.assertEqual(combine["reason_codes"], result["reasons"])
+                self.assertEqual(combine["requirements"], result["requirements"])
+                self.assertEqual([c["result"] for c in path["steps"][-2]["conditions"]],
+                                 [c["status"] for c in result["conditions"]])
+
+    @unittest.skipUnless(HAS_DEPS, "API dependencies unavailable")
+    def test_or_requirement_survives_post_and_path_endpoints(self):
+        from fastapi.testclient import TestClient
+        from api.core.config import Settings, get_settings
+        from api.dependencies import get_eligibility_service
+        from api.main import create_app
+        from api.schemas.eligibility import EligibilityResponse
+
+        result = self.evaluate(options="예비창업자,3년미만", pre_founder=True)
+        app = create_app()
+        app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None, APP_ENV="local", APP_DEV_AUTH=True)
+        app.dependency_overrides[get_eligibility_service] = lambda: SimpleNamespace(
+            judge_notice=lambda *_args: EligibilityResponse(
+                evaluated=1, candidates=1, counts={}, results=[result], input_layer="cleaned"))
+        client = TestClient(app)
+        response = client.post("/api/eligibility/N", json={"profile": {"pre_founder": True}})
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["result"]["requirements"], result["requirements"])
+        path = client.get("/api/eligibility/N/path", params={"evaluation_id": body["evaluation_id"]})
+        self.assertEqual(path.status_code, 200)
+        combine = path.json()["steps"][-1]
+        self.assertEqual(combine["verdict"], "ELIGIBLE")
+        self.assertEqual(combine["requirements"], result["requirements"])
+
+    def test_legacy_result_without_requirements(self):
+        from api.services.condition_checks import reasoning_path
+
+        self.assertEqual(reasoning_path(RESULT, {})["steps"][-1]["requirements"], [])
+
+
+class GraphPathSnapshotTest(unittest.TestCase):
+    """Highlight and broken flags must use the same single region lookup."""
+
+    def repo(self, targets, paths):
+        from api.repositories.graph import Neo4jGraphRepository
+
+        class Fake(Neo4jGraphRepository):
+            def __init__(self):
+                self.calls = []
+
+            def _read(self, *_args, **_kwargs):
+                return [{"notice": {"notice_id": "N"}, "req": {"req_id": "R", "logic": "OR"},
+                         "cond": {"cond_id": f"C{i}", "attribute": "region"},
+                         "concept": {"concept_id": target}} for i, target in enumerate(targets)]
+
+            def region_paths(self, user, requested):
+                self.calls.append((user, list(requested)))
+                return {k: v for k, v in paths.items() if k in requested}
+
+            def definitions(self, _ids):
+                return []
+
+        return Fake()
+
+    def test_single_lookup_for_repeated_reachable_and_broken_targets(self):
+        repo = self.repo(["A", "B", "A"], {"A": {"nodes": [{"id": "U", "name": "user"},
+                                                                      {"id": "A", "name": "target"}],
+                                                   "rels": ["WITHIN"]}})
+        graph = repo.notice_subgraph("N", "U")
+        self.assertEqual(repo.calls, [("U", ["A", "B", "A"])])
+        nodes = {n["id"]: n for n in graph["nodes"]}
+        self.assertTrue(nodes["U"]["user"])
+        self.assertNotIn("broken", nodes["A"])
+        self.assertTrue(nodes["B"]["broken"])
+        self.assertIn({"from": "U", "to": "A", "type": "WITHIN", "highlight": True}, graph["edges"])
+
+    def test_zero_hop_user_target(self):
+        repo = self.repo(["U"], {"U": {"nodes": [{"id": "U", "name": "user"}], "rels": []}})
+        graph = repo.notice_subgraph("N", "U")
+        self.assertEqual(len(repo.calls), 1)
+        user = next(n for n in graph["nodes"] if n["id"] == "U")
+        self.assertTrue(user["user"])
+        self.assertNotIn("broken", user)
+        self.assertFalse(any(e.get("highlight") for e in graph["edges"]))
+
+    def test_no_user_or_missing_notice_needs_no_path_lookup(self):
+        for targets, user in [(["A"], None), ([], "U")]:
+            with self.subTest(targets=targets, user=user):
+                repo = self.repo(targets, {})
+                repo.notice_subgraph("N", user)
+                self.assertEqual(repo.calls, [])
+
+
 if __name__ == "__main__":
     unittest.main()

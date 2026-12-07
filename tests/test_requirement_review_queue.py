@@ -327,5 +327,181 @@ class TestReload(unittest.TestCase):
         self.assertNotIn("_text_requirements_base", notice)
 
 
+class ReviewedStrengthTest(unittest.TestCase):
+    """Only source-anchored, reviewed strength may override legacy defaults."""
+
+    def example(self, strength="hard", ctype="ELIGIBILITY", whole=False):
+        quote = ("메인비즈 인증 기업은 지원 제외입니다." if ctype == "EXCLUSION" else
+                 "참고: 메인비즈 인증을 확인합니다." if strength == "soft" else
+                 "필수: 메인비즈 인증을 보유해야 합니다.")
+        text = quote + "\n대체 요건: 이노비즈 인증을 보유해야 합니다.\n참고: 이노비즈 인증이 있으면 우선 검토합니다."
+        notice = {**NOTICE, "conditions": []}
+        chunks = [{"chunk_id": NID + "#eligibility_api:0", "notice_id": NID,
+                   "section": "eligibility_api", "text": text}]
+        r = Q.queue_row(notice, chunks, True, "2026-12-07", extract=fake_extract)
+        g = cond(r, quote, ctype, "CERTIFICATION", "EQ", "메인비즈")
+        if strength is not None:
+            g.update(strength=strength, strength_evidence=quote)
+        return verify(r, [g], whole=whole)
+
+    def evaluate(self, r, certifications, logic=None):
+        from tools.graphrag import gold_bridge
+        from tools.graphrag.evaluator import Profile, evaluate_notice
+        from tools.graphrag.regions import RegionGraph
+
+        if logic is not None:
+            r = {**r, "gold_logic_roots": logic}
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "service"
+            report = Q.ingest(rows=[r], out_dir=out)
+            self.assertEqual(report["applied"], 1, report)
+            loaded = gold_bridge.load(Path(d), ("service",))
+        notice = {**NOTICE, "conditions": []}
+        gold_bridge.attach([notice], loaded)
+        return evaluate_notice(notice, Profile(certifications=certifications), RegionGraph())
+
+    def test_reviewed_mandatory_failure_is_not_eligible_even_on_partial_notice(self):
+        r = self.evaluate(self.example(), [])
+        self.assertEqual(r["conditions"][0].status, "UNSATISFIED")
+        self.assertEqual(r["conditions"][0].strength, "hard")
+        self.assertEqual(r["verdict"], "NOT_ELIGIBLE")
+
+    def test_mandatory_pass_cannot_lift_incomplete_notice(self):
+        self.assertEqual(self.evaluate(self.example(), ["메인비즈"])["verdict"], "NEEDS_CHECK")
+        self.assertEqual(self.evaluate(self.example(whole=True), ["메인비즈"])["verdict"], "ELIGIBLE")
+
+    def test_reference_and_legacy_default_are_not_promoted(self):
+        for strength in (None, "soft"):
+            with self.subTest(strength=strength):
+                result = self.evaluate(self.example(strength), [])
+                self.assertEqual(result["verdict"], "NEEDS_CHECK")
+                self.assertEqual(result["conditions"][0].strength, "soft")
+
+    def test_reference_override_can_keep_business_age_soft(self):
+        quote = "참고: 업력 3년 미만 기업을 우선 검토합니다."
+        r = Q.queue_row(NOTICE, [{"chunk_id": NID + "#eligibility_api:0", "notice_id": NID,
+                                 "section": "eligibility_api", "text": quote}], True, "2026-12-07", extract=fake_extract)
+        g = cond(r, quote, "ELIGIBILITY", "BUSINESS_AGE", "LT", 3, "YEAR")
+        g.update(strength="soft", strength_evidence=quote)
+        from tools.graphrag.gold_bridge import to_condition
+        from tools.graphrag.evaluator import Profile, evaluate_gold_condition
+        from tools.graphrag.regions import RegionGraph
+
+        normalized = to_condition(g, NID, lambda _x: (None,))
+        result = evaluate_gold_condition(normalized, Profile(business_age_years=9), RegionGraph())
+        self.assertEqual((result.status, result.strength), ("UNSATISFIED", "soft"))
+
+    def test_mixed_and_reference_cannot_hide_mandatory_failure(self):
+        r = self.example(whole=True)
+        g = cond(r, "참고: 이노비즈 인증이 있으면 우선 검토합니다.", "ELIGIBILITY", "CERTIFICATION", "EQ", "이노비즈")
+        g.update(strength="soft", strength_evidence="이노비즈 인증")
+        r["gold_conditions"].append(g)
+        self.assertEqual(self.evaluate(r, ["이노비즈"])["verdict"], "NOT_ELIGIBLE")
+
+    def test_verified_exclusion_preserves_negation_and_unknown(self):
+        self.assertEqual(self.evaluate(self.example(ctype="EXCLUSION"), ["메인비즈"])["verdict"], "NOT_ELIGIBLE")
+        self.assertEqual(self.evaluate(self.example(ctype="EXCLUSION"), None)["verdict"], "NEEDS_CHECK")
+
+    def test_mandatory_or_does_not_fail_due_to_one_unsatisfied_leaf(self):
+        r = self.example(whole=True)
+        g = cond(r, "대체 요건: 이노비즈 인증을 보유해야 합니다.", "ELIGIBILITY", "CERTIFICATION", "EQ", "이노비즈")
+        # Synthetic reviewer explicitly chooses the role; production candidates do not do this.
+        g.update(strength="hard", strength_evidence="이노비즈 인증")
+        r["gold_conditions"].append(g)
+        logic = [{"node_type": "LOGICAL_GROUP", "group_id": "OR", "operator": "OR", "children": [
+            {"node_type": "CONDITION_REF", "condition_id": x["gold_condition_id"]} for x in r["gold_conditions"]]}]
+        result = self.evaluate(r, ["이노비즈"], logic)
+        self.assertEqual(result["verdict"], "ELIGIBLE")
+        self.assertEqual({c.strength for c in result["conditions"]}, {"hard"})
+
+    def test_invalid_strength_and_evidence_are_rejected_before_export(self):
+        cases = [{"strength": "required"}, {"strength_evidence": "없는 원문"}, {"strength_evidence": "  "},
+                 {"strength": None}, {"strength_evidence": None}]
+        for update in cases:
+            with self.subTest(update=update):
+                r = self.example()
+                r["gold_conditions"][0].update(update)
+                self.assertTrue(Q.check_row(r))
+                with tempfile.TemporaryDirectory() as d:
+                    report = Q.ingest(rows=[r], out_dir=Path(d))
+                    self.assertEqual((report["applied"], len(report["rejected"])), (0, 1))
+
+    def test_preference_cannot_be_hardened(self):
+        self.assertTrue(Q.check_row(self.example(ctype="PREFERENCE")))
+        result = self.evaluate(self.example(None, ctype="PREFERENCE", whole=True), [])
+        self.assertEqual(result["conditions"], [])
+
+    def test_bridge_defends_against_invalid_review_metadata(self):
+        from tools.graphrag.gold_bridge import to_condition
+        from tools.graphrag.evaluator import Profile, evaluate_gold_condition
+        from tools.graphrag.regions import RegionGraph
+
+        raw = self.example()["gold_conditions"][0]
+        raw["strength_evidence"] = "없는 근거"
+        normalized = to_condition(raw, NID, lambda _x: (None,))
+        result = evaluate_gold_condition(normalized, Profile(certifications=[]), RegionGraph())
+        self.assertEqual(result.status, "UNKNOWN")
+        raw["review_status"] = "UNREVIEWED"
+        self.assertIsNone(to_condition(raw, NID, lambda _x: (None,)))
+
+    def test_gold_schema_accepts_legacy_and_requires_paired_strength_evidence(self):
+        from jsonschema import Draft202012Validator
+
+        schema = json.loads((ROOT / "schemas/conditions/condition-gold-review-v1.schema.json").read_text(encoding="utf-8"))
+        validator = Draft202012Validator(schema["$defs"]["goldCondition"])
+        raw = {**self.example()["gold_conditions"][0], "applicability_scope": None, "reference_date": None,
+               "value_type": "STRING", "source_completeness": "PARTIAL", "decision_possible": False,
+               "matched_candidate_ids": []}
+        self.assertEqual(list(validator.iter_errors(raw)), [])
+        legacy = {k: v for k, v in raw.items() if k not in ("strength", "strength_evidence")}
+        self.assertEqual(list(validator.iter_errors(legacy)), [])
+        for field in ("strength", "strength_evidence"):
+            self.assertTrue(list(validator.iter_errors({k: v for k, v in raw.items() if k != field})))
+        self.assertTrue(list(validator.iter_errors({**raw, "condition_type": "PREFERENCE"})))
+
+
+class CertificationContextRegressionTest(unittest.TestCase):
+    def candidates(self, text):
+        segment = {"section": "eligibility_api", "condition_type": "ELIGIBILITY", "start": 0, "end": len(text)}
+        return Q.rule_prefill(NID, "BIZINFO", text, [segment], home="REGION:1100000000")
+
+    def test_organization_and_other_entity_names_are_not_venture_certification(self):
+        for text in ("한국중소벤처기업유통원 대표이사 귀하", "중소벤처기업부 지원사업 안내",
+                     "지원대상: 소셜벤처기업", "지원대상: 예비벤처기업"):
+            with self.subTest(text=text):
+                self.assertFalse([c for c in self.candidates(text)
+                                  if c["attribute"] == "certification" and c["value"].get("label") == "벤처기업"])
+
+    def test_separator_symbols_before_certificate_are_not_name_parts(self):
+        # 'ㆍ'(U+318D)·원 숫자는 isalnum()이 참이라 진짜 조건을 기관명으로 오인해 지웠다(2026-12-07)
+        for text in ("소재 중소ㆍ벤처기업", "창업ㆍ벤처기업ㆍ스타트업", "중소·벤처기업", "①벤처기업 확인 기업"):
+            with self.subTest(text=text):
+                self.assertIn("벤처기업", [c["value"].get("label") for c in self.candidates(text)
+                                         if c["attribute"] == "certification"])
+
+    def test_organization_does_not_hide_real_certification_on_same_line(self):
+        text = "중소벤처기업부 지원사업: 이노비즈 인증기업"
+        cands = [c for c in self.candidates(text) if c["rule_id"] == "certification"]
+        self.assertEqual([c["value"]["label"] for c in cands], ["이노비즈"])
+        for candidate in cands:
+            ref = candidate["condition_reference"]
+            self.assertEqual(text[ref["start_char"]:ref["end_char"]], candidate["value"]["label"])
+            self.assertEqual(candidate["review_status"], "UNREVIEWED")
+            self.assertFalse(candidate["decision_possible"])
+
+    def test_law_name_is_not_a_certificate_but_following_requirement_is(self):
+        self.assertFalse([c for c in self.candidates("「벤처기업육성에 관한 특별법」 제2조")
+                          if c["rule_id"] == "certification"])
+        out = self.candidates("「벤처기업육성에 관한 특별법」에 따른 벤처기업")
+        self.assertEqual(len([c for c in out if c["rule_id"] == "certification"]), 1)
+
+    def test_real_certificate_terms_and_following_particles_are_retained(self):
+        for text, label in (("벤처기업인 경우 지원", "벤처기업"), ("이노비즈 인증기업", "이노비즈"),
+                            ("지원대상: 메인비즈 기업", "메인비즈"), ("소상공인 확인 보유 업체", "소상공인 확인")):
+            with self.subTest(text=text):
+                self.assertIn(label, [c["value"].get("label") for c in self.candidates(text)
+                                      if c["rule_id"] == "certification"])
+
+
 if __name__ == "__main__":
     unittest.main()
