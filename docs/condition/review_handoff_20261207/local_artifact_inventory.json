@@ -1,0 +1,922 @@
+{
+  "artifacts": [
+    {
+      "path": "data/eval/condition_review_30_20261207/baseline_reproduction_report.md",
+      "bytes": 6423,
+      "sha256": "32160fe7c43cc9d0fd102546013cd6bd4bd34b0ccefb504c8105ae94da460ffb",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/condition_error_analysis.md",
+      "bytes": 6314,
+      "sha256": "e43d9e02a88fd46ecf34075ba5bffd1762777491f461a6fcb0ac01a3665bc662",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/condition_error_detail.csv",
+      "bytes": 60291,
+      "sha256": "2015bab46c793496359f51787a1164320e8cb0c3b9bee3d5828ba20fab1f8a3b",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/condition_extractor_detection_improvement_report.md",
+      "bytes": 9232,
+      "sha256": "62806d51023b4337e75506b92f52ee894a6adaa079a21ab4f6d87d1831781378",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/condition_extractor_root_cause_report.md",
+      "bytes": 16409,
+      "sha256": "d9dc026ba4e11aa93cbc8b140223c1227550f8a249cb27de1429161f28290286",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/condition_improvement_priority.md",
+      "bytes": 3610,
+      "sha256": "d2bdbcc4caa2c186545ed87559fbf9a5c15dc551ccb2387ebe50d203daf7b4fe",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/condition_input_regression_analysis.md",
+      "bytes": 9354,
+      "sha256": "2f8bae44455c17680062c052aa5441a8529ba246bc406e136e5ba3bc38960a00",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/condition_review_30.csv",
+      "bytes": 290422,
+      "sha256": "4b2feb0cde90c32ff80eae8115589e50394e22aee69a3f7c0b7f05ccad01cf58",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/context_extraction_comparison_report.md",
+      "bytes": 10000,
+      "sha256": "4508493bd1dc650efcc3b7e0b7bfb10247baae7561432f62e23904573d339a5d",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/context_extraction_metrics.csv",
+      "bytes": 6300,
+      "sha256": "ee24d42d4352c86a40cfb52fcb4b9fb874c7b89e0bea05b0f78f3838a5dc9f9b",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/context_extraction_predictions.jsonl",
+      "bytes": 465009,
+      "sha256": "8ea8fa59110cdc1ec2d096c3864e7fa68feb9eee0e4c218eeaa390d232935ca2",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/evidence_coordinate_audit.csv",
+      "bytes": 234439,
+      "sha256": "d4a19ed68ed511f3cbb6873aaf094699ef5cffb895605164a188c93072e8b0b2",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/extraction_diagnostics.jsonl",
+      "bytes": 7685,
+      "sha256": "7632d857fed82f93a89d9a9090b1cb6f9f4df73c326a0b5a765cd4f5c38fba3a",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/extraction_stage_summary.csv",
+      "bytes": 1269,
+      "sha256": "eb973d90e983516f895a30fc716ec0d9949e09c525a57ee1d0621e9d79c18d17",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/gold_review_proposals.csv",
+      "bytes": 3007,
+      "sha256": "83f7f10791c9d2b94886bfb6844e2d04266417ae2b241796d3b957f51e938926",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/human_review_guide.md",
+      "bytes": 4413,
+      "sha256": "197806a659a1206483b51dc9f89baed71ef6a2a7ffb5f7d92a0bf20ed60b98c5",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/human_review_sample_10.jsonl",
+      "bytes": 33636,
+      "sha256": "2d7c2316ac6e504f74695b064e4c5fc3a5898c6865b5f3b49a841d4a53c116c5",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/input_completeness_review.csv",
+      "bytes": 23669,
+      "sha256": "f9609055651ba3799c19b065e0d807a7659f75b45c1fe8475c274dcebcab1bf4",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/partial_match_review.csv",
+      "bytes": 21529,
+      "sha256": "88812e28e8b8927b473f9eb8f30586adc22f2295e4811b0566783b75efb0fc84",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/recovered_snapshot_evaluation_report.md",
+      "bytes": 4042,
+      "sha256": "ae61195dde35bab42d13e0ab9eeb2e449c89f438835ee17cd76394d28cf4d44d",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/snapshot_field_diff_summary.csv",
+      "bytes": 289,
+      "sha256": "113b0dc4ffadcabf42de880b434a86a3979af049cdeead221116e13a70b663ed",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/snapshot_integrity_report.md",
+      "bytes": 6249,
+      "sha256": "ccad8efb802eba65854d0b06623ebbd544ba59fa1c20270e97113c0b98179102",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/snapshot_recovery_report.md",
+      "bytes": 3802,
+      "sha256": "bd59ce3e32fead2222be95e743c602c80381090bda09f23e5aadc683e6726d76",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/condition_review_30_20261207/zero_candidate_diagnosis.md",
+      "bytes": 5238,
+      "sha256": "ad9fc4ca443f0614826a05c34216dc1d56a9524cde3d3538c471688a5845ec3e",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_20261207/new_evalset_conditions_draft.jsonl",
+      "bytes": 74909,
+      "sha256": "f3c34a363587e77a6f91885aee470892bc4a7a53230fdf304195aa1466c288e2",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_20261207/new_evalset_conversion_issues.csv",
+      "bytes": 23246,
+      "sha256": "ea13a5d71eb217e3fa4c4f4dfe7facbeedd096714ff18b3b866774571cc1e392",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_20261207/new_evalset_integrity_report.md",
+      "bytes": 3886,
+      "sha256": "c62fafdc703a94780092efb1c7be53ca0cbafc0b8ca1342eeaae26522af128fa",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_20261207/new_evalset_overlap_report.csv",
+      "bytes": 12896,
+      "sha256": "12a94160f2490396f45075898518c5560297deb80b73cfe410214c4d95d5d876",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_20261207/new_evalset_verdict_cases.jsonl",
+      "bytes": 111959,
+      "sha256": "462dd069b26b7af2b3622ccaa41f61f5e302ee8beab3a79edf8cd5728c5f397d",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_comparison_20261207/adapter_contract_and_validation.md",
+      "bytes": 3776,
+      "sha256": "bf058be086e25d9ac278db1ff0214b7c54037df69a7ec523075e5bdc4a33f460",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_comparison_20261207/comparison_and_evaluation_paths.md",
+      "bytes": 5813,
+      "sha256": "07b718a438b2afc8ae7d3a502b8fe7322abd820d140cb65f0e573a04f84c81e4",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_comparison_20261207/conditions.jsonl",
+      "bytes": 32673,
+      "sha256": "202d880ceed27c743bbd3b7e00345cef824df43dea031139fc86054692f4341e",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_comparison_20261207/conversion_failures_and_holds.jsonl",
+      "bytes": 58024,
+      "sha256": "d07edd98bcc9a84bdaa1ea768fde8ae718e1e4edf4bf3a90b1095a7dad9bca34",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_comparison_20261207/conversion_results.jsonl",
+      "bytes": 411388,
+      "sha256": "b2880d74f078b4c9b1afeb7fe68f034f287e32f6ee4c21749c9e3c170a63a709",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_comparison_20261207/gold_conditions.jsonl",
+      "bytes": 137201,
+      "sha256": "eaccfaaa3944e234c30d2b58a06a383bec0d1d2dfc1eb577270333e8e8cb5bef",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_comparison_20261207/id_mapping.jsonl",
+      "bytes": 30623,
+      "sha256": "61bc96e40e602443d4a6a5458abde53eff120947fad08c02e41c3381e87852cc",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_comparison_20261207/logic.jsonl",
+      "bytes": 904,
+      "sha256": "31b23dbce7f30a9024cb4a7f611831db97f40cc460591e22bb5434a4f1659600",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_comparison_20261207/profiles.jsonl",
+      "bytes": 121270,
+      "sha256": "3c5a76f9e549a175ca2be055785e568feb59c0e1f6a766f36f7a007746bc36f2",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_comparison_20261207/semantic_mapping_12_review.jsonl",
+      "bytes": 17080,
+      "sha256": "30b5bedbf4272a6ce3e47afcd2209ba2615a5770d11ae6f9b32c7bc33eb41ab0",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_comparison_20261207/single_reason_hold_review.csv",
+      "bytes": 4426,
+      "sha256": "bbc6d7fc710f66b5d828575aec8d90425a5b1a01ed2a0c3e36bdaa50c9c5f4af",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_comparison_20261207/validation_summary.json",
+      "bytes": 4966,
+      "sha256": "77748b95017786ef1d07908a93679bfe61dbe4f72c456e8ebc290beec3710100",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_comparison_20261207/verdict_cases_hold.jsonl",
+      "bytes": 316578,
+      "sha256": "3e0d4cc143b26e2f722a6c5f6b136b88aabbe2fc2a31c406750f7d8e970aba39",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_draft_20261207/adapter_contract_and_validation.md",
+      "bytes": 3715,
+      "sha256": "2dddfc173c682d0f00fb9ac9f6efaffe958a682d536ce91cba2184ffeec58d94",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_draft_20261207/conditions.jsonl",
+      "bytes": 23023,
+      "sha256": "82f9a5b47637ade1d214004ce0609615bd5cff748ae4d5aa06a959a81959ba1a",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_draft_20261207/conversion_failures_and_holds.jsonl",
+      "bytes": 48008,
+      "sha256": "cb86e4fc22477d5511144cf087ec7815f7fa685b4247eb61e671fd95463b2caf",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_draft_20261207/conversion_results.jsonl",
+      "bytes": 292476,
+      "sha256": "01f7475f319736c5fb15507fba2fd0b58b265372284017c6cf5179f23fef9e64",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_draft_20261207/gold_conditions.jsonl",
+      "bytes": 137191,
+      "sha256": "1cd70093446b85dcfefbc13bd7fd71542989bf1b5ff1237871c60907eb0fa01c",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_draft_20261207/id_mapping.jsonl",
+      "bytes": 30623,
+      "sha256": "61bc96e40e602443d4a6a5458abde53eff120947fad08c02e41c3381e87852cc",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_draft_20261207/logic.jsonl",
+      "bytes": 526,
+      "sha256": "ddb04145370774eaa67844b407313051ccdeaf94f91cf374f0ad2b44c97e7c7e",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_draft_20261207/profiles.jsonl",
+      "bytes": 121270,
+      "sha256": "3c5a76f9e549a175ca2be055785e568feb59c0e1f6a766f36f7a007746bc36f2",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_draft_20261207/semantic_mapping_12_review.jsonl",
+      "bytes": 17080,
+      "sha256": "30b5bedbf4272a6ce3e47afcd2209ba2615a5770d11ae6f9b32c7bc33eb41ab0",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_draft_20261207/validation_summary.json",
+      "bytes": 4966,
+      "sha256": "c0238ef7a31c5d02edbb3b2cf5ba3f842f88387b7c3a926edff4f344c14fb2bf",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_adapter_draft_20261207/verdict_cases_hold.jsonl",
+      "bytes": 316578,
+      "sha256": "3e0d4cc143b26e2f722a6c5f6b136b88aabbe2fc2a31c406750f7d8e970aba39",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v2_20261207/input_chunks.jsonl",
+      "bytes": 111534,
+      "sha256": "349dd1b43f4764b0e0287aea138fed31c2bfc296189fa4cd9c3077e7e0596735",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v2_20261207/input_sections.jsonl",
+      "bytes": 83931,
+      "sha256": "5db445da47bd151ad636e3e64a47109b1292c682f32129248c555b4147db97da",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v2_20261207/new_evalset_condition_review.jsonl",
+      "bytes": 151106,
+      "sha256": "43a5bec5d90878a18024c2e0995405a60f51a6ffd9881097ff741419da210a88",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v2_20261207/new_evalset_duplicate_review.md",
+      "bytes": 4345,
+      "sha256": "e452e2f96c3c09ddaf11f7ee0bc84c794a2b479ae758814e10c96a62088814ee",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v2_20261207/new_evalset_evidence_review.csv",
+      "bytes": 19908,
+      "sha256": "dabbb91690040261108b02ac268441288ab90790ee81eeffc7fd53799fcdb6eb",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v2_20261207/new_evalset_profile_review.jsonl",
+      "bytes": 111998,
+      "sha256": "b512c1dbc8cfe615f7ea198bb9217c2ee1cc0fe61af429a03a83a885ebe5b987",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v2_20261207/new_evalset_readiness_report.md",
+      "bytes": 1889,
+      "sha256": "71eaa4921bbf9abfbc04b013bf8b1044f216d039e475d49bef3913bff1bebf7a",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v2_20261207/new_evalset_snapshot_manifest.json",
+      "bytes": 1748,
+      "sha256": "0c5562beb645e174a90eb2bed8e81b96d608c2669c3f3662939e8433737a059f",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v3_20261207/new_evalset_atomic_conditions_draft.jsonl",
+      "bytes": 106940,
+      "sha256": "a66ae0f428f53d30290a1cbcc6d555b46cfe0600f68deccae5a3492e80f3e855",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v3_20261207/new_evalset_blocker_triage.csv",
+      "bytes": 15684,
+      "sha256": "f9e648ed6af8c5257b720a6cab0d1fc0f9c9c1bfb2311319579031a342b4162d",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v3_20261207/new_evalset_condition_mapping.csv",
+      "bytes": 3738,
+      "sha256": "134401f251dff354806a4abee59a0a506e2bd8d9b0a3fc45b00249260c176cdd",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v3_20261207/new_evalset_integrated_review_report.md",
+      "bytes": 2412,
+      "sha256": "f7eb40dbe16dcaa6368b6ac68373628d8a94dde1b550f1b592aadfce8f1604fc",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v3_20261207/new_evalset_logic_draft.jsonl",
+      "bytes": 31424,
+      "sha256": "b401c512acfa9cad6c526b3d9bd8fce1c8e1ab982c84fb9ee21eb0627666936a",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v3_20261207/new_evalset_notice_readiness.csv",
+      "bytes": 11986,
+      "sha256": "59706e9eba999094cd8230b32f3572c8028572c1a39adc858b3349a36610077f",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v3_20261207/new_evalset_profiles_typed_draft.jsonl",
+      "bytes": 95040,
+      "sha256": "55512a2c7bfd3874dc8ba4ddf6a8d6ea7397d60e1bf553a6c55095d406ff3f53",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v3_20261207/new_evalset_review_manifest.json",
+      "bytes": 2627,
+      "sha256": "3450cd46f7ac159a13328e70ec2a594920320c70ba2b971b7ce1585457bc0e3b",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v3_20261207/new_evalset_schema_gap_report.md",
+      "bytes": 6397,
+      "sha256": "208be178a1b09e9ea460bc3323b96ebc7064c642b67826953835442bf37be9bc",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v3_20261207/new_evalset_semantic_review_issues.csv",
+      "bytes": 7260,
+      "sha256": "708cd39e4892b656c0da12bb44f0eec3690f49f202444bbc1eda8f9b20b5af7c",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "data/eval/new_three_value_review_v3_20261207/new_evalset_verdict_review_proposals.jsonl",
+      "bytes": 309078,
+      "sha256": "8519c02bfe6bcd4edc120260d687fc1f705026bef9ec9bcb982334416d830e81",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_20261207/.build/normalize.py",
+      "bytes": 25934,
+      "sha256": "7636d6d0fb17f92d1e90b74af2748158240450c6daf346bdfcd2e27d2a48dd90",
+      "git_disposition": "CODE_INCLUDED",
+      "reason": "Exact generator only; no source data"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_20261207/candidate_id_mapping.csv",
+      "bytes": 16337,
+      "sha256": "39258a76781da22d1f99badbc45aa818e7a5d316a724533b5c1a7567194b57ed",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_20261207/candidate_manifest.json",
+      "bytes": 10106,
+      "sha256": "a535801e8e7e7c4ffcb4965f85a1c1e5130dcabf652d3446d1dd08c081babfcf",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_20261207/followup_diagnosis/.build/diagnose.py",
+      "bytes": 31325,
+      "sha256": "9d9cf83ce7a772e5d9186228fc6505f1a42d07c3ddc9e34e599276f285e5c2dd",
+      "git_disposition": "CODE_INCLUDED",
+      "reason": "Exact generator only; no source data"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_20261207/followup_diagnosis/gold_validation_failure_report.md",
+      "bytes": 1851,
+      "sha256": "d8871020e68bfab808f38853fada9b6e4b3670f814deac7da933247db36ee7a3",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_20261207/followup_diagnosis/human_review_alignment_report.csv",
+      "bytes": 28485,
+      "sha256": "91a4bf2264bf1b2ca5b20ed477ee7d55807cd9d25f461ace4d3dc2a12470069e",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_20261207/followup_diagnosis/normalization_blocker_analysis.csv",
+      "bytes": 22019,
+      "sha256": "2b6e9ed6a42a947d9ef9577184cdf3db921663d9e479a2ed8e95f500564bb18c",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_20261207/followup_diagnosis/normalization_followup_report.md",
+      "bytes": 2070,
+      "sha256": "ae4f2763f81cf11c4fa1b3fb3a5a353cb5867377e3025f8cd82f93f1f46af853",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_20261207/followup_diagnosis/schema_minimal_extension_proposal.md",
+      "bytes": 5037,
+      "sha256": "1f4c7628c7136f07b9a07c0cd51c0d08a67477875556801ba61352dc444b4924",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_20261207/gold_condition_candidates.jsonl",
+      "bytes": 182142,
+      "sha256": "04c94b1d762e13dc28485936ed8097f169bca0b942723d39c56320c7cef0e8ec",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_20261207/normalization_review_candidates.jsonl",
+      "bytes": 795747,
+      "sha256": "a2817271e5b5417e86e1470ca9943c860bb493c96c96ba6bcf1706575270955a",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_20261207/normalization_validation_report.md",
+      "bytes": 41608,
+      "sha256": "53b16060ac3a549d5ba5e3765b8af8691de60088f73f8f13d55c7b936e8a25b2",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_20261207/schema_extension_review.csv",
+      "bytes": 30276,
+      "sha256": "d655a4791be914c8c5cab3603589418b955c50b613e079dab973751034b2e5e6",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_20261207/schema_validation_results.csv",
+      "bytes": 6220,
+      "sha256": "f03ee374050b2834460027e0cab4963eda54286ebb82de6fdaf730958975796d",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_v2_20261207/candidate_id_mapping_v2.csv",
+      "bytes": 16717,
+      "sha256": "d1ffa44c82f24415aff027c7ef6bd87b7517627b0641711facadbeb1b654660e",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_v2_20261207/gold_condition_candidates_v2.jsonl",
+      "bytes": 229206,
+      "sha256": "be5bef3bf792c2f4b1035deddbd1606ac09a9710cea4e2fd3ce48b94978637cd",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_v2_20261207/normalization_before_after.csv",
+      "bytes": 468732,
+      "sha256": "4faaa1a75055116ebbcbc372d5353587d1f69a186d1d62369a28a7f07126fc4e",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_v2_20261207/normalization_improvement_report.md",
+      "bytes": 4328,
+      "sha256": "0cdf5ec62084230da4a9b8b923308a6a5cd62a427c12d6e44994b9669ac7ea59",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_v2_20261207/normalization_review_candidates_v2.jsonl",
+      "bytes": 983746,
+      "sha256": "fbcdef91bc184ee609efd0b7ff8c54a338ebff05f2ccdda90e16d5528d888592",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_v2_20261207/protected_hashes_and_validation.json",
+      "bytes": 12014,
+      "sha256": "4fd96294aa0b05d1493c9f16aec728038e19233598ec00ec24a335332b905c8b",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_v2_20261207/semantic_alignment_validation.csv",
+      "bytes": 28960,
+      "sha256": "e34e38d125f5c9c491dc8b77ab0b649f30b81b9971f4e6e464e593f6e6c075cb",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_gold_normalization_candidates_v2_20261207/unresolved_conditions.csv",
+      "bytes": 33634,
+      "sha256": "c7d55df534fdd5f49d51b6ed49131063f78d7f3d709123a902a6dc0b40914876",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_human_review_20261207/.build/build.mjs",
+      "bytes": 4180,
+      "sha256": "2eda301de31a980512fee785794aa72a4e3bbda2c8cfcf83c905413b0684ce3d",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_human_review_20261207/.build/payload.json",
+      "bytes": 304493,
+      "sha256": "f952b9e16311fad6fba39b2082baebe5956b81fe9ec4ef1025683e3865b60c38",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_human_review_20261207/.build/prepare.py",
+      "bytes": 16926,
+      "sha256": "6f0e69ee818b4388937c416f69a10b98c70fe0230a834689a37cb399290cc7cf",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_human_review_20261207/.build/preview_공고 검수.png",
+      "bytes": 45078,
+      "sha256": "527b2056cd5b99af3ea17e23be8845ab71f201d22a400b425361623efd6220bb",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_human_review_20261207/.build/preview_미해결 이슈.png",
+      "bytes": 31301,
+      "sha256": "cf1644557ae43fcccf46e401b1558a1e0acebfaafe2e91db38f80f78b084f79e",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_human_review_20261207/.build/preview_원문 검수.png",
+      "bytes": 113526,
+      "sha256": "769a33ed3ace38e1d183225c9f934e8e2844d9fa7f9441c384d93cd8fec72d80",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_human_review_20261207/.build/preview_조건 검수.png",
+      "bytes": 98313,
+      "sha256": "7aac107bec68ab8750f88dca589e4de6e077a0202d97b936266956d9f350c919",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/condition_human_review_20261207/new_condition_extraction_human_review.xlsx",
+      "bytes": 81738,
+      "sha256": "461f6d67f9bc71b752f0b6788081053f5f73e33d0a10db107dab86801984d285",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/new_condition_extraction_human_review_completed.xlsx",
+      "bytes": 86718,
+      "sha256": "5e709800efbb8e8aa004dc72e1164e6657013144ec86a3abb0300733334b049c",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/audit.py",
+      "bytes": 33506,
+      "sha256": "41bc3649d8a110d624abc5f45ef37a8c98b0eeade1b8b69b760938a68978162e",
+      "git_disposition": "CODE_INCLUDED",
+      "reason": "Exact generator only; no source data"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/build.mjs",
+      "bytes": 4771,
+      "sha256": "e988ff68076480775842902878e691ef35cd8cb3577df4224b6b33a83a0dbf3f",
+      "git_disposition": "CODE_INCLUDED",
+      "reason": "Exact generator only; no source data"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/check_formulas.py.result.json",
+      "bytes": 61,
+      "sha256": "54a220892199639254f2877eaf26998a2eab2e17d61739915d5fc249af22700b",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/check_style.py.result.json",
+      "bytes": 3583,
+      "sha256": "9897d25b5c02ef34cb8b06fda2e596f0b441ee3d79d1965506c0d796001c85b1",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/check_worksheet_order.py.result.json",
+      "bytes": 76,
+      "sha256": "c5fb2adbca72fa0ec0a4c1aee65c533d0f3413e0633edbb7753dcdbcb9629cc2",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/coverage_annotations.tsv",
+      "bytes": 20286,
+      "sha256": "9e4b7e60b99fe238d599a0d6461a51f121efba411e3b6ac4b5f19007a8bb4872",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/inventory_freeze.json",
+      "bytes": 448,
+      "sha256": "251b637d32948c2e0212ff5075b87af4f19330b4c8946f5b4cd539e12d8cfe5c",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/payload.json",
+      "bytes": 714450,
+      "sha256": "255f73f7f3b069a2b79f9905fa9cc091306cab26858d516b5e7f524f1ae8b711",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/preview_공고 검수.png",
+      "bytes": 26709,
+      "sha256": "2a3cdfa8e2dfab8a4abd2b07e12c69faaa6b1694fe971168ecd61d9f201b5062",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/preview_기존 조건 대조.png",
+      "bytes": 21876,
+      "sha256": "f77bd07d490d60a3b88a6fc5bafd6ec17da149281a89845fb4f7916d4e3b530e",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/preview_미해결 이슈.png",
+      "bytes": 43734,
+      "sha256": "5d74bc8cfe7bb5d77c05861a765c7185f721d6565c53b51b0b88804373a18b32",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/preview_원문 검수.png",
+      "bytes": 29693,
+      "sha256": "40ec0141581bb6f896ac99a8fd0f1f6189951916fc8d62a87ea1eb73e59cd30c",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/preview_원문 이어보기.png",
+      "bytes": 26134,
+      "sha256": "0e974c75060660f909ed2476cacadc1267caf2869d90fdd457f5ea42bda99d23",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/preview_조건 검수.png",
+      "bytes": 36671,
+      "sha256": "abdbd004b22868678c2ddd5b73b3ad4bdf254ede38925de978c394e70723a186",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/protected_before.json",
+      "bytes": 11992,
+      "sha256": "1ccb7cbe54916f1b14ee22f9b03f273f4f9fff77e82718cdde3172d754aad1b9",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/saved_workbook_validation.json",
+      "bytes": 557,
+      "sha256": "96fd9c74b3e9d72010ec970aac65cd9a786434a27caa1620e97d41e42a6dd4a5",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/section_dispositions.json",
+      "bytes": 58844,
+      "sha256": "59ae73c748bd6825026b3656d4b331f831e127052a5751be8ce86d532e868e99",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/source_annotations.tsv",
+      "bytes": 28054,
+      "sha256": "248b8a2e3d6e51075fd8ba32981ba8b03f9a21b111a09324f43109d3667a70ce",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/source_inventory_frozen.jsonl",
+      "bytes": 435665,
+      "sha256": "11abb121f9e8f6a26834c327a8ed57e86f50a58c0aadee0da4c3e5336ff3d3ac",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/validation.json",
+      "bytes": 1217,
+      "sha256": "b9d0a21ab67ac91cbdee10fe400ef5b9cdeef1db29f897f4fa41dfe5dd9990c2",
+      "git_disposition": "LOCAL_SUPPORT_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/.build/verify.py",
+      "bytes": 4773,
+      "sha256": "11e8497c31218f8b71d5462d485f31b1cea9c10f4eb916e03f445891f31fe2af",
+      "git_disposition": "CODE_INCLUDED",
+      "reason": "Exact generator only; no source data"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/condition_coverage_review.csv",
+      "bytes": 231141,
+      "sha256": "5cc241a59fbc7097603b0e347058abbeb4e6303496706fc27e9ceca84f07fc7f",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/missing_condition_audit_report.md",
+      "bytes": 31971,
+      "sha256": "990e1c0e9f2cbaa81c06d7084bad48f6f0151a5e2c19413e7af3870da096c70a",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/missing_condition_candidates.jsonl",
+      "bytes": 253421,
+      "sha256": "07e538be9589a06ea2add6f9fdb4fcebcbc28639b0dcc48b60b00f621c19fb2a",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/missing_condition_human_review.xlsx",
+      "bytes": 175808,
+      "sha256": "ccb5e2f79c54db75ea31a1fb1f2877462f8b225c34d69e9ce151c25bd1c80e25",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/notice_completeness_report.csv",
+      "bytes": 5621,
+      "sha256": "51677c9d9e27bf9771f8f7cdc1441588fff2347cf45457ec43bf6e7e28848128",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/partial_condition_candidates.jsonl",
+      "bytes": 129095,
+      "sha256": "65a575595708a04cda39c16246533e22b8d3bb470badf4c6c7f049973fb779c8",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    },
+    {
+      "path": "outputs/source_condition_completeness_audit_20261207/source_condition_inventory.jsonl",
+      "bytes": 468125,
+      "sha256": "f516ac3705b0b1dfb8f8ad95db77089084645f77a993c8487e05a898ad61dc32",
+      "git_disposition": "LOCAL_REVIEW_OR_SOURCE_DERIVATIVE_EXCLUDED",
+      "reason": "Raw text/review narrative or local build artifact; .gitignore/source admission policy retained"
+    }
+  ],
+  "raw_materials_uploaded": false
+}

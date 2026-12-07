@@ -1,0 +1,6 @@
+{"id":"V01","text":"지원 대상은 소상공인 및 사회적기업","gold":[{"field":"BUSINESS_TYPE","value":"소상공인","operator":"EQ","quote":"소상공인"},{"field":"BUSINESS_TYPE","value":"사회적기업","operator":"EQ","quote":"사회적기업"}]}
+{"id":"V02","text":"사업자등록상 본점 소재지가 대전광역시인 기업","gold":[{"field":"BUSINESS_LOCATION","value":"대전광역시","operator":"EQ","quote":"대전광역시"}]}
+{"id":"V03","text":"대표자 거주지가 제주특별자치도인 기업","gold":[{"field":"RESIDENCE","value":"제주특별자치도","operator":"EQ","quote":"제주특별자치도"}]}
+{"id":"V04","text":"창업 후 3년 이상 기업","gold":[{"field":"BUSINESS_AGE","value":3,"operator":"GTE","unit":"YEAR","quote":"창업 후 3년 이상"}]}
+{"id":"V05","text":"만 39세 이하 청년 신청자","gold":[{"field":"APPLICANT_TYPE","value":"청년","operator":"EQ","quote":"청년"},{"field":"APPLICANT_AGE","value":39,"operator":"LTE","unit":"YEAR","quote":"만 39세 이하"}]}
+{"id":"V06","text":"이노비즈 인증을 보유한 중소기업","gold":[{"field":"CERTIFICATION","value":"이노비즈 인증","operator":"EQ","quote":"이노비즈 인증"},{"field":"BUSINESS_TYPE","value":"중소기업","operator":"EQ","quote":"중소기업"}]}

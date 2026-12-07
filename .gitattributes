@@ -28,3 +28,29 @@ tools/run_condition_llm_p4_pilot.py -text
 tools/run_condition_normalization_experiments.py -text
 tools/run_logic_adapter_experiments.py -text
 schemas/conditions/contracts/draft-v1/** -text
+
+# 2026-12-07 review generators: preserve artifact/manifest fingerprints.
+tools/audit_new_three_value_evalset.py -text
+tools/build_condition_input_review.py -text
+tools/build_new_evalset_v3.py -text
+tools/compare_context_extraction.py -text
+tools/condition_extraction_diagnostics.py -text
+tools/condition_extractor_context_v1.py -text
+tools/evaluate_new_condition_extraction.py -text
+tools/new_evalset_schema_adapter.py -text
+tools/normalize_reviewed_condition_semantics.py -text
+tools/prepare_new_evalset_review.py -text
+tools/run_condition_extraction_diagnostics.py -text
+tools/triage_new_evalset_v3.py -text
+tools/extract_condition_candidates.py -text
+tests/context_extraction_regression_tests.py -text
+tests/test_condition_extraction_diagnostics.py -text
+tests/test_condition_extractor_context.py -text
+tests/test_evaluate_new_condition_extraction.py -text
+tests/test_new_evalset_schema_adapter.py -text
+tests/test_normalize_reviewed_condition_semantics.py -text
+outputs/condition_gold_normalization_candidates_20261207/.build/normalize.py -text
+outputs/condition_gold_normalization_candidates_20261207/followup_diagnosis/.build/diagnose.py -text
+outputs/source_condition_completeness_audit_20261207/.build/audit.py -text
+outputs/source_condition_completeness_audit_20261207/.build/build.mjs -text
+outputs/source_condition_completeness_audit_20261207/.build/verify.py -text

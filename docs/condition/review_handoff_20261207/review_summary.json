@@ -1,0 +1,89 @@
+{
+  "date": "2026-12-07",
+  "human_review": {
+    "approved": 38,
+    "modified": 55,
+    "held": 10,
+    "official_status": "UNREVIEWED"
+  },
+  "v1": {
+    "candidates": 120,
+    "gold": 119,
+    "normalization_unresolved": 13,
+    "split_groups_with_semantic_risk": 8
+  },
+  "v2": {
+    "candidates": 144,
+    "gold": 143,
+    "official_gold_promoted": false
+  },
+  "audit": {
+    "notices": 20,
+    "sections_reviewed": 128,
+    "source_inventory": 192,
+    "original_atomic_conditions": 103,
+    "v2_candidates": 144,
+    "v2_gold_nodes": 143,
+    "coverage_counts": {
+      "COVERED": 38,
+      "PARTIAL": 30,
+      "OUT_OF_SCOPE": 29,
+      "MISSING": 72,
+      "SOURCE_INSUFFICIENT": 23
+    },
+    "missing_candidates": 72,
+    "partial_candidates": 30,
+    "duplicate_groups": 3,
+    "all_v2_ids_referenced": 144,
+    "evidence_roundtrips": 192,
+    "protected_files": 71,
+    "additional_protected_files": 8,
+    "protected_changed": 0,
+    "snapshot_manifest_hashes_match": true,
+    "source_first_freeze": {
+      "source_sha256": "5db445da47bd151ad636e3e64a47109b1292c682f32129248c555b4147db97da",
+      "chunks_sha256": "349dd1b43f4764b0e0287aea138fed31c2bfc296189fa4cd9c3077e7e0596735",
+      "inventory_sha256": "11abb121f9e8f6a26834c327a8ed57e86f50a58c0aadee0da4c3e5336ff3d3ac",
+      "rows": 192,
+      "stage": "Source annotations frozen before loading v2 candidates",
+      "annotation_sha256": "248b8a2e3d6e51075fd8ba32981ba8b03f9a21b111a09324f43109d3667a70ce"
+    },
+    "final_inventory_sha256": "f516ac3705b0b1dfb8f8ad95db77089084645f77a993c8487e05a898ad61dc32",
+    "official_scores_computed": false
+  },
+  "tests": {
+    "core": {
+      "run": 69,
+      "passed": 69
+    },
+    "extractor_and_context": {
+      "run": 21,
+      "passed": 21
+    },
+    "historical_input": {
+      "run": 7,
+      "passed": 4,
+      "failed": 3,
+      "modified_or_skipped": false
+    },
+    "isolated_branch_checkout": {
+      "run": 90,
+      "passed": 90,
+      "local_inputs_provisioned": true
+    }
+  },
+  "notice_holds": [
+    "N02",
+    "N08"
+  ],
+  "gold_generation_hold": [
+    "N17-C05-A01"
+  ],
+  "performance_evaluation_run": false,
+  "package_checks": {
+    "explicit_files": 39,
+    "credential_or_private_id_pattern_findings": 0,
+    "max_file_bytes": 52363,
+    "raw_review_materials_committed": false
+  }
+}

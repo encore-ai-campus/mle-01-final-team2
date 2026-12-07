@@ -1,0 +1,8 @@
+{"id":"D01","text":"신청 대상: 중소기업 및 창업기업","gold":[{"field":"BUSINESS_TYPE","value":"중소기업","operator":"EQ","quote":"중소기업"},{"field":"BUSINESS_TYPE","value":"창업기업","operator":"EQ","quote":"창업기업"}]}
+{"id":"D02","text":"사업장 소재지가 서울특별시인 기업","gold":[{"field":"BUSINESS_LOCATION","value":"서울특별시","operator":"EQ","quote":"서울특별시"}]}
+{"id":"D03","text":"신청자 거주지가 부산광역시인 청년","gold":[{"field":"RESIDENCE","value":"부산광역시","operator":"EQ","quote":"부산광역시"},{"field":"APPLICANT_TYPE","value":"청년","operator":"EQ","quote":"청년"}]}
+{"id":"D04","text":"지원 대상: AI·바이오·제조업 분야 기업","gold":[{"field":"INDUSTRY","value":"AI","operator":"EQ","quote":"AI"},{"field":"INDUSTRY","value":"바이오","operator":"EQ","quote":"바이오"},{"field":"INDUSTRY","value":"제조업","operator":"EQ","quote":"제조업"}]}
+{"id":"D05","text":"창업 후 7년 이내 기업","gold":[{"field":"BUSINESS_AGE","value":7,"operator":"LTE","unit":"YEAR","quote":"창업 후 7년 이내"}]}
+{"id":"D06","text":"대표자 만 19세 이상 39세 이하","gold":[{"field":"APPLICANT_AGE","value":{"lower":{"value":19,"inclusive":true},"upper":{"value":39,"inclusive":true}},"operator":"BETWEEN","unit":"YEAR","quote":"만 19세 이상 39세 이하"}]}
+{"id":"D07","text":"벤처기업확인서를 보유한 기업","gold":[{"field":"CERTIFICATION","value":"벤처기업확인서","operator":"EQ","quote":"벤처기업확인서"}]}
+{"id":"D08","text":"특수 신청자격: 장애인 창업자","gold":[{"field":"APPLICANT_TYPE","value":"장애인","operator":"EQ","quote":"장애인"},{"field":"APPLICANT_TYPE","value":"창업자","operator":"EQ","quote":"창업자"}]}
