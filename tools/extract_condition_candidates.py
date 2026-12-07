@@ -35,7 +35,7 @@ def make_id(nid,a,b,raw,cat):
 def condition(nid,src,kind,cat,field,op,value,vt,unit,raw,evidence,confidence=None):
  cid=make_id(nid,evidence['start'],evidence['end'],raw,cat)
  return {'schema_version':'1.0','condition_id':cid,'notice_id':nid,'condition_type':kind,'category_id':cat,'field':field,'operator':op,'value':value,'value_type':vt,'unit':unit,'reference_date':{'value':None,'date_type':'UNKNOWN','precision':'UNKNOWN','basis':None,'source_field':None},'raw_text':raw,'source':{'source_system':src['source_system'],'source_kind':'NOTICE_FIELD','source_field':'condition_texts.eligibility.text','normalized_path':'condition_texts.eligibility.text','evidence_id':f'{nid}:eligibility-source','chunk_ids':src.get('chunk_ids',[]),'location':{'start_char':evidence['start'],'end_char':evidence['end']},'observed_value_status':'AVAILABLE','evidence_text':raw},'availability_status':'AVAILABLE','completeness_status':'UNKNOWN','review_status':'NEEDS_REVIEW' if kind=='UNCLASSIFIED' else 'UNREVIEWED','confidence':confidence,'search_eligible':bool(src.get('chunk_ids')),'search_reason':'SOURCE_CHUNK_AVAILABLE' if src.get('chunk_ids') else 'SOURCE_FIELD_ONLY','decision_eligible':False,'logic_relation_status':'UNRESOLVED','qualifiers':[],'benefit':None}
-def extract_one(row):
+def extract_one(row, diagnostics=None):
  text=row['raw_text']; found=[]
  for a,b,raw in spans(text):
   s=raw.strip(); offset=raw.find(s); a+=offset; b=a+len(s)
@@ -59,11 +59,28 @@ def extract_one(row):
    ev={'start':a+x,'end':a+y}
    found.append(condition(row['notice_id'],row,typ,cat,field if field!='UNCLASSIFIED' else None,op,value,vt or 'UNKNOWN',unit,s[ x:y ],{**ev,'chunk_ids':next((e['chunk_ids'] for e in row['evidence']),[])},conf))
  # Exact semantic dupes collapse only within this input; keep all evidence references.
+ raw_detection_count=len(found)
  unique={}
  for c in found:
   key=(c['condition_type'],c['category_id'],c['field'],c['operator'],json.dumps(c['value'],sort_keys=True),c['raw_text'])
   unique.setdefault(key,c)
- return list(unique.values())
+ result=list(unique.values())
+ if diagnostics is not None:
+  classified=sum(c.get('field') is not None and c.get('category_id')!='UNCLASSIFIED' for c in found)
+  normalized=sum(c.get('field') is not None and c.get('operator') is not None and c.get('value') is not None for c in found)
+  diagnostics.update({
+   'input_condition_text_count':int(bool(text.strip())),
+   'rule_detection_count':raw_detection_count,
+   'attribute_classification_success_count':classified,
+   'attribute_unresolved_count':raw_detection_count-classified,
+   'normalization_success_count':normalized,
+   'normalization_failed_count':classified-normalized,
+   'filtering_dropped_count':0,
+   'duplicate_removed_count':raw_detection_count-len(result),
+   'final_candidate_count':len(result),
+   'filtering_stage_status':'NOT_IMPLEMENTED_IN_EXTRACT_ONE',
+  })
+ return result
 class LLMProvider:
  def extract(self, text: str, *, model: str, prompt_version: str) -> dict[str,Any]:
   return {'status':'NOT_CONFIGURED','model':model,'prompt_version':prompt_version,'conditions':[],'error':'No approved LLM client configured'}
