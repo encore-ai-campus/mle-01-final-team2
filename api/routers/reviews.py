@@ -209,7 +209,7 @@ def build_conditions(row: dict, items: list[ConditionIn], verified: bool) -> lis
 
 
 def logic_roots(notice_id: str, conds: list[dict], op: str) -> list[dict]:
-    """자격 조건이 2개 이상이고 OR면 OR 묶음 하나. AND는 gold_bridge가 AND로 묶으므로 따로 적지 않는다(logic_basis=assumed 아님을 남기려 적는다)."""
+    """자격 조건이 2개 이상이면 명시한 AND/OR 묶음을 보존한다. 논리 미입력은 호출부에서 가정으로 남긴다."""
     elig = [c["gold_condition_id"] for c in conds if c["condition_type"] == "ELIGIBILITY"]
     if len(elig) < 2:
         return []
@@ -239,7 +239,7 @@ def save_review(notice_id: str, body: ReviewIn, user: CurrentUser = Depends(requ
     conds = build_conditions(row, body.conditions, verified)
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     new = {**row, "gold_conditions": conds, "missed_condition_candidates": [],
-           "gold_logic_roots": logic_roots(notice_id, conds, body.logic) if body.logic == "OR" else [],
+           "gold_logic_roots": logic_roots(notice_id, conds, body.logic) if "logic" in body.model_fields_set else [],
            "logic_operator": body.logic, "whole_notice_conditions_complete": body.whole_notice_conditions_complete,
            "review_comment": body.review_comment, "reviewer": user.user_id,
            "review_status": "VERIFIED" if verified else "NEEDS_REVIEW",

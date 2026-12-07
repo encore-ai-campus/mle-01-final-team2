@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from ..core.errors import api_error, guard_text
 from ..dependencies import get_eligibility_service, get_response_meta
@@ -87,12 +87,18 @@ def eligibility_clarify(req: ClarifyRequest, service: EligibilityService = Depen
     if parent.ask_count >= MAX_CLARIFY:
         raise api_error(409, "CLARIFY_LIMIT", "되묻기는 두 번까지입니다. 공고 원문과 주관 기관에 확인해 주세요.",
                         reason_codes=["INSUFFICIENT_PROFILE"])
-    merged = ApplicantProfile(**{**parent.profile, **req.answers}).model_dump(mode="json")  # 형식 검사
+    try:
+        merged = ApplicantProfile(**{**parent.profile, **req.answers}).model_dump(mode="json")
+    except ValidationError as exc:
+        # Return field names only: raw answers and validation contexts may contain private data.
+        fields = sorted({str(e["loc"][0]) for e in exc.errors() if e.get("loc")})
+        raise api_error(422, "INVALID_PROFILE", "추가 답변의 값과 형식을 확인해 주세요.", fields=fields) from None
     changed = sorted(k for k in req.answers if merged.get(k) != parent.profile.get(k))
     before = _judge(service, req.notice_id, parent.profile)
-    child = get_cache().put(merged, data_version(meta), owner=user.user_id, parent=parent, changed_fields=changed)
     after = _judge(service, req.notice_id, merged)
     remaining = next_questions(after, merged)
+    # Publish a child only after both judgments and question generation succeed.
+    child = get_cache().put(merged, data_version(meta), owner=user.user_id, parent=parent, changed_fields=changed)
     qs = remaining if child.ask_count < MAX_CLARIFY else []
     reasons = ["INSUFFICIENT_PROFILE"] if remaining and not qs else []  # 2회 뒤에도 모르는 값이 남음(EX-02)
     return {"evaluation_id": child.evaluation_id, "parent_evaluation_id": parent.evaluation_id, "changed_fields": changed,

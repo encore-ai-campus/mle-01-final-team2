@@ -158,6 +158,52 @@ class EvaluationIdTest(unittest.TestCase):
         r = self.c.get("/api/eligibility/N:1", params={"evaluation_id": "ev_unknown"})
         self.assertEqual((r.status_code, r.json()["detail"]["error"]["code"]), (410, "EVALUATION_EXPIRED"))
 
+    def test_invalid_clarify_answers_return_422_without_consuming_attempt(self):
+        from unittest import mock
+        from fastapi.testclient import TestClient
+        from api.services.evaluations import EvaluationCache
+        from api.routers import eligibility as router
+
+        cache = EvaluationCache()
+        client = TestClient(self.c.app, raise_server_exceptions=False)
+        with mock.patch.object(router, 'get_cache', return_value=cache):
+            eid = client.post('/api/eligibility/N:1', json={'profile': {}}).json()['evaluation_id']
+            cases = [{'founder_age': -1}, {'founder_age': 121}, {'founder_age': 3.5},
+                     {'business_age_years': 'bad-age'}, {'birth_date': 'bad-date'},
+                     {'business_start_date': 'bad-date'}, {'sme_status': 'bad-status'}, {'region': []},
+                     {'founder_age': True}, {'business_age_years': False},
+                     {'employees': True}, {'revenue_krw': False},
+                     {'business_age_years': 'Infinity'}, {'revenue_krw': 'NaN'}]
+            for answers in cases:
+                with self.subTest(field=next(iter(answers))):
+                    with mock.patch.object(cache, 'put', wraps=cache.put) as put, mock.patch.object(router, '_judge', wraps=router._judge) as judge:
+                        response = client.post('/api/eligibility/clarify', json={'evaluation_id': eid, 'notice_id': 'N:1', 'answers': answers})
+                        self.assertEqual(response.status_code, 422, response.text)
+                        error = response.json()['detail']['error']
+                        self.assertEqual(error['code'], 'INVALID_PROFILE')
+                        self.assertEqual(error['fields'], list(answers))
+                        self.assertNotIn('bad-', response.text)
+                        put.assert_not_called()
+                        judge.assert_not_called()
+            response = client.post('/api/eligibility/clarify', json={'evaluation_id': eid, 'notice_id': 'N:1', 'answers': {'founder_age': 45}})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()['ask_count'], 1)
+            self.assertEqual(response.json()['after']['verdict'], 'NOT_ELIGIBLE')
+
+    def test_failed_clarify_judgment_does_not_publish_child_record(self):
+        from unittest import mock
+        from fastapi import HTTPException
+        from api.services.evaluations import EvaluationCache
+        from api.routers import eligibility as router
+
+        cache = EvaluationCache()
+        with mock.patch.object(router, 'get_cache', return_value=cache):
+            eid = self.c.post('/api/eligibility/N:1', json={'profile': {}}).json()['evaluation_id']
+            with mock.patch.object(cache, 'put', wraps=cache.put) as put, mock.patch.object(router, '_judge', side_effect=[RESULT, HTTPException(404, 'test missing notice')]):
+                response = self.c.post('/api/eligibility/clarify', json={'evaluation_id': eid, 'notice_id': 'N:1', 'answers': {'founder_age': 45}})
+                self.assertEqual(response.status_code, 404)
+                put.assert_not_called()
+
     def test_clarify_twice_then_limit(self):
         a = self.c.post("/api/eligibility/N:1", json={"profile": {"region": "REGION:1100000000"}}).json()["evaluation_id"]
         r = self.c.post("/api/eligibility/clarify", json={"evaluation_id": a, "notice_id": "N:1", "answers": {}}).json()

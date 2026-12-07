@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 from datetime import date
+import math
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
+from ..core.errors import api_error
 from .common import ResponseMeta
 
 Verdict = Literal["ELIGIBLE", "NOT_ELIGIBLE", "NEEDS_CHECK"]
@@ -14,6 +16,9 @@ CondStatus = Literal["SATISFIED", "UNSATISFIED", "UNKNOWN"]
 
 class ApplicantProfile(BaseModel):
     """신청자 조건. 비워 둔 값(None)은 '모름'이며 '제한 없음'으로 보지 않는다."""
+
+    # Unknown names must not turn supplied facts into missing input silently.
+    model_config = ConfigDict(extra="forbid")
 
     region: str | None = Field(default=None, description="사업장 소재지 개념 ID (예: REGION:1127000000)")
     business_age_years: float | None = Field(default=None, ge=0, description="업력(년)")
@@ -33,6 +38,22 @@ class ApplicantProfile(BaseModel):
                                              description="보유 인증·확인(벤처기업·이노비즈·기업부설연구소, 사회적기업·마을기업·자활기업과 그 예비 등). 빈 목록은 '해당 없음'(G-2)")
     employees: int | None = Field(default=None, ge=0, description="상시 근로자 수(G-2)")
     revenue_krw: float | None = Field(default=None, ge=0, description="최근 결산연도 매출액(원)(G-2)")
+
+
+    @field_validator("business_age_years", "founder_age", "employees", "revenue_krw", mode="before")
+    @classmethod
+    def reject_boolean_and_nonfinite_numbers(cls, value, info: ValidationInfo):
+        invalid = isinstance(value, bool)
+        if isinstance(value, (float, str)):
+            try:
+                invalid = invalid or not math.isfinite(float(value))
+            except ValueError:
+                pass  # Normal type/range validation handles other invalid strings.
+        if invalid:
+            # Keep raw Infinity/NaN out of validation error JSON (which must be finite).
+            raise api_error(422, "INVALID_PROFILE", "나이·업력·인원·매출은 유한한 숫자로 입력해 주세요.",
+                            fields=[info.field_name])
+        return value
 
 
 class EligibilityRequest(BaseModel):

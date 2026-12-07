@@ -149,6 +149,44 @@ class ReviewApiTest(unittest.TestCase):
         self.assertEqual(len(root["children"]), 2)
         self.assertEqual(self.store.get(NID)["gold_conditions"][1]["value"], ["대구광역시"])
 
+    def test_explicit_and_survives_storage_ingest_and_real_evaluation(self):
+        from datetime import date
+        from tools.graphrag import gold_bridge
+        from tools.graphrag.evaluator import Profile, evaluate_notice
+        from tools.graphrag.regions import RegionGraph
+
+        start, end = self.span("대구광역시 소재")
+        region = {"condition_type": "ELIGIBILITY", "field": "BUSINESS_LOCATION", "operator": "IN",
+                  "value": ["대구광역시"], "start_char": start, "end_char": end}
+        response = self.put("verify", [self.age_cond(), region], logic="AND")
+        self.assertEqual(response.status_code, 200, response.text)
+        roots = self.store.get(NID)['gold_logic_roots']
+        self.assertEqual(len(roots), 1)
+        self.assertEqual(roots[0]['operator'], 'AND')
+        self.assertEqual(self.c.post('/api/admin/reviews/ingest').status_code, 200)
+        gold = gold_bridge.load(Path(self.tmp.name), ('service',), strict=True)
+        requirements = gold[NID]['requirements']
+        self.assertEqual(requirements[0]['logic_basis'], 'explicit')
+        location = next(c for c in requirements[0]['conditions'] if c['attribute'] == 'region')
+        rid = location['value']['concept_ids'][0]
+        notice = {'notice_id': NID, 'conditions': [], 'text_requirements': 'unparsed'}
+        gold_bridge.attach([notice], gold)
+        result = evaluate_notice(notice, Profile(business_age_years=1, region=rid), RegionGraph(), today=date(2026, 12, 7))
+        self.assertEqual(result['verdict'], 'ELIGIBLE', result)
+        failed = evaluate_notice(notice, Profile(business_age_years=5, region=rid), RegionGraph(), today=date(2026, 12, 7))
+        self.assertEqual(failed['verdict'], 'NOT_ELIGIBLE')
+        notice['text_requirements'] = 'partially_reviewed'
+        incomplete = evaluate_notice(notice, Profile(business_age_years=1, region=rid), RegionGraph(), today=date(2026, 12, 7))
+        self.assertEqual(incomplete['verdict'], 'NEEDS_CHECK')
+
+    def test_omitted_logic_is_not_promoted_to_human_reviewed_and(self):
+        start, end = self.span("대구광역시 소재")
+        region = {"condition_type": "ELIGIBILITY", "field": "BUSINESS_LOCATION", "operator": "IN",
+                  "value": ["대구광역시"], "start_char": start, "end_char": end}
+        response = self.put("verify", [self.age_cond(), region])
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.store.get(NID)['gold_logic_roots'], [])
+
     def test_boolean_numeric_value_is_rejected_without_writing(self):
         original = self.queue.read_bytes()
         for action in ("save", "verify"):

@@ -21,7 +21,8 @@ MAX_ENTRIES = 5000
 
 
 def make_id(profile: dict, data_version: str) -> str:
-    body = json.dumps({"p": {k: v for k, v in profile.items() if v not in (None, "", [], {})}, "v": data_version},
+    # Empty collections can mean explicit absence (e.g. no certificates); keep them distinct from unknown.
+    body = json.dumps({"p": {k: v for k, v in profile.items() if v is not None and v != ""}, "v": data_version},
                       ensure_ascii=False, sort_keys=True, default=str)
     return "ev_" + hashlib.sha256(body.encode("utf-8")).hexdigest()[:24]
 
