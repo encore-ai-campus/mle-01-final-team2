@@ -254,7 +254,8 @@ class Neo4jGraphRepository:
                 if c["attribute"] == "region":
                     region_targets.append(k["concept_id"])
         if user_region:
-            for target, p in self.region_paths(user_region, region_targets).items():
+            paths = self.region_paths(user_region, region_targets)
+            for target, p in paths.items():
                 for a, b, rel in zip(p["nodes"], p["nodes"][1:], p["rels"]):
                     node(a["id"], "Concept", a["name"], scheme="region")
                     node(b["id"], "Concept", b["name"], scheme="region")
@@ -262,7 +263,7 @@ class Neo4jGraphRepository:
                 if p["nodes"]:
                     nodes[p["nodes"][0]["id"]]["user"] = True
             for t in region_targets:
-                if t not in self.region_paths(user_region, [t]):
+                if t not in paths:
                     nodes[t]["broken"] = True  # 사용자 지역에서 닿지 않음(점선)
         for d in self.definitions(concept_ids):
             node(d["def_id"], "Definition", d.get("term") or d["def_id"], needs_review=d.get("needs_review"))

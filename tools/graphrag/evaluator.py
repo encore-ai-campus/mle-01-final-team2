@@ -325,7 +325,7 @@ INVERT = {SAT: UNSAT, UNSAT: SAT, UNK: UNK}
 
 
 def gold_strength(attribute: str, opts: RuleOptions = DEFAULT_OPTIONS) -> str:
-    """D-2 ③: 검수 조건의 강도는 구조화 필드와 같은 속성 규칙을 쓴다(업력만 hard)."""
+    """명시 강도가 없는 검수 조건의 D-2 기본값(업력만 hard)."""
     return "hard" if opts.d2_gold_strength == "by_attribute" and attribute in STRUCTURED_HARD else "soft"
 
 
@@ -372,8 +372,13 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
     a, v = cond["attribute"], cond["value"]
     base = _base(cond, flags=["gold"])
     base["strength"] = gold_strength(a, opts)
+    if cond.get("strength_basis") == "REVIEWED_EXPLICIT" and cond.get("strength") in ("hard", "soft"):
+        base["strength"] = cond["strength"]
     status, reason, path = UNK, f"평가 규칙 없는 속성 {a}", None
-    if v.get("unsupported"):
+    if cond.get("strength_basis") == "INVALID_REVIEW":
+        reason = "조건 강도 검수 근거 오류: " + cond.get("strength_error", "확인 필요")
+        base["flags"] += ["invalid_reviewed_strength"]
+    elif v.get("unsupported"):
         pass
     elif a in ("business_age", "founder_age"):
         kind = cond.get('reference_date_type') or 'UNKNOWN'

@@ -34,6 +34,8 @@ type Gold = {
   raw_text: string;
   evidence_reference: { start_char: number; end_char: number };
   review_comment: string | null;
+  strength?: "hard" | "soft";
+  strength_evidence?: string;
 };
 type Review = {
   notice_id: string;
@@ -59,7 +61,7 @@ type Review = {
   stale_source: boolean;
 };
 type Field = { field: string; label: string; kind: "number" | "labels" | "text"; unit: string | null; evaluated: boolean };
-type Draft = { key: string; condition_type: string; field: string; operator: string; value: string; start_char: number; end_char: number; review_comment: string };
+type Draft = { key: string; condition_type: string; field: string; operator: string; value: string; start_char: number; end_char: number; review_comment: string; strength: "" | "hard" | "soft"; strength_evidence: string };
 
 const TYPE: Record<string, string> = { ELIGIBILITY: "자격", EXCLUSION: "제외", PREFERENCE: "우대" };
 const OP: Record<string, string> = { LT: "미만(<)", LTE: "이하(≤)", GT: "초과(>)", GTE: "이상(≥)", EQ: "같음", IN: "중 하나", EXISTS: "있음" };
@@ -85,6 +87,8 @@ function toDraft(g: Gold): Draft {
     start_char: g.evidence_reference.start_char,
     end_char: g.evidence_reference.end_char,
     review_comment: g.review_comment ?? "",
+    strength: g.strength ?? "",
+    strength_evidence: g.strength_evidence ?? "",
   };
 }
 
@@ -93,7 +97,7 @@ function fromCandidate(c: Candidate, fields: Record<string, Field>): Draft | nul
   const ref = c.condition_reference ?? c.evidence_reference;
   if (!ref) return null;
   const v = (c.value ?? {}) as Record<string, unknown>;
-  const base = { key: key(), condition_type: c.condition_type === "EXCLUSION" ? "EXCLUSION" : "ELIGIBILITY", start_char: ref.start_char, end_char: ref.end_char, review_comment: "" };
+  const base = { key: key(), condition_type: c.condition_type === "EXCLUSION" ? "EXCLUSION" : "ELIGIBILITY", start_char: ref.start_char, end_char: ref.end_char, review_comment: "", strength: "" as const, strength_evidence: "" };
   const attr = c.attribute ?? "";
   const field = ATTR_FIELD[attr] ?? (fields[attr] ? attr : "OTHER");
   const f = fields[field];
@@ -200,7 +204,7 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
 
   const addFromSel = (ctype: string) => {
     if (!sel) return;
-    setDrafts((d) => [...d, { key: key(), condition_type: ctype, field: "BUSINESS_AGE", operator: "LTE", value: "", start_char: sel.s, end_char: sel.e, review_comment: "" }]);
+    setDrafts((d) => [...d, { key: key(), condition_type: ctype, field: "BUSINESS_AGE", operator: "LTE", value: "", start_char: sel.s, end_char: sel.e, review_comment: "", strength: "", strength_evidence: "" }]);
     setSel(null);
     window.getSelection()?.removeAllRanges();
   };
@@ -220,7 +224,8 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
     const conditions = drafts.map((d) => {
       const f = fieldMap[d.field];
       const value = f?.kind === "number" ? (d.value.trim() === "" ? null : Number(d.value)) : f?.kind === "labels" ? d.value.split(",").map((x) => x.trim()).filter(Boolean) : d.value;
-      return { condition_type: d.condition_type, field: d.field, operator: d.operator, value, start_char: d.start_char, end_char: d.end_char, review_comment: d.review_comment || null };
+      return { condition_type: d.condition_type, field: d.field, operator: d.operator, value, start_char: d.start_char, end_char: d.end_char, review_comment: d.review_comment || null,
+        ...(d.strength ? { strength: d.strength, strength_evidence: d.strength_evidence } : {}) };
     });
     const body = { action, conditions, logic, whole_notice_conditions_complete: whole, none_in_text: noneInText, review_comment: comment };
     try {
@@ -350,7 +355,7 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
                   </div>
                   <div className="muted">근거: “{text.slice(d.start_char, d.end_char)}”</div>
                   <div className="row">
-                    <select value={d.condition_type} onChange={(e) => patch(d.key, { condition_type: e.target.value })} aria-label="종류">
+                    <select value={d.condition_type} onChange={(e) => patch(d.key, { condition_type: e.target.value, ...(e.target.value === "PREFERENCE" ? { strength: "", strength_evidence: "" } : {}) })} aria-label="종류">
                       {Object.entries(TYPE).map(([k, v]) => (
                         <option key={k} value={k}>
                           {v}
@@ -383,12 +388,30 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
                       <input
                         value={d.value}
                         onChange={(e) => patch(d.key, { value: e.target.value })}
-                        placeholder={f?.kind === "number" ? `숫자${f.unit === "YEAR" ? "(년·세)" : ""}` : f?.kind === "labels" ? "쉼표로 구분(예: 서울특별시, 경기도)" : "값"}
+                        placeholder={f?.kind === "number" ? `숫자${f.unit === "YEAR" ? "(년·세)" : ""}` : f?.kind === "labels" ? d.operator === "EQ" ? "값 하나(예: 서울특별시)" : "쉼표로 구분(예: 서울특별시, 경기도)" : "값"}
                         inputMode={f?.kind === "number" ? "decimal" : undefined}
                         aria-label="값"
                       />
                     )}
                   </div>
+                  <div className="row">
+                    <label>
+                      조건 강도
+                      <select aria-label="조건 강도" value={d.strength} disabled={d.condition_type === "PREFERENCE"}
+                        onChange={(e) => patch(d.key, { strength: e.target.value as Draft["strength"],
+                          strength_evidence: e.target.value ? d.strength_evidence || text.slice(d.start_char, d.end_char) : "" })}>
+                        <option value="">미지정(기존 기준)</option>
+                        <option value="hard">필수</option>
+                        <option value="soft">참고</option>
+                      </select>
+                    </label>
+                    {d.strength && <label>
+                      강도 근거(조건 원문 그대로)
+                      <input aria-label="강도 근거" value={d.strength_evidence}
+                        onChange={(e) => patch(d.key, { strength_evidence: e.target.value })} />
+                    </label>}
+                  </div>
+                  <div className="muted">필수·참고를 지정하면 원문 근거를 확인하세요. 우대 조건은 자격 판정에 쓰지 않습니다.</div>
                   <input className="cond-note" value={d.review_comment} onChange={(e) => patch(d.key, { review_comment: e.target.value })} placeholder="조건 메모(선택)" aria-label="조건 메모" />
                 </fieldset>
               );
@@ -419,7 +442,7 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
                 </span>
                 <span className="muted">
                   체크하면 이 공고의 &lsquo;자동 해석 못 함&rsquo;이 풀려 적합 판정이 날 수 있습니다. 위 원문은 공고 일부일 수 있으니(K-Startup은 첨부 본문이 없음) 공고 원문을 열어 확인한 뒤에만 체크하세요.
-                  체크하지 않으면 조건은 쓰이지만 판정은 계속 &lsquo;확인 필요&rsquo;로 남습니다.
+                  체크하지 않으면 충족을 확정하지 않습니다. 확인된 필수 요건이 미충족이면 조건 미충족으로 판정할 수 있습니다.
                 </span>
               </label>
               <textarea value={comment} onChange={(e) => setComment(e.target.value)} placeholder="검수 메모(선택)" aria-label="검수 메모" />

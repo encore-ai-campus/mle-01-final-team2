@@ -13,10 +13,11 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import math
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ..core.errors import api_error
 from ..dependencies import get_eligibility_service, get_review_store
@@ -31,10 +32,10 @@ FIELDS = [
     {"field": "REPRESENTATIVE_AGE", "label": "대표자 나이", "kind": "number", "unit": "YEAR", "evaluated": True},
     {"field": "BUSINESS_LOCATION", "label": "사업장 소재지", "kind": "labels", "unit": None, "evaluated": True},
     {"field": "BUSINESS_TYPE", "label": "기업 유형(중소기업 등)", "kind": "labels", "unit": None, "evaluated": True},
-    {"field": "CERTIFICATION", "label": "인증·확인서", "kind": "labels", "unit": None, "evaluated": False},
+    {"field": "CERTIFICATION", "label": "인증·확인서", "kind": "labels", "unit": None, "evaluated": True},
     {"field": "INDUSTRY", "label": "업종", "kind": "labels", "unit": None, "evaluated": False},
     {"field": "APPLICANT_TYPE", "label": "신청자 유형(예비창업자·대학 등)", "kind": "labels", "unit": None, "evaluated": False},
-    {"field": "EMPLOYEE_COUNT", "label": "상시 근로자 수", "kind": "number", "unit": "PERSON", "evaluated": False},
+    {"field": "EMPLOYEE_COUNT", "label": "상시 근로자 수", "kind": "number", "unit": "PERSON", "evaluated": True},
     {"field": "REVENUE_FINANCIAL", "label": "매출·재무", "kind": "number", "unit": None, "evaluated": False},
     {"field": "QUALITATIVE_QUALIFICATION", "label": "정성 자격(초격차 기업 등)", "kind": "text", "unit": None, "evaluated": False},
     {"field": "OTHER", "label": "기타(평가 규칙 없음)", "kind": "text", "unit": None, "evaluated": False},
@@ -51,6 +52,19 @@ class ConditionIn(BaseModel):
     start_char: int = Field(ge=0)
     end_char: int = Field(gt=0)
     review_comment: str | None = None
+    strength: Literal["hard", "soft"] | None = None
+    strength_evidence: str | None = None
+
+    @field_validator("value", mode="before")
+    @classmethod
+    def reject_boolean_value(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("조건 값에는 참·거짓 대신 숫자 또는 표기를 입력해 주세요")
+        if isinstance(value, dict) or (isinstance(value, list) and not all(isinstance(x, str) for x in value)):
+            # Avoid putting non-finite raw input into the default validation error JSON.
+            raise api_error(422, "INVALID_CONDITIONS", "조건 값을 확인해 주세요.",
+                            errors=["조건 값은 숫자·문자열 또는 문자열 목록이어야 합니다"])
+        return value
 
 
 class ReviewIn(BaseModel):
@@ -139,21 +153,28 @@ def _value(c: ConditionIn) -> tuple[object, str | None]:
         raise ValueError(f"알 수 없는 속성 {c.field}")
     if c.operator not in OPERATORS[f["kind"]]:
         raise ValueError(f"{f['label']}에 쓸 수 없는 연산자 {c.operator}")
+    if isinstance(c.value, float) and not math.isfinite(c.value):
+        raise ValueError(f"{f['label']} 값에 무한대나 NaN을 쓸 수 없습니다")
     if f["kind"] == "number":
         if not isinstance(c.value, (int, float)):
             raise ValueError(f"{f['label']} 값은 숫자여야 합니다")
         return (int(c.value) if float(c.value).is_integer() else float(c.value)), f["unit"]
     if f["kind"] == "labels":
+        if c.value is not None and not isinstance(c.value, (str, list)):
+            raise ValueError(f"{f['label']} 값은 표기 또는 표기 목록이어야 합니다")
         vals = c.value if isinstance(c.value, list) else [x.strip() for x in str(c.value or "").split(",")]
         vals = [str(x).strip() for x in vals if str(x).strip()]
         if not vals:
             raise ValueError(f"{f['label']} 값을 하나 이상 적어 주세요")
+        if c.operator == "EQ" and len(vals) != 1:
+            raise ValueError(f"{f['label']}의 '같음'에는 값 하나만 적어 주세요. 여러 값은 '중 하나'를 사용하세요")
         return (vals if c.operator == "IN" else vals[0]), None
     return (str(c.value or "").strip() or None), None
 
 
 def build_conditions(row: dict, items: list[ConditionIn], verified: bool) -> list[dict]:
     from tools.requirement_review_queue import make_id
+    from tools.graphrag.reviewed_strength import strength_error
 
     text = row["source_text"]
     out, errs = [], []
@@ -167,11 +188,18 @@ def build_conditions(row: dict, items: list[ConditionIn], verified: bool) -> lis
             errs.append(f"{i}번 조건: {e}")
             continue
         raw = text[c.start_char:c.end_char]
+        annotation = {}
+        if c.strength is not None or c.strength_evidence is not None:
+            annotation = {"strength": c.strength, "strength_evidence": c.strength_evidence}
+            issue = strength_error({**annotation, "raw_text": raw, "condition_type": c.condition_type})
+            if issue:
+                errs.append(f"{i}번 조건: {issue}")
+                continue
         out.append({"gold_condition_id": make_id(row["notice_id"], c.condition_type, c.start_char, c.end_char, raw),
                     "condition_type": c.condition_type, "field": c.field, "category": c.field, "operator": c.operator,
                     "value": value, "unit": unit, "raw_text": raw, "source_field": row["source_field"],
                     "evidence_reference": {"start_char": c.start_char, "end_char": c.end_char}, "reference_date_type": "UNKNOWN",
-                    "review_status": "VERIFIED" if verified else "UNREVIEWED", "review_comment": c.review_comment})
+                    "review_status": "VERIFIED" if verified else "UNREVIEWED", "review_comment": c.review_comment, **annotation})
     if errs:
         raise api_error(422, "INVALID_CONDITIONS", "조건을 확인해 주세요.", errors=errs)
     ids = [c["gold_condition_id"] for c in out]

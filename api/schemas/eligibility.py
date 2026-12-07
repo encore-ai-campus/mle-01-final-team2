@@ -79,6 +79,7 @@ class ChecklistItem(BaseModel):
 
 
 class NoticeVerdict(BaseModel):
+    requirements: list[dict] = Field(default_factory=list, description="판정기가 계산한 요건별 연결 논리·상태·조건 ID. 설명용이며 재판정하지 않는다")
     notice_id: str
     verdict: Verdict
     structured: str

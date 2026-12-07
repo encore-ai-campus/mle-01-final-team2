@@ -101,7 +101,8 @@ def reasoning_path(result: dict, profile: dict) -> dict:
             {"step": "EVALUATE", "conditions": [{"cond_id": c["cond_id"], "attribute": c["attribute"], "strength": c.get("strength"),
                                                  "result": c["status"], "reason": c.get("reason") or ""} for c in conds]},
             {"step": "COMBINE", "verdict": result["verdict"], "reason_codes": result.get("reasons", []),
-             "rule": "필수(hard) 조건 하나라도 미충족 → NOT_ELIGIBLE, 모르는 필수 조건·요건 해석 전 → NEEDS_CHECK"},
+             "requirements": result.get("requirements", []),
+             "rule": "조건을 요건별 AND·OR·예외 규칙에 따라 합친 뒤 필수·참고 강도와 검수 상태를 반영합니다. 최종 판정과 사유를 함께 확인하세요."},
         ],
         "verdict": result["verdict"],
     }

@@ -407,6 +407,7 @@ def build(engine=None, *, open_only: bool = False, limit: int | None = None, pro
 # ---------- 검수 결과 반영 ----------
 def check_row(row: dict) -> list[str]:
     """VERIFIED 행 검사. 문제 목록(비면 통과)."""
+    from tools.graphrag.reviewed_strength import strength_error
     errs = []
     if row.get("stale_source"):
         errs.append("원문이 바뀐 뒤 다시 검수하지 않음(stale_source)")
@@ -438,6 +439,9 @@ def check_row(row: dict) -> list[str]:
             errs.append(f"조건 id가 규칙과 다름({c.get('gold_condition_id')})")
         if c.get("review_status") != "VERIFIED":
             errs.append(f"검수하지 않은 조건({c.get('gold_condition_id')})")
+        strength_issue = strength_error(c)
+        if strength_issue:
+            errs.append(f"{strength_issue}({c.get('gold_condition_id')})")
         if c.get("gold_condition_id") in ids:
             errs.append(f"조건 id 중복({c.get('gold_condition_id')})")
         ids.add(c.get("gold_condition_id"))

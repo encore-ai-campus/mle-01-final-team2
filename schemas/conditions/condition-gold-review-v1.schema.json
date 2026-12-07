@@ -19,6 +19,8 @@
         "reference_date": {"type": ["string", "null"]},
         "reference_date_type": {"type": "string", "enum": ["PUBLICATION_DATE", "APPLICATION_START", "APPLICATION_END", "SPECIFIC_DATE", "RULE", "UNKNOWN"]},
         "raw_text": {"type": "string", "minLength": 1},
+        "strength": {"type": "string", "enum": ["hard", "soft"]},
+        "strength_evidence": {"type": "string", "minLength": 1},
         "source_field": {"type": "string", "minLength": 1},
         "evidence_reference": {
           "type": "object", "required": ["start_char", "end_char"],
@@ -31,6 +33,9 @@
         "review_comment": {"type": ["string", "null"]},
         "matched_candidate_ids": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
       },
+      "dependentRequired": {"strength": ["strength_evidence"], "strength_evidence": ["strength"]},
+      "allOf": [{"if": {"properties": {"condition_type": {"enum": ["PREFERENCE", "UNCLASSIFIED"]}}, "required": ["condition_type"]},
+                 "then": {"properties": {"strength": {"const": "soft"}}}}],
       "additionalProperties": false
     },
     "candidateAlignment": {

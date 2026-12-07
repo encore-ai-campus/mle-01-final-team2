@@ -95,6 +95,27 @@ class ReviewApiTest(unittest.TestCase):
         self.assertEqual(self.c.get("/api/admin/reviews").status_code, 403)
         self.assertEqual(self.put("save", []).status_code, 403)
 
+    def test_explicit_reviewed_strength_survives_save_verify_and_ingest(self):
+        atom = {**self.age_cond(), "strength": "soft", "strength_evidence": "창업 3년 이내"}
+        for action in ("save", "verify"):
+            response = self.put(action, [atom])
+            self.assertEqual(response.status_code, 200, response.text)
+            saved = self.store.get(NID)["gold_conditions"][0]
+            self.assertEqual((saved["strength"], saved["strength_evidence"]), ("soft", "창업 3년 이내"))
+        response = self.c.post("/api/admin/reviews/ingest")
+        self.assertEqual(response.status_code, 200, response.text)
+        exported = Q.read_jsonl(Path(self.tmp.name) / "service/reviewed_condition_gold.jsonl")[0]["gold_conditions"][0]
+        self.assertEqual(exported["strength"], "soft")
+
+    def test_unanchored_or_preference_hard_strength_is_not_saved(self):
+        for change in ({"strength": "hard", "strength_evidence": "조건 밖의 문장"},
+                       {"strength": "hard"},
+                       {"strength": "hard", "strength_evidence": "창업 3년 이내", "condition_type": "PREFERENCE"}):
+            with self.subTest(change=change):
+                response = self.put("verify", [{**self.age_cond(), **change}])
+                self.assertEqual(response.status_code, 422, response.text)
+                self.assertEqual(self.store.get(NID)["review_status"], "UNREVIEWED")
+
     def test_save_draft_then_verify_then_ingest(self):
         r = self.put("save", [self.age_cond()])
         self.assertEqual(r.status_code, 200, r.text)
@@ -127,6 +148,42 @@ class ReviewApiTest(unittest.TestCase):
         self.assertEqual(root["operator"], "OR")
         self.assertEqual(len(root["children"]), 2)
         self.assertEqual(self.store.get(NID)["gold_conditions"][1]["value"], ["대구광역시"])
+
+    def test_boolean_numeric_value_is_rejected_without_writing(self):
+        original = self.queue.read_bytes()
+        for action in ("save", "verify"):
+            with self.subTest(action=action):
+                response = self.put(action, [self.age_cond(True)])
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(self.queue.read_bytes(), original)
+
+    def test_nonfinite_numeric_value_is_rejected_without_writing(self):
+        original = self.queue.read_bytes()
+        for literal in ("1e309", "-1e309", "NaN"):
+            with self.subTest(literal=literal):
+                body = json.dumps({"action": "verify", "conditions": [self.age_cond(None)]}).replace('"value": null', '"value": ' + literal)
+                response = self.c.put(URL, content=body, headers={"content-type": "application/json"})
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(self.queue.read_bytes(), original)
+
+    def test_invalid_value_containers_return_422_instead_of_server_error(self):
+        original = self.queue.read_bytes()
+        client = TestClient(self.app, raise_server_exceptions=False)
+        for literal in ('[1e309]', '{"bad": 1e309}', '[true]'):
+            with self.subTest(literal=literal):
+                body = json.dumps({"action": "verify", "conditions": [self.age_cond(None)]}).replace('"value": null', '"value": ' + literal)
+                response = client.put(URL, content=body, headers={"content-type": "application/json"})
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(self.queue.read_bytes(), original)
+
+    def test_label_equality_rejects_multiple_values_but_membership_retains_them(self):
+        original = self.queue.read_bytes()
+        atom = {**self.age_cond(), "field": "CERTIFICATION", "operator": "EQ", "value": ["메인비즈", "이노비즈"]}
+        self.assertEqual(self.put("verify", [atom]).status_code, 422)
+        self.assertEqual(self.queue.read_bytes(), original)
+        response = self.put("verify", [{**atom, "operator": "IN"}])
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.store.get(NID)["gold_conditions"][0]["value"], ["메인비즈", "이노비즈"])
 
     def test_invalid_values_are_rejected(self):
         bad = self.put("save", [self.age_cond("세 살")])

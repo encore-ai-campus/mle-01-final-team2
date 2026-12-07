@@ -99,6 +99,28 @@ class TestCragV2(unittest.TestCase):
         self.assertIn("grade_evidence", done["tools_used"])  # 규칙 grade
         self.assertNotEqual(done["reason_code"], "NO_EVIDENCE")
 
+    def test_invalid_candidate_ids_use_explicit_rule_fallback(self):
+        class BrokenGradeRouter(FakeRouter):
+            async def generate(self, role, messages, schema=None):
+                result = await super().generate(role, messages, schema)
+                if schema is not None:
+                    items = result.parsed.items
+                    if self.mode == "missing":
+                        result.parsed.items = items[:-1]
+                    elif self.mode == "duplicate":
+                        result.parsed.items = [*items, items[0]]
+                    else:
+                        result.parsed.items = [*items[:-1], items[-1].model_copy(update={"id": "unknown"})]
+                return result
+
+        for mode in ("missing", "duplicate", "unknown"):
+            with self.subTest(mode=mode):
+                router = BrokenGradeRouter(lambda q, c: {x["id"]: "relevant" for x in c})
+                router.mode = mode
+                events = run(self.build(router), "지원 자금은 얼마인가요?")
+                self.assertFalse(any(e["type"] == "grade" for e in events))
+                self.assertIn("grade_evidence", events[-1]["tools_used"])
+
     def test_grade_votes_combine_and_two_calls(self):
         from agent.agents import notice_qa as nq
 

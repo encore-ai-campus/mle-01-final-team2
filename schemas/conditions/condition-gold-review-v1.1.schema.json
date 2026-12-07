@@ -398,9 +398,52 @@
             }
           },
           "additionalProperties": false
+        },
+        "strength": {
+          "type": "string",
+          "enum": [
+            "hard",
+            "soft"
+          ]
+        },
+        "strength_evidence": {
+          "type": "string",
+          "minLength": 1
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "dependentRequired": {
+        "strength": [
+          "strength_evidence"
+        ],
+        "strength_evidence": [
+          "strength"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "condition_type": {
+                "enum": [
+                  "PREFERENCE",
+                  "UNCLASSIFIED"
+                ]
+              }
+            },
+            "required": [
+              "condition_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "strength": {
+                "const": "soft"
+              }
+            }
+          }
+        }
+      ]
     },
     "candidateAlignment": {
       "type": "object",

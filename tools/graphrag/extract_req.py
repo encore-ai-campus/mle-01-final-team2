@@ -33,6 +33,13 @@ R_LAW = re.compile(r"[「｢『]([^」｣』\n]{2,40})[」｣』]\s*((?:제\s*\d
 R_EXCL = re.compile(r"제외|신청\s*불가|지원\s*불가|참여\s*제한|결격|불가능|제한\s*대상")
 # 등록증·확인서·인증서처럼 서류 이름만 있는 것은 인증 조건이 아니다(개발용 정답 30건에서 오탐 27개 중 다수, 사용자 결정 2026-12-01, 팀 검토 전)
 R_CERT = re.compile(r"벤처기업|이노비즈|메인비즈|소상공인\s*확인")
+# 인증 낱말 바로 앞이 한글 음절·영숫자면 기관명 등 다른 이름의 일부다("중소벤처기업부").
+# str.isalnum()은 가운뎃점으로 쓰는 'ㆍ'(U+318D)와 ①·③ 같은 원 숫자도 참으로 봐서 "중소ㆍ벤처기업"을 지웠다(2026-12-07)
+_NAME_CHAR = re.compile(r"[가-힣A-Za-z0-9]")
+
+
+def _glued_to_name(line: str, at: int) -> bool:
+    return at > 0 and bool(_NAME_CHAR.fullmatch(line[at - 1]))
 # 인증·확인서를 발급받아야 성립하는 지위는 certification(CERTIFICATION)이다(설계서 4.3 분류 원칙 O-07, 검토목록 B-7).
 # 사회적경제 기업(사회적기업·마을기업·자활기업과 그 예비)도 지정·인정을 받아야 성립하므로 인증이다
 # (사용자 결정 2026-12-01, 팀 검토 전 — docs/MEETING_조건추출_채점규칙_결정시트_2026-12-01.md 1-2 ①. 같은 날 ②에서 바꿈)
@@ -240,9 +247,13 @@ def extract(text: str, notice_id: str, source: str, origin: str, section: str, k
         if kind == "EXCLUSION" or (kind == "ELIGIBILITY" and R_EXCL.search(line)):
             if R_EXCL.search(line):
                 add("exclusion_text", "exclusion", "TEXT_ONLY", {"text_only": True}, None, False, evid(line, R_EXCL.search(line)), pos)
-        if R_CERT.search(line):
-            m = R_CERT.search(line)
+        for m in R_CERT.finditer(line):
+            # An organization/another entity's name is not an applicant certificate.
+            # Reuse the law-name spans also checked for company-size terms below.
+            if _glued_to_name(line, m.start()) or any(a <= m.start() < b for a, b in in_law):
+                continue
             add("certification", "certification", "EXISTS", {"label": m.group(0)}, None, False, evid(line, m), pos, (m.start(), m.end()))
+            break  # Preserve the existing single-certificate-candidate-per-line contract.
         # 「중소기업기본법」처럼 법령 이름 속 규모 낱말은 조건이 아니다(임시 기본값 2026-11-28, 팀 검토 전).
         # 한 줄에 여러 형태가 있으면 모두 잡는다(2026-12-01부터)
         for m in R_SIZE.finditer(line):
