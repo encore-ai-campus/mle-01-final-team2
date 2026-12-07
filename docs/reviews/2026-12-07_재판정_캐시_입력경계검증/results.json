@@ -1,0 +1,78 @@
+{
+  "modules": [
+    "tests.test_api",
+    "tests.test_api_skeleton",
+    "tests.test_condition_checks",
+    "tests.test_review_api",
+    "tests.test_requirement_review_queue",
+    "tests.test_individual_filter",
+    "tests.test_region_filter",
+    "tests.test_evaluation_ownership",
+    "tests.test_entity_rule_audit",
+    "tests.test_rule_recheck"
+  ],
+  "tests": 151,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "successful": true,
+  "external_services": "No live DB/model: fake services, real evaluator synthetic fixtures, in-memory cache and temporary review stores",
+  "numeric_negative_http_cases": 48,
+  "clarify_invalid_cases": 14,
+  "collection_cache_direction_cases": 6,
+  "certificate_states_api_requests": 18,
+  "explicit_and_pipeline": "save verify -> temporary ingest -> gold_bridge -> actual evaluator",
+  "code_sha256": {
+    "api/routers/eligibility.py": "acea939b47bac398078f3d06900fd1ad7928e2dc1e7c8f53602db70e8f926467",
+    "api/routers/reviews.py": "9ae09b2091d7745e42228b667e54078d2cdc03846d62e3108eb0be28b3355216",
+    "api/services/evaluations.py": "04fcbb7e4d2f9b7505d78245c87b1365c8f7b34d65bbd6ff97eb432e1d1b8137",
+    "api/schemas/eligibility.py": "24909739e806eb631d8612805e7e386082d0a91b6fc8ef7ea3fc79be50da0afa",
+    "tests/test_api.py": "53062632af3c5562f1ff649fa4ea6c35feb0cb54f9b01b8aa0e8ad7acae1725a",
+    "tests/test_review_api.py": "93db0bc63bcb3203e49a84c41d3e32e94a3322be9982215b0e82513b7c05df12",
+    "tests/test_condition_checks.py": "74118914f0e8f56b2fe97bd090dcb3f31b451cf502d28d8fdb255d0bcbc797ff",
+    "tests/test_evaluation_ownership.py": "ae3bfce313dc7cc90408af6ed995f3a4b234dcf3dfd8aaa584011919c9e2a0bb"
+  },
+  "pilots": [
+    {
+      "name": "충주시",
+      "profiles": 4,
+      "matched": 4,
+      "repeats": 400,
+      "variations": 0,
+      "http_requests": 12,
+      "results_sha256": "33b047173a371ac5f6af6e68dd17b86c7dbba78d0c72330eab0d0a7cc2dced6a"
+    },
+    {
+      "name": "함양군",
+      "profiles": 6,
+      "matched": 6,
+      "repeats": 600,
+      "variations": 0,
+      "http_requests": 19,
+      "results_sha256": "f7b7e9a82512fe30da10a352ec9230952fade3b4b83376050c8e72388be6e3d9"
+    },
+    {
+      "name": "강화군",
+      "profiles": 6,
+      "matched": 6,
+      "repeats": 600,
+      "variations": 0,
+      "http_requests": 19,
+      "results_sha256": "8c29dd783e0296ceffdbe85eb234f28b6c81518d962b1e0b6e89ad9c42791552"
+    }
+  ],
+  "notes": [
+    "Latest completed run only; do not sum previous runs.",
+    "No live queue, database, model or deployment used.",
+    "Pilot simulations do not independently certify real accuracy."
+  ],
+  "extended_ci_registered_tests": {
+    "scope": "Current CI explicit tests.* unittest modules; tools/test_*.py loop not included",
+    "tests": 626,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "successful": true
+  },
+  "test_count_note": "151 targeted and 626 CI-registered tests overlap; do not add them."
+}

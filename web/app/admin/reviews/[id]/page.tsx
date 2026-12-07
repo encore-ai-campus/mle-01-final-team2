@@ -152,7 +152,7 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
   const [fields, setFields] = useState<Field[]>([]);
   const [ops, setOps] = useState<Record<string, string[]>>({});
   const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [logic, setLogic] = useState("AND");
+  const [logic, setLogic] = useState(""); // "" = 검수자가 고르지 않음(가정 논리로 남김)
   const [whole, setWhole] = useState(false);
   const [noneInText, setNoneInText] = useState(false);
   const [comment, setComment] = useState("");
@@ -165,7 +165,7 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
   const apply = useCallback((r: Review) => {
     setReview(r);
     setDrafts(r.gold_conditions.map(toDraft));
-    setLogic(r.logic_operator ?? r.gold_logic_roots[0]?.operator ?? "AND");
+    setLogic(r.gold_logic_roots[0]?.operator ?? ""); // 저장된 명시 논리만 복원한다
     setWhole(r.whole_notice_conditions_complete);
     setNoneInText(r.adjudication_status === "CONFIRMED_NONE_IN_PROVIDED_TEXT");
     setComment(r.review_comment ?? "");
@@ -227,7 +227,7 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
       return { condition_type: d.condition_type, field: d.field, operator: d.operator, value, start_char: d.start_char, end_char: d.end_char, review_comment: d.review_comment || null,
         ...(d.strength ? { strength: d.strength, strength_evidence: d.strength_evidence } : {}) };
     });
-    const body = { action, conditions, logic, whole_notice_conditions_complete: whole, none_in_text: noneInText, review_comment: comment };
+    const body = { action, conditions, ...(logic ? { logic } : {}), whole_notice_conditions_complete: whole, none_in_text: noneInText, review_comment: comment };
     try {
       const r = await apiFetch(`/api/admin/reviews/${encodeURIComponent(nid)}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const d = await r.json().catch(() => null);
@@ -429,6 +429,7 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
                   </label>
                 ))}
                 {logic === "OR" && nElig < 2 && <span className="muted">자격 조건이 2개 이상일 때만 OR가 쓰입니다.</span>}
+                {logic === "" && nElig >= 2 && <span className="muted">고르지 않으면 모두(AND)로 가정하고, 모두 충족해도 확인 필요로 남깁니다.</span>}
               </div>
               <div className="muted">제외 조건은 따로, 하나라도 해당하면 불충족입니다.</div>
               <label className="review-check">

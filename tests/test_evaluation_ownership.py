@@ -26,6 +26,25 @@ class CacheOwnerTest(unittest.TestCase):
 
         self.cache = EvaluationCache()
 
+    def test_explicit_empty_collections_do_not_collide_with_missing_input(self):
+        for field in ('certifications', 'business_types', 'applicant_type'):
+            for first, second in ((None, []), ([], None)):
+                with self.subTest(field=field, first=first):
+                    a = self.cache.put({field: first}, 'v1', owner=A)
+                    b = self.cache.put({field: second}, 'v1', owner=A)
+                    self.assertNotEqual(a.evaluation_id, b.evaluation_id)
+                    self.assertEqual(self.cache.get(a.evaluation_id, owner=A).profile.get(field), first)
+                    self.assertEqual(self.cache.get(b.evaluation_id, owner=A).profile.get(field), second)
+
+    def test_empty_financial_facts_and_zero_values_are_preserved(self):
+        from api.services.evaluations import make_id
+
+        for profile in ({'sme_facts': {}}, {'employees': 0}, {'pre_founder': False}):
+            with self.subTest(profile=profile):
+                self.assertNotEqual(make_id(profile, 'v1'), make_id({}, 'v1'))
+        self.assertEqual(make_id({'region': None}, 'v1'), make_id({}, 'v1'))
+        self.assertEqual(make_id({'certifications': [], 'employees': 0}, 'v1'), make_id({'employees': 0, 'certifications': []}, 'v1'))
+
     def test_only_owner_can_get(self):
         ev = self.cache.put(PROFILE, "v1", owner=A)
         self.assertIs(self.cache.get(ev.evaluation_id, owner=A), ev)
@@ -145,6 +164,59 @@ class EvaluationOwnerApiTest(unittest.TestCase):
         self.assertEqual(a, b)  # 결정적 ID는 같지만
         b1 = self.c.post("/api/eligibility/clarify", json={"evaluation_id": b, "notice_id": "N:1", "answers": {}}).json()
         self.assertEqual(b1["ask_count"], 1)  # B의 되묻기 횟수는 A와 따로 센다
+
+
+
+
+@unittest.skipUnless(HAS_DEPS, "API dependencies unavailable")
+class EvaluationInputMeaningApiTest(unittest.TestCase):
+    def test_missing_no_certificate_and_held_certificate_keep_distinct_results(self):
+        from datetime import date
+        from fastapi.testclient import TestClient
+        from api.dependencies import get_eligibility_service
+        from api.dependencies.auth import CurrentUser, get_current_user
+        from api.main import create_app
+        from api.services import evaluations
+        from api.services.eligibility import EngineEligibilityService
+        from tools.graphrag.regions import RegionGraph
+
+        from tools.graphrag.gold_bridge import to_condition
+
+        condition = to_condition({'gold_condition_id': 'cert', 'condition_type': 'ELIGIBILITY',
+                                  'field': 'CERTIFICATION', 'operator': 'IN', 'value': ['벤처기업'],
+                                  'review_status': 'VERIFIED', 'source_field': 'synthetic_test',
+                                  'raw_text': '벤처기업 확인 필수', 'strength': 'hard',
+                                  'strength_evidence': '벤처기업 확인 필수'}, 'SYN:CERT', lambda _: (None, []))
+        notice = {'notice_id': 'SYN:CERT', 'conditions': [], 'text_requirements': 'reviewed',
+                  'gold_requirements': [{'req_id': 'R', 'logic_basis': 'explicit', 'conditions': [condition],
+                                         'logic_tree': {'node_type': 'CONDITION_REF', 'condition_id': 'cert'}}]}
+        service = EngineEligibilityService.__new__(EngineEligibilityService)
+        service._engine = SimpleNamespace(by_id={'SYN:CERT': notice}, notices=[notice], rg=RegionGraph(),
+                                          chunks=[], input_layer='synthetic', reference_date=date(2026, 12, 7))
+        service._chunks_by, service.retriever = None, None
+        app = create_app()
+        app.dependency_overrides[get_eligibility_service] = lambda: service
+        app.dependency_overrides[get_current_user] = lambda: CurrentUser(A, 'user')
+        client = TestClient(app)
+        cases = [(None, 'NEEDS_CHECK'), ([], 'NOT_ELIGIBLE'), (['벤처기업'], 'ELIGIBLE')]
+        for ordered in (cases, list(reversed(cases))):
+            with self.subTest(order=[v for _, v in ordered]), mock.patch.object(evaluations, '_cache', evaluations.EvaluationCache()):
+                saved = []
+                for value, expected in ordered:
+                    response = client.post('/api/eligibility/SYN:CERT', json={'profile': {'certifications': value}})
+                    self.assertEqual(response.status_code, 200, response.text)
+                    result = response.json()
+                    self.assertEqual(result['result']['verdict'], expected)
+                    saved.append((result['evaluation_id'], expected, value))
+                self.assertEqual(len({eid for eid, _, _ in saved}), 3)
+                for eid, expected, value in saved:
+                    detail = client.get('/api/eligibility/SYN:CERT', params={'evaluation_id': eid})
+                    self.assertEqual(detail.status_code, 200, detail.text)
+                    self.assertEqual(detail.json()['result']['verdict'], expected)
+                    path = client.get('/api/eligibility/SYN:CERT/path', params={'evaluation_id': eid})
+                    self.assertEqual(path.status_code, 200, path.text)
+                    self.assertEqual(path.json()['verdict'], expected)
+                    self.assertEqual(evaluations.get_cache().get(eid, owner=A).profile['certifications'], value)
 
 
 if __name__ == "__main__":

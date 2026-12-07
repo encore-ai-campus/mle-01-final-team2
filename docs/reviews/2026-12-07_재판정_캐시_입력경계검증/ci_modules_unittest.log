@@ -1,0 +1,646 @@
+deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+OTEL_SDK_DISABLED is set. Langfuse tracing will be disabled and no traces will appear in the UI.
+.deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+...........deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+admin_denied user=local-dev dev=True
+.deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.............deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+...................2026-12-07 15:52:09,031 INFO HTTP Request: POST http://testserver/v1/chat/completions "HTTP/1.1 404 Not Found"
+2026-12-07 15:52:09,054 INFO HTTP Request: POST http://testserver/v1/chat/completions "HTTP/1.1 503 Service Unavailable"
+........2026-12-07 15:52:09,195 WARNING query embedding failed (EmbeddingError)
+2026-12-07 15:52:09,195 WARNING query embedding failed (EmbeddingError)
+............2026-12-07 15:52:09,463 WARNING query embedding failed (EmbeddingError)
+2026-12-07 15:52:09,464 WARNING query embedding failed (EmbeddingError)
+...2026-12-07 15:52:09,631 WARNING query embedding failed (EmbeddingError)
+2026-12-07 15:52:09,633 WARNING query embedding failed (EmbeddingError)
+.....................................................2026-12-07 15:52:09,918 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:09,943 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:09,948 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+.2026-12-07 15:52:09,951 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:09,977 INFO HTTP Request: GET http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:09,982 INFO HTTP Request: GET http://testserver/api/admin/reviews/NOPE:1 "HTTP/1.1 404 Not Found"
+.2026-12-07 15:52:09,985 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:10,011 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:10,019 INFO HTTP Request: POST http://testserver/api/admin/reviews/ingest "HTTP/1.1 200 OK"
+.2026-12-07 15:52:10,028 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:10,054 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:10,060 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:10,068 INFO HTTP Request: POST http://testserver/api/admin/reviews/ingest "HTTP/1.1 200 OK"
+.2026-12-07 15:52:10,072 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:10,099 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+.2026-12-07 15:52:10,102 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:10,128 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:10,135 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:10,141 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+.2026-12-07 15:52:10,145 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:10,178 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:10,183 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:10,188 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+.2026-12-07 15:52:10,191 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:10,216 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:10,223 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 200 OK"
+.2026-12-07 15:52:10,226 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:10,251 INFO HTTP Request: GET http://testserver/api/admin/reviews "HTTP/1.1 200 OK"
+2026-12-07 15:52:10,257 INFO HTTP Request: GET http://testserver/api/admin/reviews?open_only=true "HTTP/1.1 200 OK"
+2026-12-07 15:52:10,262 INFO HTTP Request: GET http://testserver/api/admin/reviews?source=KSTARTUP "HTTP/1.1 200 OK"
+2026-12-07 15:52:10,267 INFO HTTP Request: GET http://testserver/api/admin/reviews?q=%EB%8B%A4%EB%A5%B8 "HTTP/1.1 200 OK"
+.2026-12-07 15:52:10,270 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:10,296 INFO HTTP Request: GET http://testserver/api/admin/reviews "HTTP/1.1 200 OK"
+2026-12-07 15:52:10,296 INFO HTTP Request: GET http://testserver/api/admin/reviews?sort=rank "HTTP/1.1 200 OK"
+2026-12-07 15:52:10,296 INFO HTTP Request: GET http://testserver/api/admin/reviews?sort=nope "HTTP/1.1 422 Unprocessable Content"
+.2026-12-07 15:52:10,296 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.2026-12-07 15:52:10,296 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:10,334 WARNING admin_denied user=검수자A dev=False
+2026-12-07 15:52:10,335 INFO HTTP Request: GET http://testserver/api/admin/reviews "HTTP/1.1 403 Forbidden"
+2026-12-07 15:52:10,339 WARNING admin_denied user=검수자A dev=False
+2026-12-07 15:52:10,339 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 403 Forbidden"
+.2026-12-07 15:52:10,343 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:10,362 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:10,371 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:10,701 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+.2026-12-07 15:52:10,705 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:10,733 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 200 OK"
+.2026-12-07 15:52:10,736 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:10,764 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 200 OK"
+.2026-12-07 15:52:10,768 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:10,794 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:10,801 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:10,814 INFO HTTP Request: POST http://testserver/api/admin/reviews/ingest "HTTP/1.1 200 OK"
+2026-12-07 15:52:10,821 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:10,827 INFO HTTP Request: POST http://testserver/api/admin/reviews/ingest "HTTP/1.1 200 OK"
+.2026-12-07 15:52:10,828 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.2026-12-07 15:52:10,828 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:10,860 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:10,865 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:10,870 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+.2026-12-07 15:52:10,873 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:10,899 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:10,904 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:10,909 INFO HTTP Request: PUT http://testserver/api/admin/reviews/BIZINFO:TEST1 "HTTP/1.1 422 Unprocessable Content"
+.2026-12-07 15:52:10,912 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:10,941 INFO HTTP Request: POST http://testserver/api/notices/BIZINFO:1/reports "HTTP/1.1 201 Created"
+2026-12-07 15:52:10,947 INFO HTTP Request: POST http://testserver/api/notices/KSTARTUP:2/reports "HTTP/1.1 201 Created"
+2026-12-07 15:52:10,951 WARNING admin_denied user=사용자A dev=False
+2026-12-07 15:52:10,951 INFO HTTP Request: GET http://testserver/api/admin/reports "HTTP/1.1 403 Forbidden"
+2026-12-07 15:52:10,956 INFO HTTP Request: GET http://testserver/api/admin/reports "HTTP/1.1 200 OK"
+2026-12-07 15:52:10,962 INFO HTTP Request: GET http://testserver/api/admin/reports?notice_id=KSTARTUP "HTTP/1.1 200 OK"
+2026-12-07 15:52:10,967 INFO HTTP Request: GET http://testserver/api/admin/reports?kind=VERDICT_WRONG "HTTP/1.1 200 OK"
+.2026-12-07 15:52:10,969 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,002 INFO HTTP Request: POST http://testserver/api/notices/BIZINFO:1/reports "HTTP/1.1 201 Created"
+2026-12-07 15:52:11,007 INFO HTTP Request: POST http://testserver/api/notices/BIZINFO:1/reports "HTTP/1.1 201 Created"
+2026-12-07 15:52:11,011 WARNING admin_denied user=사용자A dev=False
+2026-12-07 15:52:11,011 INFO HTTP Request: PATCH http://testserver/api/admin/reports/r_6ed7c08662b4 "HTTP/1.1 403 Forbidden"
+2026-12-07 15:52:11,017 INFO HTTP Request: PATCH http://testserver/api/admin/reports/r_6ed7c08662b4 "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,023 INFO HTTP Request: GET http://testserver/api/admin/reports?status=RESOLVED "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,028 INFO HTTP Request: PATCH http://testserver/api/admin/reports/r_6ed7c08662b4 "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,028 INFO HTTP Request: PATCH http://testserver/api/admin/reports/r_none "HTTP/1.1 404 Not Found"
+2026-12-07 15:52:11,028 INFO HTTP Request: PATCH http://testserver/api/admin/reports/r_6ed7c08662b4 "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:11,046 INFO HTTP Request: PATCH http://testserver/api/admin/reports/r_6ed7c08662b4 "HTTP/1.1 422 Unprocessable Content"
+.2026-12-07 15:52:11,049 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,077 INFO HTTP Request: POST http://testserver/api/notices/BIZINFO:1/reports "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:11,082 INFO HTTP Request: POST http://testserver/api/notices/BIZINFO:1/reports "HTTP/1.1 422 Unprocessable Content"
+.2026-12-07 15:52:11,084 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,111 INFO HTTP Request: POST http://testserver/api/notices/BIZINFO:1/reports "HTTP/1.1 201 Created"
+.2026-12-07 15:52:11,114 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,142 INFO HTTP Request: POST http://testserver/api/notices/BIZINFO:1/reports "HTTP/1.1 422 Unprocessable Content"
+.2026-12-07 15:52:11,144 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,162 INFO HTTP Request: POST http://testserver/api/notices/BIZINFO:1/reports "HTTP/1.1 201 Created"
+2026-12-07 15:52:11,178 INFO HTTP Request: POST http://testserver/api/notices/BIZINFO:1/reports "HTTP/1.1 201 Created"
+2026-12-07 15:52:11,190 INFO HTTP Request: POST http://testserver/api/notices/BIZINFO:1/reports "HTTP/1.1 201 Created"
+2026-12-07 15:52:11,194 INFO HTTP Request: POST http://testserver/api/notices/BIZINFO:1/reports "HTTP/1.1 201 Created"
+2026-12-07 15:52:11,199 INFO HTTP Request: POST http://testserver/api/notices/BIZINFO:1/reports "HTTP/1.1 201 Created"
+2026-12-07 15:52:11,203 INFO HTTP Request: POST http://testserver/api/notices/BIZINFO:1/reports "HTTP/1.1 429 Too Many Requests"
+.2026-12-07 15:52:11,206 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.2026-12-07 15:52:11,209 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,221 INFO HTTP Request: GET http://testserver/api/auth/config "HTTP/1.1 200 OK"
+.2026-12-07 15:52:11,223 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,228 INFO HTTP Request: GET http://testserver/api/auth/config "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,228 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,250 INFO HTTP Request: GET http://testserver/api/auth/config "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,252 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,264 INFO HTTP Request: GET http://testserver/api/auth/config "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,267 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,280 INFO HTTP Request: GET http://testserver/api/auth/config "HTTP/1.1 200 OK"
+.2026-12-07 15:52:11,282 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,302 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,304 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,317 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,319 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,344 WARNING admin_denied user=11111111-2222-3333-4444-555555555555 dev=False
+2026-12-07 15:52:11,345 INFO HTTP Request: GET http://testserver/api/admin/reviews "HTTP/1.1 403 Forbidden"
+.2026-12-07 15:52:11,348 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,361 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 200 OK"
+.2026-12-07 15:52:11,364 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,376 WARNING jwks unavailable: PyJWKClientConnectionError
+2026-12-07 15:52:11,378 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 503 Service Unavailable"
+.2026-12-07 15:52:11,380 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,394 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 200 OK"
+.2026-12-07 15:52:11,396 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,409 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 503 Service Unavailable"
+.2026-12-07 15:52:11,413 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,427 INFO invalid token: InvalidSignatureError
+2026-12-07 15:52:11,428 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 401 Unauthorized"
+2026-12-07 15:52:11,428 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 401 Unauthorized"
+2026-12-07 15:52:11,428 INFO invalid token: InvalidAudienceError
+2026-12-07 15:52:11,428 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 401 Unauthorized"
+2026-12-07 15:52:11,428 INFO invalid token: InvalidIssuerError
+2026-12-07 15:52:11,428 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 401 Unauthorized"
+2026-12-07 15:52:11,446 INFO invalid token: MissingRequiredClaimError
+2026-12-07 15:52:11,447 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 401 Unauthorized"
+2026-12-07 15:52:11,451 INFO invalid token: InvalidTokenError
+2026-12-07 15:52:11,451 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 401 Unauthorized"
+2026-12-07 15:52:11,455 INFO invalid token: InvalidTokenError
+2026-12-07 15:52:11,455 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 401 Unauthorized"
+2026-12-07 15:52:11,460 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 401 Unauthorized"
+2026-12-07 15:52:11,465 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 401 Unauthorized"
+.2026-12-07 15:52:11,467 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,480 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,485 INFO invalid token: InvalidSignatureError
+2026-12-07 15:52:11,485 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 401 Unauthorized"
+2026-12-07 15:52:11,489 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 200 OK"
+.2026-12-07 15:52:11,492 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,496 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 200 OK"
+............2026-12-07 15:52:11,524 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,544 INFO HTTP Request: GET http://testserver/api/notices "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,548 INFO HTTP Request: POST http://testserver/api/eligibility "HTTP/1.1 200 OK"
+.2026-12-07 15:52:11,549 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,565 INFO HTTP Request: GET http://testserver/api/meta "HTTP/1.1 200 OK"
+.2026-12-07 15:52:11,565 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,594 WARNING admin_denied user=local-dev dev=True
+2026-12-07 15:52:11,594 INFO HTTP Request: GET http://testserver/api/admin/status "HTTP/1.1 403 Forbidden"
+2026-12-07 15:52:11,755 INFO HTTP Request: GET http://testserver/api/admin/status "HTTP/1.1 200 OK"
+.....2026-12-07 15:52:11,762 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,782 INFO HTTP Request: POST http://testserver/api/eligibility/N:1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,791 INFO HTTP Request: POST http://testserver/api/eligibility/N:2 "HTTP/1.1 404 Not Found"
+....2026-12-07 15:52:11,792 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,805 INFO HTTP Request: POST http://testserver/api/eligibility/N:1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,811 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,819 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,825 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 409 Conflict"
+2026-12-07 15:52:11,828 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 422 Unprocessable Content"
+.2026-12-07 15:52:11,828 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,847 INFO HTTP Request: POST http://testserver/api/eligibility/N:1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,854 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 404 Not Found"
+.2026-12-07 15:52:11,855 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,866 INFO HTTP Request: POST http://testserver/api/eligibility/N:1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,872 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:11,879 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:11,886 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:11,892 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:11,894 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:11,894 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:11,911 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:11,917 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:11,924 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:11,930 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:11,937 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:11,943 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:11,950 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:11,956 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:11,961 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 200 OK"
+.2026-12-07 15:52:11,961 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:11,974 INFO HTTP Request: POST http://testserver/api/eligibility "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,982 INFO HTTP Request: POST http://testserver/api/eligibility/N:1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,988 INFO HTTP Request: GET http://testserver/api/eligibility/N:1?evaluation_id=ev_13f578259bf39e691836fcb5 "HTTP/1.1 200 OK"
+2026-12-07 15:52:11,994 INFO HTTP Request: GET http://testserver/api/eligibility/N:1/path?evaluation_id=ev_13f578259bf39e691836fcb5 "HTTP/1.1 200 OK"
+2026-12-07 15:52:12,008 INFO HTTP Request: GET http://testserver/api/notices/N:1/spans?evaluation_id=ev_13f578259bf39e691836fcb5 "HTTP/1.1 200 OK"
+2026-12-07 15:52:12,014 INFO HTTP Request: GET http://testserver/api/eligibility/N:1?evaluation_id=ev_unknown "HTTP/1.1 410 Gone"
+....2026-12-07 15:52:12,015 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:12,028 INFO HTTP Request: POST http://testserver/api/eligibility "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:12,041 INFO HTTP Request: GET http://testserver/api/notices?q=123-45-67890 "HTTP/1.1 422 Unprocessable Content"
+...2026-12-07 15:52:12,042 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:12,054 INFO HTTP Request: POST http://testserver/api/eligibility/N "HTTP/1.1 200 OK"
+2026-12-07 15:52:12,060 INFO HTTP Request: GET http://testserver/api/eligibility/N/path?evaluation_id=ev_0a29ab8f4687d87e6b43a15d "HTTP/1.1 200 OK"
+.....2026-12-07 15:52:12,084 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:12,097 INFO HTTP Request: POST http://testserver/api/admin/reprocess "HTTP/1.1 202 Accepted"
+2026-12-07 15:52:12,441 INFO HTTP Request: POST http://testserver/api/admin/reprocess "HTTP/1.1 409 Conflict"
+2026-12-07 15:52:12,452 INFO HTTP Request: GET http://testserver/api/admin/reprocess/rp_d1de9b7eb0ca4a34 "HTTP/1.1 200 OK"
+2026-12-07 15:52:12,460 INFO HTTP Request: GET http://testserver/api/admin/reprocess/rp_none "HTTP/1.1 404 Not Found"
+.2026-12-07 15:52:12,465 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:12,486 WARNING admin_denied user=local-dev dev=True
+2026-12-07 15:52:12,487 INFO HTTP Request: POST http://testserver/api/admin/reprocess "HTTP/1.1 403 Forbidden"
+.2026-12-07 15:52:12,491 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:12,513 INFO HTTP Request: POST http://testserver/api/admin/reprocess "HTTP/1.1 501 Not Implemented"
+2026-12-07 15:52:12,520 INFO HTTP Request: POST http://testserver/api/admin/reprocess "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:12,527 INFO HTTP Request: POST http://testserver/api/admin/reprocess "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:12,533 INFO HTTP Request: POST http://testserver/api/admin/reprocess "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:12,539 INFO HTTP Request: POST http://testserver/api/admin/reprocess "HTTP/1.1 422 Unprocessable Content"
+...2026-12-07 15:52:12,546 INFO HTTP Request: GET http://testserver/api/notices/BIZINFO:SECRET-ID-123 "HTTP/1.1 200 OK"
+2026-12-07 15:52:12,549 INFO HTTP Request: GET http://testserver/nope "HTTP/1.1 404 Not Found"
+2026-12-07 15:52:12,553 INFO HTTP Request: GET http://testserver/metrics "HTTP/1.1 200 OK"
+.2026-12-07 15:52:12,557 INFO HTTP Request: GET http://testserver/metrics "HTTP/1.1 404 Not Found"
+2026-12-07 15:52:12,560 INFO HTTP Request: GET http://testserver/metrics "HTTP/1.1 401 Unauthorized"
+2026-12-07 15:52:12,563 INFO HTTP Request: GET http://testserver/metrics "HTTP/1.1 401 Unauthorized"
+2026-12-07 15:52:12,563 INFO HTTP Request: GET http://testserver/metrics "HTTP/1.1 200 OK"
+.2026-12-07 15:52:12,583 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:12,588 INFO HTTP Request: GET http://testserver/health "HTTP/1.1 200 OK"
+2026-12-07 15:52:12,596 INFO HTTP Request: GET http://testserver/metrics "HTTP/1.1 200 OK"
+............................................[15:52:15]   SKIP dense_index {"reason": "EMBED_MODEL·EMBED_BASE_URL 없음"}
+[15:52:15]   SKIP dense_index {"reason": "--no-embed"}
+.....................................2026-12-07 15:52:16,008 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:16,042 INFO HTTP Request: GET http://testserver/api/me/alerts "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,042 INFO HTTP Request: PUT http://testserver/api/me/alerts "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,042 INFO HTTP Request: PUT http://testserver/api/me/alerts "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,057 INFO HTTP Request: GET http://testserver/api/me/alerts "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,062 INFO HTTP Request: PUT http://testserver/api/me/alerts "HTTP/1.1 200 OK"
+.2026-12-07 15:52:16,063 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:16,115 INFO HTTP Request: PUT http://testserver/api/me/alerts "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:16,120 INFO HTTP Request: PUT http://testserver/api/me/alerts "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:16,130 INFO HTTP Request: PUT http://testserver/api/me/alerts "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:16,138 INFO HTTP Request: PUT http://testserver/api/me/alerts "HTTP/1.1 422 Unprocessable Content"
+.2026-12-07 15:52:16,140 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:16,192 INFO HTTP Request: PUT http://testserver/api/me/condition "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:16,198 INFO HTTP Request: PUT http://testserver/api/me/condition "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:16,203 INFO HTTP Request: PUT http://testserver/api/me/condition "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:16,209 INFO HTTP Request: PUT http://testserver/api/me/condition "HTTP/1.1 422 Unprocessable Content"
+.2026-12-07 15:52:16,210 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:16,242 INFO HTTP Request: GET http://testserver/api/me/condition "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,242 INFO HTTP Request: PUT http://testserver/api/me/condition "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,242 INFO HTTP Request: PUT http://testserver/api/me/condition "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,260 INFO HTTP Request: GET http://testserver/api/me/condition "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,263 INFO HTTP Request: GET http://testserver/api/me/alerts "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,267 INFO HTTP Request: DELETE http://testserver/api/me/condition "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,271 INFO HTTP Request: GET http://testserver/api/me/condition "HTTP/1.1 200 OK"
+.2026-12-07 15:52:16,272 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:16,306 INFO HTTP Request: GET http://testserver/api/me/alerts "HTTP/1.1 503 Service Unavailable"
+.2026-12-07 15:52:16,308 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:16,339 INFO HTTP Request: GET http://testserver/api/me/saved-notices "HTTP/1.1 401 Unauthorized"
+.2026-12-07 15:52:16,341 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:16,374 INFO HTTP Request: PUT http://testserver/api/me/saved-notices/%2E%2E%3Bdrop "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:16,378 INFO HTTP Request: PUT http://testserver/api/me/saved-notices/N:new "HTTP/1.1 409 Conflict"
+2026-12-07 15:52:16,383 INFO HTTP Request: PUT http://testserver/api/me/saved-notices/N:1 "HTTP/1.1 200 OK"
+.2026-12-07 15:52:16,384 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:16,416 INFO HTTP Request: PUT http://testserver/api/me/saved-notices/BIZINFO:PBLN_1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,421 INFO HTTP Request: PUT http://testserver/api/me/saved-notices/BIZINFO:PBLN_1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,424 INFO HTTP Request: PUT http://testserver/api/me/saved-notices/KSTARTUP:9 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,428 INFO HTTP Request: GET http://testserver/api/me/saved-notices "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,432 INFO HTTP Request: DELETE http://testserver/api/me/saved-notices/BIZINFO:PBLN_1 "HTTP/1.1 200 OK"
+.2026-12-07 15:52:16,434 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:16,465 WARNING supabase saved_notices: HTTP 500 XX000
+2026-12-07 15:52:16,465 INFO HTTP Request: GET http://testserver/api/me/saved-notices "HTTP/1.1 503 Service Unavailable"
+2026-12-07 15:52:16,470 INFO HTTP Request: GET http://testserver/api/me/alerts "HTTP/1.1 503 Service Unavailable"
+.2026-12-07 15:52:16,471 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:16,508 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,509 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t2 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,509 INFO HTTP Request: DELETE http://testserver/api/me/chat-threads/t1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,522 INFO HTTP Request: DELETE http://testserver/api/me/chat-threads "HTTP/1.1 200 OK"
+.2026-12-07 15:52:16,524 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:16,560 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t0 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,565 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,570 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t2 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,574 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t3 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,578 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t4 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,582 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t5 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,587 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t6 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,593 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t7 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,597 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t8 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,602 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t9 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,606 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t10 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,610 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t11 "HTTP/1.1 200 OK"
+.2026-12-07 15:52:16,611 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:16,642 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,642 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t2 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,642 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:16,658 INFO HTTP Request: GET http://testserver/api/me/chat-threads "HTTP/1.1 200 OK"
+.2026-12-07 15:52:16,660 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:16,695 INFO HTTP Request: GET http://testserver/api/me/chat-threads "HTTP/1.1 503 Service Unavailable"
+2026-12-07 15:52:16,699 WARNING supabase chat_threads: HTTP 500 XX000
+2026-12-07 15:52:16,699 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t1 "HTTP/1.1 503 Service Unavailable"
+.2026-12-07 15:52:16,700 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:16,735 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/bad%20id "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:16,739 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t1 "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:16,744 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t1 "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:16,756 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/t1 "HTTP/1.1 413 Content Too Large"
+...........................2026-12-07 15:52:22,815 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,253 INFO HTTP Request: POST http://testserver/api/alerts/unsubscribe?t=preview "HTTP/1.1 400 Bad Request"
+2026-12-07 15:52:23,258 INFO HTTP Request: POST http://testserver/api/alerts/unsubscribe?t=00000000-0000-0000-0000-00000000000a.tYOIKW-bXE8V6vWWaNIbljld "HTTP/1.1 400 Bad Request"
+2026-12-07 15:52:23,262 INFO HTTP Request: POST http://testserver/api/alerts/unsubscribe?t=00000000-0000-0000-0000-00000000000b.MsE-3neegF1oMGgno60Sg0f5 "HTTP/1.1 400 Bad Request"
+.2026-12-07 15:52:23,263 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,298 INFO HTTP Request: GET http://testserver/api/alerts/unsubscribe?t=00000000-0000-0000-0000-00000000000a.MsE-3neegF1oMGgno60Sg0f5 "HTTP/1.1 405 Method Not Allowed"
+.2026-12-07 15:52:23,300 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,336 INFO alert unsubscribe via mail link
+2026-12-07 15:52:23,337 INFO HTTP Request: POST http://testserver/api/alerts/unsubscribe?t=00000000-0000-0000-0000-00000000000a.MsE-3neegF1oMGgno60Sg0f5 "HTTP/1.1 200 OK"
+2026-12-07 15:52:23,341 INFO alert unsubscribe via mail link
+2026-12-07 15:52:23,341 INFO HTTP Request: POST http://testserver/api/alerts/unsubscribe?t=00000000-0000-0000-0000-00000000000a.MsE-3neegF1oMGgno60Sg0f5 "HTTP/1.1 200 OK"
+.....2026-12-07 15:52:23,343 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,355 INFO account deleted (files=2)
+2026-12-07 15:52:23,356 INFO HTTP Request: DELETE http://testserver/api/me/account "HTTP/1.1 200 OK"
+.2026-12-07 15:52:23,357 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,371 INFO HTTP Request: DELETE http://testserver/api/me/account "HTTP/1.1 503 Service Unavailable"
+.2026-12-07 15:52:23,371 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,385 WARNING account delete failed: storage delete: HTTP 500
+2026-12-07 15:52:23,386 INFO HTTP Request: DELETE http://testserver/api/me/account "HTTP/1.1 502 Bad Gateway"
+.2026-12-07 15:52:23,388 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,399 WARNING account delete failed: storage delete: files remain
+2026-12-07 15:52:23,400 INFO HTTP Request: DELETE http://testserver/api/me/account "HTTP/1.1 502 Bad Gateway"
+.2026-12-07 15:52:23,401 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,414 INFO HTTP Request: DELETE http://testserver/api/me/account "HTTP/1.1 400 Bad Request"
+2026-12-07 15:52:23,420 INFO HTTP Request: DELETE http://testserver/api/me/account "HTTP/1.1 400 Bad Request"
+.2026-12-07 15:52:23,421 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,433 INFO account deleted (files=123)
+2026-12-07 15:52:23,434 INFO HTTP Request: DELETE http://testserver/api/me/account "HTTP/1.1 200 OK"
+.2026-12-07 15:52:23,436 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,437 INFO account deleted (files=2)
+2026-12-07 15:52:23,437 INFO HTTP Request: DELETE http://testserver/api/me/account "HTTP/1.1 200 OK"
+.2026-12-07 15:52:23,437 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,463 INFO account deleted (files=250)
+2026-12-07 15:52:23,463 INFO HTTP Request: DELETE http://testserver/api/me/account "HTTP/1.1 200 OK"
+.2026-12-07 15:52:23,465 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,478 INFO HTTP Request: DELETE http://testserver/api/me/account "HTTP/1.1 401 Unauthorized"
+..........2026-12-07 15:52:23,484 WARNING deploy check: SUPABASE_URL이 없습니다. 로그인 토큰을 검증할 수 없어 로그인이 필요한 API가 모두 막힙니다.
+2026-12-07 15:52:23,484 WARNING deploy check: SUPABASE_KEY가 publishable 키가 아닙니다. 웹 로그인 화면이 꺼집니다.
+2026-12-07 15:52:23,484 WARNING deploy check: ADMIN_EMAILS·ADMIN_USER_IDS가 비어 있습니다. 관리자 화면(검수 큐)에 아무도 못 들어갑니다.
+2026-12-07 15:52:23,484 WARNING deploy check: OPENAI_API_KEY도 VLLM_BASE_URL·VLLM_MODEL도 없습니다. 판정은 되지만 설명 문장이 고정 문구로만 나갑니다.
+2026-12-07 15:52:23,484 WARNING deploy check: NEO4J_* 설정이 없습니다. 근거 경로 그래프와 용어 정의가 빠집니다.
+2026-12-07 15:52:23,485 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,488 INFO HTTP Request: POST http://testserver/api/eligibility "HTTP/1.1 413 Content Too Large"
+..2026-12-07 15:52:23,494 INFO HTTP Request: POST http://testserver/echo "HTTP/1.1 200 OK"
+2026-12-07 15:52:23,496 INFO HTTP Request: POST http://testserver/echo "HTTP/1.1 413 Content Too Large"
+..2026-12-07 15:52:23,500 WARNING deploy check: SUPABASE_URL이 없습니다. 로그인 토큰을 검증할 수 없어 로그인이 필요한 API가 모두 막힙니다.
+2026-12-07 15:52:23,500 WARNING deploy check: SUPABASE_KEY가 publishable 키가 아닙니다. 웹 로그인 화면이 꺼집니다.
+2026-12-07 15:52:23,500 WARNING deploy check: ADMIN_EMAILS·ADMIN_USER_IDS가 비어 있습니다. 관리자 화면(검수 큐)에 아무도 못 들어갑니다.
+2026-12-07 15:52:23,500 WARNING deploy check: OPENAI_API_KEY도 VLLM_BASE_URL·VLLM_MODEL도 없습니다. 판정은 되지만 설명 문장이 고정 문구로만 나갑니다.
+2026-12-07 15:52:23,500 WARNING deploy check: NEO4J_* 설정이 없습니다. 근거 경로 그래프와 용어 정의가 빠집니다.
+2026-12-07 15:52:23,500 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,504 INFO HTTP Request: POST http://testserver/api/chat "HTTP/1.1 429 Too Many Requests"
+....2026-12-07 15:52:23,504 WARNING deploy check: SUPABASE_URL이 없습니다. 로그인 토큰을 검증할 수 없어 로그인이 필요한 API가 모두 막힙니다.
+2026-12-07 15:52:23,504 WARNING deploy check: SUPABASE_KEY가 publishable 키가 아닙니다. 웹 로그인 화면이 꺼집니다.
+2026-12-07 15:52:23,504 WARNING deploy check: ADMIN_EMAILS·ADMIN_USER_IDS가 비어 있습니다. 관리자 화면(검수 큐)에 아무도 못 들어갑니다.
+2026-12-07 15:52:23,504 WARNING deploy check: OPENAI_API_KEY도 VLLM_BASE_URL·VLLM_MODEL도 없습니다. 판정은 되지만 설명 문장이 고정 문구로만 나갑니다.
+2026-12-07 15:52:23,504 WARNING deploy check: NEO4J_* 설정이 없습니다. 근거 경로 그래프와 용어 정의가 빠집니다.
+2026-12-07 15:52:23,504 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,609 INFO HTTP Request: GET http://testserver/openapi.json "HTTP/1.1 200 OK"
+2026-12-07 15:52:23,612 ERROR deploy check: SUPABASE_KEY가 publishable 키가 아닙니다. 웹 로그인 화면이 꺼집니다.
+2026-12-07 15:52:23,612 ERROR deploy check: ADMIN_EMAILS·ADMIN_USER_IDS가 비어 있습니다. 관리자 화면(검수 큐)에 아무도 못 들어갑니다.
+2026-12-07 15:52:23,613 WARNING deploy check: APP_CORS_ORIGINS에 *나 localhost가 있습니다. 브라우저는 웹 서버만 부르므로 배포 웹 주소만 두세요.
+2026-12-07 15:52:23,613 WARNING deploy check: OPENAI_API_KEY도 VLLM_BASE_URL·VLLM_MODEL도 없습니다. 판정은 되지만 설명 문장이 고정 문구로만 나갑니다.
+2026-12-07 15:52:23,613 WARNING deploy check: NEO4J_* 설정이 없습니다. 근거 경로 그래프와 용어 정의가 빠집니다.
+2026-12-07 15:52:23,613 WARNING deploy check: METRICS_TOKEN이 없습니다. /metrics가 닫혀(404) 모니터링 수집기가 지표를 읽지 못합니다.
+2026-12-07 15:52:23,613 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,637 INFO HTTP Request: GET http://testserver/docs "HTTP/1.1 404 Not Found"
+2026-12-07 15:52:23,637 INFO HTTP Request: GET http://testserver/redoc "HTTP/1.1 404 Not Found"
+2026-12-07 15:52:23,654 INFO HTTP Request: GET http://testserver/openapi.json "HTTP/1.1 404 Not Found"
+.2026-12-07 15:52:23,656 WARNING deploy check: SUPABASE_URL이 없습니다. 로그인 토큰을 검증할 수 없어 로그인이 필요한 API가 모두 막힙니다.
+2026-12-07 15:52:23,656 WARNING deploy check: SUPABASE_KEY가 publishable 키가 아닙니다. 웹 로그인 화면이 꺼집니다.
+2026-12-07 15:52:23,656 WARNING deploy check: ADMIN_EMAILS·ADMIN_USER_IDS가 비어 있습니다. 관리자 화면(검수 큐)에 아무도 못 들어갑니다.
+2026-12-07 15:52:23,656 WARNING deploy check: OPENAI_API_KEY도 VLLM_BASE_URL·VLLM_MODEL도 없습니다. 판정은 되지만 설명 문장이 고정 문구로만 나갑니다.
+2026-12-07 15:52:23,656 WARNING deploy check: NEO4J_* 설정이 없습니다. 근거 경로 그래프와 용어 정의가 빠집니다.
+2026-12-07 15:52:23,656 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,661 INFO HTTP Request: GET http://testserver/health/llm "HTTP/1.1 200 OK"
+2026-12-07 15:52:23,664 INFO HTTP Request: GET http://testserver/health/llm "HTTP/1.1 200 OK"
+2026-12-07 15:52:23,667 INFO HTTP Request: GET http://testserver/health/llm "HTTP/1.1 200 OK"
+2026-12-07 15:52:23,672 INFO HTTP Request: GET http://testserver/health/llm "HTTP/1.1 200 OK"
+2026-12-07 15:52:23,675 INFO HTTP Request: GET http://testserver/health/llm "HTTP/1.1 200 OK"
+.2026-12-07 15:52:23,677 WARNING deploy check: SUPABASE_URL이 없습니다. 로그인 토큰을 검증할 수 없어 로그인이 필요한 API가 모두 막힙니다.
+2026-12-07 15:52:23,677 WARNING deploy check: SUPABASE_KEY가 publishable 키가 아닙니다. 웹 로그인 화면이 꺼집니다.
+2026-12-07 15:52:23,677 WARNING deploy check: ADMIN_EMAILS·ADMIN_USER_IDS가 비어 있습니다. 관리자 화면(검수 큐)에 아무도 못 들어갑니다.
+2026-12-07 15:52:23,677 WARNING deploy check: OPENAI_API_KEY도 VLLM_BASE_URL·VLLM_MODEL도 없습니다. 판정은 되지만 설명 문장이 고정 문구로만 나갑니다.
+2026-12-07 15:52:23,677 WARNING deploy check: NEO4J_* 설정이 없습니다. 근거 경로 그래프와 용어 정의가 빠집니다.
+2026-12-07 15:52:23,677 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,703 INFO HTTP Request: GET http://testserver/api/admin/reviews?q=%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80 "HTTP/1.1 422 Unprocessable Content"
+..2026-12-07 15:52:23,704 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:23,725 WARNING admin_denied user=local-dev dev=True
+2026-12-07 15:52:23,726 INFO HTTP Request: GET http://testserver/api/admin/monitoring "HTTP/1.1 403 Forbidden"
+2026-12-07 15:52:23,731 INFO HTTP Request: GET http://testserver/health "HTTP/1.1 200 OK"
+2026-12-07 15:52:23,742 INFO HTTP Request: GET http://testserver/api/admin/monitoring "HTTP/1.1 200 OK"
+.....................2026-12-07 15:52:23,791 WARNING text2cypher run failed: RuntimeError
+.2026-12-07 15:52:23,800 WARNING text2cypher rejected (UNKNOWN_PARAM:notice_id), attempt 1
+2026-12-07 15:52:23,802 WARNING text2cypher rejected (UNKNOWN_PARAM:notice_id), attempt 2
+.2026-12-07 15:52:23,821 WARNING text2cypher rejected (EMPTY_OR_NONE), attempt 1
+.2026-12-07 15:52:23,832 WARNING text2cypher rejected (LIMIT_TOO_LARGE), attempt 1
+.2026-12-07 15:52:23,849 WARNING text2cypher rejected (FORBIDDEN:DETACH), attempt 1
+2026-12-07 15:52:23,851 WARNING text2cypher rejected (FORBIDDEN:SET), attempt 2
+...........2026-12-07 15:52:23,862 WARNING text2cypher rejected (PUBLIC_NODE_LABEL_REQUIRED), attempt 1
+2026-12-07 15:52:23,864 WARNING text2cypher rejected (PUBLIC_NODE_LABEL_REQUIRED), attempt 2
+.2026-12-07 15:52:23,888 WARNING text2cypher rejected database result fields
+.2026-12-07 15:52:23,894 WARNING text2cypher rejected (FORBIDDEN:SET), attempt 1
+2026-12-07 15:52:23,895 WARNING text2cypher rejected (EMPTY_OR_NONE), attempt 2
+...............................................................................................................................................2026-12-07 15:52:25,080 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.2026-12-07 15:52:25,081 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+.2026-12-07 15:52:25,173 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,185 INFO account deleted (files=1)
+2026-12-07 15:52:25,185 INFO HTTP Request: DELETE http://testserver/api/me/account "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,187 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,222 INFO HTTP Request: DELETE http://testserver/api/me/chat-threads "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,223 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,258 INFO HTTP Request: DELETE http://testserver/api/me/chat-threads/thread-a1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,259 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,291 INFO HTTP Request: DELETE http://testserver/api/me/condition "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,293 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,326 INFO HTTP Request: DELETE http://testserver/api/me/saved-notices/BIZINFO:PBLN_A1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,327 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,338 INFO HTTP Request: GET http://testserver/api/me "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,340 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,372 INFO HTTP Request: GET http://testserver/api/me/alerts "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,374 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,410 INFO HTTP Request: GET http://testserver/api/me/chat-threads "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,411 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,436 INFO HTTP Request: GET http://testserver/api/me/condition "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,436 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,476 INFO HTTP Request: GET http://testserver/api/me/saved-notices "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,477 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,503 INFO HTTP Request: PUT http://testserver/api/me/alerts "HTTP/1.1 422 Unprocessable Content"
+2026-12-07 15:52:25,503 INFO HTTP Request: PUT http://testserver/api/me/alerts "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,503 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,549 INFO HTTP Request: PUT http://testserver/api/me/chat-threads/thread-a1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,550 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,583 INFO HTTP Request: PUT http://testserver/api/me/condition "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,584 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,616 INFO HTTP Request: PUT http://testserver/api/me/saved-notices/BIZINFO:PBLN_A1 "HTTP/1.1 200 OK"
+........2026-12-07 15:52:25,621 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,629 INFO HTTP Request: POST http://testserver/api/eligibility/SYN:CERT "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,634 INFO HTTP Request: POST http://testserver/api/eligibility/SYN:CERT "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,636 INFO HTTP Request: POST http://testserver/api/eligibility/SYN:CERT "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,636 INFO HTTP Request: GET http://testserver/api/eligibility/SYN:CERT?evaluation_id=ev_4b9df5292d0f41c707de8729 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,636 INFO HTTP Request: GET http://testserver/api/eligibility/SYN:CERT/path?evaluation_id=ev_4b9df5292d0f41c707de8729 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,653 INFO HTTP Request: GET http://testserver/api/eligibility/SYN:CERT?evaluation_id=ev_f9ea7f7ec93461f5d8815ff2 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,657 INFO HTTP Request: GET http://testserver/api/eligibility/SYN:CERT/path?evaluation_id=ev_f9ea7f7ec93461f5d8815ff2 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,661 INFO HTTP Request: GET http://testserver/api/eligibility/SYN:CERT?evaluation_id=ev_a1f40c9414532e081d40be64 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,665 INFO HTTP Request: GET http://testserver/api/eligibility/SYN:CERT/path?evaluation_id=ev_a1f40c9414532e081d40be64 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,669 INFO HTTP Request: POST http://testserver/api/eligibility/SYN:CERT "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,674 INFO HTTP Request: POST http://testserver/api/eligibility/SYN:CERT "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,678 INFO HTTP Request: POST http://testserver/api/eligibility/SYN:CERT "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,682 INFO HTTP Request: GET http://testserver/api/eligibility/SYN:CERT?evaluation_id=ev_a1f40c9414532e081d40be64 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,687 INFO HTTP Request: GET http://testserver/api/eligibility/SYN:CERT/path?evaluation_id=ev_a1f40c9414532e081d40be64 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,692 INFO HTTP Request: GET http://testserver/api/eligibility/SYN:CERT?evaluation_id=ev_f9ea7f7ec93461f5d8815ff2 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,697 INFO HTTP Request: GET http://testserver/api/eligibility/SYN:CERT/path?evaluation_id=ev_f9ea7f7ec93461f5d8815ff2 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,702 INFO HTTP Request: GET http://testserver/api/eligibility/SYN:CERT?evaluation_id=ev_4b9df5292d0f41c707de8729 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,702 INFO HTTP Request: GET http://testserver/api/eligibility/SYN:CERT/path?evaluation_id=ev_4b9df5292d0f41c707de8729 "HTTP/1.1 200 OK"
+.2026-12-07 15:52:25,702 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,719 INFO HTTP Request: POST http://testserver/api/eligibility/N:1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,724 INFO HTTP Request: GET http://testserver/api/eligibility/N:1?evaluation_id=ev_2d57b80a2836023f32dd23b0 "HTTP/1.1 410 Gone"
+.2026-12-07 15:52:25,725 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,738 INFO HTTP Request: POST http://testserver/api/eligibility/N:1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,747 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,754 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,759 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 410 Gone"
+2026-12-07 15:52:25,765 INFO HTTP Request: POST http://testserver/api/eligibility/N:1 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,771 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 200 OK"
+.2026-12-07 15:52:25,772 WARNING deploy check: 검수 큐(data/reviews/requirements/queue.jsonl)가 없습니다. 검수 화면이 503을 냅니다(build로 만든다).
+2026-12-07 15:52:25,784 WARNING OTEL_SDK_DISABLED is set. Langfuse tracing will be disabled and no traces will appear in the UI.
+2026-12-07 15:52:25,786 INFO HTTP Request: POST http://testserver/api/eligibility "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,792 INFO HTTP Request: GET http://testserver/api/eligibility/N:1?evaluation_id=ev_000000000000000000000000 "HTTP/1.1 410 Gone"
+2026-12-07 15:52:25,799 INFO HTTP Request: GET http://testserver/api/eligibility/N:1/path?evaluation_id=ev_000000000000000000000000 "HTTP/1.1 410 Gone"
+2026-12-07 15:52:25,813 INFO HTTP Request: GET http://testserver/api/notices/N:1/spans?evaluation_id=ev_000000000000000000000000 "HTTP/1.1 410 Gone"
+2026-12-07 15:52:25,818 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 410 Gone"
+2026-12-07 15:52:25,825 INFO HTTP Request: GET http://testserver/api/eligibility/N:1?evaluation_id=ev_13f578259bf39e691836fcb5 "HTTP/1.1 410 Gone"
+2026-12-07 15:52:25,831 INFO HTTP Request: GET http://testserver/api/eligibility/N:1/path?evaluation_id=ev_13f578259bf39e691836fcb5 "HTTP/1.1 410 Gone"
+2026-12-07 15:52:25,836 INFO HTTP Request: GET http://testserver/api/notices/N:1/spans?evaluation_id=ev_13f578259bf39e691836fcb5 "HTTP/1.1 410 Gone"
+2026-12-07 15:52:25,836 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 410 Gone"
+2026-12-07 15:52:25,836 INFO HTTP Request: GET http://testserver/api/eligibility/N:1?evaluation_id=ev_13f578259bf39e691836fcb5 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,853 INFO HTTP Request: GET http://testserver/api/eligibility/N:1/path?evaluation_id=ev_13f578259bf39e691836fcb5 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,857 INFO HTTP Request: GET http://testserver/api/notices/N:1/spans?evaluation_id=ev_13f578259bf39e691836fcb5 "HTTP/1.1 200 OK"
+2026-12-07 15:52:25,863 INFO HTTP Request: POST http://testserver/api/eligibility/clarify "HTTP/1.1 200 OK"
+............................{
+ "as_of": "2026-12-03",
+ "seed": 20261203,
+ "per_notice": 300,
+ "requested_notices": 1,
+ "evaluated_notices": 0,
+ "skipped_notice_count": 1,
+ "skipped_notices": [
+  {
+   "notice_id": "MISSING",
+   "reason": "missing_from_snapshot"
+  }
+ ],
+ "coverage_complete": false,
+ "unique_conditions": 0,
+ "oracle_supported_unique_conditions": 0,
+ "oracle_unsupported_unique_conditions": 0,
+ "coverage_limit": "조건·논리 라벨에 대한 정책 일관성 검사. 사람이 직접 판정한 실제 자격 정확도가 아님. 날짜·정확한 개시일·대표자 연령·근로자 수·매출·상세 SME 사실·인증 만료 입력은 프로필 생성 범위 밖.",
+ "verdict_scope": "본문을 전부 검수했다고 가정한 시험 결과. 실제 서비스의 신청 가능 판정이나 완전한 최종 판정 정답 비교가 아님.",
+ "pairs": 0,
+ "conditions_checked": 0,
+ "requirements_checked": 0,
+ "condition_mismatch": 0,
+ "requirement_mismatch": 0,
+ "invariant_violations": 0,
+ "per_attribute": {},
+ "oracle_status_distribution": {},
+ "verdicts": {},
+ "mutations": {},
+ "baseline_passed": true,
+ "validation_passed": false,
+ "goldset": "C:\\Users\\Playdata\\AppData\\Local\\Temp\\tmpjrdo0fbx",
+ "missing_source_files": [],
+ "source_sha256": {
+  "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\tools\\verdict_oracle_check.py": "7658ff04a456d4ddd55c90181226ee2d347af08f8f0d0a149ea9c1cbf05520a8",
+  "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\tools\\graphrag\\evaluator.py": "32df477063523acc458e1d541827650b5532bec513f10751c72d249c696c3046",
+  "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\tools\\graphrag\\gold_bridge.py": "c0399281ea0d860ad0f08beede0879de068663007ed74cd0aaa25fdd49931bf5",
+  "C:\\Users\\Playdata\\AppData\\Local\\Temp\\tmpjrdo0fbx\\reviewed_condition_gold.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "C:\\Users\\Playdata\\AppData\\Local\\Temp\\tmpjrdo0fbx\\reviewed_logic_gold.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "source_unchanged_during_run": true
+}
+{
+ "as_of": "2026-12-03",
+ "seed": 20261203,
+ "per_notice": 300,
+ "requested_notices": 1,
+ "evaluated_notices": 1,
+ "skipped_notice_count": 0,
+ "skipped_notices": [],
+ "coverage_complete": true,
+ "unique_conditions": 1,
+ "oracle_supported_unique_conditions": 1,
+ "oracle_unsupported_unique_conditions": 0,
+ "coverage_limit": "조건·논리 라벨에 대한 정책 일관성 검사. 사람이 직접 판정한 실제 자격 정확도가 아님. 날짜·정확한 개시일·대표자 연령·근로자 수·매출·상세 SME 사실·인증 만료 입력은 프로필 생성 범위 밖.",
+ "verdict_scope": "본문을 전부 검수했다고 가정한 시험 결과. 실제 서비스의 신청 가능 판정이나 완전한 최종 판정 정답 비교가 아님.",
+ "pairs": 40,
+ "conditions_checked": 40,
+ "requirements_checked": 40,
+ "condition_mismatch": 24,
+ "requirement_mismatch": 24,
+ "invariant_violations": 24,
+ "per_attribute": {
+  "region:mismatch": 24,
+  "region:total": 40
+ },
+ "oracle_status_distribution": {
+  "region:SATISFIED": 16,
+  "region:UNKNOWN": 16,
+  "region:UNSATISFIED": 8
+ },
+ "verdicts": {
+  "ELIGIBLE": 40
+ },
+ "mutations": {},
+ "baseline_passed": false,
+ "validation_passed": false,
+ "goldset": "C:\\Users\\Playdata\\AppData\\Local\\Temp\\tmpjrdo0fbx",
+ "missing_source_files": [],
+ "source_sha256": {
+  "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\tools\\verdict_oracle_check.py": "7658ff04a456d4ddd55c90181226ee2d347af08f8f0d0a149ea9c1cbf05520a8",
+  "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\tools\\graphrag\\evaluator.py": "32df477063523acc458e1d541827650b5532bec513f10751c72d249c696c3046",
+  "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\tools\\graphrag\\gold_bridge.py": "c0399281ea0d860ad0f08beede0879de068663007ed74cd0aaa25fdd49931bf5",
+  "C:\\Users\\Playdata\\AppData\\Local\\Temp\\tmpjrdo0fbx\\reviewed_condition_gold.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "C:\\Users\\Playdata\\AppData\\Local\\Temp\\tmpjrdo0fbx\\reviewed_logic_gold.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "source_unchanged_during_run": true
+}
+  조건 불일치 {'notice': 'SYN:1', 'cond': 'r', 'attribute': 'region', 'oracle': 'UNKNOWN', 'judge': 'SATISFIED', 'count': 16}
+  조건 불일치 {'notice': 'SYN:1', 'cond': 'r', 'attribute': 'region', 'oracle': 'UNSATISFIED', 'judge': 'SATISFIED', 'count': 8}
+.usage: - [-h] [--gold-root GOLD_ROOT] [--gold-split GOLD_SPLIT]
+         [--as-of AS_OF] [--per-notice PER_NOTICE] [--seed SEED] [--mutants]
+         [--out OUT]
+-: error: --per-notice must be positive
+..{
+ "as_of": "2026-12-03",
+ "seed": 20261203,
+ "per_notice": 300,
+ "requested_notices": 0,
+ "evaluated_notices": 0,
+ "skipped_notice_count": 0,
+ "skipped_notices": [],
+ "coverage_complete": false,
+ "unique_conditions": 0,
+ "oracle_supported_unique_conditions": 0,
+ "oracle_unsupported_unique_conditions": 0,
+ "coverage_limit": "조건·논리 라벨에 대한 정책 일관성 검사. 사람이 직접 판정한 실제 자격 정확도가 아님. 날짜·정확한 개시일·대표자 연령·근로자 수·매출·상세 SME 사실·인증 만료 입력은 프로필 생성 범위 밖.",
+ "verdict_scope": "본문을 전부 검수했다고 가정한 시험 결과. 실제 서비스의 신청 가능 판정이나 완전한 최종 판정 정답 비교가 아님.",
+ "pairs": 0,
+ "conditions_checked": 0,
+ "requirements_checked": 0,
+ "condition_mismatch": 0,
+ "requirement_mismatch": 0,
+ "invariant_violations": 0,
+ "per_attribute": {},
+ "oracle_status_distribution": {},
+ "verdicts": {},
+ "mutations": {},
+ "baseline_passed": true,
+ "validation_passed": false,
+ "goldset": "C:\\Users\\Playdata\\AppData\\Local\\Temp\\tmp1y2_kjr2\\absent",
+ "missing_source_files": [
+  "C:\\Users\\Playdata\\AppData\\Local\\Temp\\tmp1y2_kjr2\\absent\\reviewed_condition_gold.jsonl",
+  "C:\\Users\\Playdata\\AppData\\Local\\Temp\\tmp1y2_kjr2\\absent\\reviewed_logic_gold.jsonl"
+ ],
+ "source_sha256": {
+  "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\tools\\verdict_oracle_check.py": "7658ff04a456d4ddd55c90181226ee2d347af08f8f0d0a149ea9c1cbf05520a8",
+  "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\tools\\graphrag\\evaluator.py": "32df477063523acc458e1d541827650b5532bec513f10751c72d249c696c3046",
+  "C:\\Users\\Playdata\\OneDrive\\Desktop\\mle-01-final-team2\\tools\\graphrag\\gold_bridge.py": "c0399281ea0d860ad0f08beede0879de068663007ed74cd0aaa25fdd49931bf5"
+ },
+ "source_unchanged_during_run": true
+}
+..............................
+----------------------------------------------------------------------
+Ran 626 tests in 23.943s
+
+OK
