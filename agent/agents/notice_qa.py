@@ -1174,26 +1174,58 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         if h.degraded:
             return _extractive(s, "template")
         known = set(context_ids(rel))
+        # 출력 가드(2026-12-08): 금지 표현(forbidden, 예: "…상담을 받을 수 있습니다")에 걸린 문장은 그 문장만 빼고 계속 받는다.
+        # 지어낸 근거 번호(citation)·모순(contradiction)은 예전처럼 그 자리에서 멈춘다.
+        # 근거 번호가 없는 문장(마무리 안내 등)은 근거 있는 문장이 나올 때까지 잡아 두었다가 함께 낸다:
+        # 근거 있는 문장이 하나도 안 남으면 빠진 문장이 인용한 원문 구역을 먼저 보여 주고 그 뒤에 붙이기 위해서다.
         buf, shown, blocked = "", [], None
+        pending: list[str] = []   # 아직 내보내지 않은 근거 없는 문장
+        dropped: list[str] = []   # 금지 표현으로 뺀 문장
+        cited_shown = False
+
+        def _cites(sent: str) -> list[str]:
+            return [c for c in CITATION.findall(normalize_citations(sent)) if c in known]
+
+        def _flush() -> None:
+            for p in pending:
+                _emit("token", agent="notice_qa", text=p + " ")
+                shown.append(p)
+            pending.clear()
+
+        def _take(sent: str) -> str | None:
+            nonlocal cited_shown
+            why = sentence_guard(sent, known, False)
+            if why == "forbidden":
+                dropped.append(sent)
+                return None
+            if why:
+                return why
+            if _cites(sent):
+                _flush()
+                _emit("token", agent="notice_qa", text=sent + " ")
+                shown.append(sent)
+                cited_shown = True
+            else:
+                pending.append(sent)
+            return None
+
         try:
             async with aclosing(h.tokens()) as tokens:
                 async for piece in tokens:
                     buf += piece
                     done, buf = split_sentences(buf)
                     for sent in done:
-                        if (blocked := sentence_guard(sent, known, False)):
+                        if (blocked := _take(sent)):
                             break
-                        _emit("token", agent="notice_qa", text=sent + " ")
-                        shown.append(sent)
                     if blocked:
                         break
-            if (not blocked and buf.strip()
-                    and (blocked := sentence_guard(buf, known, False)) is None):
-                _emit("token", agent="notice_qa", text=buf)
-                shown.append(buf)
+            if not blocked and buf.strip():
+                blocked = _take(buf)
         except LLMError as e:
             if h.usage:
                 _emit("usage", **h.usage)
+            if cited_shown:
+                _flush()
             if not shown:
                 return _extractive(s, type(e).__name__)
             _emit("banner", code="SERVICE_DEGRADED", text="설명 모델의 응답이 중단되었습니다.")
@@ -1203,8 +1235,29 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     "failures": {**s.get("failures", {}), "answer": type(e).__name__}, "tools_used": ["answer"]}
         if h.usage:
             _emit("usage", **h.usage)
+        quoted: list[str] = []
+        if not blocked and dropped and not cited_shown:
+            # 근거 있는 문장이 모두 빠졌다: 빠진 문장이 인용한 원문 구역을 모델 표현 없이 그대로 보여 준다
+            by_id = {c["chunk_id"]: c for h_ in rel for c in context_chunks(h_)}
+            for cid in dict.fromkeys(c for sent in dropped for c in _cites(sent)):
+                c = by_id.get(cid)
+                if c is not None and c.get("text", "").strip():
+                    quoted.append(f"· {display_section(c['section'])} 원문: {snippet(c['text'], None)} [{cid}]")
+            if quoted:
+                text = "공고 원문을 그대로 옮깁니다.\n" + "\n".join(quoted)
+                _emit("token", agent="notice_qa", source="template", text=text + "\n")
+                shown.append(text)
+            else:
+                blocked = "forbidden"  # 옮길 원문이 없다: 예전처럼 안전 문구
+        if not blocked:
+            _flush()
         update: dict = {"answer_text": " ".join(shown), "provider": h.provider, "fallback_depth": h.fallback_depth,
                         "outcome": "answered", "tools_used": ["answer"]}
+        if dropped and not blocked:
+            _emit("banner", code="OUTPUT_BLOCKED",
+                  text="단정으로 보일 수 있는 문장을 빼고 보여 드립니다." + (" 해당 내용은 공고 원문 그대로 옮겼습니다." if quoted else ""))
+            update.update(reason_code="OUTPUT_BLOCKED",
+                          failures={**s.get("failures", {}), "output_guard": f"forbidden_dropped:{len(dropped)}" + (":quoted" if quoted else "")})
         if blocked:
             _emit("banner", code="OUTPUT_BLOCKED", text="답변 일부를 안전 문구로 바꿨습니다.")
             _emit("token", agent="notice_qa", source="template",
