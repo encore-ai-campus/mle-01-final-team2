@@ -1,0 +1,260 @@
+{
+  "schema_version": "profile-facts-v2",
+  "contract_status": "INPUT_CONTRACT_ONLY_NOT_EVALUATED",
+  "legacy_profile_compatible": true,
+  "states": {
+    "MISSING": "not supplied",
+    "NOT_APPLICABLE": "explicitly not applicable",
+    "PROVIDED": "valid fact; false and [] are meaningful values",
+    "CONFLICT": "conflicting sources/values; value omitted",
+    "INVALID": "upstream validation failed; value omitted",
+    "AS_OF_UNKNOWN": "value may be known but reference date cannot be established"
+  },
+  "envelope_semantics": {
+    "fact_contract:null": "legacy client or contract omitted",
+    "facts:null": "fact list not supplied",
+    "facts:[]": "confirmed empty fact collection",
+    "value:null": "not a PROVIDED fact",
+    "value:false": "explicit negative fact",
+    "value:[]": "confirmed empty collection"
+  },
+  "fact_record_fields": [
+    "fact_id",
+    "state",
+    "value",
+    "object_id",
+    "object_type",
+    "notice_id",
+    "track_id",
+    "unit",
+    "code_system",
+    "issuer",
+    "as_of",
+    "valid_from",
+    "valid_until",
+    "source"
+  ],
+  "scope_rules": [
+    "Facts are keyed by notice, track, object, and as-of date.",
+    "Site facts must share object_id before they can jointly satisfy a condition.",
+    "Track IDs must be checked against a notice-specific catalog by the caller.",
+    "Application eligibility and future intent/fulfillment remain distinct fact IDs and phases."
+  ],
+  "proposed_shared_fact_groups": [
+    {
+      "fact_id": "business_site.profile",
+      "condition_count": 12,
+      "notice_count": 4,
+      "priority": "P1",
+      "evaluation_connected": false
+    },
+    {
+      "fact_id": "case_specific.objective_fact",
+      "condition_count": 2,
+      "notice_count": 2,
+      "priority": "HOLD",
+      "evaluation_connected": false
+    },
+    {
+      "fact_id": "certification.record",
+      "condition_count": 2,
+      "notice_count": 1,
+      "priority": "P1",
+      "evaluation_connected": false
+    },
+    {
+      "fact_id": "enterprise.administrative_history",
+      "condition_count": 6,
+      "notice_count": 3,
+      "priority": "P2",
+      "evaluation_connected": false
+    },
+    {
+      "fact_id": "enterprise.credit_history",
+      "condition_count": 6,
+      "notice_count": 3,
+      "priority": "P2",
+      "evaluation_connected": false
+    },
+    {
+      "fact_id": "enterprise.export_history",
+      "condition_count": 1,
+      "notice_count": 1,
+      "priority": "P2",
+      "evaluation_connected": false
+    },
+    {
+      "fact_id": "enterprise.future_intent",
+      "condition_count": 1,
+      "notice_count": 1,
+      "priority": "P1",
+      "evaluation_connected": false
+    },
+    {
+      "fact_id": "enterprise.industry_code",
+      "condition_count": 10,
+      "notice_count": 4,
+      "priority": "P0",
+      "evaluation_connected": false
+    },
+    {
+      "fact_id": "enterprise.legal_form",
+      "condition_count": 2,
+      "notice_count": 2,
+      "priority": "P0",
+      "evaluation_connected": false
+    },
+    {
+      "fact_id": "enterprise.operating_status",
+      "condition_count": 9,
+      "notice_count": 4,
+      "priority": "P0",
+      "evaluation_connected": false
+    },
+    {
+      "fact_id": "enterprise.succession_intent",
+      "condition_count": 2,
+      "notice_count": 1,
+      "priority": "P1",
+      "evaluation_connected": false
+    },
+    {
+      "fact_id": "enterprise.support_history",
+      "condition_count": 7,
+      "notice_count": 3,
+      "priority": "P2",
+      "evaluation_connected": false
+    },
+    {
+      "fact_id": "enterprise.tax_arrears",
+      "condition_count": 6,
+      "notice_count": 3,
+      "priority": "P0",
+      "evaluation_connected": false
+    },
+    {
+      "fact_id": "enterprise.workforce_fact",
+      "condition_count": 3,
+      "notice_count": 1,
+      "priority": "P1",
+      "evaluation_connected": false
+    },
+    {
+      "fact_id": "insurance.coverage",
+      "condition_count": 2,
+      "notice_count": 1,
+      "priority": "P2",
+      "evaluation_connected": false
+    },
+    {
+      "fact_id": "manual_assessment",
+      "condition_count": 7,
+      "notice_count": 4,
+      "priority": "HOLD",
+      "evaluation_connected": false
+    },
+    {
+      "fact_id": "notice.track_selection",
+      "condition_count": 42,
+      "notice_count": 7,
+      "priority": "P0",
+      "evaluation_connected": false
+    }
+  ],
+  "validation_policy": {
+    "duplicate_key": "reject duplicate fact IDs under identical notice/track/object/as_of context; represent conflict once with state CONFLICT",
+    "finite_numbers_only": true,
+    "date_order": "valid_until must be >= valid_from",
+    "track_selection": "validate only against explicit notice catalog; no cross-notice fallback"
+  },
+  "not_implemented": [
+    "domain taxonomy enforcement",
+    "government data verification",
+    "runtime track application",
+    "site-specific predicate evaluation",
+    "certificate issuer/validity evaluation",
+    "automated inference from legacy profile fields"
+  ],
+  "runtime_semantics": {
+    "supported_condition_bindings": [
+      "V4A:37C485EF55D1BEE83408A37B",
+      "V4A:F7815EA90C7BCAC0735FEF2C"
+    ],
+    "supported_operators": [
+      "EQ",
+      "IN"
+    ],
+    "fact_lookup": "exact fact_id + notice + track + object + PROFILE_DATE; no legacy inference",
+    "track_selection": "scope only; never sufficient to satisfy a qualification fact",
+    "tax_arrears": [
+      "enterprise.tax_arrears.national",
+      "enterprise.tax_arrears.local"
+    ],
+    "succession": [
+      "enterprise.succession_status",
+      "enterprise.succession_intent"
+    ],
+    "unsupported_states": [
+      "MISSING",
+      "CONFLICT",
+      "INVALID",
+      "AS_OF_UNKNOWN",
+      "NOT_APPLICABLE"
+    ]
+  },
+  "fact_definitions": {
+    "enterprise.operating_status": {
+      "type": "enum",
+      "values": [
+        "ACTIVE",
+        "SUSPENDED",
+        "CLOSED"
+      ],
+      "object": "ENTERPRISE"
+    },
+    "enterprise.tax_arrears.national": {
+      "type": "boolean",
+      "object": "ENTERPRISE",
+      "independent_from": "enterprise.tax_arrears.local"
+    },
+    "enterprise.tax_arrears.local": {
+      "type": "boolean",
+      "object": "ENTERPRISE",
+      "independent_from": "enterprise.tax_arrears.national"
+    },
+    "enterprise.legal_form": {
+      "type": "enum",
+      "values": [
+        "INDIVIDUAL_BUSINESS",
+        "CORPORATION"
+      ],
+      "code_system": "KR_LEGAL_FORM_V1",
+      "distinct_from": "enterprise.size"
+    },
+    "enterprise.listing_status": {
+      "type": "enum",
+      "values": [
+        "LISTED",
+        "UNLISTED"
+      ],
+      "object": "ENTERPRISE"
+    },
+    "enterprise.succession_status": {
+      "type": "enum",
+      "values": [
+        "NOT_STARTED",
+        "IN_PROGRESS",
+        "COMPLETED"
+      ],
+      "phase": "APPLICATION_CURRENT_STATE"
+    },
+    "enterprise.succession_intent": {
+      "type": "enum",
+      "values": [
+        "INTENDED",
+        "NOT_INTENDED"
+      ],
+      "phase": "FUTURE_INTENT"
+    }
+  }
+}

@@ -151,7 +151,7 @@ def engine_judge(engine, today: date) -> Callable[[dict, dict], str | None]:
         key = json.dumps(prof, sort_keys=True, ensure_ascii=False)
         if key not in cache:
             try:
-                cache[key] = Profile(**ApplicantProfile(**prof).model_dump())
+                cache[key] = Profile(**ApplicantProfile(**prof).model_dump(exclude={"fact_contract"}))
             except Exception:  # 형식이 틀린 저장 조건은 판정하지 않는다
                 cache[key] = None
         en = engine.by_id.get(n["notice_id"])

@@ -1,0 +1,19 @@
+{
+  "protected_before_count": 2810,
+  "protected_union_count": 2810,
+  "changed_files": [],
+  "hashes_match": true,
+  "targeted_tests_passed": 147,
+  "actual_binding_ids": 10,
+  "new_supported_ids": 9,
+  "existing_id_semantics_corrected": 1,
+  "whole_notice_execution_added": 0,
+  "full_pytest": {
+    "passed": 1818,
+    "failed": 1,
+    "skipped": 36,
+    "subtests_passed": 446,
+    "known_failure": "tools/test_silver_v2_and_synthetic.py::WriteSftTests::test_default_file_unchanged_and_extra_appended (LF/CRLF byte mismatch)",
+    "new_failures": 0
+  }
+}

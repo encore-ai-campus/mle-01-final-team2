@@ -1,0 +1,34 @@
+{
+  "mapping_rows": 120,
+  "unique_condition_ids": 120,
+  "missing_condition_refs": 0,
+  "mapping_status_counts": {
+    "NEEDS_REVIEW": 118,
+    "RUNTIME_SUPPORTED": 2
+  },
+  "actual_v4_condition_test_cases": 6,
+  "runtime_test_failures": 0,
+  "protected_inputs_modified": false,
+  "notice_level_execution_claimed": false,
+  "test_runs": {
+    "focused": {
+      "passed": 123,
+      "failed": 0,
+      "subtests_passed": 61
+    },
+    "full_repository": {
+      "passed": 1717,
+      "failed": 1,
+      "skipped": 36,
+      "subtests_passed": 446,
+      "failure": "tools/test_silver_v2_and_synthetic.py::WriteSftTests::test_default_file_unchanged_and_extra_appended",
+      "failure_detail": "Existing byte-level LF/CRLF mismatch in train_plus_silver.jsonl; same failure reproduced before this follow-up."
+    }
+  },
+  "mapping_comparison": {
+    "semantic_fact_id_changed": 58,
+    "retained": 62,
+    "previous_track_misclassified": 42,
+    "now_track_scope_only": 42
+  }
+}

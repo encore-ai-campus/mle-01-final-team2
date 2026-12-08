@@ -1,0 +1,15 @@
+{
+  "before": {
+    "mapped_rows": 120,
+    "runtime_supported": 0,
+    "track_selection_as_qualification_fact": 42
+  },
+  "after": {
+    "mapped_rows": 120,
+    "runtime_supported": 2,
+    "track_selection_as_qualification_fact": 0,
+    "track_scoped_rows": 42,
+    "track_rows_with_candidate_fact_separated_from_scope": 42
+  },
+  "meaning": "actual v4 atomic condition adapters evaluated with isolated synthetic profile facts; no notice-level or whole-track execution"
+}

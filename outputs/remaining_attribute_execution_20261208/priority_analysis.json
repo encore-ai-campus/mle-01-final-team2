@@ -1,0 +1,64 @@
+{
+  "industry": {
+    "total": 19,
+    "previous_supported": 3,
+    "unsupported_candidates": 16,
+    "new_supported": 0,
+    "blocker_counts": {
+      "ENGINE_FIELD_OPERATOR_UNIT_UNSUPPORTED": 7,
+      "ENGINE_FIELD_OPERATOR_UNIT_UNSUPPORTED; ROLE_OR_UNIT_SCOPE_NOT_REPRESENTABLE_WITHOUT_MAPPING": 2,
+      "PROFILE_FACT_CONTRACT_MISSING": 7
+    }
+  },
+  "location": {
+    "total": 17,
+    "previous_supported": 0,
+    "unsupported_candidates": 17,
+    "new_supported": 0,
+    "blocker_counts": {
+      "ROLE_OR_UNIT_SCOPE_NOT_REPRESENTABLE_WITHOUT_MAPPING": 10,
+      "scope, reference date, taxonomy or legal definition requires review": 5,
+      "PROFILE_FACT_CONTRACT_MISSING": 2
+    }
+  },
+  "employment": {
+    "total": 3,
+    "previous_supported": 0,
+    "unsupported_candidates": 3,
+    "new_supported": 0,
+    "blocker_counts": {
+      "PROFILE_FACT_CONTRACT_MISSING": 2,
+      "ENGINE_FIELD_OPERATOR_UNIT_UNSUPPORTED": 1
+    }
+  },
+  "tax": {
+    "total": 11,
+    "previous_supported": 0,
+    "unsupported_candidates": 11,
+    "new_supported": 6,
+    "blocker_counts": {
+      "PROFILE_FACT_CONTRACT_MISSING": 5
+    }
+  },
+  "age_type": {
+    "total": 34,
+    "previous_supported": 17,
+    "unsupported_candidates": 17,
+    "new_supported": 1,
+    "blocker_counts": {
+      "scope, reference date, taxonomy or legal definition requires review": 6,
+      "ROLE_OR_UNIT_SCOPE_NOT_REPRESENTABLE_WITHOUT_MAPPING": 10
+    }
+  },
+  "legal_succession": {
+    "total": 28,
+    "previous_supported": 3,
+    "unsupported_candidates": 25,
+    "new_supported": 3,
+    "blocker_counts": {
+      "ENGINE_FIELD_OPERATOR_UNIT_UNSUPPORTED": 1,
+      "ENGINE_FIELD_OPERATOR_UNIT_UNSUPPORTED; ROLE_OR_UNIT_SCOPE_NOT_REPRESENTABLE_WITHOUT_MAPPING": 1,
+      "PROFILE_FACT_CONTRACT_MISSING": 20
+    }
+  }
+}

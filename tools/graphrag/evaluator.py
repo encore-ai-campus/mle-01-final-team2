@@ -13,7 +13,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from .condition_schema import requirement_groups
@@ -93,6 +93,10 @@ class Profile:
     certifications: list[str] | None = None
     employees: int | None = None              # 상시 근로자 수
     revenue_krw: float | None = None          # 최근 결산연도 매출액(원)
+    selected_track: str | None = None         # v4 분리 검증용. 미선택은 트랙 조건 UNKNOWN
+    scope_context: dict | None = None         # 대상 객체·적용 범위가 명시된 조건을 맞출 때만 제공
+    verified_fact_hashes: frozenset[str] = frozenset()  # server-only, never API fact payload
+    fact_contract: dict | None = None          # validated profile facts; consumed only by explicit bindings
 
     def types(self) -> set[str]:
         t = self.applicant_type
@@ -375,7 +379,42 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
     if cond.get("strength_basis") == "REVIEWED_EXPLICIT" and cond.get("strength") in ("hard", "soft"):
         base["strength"] = cond["strength"]
     status, reason, path = UNK, f"평가 규칙 없는 속성 {a}", None
-    if cond.get("strength_basis") == "INVALID_REVIEW":
+    phase = cond.get("evaluation_phase") or "APPLICATION"
+    late_phase = phase in {"SELECTION", "POST_SELECTION", "POST_MOVE_IN"} or cond.get("requirement_kind") == "FULFILLMENT_OBLIGATION" or cond.get("fulfillment_phase") in {"POST_SELECTION", "POST_MOVE_IN"}
+    if phase == "UNKNOWN" or cond.get("requirement_kind") == "UNKNOWN":
+        reason = "평가 단계 또는 조건 역할이 미확정이라 신청 자격으로 판정하지 않음"
+        base["flags"] += ["evaluation_phase_unresolved"]
+    elif late_phase:
+        reason = "신청 이후 이행 조건은 신청 자격으로 평가하지 않음"
+        base["flags"] += ["post_selection_guidance"]
+    elif cond.get("requirement_kind") == "FUTURE_FEASIBILITY":
+        reason = "미래 이행 가능성은 현재 상태로 평가하지 않음"
+        base["flags"] += ["future_feasibility_unsupported"]
+    elif cond.get("strength_basis") == "INVALID_REVIEW":
+        reason = "Invalid reviewed condition strength"
+        base["flags"] += ["invalid_reviewed_strength"]
+    elif cond.get("profile_fact_binding") or cond.get("cond_id") in _reviewed_profile_binding_ids():
+        status, reason, fact_flags = evaluate_profile_fact_binding(cond, prof, profile_date)
+        base["flags"] += fact_flags
+    elif cond.get("track_id"):
+        if prof.selected_track is None:
+            reason = "트랙 미선택으로 트랙별 조건 적용 여부를 확인할 수 없음"
+            base["flags"] += ["track_unselected"]
+        elif prof.selected_track != cond["track_id"]:
+            reason = "선택 트랙과 다른 트랙 조건은 적용하지 않음; 트리 관계 확인 필요"
+            base["flags"] += ["track_scope_unresolved"]
+        else:
+            status, reason = UNK, "선택 트랙은 일치하지만 기존 평가 엔진에 트랙별 조건 매핑이 없음"
+    elif cond.get("object_scope") or cond.get("applicability_scope"):
+        scope = cond.get("applicability_scope")
+        expected = {"object_scope": cond.get("object_scope"), "applicability_scope": scope}
+        supplied = prof.scope_context or {}
+        if all(supplied.get(k) == v for k, v in expected.items() if v is not None) and expected:
+            status, reason = UNK, "적용 범위는 일치하지만 범위별 프로필 평가 규칙이 없음"
+        else:
+            reason = "대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음"
+            base["flags"] += ["scope_unresolved"]
+    elif cond.get("strength_basis") == "INVALID_REVIEW":
         reason = "조건 강도 검수 근거 오류: " + cond.get("strength_error", "확인 필요")
         base["flags"] += ["invalid_reviewed_strength"]
     elif v.get("unsupported"):
@@ -445,6 +484,88 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
     if cond.get("negate"):
         status, reason = INVERT[status], "제외 조건: " + reason
     return CondResult(**base, status=status, reason=reason, path=path)
+
+
+def evaluate_profile_fact_binding(cond: dict, prof: Profile, profile_date: date | None) -> tuple[str, str, list[str]]:
+    """Evaluate one server-allow-listed fact binding; never trust payload bindings."""
+    flags = ["profile_fact_binding"]
+    from .profile_fact_bindings import reviewed_binding_for_condition
+
+    binding = reviewed_binding_for_condition(cond)
+    if binding is None:
+        return UNK, "No verified profile fact binding for this condition ID", flags + ["profile_fact_binding_unverified"]
+    if binding.get("operator") not in {"EQ", "IN"} or "expected_value" not in binding:
+        return UNK, "Unsupported profile fact comparison", flags + ["profile_fact_operator_unsupported"]
+    if binding.get("reference_date_basis") != "PROFILE_DATE" or type(profile_date) is not date:
+        return UNK, "Condition reference date is unavailable", flags + ["profile_fact_as_of_unknown"]
+
+    fact_contract = prof.fact_contract or {}
+    facts = fact_contract.get("facts") or []
+    fact_id = binding.get("fact_id")
+    notice_id = cond.get("notice_id")
+    track_id = cond.get("track_id")
+    required_track = binding.get("track_id")
+    if required_track:
+        if track_id != required_track:
+            return UNK, "Condition track differs from the reviewed binding", flags + ["profile_fact_track_scope_mismatch"]
+        if required_track not in (binding.get("allowed_track_ids") or []):
+            return UNK, "Track is not in the notice-specific catalog", flags + ["profile_fact_track_unresolved"]
+        selections = [x for x in fact_contract.get("track_selections") or [] if x.get("notice_id") == notice_id]
+        if len(selections) != 1 or selections[0].get("state") != "PROVIDED":
+            return UNK, "Notice-specific track selection is missing or conflicted", flags + ["profile_fact_track_unresolved"]
+        if selections[0].get("track_id") != required_track:
+            return UNK, "Selected track does not match this atomic condition", flags + ["profile_fact_track_mismatch"]
+    elif track_id:
+        return UNK, "Track-bound condition has no reviewed track binding", flags + ["profile_fact_track_unresolved"]
+
+    from api.schemas.eligibility import resolve_profile_fact_record
+
+    fact = resolve_profile_fact_record(
+        facts, fact_id=fact_id, notice_id=notice_id, track_id=track_id,
+        object_type=binding["object_scope"], object_id=binding.get("object_id"), as_of=profile_date,
+    )
+    if fact is None:
+        return UNK, "No unique fact matches the notice, track, object, and reference date", flags + ["profile_fact_missing_or_ambiguous"]
+    from .fact_policy import validate_fact
+    invalid = validate_fact(fact, profile_date, accepted_sources=binding.get("accepted_source_kinds") or [],
+                            verified_hashes=prof.verified_fact_hashes)
+    if invalid:
+        return UNK, invalid, flags + ["profile_fact_invalid_or_untrusted"]
+    accepted_sources = set(binding.get("accepted_source_kinds") or [])
+    source_kind = fact.get("source_kind")
+    if not accepted_sources or source_kind not in accepted_sources:
+        return UNK, "Fact source kind is not accepted by this condition binding", flags + ["profile_fact_source_unaccepted"]
+    if binding.get("unit") is not None and fact.get("unit") != binding["unit"]:
+        return UNK, "Fact unit does not match the condition", flags + ["profile_fact_unit_mismatch"]
+    if binding.get("code_system") is not None and fact.get("code_system") != binding["code_system"]:
+        return UNK, "Fact code system does not match the condition", flags + ["profile_fact_code_system_mismatch"]
+    actual, expected = fact.get("value"), binding["expected_value"]
+    if binding.get("operator") == "IN":
+        if not isinstance(expected, list) or not expected or any(type(x) is not type(actual) for x in expected):
+            return UNK, "Fact value type does not match the reviewed binding", flags + ["profile_fact_type_mismatch"]
+        matched = actual in expected
+    else:
+        if type(actual) is not type(expected):
+            return UNK, "Fact value type does not match the reviewed binding", flags + ["profile_fact_type_mismatch"]
+        matched = actual == expected
+    valid_from = _as_date(fact.get("valid_from")) if fact.get("valid_from") else None
+    valid_until = _as_date(fact.get("valid_until")) if fact.get("valid_until") else None
+    if fact.get("valid_from") and valid_from is None or fact.get("valid_until") and valid_until is None:
+        return UNK, "Fact validity date is malformed", flags + ["profile_fact_validity_unknown"]
+    if valid_from and valid_from > profile_date:
+        return UNK, "Fact is not valid at the condition reference date", flags + ["profile_fact_not_yet_valid"]
+    if valid_until and valid_until < profile_date:
+        return UNK, "Fact validity ended before the condition reference date", flags + ["profile_fact_expired"]
+    flags.extend(["profile_fact_source_" + str(source_kind).lower()])
+    if source_kind == "APPLICANT_DECLARATION":
+        flags.append("profile_fact_unverified_declaration")
+    status = SAT if matched else UNSAT
+    return status, f"{fact_id}={actual!r}; expected={expected!r}; as_of={profile_date.isoformat()}", flags
+
+
+def _reviewed_profile_binding_ids() -> set[str]:
+    from .profile_fact_bindings import PROFILE_FACT_BINDINGS
+    return set(PROFILE_FACT_BINDINGS)
 
 
 SME_LABEL = "중소기업"
@@ -647,13 +768,84 @@ def body_attributes(notice: dict) -> set[str]:
     return {c["attribute"] for g in notice.get("gold_requirements", []) for c in g["conditions"] if not c["value"].get("unsupported")}
 
 
+def _scope_signature(cond: dict) -> tuple | None:
+    scope = cond.get("applicability_scope")
+    if scope is None and cond.get("object_scope") is None and cond.get("track_id") is None:
+        return None  # Attribute-only similarity is not evidence of equal application scope.
+    if isinstance(scope, dict):
+        scope = tuple(sorted((str(k), repr(v)) for k, v in scope.items()))
+    return (cond.get("attribute"), cond.get("object_scope"), cond.get("track_id"),
+            cond.get("evaluation_phase") or "APPLICATION", cond.get("fulfillment_phase"),
+            cond.get("requirement_kind"), cond.get("reference_date_type"), cond.get("reference_date"),
+            cond.get("condition_type"), cond.get("condition_role"), scope)
+
+
+def _mandatory_and_tree(node: dict) -> bool:
+    """Body priority is safe only for a connected atom or explicitly reviewed AND-only tree."""
+    if not isinstance(node, dict):
+        return False
+    if node.get("node_type") == "CONDITION_REF":
+        return isinstance(node.get("condition_id"), str) and bool(node["condition_id"])
+    if node.get("node_type") != "LOGICAL_GROUP" or node.get("operator") != "AND":
+        return False
+    children = node.get("children")
+    return isinstance(children, list) and len(children) >= 2 and all(_mandatory_and_tree(x) for x in children)
+
+
+def _body_priority_conditions(notice: dict) -> list[dict]:
+    """Return only verified, evidenced, explicitly mandatory, scoped body atoms."""
+    review = notice.get("gold_review") or {}
+    if not review.get("eligibility_gate", False):
+        return []
+    eligible = []
+    for group_row in notice.get("gold_requirements", []):
+        if group_row.get("logic_basis") != "explicit" or not _mandatory_and_tree(group_row.get("logic_tree")):
+            continue
+        refs = set(_refs_for_evaluator(group_row["logic_tree"]))
+        for cond in group_row.get("conditions", []):
+            if (cond.get("cond_id") in refs and cond.get("review_status") == "VERIFIED"
+                    and cond.get("condition_type") in {"ELIGIBILITY", "EXCLUSION"}
+                    and cond.get("condition_role") in {"REQUIRED", "EXCLUSION"}
+                    and cond.get("source_field") and cond.get("evidence")
+                    and not cond.get("value", {}).get("unsupported") and _scope_signature(cond) is not None):
+                eligible.append(cond)
+    return eligible
+
+
+def _refs_for_evaluator(node: dict) -> list[str]:
+    if not isinstance(node, dict):
+        return []
+    if node.get("node_type") == "CONDITION_REF":
+        return [node["condition_id"]] if isinstance(node.get("condition_id"), str) else []
+    return [cid for child in node.get("children", []) for cid in _refs_for_evaluator(child)]
+
+
+def _logic_tree_supported(node: dict) -> bool:
+    if not isinstance(node, dict):
+        return False
+    if node.get("node_type") == "CONDITION_REF":
+        return isinstance(node.get("condition_id"), str) and bool(node["condition_id"])
+    if node.get("node_type") != "LOGICAL_GROUP":
+        return False
+    op, children = node.get("operator"), node.get("children")
+    if not isinstance(children, list) or not children:
+        return False
+    if op in {"AND", "OR"} and len(children) < 2:
+        return False
+    if op == "NOT" and len(children) != 1:
+        return False
+    if op not in {"AND", "OR", "NOT", "UNRESOLVED"}:
+        return False
+    return all(_logic_tree_supported(child) for child in children)
+
+
 def apply_condition_options(notice: dict, opts: RuleOptions) -> list[dict]:
     """조건 목록 단계에서 적용하는 선택지(C-2 drop, C-6 drop, A-1 hard, 본문 우선). 바꿀 것이 없으면 원래 목록을 그대로 돌려준다.
 
     본문 우선(A-1 결정 메모, C-3 ③, C-6 ③): K-Startup API 조건 필드와 본문이 다를 수 있어, 검수된 본문 조건이 있는 속성은 구조화 조건을 쓰지 않는다.
     """
     conds = notice.get("conditions", [])
-    body = body_attributes(notice) if opts.body_priority == "on" else set()
+    body = {_scope_signature(c) for c in _body_priority_conditions(notice)} if opts.body_priority == "on" else set()
     src = notice.get("source")
     age_soft = (src == "KSTARTUP" and notice.get("text_requirements", "unparsed") != "reviewed"
                 and (opts.g1_kstartup_age_unreviewed == "soft" or (opts.g1_kstartup_age_unreviewed == "conditional" and bool(notice.get("age_mismatch")))))
@@ -663,7 +855,7 @@ def apply_condition_options(notice: dict, opts: RuleOptions) -> list[dict]:
     out = []
     for c in conds:
         a = c["attribute"]
-        if a in body:
+        if _scope_signature(c) in body:
             continue
         if a == "business_age" and c["value"].get("all_options") and opts.c2_business_age_all_options == "drop":
             continue
@@ -698,8 +890,13 @@ def evaluate_notice(notice: dict, prof: Profile, rg: RegionGraph, opts: RuleOpti
     refs = reference_dates(notice, today)
     kept = apply_condition_options(notice, opts)
     kept_ids = {c["cond_id"] for c in kept}
-    overridden = [c["cond_id"] for c in notice.get("conditions", []) if c["cond_id"] not in kept_ids and c["attribute"] in body_attributes(notice)
+    body_scope_signatures = {_scope_signature(c) for c in _body_priority_conditions(notice)}
+    overridden = [c["cond_id"] for c in notice.get("conditions", []) if c["cond_id"] not in kept_ids and _scope_signature(c) in body_scope_signatures
                   and opts.body_priority == "on"]
+    gold_cache: dict[tuple, CondResult] = {}
+    gold_result_index: dict[tuple, int] = {}
+    result_occurrences: dict[str, list[str]] = {}
+    post_selection_info: list[dict] = []
     for req_id, logic, basis, conds in requirement_groups(notice["notice_id"], kept):
         rs = [_evaluate_in_group(c, logic, prof, rg, opts, refs) for c in conds]
         results += rs
@@ -712,16 +909,66 @@ def evaluate_notice(notice: dict, prof: Profile, rg: RegionGraph, opts: RuleOpti
         else:
             _tally(req_id, status, rs, hard_fail, soft_fail, unknown)
     for g in notice.get("gold_requirements", []):  # 사람이 검수한 본문 요건(gold_bridge). 요건 단위로 합친다
-        rs = [evaluate_gold_condition(c, prof, rg, opts, refs, notice, today) for c in g["conditions"]]
-        results += rs
-        status = evaluate_tree(g["logic_tree"], {r.cond_id: r.status for r in rs})
-        if status == SAT and g.get('logic_basis') == 'assumed' and len(rs) > 1:
-            status = UNK  # C-5: 본문의 가정한 연결 논리로 ELIGIBLE을 확정하지 않는다.
+        phase_late = [((c.get("evaluation_phase") or "APPLICATION") in {"SELECTION", "POST_SELECTION", "POST_MOVE_IN"}
+                       or c.get("requirement_kind") == "FULFILLMENT_OBLIGATION"
+                       or c.get("fulfillment_phase") in {"POST_SELECTION", "POST_MOVE_IN"}) for c in g["conditions"]]
+        rs = []
+        result_keys = []
+        for c, late in zip(g["conditions"], phase_late, strict=True):
+            key = (c["cond_id"], repr(sorted(c.items(), key=lambda x: x[0])), tuple(refs), today)
+            if key not in gold_cache:
+                gold_cache[key] = evaluate_gold_condition(c, prof, rg, opts, refs, notice, today)
+            rs.append(gold_cache[key])
+            result_keys.append(key)
+            result_occurrences.setdefault(c["cond_id"], []).append(g["req_id"])
+            if late:
+                item = {"condition_id": c["cond_id"], "requirement_id": g["req_id"], "phase": c.get("evaluation_phase") or c.get("fulfillment_phase"), "evidence": c.get("evidence", "")}
+                if item not in post_selection_info:
+                    post_selection_info.append(item)
+        context_keys_by_id: dict[str, set[tuple]] = {}
+        for c in g["conditions"]:
+            context_keys_by_id.setdefault(c["cond_id"], set()).add(
+                (c["cond_id"], repr(sorted(c.items(), key=lambda x: x[0])), tuple(refs), today))
+        context_conflicts = {cid for cid, keys in context_keys_by_id.items() if len(keys) > 1}
+        if context_conflicts:
+            rs = [replace(r, status=UNK, reason="같은 조건 ID가 서로 다른 적용 문맥을 가리킴", flags=[*r.flags, "condition_context_conflict"])
+                  if r.cond_id in context_conflicts else r for r in rs]
+            for i, key in enumerate(result_keys):
+                if rs[i].cond_id in context_conflicts:
+                    gold_cache[key] = rs[i]
+        # The returned condition list must contain the same fail-closed result as this requirement.
+        for i, (r, late, key) in enumerate(zip(rs, phase_late, result_keys, strict=True)):
+            if late:
+                continue
+            if key in gold_result_index:
+                results[gold_result_index[key]] = r
+            else:
+                gold_result_index[key] = len(results)
+                results.append(r)
+        invalid_logic = not _logic_tree_supported(g.get("logic_tree"))
+        status = UNK if invalid_logic else evaluate_tree(g["logic_tree"], {r.cond_id: r.status for r in rs})
+        mixed_phase = any(phase_late) and not all(phase_late)
+        if mixed_phase:
+            status = UNK
+        assumed_relation = g.get("logic_basis") in {"assumed", "unresolved"}
+        if assumed_relation:
+            status = UNK
         requirements.append({"req_id": g["req_id"], "logic": g["logic_tree"].get("operator", "ATOM"), "logic_basis": g["logic_basis"],
-                             "status": status, "cond_ids": [r.cond_id for r in rs], "source": "gold"})
+                             "status": status, "cond_ids": [r.cond_id for r in rs], "source": "gold",
+                             "context_conflicts": sorted(context_conflicts), "invalid_logic": invalid_logic})
         # soft 조건의 실패를 같은 트리의 hard 조건 탓으로 승격하지 않는다.
-        hard_status = evaluate_tree(g["logic_tree"], {r.cond_id: r.status if r.strength == "hard" else UNK for r in rs})
-        _tally(g["req_id"], status, rs, hard_fail, soft_fail, unknown, hard_status)
+        hard_status = evaluate_tree(g["logic_tree"], {r.cond_id: r.status if r.strength == "hard" and not phase_late[i] else UNK for i, r in enumerate(rs)}) if not invalid_logic else UNK
+        independent_hard_failures = [c["cond_id"] for c, r, late in zip(g["conditions"], rs, phase_late, strict=True)
+                                     if c.get("independently_required") is True and r.strength == "hard" and r.status == UNSAT and not late]
+        if all(phase_late):
+            continue  # 신청 판정에서 완전히 분리; 별도 안내 정보로 반환한다.
+        if independent_hard_failures:
+            hard_fail.append(g["req_id"])
+            unknown.append(g["req_id"])
+        elif assumed_relation or mixed_phase or invalid_logic:
+            unknown.append(g["req_id"])
+        else:
+            _tally(g["req_id"], status, rs, hard_fail, soft_fail, unknown, hard_status)
     varies = bool(hard_fail and notice.get("scope_varies") and opts.f1_scope_varies == "needs_check")
     if hard_fail and not varies:
         structured, verdict = "FAIL", NOT_ELIGIBLE
@@ -738,6 +985,15 @@ def evaluate_notice(notice: dict, prof: Profile, rg: RegionGraph, opts: RuleOpti
         reasons.append("REVIEW_STALE")  # 검수 뒤 공고 문구가 바뀌어 검수 조건을 쓰지 않았다
     if notice.get("text_requirements", "unparsed") != "reviewed":
         reasons.append("REQ_UNPARSED")  # 본문·첨부 요건 미추출/미검수 → ELIGIBLE 금지
+    review = notice.get("gold_review") or {}
+    if "gold_requirements" in notice and not notice.get("gold_requirements"):
+        reasons.append("GOLD_REQUIREMENTS_EMPTY")
+    if "gold_review" in notice and not review.get("eligibility_gate", False):
+        reasons.append("GOLD_COMPLETENESS_UNCONFIRMED")
+    if review.get("logic_problems"):
+        reasons.append("GOLD_LOGIC_INVALID")
+    if review.get("unconverted_condition_ids"):
+        reasons.append("UNCONVERTED_REQUIRED_CONDITIONS")
     if soft_fail:
         reasons.append("SOFT_CONDITION_UNSATISFIED")
     if unknown:
@@ -746,4 +1002,6 @@ def evaluate_notice(notice: dict, prof: Profile, rg: RegionGraph, opts: RuleOpti
         verdict = ELIGIBLE
     return {"notice_id": notice["notice_id"], "verdict": verdict, "structured": structured, "reasons": reasons,
             "conditions": results, "n_conditions": len(results), "requirements": requirements,
-            "overridden_by_body": overridden, "reference_dates": [r.isoformat() for r in refs]}
+            "overridden_by_body": overridden, "condition_occurrences": result_occurrences,
+            "post_selection_guidance": post_selection_info,
+            "reference_dates": [r.isoformat() for r in refs]}
