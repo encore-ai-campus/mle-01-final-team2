@@ -85,7 +85,7 @@
 
 - 코드: `agent/llm/providers.py`(생각 모드 끄기, PR #260), `tools/embedding_finetune.py`(합성 질의 생성)
 - 산출물(추적하지 않음): `data/eval/embedding_finetune/generate_stats.json`·`generate_stats_natural.json`, `logs/gen_nat.log`. HF 비공개 데이터셋 `jiwongak-embedding-finetune`에도 백업했다
-- 관련 문서: `docs/RUNBOOK_임베딩파인튜닝_재개.md`, `docs/ADR_001_임베딩모델_v0.7.md`, `docs/GUIDE_Qwen_QLoRA_학습_v0.1.md`
+- 관련 문서: `docs/RUNBOOK_임베딩파인튜닝_재개.md`, `docs/ADR_001_임베딩모델_v0.8.md`, `docs/GUIDE_Qwen_QLoRA_학습_v0.1.md`
 
 # 2부. 임베딩 5종 RAG 답변 비교(2026-12-08)
 
@@ -93,7 +93,7 @@
 - 묻는 것: ADR-1의 검색 지표(nDCG@10) 차이가 실제 답변 품질 차이로 이어지는가
 - 도구: `tools/rag_embed_compare.py`(시험 `tests/test_rag_embed_compare.py`)
 - 결과(추적하지 않음): `data/eval/rag_embed_5way_20261208.json`(요약·질의별 지표), `data/eval/rag_embed_5way/`(검색 문맥·답·판정 원본 `contexts.jsonl`·`answers.jsonl`, 설정·프롬프트 `config.json`, 실행 로그). MLflow 실험 `rag_embed_compare`(로컬 `data/mlflow/mlflow.db`, run 5개)
-- 관련: `docs/ADR_001_임베딩모델_v0.7.md` 8절, 검색 판정 `data/eval/retrieval/v2_sentence/`(5,283쌍)
+- 관련: `docs/ADR_001_임베딩모델_v0.8.md` 8절, 검색 판정 `data/eval/retrieval/v2_sentence/`(5,283쌍)
 
 ## 1. 요약
 

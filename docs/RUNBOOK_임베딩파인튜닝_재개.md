@@ -11,7 +11,7 @@
 | generate | 끝 | Pod vLLM Qwen3.5-35B-A3B(생각 모드 끔)로 청크마다 질의 2개. 질의 10,312개, 실패 150청크, 평가 질의와 글자가 겹쳐 버린 질의 36개. 47분, 입력 171만·출력 49만 토큰 |
 | mine | 끝 | 기본 EmbeddingGemma 2로 hard negative를 골랐다. 평가 질의와 코사인 0.9 이상인 질의 138개를 버렸다. triplet 6,973개(학습 6,301·검증 672). 기본 모델의 정답 공고 상위 10 포함률 0.724 |
 | train | 끝(2026-12-07) | 토큰 임베딩 표 고정, 배치 128·미니배치 8, 13.5분. 모델은 HF 비공개 `jiwongak-embeddinggemma-2-ft` |
-| 색인·평가 | 끝(2026-12-07) | 키워드형 질의 40개에선 dense만 좋아졌고, 문장형을 더한 100개에선 2차 모델이 hybrid도 1위이고, RRF를 dense 8배로 바꾸면 0.681이다. 결과는 `docs/ADR_001_임베딩모델_v0.7.md` 4~7절 |
+| 색인·평가 | 끝(2026-12-07) | 키워드형 질의 40개에선 dense만 좋아졌고, 문장형을 더한 100개에선 2차 모델이 hybrid도 1위이고, RRF를 dense 8배로 바꾸면 0.681이다. 결과는 `docs/ADR_001_임베딩모델_v0.8.md` 4~7절 |
 | 2차(문장형) | 끝(2026-12-07) | `generate --style natural --tag natural` → `mine --tag natural` → `train --tag natural`. dense 1위(0.692). 평가 질의 100개·RRF dense 8배에서는 hybrid도 1위(0.681). 모델은 HF 비공개 `jiwongak-embeddinggemma-2-ft-nat`. 결과는 ADR-1 v0.7 5~7절. RAG 답변 단계 비교는 `docs/EXP_RAG_임베딩5종_답변비교_v0.2.md` |
 
 - 데이터는 HF 비공개 데이터셋 `jiwongak-embedding-finetune`(HF_TOKEN 주인 계정)에 올렸다. 로컬 사본은 `data/eval/embedding_finetune/`에 있다(커밋하지 않음).
