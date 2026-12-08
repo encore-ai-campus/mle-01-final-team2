@@ -58,7 +58,9 @@ def load_model():
     m = SentenceTransformer(MODEL_SRC, device="cpu", model_kwargs={"torch_dtype": torch.float32}, **kw)
     m.max_seq_length = MAX_SEQ
     m.eval()
-    state.update(model=m, dim=int(m.get_sentence_embedding_dimension() or len(m.encode(["x"])[0])),
+    # 첫 요청이 3초 넘게 걸리지 않게 미리 한 번 돌린다(2026-12-08 운영 서버: 첫 질의 3.5초, 다음부터 0.3초)
+    m.encode(["warmup"], normalize_embeddings=True)
+    state.update(model=m, dim=len(m.encode(["x"])[0]),
                  loaded_at=time.strftime("%Y-%m-%dT%H:%M:%S%z"), load_s=round(time.time() - t0, 1))
 
 

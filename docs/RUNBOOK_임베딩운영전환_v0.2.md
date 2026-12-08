@@ -1,6 +1,7 @@
-# RUNBOOK 임베딩 운영 전환: OpenAI → 파인튜닝 EmbeddingGemma 2 v0.1
+# RUNBOOK 임베딩 운영 전환: OpenAI → 파인튜닝 EmbeddingGemma 2 v0.2
 
-- v0.1(2026-12-08): 처음 작성. 코드와 서버 준비까지 했고, 전환(.env 변경 + 배포)은 아직 하지 않았다
+- v0.1(2026-12-08): 처음 작성
+- v0.2(2026-12-08): 운영 서버 준비(모델·색인 올림)와 서버 시험 결과를 넣었다. 이미지에 pillow·torchvision을 더했다. 전환(.env 변경 + 배포)은 아직 하지 않았다
 - 사용자 결정(2026-12-08, 팀 검토 전): ADR-1 8절의 교체 후보로 운영 전환을 준비한다
 
 ## 1. 무엇이 바뀌나
@@ -33,7 +34,20 @@
 - 노트북 기준 질의 하나에 0.17~0.24초 걸렸다. t3.medium에서는 약 0.3초다(EXP_CPU임베딩_속도측정 3.1)
 - 이 숫자는 질의 40개짜리 점검이다. 공식 비교는 ADR-1 8절의 질의 100개 교차검증(0.681)이다
 
-## 3. 서버 준비(전환 전에 한 번)
+## 3. 운영 서버에서 확인한 것(2026-12-08, t3.medium)
+
+- 시험 컨테이너를 따로 띄워 API 컨테이너 안에서 불렀다. `.env`와 API 설정은 바꾸지 않았다
+- **모델 적재:** 3.6~3.8초. 첫 요청은 3.5초 걸려서 서버가 뜰 때 한 번 미리 돌리게 했다
+- **질의 하나:** 284~322ms(워밍업 뒤)
+- **긴 문서 4건(같은 글자를 되풀이한 약 1,900자, 최악에 가까운 길이):** 8.4초. 하루 신규 청크 최대 약 440건이면 약 15분이다
+- **CPU 벡터와 운영에 올린 GPU 색인의 코사인:** 0.9993~0.9998(6개)
+- **메모리:** 임베딩 서버 약 1.0GB, API 약 0.35GB. 서버 전체 가용 약 2.9GB
+- **처음 빌드에서 모델을 못 올렸다.** EmbeddingGemma 2 설정은 텍스트만 써도 이미지·영상 전처리기를 불러오기 때문이다. 그래서 pillow와 torchvision(CPU판)을 이미지에 넣었다
+- 시험 컨테이너는 지웠다
+
+## 4. 서버 준비(전환 전에 한 번)
+
+- **2026-12-08 현재 1·2는 했다.** 모델과 색인을 운영 서버에 올렸다(전송 해시 일치, 전송 버킷 파일은 지웠다). 이미지는 pillow·torchvision을 넣은 판으로 다시 빌드해야 한다
 
 1. **모델 파일을 올린다.** HF의 비공개 모델을 받아 `~/jiwongak/data/models/jiwongak-embeddinggemma-2-ft-nat/`에 둔다(약 1.1GB)
    - 서버에는 HF 토큰을 두지 않는다. 노트북에서 받아 전송 버킷(presigned URL)으로 옮긴다
@@ -50,7 +64,7 @@
    docker exec jiwongak-prod-api-1 python -c "import urllib.request,json;print(json.load(urllib.request.urlopen('http://embed:8080/health')))"
    ```
 
-## 4. 전환
+## 5. 전환
 
 1. 서버 `.env`에서 아래를 바꾼다(값은 문서에 적지 않는다. 키가 아닌 설정값만)
    - `COMPOSE_PROFILES`에 `embed`를 더한다(예: `monitoring,embed`)
@@ -69,14 +83,14 @@
    docker compose --env-file .env -f deploy/aws/docker-compose.yml run --rm pipeline python -m agent.rag.build_index
    ```
 
-## 5. 되돌리기
+## 6. 되돌리기
 
 - 서버 `.env`의 `EMBED_BASE_URL`·`EMBED_MODEL`·`EMBED_DIM`·`EMBED_API_KEY`를 앞 값으로 되돌린다. 그런 뒤 배포 워크플로를 다시 돌린다
 - OpenAI 색인(`dense_text-embedding-3-small_512/`)은 지우지 않고 둔다. 되돌리면 그대로 쓴다
 - 밤 파이프라인은 지금 설정된 모델의 색인만 갱신한다. 전환 기간이 길어지면 OpenAI 색인은 그만큼 낡는다. 되돌린 뒤 첫 밤 파이프라인이 바뀐 청크만 다시 임베딩한다
 
-## 6. 위험
+## 7. 위험
 
 - **메모리:** t3.medium(3.8GB)에 API(0.7~1.25GB)와 임베딩 서버(평소 1.8GB, 최고 2.5GB)가 같이 뜬다. 밤 파이프라인(상한 1.2GB)이 겹치면 빠듯하다. 임베딩 서버의 상한은 2.6GB다
 - **CPU 크레딧:** t3는 크레딧이 바닥나면 vCPU당 20%로 묶인다. 그때는 질의 p95가 2.6초까지 늘어난다(EXP_CPU임베딩_속도측정 3.1). CloudWatch `CPUCreditBalance`를 본다
-- **새 청크 임베딩:** CPU로 하루 최대 약 440건이면 약 9분이다. 전체 재색인(3.6만 청크)은 CPU로 약 12.5시간이라 GPU(RunPod)에서 `tools/reindex_local_embed.py`로 한다
+- **새 청크 임베딩:** CPU로 하루 최대 약 440건이면 약 15분이다(운영 서버 측정, 긴 청크 기준). 전체 재색인(3.6만 청크)은 CPU로 약 12.5시간이라 GPU(RunPod)에서 `tools/reindex_local_embed.py`로 한다
