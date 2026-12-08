@@ -24,7 +24,7 @@
   python -m tools.pipeline.daily --skip-collect     # 이미 받은 원본으로 다시 정리·적재
   python -m tools.pipeline.daily --skip-attachments
   python -m tools.pipeline.daily --no-embed         # 벡터 색인을 다시 만들지 않음
-  python -m tools.pipeline.daily --cleanup          # 오래된 실행 폴더 정리(서버 크론이 준다)
+  python -m tools.pipeline.daily --cleanup          # 오래된 실행 폴더·마감 공고의 신청 양식 원본 정리(서버 크론이 준다)
   python -m tools.pipeline.daily --retry-pending    # 수집 일시 실패면 알림을 미룬다(pipeline.sh가 30분 뒤 한 번 더 돌린다)
 끝나면 API를 다시 띄워야 새 데이터가 보인다(deploy/aws/pipeline.sh가 한다).
 종료 코드(2026-12-04 사용자 결정, 팀 검토 전)
@@ -221,6 +221,22 @@ def attachment_dir(root: Path | None = None) -> Path | None:
     return best
 
 
+FORM_FILES = BIZ / "files" / "forms"
+
+
+def update_forms(run: Run, raw_run: str) -> None:
+    """분류(파일 이름) → 새 양식만 받기(이어받기) → 항목 뽑기(새 파일만 kordoc). 실패해도 서비스는 어제 양식으로 이어 간다(경고).
+    결과는 data/bizinfo/forms/<raw run>/form_fields.jsonl — API(FormStore)가 다시 뜰 때 읽는다."""
+    cand = BIZ / "forms" / raw_run / "form_candidates.jsonl"
+    if run.sh("forms_classify", ["tools/classify_form_attachments.py", "--run", raw_run], timeout=600, fatal=False) is None or not cand.exists():
+        return
+    where = ["--resume", str(FORM_FILES)] if (FORM_FILES / "manifest.json").exists() else ["--out-dir", str(FORM_FILES)]
+    if run.sh("forms_download", ["tools/download_bizinfo_attachments.py", "--forms", str(cand), "--all", *where],
+              timeout=3600, fatal=False) is None:
+        return
+    run.sh("forms_extract", ["tools/extract_form_fields.py", "--files", str(FORM_FILES), "--run", raw_run], timeout=3600, fatal=False)
+
+
 RETAIN = {"kstartup/raw": 3, "bizinfo/raw": 14, "bizinfo/parsed": 14, "cleaned": 5, "pipeline/runs": 60}
 
 
@@ -325,6 +341,11 @@ def main(argv: list[str] | None = None) -> int:
             run.sh("kstartup_manual_attachments", ["tools/import_kstartup_attachments.py"], timeout=3600, fatal=False)
         else:
             run.step("kstartup_manual_attachments", "skip", reason="--skip-attachments" if a.skip_attachments else "inbox에 파일 없음")
+        # 3-2. 신청 양식(신청서 초안·원본 양식으로 받기): 첨부 이름으로 양식을 고르고 새 양식 파일만 받아 항목을 뽑는다(2026-12-08 사용자 결정)
+        if a.skip_attachments:
+            run.step("forms", "skip", reason="--skip-attachments")
+        else:
+            update_forms(run, raw)
         # 4. 정리층(LATEST는 아직 안 바꾼다)
         run.sh("preprocess", ["tools/preprocess_notices.py", "--no-latest"], timeout=1800)
         snap = CLEANED / today.replace("-", "")
@@ -361,6 +382,14 @@ def main(argv: list[str] | None = None) -> int:
             run.sh("ingest_runs_supabase", ["tools/record_ingest_runs.py", "--push"], timeout=600, fatal=False)
         if a.cleanup:
             run.step("cleanup", "ok", removed=cleanup(keep={snap.name, prev_latest or ""}))
+            # 마감 공고의 신청 양식 원본('원본 양식으로 받기'용)을 지운다(2026-12-08 사용자 결정, 팀 검토 전)
+            try:
+                from tools.prune_form_files import prune
+
+                r = prune(apply=True, today=today)
+                run.step("form_files_prune", "ok", **{k: r[k] for k in ("closed_notices_with_forms", "removed", "bytes")})
+            except Exception as e:  # noqa: BLE001 — 지우기 실패는 서비스에 영향이 없다
+                run.step("form_files_prune", "warn", error=type(e).__name__)
         degraded = degraded_steps(run.steps)
         status = "degraded" if degraded else ("ok" if all(s["status"] in ("ok", "skip") for s in run.steps) else "warn")
         summary = run_summary.pipeline_summary(run.steps, status, prev_latest, snap.name,

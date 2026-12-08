@@ -108,3 +108,21 @@ export async function proxyUser(path: string, req: Request): Promise<Response> {
     return degraded();
   }
 }
+
+/** JSON 본문 POST 중계(로그인 토큰만 넘긴다). maxChars를 넘는 본문은 413. */
+export async function proxyJsonPost(path: string, req: Request, maxChars: number): Promise<Response> {
+  const body = await req.text();
+  if (body.length > maxChars) return Response.json({ error: { code: "TOO_LARGE", message: "요청이 너무 깁니다." } }, { status: 413 });
+  try {
+    const r = await fetch(`${API_BASE_URL}${path}`, {
+      method: "POST",
+      headers: { ...authHeader(req), "content-type": "application/json" },
+      body,
+      cache: "no-store",
+      signal: req.signal,
+    });
+    return new Response(r.body, { status: r.status, headers: { "content-type": r.headers.get("content-type") ?? "application/json" } });
+  } catch {
+    return degraded();
+  }
+}

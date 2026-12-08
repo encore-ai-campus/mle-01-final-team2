@@ -15,6 +15,8 @@
     python tools/download_bizinfo_attachments.py --all
     python tools/download_bizinfo_attachments.py --all --resume data/bizinfo/files/20261124_101500
     python tools/download_bizinfo_attachments.py --n 5 --dry-run
+    python tools/download_bizinfo_attachments.py --forms data/bizinfo/forms/<run>/form_candidates.jsonl --all
+                                                     # 신청 문서 초안용 양식만(classify_form_attachments.py 결과)
 """
 from __future__ import annotations
 
@@ -93,7 +95,8 @@ def download_one(item: dict, a: dict, max_bytes: int) -> tuple[dict, bytes | Non
     rec = {"notice_id": a["notice_id"], "role": a["role"], "file_name": a["file_name"], "file_sn": a["file_sn"], "atch_file_id": a["atch_file_id"]}
     src = (item.get("printFlpthNm") if a["role"] == "PRINT_BODY" else item.get("flpthNm")) or ""
     fid = _ID.search(src).group(1) if _ID.search(src) else None
-    tok = dict(re.findall(r"fileSn=(\d+)&downloadToken=([^&]+)", src)).get(str(a["file_sn"]))
+    # 첨부가 여럿이면 URL이 '@'로 이어져 온다. [^&]+로 잡으면 마지막 파일 말고는 토큰 뒤에 다음 URL이 붙어 403이 난다
+    tok = dict(re.findall(r"fileSn=(\d+)&downloadToken=([^&@]+)", src)).get(str(a["file_sn"]))
     if not fid or tok is None:
         rec["status"] = "NO_URL_OR_TOKEN"
         return rec, None
@@ -116,9 +119,24 @@ def download_one(item: dict, a: dict, max_bytes: int) -> tuple[dict, bytes | Non
     return rec, body if ok else None
 
 
+DRAFT_LABELS = {"APPLICATION", "BUSINESS_PLAN"}
+
+
+def form_targets(path: Path) -> set[str]:
+    """form_candidates.jsonl → 초안 대상 양식의 attachment_id 집합(신청서·사업계획서, readable, 예시 아님)."""
+    keep = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        c = json.loads(line)
+        if DRAFT_LABELS & set(c.get("labels") or []) and c.get("readable") and not c.get("is_example"):
+            keep.add(c["attachment_id"])
+    return keep
+
+
 def write_manifest(out: Path, args, sample_n: int, planned: int, results: list[dict], started: str, finished: bool) -> None:
     manifest = {"started_at": started, "updated_at": datetime.now(KST).isoformat(timespec="seconds"), "finished": finished,
-                "seed": args.seed, "role": args.role, "all": bool(args.all), "sample_notices": sample_n, "files_planned": planned,
+                "seed": args.seed, "role": args.role, "forms": args.forms, "all": bool(args.all), "sample_notices": sample_n, "files_planned": planned,
                 "ok": sum(1 for r in results if r["status"] == "OK"),
                 "by_status": {s: sum(1 for r in results if r["status"] == s) for s in sorted({r["status"] for r in results})},
                 "note": "토큰은 저장하지 않음. 원본 파일은 로컬 전용(git 제외).", "results": results}
@@ -137,12 +155,20 @@ def main() -> None:
     ap.add_argument("--refresh-every", type=int, default=250, help="이 건수마다 API를 다시 받아 토큰을 갱신")
     ap.add_argument("--resume", help="이어받을 data/bizinfo/files/<run> 폴더")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--forms", metavar="JSONL", help="classify_form_attachments.py의 form_candidates.jsonl. 초안 대상 양식"
+                    "(신청서·사업계획서, 읽을 수 있는 형식, 예시 아님)만 받는다. --role ATTACHMENT로 바뀐다")
+    ap.add_argument("--out-dir", help="새로 받을 때 저장 폴더(기본 data/bizinfo/files/<시각>)")
     args = ap.parse_args()
+    if args.forms:
+        args.role = "ATTACHMENT"
 
     parsed = latest_parsed()
     atts = [json.loads(l) for l in (parsed / "attachments.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    keep = form_targets(Path(args.forms)) if args.forms else None
     by_notice: dict[str, list[dict]] = {}
     for a in atts:
+        if keep is not None and a.get("attachment_id") not in keep:
+            continue
         if args.role == "ALL" or a["role"] == args.role:
             by_notice.setdefault(a["notice_id"], []).append(a)
 
@@ -167,7 +193,7 @@ def main() -> None:
         results = [r for r in old["results"] if r["status"] == "OK" and (out / r["saved_as"]).exists()]
         started = old.get("started_at", started)
     else:
-        out = REPO / "data" / "bizinfo" / "files" / datetime.now(KST).strftime("%Y%m%d_%H%M%S")
+        out = Path(args.out_dir) if args.out_dir else REPO / "data" / "bizinfo" / "files" / datetime.now(KST).strftime("%Y%m%d_%H%M%S")
         results = []
     out.mkdir(parents=True, exist_ok=True)
     done = {(r["notice_id"], r["role"], r["file_sn"]) for r in results}
@@ -187,7 +213,11 @@ def main() -> None:
                 rec = {"notice_id": nid, "role": a["role"], "file_name": a["file_name"], "file_sn": a["file_sn"], "status": "NOT_IN_CURRENT_API"}
                 results.append(rec); print(f"[{i}/{len(todo)}] 목록에 없음 {pid[-6:]}", flush=True); continue
             rec, body = download_one(item, a, max_bytes)
-            if body is None and rec["status"] in ("ERROR", "INVALID_CONTENT"):  # 토큰 만료 가능성: 목록을 다시 받아 한 번 재시도
+            if body is None and "403" in str(rec.get("error", "")):
+                # 403은 새 토큰으로도 풀리지 않았다(2026-12-08 시험). 목록을 다시 받지 않고 잠시 쉬었다가 한 번만 다시 시도
+                time.sleep(args.sleep * 3)
+                rec, body = download_one(item, a, max_bytes); rec["retried_after_wait"] = True
+            elif body is None and rec["status"] in ("ERROR", "INVALID_CONTENT"):  # 토큰 만료 가능성: 목록을 다시 받아 한 번 재시도
                 time.sleep(2)
                 urlmap = build_url_map(key); since_refresh = 0
                 if urlmap.get(pid):
@@ -203,7 +233,7 @@ def main() -> None:
             results.append(rec)
             if i % 25 == 0 or body is None:
                 print(f"[{i}/{len(todo)}] ok={sum(1 for r in results if r['status'] == 'OK')} 마지막={rec['status']} {pid[-6:]} {rec.get('sniffed', '')}", flush=True)
-            if i % 50 == 0:
+            if i % 20 == 0:
                 write_manifest(out, args, len(sample), len(plan), results, started, False)
             if fails_in_a_row >= 5:
                 print("연속 5건 실패로 중단합니다(--resume으로 이어받기 가능).", flush=True); break
