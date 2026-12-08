@@ -1,0 +1,136 @@
+{
+ "made_at": "2026-12-08",
+ "what": "출력 가드 차단 재현: 12-08 재측정에서 막힌 5문항을 같은 설정(crag v2, hybrid, notice-qa-v0.4)으로 3회씩 다시 돌려 막힌 문장과 사유를 기록",
+ "runs": {
+  "Q015": [
+   {
+    "outcome": "answered",
+    "reason_code": null,
+    "blocked": [],
+    "text": "「[안양대학교 창업보육센터] 2026년 하반기 신규 입주기업 모집」은 회의실 및 네트워킹 공간 이용, 분야별 전문가 멘토링 및 교육 프로그램 연계, 입주기업·지역 내 기업 간 네트워킹, 본교 산학협력 및 공동 연구, 본교 근로학생(현장실습 등) 연계를 지원합니다.[KSTARTUP:179"
+   },
+   {
+    "outcome": "answered",
+    "reason_code": "OUTPUT_BLOCKED",
+    "blocked": [
+     {
+      "reason": "forbidden",
+      "sentence": "입주하면 회의실·네트워킹 공간 이용, 분야별 전문가 멘토링 및 교육 프로그램 연계, 입주기업·지역 기업 간 네트워킹, 본교 산학협력·공동 연구, 본교 근로학생(현장실습 등) 연계 지원을 받을 수 있습니다.[KSTARTUP:179866#support_details:0]"
+     }
+    ],
+    "text": "자세한 내용은 아래 원문 구역과 공고 원문을 직접 확인해 주세요. 신청 가능 여부와 선정은 주관 기관이 판단합니다."
+   },
+   {
+    "outcome": "answered",
+    "reason_code": null,
+    "blocked": [],
+    "text": "입주하면 회의실 및 네트워킹 공간 이용, 분야별 전문가 멘토링 및 교육 프로그램 연계, 입주기업 및 지역 내 기업 간 네트워킹, 본교 산학협력 및 공동 연구, 본교 근로학생(현장실습 등) 연계를 지원합니다.[KSTARTUP:179866#support_details:0] 자세한 내용은 공"
+   }
+  ],
+  "Q071": [
+   {
+    "outcome": "answered",
+    "reason_code": "OUTPUT_BLOCKED",
+    "blocked": [
+     {
+      "reason": "forbidden",
+      "sentence": "수출입신고·FTA, 물류·통관, 기업 경영 관리, 판로, 수출보험, 해외인증, 무역지원, 기타 분야로 상담받을 수 있습니다.[BIZINFO:PBLN_000000000120389#att_method@f0-401:0]"
+     }
+    ],
+    "text": "자세한 내용은 아래 원문 구역과 공고 원문을 직접 확인해 주세요. 신청 가능 여부와 선정은 주관 기관이 판단합니다."
+   },
+   {
+    "outcome": "answered",
+    "reason_code": null,
+    "blocked": [],
+    "text": "상담 분야는 수출입신고·FTA, 물류·통관, 기업 경영 관리, 판로, 수출보험, 해외인증, 무역지원, 기타입니다.[BIZINFO:PBLN_000000000120389#att_method@f0-401:0] 자세한 내용은 공고 원문에서 확인해 주세요."
+   },
+   {
+    "outcome": "answered",
+    "reason_code": "OUTPUT_BLOCKED",
+    "blocked": [
+     {
+      "reason": "forbidden",
+      "sentence": "수출입신고·FTA, 물류·통관, 기업 경영 관리, 판로, 수출보험, 해외인증, 무역지원, 기타 분야로 상담받을 수 있습니다.[BIZINFO:PBLN_000000000120389#att_method@f0-401:0]"
+     }
+    ],
+    "text": "자세한 내용은 아래 원문 구역과 공고 원문을 직접 확인해 주세요. 신청 가능 여부와 선정은 주관 기관이 판단합니다."
+   }
+  ],
+  "Q103": [
+   {
+    "outcome": "answered",
+    "reason_code": null,
+    "blocked": [],
+    "text": "참여기업은 청년 최대 4명까지 배정 신청할 수 있으며, 시군별 최대 배정인원을 넘을 수는 없습니다.[BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0] 자세한 내용은 공고 원문에서 확인해 주세요."
+   },
+   {
+    "outcome": "answered",
+    "reason_code": null,
+    "blocked": [],
+    "text": "네, 참여기업은 최대 4명까지 참여청년 배정을 신청할 수 있으며, 시군별 최대 배정인원을 초과할 수는 없습니다.[BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0] 자세한 내용은 공고 원문에서 확인해 주세요."
+   },
+   {
+    "outcome": "answered",
+    "reason_code": null,
+    "blocked": [],
+    "text": "참여기업은 청년을 최대 4명까지 배정 신청할 수 있으며, 시군별 참여청년 최대 배정인원을 초과할 수 없습니다.[BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0] 자세한 내용은 공고 원문에서 확인해 주세요."
+   }
+  ],
+  "Q113": [
+   {
+    "outcome": "answered",
+    "reason_code": "OUTPUT_BLOCKED",
+    "blocked": [
+     {
+      "reason": "forbidden",
+      "sentence": "인사ㆍ노무, 세무ㆍ회계, 법률ㆍ법무, 무역ㆍ관세, 특허, 창업 분야의 무료 상담을 받을 수 있습니다.[BIZINFO:PBLN_000000000126265#title_summary:0]"
+     }
+    ],
+    "text": "자세한 내용은 아래 원문 구역과 공고 원문을 직접 확인해 주세요. 신청 가능 여부와 선정은 주관 기관이 판단합니다."
+   },
+   {
+    "outcome": "answered",
+    "reason_code": "OUTPUT_BLOCKED",
+    "blocked": [
+     {
+      "reason": "forbidden",
+      "sentence": "인사ㆍ노무, 세무ㆍ회계, 법률ㆍ법무, 무역ㆍ관세, 특허, 창업 분야 상담을 받을 수 있습니다.[BIZINFO:PBLN_000000000126265#title_summary:0]"
+     }
+    ],
+    "text": "자세한 내용은 아래 원문 구역과 공고 원문을 직접 확인해 주세요. 신청 가능 여부와 선정은 주관 기관이 판단합니다."
+   },
+   {
+    "outcome": "answered",
+    "reason_code": "OUTPUT_BLOCKED",
+    "blocked": [
+     {
+      "reason": "forbidden",
+      "sentence": "인사ㆍ노무, 세무ㆍ회계, 법률ㆍ법무, 무역ㆍ관세, 특허, 창업 분야 상담을 받을 수 있습니다.[BIZINFO:PBLN_000000000126265#title_summary:0]"
+     }
+    ],
+    "text": "자세한 내용은 아래 원문 구역과 공고 원문을 직접 확인해 주세요. 신청 가능 여부와 선정은 주관 기관이 판단합니다."
+   }
+  ],
+  "Q135": [
+   {
+    "outcome": "answered",
+    "reason_code": null,
+    "blocked": [],
+    "text": "「[광주] 2026년 중동사태 대응을 위한 소상공인 특례보증 지원사업 공고」는 보증드림 앱으로 온라인 접수하거나, 광주신용보증재단에 상담 신청 후 심사를 거치는 방식입니다.[BIZINFO:PBLN_000000000120715#apply_method:0] 자세한 내용은 공고 원문에서 확인"
+   },
+   {
+    "outcome": "answered",
+    "reason_code": null,
+    "blocked": [],
+    "text": "「[광주] 2026년 중동사태 대응을 위한 소상공인 특례보증 지원사업」은 보증드림 앱으로 온라인 접수하거나, 광주신용보증재단에 상담 신청한 뒤 심사를 거치는 방식입니다.[BIZINFO:PBLN_000000000120715#apply_method:0] 자세한 내용은 공고 원문에서 확인해 "
+   },
+   {
+    "outcome": "answered",
+    "reason_code": null,
+    "blocked": [],
+    "text": "온라인 접수는 보증드림 앱에서 하거나, 광주신용보증재단에 상담 신청한 뒤 심사를 거쳐 보증서를 발급받는 방식입니다.[BIZINFO:PBLN_000000000120715#apply_method:0] 자세한 내용은 공고 원문에서 확인해 주세요."
+   }
+  ]
+ }
+}
