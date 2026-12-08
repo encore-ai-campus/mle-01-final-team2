@@ -1,6 +1,6 @@
 """Read-only isolated v4 notice integration. No production API registration."""
 from datetime import date
-from .evaluator import SAT, UNSAT, UNK, INVERT, Profile, combine, evaluate_tree
+from .evaluator import SAT, UNSAT, UNK, INVERT, Profile, combine
 from .regions import RegionGraph
 from .v4_track_runner import (_validate_ast, _walk_ids, _adapt_reviewed_scalar,
                               _evaluate_with_source_trust, _evidence_is_verified, REVIEWED_RELATIONS)

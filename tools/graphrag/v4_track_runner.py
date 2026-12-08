@@ -11,7 +11,7 @@ from pathlib import Path
 import hashlib
 import json
 
-from .evaluator import Profile, UNK, SAT, UNSAT, INVERT, combine, evaluate_gold_condition, evaluate_tree
+from .evaluator import Profile, UNK, UNSAT, INVERT, combine, evaluate_gold_condition, evaluate_tree
 from .gold_bridge import _refs
 from .profile_fact_bindings import condition_from_v4_candidate
 
@@ -107,7 +107,6 @@ def _unknown_condition(atom: dict, *, selected_track: str, negate: bool = False)
         "notice_id": atom.get("notice_id"),
         "attribute": "v4_unsupported",
         "value": {"unsupported": True},
-        "strength": "soft",
         "gold": False,
         "domain": atom.get("domain"),
         "track_id": None,  # selection has already been enforced by this runner
@@ -290,7 +289,6 @@ def evaluate_v4_common(notice: dict, atoms_by_id: dict[str, dict], profile: Prof
             output[domain] = _evaluate_section_root(entry, atoms_by_id, profile, rg, selected_track, today,
                                                      evidence_index, raw_exclusion=domain == "COMMON_EXCLUSION")
             output[domain]["entries"] = [{"section_id": entries[0].get("section_id"), **output[domain]}]
-    all_rows = output["COMMON_REQUIRED"]["condition_results"] + output["COMMON_EXCLUSION"]["condition_results"]
     output["hard_fail_condition_ids"] = [k for k in ("COMMON_REQUIRED", "COMMON_EXCLUSION")
                                          if output[k].get("hard_status") == UNSAT]
     output["soft_fail_condition_ids"] = [k for k in ("COMMON_REQUIRED", "COMMON_EXCLUSION")
