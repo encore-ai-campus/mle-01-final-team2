@@ -38,3 +38,68 @@ def render(code: str, **kw) -> str:
         return TEXT[code].format(**kw)
     except (KeyError, IndexError):
         return TEXT.get(code, TEXT["FAILED"]).replace("{", "").replace("}", "")
+
+
+# 입력 조건 요약(MY_PROFILE, 2026-12-08). "내 조건이 뭐야"처럼 입력해 둔 조건을 물을 때 판정·모델 없이 이 문구로 답한다.
+UNKNOWN = "모름"
+_SME = {"certified": "중소기업확인서 보유", "expected": "중소기업 예정(확인서 없음)"}
+
+
+def _filled(v) -> bool:
+    return v not in (None, "", [])
+
+
+def _num(v) -> str:
+    f = float(v)
+    return str(int(f)) if f.is_integer() else f"{f:g}"
+
+
+def _join(v) -> str:
+    return ", ".join(map(str, v)) if isinstance(v, (list, tuple)) else str(v)
+
+
+def profile_summary(profile: dict | None, region_name=None) -> str:
+    """입력한 조건을 한 줄씩 보인다. 비워 둔 칸은 '모름'(판정에서는 '확인 필요'가 된다). 충족 여부는 말하지 않는다.
+    region_name: 지역 개념 ID → 이름. 없으면 ID를 그대로 보인다."""
+    p = profile or {}
+    rows: list[tuple[str, str]] = []
+    region = p.get("region")
+    rows.append(("소재지", (region_name(region) if region_name else region) if _filled(region) else UNKNOWN))
+    if _filled(p.get("business_start_date")):
+        age = f"사업 개시일 {p['business_start_date']}"
+    elif _filled(p.get("business_age_years")):
+        age = f"{_num(p['business_age_years'])}년"
+    else:
+        age = UNKNOWN
+    rows.append(("업력", age))
+    pre = p.get("pre_founder")
+    rows.append(("예비창업자", UNKNOWN if pre is None else ("예" if pre else "아니요")))
+    if _filled(p.get("founder_age")):
+        founder = f"만 {p['founder_age']}세"
+    elif _filled(p.get("birth_date")):
+        founder = f"생년월일 {p['birth_date']}"
+    else:
+        founder = UNKNOWN
+    rows.append(("대표자 나이", founder))
+    rows.append(("신청 대상 유형", _join(p["applicant_type"]) if _filled(p.get("applicant_type")) else UNKNOWN))
+    sme = p.get("sme_status")
+    if sme:
+        sme_text = _SME.get(sme, str(sme))
+        if sme == "certified" and _filled(p.get("sme_cert_valid_until")):
+            sme_text += f"(유효기간 {p['sme_cert_valid_until']}까지)"
+    else:
+        sme_text = UNKNOWN
+    rows.append(("중소기업 여부", sme_text))
+    for key, label in (("business_types", "기업 형태"), ("certifications", "보유 인증·확인")):
+        v = p.get(key)
+        rows.append((label, UNKNOWN if v is None else ("해당 없음" if v == [] else _join(v))))
+    rows.append(("상시 근로자 수", f"{p['employees']}명" if _filled(p.get("employees")) else UNKNOWN))
+    rows.append(("최근 매출액", f"{int(float(p['revenue_krw'])):,}원" if _filled(p.get("revenue_krw")) else UNKNOWN))
+
+    if not any(v != UNKNOWN for _, v in rows):
+        return ("아직 입력하신 조건이 없습니다. 조건 입력 칸에 지역·업력·대표자 나이 등을 넣으시면 그 조건으로 공고를 판정해 드립니다. "
+                "모르는 항목은 비워 두셔도 되며, 그 조건은 '확인 필요'로 표시됩니다.")
+    lines = "\n".join(f"- {k}: {v}" for k, v in rows)
+    return ("지금 입력하신 조건은 다음과 같습니다.\n" + lines +
+            "\n\n'모름'인 항목은 판정에서 '확인 필요'로 표시됩니다. 이 조건으로 맞는 공고를 보시려면 "
+            "\"내 조건으로 신청 가능한 공고 찾아줘\"처럼 물어 주세요.")

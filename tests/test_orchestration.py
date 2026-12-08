@@ -106,6 +106,26 @@ class TestRulePlan(unittest.TestCase):
         self.assertIsNone(rule_plan("안녕", {}, None, term)[0])
         self.assertEqual(rule_plan("안녕", {"region": "REGION:11"}, None, term)[0], ["eligibility"])
 
+    def test_my_profile_question_is_not_judged(self):
+        """입력해 둔 내 조건을 물으면 판정하지 않고 조건 요약(profile)으로 간다. 판정 말투가 있으면 전처럼 판정한다."""
+        from agent.orchestrator import rule_plan
+
+        prof = {"region": "REGION:11", "business_age_years": 2}
+        for q in ("내 조건이 뭐야", "제 조건 알려줘", "내가 입력한 조건", "내 정보 보여줘", "제가 입력한 조건 확인해줘", "내 조건 요약해줘"):
+            for nid in (None, "N1"):
+                self.assertEqual(rule_plan(q, prof, nid, lambda x: False)[:2], (["profile"], "MY_PROFILE"), (q, nid))
+        for q in ("내 조건으로 신청 가능한 공고", "내 조건에 맞는 공고 찾아줘", "내가 입력한 조건으로 지원 가능한 사업 추천해줘"):
+            self.assertEqual(rule_plan(q, prof, None, lambda x: False)[0], ["eligibility"], q)
+
+    def test_requirement_question_adds_notice_qa(self):
+        """공고의 신청 요건을 물으면 판정에 공고 원문 답변(notice_qa)을 붙인다. 예/아니오 판정 질문은 판정만 한다."""
+        from agent.orchestrator import rule_plan
+
+        for q in ("어떤 조건이 있어야 내가 신청할수 있어?", "이 공고 신청 자격이 뭐야", "자격 요건 알려줘"):
+            self.assertEqual(rule_plan(q, {}, "N1", lambda x: False)[0], ["eligibility", "notice_qa"], q)
+        for q in ("우리 지원 자격 있음?", "이 공고 신청할 수 있어?"):
+            self.assertEqual(rule_plan(q, {}, "N1", lambda x: False)[0], ["eligibility"], q)
+
 
 @unittest.skipUnless(HAS_DEPS, "openai·langgraph·fastapi·httpx·pyyaml·numpy가 필요하다")
 class TestOrchestrator(unittest.TestCase):
@@ -212,6 +232,28 @@ class TestGraphQueryWorker(unittest.TestCase):
                    "definition": fake_runner("definition", "answered", calls=self.calls),
                    "graph_query": fake_runner("graph_query", graph_outcome, calls=self.calls)}
         return collect(run_orchestrated(build_orchestrator(runners), req))
+
+    def test_my_profile_summary_without_judging(self):
+        """'내 조건이 뭐야': 하위 에이전트를 부르지 않고 입력값 요약을 템플릿 설명 이벤트(token)로 낸다. 비운 칸은 '모름'."""
+        from agent.orchestrator import build_orchestrator, run_orchestrated
+
+        self.calls = []
+        runners = {n: fake_runner(n, "answered", calls=self.calls) for n in ("eligibility", "notice_qa", "definition", "graph_query")}
+        g = build_orchestrator(runners, region_name=lambda rid: {"REGION:11": "서울특별시"}.get(rid, rid))
+        ev = collect(run_orchestrated(g, {"question": "내 조건이 뭐야",
+                                          "profile": {"region": "REGION:11", "business_age_years": 2, "certifications": []}}))
+        self.assertEqual(self.calls, [])
+        self.assertFalse([e for e in ev if e["type"] == "verdict"])
+        tok = [e for e in ev if e["type"] == "token"]
+        self.assertEqual(len(tok), 1)
+        self.assertEqual((tok[0]["source"], tok[0]["agent"]), ("template", "profile"))
+        for part in ("소재지: 서울특별시", "업력: 2년", "대표자 나이: 모름", "보유 인증·확인: 해당 없음", "기업 형태: 모름"):
+            self.assertIn(part, tok[0]["text"])
+        self.assertEqual((ev[-1]["type"], ev[-1]["outcome"], ev[-1]["agents"]), ("done", "answered", ["profile"]))
+
+        ev = collect(run_orchestrated(g, {"question": "제 조건 알려줘"}))
+        self.assertIn("아직 입력하신 조건이 없습니다", next(e for e in ev if e["type"] == "token")["text"])
+        self.assertEqual(self.calls, [])
 
     def test_forced_graph_query_runs_only_that_worker(self):
         ev = self.run_with("answered", question="이 공고 낸 기관의 다른 공고는?", agent="graph_query", notice_id="N1")

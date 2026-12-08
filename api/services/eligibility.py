@@ -178,6 +178,15 @@ def region_from_question(text: str) -> str | None:
     return next(iter(found)) if len(found) == 1 else None
 
 
+def region_label(region_id: str) -> str:
+    """지역 개념 ID → 화면에 보일 이름(전체 이름이 있으면 그것). 지역 표를 못 읽으면 ID를 그대로 돌려준다(챗봇 입력 조건 요약)."""
+    try:
+        node = _region_graph().nodes.get(region_id) or {}
+    except Exception:  # noqa: BLE001 - 이름 표시용이라 실패해도 ID로 보인다
+        return region_id
+    return node.get("full_name") or node.get("name") or region_id
+
+
 def judge_for_agent(service: EligibilityService):
     """에이전트가 쓰는 판정 함수(agent.graph.Judge). 에이전트는 api 패키지를 모르고 dict만 주고받는다."""
 

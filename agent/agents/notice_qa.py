@@ -121,7 +121,8 @@ INTENT_SECTIONS = [
     (re.compile(r"신청\s*방법|접수|어떻게\s*신청|제출|서류"), ("apply_method", "att_method", "att_documents")),
     (re.compile(r"지원\s*(내용|금액|규모|한도)|얼마|금액|자금"), ("support_details", "att_benefit")),
     (re.compile(r"평가|심사|선정\s*(절차|기준|방법)"), ("evaluation", "att_evaluation")),
-    (re.compile(r"자격|대상|요건|제외"), ("eligibility_api", "att_eligibility", "att_exclusion")),
+    # '조건'(2026-12-08): "어떤 조건이 있어야 신청할 수 있어?"가 지목 공고의 신청 자격 구역을 근거로 쓰게 한다
+    (re.compile(r"자격|대상|요건|제외|조건"), ("eligibility_api", "att_eligibility", "att_exclusion")),
     (re.compile(r"기간|일정|마감|언제"), ("att_period", "apply_method")),
 ]
 # 공고 정형 정보(메타)로 바로 답하는 질문: 마감·기간, 주관 기관, 공고 링크. 모델 없이도 답한다(원문 청크 검색보다 정확하다)
