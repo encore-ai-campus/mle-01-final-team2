@@ -64,3 +64,25 @@ jobs:
           docker logs api; exit 1
       - name: 배포 구성 문법
         run: touch .env && API_DOMAIN=example.org docker compose -f deploy/aws/docker-compose.yml config -q
+
+  # CPU 임베딩 서버(deploy/embed_server). 운영 서버에서 빌드하므로 여기서는 빌드·불러오기만 확인한다
+  embed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4
+      - name: 빌드
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/embed_server/Dockerfile
+          push: false
+          load: true
+          tags: jiwongak-embed:ci
+          cache-from: type=gha,scope=embed
+          cache-to: type=gha,mode=max,scope=embed
+      - name: 불러오기(모델 없이)
+        run: docker run --rm jiwongak-embed:ci python -c "import torch, sentence_transformers, deploy.embed_server.app as a; print(torch.__version__, sentence_transformers.__version__, a.SERVED_NAME)"

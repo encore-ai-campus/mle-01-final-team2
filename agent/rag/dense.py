@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .embedder import MAX_CHARS, Embedder, EmbeddingError
+from .embedder import MAX_CHARS, Embedder, EmbeddingError, embed_with_prefix
 
 INDEX_FILES = (
     "vectors.npy",
@@ -423,6 +423,10 @@ def _load_reusable(
     if meta.get("max_chars") != MAX_CHARS:
         return {}, None
 
+    # 문서 접두어가 다르면 같은 본문이라도 벡터가 다르다
+    if meta.get("doc_prefix", "") != getattr(cfg, "doc_prefix", ""):
+        return {}, None
+
     if (
         cfg.dim is not None
         and vectors.shape[1] != cfg.dim
@@ -600,13 +604,16 @@ def build(
     del old_vectors
     del old_positions
 
+    doc_prefix = getattr(embedder.cfg, "doc_prefix", "")
     t0 = time.monotonic()
 
     for k in range(0, len(todo), batch):
         part = todo[k:k + batch]
 
-        embs = embedder.embed(
-            [chunks[i]["text"] for i in part]
+        embs = embed_with_prefix(
+            embedder,
+            [chunks[i]["text"] for i in part],
+            doc_prefix,
         )
 
         if len(embs) != len(part):
@@ -677,6 +684,10 @@ def build(
             "%Y-%m-%dT%H:%M:%S%z"
         ),
     }
+
+    if doc_prefix or getattr(embedder.cfg, "query_prefix", ""):
+        meta["doc_prefix"] = doc_prefix
+        meta["query_prefix"] = getattr(embedder.cfg, "query_prefix", "")
 
     return _save_index(
         path,

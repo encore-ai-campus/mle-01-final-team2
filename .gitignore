@@ -27,6 +27,8 @@ data/지원사업_법령/_별표원본/
 
 # RAG 벡터 색인(로컬 생성물, python -m agent.rag.build_index)
 data/index/
+# 운영 서버 임베딩 서버가 읽는 모델 파일(1.1GB, 비공개 모델. deploy/embed_server)
+data/models/
 data/reviews/
 dist/
 data/mlflow/

@@ -19,7 +19,13 @@ from collections.abc import Iterable
 from concurrent.futures import Future
 
 from .dense import DenseIndex, sha
-from .embedder import MAX_CHARS, EmbedConfig, Embedder, EmbeddingError
+from .embedder import (
+    MAX_CHARS,
+    EmbedConfig,
+    Embedder,
+    EmbeddingError,
+    embed_with_prefix,
+)
 
 log = logging.getLogger("jiwongak.rag")
 
@@ -101,6 +107,7 @@ class HybridRetriever:
                 if dense is not None
                 else None
             ),
+            "rrf": {"k": self.k, "w_bm25": self.w_bm25, "w_dense": self.w_dense},
             "last_error": self.last_error,
         }
 
@@ -154,7 +161,11 @@ class HybridRetriever:
         error: str | None = None
 
         try:
-            result = embedder.embed([query])
+            result = embed_with_prefix(
+                embedder,
+                [query],
+                getattr(getattr(embedder, "cfg", None), "query_prefix", ""),
+            )
 
             if len(result) != 1:
                 raise EmbeddingError(
@@ -585,6 +596,10 @@ def _compatible_index(
     if dense.meta.get("max_chars") != MAX_CHARS:
         return False
 
+    # 문서를 임베딩할 때 쓴 접두어가 지금 설정과 같아야 한다
+    if dense.meta.get("doc_prefix", "") != cfg.doc_prefix:
+        return False
+
     if dense.vectors.ndim != 2:
         return False
 
@@ -808,5 +823,8 @@ def from_env(
         bm25,
         dense,
         embedder,
+        k=cfg.rrf_k,
+        w_bm25=cfg.rrf_w_bm25,
+        w_dense=cfg.rrf_w_dense,
         valid_dense_ids=valid_ids,
     )

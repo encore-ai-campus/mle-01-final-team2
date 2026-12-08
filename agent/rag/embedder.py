@@ -5,6 +5,7 @@
 - 배치 내부 중복 임베딩 제거.
 - 임베딩 응답 개수·순서·차원·유효성 검증.
 - 재시도하지 않으며 실패 시 상위 호출부에서 BM25로 전환.
+- 모델별 검색 접두어(질의·문서)와 RRF 설정은 config/models.yaml embedding.models에서 읽는다(ADR-1 8절).
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 
 MAX_CHARS = 2000
+RRF_K = 60  # agent/rag/hybrid.py K_RRF 기본값과 같다
 
 
 class EmbeddingError(Exception):
@@ -30,6 +32,13 @@ class EmbedConfig:
     api_key: str | None = field(repr=False)
     dim: int | None
     index_dir: Path
+    # 모델 카드의 검색용 접두어. 본문은 MAX_CHARS에서 자른 뒤 앞에 붙인다(해시는 접두어 없이 본문으로)
+    query_prefix: str = ""
+    doc_prefix: str = ""
+    # 하이브리드 검색 RRF: w_bm25/(k+순위) + w_dense/(k+순위)
+    rrf_k: int = RRF_K
+    rrf_w_bm25: float = 1.0
+    rrf_w_dense: float = 1.0
 
     @property
     def index_name(self) -> str:
@@ -101,6 +110,15 @@ def config_from_env(
         or None
     )
 
+    # 모델별 기본값. 환경변수가 있으면 환경변수가 이긴다
+    preset = (e.get("models") or {}).get(model) or {}
+    rrf = preset.get("rrf") or {}
+
+    def pick(env_key: str, default):
+        name = e.get(env_key)
+        raw = env.get(name) if name else None
+        return raw if raw not in (None, "") else default
+
     return EmbedConfig(
         base_url=base,
         model=model,
@@ -111,6 +129,11 @@ def config_from_env(
             if idx
             else REPO / "data" / "index"
         ),
+        query_prefix=str(pick("query_prefix_env", preset.get("query_prefix", ""))),
+        doc_prefix=str(pick("doc_prefix_env", preset.get("doc_prefix", ""))),
+        rrf_k=int(pick("rrf_k_env", rrf.get("k", RRF_K))),
+        rrf_w_bm25=float(pick("rrf_w_bm25_env", rrf.get("w_bm25", 1.0))),
+        rrf_w_dense=float(pick("rrf_w_dense_env", rrf.get("w_dense", 1.0))),
     )
 
 
@@ -220,8 +243,12 @@ class Embedder:
     def embed(
         self,
         texts: Sequence[str],
+        prefix: str = "",
     ) -> list[list[float]]:
-        """텍스트를 임베딩하고 원래 입력 순서대로 반환한다."""
+        """텍스트를 임베딩하고 원래 입력 순서대로 반환한다.
+
+        prefix는 MAX_CHARS로 자른 본문 앞에 붙인다(cfg.query_prefix·doc_prefix).
+        """
 
         import openai
 
@@ -231,7 +258,7 @@ class Embedder:
 
         # 기존 입력 길이 제한 및 빈 문자열 처리 유지.
         prepared = [
-            text[:MAX_CHARS] or " "
+            prefix + (text[:MAX_CHARS] or " ")
             for text in texts
         ]
 
@@ -275,3 +302,15 @@ class Embedder:
             vectors[positions[text]].copy()
             for text in prepared
         ]
+
+def embed_with_prefix(
+    embedder,
+    texts: Sequence[str],
+    prefix: str,
+) -> list[list[float]]:
+    """접두어가 있을 때만 prefix 인자를 넘긴다(접두어를 모르는 시험용 대역도 그대로 쓴다)."""
+
+    if prefix:
+        return embedder.embed(texts, prefix=prefix)
+
+    return embedder.embed(texts)

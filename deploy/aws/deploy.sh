@@ -18,6 +18,10 @@ PREV="$(cat .deploy_image 2>/dev/null || true)"
 
 up() {
   API_IMAGE="$1" "${COMPOSE[@]}" pull api
+  # 임베딩 서버(프로필 embed)는 레지스트리에 올리지 않고 서버에서 빌드한다. 바뀐 게 없으면 캐시로 바로 끝난다
+  if API_IMAGE="$1" "${COMPOSE[@]}" config --services | grep -qx embed; then
+    API_IMAGE="$1" "${COMPOSE[@]}" build embed
+  fi
   API_IMAGE="$1" "${COMPOSE[@]}" up -d --no-build --remove-orphans
 }
 

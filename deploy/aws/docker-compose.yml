@@ -39,6 +39,32 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  # CPU 임베딩 서버(선택). 서버 .env의 COMPOSE_PROFILES에 embed를 넣으면 같이 뜬다(예: monitoring,embed).
+  # 파인튜닝 EmbeddingGemma 2를 fp32로 올린다. 평소 약 1.8GB, 최고 약 2.5GB(EXP_CPU임베딩_속도측정, ADR-1 12절)
+  # 모델 파일은 data/models/에 따로 올린다(비공개 모델이라 서버에 HF 토큰을 두지 않는다). 순서는 docs/RUNBOOK
+  # API는 .env의 EMBED_BASE_URL=http://embed:8080/v1로 부른다. 이 서버가 죽거나 모델을 올리는 중이면 API는 BM25만 쓴다
+  # 이미지는 서버에서 빌드한다(deploy.sh가 프로필이 켜졌을 때 build). torch CPU판이라 처음 한 번 몇 분 걸린다
+  embed:
+    build:
+      context: ../..
+      dockerfile: deploy/embed_server/Dockerfile
+    image: jiwongak-embed:local
+    profiles: ["embed"]
+    environment:
+      EMBED_SERVE_MODEL: /models/ft-nat
+      EMBED_SERVED_NAME: blanden77/jiwongak-embeddinggemma-2-ft-nat
+      EMBED_MAX_SEQ: "2048"
+      EMBED_BATCH: "4"
+      EMBED_THREADS: "2"
+      MALLOC_ARENA_MAX: "2"
+    volumes:
+      - ../../data/models/jiwongak-embeddinggemma-2-ft-nat:/models/ft-nat:ro
+    expose:
+      - "8080"
+    mem_limit: 2600m
+    restart: unless-stopped
+    logging: *logging
+
   # HTTPS 종단. API_DOMAIN이 가리키는 주소로 Let's Encrypt 인증서를 자동으로 받는다.
   # 도메인이 없으면 서버 공인 IP로 <IP를 -로 이은 것>.sslip.io (예: 3-34-12-7.sslip.io)를 쓴다.
   caddy:
