@@ -279,15 +279,27 @@ def unsub_headers(one_click_url: str) -> list[dict]:
             {"Name": "List-Unsubscribe-Post", "Value": "List-Unsubscribe=One-Click"}]
 
 
-def user_email(http, url: str, key: str, uid: str) -> str | None:
-    """Supabase Auth 관리자 API로 받는 주소를 읽는다. 사용자·주소가 없으면 None(SKIPPED).
-    그 밖의 응답(5xx·429 등)은 예외로 올려 FAILED(다음 실행에서 다시)로 남긴다. 주소·응답 본문은 찍지 않는다."""
+NAME_MAX = 20
+
+
+def user_contact(http, url: str, key: str, uid: str) -> tuple[str | None, str | None]:
+    """Supabase Auth 관리자 API로 (받는 주소, 표시 이름)을 읽는다. 사용자·주소가 없으면 주소 None(SKIPPED).
+    이름은 Google 로그인 등이 채운 user_metadata의 full_name·name(없으면 None, 메일에는 '회원님'으로 나간다).
+    그 밖의 응답(5xx·429 등)은 예외로 올려 FAILED(다음 실행에서 다시)로 남긴다. 주소·이름·응답 본문은 찍지 않는다."""
     r = http.get(f"{base_url(url)}/auth/v1/admin/users/{uid}", headers={"apikey": key, "Authorization": f"Bearer {key}"})
     if r.status_code == 404:
-        return None
+        return None, None
     if r.status_code != 200:
         raise RuntimeError(f"auth admin HTTP {r.status_code}")
-    return (r.json() or {}).get("email") or None
+    body = r.json() or {}
+    meta = body.get("user_metadata") or {}
+    name = next((v.strip() for v in (meta.get("full_name"), meta.get("name")) if isinstance(v, str) and v.strip()), None)
+    return body.get("email") or None, (name[:NAME_MAX] if name else None)
+
+
+def user_email(http, url: str, key: str, uid: str) -> str | None:
+    """받는 주소만(user_contact의 앞쪽)."""
+    return user_contact(http, url, key, uid)[0]
 
 
 def ses_sender(region: str, sender: str) -> Callable[..., None]:
@@ -382,11 +394,12 @@ def delivery_rows(item: dict, status: str, now: datetime) -> list[dict]:
             for kind in KINDS for n in item[kind]]
 
 
-def deliver(p: list[dict], db, email_of: Callable[[str], str | None], send: Callable[..., None],
+def deliver(p: list[dict], db, email_of: Callable[[str], str | None | tuple[str | None, str | None]], send: Callable[..., None],
             now: datetime, site: str | None,
             links: Callable[[str], tuple[str, list[dict]] | None] | None = None,
             sleep: Callable[[float], None] = time.sleep) -> Counter:
     """보내고 발송 기록을 남긴다. 결과는 종류·상태별 건수와 실패 건수만. links: 사용자별 수신 거부 링크·헤더(unsub_links).
+    email_of는 주소 또는 (주소, 이름)을 돌려준다. 이름이 있으면 메일 머리·제목에 '○○님'으로 넣는다.
     한 사용자의 주소 조회·발송·기록 실패로 나머지 사용자를 멈추지 않는다.
     - 보내기 전 SKIPPED를 먼저 쓴다: 보낸 뒤 기록이 실패해도 다음 날 같은 메일을 또 보내지 않는다
     - 영구 오류는 일단 FAILED로 쓰고, 이번 실행에서 한 통이라도 보냈으면 끝에 SKIPPED로 바꾼다(설정 문제일 때 모두 끊기지 않게)
@@ -398,11 +411,12 @@ def deliver(p: list[dict], db, email_of: Callable[[str], str | None], send: Call
         uid = item["user_id"]
         msg = None
         try:
-            to = email_of(uid)
+            got = email_of(uid)
+            to, name = got if isinstance(got, tuple) else (got, None)
             status = "SKIPPED" if not to else None
             if to:
                 unsub = links(uid) if links else None
-                subject, text, html = compose(item, today, site, unsub[0] if unsub else None)
+                subject, text, html = compose({**item, "name": name} if name else item, today, site, unsub[0] if unsub else None)
                 msg = (to, subject, text, html, unsub)
         except Exception as e:  # noqa: BLE001 - 한 사람의 주소 조회·본문 만들기 실패로 전체를 멈추지 않는다
             print(f"주소 조회·본문 실패 1명: {type(e).__name__}")
@@ -512,7 +526,7 @@ def main(argv: list[str] | None = None) -> int:
         with httpx.Client(timeout=10) as http:
             from api.core.unsubscribe import secret_from
 
-            res = deliver(p, db, lambda uid: user_email(http, url, key, uid), sender(), now, site, unsub_links(site, secret_from(env)))
+            res = deliver(p, db, lambda uid: user_contact(http, url, key, uid), sender(), now, site, unsub_links(site, secret_from(env)))
     except Exception as e:  # noqa: BLE001 - 예상 못 한 실패도 요약은 남긴다
         error = type(e).__name__
         print(f"!! 발송 중단: {error}")

@@ -399,7 +399,7 @@ class ReliabilityTest(unittest.TestCase):
         out = io.StringIO()
         with mock.patch.dict(S.os.environ, env), mock.patch.object(S.SupabaseRest, "from_env", return_value=db), \
                 mock.patch.object(S, "load_notices", return_value=NOTICES), mock.patch.object(S, "datetime", wraps=datetime) as dt, \
-                mock.patch.object(S, "ses_sender", return_value=send), mock.patch.object(S, "user_email", return_value="a@example.test"), \
+                mock.patch.object(S, "ses_sender", return_value=send), mock.patch.object(S, "user_contact", return_value=("a@example.test", "홍길동")), \
                 mock.patch.object(S.time, "sleep"), redirect_stdout(out):
             dt.now.return_value = NOW
             rc = S.main(["--send"])
@@ -475,6 +475,42 @@ class MailTest(unittest.TestCase):
         self.assertIn("D-2", html)
         _, _, nosite = S.compose({"DEADLINE": [evil], "NEW_NOTICE": []}, date(2026, 12, 2), None)
         self.assertNotIn("href=", nosite)  # 사이트 주소가 없으면 링크를 걸지 않는다
+
+    def test_personal_header_category_agency_and_all_button(self):
+        n = {**notice("N:c", end="2026-12-04"), "category_major": "창업", "org_raw": "중소벤처기업부"}
+        subj, text, html = S.compose({"DEADLINE": [], "NEW_NOTICE": [n], "name": "홍길동"}, date(2026, 12, 2), "https://www.jiwongak.site")
+        self.assertEqual(subj, "[지원각] 홍길동님 맞춤 새 공고 1건")
+        self.assertTrue(text.startswith("홍길동님, 오늘 확인할 공고 1건입니다."))
+        self.assertIn("  [창업] · 중소벤처기업부", text)
+        self.assertIn("전체 공고 보기: https://www.jiwongak.site/notices", text)
+        self.assertIn("홍길동님, 오늘 확인할 공고 1건", html)
+        self.assertIn(">창업</span>", html)
+        self.assertIn("중소벤처기업부", html)
+        self.assertIn('href="https://www.jiwongak.site/notices"', html)
+        # 이름이 없으면 '회원님', 사이트가 없으면 전체 보기 버튼도 없다. 이름은 이스케이프한다
+        subj2, text2, html2 = S.compose({"DEADLINE": [], "NEW_NOTICE": [notice("N:d", end="2026-12-04")]}, date(2026, 12, 2), None)
+        self.assertEqual(subj2, "[지원각] 새 공고 1건")
+        self.assertTrue(text2.startswith("회원님,"))
+        self.assertNotIn("전체 공고 보기", text2 + html2)
+        html3 = S.compose({"DEADLINE": [], "NEW_NOTICE": [n], "name": "<b>x</b>"}, date(2026, 12, 2), None)[2]
+        self.assertNotIn("<b>x</b>", html3)
+
+    def test_user_contact_reads_name(self):
+        http = mock.Mock()
+        http.get.return_value = mock.Mock(status_code=200, json=lambda: {"email": "a@example.test",
+                                                                          "user_metadata": {"full_name": " 홍길동 "}})
+        self.assertEqual(S.user_contact(http, "https://x.supabase.co", "k", A), ("a@example.test", "홍길동"))
+        http.get.return_value = mock.Mock(status_code=200, json=lambda: {"email": "a@example.test", "user_metadata": {}})
+        self.assertEqual(S.user_contact(http, "https://x.supabase.co", "k", A), ("a@example.test", None))
+        http.get.return_value = mock.Mock(status_code=404)
+        self.assertEqual(S.user_contact(http, "https://x.supabase.co", "k", A), (None, None))
+
+    def test_deliver_puts_name_in_mail(self):
+        db = FakeDb({"alert_deliveries": []})
+        sent = []
+        S.deliver([{"user_id": A, "DEADLINE": [NOTICES["N:soon"]], "NEW_NOTICE": []}], db, lambda uid: ("a@example.test", "홍길동"),
+                  lambda to, subj, *a, **k: sent.append(subj), NOW, None)
+        self.assertEqual(sent, ["[지원각] 홍길동님 맞춤 관심 공고 마감 임박 1건"])
 
     def test_preview_item_uses_open_notices(self):
         item = S.preview_item({**NOTICES, MAYBE["notice_id"]: MAYBE}, "서울", NOW)
