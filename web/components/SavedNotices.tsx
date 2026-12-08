@@ -20,7 +20,7 @@ export default function SavedNotices() {
       </div>
       {rows.length === 0 && (
         <div className="panel muted">
-          저장한 관심 공고가 없습니다. <Link href="/">공고 찾기</Link>에서 공고 카드의 ☆ 버튼을 눌러 저장하세요.
+          저장한 관심 공고가 없습니다. <Link href="/find">공고 찾기</Link>에서 공고 카드의 ☆ 버튼을 눌러 저장하세요.
         </div>
       )}
       <div className="notice-list">

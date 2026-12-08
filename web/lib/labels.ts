@@ -27,6 +27,7 @@ export const AGENT: Record<string, string> = {
   eligibility: "자격 판정",
   notice_qa: "공고 질의",
   definition: "용어 정의",
+  profile: "입력 조건",
 };
 export const ROUTE_METHOD: Record<string, string> = { rule: "규칙 분류", llm: "모델 분류", forced: "직접 지정" };
 export const DISCLAIMER = "참고용입니다. 최종 확인은 공고 원문과 주관기관이 합니다.";

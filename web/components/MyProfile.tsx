@@ -140,7 +140,7 @@ export default function MyProfile() {
           </button>
         )}
         <span style={{ flex: 1 }} />
-        <Link href="/" onClick={() => saveProfile(form)}>
+        <Link href="/find" onClick={() => saveProfile(form)}>
           이 조건으로 공고 찾기 →
         </Link>
       </div>

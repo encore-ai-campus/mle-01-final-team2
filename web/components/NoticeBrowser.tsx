@@ -46,6 +46,28 @@ export default function NoticeBrowser() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const baseline = useVisitBaseline();
+  // 홈 화면 숫자를 누르고 들어오면 주소의 필터로 시작한다(2026-12-08): ?source=BIZINFO|KSTARTUP · soon=1 · closed=1 · sort=deadline|latest|relevance
+  // 주소를 읽은 뒤에 처음 불러온다(필터 없는 목록을 한 번 더 부르지 않게)
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const src = sp.get("source");
+      const sort = sp.get("sort");
+      const init: Draft = {
+        ...EMPTY_DRAFT,
+        source: src === "BIZINFO" || src === "KSTARTUP" ? src : "",
+        soon: sp.get("soon") === "1",
+        include_closed: sp.get("closed") === "1",
+        sort: sort === "latest" || sort === "relevance" || sort === "deadline" ? sort : EMPTY_DRAFT.sort,
+      };
+      setDraft(init);
+      setFilter({ ...init, page: 1 });
+    } catch {
+      /* 주소를 못 읽으면 기본 필터 */
+    }
+    setReady(true);
+  }, []);
 
   const load = useCallback(async (f: Filter, signal: AbortSignal) => {
     setLoading(true);
@@ -71,10 +93,11 @@ export default function NoticeBrowser() {
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
     const ctl = new AbortController();
     load(filter, ctl.signal);
     return () => ctl.abort();
-  }, [filter, load]);
+  }, [filter, load, ready]);
 
   // 백엔드가 아직 마감 임박·정렬을 모르면 이 쪽 안에서라도 맞춘다(쪽 사이 순서는 서버 기준)
   const items = useMemo(() => {

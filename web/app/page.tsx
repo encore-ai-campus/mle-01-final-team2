@@ -1,669 +1,209 @@
 "use client";
-// SCR-01 공고 찾기(/): 내 기업 조건 → 버튼 판정(POST /api/eligibility, 모델·Router 없이 규칙 평가기만) → 3값 공고 카드.
-// 카드의 행동은 공고 상세(SCR-02)의 원문·조건별 검증·추론 과정 탭으로 이어진다. 화면설계서 v3.5 §5 SCR-01.
+// 홈(/): 서비스 소개와 공고 숫자 요약(2026-12-08 사용자 요청). 숫자를 누르면 공고 찾기의 '전체 공고 둘러보기'로 가서
+// 그 필터(출처·마감 임박)로 마감 가까운 순 정렬해 보인다. 숫자는 GET /api/notices의 total(size=1)로 센다.
+// 이 API는 로그인이 필요해 로그인 전에는 숫자 대신 안내를 보인다. 수집 시각은 공개 API(/api/meta)에서 읽는다.
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { DdayBadge, DeadlineReminder, MaybeRegionNote, NewBadge, SaveStar } from "@/components/NoticeBits";
-import AskButton from "@/components/AskButton";
-import NoticeBrowser from "@/components/NoticeBrowser";
-import ProfileFields from "@/components/ProfileFields";
-import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch, useAuth } from "@/lib/auth";
-import { ATTR, REASON, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, safeUrl } from "@/lib/labels";
-import { reasonParts } from "@/lib/reason";
-import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
-import { EMPTY_PROFILE, hasPII, isIndividual, loadProfile, saveProfile, toApiProfile, type ProfileForm } from "@/lib/profile";
 
-type Cond = { cond_id: string; attribute: string; status: string; strength: string; reason: string };
-// 확인 필요 공고에서 사용자가 직접 볼 항목(백엔드가 주면 보인다)
-type CheckItem = { kind?: string; text: string; source_chunk_id?: string | null; user_value_hint?: string | null };
-type Result = {
-  notice_id: string;
-  verdict: string;
-  reasons: string[];
-  conditions: Cond[];
-  score: number | null;
-  title: string | null;
-  source: string | null;
-  detail_url: string | null;
-  deadline: string | null;
-  fetched_at: string | null;
-  published_at?: string | null;
-  application_start?: string | null;
-  d_day?: number | null;
-  region?: string | null;
-  region_label?: string | null;
-  checklist?: CheckItem[] | null;
-  maybe_other_region?: string | null;
-};
-type Hint = { field: string; label: string; candidates: number };
-type Resp = {
-  evaluated: number;
-  candidates: number;
-  counts: Record<string, number>;
-  results: Result[];
-  meta?: { stale?: boolean };
-  searched?: { notices: number; source: string; include_closed: boolean; with_question: boolean };
-  relax_hints?: Hint[];
-  reason_codes?: string[];
-  // 내 지역과 다른 지역 공고를 뺀 수(백엔드가 주면 보인다). include_other_regions=true로 다시 찾으면 포함한다
-  excluded_other_region?: number | null;
-  region_filter?: { user_sido_label?: string | null } | null;
-  // 개인 신청자 거르기(서버가 top으로 자르기 전에 거른다): mode strict/loose, excluded 뺀 공고 수
-  individual_filter?: { mode: string; excluded: number } | null;
-};
-// 개인 신청자 거르기 단계(2026-12-03 사용자 결정, 팀 검토 전). 기본은 엄격(개인 신청이 충족으로 확인된 공고만)
-type IndMode = "strict" | "loose" | "off";
-const IND_MODES: { key: IndMode; label: string }[] = [
-  { key: "strict", label: "개인 신청 확인된 공고만" },
-  { key: "loose", label: "확인 필요 공고도 보기" },
-  { key: "off", label: "전체 보기" },
+const SOON_DAYS = 7;
+
+type StatKey = "all" | "open" | "soon" | "bizinfo" | "kstartup";
+type Stat = { key: StatKey; label: string; sub: string; query: Record<string, string>; href: string; tone?: "main" | "urgent" | "src" };
+
+const STATS: Stat[] = [
+  { key: "open", label: "모집 중 공고", sub: "지금 신청을 받는 공고", query: {}, href: "/find?view=all&sort=deadline", tone: "main" },
+  { key: "soon", label: "마감 임박", sub: `${SOON_DAYS}일 안에 마감`, query: { deadline_within_days: String(SOON_DAYS) }, href: "/find?view=all&soon=1&sort=deadline", tone: "urgent" },
+  { key: "bizinfo", label: "기업마당", sub: "모집 중", query: { source: "BIZINFO" }, href: "/find?view=all&source=BIZINFO&sort=deadline", tone: "src" },
+  { key: "kstartup", label: "K-Startup", sub: "모집 중", query: { source: "KSTARTUP" }, href: "/find?view=all&source=KSTARTUP&sort=deadline", tone: "src" },
+  { key: "all", label: "전체 수집 공고", sub: "마감 공고 포함", query: { include_closed: "true" }, href: "/find?view=all&closed=1&sort=deadline" },
 ];
-type Tab = "ALL" | "ELIGIBLE" | "NEEDS_CHECK" | "NOT_ELIGIBLE";
 
-const TABS: { key: Tab; label: string }[] = [
-  { key: "ALL", label: "전체" },
-  { key: "ELIGIBLE", label: "✓ 조건 충족" },
-  { key: "NEEDS_CHECK", label: "? 확인 필요" },
-  { key: "NOT_ELIGIBLE", label: "✕ 조건 미충족" },
-];
-const TOP = 50;
-// 빠른 검색어(벤치마킹: 지원금AI·고지원의 분야 버튼). 누르면 검색어로 넣고 바로 찾는다
-const QUICK = ["창업", "자금", "R&D", "수출", "마케팅", "시제품", "인력", "교육"];
-const CHECK_SHOWN = 2; // '직접 확인할 항목'은 앞 2개만 펼쳐 둔다
+type Counts = Partial<Record<StatKey, number>>;
+type Meta = { data_as_of?: Record<string, string> };
 
-/** 접힌 조건 칸에 보일 한 줄 요약 */
-function profileSummary(f: ProfileForm, sido: string | null | undefined): string {
-  const out: string[] = [];
-  if (sido) out.push(sido);
-  else if (f.region) out.push("지역 지정");
-  if (f.pre_founder === "yes") out.push("예비창업자");
-  if (f.pre_founder === "no") out.push("창업 후");
-  if (f.business_age_years) out.push(`업력 ${f.business_age_years}년`);
-  else if (f.business_start_date) out.push(`개시일 ${f.business_start_date}`);
-  if (f.founder_age) out.push(`대표 ${f.founder_age}세`);
-  else if (f.birth_date) out.push(`생년월일 입력`);
-  if (f.sme_status === "certified") out.push(f.sme_cert_valid_until ? `중소기업확인서(${f.sme_cert_valid_until}까지)` : "중소기업확인서 보유");
-  else if (f.sme_status === "expected") out.push("중소기업 예정");
-  if (f.employees) out.push(`근로자 ${f.employees}명`);
-  if (f.revenue_million) out.push(`매출 ${f.revenue_million}백만원`);
-  const n = f.applicant_type.length + f.business_types.length + f.certifications.length;
-  if (n) out.push(`유형·인증 ${n}개`);
-  return out.length ? out.join(" · ") : "입력한 조건 없음(모두 모름)";
-}
-
-/** 판정을 가른 사유: 미충족 조건 → 모르는 조건 → 공고 단위 사유 순 */
-function decisive(r: Result): string[] {
-  const bad = r.conditions.filter((c) => c.status === "UNSATISFIED").map((c) => `${ATTR[c.attribute] ?? c.attribute}: ${c.reason}`);
-  const unknown = r.conditions.filter((c) => c.status === "UNKNOWN" && c.strength === "hard").map((c) => `${ATTR[c.attribute] ?? c.attribute}: ${c.reason}`);
-  const why = r.reasons.map((x) => REASON[x] ?? x);
-  return [...bad, ...unknown, ...why].slice(0, 3);
-}
-
-export default function FindPage() {
-  const [form, setForm] = useState<ProfileForm>(EMPTY_PROFILE);
-  const [query, setQuery] = useState("");
-  const [source, setSource] = useState("");
-  const [includeClosed, setIncludeClosed] = useState(false);
-  const [resp, setResp] = useState<Resp | null>(null);
-  const [running, setRunning] = useState(false);
-  const [error, setError] = useState<{ code: "PII_BLOCKED" | "SERVICE_DEGRADED" | null; message: string }>({ code: null, message: "" });
-  const [tab, setTab] = useState<Tab>("ALL");
-  const [sort, setSort] = useState<"relevance" | "deadline">("relevance");
-  const [includeOther, setIncludeOther] = useState(false);
-  const [condNote, setCondNote] = useState("");
-  const [hasSavedCond, setHasSavedCond] = useState(false);
-  const [formOpen, setFormOpen] = useState(true);
-  const [indMode, setIndMode] = useState<IndMode>("strict");
-  const [searchedForm, setSearchedForm] = useState<ProfileForm>(EMPTY_PROFILE); // 마지막으로 찾을 때 쓴 조건
-  const [lastQuery, setLastQuery] = useState(""); // 마지막으로 찾은 검색어(추천 이유에 쓴다)
-  const baseline = useVisitBaseline();
-  // 공고 검색은 이 화면 하나로 합쳤다(2026-12-03 사용자 결정, 팀 검토 전): 내 조건 판정(match) / 전체 공고 둘러보기(all, ?view=all)
-  const [view, setView] = useState<"match" | "all">("match");
-  useEffect(() => {
-    try {
-      if (new URLSearchParams(window.location.search).get("view") === "all") setView("all");
-    } catch {
-      /* 주소를 못 읽으면 판정 보기 */
-    }
-  }, []);
-  const switchView = (v: "match" | "all") => {
-    setView(v);
-    try {
-      const u = new URL(window.location.href);
-      if (v === "all") u.searchParams.set("view", "all");
-      else u.searchParams.delete("view");
-      window.history.replaceState(null, "", u.pathname + u.search + u.hash);
-    } catch {
-      /* 주소를 못 바꿔도 화면은 바꾼다 */
-    }
-  };
+export default function HomePage() {
+  const { ready, session, enabled } = useAuth();
+  const [counts, setCounts] = useState<Counts>({});
+  const [state, setState] = useState<"idle" | "loading" | "login" | "error" | "done">("idle");
+  const [asOf, setAsOf] = useState("");
 
   useEffect(() => {
-    const p = loadProfile();
-    if (p) setForm(p);
-    setHasSavedCond(loadCondition() != null);
-  }, []);
-
-  // 로그인했고 이 탭·이 기기에 쓰던 조건이 없으면 계정에 저장한 조건(마이페이지)으로 채운다(2026-12-03 사용자 결정, 팀 검토 전)
-  const { session } = useAuth();
-  useEffect(() => {
-    if (!session || loadProfile() || loadCondition()) return;
-    let alive = true;
-    apiFetch("/api/me/condition", { cache: "no-store" })
+    fetch("/api/meta", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { form: Partial<ProfileForm> | null } | null) => {
-        if (!alive || !d?.form || loadProfile()) return;
-        setForm({ ...EMPTY_PROFILE, ...d.form });
-        setCondNote("계정에 저장한 조건(마이페이지)을 불러왔습니다.");
+      .then((m: Meta | null) => {
+        const t = Object.values(m?.data_as_of ?? {}).sort().pop();
+        if (t) setAsOf(t.slice(0, 10));
       })
       .catch(() => {
-        /* 계정 조건을 못 읽으면 빈 조건으로 둔다 */
+        /* 수집 시각을 못 읽으면 표시하지 않는다 */
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    let alive = true;
+    setState("loading");
+    Promise.all(
+      STATS.map(async (st) => {
+        const qs = new URLSearchParams({ page: "1", size: "1", ...st.query });
+        const r = await apiFetch(`/api/notices?${qs}`, { cache: "no-store" });
+        if (r.status === 401) throw new Error("login");
+        if (!r.ok) throw new Error("fail");
+        const d = (await r.json()) as { total?: number };
+        return [st.key, typeof d.total === "number" ? d.total : undefined] as const;
+      }),
+    )
+      .then((rows) => {
+        if (!alive) return;
+        setCounts(Object.fromEntries(rows) as Counts);
+        setState("done");
+      })
+      .catch((e: Error) => {
+        if (alive) setState(e.message === "login" ? "login" : "error");
       });
     return () => {
       alive = false;
     };
-  }, [session]);
+  }, [ready, session]);
 
-  // 저장 조건: 사용자 결정(2026-12-01, 팀 검토 전). 이 기기 브라우저(localStorage)에만 두고 서버로 보내지 않는다(Supabase 표 없음)
-  function storeCondition() {
-    const ok = saveCondition(form);
-    if (ok) setHasSavedCond(true);
-    setCondNote(ok ? "이 기기 브라우저에 조건을 저장했습니다." : "이 브라우저에서는 저장할 수 없습니다(사생활 보호 모드 등).");
-  }
-  function restoreCondition() {
-    const c = loadCondition();
-    if (!c) {
-      setCondNote("저장된 조건이 없습니다.");
-      return;
-    }
-    setForm(c.form);
-    setCondNote(`${day(c.saved_at)}에 저장한 조건을 불러왔습니다.`);
-  }
-  function forgetCondition() {
-    clearCondition();
-    setHasSavedCond(false);
-    setCondNote("저장한 조건을 지웠습니다.");
-  }
-
-  async function find(ev?: React.FormEvent, question: string = query, withOther: boolean = includeOther, mode: IndMode = indMode) {
-    question = question ?? "";
-    ev?.preventDefault();
-    if (hasPII(query)) {
-      setError({ code: "PII_BLOCKED", message: "" });
-      return;
-    }
-    setRunning(true);
-    setError({ code: null, message: "" });
-    saveProfile(form);
-    setSearchedForm(form);
-    try {
-      const r = await apiFetch("/api/eligibility", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          profile: toApiProfile(form),
-          question,
-          top: TOP,
-          include_closed: includeClosed,
-          source: source || null,
-          include_other_regions: withOther,
-          individual_filter: isIndividual(form) && mode !== "off" ? mode : null,
-        }),
-      });
-      const d = await r.json().catch(() => null);
-      if (!r.ok) {
-        setResp(null);
-        setError({ code: r.status === 502 ? "SERVICE_DEGRADED" : null, message: errorMessage(d, r.status) });
-        return;
-      }
-      setResp(d as Resp);
-      setLastQuery(question);
-      setTab("ALL");
-      setFormOpen(false); // 결과를 보이게 조건 칸을 한 줄로 접는다(벤치마킹: 지원금AI의 '내 정보' 요약)
-      setTimeout(() => document.getElementById("result-summary")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
-    } catch {
-      setError({ code: "SERVICE_DEGRADED", message: "" });
-    } finally {
-      setRunning(false);
-    }
-  }
-
-  // 개인은 개인 창업자 공고만(2026-12-03 사용자 결정, 팀 검토 전): 서버가 판정 뒤, 50건으로 자르기 전에 거른다(판정은 그대로).
-  const individual = isIndividual(searchedForm);
-  const changeIndMode = (m: IndMode) => {
-    setIndMode(m);
-    void find(undefined, lastQuery, includeOther, m);
+  const num = (k: StatKey) => {
+    if (state === "done" && counts[k] != null) return counts[k]!.toLocaleString();
+    if (state === "loading" || state === "idle") return "…";
+    return "—";
   };
-  const shown = useMemo(() => {
-    const rows = (resp?.results ?? []).filter((r) => tab === "ALL" || r.verdict === tab);
-    if (sort === "deadline") return [...rows].sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999"));
-    return rows;
-  }, [resp, tab, sort]);
-  const listed = (v: Tab) => (resp?.results ?? []).filter((r) => v === "ALL" || r.verdict === v).length;
-
-  const viewSwitch = (
-    <div className="row view-switch" role="tablist" aria-label="공고 찾기 방식">
-      <button type="button" role="tab" aria-selected={view === "match"} className={view === "match" ? "on" : ""} onClick={() => switchView("match")}>
-        내 조건으로 판정
-      </button>
-      <button type="button" role="tab" aria-selected={view === "all"} className={view === "all" ? "on" : ""} onClick={() => switchView("all")}>
-        전체 공고 둘러보기
-      </button>
-    </div>
-  );
-
-  if (view === "all")
-    return (
-      <main>
-        <h1>공고 찾기</h1>
-        {viewSwitch}
-        <div className="muted">K-Startup·기업마당에서 수집한 공고를 검색어·지역·마감으로 둘러봅니다(판정 없음). 내 조건으로 신청 가능 여부를 보려면 &lsquo;내 조건으로 판정&rsquo;을 누르세요.</div>
-        <NoticeBrowser />
-      </main>
-    );
 
   return (
-    <main>
-      <h1>공고 찾기</h1>
-      {viewSwitch}
-      <div className="muted">
-        조건을 넣고 찾기를 누르면 규칙 평가기가 모집 중 공고를 판정합니다(모델을 쓰지 않습니다). 결과는 참고용이며 신청 가능을 보장하지 않습니다.{" "}
-        <AskButton className="link">오른쪽 아래 챗봇으로 묻기</AskButton>
-      </div>
-
-      <DeadlineReminder />
-
-      <div className="row tabs" role="tablist" aria-label="공고 유형">
-        <button type="button" role="tab" aria-selected="true" className="tab on">
-          지원사업
-        </button>
-        <button type="button" role="tab" aria-selected="false" className="tab" disabled title="입찰공고 판정은 준비 중입니다">
-          입찰공고(준비 중)
-        </button>
-      </div>
-
-      {!formOpen && (
-        <section className="panel profile-summary" id="profile-form">
-          <div>
-            <span className="muted">내 조건</span> <strong>{profileSummary(form, resp?.region_filter?.user_sido_label)}</strong>
-            {query.trim() && <span className="muted"> · 검색어 &lsquo;{query.trim()}&rsquo;</span>}
+    <main className="home">
+      <section className="home-hero">
+        <div>
+          <h1>
+            우리 회사가 신청할 수 있는 지원사업,
+            <br className="br-wide" /> 공고문 근거와 함께 확인하세요
+          </h1>
+          <p className="lead">
+            기업마당·K-Startup 공고의 자격 요건을 회사 조건과 하나씩 맞춰 보고, 공고마다 <strong>조건 충족 · 확인 필요 · 조건 미충족</strong>으로 나눕니다. 판단에
+            쓴 공고문 문장을 함께 보여 드립니다.
+          </p>
+          <div className="row home-cta">
+            <Link href="/find" className="btn primary btn-lg">
+              내 조건으로 공고 찾기
+            </Link>
+            <Link href="/find?view=all&soon=1&sort=deadline" className="btn btn-lg">
+              마감 임박 공고 보기
+            </Link>
           </div>
-          <button type="button" onClick={() => setFormOpen(true)}>
-            조건 수정
-          </button>
-        </section>
-      )}
-      <form className="panel" id="profile-form-full" onSubmit={find} hidden={!formOpen}>
-        <div className="card-head">
-          <h2>내 기업 조건</h2>
-          <span className="row" style={{ marginTop: 0 }}>
-            <button type="button" className="link" onClick={restoreCondition} disabled={!hasSavedCond} title={hasSavedCond ? "이 기기에 저장한 조건을 불러옵니다" : "저장한 조건이 없습니다"}>
-              저장 조건 불러오기
-            </button>
-            <button type="button" className="link" onClick={storeCondition}>
-              이 조건 저장
-            </button>
-            {hasSavedCond && (
-              <button type="button" className="link" onClick={forgetCondition}>
-                저장 조건 지우기
-              </button>
-            )}
-            <button type="button" className="link" onClick={() => setForm(EMPTY_PROFILE)}>
-              비우기
-            </button>
-          </span>
         </div>
-        <div className="muted">
-          비워 둔 칸은 &lsquo;모름&rsquo;입니다. 조건은 이 브라우저 탭에만 남고 서버에 저장하지 않습니다. &lsquo;이 조건 저장&rsquo;은 이 기기 브라우저에만 저장하며 서버로 보내지 않습니다.
+        {/* 판정 화면을 줄인 예시(실제 공고·판정이 아님) */}
+        <figure className="sheet" aria-label="판정 예시">
+          <div className="sheet-head">
+            <strong>예비창업 지원사업 (예시)</strong>
+            <span className="sheet-tag">예시 화면</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>요건</th>
+                <th>공고 조건</th>
+                <th>내 조건</th>
+                <th>결과</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>사업장 소재지</td>
+                <td>전국</td>
+                <td>서울</td>
+                <td>
+                  <span className="badge SATISFIED">✓ 충족</span>
+                </td>
+              </tr>
+              <tr>
+                <td>창업 여부</td>
+                <td>예비창업자</td>
+                <td>예비창업자</td>
+                <td>
+                  <span className="badge SATISFIED">✓ 충족</span>
+                </td>
+              </tr>
+              <tr>
+                <td>대표자 나이</td>
+                <td>만 39세 이하</td>
+                <td>입력 안 함</td>
+                <td>
+                  <span className="badge UNKNOWN">? 모름</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <blockquote className="sheet-quote">
+            <cite>공고문 · 신청 자격</cite>
+            &ldquo;공고일 기준 사업자 등록이 없는 만 39세 이하 예비창업자&rdquo;
+          </blockquote>
+          <div className="sheet-foot">
+            <span>판정</span>
+            <span className="badge stamp NEEDS_CHECK">? 확인 필요</span>
+          </div>
+        </figure>
+      </section>
+
+      <section className="home-stats" aria-labelledby="home-stats-title">
+        <div className="home-stats-head">
+          <h2 id="home-stats-title">지금 모집 중인 지원사업</h2>
+          <span className="muted">{asOf ? `수집 기준 ${asOf}` : ""}</span>
         </div>
-        {condNote && (
-          <div className="muted" role="status">
-            {condNote}
+        {state === "login" && (
+          <div className="banner info">
+            공고 수는 로그인하면 보입니다. <Link href="/login">로그인</Link>
+            {!enabled ? " (로그인 설정이 없는 개발 환경입니다)" : ""}
           </div>
         )}
-        <ProfileFields form={form} onChange={setForm} />
-        <div className="grid">
-          <label>
-            검색어(공고명·내용)
-            <input id="query-input" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={500} placeholder="비우면 판정만" />
-          </label>
-          <label>
-            출처
-            <select value={source} onChange={(e) => setSource(e.target.value)}>
-              <option value="">전체</option>
-              <option value="BIZINFO">기업마당</option>
-              <option value="KSTARTUP">K-Startup</option>
-            </select>
-          </label>
-          <label className="check" htmlFor="find-include-closed">
-            <input id="find-include-closed" type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} /> 마감 공고 포함
-          </label>
-        </div>
-        <div className="row quick-chips" aria-label="빠른 검색어">
-          <span className="muted">빠른 검색어</span>
-          {QUICK.map((k) => (
-            <button
-              key={k}
-              type="button"
-              className={`chip${query.trim() === k ? " on" : ""}`}
-              disabled={running}
-              onClick={() => {
-                const next = query.trim() === k ? "" : k;
-                setQuery(next);
-                void find(undefined, next);
-              }}
-            >
-              {k}
-            </button>
+        {state === "error" && <div className="banner">공고 수를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</div>}
+        <div className="stat-cards">
+          {STATS.map((st) => (
+            <Link key={st.key} href={st.href} className={`stat-card${st.tone ? ` ${st.tone}` : ""}`} aria-label={`${st.label}${state === "done" ? ` ${num(st.key)}건` : ""}, 마감 가까운 순으로 보기`}>
+              <span className="stat-card-label">{st.label}</span>
+              {state === "login" || state === "error" ? (
+                <span className="stat-card-num is-empty">{state === "login" ? "로그인 후 표시" : "불러오지 못함"}</span>
+              ) : (
+                <span className="stat-card-num">
+                  {num(st.key)}
+                  <small>건</small>
+                </span>
+              )}
+              <span className="stat-card-sub">
+                {st.sub}
+                <span className="stat-card-go" aria-hidden="true">
+                  보기
+                </span>
+              </span>
+            </Link>
           ))}
         </div>
-        <div className="row form-submit">
-          <button className="primary" disabled={running}>
-            {running ? "판정 중…" : "맞는 공고 찾기"}
-          </button>
-          <span className="muted">사업자번호·주민번호·연락처 같은 식별 정보는 입력하지 마세요.</span>
-        </div>
-      </form>
+        <div className="muted home-stats-note">숫자를 누르면 공고 찾기에서 마감이 가까운 순으로 보여 드립니다.</div>
+      </section>
 
-      {error.code === "PII_BLOCKED" && (
-        <StatusScreen
-          code="PII_BLOCKED"
-          action={
-            <StatusActions
-              items={[
-                {
-                  label: "범주로 입력",
-                  onClick: () => {
-                    const el = document.getElementById("query-input") as HTMLInputElement | null;
-                    el?.focus();
-                    el?.select();
-                  },
-                },
-                { label: "돌아가기", onClick: () => setError({ code: null, message: "" }) },
-              ]}
-            />
-          }
-        />
-      )}
-      {error.code === "SERVICE_DEGRADED" && (
-        <StatusScreen code="SERVICE_DEGRADED" action={<StatusActions items={[{ label: "다시 시도", onClick: () => void find() }]} />} />
-      )}
-      {!error.code && error.message && <div className="banner">{error.message}</div>}
-      {resp?.meta?.stale && (
-        <StatusScreen
-          code="STALE_DATA"
-          action={
-            <StatusActions
-              items={[
-                { label: "판정 결과 보기", onClick: () => document.getElementById("notice-list")?.scrollIntoView({ behavior: "smooth", block: "start" }) },
-                { label: "다시 시도", onClick: () => void find() },
-              ]}
-            />
-          }
-        />
-      )}
-
-      {resp && (
-        <section className="panel result-summary" id="result-summary">
-          <div className="stat-row">
-            <div className="stat main">
-              <span className="stat-num">{((resp.counts.ELIGIBLE ?? 0) + (resp.counts.NEEDS_CHECK ?? 0)).toLocaleString()}건</span>
-              <span className="stat-label">내 조건으로 신청을 검토할 공고</span>
-            </div>
-            <div className="stat">
-              <span className="stat-num ok">{(resp.counts.ELIGIBLE ?? 0).toLocaleString()}</span>
-              <span className="stat-label">✓ 조건 충족</span>
-            </div>
-            <div className="stat">
-              <span className="stat-num warn">{(resp.counts.NEEDS_CHECK ?? 0).toLocaleString()}</span>
-              <span className="stat-label">? 확인 필요</span>
-            </div>
-            <div className="stat">
-              <span className="stat-num">
-                {resp.results.filter((r) => r.verdict !== "NOT_ELIGIBLE" && (() => { const d = daysLeft(r.deadline, r.d_day); return d != null && d >= 0 && d <= 7; })()).length}
-              </span>
-              <span className="stat-label">이번 주 마감(목록 중)</span>
-            </div>
-          </div>
-          <div className="muted">
-            모집 중 공고 {resp.evaluated.toLocaleString()}건을 판정했습니다{resp.individual_filter ? "(개인 신청 기준)" : ""} ·{" "}
-            {Object.entries(resp.counts)
-              .map(([k, v]) => `${VERDICT_MARK[k] ?? k} ${v.toLocaleString()}`)
-              .join(" · ")}
-          </div>
-          <div className="muted">
-            {resp.results.length
-              ? `아래에는 관련도가 높은 ${resp.results.length}건을 보입니다(최대 ${TOP}건). 조건 미충족 공고는 판정 사유만 보입니다.`
-              : "보여 드릴 공고가 없습니다. 아래 안내를 보세요."}
-          </div>
-          {!!resp.excluded_other_region && resp.excluded_other_region > 0 && !includeOther && (
-            <div className="banner info">
-              다른 지역 공고 {resp.excluded_other_region.toLocaleString()}건은 제외했습니다.{" "}
-              <button
-                type="button"
-                className="link"
-                disabled={running}
-                onClick={() => {
-                  setIncludeOther(true);
-                  void find(undefined, query, true);
-                }}
-              >
-                포함해서 보기
-              </button>
-            </div>
-          )}
-          {includeOther && (
-            <div className="muted">
-              다른 지역 공고도 함께 보고 있습니다.{" "}
-              <button
-                type="button"
-                className="link"
-                disabled={running}
-                onClick={() => {
-                  setIncludeOther(false);
-                  void find(undefined, query, false);
-                }}
-              >
-                내 지역만 보기
-              </button>
-            </div>
-          )}
-          {resp.results.length >= TOP && (
-            <div className="muted">
-              결과가 많아 관련도가 높은 {TOP}건만 보입니다. 검색어(예: 수출, 시제품, 채용)를 넣거나 조건을 더 채우면 좁혀집니다.
-            </div>
-          )}
-          {individual && (
-            <div className="row" style={{ marginTop: 4 }} role="radiogroup" aria-label="개인 신청 공고 거르기">
-              <span className="muted">개인(예비창업자)</span>
-              {IND_MODES.map((m) => (
-                <button key={m.key} type="button" role="radio" aria-checked={indMode === m.key} className={indMode === m.key ? "primary" : ""}
-                  disabled={running} onClick={() => changeIndMode(m.key)}>
-                  {m.label}
-                </button>
-              ))}
-              {resp.individual_filter && resp.individual_filter.excluded > 0 && (
-                <span className="muted">
-                  {resp.individual_filter.mode === "strict"
-                    ? `개인 신청이 확인되지 않은 ${resp.individual_filter.excluded.toLocaleString()}건을 뺐습니다(기업 대상이거나 원문에서 확인 필요).`
-                    : `기업만 신청할 수 있는 ${resp.individual_filter.excluded.toLocaleString()}건을 뺐습니다.`}
-                </span>
-              )}
-            </div>
-          )}
-          <div className="row result-bar">
-            <div className="row result-tabs" role="tablist" aria-label="판정 결과">
-              {TABS.map((t) => (
-                <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`tab ${tab === t.key ? "on" : ""}`} onClick={() => setTab(t.key)}>
-                  {t.label} {listed(t.key)}
-                </button>
-              ))}
-            </div>
-            <label className="check result-sort">
-              정렬
-              <select aria-label="결과 정렬" value={sort} onChange={(e) => setSort(e.target.value as "relevance" | "deadline")}>
-                <option value="relevance">관련순</option>
-                <option value="deadline">마감순</option>
-              </select>
-            </label>
-          </div>
-        </section>
-      )}
-
-      {resp && resp.results.length === 0 && (
-        <StatusScreen
-          code={resp.reason_codes?.includes("NO_TOPIC_MATCH") ? "NO_TOPIC_MATCH" : "NO_MATCH"}
-          detail={`찾아본 범위: 공고 ${resp.searched?.notices.toLocaleString() ?? resp.evaluated.toLocaleString()}건 · 출처 ${resp.searched?.source === "ALL" ? "전체" : (SOURCE[resp.searched?.source ?? ""] ?? "전체")} · 마감 공고 ${resp.searched?.include_closed ? "포함" : "제외"}`}
-          action={
-            <>
-              <StatusActions
-                items={[
-                  resp.reason_codes?.includes("NO_TOPIC_MATCH")
-                    ? {
-                        label: "검색어 비우고 다시 찾기",
-                        disabled: running,
-                        onClick: () => {
-                          setQuery("");
-                          void find(undefined, "");
-                        },
-                      }
-                    : { label: "조건 수정", onClick: () => { setFormOpen(true); setTimeout(() => document.getElementById("profile-form-full")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); } },
-                  { label: "전체 공고 보기", onClick: () => switchView("all") },
-                ]}
-              />
-              {resp.relax_hints?.length ? (
-                <ul className="why">
-                  {resp.relax_hints.map((h) => (
-                    <li key={h.field}>
-                      {h.field === "individual_filter" ? (
-                        <button type="button" className="link" disabled={running} onClick={() => changeIndMode("loose")}>
-                          {h.label}
-                        </button>
-                      ) : (
-                        h.label
-                      )}
-                      : 후보 {h.candidates.toLocaleString()}건
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="muted">조건 하나를 풀어도 후보가 생기지 않습니다. 검색어를 바꿔 보세요.</div>
-              )}
-            </>
-          }
-        />
-      )}
-
-      <div className="notice-list" id="notice-list">
-        {shown.map((r) => {
-          const c = r.conditions;
-          const sat = c.filter((x) => x.status === "SATISFIED").length;
-          const bad = c.filter((x) => x.status === "UNSATISFIED").length;
-          const unk = c.filter((x) => x.status === "UNKNOWN").length;
-          const href = (t: string) => `/notices/${encodeURIComponent(r.notice_id)}?tab=${t}`;
-          const title = r.title || "제목 없는 공고";
-          const checklist = (r.checklist ?? []).filter((x) => x && x.text);
-          return (
-            <section className="panel notice-card" key={r.notice_id}>
-              <div className="card-head">
-                <h2>
-                  <Link href={href("source")} title={`공고 번호 ${r.notice_id}`}>
-                    {title}
-                  </Link>{" "}
-                  {isNewSince(baseline, r.published_at, r.application_start, r.fetched_at) && <NewBadge />}
-                </h2>
-                <span className="row" style={{ marginTop: 0 }}>
-                  <DdayBadge deadline={r.deadline} dDay={r.d_day} />
-                  <span className={`badge ${r.verdict}`}>{VERDICT_MARK[r.verdict] ?? r.verdict}</span>
-                  <SaveStar compact notice={{ notice_id: r.notice_id, title, deadline: r.deadline, source: r.source }} />
-                </span>
-              </div>
-              <div className="meta">
-                {(r.region_label ?? r.region) ? `지역 ${r.region_label ?? r.region} · ` : ""}출처 {SOURCE[r.source ?? ""] ?? r.source ?? "미상"} · {r.deadline ? `마감 ${r.deadline}` : "마감일 원문 확인"}
-                {r.detail_url && (
-                  <>
-                    {" · "}
-                    <a href={safeUrl(r.detail_url)} target="_blank" rel="noreferrer">
-                      원본 사이트
-                    </a>
-                  </>
-                )}
-              </div>
-              {r.maybe_other_region && <MaybeRegionNote sido={r.maybe_other_region} />}
-              {(() => {
-                const parts = reasonParts(r, { userSido: resp?.region_filter?.user_sido_label, query: lastQuery });
-                return parts.length ? (
-                  <div className="reason-line">
-                    <span className="reason-tag">추천 이유</span> {parts.join(" · ")}
-                  </div>
-                ) : null;
-              })()}
-              {c.length > 0 && (
-                <div className="muted">
-                  조건 {c.length}개: ✓ 충족 {sat} · ✕ 미충족 {bad} · ? 모름 {unk}
-                </div>
-              )}
-              {decisive(r).length > 0 && (
-                <ul className="why">
-                  {decisive(r).map((x, i) => (
-                    <li key={i}>{x}</li>
-                  ))}
-                </ul>
-              )}
-              {r.verdict === "NEEDS_CHECK" && checklist.length > 0 && (
-                <div className="checklist">
-                  <strong>직접 확인할 항목 {checklist.length}개</strong>
-                  <ul>
-                    {checklist.slice(0, CHECK_SHOWN).map((x, i) => (
-                      <li key={i}>
-                        {x.text}
-                        {x.user_value_hint && <span className="muted"> — {x.user_value_hint}</span>}
-                        {x.source_chunk_id && (
-                          <>
-                            {" "}
-                            <Link href={`/notices/${encodeURIComponent(r.notice_id)}?tab=source&chunk=${encodeURIComponent(x.source_chunk_id)}`}>근거 원문</Link>
-                          </>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                  {checklist.length > CHECK_SHOWN && (
-                    <details className="more">
-                      <summary>나머지 {checklist.length - CHECK_SHOWN}개 더 보기</summary>
-                      <ul>
-                        {checklist.slice(CHECK_SHOWN).map((x, i) => (
-                          <li key={i}>
-                            {x.text}
-                            {x.user_value_hint && <span className="muted"> — {x.user_value_hint}</span>}
-                            {x.source_chunk_id && (
-                              <>
-                                {" "}
-                                <Link href={`/notices/${encodeURIComponent(r.notice_id)}?tab=source&chunk=${encodeURIComponent(x.source_chunk_id)}`}>근거 원문</Link>
-                              </>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  )}
-                </div>
-              )}
-              {/* 행동은 두 개(상세·질문)를 앞에, 나머지 탭은 작은 링크로. 준비 중인 '신청 문서 작성'은 감춘다(2026-12-03 사용자 결정, 팀 검토 전) */}
-              <div className="row card-actions">
-                <Link href={href("source")} className="btn">
-                  공고 상세
-                </Link>
-                <AskButton noticeId={r.notice_id} title={title} className="btn primary" />
-                <span className="card-sublinks">
-                  <Link href={href("verify")}>조건별 검증</Link> · <Link href={href("reasoning")}>추론 과정</Link>
-                </span>
-              </div>
-            </section>
-          );
-        })}
-      </div>
+      <section className="home-steps" aria-label="이용 방법">
+        <h2>이렇게 확인합니다</h2>
+        <ol>
+          <li>
+            <span className="step-no">1</span>
+            <strong>조건 입력</strong>
+            <span>지역·업력·대표자 나이·규모처럼 아는 것만 넣으세요. 비워 둔 칸은 &lsquo;모름&rsquo;으로 봅니다.</span>
+          </li>
+          <li>
+            <span className="step-no">2</span>
+            <strong>3값 판정과 근거</strong>
+            <span>규칙 평가기가 공고 조건과 하나씩 맞춰 보고, 판정마다 공고 원문 근거를 붙입니다.</span>
+          </li>
+          <li>
+            <span className="step-no">3</span>
+            <strong>공고에 질문</strong>
+            <span>오른쪽 아래 챗봇에 지원 내용·서류·일정을 물으면 원문을 인용해 답합니다.</span>
+          </li>
+        </ol>
+      </section>
     </main>
   );
 }

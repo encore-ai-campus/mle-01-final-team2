@@ -45,8 +45,14 @@ export default function LoginPage() {
   };
 
   return (
-    <main>
-      <h1>로그인</h1>
+    <main className="login-page">
+      <div className="login-brand">
+        <span className="logo-mark" aria-hidden="true">
+          각
+        </span>
+        <h1>지원각 로그인</h1>
+        <p>우리 회사 조건으로 지원사업 자격을 확인하세요.</p>
+      </div>
       {!ready && <div className="muted">확인 중…</div>}
       {ready && !enabled && (
         <div className="banner">로그인 설정이 없습니다(API의 SUPABASE_URL·SUPABASE_KEY). 로컬 개발에서는 로그인 없이 개발용 사용자로 동작합니다.</div>
@@ -70,7 +76,7 @@ export default function LoginPage() {
         </section>
       )}
       {ready && enabled && !session && (
-        <section className="panel">
+        <section className="panel login-card">
           {loginProviders().includes("google") ? (
             <button type="button" className="primary" onClick={google}>
               Google로 로그인

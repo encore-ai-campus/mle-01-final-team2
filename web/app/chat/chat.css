@@ -4,7 +4,7 @@
 .chat-page .advanced label.grow { flex: 1; min-width: 200px; }
 
 .composer-row { display: flex; gap: 8px; align-items: flex-end; }
-.composer-row textarea { flex: 1; min-height: 40px; max-height: 160px; margin-top: 0; resize: none; overflow-y: auto; line-height: 1.5; }
+.composer-row textarea { flex: 1; min-height: 44px; border-radius: 12px; max-height: 160px; margin-top: 0; resize: none; overflow-y: auto; line-height: 1.5; }
 .composer-row .mode-select { flex: 0 0 auto; max-width: 120px; }
 .composer-row button { flex: 0 0 auto; }
 .composer-hint { margin-top: 4px; font-size: 12px; }
@@ -12,7 +12,7 @@
 /* 대상 공고 칩 */
 .scope-chip {
   display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-bottom: 8px;
-  border: 1px solid var(--accent); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 13px;
+  border: 1px solid var(--accent-line); background: var(--accent-soft); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 13px;
 }
 .scope-chip .chip-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .scope-chip .chip-x { border: none; background: none; padding: 0 6px; cursor: pointer; font-size: 16px; line-height: 1; color: var(--muted); }
@@ -36,26 +36,35 @@ details.timeline.debug[open] > summary { margin-bottom: 6px; }
 /* 떠 있는 챗봇(ChatWidget): 버튼은 오른쪽 아래 고정(스크롤해도 따라온다). 넓은 화면은 바닥글(34px) 위에 둔다 */
 .chat-fab {
   position: fixed; right: 20px; bottom: 50px; z-index: 50;
+  display: inline-flex; align-items: center; gap: 6px;
   border: none; border-radius: 999px; padding: 12px 20px; cursor: pointer;
   background: var(--accent); color: #fff; font-size: 15px; font-weight: 700;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 6px 18px rgba(43, 99, 240, 0.3);
+  transition: background 0.15s;
 }
-.chat-fab:hover { filter: brightness(1.08); }
+.chat-fab:hover { background: var(--accent-strong); color: #fff; }
+@media (prefers-color-scheme: dark) { .chat-fab { background: var(--accent); color: var(--on-accent); } .chat-fab:hover { background: var(--accent-strong); color: var(--on-accent); } }
 .chat-fab.open { padding: 8px 16px; font-size: 20px; }
 .chat-widget {
   position: fixed; right: 20px; bottom: 104px; z-index: 49;
   width: 420px; max-width: calc(100vw - 32px); height: min(680px, calc(100vh - 150px));
-  display: none; background: var(--bg); border: 1px solid var(--line); border-radius: 14px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22); overflow: hidden;
+  display: none; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 10px;
+  box-shadow: var(--shadow-lg); overflow: hidden;
 }
 .chat-widget.open { display: flex; }
 .chat-panel.widget { display: flex; flex-direction: column; width: 100%; min-height: 0; }
-.chat-panel.widget .chat-head { padding: 10px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.chat-panel.widget .chat-head { padding: 12px 14px; background: var(--panel); border-bottom: 1px solid var(--line); align-items: center; }
+.chat-panel.widget .chat-head > strong { display: inline-flex; align-items: center; gap: 8px; font-family: var(--serif); font-size: 16px; }
+.chat-panel.widget .chat-head > strong::before {
+  content: "각"; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 3px;
+  border: 1.5px solid var(--seal); box-shadow: inset 0 0 0 1px var(--panel), inset 0 0 0 2px var(--seal); color: var(--seal); font-size: 12px; font-weight: 900;
+}
 .chat-panel.widget .chat-head button { padding: 4px 10px; font-size: 13px; }
 .chat-panel.widget .chat-close { border: none; background: none; font-size: 22px; line-height: 1; padding: 0 6px; cursor: pointer; color: var(--muted); }
 .chat-panel.widget .chat-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 12px; }
 .chat-panel.widget .chat-intro { margin-top: 8px; font-size: 12px; }
-.chat-panel.widget .composer { position: static; margin: 0; border-radius: 0; border-width: 1px 0 0; box-shadow: none; padding: 10px 12px; }
+.chat-panel.widget .composer { position: static; margin: 0; border-radius: 0; border-width: 1px 0 0; box-shadow: none; padding: 12px 14px; }
+.chat-panel.widget .chat-scroll > .panel { box-shadow: none; }
 .chat-panel.widget .composer-row .mode-select { max-width: 92px; font-size: 13px; }
 .chat-panel.widget .msg.user { max-width: 90%; }
 
@@ -73,3 +82,38 @@ details.timeline.debug[open] > summary { margin-bottom: 6px; }
   .chat-panel.widget .chat-head { flex-direction: row !important; align-items: center !important; padding: 8px 12px; }
   .chat-panel.widget .chat-close { min-width: 44px; min-height: 44px; font-size: 28px; }
 }
+
+/* 챗봇 크게 보기(2026-12-08): 화면 가운데 넓은 창 + 뒤 배경 흐리게. 휴대폰은 원래 전체 화면이라 버튼을 숨긴다 */
+@media (min-width: 641px) { .chat-widget:not(.expanded) { width: 440px; } }
+.chat-panel.widget .chat-expand {
+  display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line-strong); background: var(--panel);
+  border-radius: var(--r-sm); padding: 4px 10px; font-size: 13px; font-weight: 600; color: var(--text-2); cursor: pointer;
+}
+.chat-panel.widget .chat-expand:hover { border-color: var(--accent); color: var(--accent); }
+.chat-panel.widget .chat-expand > span[aria-hidden] { font-size: 15px; line-height: 1; }
+.chat-backdrop { position: fixed; inset: 0; z-index: 48; background: rgba(15, 27, 61, 0.38); backdrop-filter: blur(2px); animation: chat-fade 0.15s ease-out; }
+.chat-widget.expanded {
+  top: 24px; bottom: 24px; left: 50%; right: auto; transform: translateX(-50%);
+  width: min(1040px, calc(100vw - 48px)); max-width: none; height: auto;
+  z-index: 60; animation: chat-fade 0.15s ease-out;
+}
+.chat-widget.expanded .chat-panel.widget .chat-head { padding: 14px 22px; }
+.chat-widget.expanded .chat-panel.widget .chat-scroll { padding: 0 max(22px, calc((100% - 860px) / 2)) 20px; }
+.chat-widget.expanded .chat-panel.widget .composer { padding: 14px max(22px, calc((100% - 860px) / 2)); }
+.chat-widget.expanded .chat-panel.widget .chat-intro { font-size: 13px; }
+.chat-widget.expanded .msg { font-size: 16px; line-height: 1.75; }
+.chat-widget.expanded .msg.user { max-width: 70%; }
+.chat-widget.expanded .msg.assistant { padding: 16px 22px; }
+.chat-widget.expanded .composer-row textarea { min-height: 52px; font-size: 16px; }
+.chat-fab.hidden { display: none; }
+@keyframes chat-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .chat-backdrop, .chat-widget.expanded { animation: none; } }
+@media (max-width: 640px) {
+  .chat-panel.widget .chat-expand, .chat-backdrop { display: none; }
+  .chat-widget.expanded { inset: 0; transform: none; width: auto; }
+}
+
+/* 챗봇 처음 화면: 예시 질문(2026-12-08) */
+.ask-examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ask-examples button.chip { font-weight: 500; }
+.cond-line { font-weight: 500; color: var(--text-2); }

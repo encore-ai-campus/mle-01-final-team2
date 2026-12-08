@@ -27,6 +27,21 @@ const EXAMPLES: Record<AgentMode, string> = {
   notice_qa: "신청 방법과 제출 서류가 뭐야?",
   definition: "중소기업의 정의가 뭐야?",
 };
+// 처음 화면 예시 질문(2026-12-08): 대상 공고가 있으면 그 공고 내용, 없으면 찾기·용어
+const SCOPED_EXAMPLES = ["지원 내용이 뭐야?", "제출 서류 알려줘", "신청 기간이 언제야?"];
+const OPEN_EXAMPLES = ["내 조건으로 신청할 만한 공고 찾아줘", "예비창업자가 받을 수 있는 지원사업 알려줘", "중소기업의 정의가 뭐야?"];
+
+/** 접힌 '내 조건' 한 줄 요약. 지역 이름은 목록을 다시 읽지 않고 '지역 선택함'으로만 보인다 */
+function condSummary(f: { region: string; business_age_years: string; founder_age: string; pre_founder: string }): string {
+  const out: string[] = [];
+  if (f.region) out.push("지역 선택함");
+  if (f.pre_founder === "yes") out.push("예비창업자");
+  if (f.pre_founder === "no") out.push("창업 후");
+  if (f.business_age_years) out.push(`업력 ${f.business_age_years}년`);
+  if (f.founder_age) out.push(`대표 ${f.founder_age}세`);
+  return out.length ? out.join(" · ") : "입력한 조건 없음";
+}
+
 const STOPPED = "화면을 떠나면서 답변이 중단됐습니다. 다시 시도를 눌러 주세요.";
 const MAX_INPUT_HEIGHT = 160;
 
@@ -47,10 +62,15 @@ export default function ChatPanel({
   variant = "page",
   request = null,
   onClose,
+  expanded = false,
+  onToggleExpand,
 }: {
   variant?: "page" | "widget";
   request?: ChatRequest | null;
   onClose?: () => void;
+  /** 떠 있는 창을 크게 보는 중인지(화면 표시만 바뀐다) */
+  expanded?: boolean;
+  onToggleExpand?: () => void;
 }) {
   const widget = variant === "widget";
   const [form, setForm] = useState({ region: "", business_age_years: "", founder_age: "", pre_founder: "" });
@@ -86,7 +106,11 @@ export default function ChatPanel({
   useEffect(() => {
     // 공고 찾기(SCR-01)에서 넣은 조건을 그대로 쓴다(같은 탭 안에서만)
     const p = loadProfile();
-    if (p) setForm((f) => ({ ...f, region: p.region, business_age_years: p.business_age_years, founder_age: p.founder_age, pre_founder: p.pre_founder }));
+    if (p) {
+      setForm((f) => ({ ...f, region: p.region, business_age_years: p.business_age_years, founder_age: p.founder_age, pre_founder: p.pre_founder }));
+      // 공고 찾기에서 조건을 이미 넣었으면 다시 묻지 않게 한 줄로 접어 둔다(2026-12-08, 화면 표시만)
+      if (p.region || p.business_age_years || p.founder_age || p.pre_founder) setCondOpen(false);
+    }
     const saved = loadTurns();
     if (saved.length) {
       setTurns(saved.map((t) => ({ ...t, running: false })));
@@ -246,6 +270,19 @@ export default function ChatPanel({
               새 대화
             </button>
           )}
+          {onToggleExpand && (
+            <button
+              type="button"
+              className="chat-expand"
+              onClick={onToggleExpand}
+              aria-pressed={expanded}
+              aria-label={expanded ? "챗봇 작게 보기" : "챗봇 크게 보기"}
+              title={expanded ? "작게 보기" : "크게 보기"}
+            >
+              <span aria-hidden="true">{expanded ? "⤡" : "⤢"}</span>
+              <span className="chat-expand-text">{expanded ? "작게" : "크게"}</span>
+            </button>
+          )}
           {onClose && (
             <button type="button" className="chat-close" onClick={onClose} aria-label="챗봇 닫기">
               ×
@@ -260,7 +297,12 @@ export default function ChatPanel({
 
       <details className="panel" open={condOpen} onToggle={(e) => setCondOpen((e.currentTarget as HTMLDetailsElement).open)}>
         <summary>
-          <strong>내 조건</strong> <span className="muted">(비워 둔 칸은 &lsquo;모름&rsquo;이며 &lsquo;제한 없음&rsquo;으로 보지 않습니다)</span>
+          <strong>내 조건</strong>{" "}
+          {condOpen ? (
+            <span className="muted">(비워 둔 칸은 &lsquo;모름&rsquo;이며 &lsquo;제한 없음&rsquo;으로 보지 않습니다)</span>
+          ) : (
+            <span className="cond-line">{condSummary(form)} · 눌러서 수정</span>
+          )}
         </summary>
         <form className="grid-form" onSubmit={(e) => e.preventDefault()}>
           <div className="grid">
@@ -306,7 +348,27 @@ export default function ChatPanel({
       </details>
 
       <div className="chat">
-        {turns.length === 0 && <div className="muted empty">아래에 질문을 입력하세요. 질문 종류를 고르지 않으면 질문을 보고 자동으로 나눕니다.</div>}
+        {turns.length === 0 && (
+          <div className="empty">
+            <div className="muted">아래에 질문을 입력하거나 예시를 눌러 보세요. 질문 종류를 고르지 않으면 질문을 보고 자동으로 나눕니다.</div>
+            {/* 예시 질문: 누르면 입력칸에 넣기만 한다(보내기는 사용자가) */}
+            <div className="ask-examples" aria-label="예시 질문">
+              {(scope ? SCOPED_EXAMPLES : OPEN_EXAMPLES).map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  className="chip"
+                  onClick={() => {
+                    setQuestion(q);
+                    input.current?.focus();
+                  }}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {turns.map((t, i) => (
           <div key={t.id}>
             <div className="msg user">

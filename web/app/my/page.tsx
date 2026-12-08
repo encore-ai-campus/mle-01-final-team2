@@ -17,7 +17,7 @@ export default function MyPage() {
   const { ready, enabled, session, me } = useAuth();
   const { saved } = useSaved();
   return (
-    <main>
+    <main className="my-page">
       <h1>마이페이지</h1>
       <section className="panel">
         <h2 style={{ marginTop: 0 }}>계정</h2>
@@ -40,13 +40,13 @@ export default function MyPage() {
       <h2>내 기업 조건</h2>
       <MyProfile />
 
-      <h2>📎 필수 서류</h2>
+      <h2>필수 서류</h2>
       <MyDocuments />
 
-      <h2>★ 관심 공고 {saved.length}</h2>
+      <h2>관심 공고 <span className="h-count">{saved.length}</span></h2>
       <SavedNotices />
 
-      <h2>💬 상담 이력</h2>
+      <h2>상담 이력</h2>
       <ChatHistory />
 
       <h2>마감 알림</h2>
