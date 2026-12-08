@@ -63,6 +63,17 @@ _ELIG = re.compile(r"신청\s*(할|가능|해도)|(지원|참여)\s*가능|자�
 _PERSONAL = re.compile(r"(인데|이고|라서|이라|없는데|있는데)\s*(돼|되|가능|괜찮)|나(한테|는|도)\s|^나\s|우리\s*(회사|기업|가게)|내\s*(조건|회사|사업)|"
                        r"제가\s|저(는|도|한테|희)\s|^저\s|제\s*(조건|회사|사업)|"  # v0.2b: 존댓말 1인칭(나·내와 같은 뜻)
                        r"맞아\??$|판정|괜찮아|아니어도|없어도|아닌데|\d+\s*(년차|살|세)|업력\s*\d")
+# 사용자가 화면에 입력해 둔 자기 조건을 묻는 말투("내 조건이 뭐야", "제 조건 알려줘", "내가 입력한 조건")(2026-12-08).
+# 판정을 돌리지 않고 입력값 요약(templates.profile_summary)으로 답한다. 판정 말투(_ELIG)가 같이 있으면 판정으로 간다
+# ("내 조건으로 신청 가능한 공고"). 모델에는 조건 값을 보내지 않는다(요약은 템플릿이 만든다).
+_MY_PROFILE = re.compile(r"(내|제|나의|저의|우리\s*회사)\s*(조건|정보|프로필)(이|은|을|들|들이|들은)?\s*"
+                         r"(뭐|무엇|뭔지|어떻게|어떤|알려|보여|확인|요약|정리|말해|다시)|"
+                         r"(입력|등록|저장|설정|선택)\s*(한|해\s*둔|했던|된)\s*(내\s*)?(조건|정보|프로필)")
+# 공고의 신청 요건 자체를 묻는 말투("어떤 조건이 있어야 신청할 수 있어?", "신청 자격이 뭐야")(2026-12-08 사용자 결정).
+# 판정과 함께 공고 원문(신청 자격 구역)에서 찾은 답(notice_qa)도 붙인다. 판정 말투가 없으면 공고 질의만 한다.
+_REQ_ASK = re.compile(r"(어떤|무슨)\s*(조건|자격|요건)|"
+                      r"(신청|지원|참여)?\s*(자격|요건|조건)\s*(요건|조건)?(이|은|을|들이|들은)?\s*(뭐|무엇|어떻게\s*돼|알려|정리|요약|필요)|"
+                      r"(있어야|갖춰야|충족해야|해당해야|돼야|되어야)\s*(신청|지원|참여|받을)")
 DEF_WINDOW = 20  # 용어 뜻 말투 앞 이 글자 수 안에 용어가 있어야 '뜻 질문'으로 본다(다른 질문에 용어만 섞인 경우를 거른다)
 # v0.2b: 용어 바로 뒤에 붙는 짧은 뜻 말투("소상공인 범위", "협동조합의 의미", "마을기업 설명해줘", "청년이란 몇 살").
 # 흔한 낱말이라 용어가 바로 앞(DEF_NEAR_WINDOW 글자 안)에 있을 때만 본다.
@@ -157,8 +168,10 @@ def _has_profile(profile: dict | None) -> bool:
 def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_term: Callable[[str], bool]) -> tuple[list[str] | None, str, str]:
     """(계획 또는 None(애매), intent, 이유). None이면 모델 분류를 시도한다."""
     q = question.strip()
+    if _MY_PROFILE.search(q) and not _ELIG.search(q):
+        return ["profile"], "MY_PROFILE", "입력해 둔 내 조건을 묻는 질문(판정하지 않음)"
     asks_elig = bool(_ELIG.search(q)) or bool(_PERSONAL.search(q))
-    qa, elig = bool(_QA.search(q)), asks_elig or _has_profile(profile)
+    qa, elig = bool(_QA.search(q)) or bool(_REQ_ASK.search(q)), asks_elig or _has_profile(profile)
     span = _definition_span(q, is_term)
     if span:
         # 용어 뜻만 물으면 정의만. 판정·내용도 같이 물으면 그 계획 뒤에 정의를 붙인다(v0.2)
@@ -188,8 +201,10 @@ def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_ter
 
 
 def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = None,
-                       is_term: Callable[[str], bool] = lambda q: False):
-    """runners: 에이전트 이름 → (요청 dict → 이벤트 비동기 반복자). 각 반복자는 done 이벤트로 끝난다."""
+                       is_term: Callable[[str], bool] = lambda q: False,
+                       region_name: Callable[[str], str] | None = None):
+    """runners: 에이전트 이름 → (요청 dict → 이벤트 비동기 반복자). 각 반복자는 done 이벤트로 끝난다.
+    region_name: 지역 개념 ID → 이름(입력 조건 요약에 쓴다). 없으면 ID를 그대로 보인다."""
     rail = build_input_rail(router)  # LangChain Runnable: 정규식 | 모델 self-check(agent/lc.py)
 
     async def n_input_guard(s: OrchState) -> dict:
@@ -349,6 +364,14 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             return {"plan": plan, "step": nxt, "outcome": "__end__", "tools_used": ["reflect"]}
         return {"plan": plan, "step": nxt, "tools_used": ["reflect"]}
 
+    async def n_profile(s: OrchState) -> dict:
+        """입력 조건 요약(MY_PROFILE). 판정·모델 호출 없이 입력값을 템플릿으로 보인다. 비워 둔 칸은 '모름'."""
+        _emit("agent", name="profile", status="start", step=1)
+        _emit("token", text=templates.profile_summary(s.get("profile"), region_name), source="template", agent="profile")
+        _emit("agent", name="profile", status="end", step=1, outcome="answered", reason_code=None)
+        run = {"name": "profile", "outcome": "answered", "reason_code": None}
+        return {"last": run, "runs": [run], "tools_used": ["profile_summary"]}
+
     async def n_reply_template(s: OrchState) -> dict:
         code = s.get("reason_code") or "FAILED"
         _emit("token", text=templates.render(s.get("reply_code") or code), source="template")
@@ -371,12 +394,14 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
 
     g = StateGraph(OrchState)
     for name, fn in [("input_guard", n_input_guard), ("input_check", n_input_check), ("plan", n_plan), ("run_agent", n_run), ("reflect", n_reflect),
+                     ("profile", n_profile),
                      ("reply_template", n_reply_template), ("finalize", n_finalize)]:
         g.add_node(name, fn)
     g.add_edge(START, "input_guard")
     g.add_conditional_edges("input_guard", lambda s: "reply_template" if s.get("reason_code") else "input_check")
     g.add_conditional_edges("input_check", lambda s: "reply_template" if s.get("reason_code") else "plan")
-    g.add_edge("plan", "run_agent")
+    g.add_conditional_edges("plan", lambda s: "profile" if s.get("plan") == ["profile"] else "run_agent")
+    g.add_edge("profile", "finalize")
     g.add_edge("run_agent", "reflect")
     g.add_conditional_edges("reflect", lambda s: "finalize" if s.get("outcome") == "__end__" else "run_agent")
     g.add_edge("reply_template", "finalize")

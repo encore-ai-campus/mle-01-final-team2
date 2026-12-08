@@ -11,6 +11,7 @@ import { OPEN_CHAT, type OpenChatDetail } from "@/lib/chatBus";
 export default function ChatWidget() {
   const pathname = usePathname() ?? "";
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false); // 크게 보기(화면 표시만 바뀐다, 2026-12-08)
   const [mounted, setMounted] = useState(false);
   const [request, setRequest] = useState<ChatRequest | null>(null);
 
@@ -27,23 +28,35 @@ export default function ChatWidget() {
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    // Esc: 크게 보는 중이면 먼저 작게, 아니면 닫는다
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (expanded) setExpanded(false);
+      else setOpen(false);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, expanded]);
 
   if (pathname.startsWith("/chat") || pathname.startsWith("/login")) return null;
 
   return (
     <>
+      {mounted && open && expanded && <div className="chat-backdrop" aria-hidden="true" onClick={() => setExpanded(false)} />}
       {mounted && (
-        <div className={`chat-widget${open ? " open" : ""}`} role="dialog" aria-label="지원각 챗봇" aria-hidden={!open}>
-          <ChatPanel variant="widget" request={request} onClose={() => setOpen(false)} />
+        <div className={`chat-widget${open ? " open" : ""}${expanded ? " expanded" : ""}`} role="dialog" aria-label="지원각 챗봇" aria-hidden={!open}>
+          <ChatPanel
+            variant="widget"
+            request={request}
+            onClose={() => setOpen(false)}
+            expanded={expanded}
+            onToggleExpand={() => setExpanded((x) => !x)}
+          />
         </div>
       )}
       <button
         type="button"
-        className={`chat-fab${open ? " open" : ""}`}
+        className={`chat-fab${open ? " open" : ""}${open && expanded ? " hidden" : ""}`}
         aria-expanded={open}
         aria-label={open ? "챗봇 닫기" : "챗봇 열기"}
         onClick={() => {
@@ -55,7 +68,10 @@ export default function ChatWidget() {
           "×"
         ) : (
           <>
-            <span aria-hidden="true">💬</span>
+            <svg className="fab-icon" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 5.5h16v10H9l-4 3.5v-3.5H4z" />
+              <path d="M8.5 9.5h7M8.5 12.5h4.5" />
+            </svg>
             <span className="fab-label"> 챗봇</span>
           </>
         )}

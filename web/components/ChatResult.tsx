@@ -1,5 +1,6 @@
 "use client";
-// 어시스턴트 한 턴: 안내 배너 → 되묻기 → 판정 카드 → 정의 → 설명(인용) → 검색 근거 → 처리 과정(접힘).
+// 어시스턴트 한 턴: 안내 배너 → 되묻기 → 판정 카드 → 정의 → 설명(인용) → 검색 근거(접힘) → 처리 과정(접힘).
+// 검색 근거는 기본으로 접어 두고, 펼치거나 답변의 인용 번호를 누르면 열린다(2026-12-08).
 // 내부 코드(의도·사유 코드·구역 키·검색 점수·모델 이름)는 사용자 화면에 그대로 내지 않고 '처리 과정 보기'(기본 접힘)에만 둔다.
 import { Fragment, useState } from "react";
 
@@ -22,10 +23,14 @@ type Props = {
 export default function ChatResult({ events, turnKey, running, onAskContinue, showNoticeLink = true, onAskNotice }: Props) {
   const v = buildTurn(events);
   const [hit, setHit] = useState<string | null>(null);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
 
   function jump(chunkId: string) {
     setHit(chunkId);
-    document.getElementById(chunkDom(turnKey, chunkId))?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setSourcesOpen(true); // 접힌 검색 근거를 연 뒤(다음 그리기 후) 그 구역으로 옮긴다
+    requestAnimationFrame(() =>
+      document.getElementById(chunkDom(turnKey, chunkId))?.scrollIntoView({ behavior: "smooth", block: "center" }),
+    );
   }
 
   return (
@@ -51,9 +56,6 @@ export default function ChatResult({ events, turnKey, running, onAskContinue, sh
           )}
         </div>
       )}
-      {v.notices.map((n) => (
-        <VerdictCard key={n.id} n={n} showLink={showNoticeLink} turnKey={turnKey} hit={hit} onAsk={onAskNotice} />
-      ))}
       {v.definitions.map((d, i) => (
         <DefinitionCard key={i} d={d} />
       ))}
@@ -80,7 +82,12 @@ export default function ChatResult({ events, turnKey, running, onAskContinue, sh
           )}
         </div>
       )}
-      {v.chunks.some((c) => c.agent !== UNPARSED) && <Retrieval v={v} turnKey={turnKey} hit={hit} />}
+      {/* 답(설명)을 먼저 보이고 판정 카드는 그 아래에 둔다(2026-12-08 화면 정비: 카드가 길어 답이 안 보이던 문제) */}
+      {v.notices.length > 0 && (v.segments.length > 0 || v.done) && <div className="turn-label">판정한 공고 {v.notices.length}건</div>}
+      {v.notices.map((n) => (
+        <VerdictCard key={n.id} n={n} showLink={showNoticeLink} turnKey={turnKey} hit={hit} onAsk={onAskNotice} />
+      ))}
+      {v.chunks.some((c) => c.agent !== UNPARSED) && <Retrieval v={v} turnKey={turnKey} hit={hit} open={sourcesOpen} onToggle={setSourcesOpen} />}
       <Timeline v={v} running={running} />
     </div>
   );
@@ -182,14 +189,17 @@ export function groupByNotice<T extends { notice_id?: unknown; chunk_id: string 
   return [...groups.entries()].map(([key, items]) => ({ key, items }));
 }
 
-function Retrieval({ v, turnKey, hit }: { v: TurnView; turnKey: string; hit: string | null }) {
+type RetrievalProps = { v: TurnView; turnKey: string; hit: string | null; open: boolean; onToggle: (open: boolean) => void };
+
+function Retrieval({ v, turnKey, hit, open, onToggle }: RetrievalProps) {
   const found = v.chunks.filter((c) => c.agent !== UNPARSED);
   const groups = groupByNotice(found);
   return (
-    <div className="panel">
-      <h2>
-        검색 근거 ({groups.length > 1 ? `공고 ${groups.length}건 · ` : ""}구역 {found.length}곳)
-      </h2>
+    <details className="panel" open={open} onToggle={(e) => onToggle((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary>
+        <strong>검색 근거 보기</strong>{" "}
+        <span className="muted">({groups.length > 1 ? `공고 ${groups.length}건 · ` : ""}구역 {found.length}곳)</span>
+      </summary>
       <div className="muted">답변의 번호를 누르면 해당 원문 구역으로 이동합니다. &lsquo;인용됨&rsquo;은 답변이 실제로 쓴 구역입니다.</div>
       {groups.map(({ key, items }) => {
         const c0 = items[0];
@@ -232,7 +242,7 @@ function Retrieval({ v, turnKey, hit }: { v: TurnView; turnKey: string; hit: str
           </section>
         );
       })}
-    </div>
+    </details>
   );
 }
 
@@ -282,8 +292,11 @@ export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null, 
         </ul>
       )}
       {n.unparsed.length > 0 && (
-        <div className="unparsed">
-          <strong>자동으로 해석하지 못한 자격 요건 원문</strong>
+        // 원문이 길어 기본은 접어 둔다. 답의 번호를 눌러 이 안의 구역으로 가면 펼친다
+        <details className="unparsed" open={n.unparsed.some((c) => c.chunk_id === hit) || undefined}>
+          <summary>
+            <strong>자동으로 해석하지 못한 자격 요건 원문</strong> <span className="muted">({n.unparsed.length}곳, 눌러서 보기)</span>
+          </summary>
           <div className="muted">이 요건이 있어 &lsquo;조건 충족&rsquo;으로 안내하지 않습니다. 아래 원문을 직접 확인해 주세요(판정에는 쓰지 않았습니다).</div>
           <ol className="chunks">
             {n.unparsed.map((c) => (
@@ -295,7 +308,7 @@ export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null, 
               </li>
             ))}
           </ol>
-        </div>
+        </details>
       )}
       {n.requirements.length > 0 && <RequirementTable rows={n.requirements} />}
       {n.paths.map((p) => (

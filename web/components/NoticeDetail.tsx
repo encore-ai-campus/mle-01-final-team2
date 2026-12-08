@@ -308,7 +308,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   return (
     <main>
       <div className="muted">
-        <Link href="/">← 공고 찾기</Link> · <Link href="/?view=all">전체 공고</Link> · <Link href="/my">마이페이지</Link>
+        <Link href="/find">← 공고 찾기</Link> · <Link href="/find?view=all">전체 공고</Link> · <Link href="/my">마이페이지</Link>
       </div>
       {loadError && (
         <>
@@ -477,7 +477,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
                         (f?.querySelector("input, select") as HTMLElement | null)?.focus();
                       },
                     },
-                    { label: "확인 필요 공고 보기", href: "/" },
+                    { label: "확인 필요 공고 보기", href: "/find" },
                   ]}
                 />
               }
