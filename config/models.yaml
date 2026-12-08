@@ -81,6 +81,20 @@ embedding:
   api_key_env: EMBED_API_KEY
   dim_env: EMBED_DIM
   index_dir_env: RAG_INDEX_DIR        # 기본 data/index
+  # 아래 모델별 값을 환경변수로 덮어쓸 때 쓰는 이름(비우면 모델별 값)
+  query_prefix_env: EMBED_QUERY_PREFIX
+  doc_prefix_env: EMBED_DOC_PREFIX
+  rrf_k_env: RAG_RRF_K
+  rrf_w_bm25_env: RAG_RRF_W_BM25
+  rrf_w_dense_env: RAG_RRF_W_DENSE
+  # 모델별 검색 접두어와 RRF. 없는 모델은 접두어 없음, RRF k=60·가중치 1:1(OpenAI text-embedding-3-small 운영값)
+  # 접두어는 문서 색인을 만들 때와 같아야 한다(색인 meta.json의 doc_prefix와 다르면 Dense를 끄고 BM25만 쓴다)
+  models:
+    # 파인튜닝 2차. 사용자 결정(2026-12-08, 팀 검토 전): 운영 전환 준비. 교차 검증 nDCG@10 0.681(ADR-1 8절)
+    blanden77/jiwongak-embeddinggemma-2-ft-nat:
+      query_prefix: "task: search result | query: "
+      doc_prefix: "title: none | text: "
+      rrf: {k: 30, w_bm25: 1.0, w_dense: 8.0}
 
 circuit_breaker:
   failures: 3        # 연속 실패가 이만큼이면 차단

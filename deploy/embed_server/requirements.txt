@@ -1,0 +1,6 @@
+# CPU 임베딩 서버 의존성. torch는 Dockerfile에서 CPU 전용 색인으로 따로 설치한다(약 200MB, CUDA판은 2GB 넘음)
+# 버전은 파인튜닝·재색인(RunPod)과 노트북 측정에 쓴 것과 같게 둔다(2026-12-08)
+sentence-transformers==6.3.0
+transformers==5.27.0
+fastapi>=0.115,<1
+uvicorn>=0.32,<1
