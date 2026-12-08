@@ -87,6 +87,14 @@ def get_llm_router():
 
 
 @_once
+def get_form_store():
+    """공고 첨부 양식의 항목(tools/extract_form_fields.py 결과). 파일이 없으면 비어 있다(N-04 → FORM_CHECK_NEEDED)."""
+    from ..services.application_draft import FormStore
+
+    return FormStore.load()
+
+
+@_once
 def get_graph_repo():
     """Neo4j 읽기 전용 저장소. NEO4J_* 설정이 없으면 None(경로는 평가기 결과로, 정의는 생략)."""
     from ..repositories.graph import from_settings

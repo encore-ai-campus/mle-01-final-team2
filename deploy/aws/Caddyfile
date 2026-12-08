@@ -2,7 +2,13 @@
 {$API_DOMAIN} {
 	encode gzip
 	# 요청 본문 상한 1MB(API의 APP_MAX_BODY_BYTES와 같다). 넘으면 API에 닿기 전에 413. 보안 점검(2026-12-02)
-	request_body {
+	# 신청 양식 올리기·원본 양식에 채워 받기만 5MB(API UPLOAD_MAX_BYTES 4MB + 값 JSON, 2026-12-08)
+	@form_upload path /api/applications/forms/parse /api/applications/draft/export
+	request_body @form_upload {
+		max_size 5MB
+	}
+	@not_form_upload not path /api/applications/forms/parse /api/applications/draft/export
+	request_body @not_form_upload {
 		max_size 1MB
 	}
 	# 지표는 같은 Docker 네트워크의 수집기만 api:8000/metrics로 읽는다. 밖에서는 막는다(/metrics/·/metrics?… 포함)

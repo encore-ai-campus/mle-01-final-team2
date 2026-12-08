@@ -65,6 +65,9 @@ roles:
   extract:
     primary: vllm_primary
     fallbacks: [vllm_alt, openai_default]
+  draft:              # 신청 문서 초안의 서술 항목(사용자가 준 회사 정보만 근거). 2026-12-08 추가, 외부 모델 사용 여부는 팀 검토 전
+    primary: vllm_primary
+    fallbacks: [vllm_alt, openai_default]
   route:              # 오케스트레이터의 의도 분류 보조·질의 재작성(질문 문장만 보낸다). 실패하면 규칙 라우팅으로 내린다
     primary: vllm_primary
     fallbacks: [vllm_alt, openai_default]

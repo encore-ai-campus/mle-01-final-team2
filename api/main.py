@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .core.config import get_settings
-from .routers import account, admin, alerts, chat, chat_threads, eligibility, graph, health, me, meta, monitoring, notices, reports, reviews, unsubscribe
+from .routers import account, admin, alerts, applications, chat, chat_threads, eligibility, graph, health, me, meta, monitoring, notices, reports, reviews, unsubscribe
 
 
 def _log_deploy_problems(settings) -> None:
@@ -80,7 +80,11 @@ def create_app() -> FastAPI:
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"])
     from .core.security import BodyLimitMiddleware
 
-    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)  # 본문 상한(로그인 확인 전에 큰 본문을 읽지 않게)
+    from .routers.applications import EXPORT_MAX_BYTES, EXPORT_PATH, UPLOAD_MAX_BYTES, UPLOAD_PATH
+
+    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes,
+                       path_limits={UPLOAD_PATH: max(UPLOAD_MAX_BYTES, settings.max_body_bytes),
+                                    EXPORT_PATH: max(EXPORT_MAX_BYTES, settings.max_body_bytes)})  # 본문 상한(로그인 확인 전에 큰 본문을 읽지 않게)
 
     from .core.memory import maybe_trim
 
@@ -96,6 +100,7 @@ def create_app() -> FastAPI:
     app.include_router(me.router)
     app.include_router(account.router)
     app.include_router(notices.router)
+    app.include_router(applications.router)
     app.include_router(meta.router)
     app.include_router(admin.router)
     app.include_router(monitoring.router)

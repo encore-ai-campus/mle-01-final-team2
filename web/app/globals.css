@@ -160,6 +160,8 @@ button.link:hover:not(:disabled) { background: none; color: var(--accent-strong)
 .ELIGIBLE, .SATISFIED { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-line); }
 .NOT_ELIGIBLE, .UNSATISFIED { background: var(--bad-bg); color: var(--bad); border-color: var(--bad-line); }
 .NEEDS_CHECK, .UNKNOWN { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-line); }
+/* 신청서 초안의 AI 작성 예시(사실 아님) */
+.badge.EXAMPLE { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
 
 .card-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
 table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }

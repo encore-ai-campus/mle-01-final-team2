@@ -3,7 +3,7 @@
 # 로컬 구성(API + vLLM 대역 서버): docker compose -f deploy/docker-compose.yml up --build
 # 판정 데이터(data/)는 이미지에 넣지 않고 실행할 때 붙인다. Neo4j·Supabase에서 읽도록 바꿀지는 미정이다.
 # 비밀 값은 이미지에 넣지 않고 실행할 때 환경변수로 준다: docker run --env-file .env -p 8000:8000 jiwongak-api
-# 첨부 추출용 kordoc(노드 패키지, MIT). 일일 파이프라인만 쓴다(tools/kordoc_extract.py). 버전은 tools/kordoc/package-lock.json
+# 첨부 추출용 kordoc(노드 패키지, MIT). 일일 파이프라인(첨부·양식)과 API(신청 양식 올리기·원본 양식에 채우기)가 쓴다(tools/kordoc_extract.py). 버전은 tools/kordoc/package-lock.json
 FROM node:22-bookworm-slim AS kordoc
 WORKDIR /opt/kordoc
 COPY tools/kordoc/package.json tools/kordoc/package-lock.json ./

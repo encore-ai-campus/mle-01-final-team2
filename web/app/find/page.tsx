@@ -670,12 +670,13 @@ export default function FindPage() {
                   )}
                 </div>
               )}
-              {/* 행동은 두 개(상세·질문)를 앞에, 나머지 탭은 작은 링크로. 준비 중인 '신청 문서 작성'은 감춘다(2026-12-03 사용자 결정, 팀 검토 전) */}
+              {/* 행동(상세·질문·신청서 만들기)을 앞에, 나머지 탭은 작은 링크로. 신청서 만들기는 2026-12-08 사용자 결정으로 다시 보인다(팀 검토 전) */}
               <div className="row card-actions">
                 <Link href={href("source")} className="btn">
                   공고 상세
                 </Link>
                 <AskButton noticeId={r.notice_id} title={title} className="btn primary" />
+                <Link href={`/apply/${encodeURIComponent(r.notice_id)}`} className="btn">신청서 만들기</Link>
                 <span className="card-sublinks">
                   <Link href={href("verify")}>조건별 검증</Link> · <Link href={href("reasoning")}>추론 과정</Link>
                 </span>
