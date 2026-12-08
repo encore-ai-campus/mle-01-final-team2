@@ -7,7 +7,7 @@ variable "region" {
 variable "instance_type" {
   description = "API 서버 크기. 바꾸면 서버가 잠깐 멈췄다 다시 켜진다(같은 서버 유지)"
   type        = string
-  default     = "t3.small"
+  default     = "t3.medium" # 사용자 결정(2026-12-08, 팀 검토 전): 임베딩 CPU 서빙 대비 메모리 3.8GB. 월 약 +$19
 }
 
 variable "ami_id" {
