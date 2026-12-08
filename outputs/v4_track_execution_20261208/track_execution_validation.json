@@ -1,0 +1,180 @@
+{
+  "scenarios": 4,
+  "scenario_statuses": [
+    {
+      "notice": "N06",
+      "track": "채용애로",
+      "status": "UNKNOWN",
+      "condition_count": 5,
+      "common_status": "UNKNOWN",
+      "whole_notice_verdict": null
+    },
+    {
+      "notice": "N06",
+      "track": "대체인력",
+      "status": "UNKNOWN",
+      "condition_count": 5,
+      "common_status": "UNKNOWN",
+      "whole_notice_verdict": null
+    },
+    {
+      "notice": "N14",
+      "track": "민간기업",
+      "status": "UNKNOWN",
+      "condition_count": 5,
+      "common_status": null,
+      "whole_notice_verdict": null
+    },
+    {
+      "notice": "N14",
+      "track": "지원기관",
+      "status": "UNKNOWN",
+      "condition_count": 8,
+      "common_status": null,
+      "whole_notice_verdict": null
+    }
+  ],
+  "condition_results": 23,
+  "condition_status_counts": {
+    "SATISFIED": 1,
+    "UNSATISFIED": 0,
+    "UNKNOWN": 22
+  },
+  "unsupported_reasons": [
+    "ENGINE_FIELD_OPERATOR_UNIT_UNSUPPORTED",
+    "PROFILE_FACT_CONTRACT_MISSING",
+    "ROLE_OR_UNIT_SCOPE_NOT_REPRESENTABLE_WITHOUT_MAPPING; ENGINE_FIELD_OPERATOR_UNIT_UNSUPPORTED",
+    "future/unresolved phase or obligation",
+    "manual assessment required",
+    "no final-review provenance",
+    "중소기업확인서 보유 여부나 판정 입력(업종·매출·자산 등) 없음"
+  ],
+  "protected_hash_comparison": {
+    "before_file_count": 394,
+    "after_file_count": 394,
+    "changed_files": [],
+    "unchanged": true
+  },
+  "operating_status_binding_scenarios": [
+    {
+      "condition_ids": [
+        "V4A:37C485EF55D1BEE83408A37B",
+        "V4A:F7815EA90C7BCAC0735FEF2C"
+      ],
+      "fact_state": "PROVIDED",
+      "fact_value": "ACTIVE",
+      "government_source_server_attested": true,
+      "composite_exclusion_status": "SATISFIED",
+      "atom_statuses": [
+        "UNSATISFIED",
+        "UNSATISFIED"
+      ],
+      "atom_reasons": [
+        "raw predicate recovered from reviewed Gold negate contract",
+        "raw predicate recovered from reviewed Gold negate contract"
+      ]
+    },
+    {
+      "condition_ids": [
+        "V4A:37C485EF55D1BEE83408A37B",
+        "V4A:F7815EA90C7BCAC0735FEF2C"
+      ],
+      "fact_state": "PROVIDED",
+      "fact_value": "SUSPENDED",
+      "government_source_server_attested": true,
+      "composite_exclusion_status": "UNSATISFIED",
+      "atom_statuses": [
+        "SATISFIED",
+        "UNSATISFIED"
+      ],
+      "atom_reasons": [
+        "raw predicate recovered from reviewed Gold negate contract",
+        "raw predicate recovered from reviewed Gold negate contract"
+      ]
+    },
+    {
+      "condition_ids": [
+        "V4A:37C485EF55D1BEE83408A37B",
+        "V4A:F7815EA90C7BCAC0735FEF2C"
+      ],
+      "fact_state": "PROVIDED",
+      "fact_value": "CLOSED",
+      "government_source_server_attested": true,
+      "composite_exclusion_status": "UNSATISFIED",
+      "atom_statuses": [
+        "UNSATISFIED",
+        "SATISFIED"
+      ],
+      "atom_reasons": [
+        "raw predicate recovered from reviewed Gold negate contract",
+        "raw predicate recovered from reviewed Gold negate contract"
+      ]
+    },
+    {
+      "condition_ids": [
+        "V4A:37C485EF55D1BEE83408A37B",
+        "V4A:F7815EA90C7BCAC0735FEF2C"
+      ],
+      "fact_state": "MISSING",
+      "fact_value": null,
+      "government_source_server_attested": true,
+      "composite_exclusion_status": "UNKNOWN",
+      "atom_statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ],
+      "atom_reasons": [
+        "raw predicate recovered from reviewed Gold negate contract",
+        "raw predicate recovered from reviewed Gold negate contract"
+      ]
+    },
+    {
+      "condition_ids": [
+        "V4A:37C485EF55D1BEE83408A37B",
+        "V4A:F7815EA90C7BCAC0735FEF2C"
+      ],
+      "fact_state": "CONFLICT",
+      "fact_value": null,
+      "government_source_server_attested": true,
+      "composite_exclusion_status": "UNKNOWN",
+      "atom_statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ],
+      "atom_reasons": [
+        "raw predicate recovered from reviewed Gold negate contract",
+        "raw predicate recovered from reviewed Gold negate contract"
+      ]
+    },
+    {
+      "condition_ids": [
+        "V4A:37C485EF55D1BEE83408A37B",
+        "V4A:F7815EA90C7BCAC0735FEF2C"
+      ],
+      "fact_state": "PROVIDED",
+      "fact_value": "SUSPENDED",
+      "government_source_server_attested": false,
+      "composite_exclusion_status": "UNKNOWN",
+      "atom_statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ],
+      "atom_reasons": [
+        "GOVERNMENT_VERIFICATION label is not server-attested",
+        "GOVERNMENT_VERIFICATION label is not server-attested"
+      ]
+    }
+  ],
+  "official_gold_or_eval_data_modified": false,
+  "v2_v3_v4_source_data_modified": false,
+  "whole_notice_verdict_produced": false,
+  "full_repository_test_run": {
+    "command": ".venv\\Scripts\\python.exe -m pytest -q",
+    "passed": 1743,
+    "failed": 1,
+    "skipped": 36,
+    "subtests_passed": 446,
+    "failure": "tools/test_silver_v2_and_synthetic.py::WriteSftTests::test_default_file_unchanged_and_extra_appended",
+    "failure_class": "existing LF/CRLF byte mismatch in data/sft/conditions_v2/train_plus_silver.jsonl; unrelated to v4 track changes"
+  }
+}

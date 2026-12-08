@@ -1,0 +1,34 @@
+{
+  "input_version": "v4-review-candidate-20261208",
+  "before": {
+    "profile_contract_missing": 120,
+    "new_fact_groups": 0,
+    "new_facts_runtime_supported": 0
+  },
+  "after_contract_only": {
+    "mapped_profile_contract_candidates": 120,
+    "selected_P0_P1_objective_input_contract_conditions": 89,
+    "P2_deferred_conditions": 22,
+    "held_for_human_or_case_review": 9,
+    "proposed_shared_fact_groups": 17,
+    "new_facts_runtime_supported": 0
+  },
+  "counts": {
+    "application_related_development_blockers_user_scope": 195,
+    "application_root_development_blockers_verified": 187,
+    "application_root_profile_fact_missing": 120,
+    "profile_fact_contract_candidates_mapped": 120,
+    "profile_fact_contract_selected_objective_conditions": 89,
+    "p2_deferred_conditions": 22,
+    "qualitative_or_case_specific_conditions_held": 9,
+    "new_conditions_connected_to_runtime_evaluator": 0,
+    "application_root_non_profile_or_non_contract_blockers": 67,
+    "application_root_blocker_codes": {
+      "ROLE_OR_UNIT_SCOPE_NOT_REPRESENTABLE_WITHOUT_MAPPING": 21,
+      "ENGINE_FIELD_OPERATOR_UNIT_UNSUPPORTED": 35,
+      "PROFILE_FACT_CONTRACT_MISSING": 120,
+      "CERTIFICATE_VALIDITY_NOT_EVALUATED": 11
+    }
+  },
+  "interpretation": "The generic input envelope is implemented, but condition-specific fact validity and evaluator bindings remain pending; do not count any newly mapped condition as executable."
+}

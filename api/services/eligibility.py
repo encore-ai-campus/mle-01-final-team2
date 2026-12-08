@@ -22,6 +22,16 @@ RELAX_LABEL = {"region": "지역", "business_age_years": "업력", "business_sta
 UNPARSED_CHARS = 600
 
 
+def _profile_for_engine(profile: ApplicantProfile):
+    """Pass validated facts through; evaluator reads them only for explicit v2 bindings."""
+    from tools.graphrag.evaluator import Profile
+
+    payload = profile.model_dump(exclude={"fact_contract"})
+    if profile.fact_contract is not None:
+        payload["fact_contract"] = profile.fact_contract.model_dump(mode="json")
+    return Profile(**payload)
+
+
 def unparsed_excerpts(chunks: list[dict]) -> list[dict]:
     """한 공고의 청크에서 자격·제외 구역을 골라 원문 발췌로 돌려준다. 같은 글은 한 번만."""
     out, seen = [], set()
@@ -88,15 +98,13 @@ class EngineEligibilityService:
                 "checklist": items, "region_label": label}
 
     def judge(self, req: EligibilityRequest) -> EligibilityResponse:
-        from tools.graphrag.evaluator import Profile
-
         from tools.graphrag import no_match
 
         search = self.retriever.search if self.retriever is not None else None
         check = None
         if no_match.enabled():
             check = self.retriever.match_signals if self.retriever is not None else no_match.bm25_signals(self._engine.bm25)
-        res = self._engine.query(Profile(**req.profile.model_dump()), req.question, req.top, req.include_closed, req.source,
+        res = self._engine.query(_profile_for_engine(req.profile), req.question, req.top, req.include_closed, req.source,
                                  search=search, match_check=check, include_other_regions=req.include_other_regions,
                                  individual=req.individual_filter)
         prof = req.profile.model_dump(mode="json")
@@ -119,7 +127,7 @@ class EngineEligibilityService:
         조건 값은 돌려주지 않고 필드 이름과 후보 수만 준다."""
         from tools.graphrag.evaluator import Profile
 
-        base = req.profile.model_dump()
+        base = req.profile.model_dump(exclude={"fact_contract"})
         other = req.include_other_regions
         tries: list[tuple[str, str, dict, str, bool, str | None]] = []
         if req.question.strip():
@@ -152,12 +160,12 @@ class EngineEligibilityService:
     def judge_notice(self, notice_id: str, profile: ApplicantProfile) -> EligibilityResponse:
         """사용자가 공고를 지목하면 검색 없이 그 공고만 판정한다(§7, 마감 여부와 관계없이)."""
         from tools.graphrag.clock import today_kst
-        from tools.graphrag.evaluator import Profile, evaluate_notice
+        from tools.graphrag.evaluator import evaluate_notice
 
         n = self._engine.by_id.get(notice_id)
         if n is None:
             raise NoticeNotFound(notice_id)
-        r = evaluate_notice(n, Profile(**profile.model_dump()), self._engine.rg,
+        r = evaluate_notice(n, _profile_for_engine(profile), self._engine.rg,
                             today=getattr(self._engine, "reference_date", None) or today_kst())
         return EligibilityResponse(evaluated=1, candidates=int(r["verdict"] != "NOT_ELIGIBLE"), counts={r["verdict"]: 1},
                                    results=[self._row(r, profile.model_dump(mode="json"))], input_layer=self._engine.input_layer)

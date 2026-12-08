@@ -47,9 +47,19 @@ def to_condition(g: dict, notice_id: str, resolve_region) -> dict | None:
     attr = FIELD_ATTR.get(field, (field or "unclassified").lower())
     from .evaluator import gold_strength
     cond = {"cond_id": g["gold_condition_id"], "notice_id": notice_id, "attribute": attr, "strength": gold_strength(attr), "gold": True,
+            # Gold v1.1 represents exclusions as positive predicates with one bridge inversion.
+            # v4 raw-positive candidates encode polarity in the AST instead.
+            "polarity_contract": "GOLD_NEGATE" if g["condition_type"] == "EXCLUSION" else "GOLD_POSITIVE",
             "negate": g["condition_type"] == "EXCLUSION", "operator": op, "unit": g.get("unit"), "raw_value": val,
             "source_field": g["source_field"], "evidence": g["raw_text"], "reference_date_type": g.get("reference_date_type"),
             "reference_date": g.get("reference_date"),
+            "evaluation_phase": g.get("evaluation_phase"), "fulfillment_phase": g.get("fulfillment_phase"),
+            "requirement_kind": g.get("requirement_kind"), "applicability_scope": g.get("applicability_scope"),
+            "track_id": g.get("track_id") or g.get("track"), "object_scope": g.get("object_scope"),
+            # Only explicit adjudication provenance may carry an atom-level failure through assumed logic.
+            "independently_required": g.get("independently_required") is True or g.get("independent_requirement_confirmed") is True,
+            "condition_type": g.get("condition_type"), "condition_role": g.get("condition_role"),
+            "review_status": g.get("review_status"),
             "review_comment": g.get("review_comment")}
     between = _between(val) if op == "BETWEEN" else None
     if attr in ("business_age", "founder_age", "employee_count", "revenue") and op in NUMERIC and _num(val):
@@ -112,16 +122,19 @@ def _between(val) -> dict | None:
     return None
 
 
-def _prune(node: dict, known: set[str]) -> dict | None:
-    """옮기지 않은 조건을 가리키는 가지를 뺀다. AND/OR에 자식이 하나 남으면 그 자식으로 줄인다."""
+def _prune(node: dict, known: set[str], excluded: set[str] | None = None) -> dict | None:
+    """명시적으로 비자격인 종류만 제거하고, 미변환 참조는 UNKNOWN 평가를 위해 보존한다."""
+    excluded = excluded or set()
     if node["node_type"] == "CONDITION_REF":
-        return node if node["condition_id"] in known else None
-    kids = [k for k in (_prune(c, known) for c in node["children"]) if k]
-    if not kids:
+        if node["condition_id"] in excluded:
+            return None
+        return dict(node)
+    children = [x for x in (_prune(c, known, excluded) for c in node.get("children", [])) if x is not None]
+    if not children:
         return None
-    if node["operator"] in ("AND", "OR") and len(kids) == 1:
-        return kids[0]
-    return {**node, "children": kids}
+    if node.get("operator") in ("AND", "OR") and len(children) == 1:
+        return children[0]
+    return {**node, "children": children}
 
 
 LOGIC_OPERATORS = {"AND", "OR", "NOT", "UNRESOLVED"}
@@ -163,28 +176,87 @@ def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), res
         logic = {r["notice_id"]: r for r in _read(root / split / "reviewed_logic_gold.jsonl")}
         for row in _read(root / split / "reviewed_condition_gold.jsonl"):
             nid = row["notice_id"]
-            conds = [c for c in (to_condition(g, nid, resolve_region) for g in row["gold_conditions"] + row["missed_condition_candidates"]) if c]
+            source_conds = row["gold_conditions"] + row["missed_condition_candidates"]
+            conds = [c for c in (to_condition(g, nid, resolve_region) for g in source_conds) if c]
             by_id = {c["cond_id"]: c for c in conds}
+            source_by_id = {g["gold_condition_id"]: g for g in source_conds}
+            # Unverified required candidates are retained as unknown facts instead of disappearing.
+            for source in source_conds:
+                cid = source.get("gold_condition_id")
+                if (cid and cid not in by_id and source.get("condition_type") in ("ELIGIBILITY", "EXCLUSION")):
+                    by_id[cid] = {"cond_id": cid, "notice_id": nid, "attribute": "unclassified", "strength": "soft",
+                                  "gold": True, "negate": False, "polarity_contract": "UNKNOWN", "operator": None,
+                                  "value": {"unsupported": True}, "raw_value": source.get("value"),
+                                  "source_field": source.get("source_field"), "evidence": source.get("raw_text", ""),
+                                  "evaluation_phase": source.get("evaluation_phase"), "fulfillment_phase": source.get("fulfillment_phase"),
+                                  "requirement_kind": source.get("requirement_kind"), "applicability_scope": source.get("applicability_scope"),
+                                  "track_id": source.get("track_id"), "object_scope": source.get("object_scope"),
+                                  "conversion_status": "UNCONVERTED_UNKNOWN"}
             reqs = []
             lg = logic.get(nid)
             problems = [p for i, x in enumerate((lg or {}).get("gold_logic_roots", []), 1) for p in logic_tree_problems(x, f"{nid}#R{i}")]
             if problems and strict:
                 raise ValueError("정답 논리 트리 모양 오류: " + "; ".join(problems))
             if lg:
-                roots = [r for r in (_prune(x, set(by_id)) for x in lg["gold_logic_roots"]) if r]
+                excluded_ids = {g["gold_condition_id"] for g in source_conds if g.get("condition_type") == "PREFERENCE"}
+                roots = [r for r in (_prune(x, set(by_id), excluded_ids) for x in lg["gold_logic_roots"]) if r is not None]
+                polarity_conflicts = set()
+                for tree in roots:
+                    odd_not, even_not = _not_refs(tree)
+                    for cid in odd_not:
+                        if source_by_id.get(cid, {}).get("condition_type") == "EXCLUSION":
+                            polarity_conflicts.add(cid)
+                    polarity_conflicts.update(odd_not & even_not)
+                for cid in polarity_conflicts:
+                    if cid in by_id:
+                        by_id[cid] = {**by_id[cid], "negate": False, "value": {"unsupported": True},
+                                      "polarity_contract": "POLARITY_CONFLICT_UNKNOWN", "conversion_status": "POLARITY_CONFLICT_UNKNOWN"}
+                if polarity_conflicts:
+                    problems += [f"{nid}: EXCLUSION/AST NOT 극성 계약 미확정: {cid}" for cid in sorted(polarity_conflicts)]
+                # Preserve dangling references as explicit UNKNOWN placeholders.
+                for tree in roots:
+                    for cid in _refs(tree):
+                        if cid not in by_id:
+                            source = source_by_id.get(cid, {})
+                            by_id[cid] = {"cond_id": cid, "notice_id": nid, "attribute": "unclassified", "strength": "soft",
+                                          "gold": True, "negate": False, "polarity_contract": "UNKNOWN", "operator": None,
+                                          "value": {"unsupported": True}, "raw_value": source.get("value"),
+                                          "source_field": source.get("source_field"), "evidence": source.get("raw_text", ""),
+                                          "evaluation_phase": source.get("evaluation_phase"), "fulfillment_phase": source.get("fulfillment_phase"),
+                                          "requirement_kind": source.get("requirement_kind"), "applicability_scope": source.get("applicability_scope"),
+                                          "track_id": source.get("track_id"), "object_scope": source.get("object_scope"),
+                                          "conversion_status": "UNCONVERTED_UNKNOWN"}
                 for i, tree in enumerate(roots, 1):
                     ids = list(dict.fromkeys(_refs(tree)))  # 트리 안 여러 가지가 같은 조건을 가리킬 수 있다(v1.1 118182). 조건 목록은 한 번씩
                     reqs.append({"req_id": f"{nid}#G{i}", "logic_tree": tree, "logic_basis": "explicit", "conditions": [by_id[x] for x in ids]})
                 rest = [c for c in conds if c["cond_id"] not in {x for r in reqs for x in _refs(r["logic_tree"])}]
             else:
                 rest = conds
-            if rest:  # 논리 검수가 없거나 논리에 안 들어간 조건은 AND로 묶는다(가정)
-                tree = {"node_type": "LOGICAL_GROUP", "group_id": f"{nid}#G-and", "operator": "AND",
-                                 "children": [{"node_type": "CONDITION_REF", "condition_id": c["cond_id"]} for c in rest]}
-                reqs.append({"req_id": f"{nid}#G{len(reqs) + 1}", "logic_tree": tree, "logic_basis": "assumed", "conditions": rest})
+            if rest:
+                if len(rest) == 1:
+                    # A single atom needs no inferred relation. Completeness still depends on review metadata.
+                    tree = {"node_type": "CONDITION_REF", "condition_id": rest[0]["cond_id"]}
+                    basis = "single_condition"
+                else:
+                    # Preserve all refs without asserting an AND relation.
+                    tree = {"node_type": "LOGICAL_GROUP", "group_id": f"{nid}#G-unresolved", "operator": "UNRESOLVED",
+                            "children": [{"node_type": "CONDITION_REF", "condition_id": c["cond_id"]} for c in rest]}
+                    basis = "unresolved"
+                reqs.append({"req_id": f"{nid}#G{len(reqs) + 1}", "logic_tree": tree, "logic_basis": basis, "conditions": rest})
+            # Unconverted required atoms that have no logic reference still need a visible UNKNOWN
+            # requirement. Keep each separate; never infer an AND relation for them.
+            referenced_ids = {cid for req in reqs for cid in _refs(req["logic_tree"])}
+            for cid, candidate in by_id.items():
+                if candidate.get("conversion_status") == "UNCONVERTED_UNKNOWN" and cid not in referenced_ids:
+                    reqs.append({"req_id": f"{nid}#UNRESOLVED:{cid}", "logic_tree": {"node_type": "CONDITION_REF", "condition_id": cid},
+                                 "logic_basis": "unresolved", "conditions": [candidate]})
+            logic_reviewed = bool(lg and lg.get("gold_logic_roots"))
             out[nid] = {"requirements": reqs, "review": {"split": split.upper(), "reviewer": row["reviewer"], "reviewed_at": row["reviewed_at"],
                                                          "adjudication_status": row["adjudication_status"], "source_field": row["source_field"],
-                                                         "logic_reviewed": bool(lg), "whole_notice_complete": bool(row["whole_notice_conditions_complete"]),
+                                                         "logic_reviewed": logic_reviewed, "whole_notice_complete": row["whole_notice_conditions_complete"] is True,
+                                                         "eligibility_gate": row["whole_notice_conditions_complete"] is True and logic_reviewed and not problems
+                                                            and not any(c.get("conversion_status") == "UNCONVERTED_UNKNOWN" for c in by_id.values()),
+                                                         "unconverted_condition_ids": sorted(c["cond_id"] for c in by_id.values() if c.get("conversion_status") == "UNCONVERTED_UNKNOWN"),
                                                          "source_sha256": fingerprint(row.get("source_text"))}}
             if problems:  # 문제가 없으면 키를 만들지 않는다(지금 정답 v1.1은 0건이라 결과가 그대로다)
                 out[nid]["review"]["logic_problems"] = problems
@@ -201,6 +273,18 @@ def _refs(node: dict) -> list[str]:
     if node["node_type"] == "CONDITION_REF":
         return [node["condition_id"]]
     return [x for c in node["children"] for x in _refs(c)]
+
+
+def _not_refs(node: dict, inverted: bool = False) -> tuple[set[str], set[str]]:
+    """Condition IDs occurring under odd and even AST NOT parity."""
+    if node["node_type"] == "CONDITION_REF":
+        return ({node["condition_id"]}, set()) if inverted else (set(), {node["condition_id"]})
+    odd, even = set(), set()
+    for child in node.get("children", []):
+        child_odd, child_even = _not_refs(child, inverted ^ (node.get("operator") == "NOT"))
+        odd.update(child_odd)
+        even.update(child_even)
+    return odd, even
 
 
 def attach(notices: list[dict], gold: dict[str, dict]) -> int:

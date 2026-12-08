@@ -396,15 +396,15 @@ class GoldBridgeTests(unittest.TestCase):
     def test_unsatisfied_gold_follows_attribute_strength_and_exclusion_negates(self):
         n = self.notice([gold("GOLD:A", "ELIGIBILITY", "BUSINESS_AGE", "LTE", 3, "창업 3년 이내", "YEAR"),
                          gold("GOLD:X", "EXCLUSION", "BUSINESS_LOCATION", "EQ", "서울특별시", "서울특별시")])
-        self.assertEqual(n["gold_requirements"][0]["logic_basis"], "assumed")  # 논리 검수 없음 -> AND 가정
+        self.assertEqual(n["gold_requirements"][0]["logic_basis"], "unresolved")  # 관계를 AND로 가정하지 않는다
         r = evaluate_notice(n, Profile(business_age_years=10, region=RG.find_by_name("성동구")[0]), RG)
         st = {c.cond_id: c.status for c in r["conditions"]}
         self.assertEqual(st, {"GOLD:A": UNSAT, "GOLD:X": UNSAT})  # 서울 소재 -> 제외 조건에 해당 -> 요건 불충족
-        self.assertEqual(r["verdict"], NOT_ELIGIBLE)  # D-2 ③: 검수 업력 조건은 구조화 업력처럼 hard
+        self.assertEqual(r["verdict"], NEEDS_CHECK)  # 복수 조건의 관계는 검수되지 않아 hard-fail하지 않는다
         self.assertEqual({c.cond_id: c.strength for c in r["conditions"]}, {"GOLD:A": "hard", "GOLD:X": "soft"})
         r2 = evaluate_notice(n, Profile(business_age_years=10, region=RG.find_by_name("성동구")[0]), RG, replace(DEFAULT_OPTIONS, d2_gold_strength="soft"))
         self.assertEqual(r2["verdict"], NEEDS_CHECK)
-        self.assertIn("SOFT_CONDITION_UNSATISFIED", r2["reasons"])
+        self.assertIn("UNKNOWN_CONDITION", r2["reasons"])
 
     def test_skips_unverified_preference_and_keeps_unsupported_unknown(self):
         n = self.notice([gold("GOLD:P", "PREFERENCE", "BUSINESS_TYPE", "EQ", "여성기업", "여성기업 우대"),
@@ -412,9 +412,9 @@ class GoldBridgeTests(unittest.TestCase):
                          gold("GOLD:R", "ELIGIBILITY", "REVENUE_FINANCIAL", "LT", 100, "매출 100억 미만", "억원"),
                          gold("GOLD:D", "ELIGIBILITY", "BUSINESS_LOCATION", "EQ", "동구", "동구")])
         ids = [c["cond_id"] for g in n["gold_requirements"] for c in g["conditions"]]
-        self.assertEqual(ids, ["GOLD:R", "GOLD:D"])  # 우대·미검수는 옮기지 않는다
+        self.assertEqual(ids, ["GOLD:R", "GOLD:D", "GOLD:U"])  # PREFERENCE는 제외, 미검수 필수는 UNKNOWN으로 추적
         r = evaluate_notice(n, Profile(region="REGION:2700000000"), RG)
-        self.assertEqual({c.cond_id: c.status for c in r["conditions"]}, {"GOLD:R": UNK, "GOLD:D": UNK})  # 매출 규칙 없음, 동구는 모호
+        self.assertEqual({c.cond_id: c.status for c in r["conditions"]}, {"GOLD:R": UNK, "GOLD:D": UNK, "GOLD:U": UNK})  # 근거·변환 부족은 UNKNOWN
 
     def test_condition_shared_by_two_branches_is_listed_once(self):
         conds = [gold("GOLD:S", "ELIGIBILITY", "BUSINESS_TYPE", "EQ", "사회적기업", "사회적기업"),
@@ -817,14 +817,16 @@ class MeetingDecisionTests(unittest.TestCase):
         self.assertIn("유효기간", r.reason)
         self.assertEqual(st(Profile(sme_status="certified", sme_cert_valid_until="2026-03-31", sme_facts=SmeEngineTests.FACTS)).status, SAT)
 
-    def test_body_priority_over_structured_field(self):
+    def test_unscoped_body_does_not_override_structured_field(self):
         sme = GoldBridgeTests()
         n = sme.notice([gold("GOLD:A", "ELIGIBILITY", "BUSINESS_AGE", "LT", 7, "업력 7년 미만", "YEAR")])
         n.update(source="KSTARTUP", conditions=[age_cond("1년미만,3년미만")])
         r = evaluate_notice(n, Profile(business_age_years=5), RG)
-        self.assertEqual(r["overridden_by_body"], ["c2"])  # API 업력(3년 미만) 대신 본문(7년 미만)
-        self.assertEqual([c.cond_id for c in r["conditions"]], ["GOLD:A"])
-        self.assertNotEqual(r["verdict"], NOT_ELIGIBLE)
+        # Former approved attribute-only priority conflicts with 1-4A R7.
+        # Without matching object/track/applicability scope, retain the API condition.
+        self.assertEqual(r["overridden_by_body"], [])
+        self.assertIn("c2", [c.cond_id for c in r["conditions"]])
+        self.assertEqual(r["verdict"], NOT_ELIGIBLE)
         off = evaluate_notice(n, Profile(business_age_years=5), RG, replace(DEFAULT_OPTIONS, body_priority="off", g1_kstartup_age_unreviewed="hard"))
         self.assertEqual(off["verdict"], NOT_ELIGIBLE)
 

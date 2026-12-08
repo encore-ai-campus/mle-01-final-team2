@@ -265,7 +265,8 @@ class TestToVerdict(unittest.TestCase):
         from tools.graphrag.regions import RegionGraph
 
         r = row()
-        reviewed = verify(r, [cond(r, "창업 3년 이내", "ELIGIBILITY", "BUSINESS_AGE", "LTE", 3, "YEAR")], whole=whole)
+        atom = cond(r, "창업 3년 이내", "ELIGIBILITY", "BUSINESS_AGE", "LTE", 3, "YEAR")
+        reviewed = verify(r, [atom], whole=whole, logic=[{"node_type": "CONDITION_REF", "condition_id": atom["gold_condition_id"]}])
         with tempfile.TemporaryDirectory() as d:
             q = Path(d) / "queue.jsonl"
             Q.write_jsonl(q, [reviewed])
@@ -368,7 +369,9 @@ class ReviewedStrengthTest(unittest.TestCase):
 
     def test_mandatory_pass_cannot_lift_incomplete_notice(self):
         self.assertEqual(self.evaluate(self.example(), ["메인비즈"])["verdict"], "NEEDS_CHECK")
-        self.assertEqual(self.evaluate(self.example(whole=True), ["메인비즈"])["verdict"], "ELIGIBLE")
+        complete = self.example(whole=True)
+        complete_logic = [{"node_type": "CONDITION_REF", "condition_id": complete["gold_conditions"][0]["gold_condition_id"]}]
+        self.assertEqual(self.evaluate(complete, ["메인비즈"], complete_logic)["verdict"], "ELIGIBLE")
 
     def test_reference_and_legacy_default_are_not_promoted(self):
         for strength in (None, "soft"):
@@ -396,7 +399,9 @@ class ReviewedStrengthTest(unittest.TestCase):
         g = cond(r, "참고: 이노비즈 인증이 있으면 우선 검토합니다.", "ELIGIBILITY", "CERTIFICATION", "EQ", "이노비즈")
         g.update(strength="soft", strength_evidence="이노비즈 인증")
         r["gold_conditions"].append(g)
-        self.assertEqual(self.evaluate(r, ["이노비즈"])["verdict"], "NOT_ELIGIBLE")
+        logic = [{"node_type": "LOGICAL_GROUP", "group_id": "AND", "operator": "AND", "children": [
+            {"node_type": "CONDITION_REF", "condition_id": c["gold_condition_id"]} for c in r["gold_conditions"]]}]
+        self.assertEqual(self.evaluate(r, ["이노비즈"], logic)["verdict"], "NOT_ELIGIBLE")
 
     def test_verified_exclusion_preserves_negation_and_unknown(self):
         self.assertEqual(self.evaluate(self.example(ctype="EXCLUSION"), ["메인비즈"])["verdict"], "NOT_ELIGIBLE")

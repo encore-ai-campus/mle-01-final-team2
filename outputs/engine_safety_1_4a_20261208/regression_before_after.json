@@ -1,0 +1,15 @@
+{
+  "scope": "synthetic safety fixtures only; no operational Gold evaluation or score calculation",
+  "baseline_source": "outputs/v4_condition_integration_20261208/logic_safety_regression_results.json",
+  "cases": [
+    {"id":"R1","before":{"unconverted_required_ref":"pruned","AND_result":"SATISFIED"},"after":{"unconverted_required_ref":"preserved","AND_result":"UNKNOWN","notice_eligible":false},"test":"test_r1_dangling_required_ref_is_preserved_and_unknown","status":"PASS"},
+    {"id":"R2","before":{"assumed_relation_may_become_hard_fail":true},"after":{"assumed_all_sat":"UNKNOWN","independent_hard_unsat":"NOT_ELIGIBLE"},"test":"test_r2_assumed_sat_never_confirms_and_explicit_hard_failure_remains","status":"PASS_POLICY_BOUNDARY"},
+    {"id":"R3","before":{"Gold_negate_plus_AST_NOT":"double inversion"},"after":{"simple_Gold_exclusion":"one inversion","ambiguous_AST_NOT":"UNKNOWN and eligibility gate closed"},"test":"test_r3_gold_exclusion_is_inverted_once_and_ast_conflict_fails_closed","status":"PASS_FAIL_CLOSED"},
+    {"id":"R4","before":{"track_scope":"discarded"},"after":{"track_and_object_scope":"preserved","unselected_or_mismatched_track":"UNKNOWN"},"test":"test_r4_track_mismatch_and_unselected_track_are_not_evaluated_as_false","status":"PASS_CONSERVATIVE"},
+    {"id":"R5","before":{"missing_evidence_removed_with_complete_flag":"ELIGIBLE"},"after":{"incomplete_review_gate":"NEEDS_CHECK","unconverted_required_refs":"UNKNOWN"},"test":"test_r5_completeness_gate_blocks_eligible_even_when_all_atoms_satisfy","status":"PASS"},
+    {"id":"R6","before":{"phase_metadata":"dropped","post_selection_may_enter_application_evaluation":true},"after":{"post_selection":"guidance only","future_feasibility":"UNKNOWN"},"test":"test_r6_post_selection_is_guidance_and_future_feasibility_is_unknown","status":"PASS_NO_AUTOMATIC_TRANSITION"},
+    {"id":"R7","before":{"same_attribute_different_scope":"body condition removed API condition"},"after":{"different_or_undeclared_scope":"API condition retained","same explicit full scope":"eligible for body priority"},"test":"test_r7_body_priority_requires_same_full_scope","status":"PASS_POLICY_CHANGE_RECORDED"},
+    {"id":"R8","before":{"same_condition_across_roots":"evaluated and counted twice"},"after":{"same_context":"one result, occurrences preserved","different_context":"separate results","same_ID_conflicting_context_within_requirement":"UNKNOWN"},"test":"test_r8_repeated_exact_condition_reuses_result_and_preserves_occurrences; test_r8_same_id_different_scope_is_not_memoized_together","status":"PASS"}
+  ],
+  "v4_limited_check": {"notices":["N06","N14"],"profile":"isolated synthetic profiles only","operational_gold_linked":false,"execution_readiness_promoted":false,"N02_hold":true,"N08_hold":true,"N17_C05_gold_hold":true}
+}

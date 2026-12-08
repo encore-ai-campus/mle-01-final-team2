@@ -1,0 +1,35 @@
+{
+  "protected_before_count": 2810,
+  "protected_after_union_count": 2810,
+  "changed_files": [],
+  "hashes_match": true,
+  "targeted_tests": {
+    "passed": 250,
+    "subtests_passed": 61
+  },
+  "full_pytest": {
+    "passed": 1873,
+    "skipped": 36,
+    "failed": 1,
+    "subtests_passed": 446,
+    "new_failures": 0,
+    "known_failure": "tools/test_silver_v2_and_synthetic.py::WriteSftTests::test_default_file_unchanged_and_extra_appended: LF/CRLF byte mismatch"
+  },
+  "actual_notices": 20,
+  "scenarios": 85,
+  "binding_count": 19,
+  "invoked_unique_conditions": 35,
+  "resolved_unique_conditions": 26,
+  "baseline_root_refs": 254,
+  "baseline_development_blockers": 187,
+  "resolved_development_blockers": 17,
+  "remaining_development_blockers": 170,
+  "new_context_blocked_ids": [
+    "V4A:3E4C017A81EECCD3916420AA"
+  ],
+  "verdict_counts": {
+    "ELIGIBLE": 0,
+    "NOT_ELIGIBLE": 0,
+    "NEEDS_CHECK": 85
+  }
+}

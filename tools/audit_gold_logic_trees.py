@@ -57,6 +57,7 @@ def prune_impact(cond_rows: list[dict], logic_rows: list[dict], resolve_region) 
         nid = row["notice_id"]
         allc = row.get("gold_conditions", []) + row.get("missed_condition_candidates", [])
         kept = {x["cond_id"] for x in (to_condition(g, nid, resolve_region) for g in allc) if x}
+        excluded = {g["gold_condition_id"] for g in allc if g.get("condition_type") == "PREFERENCE"}
         kind = {g["gold_condition_id"]: f"{g.get('review_status')}/{g.get('condition_type')}" for g in allc}
         for g in allc:
             if g["gold_condition_id"] not in kept:
@@ -66,14 +67,14 @@ def prune_impact(cond_rows: list[dict], logic_rows: list[dict], resolve_region) 
             continue
         for i, r in enumerate(lg.get("gold_logic_roots") or [], 1):
             c["trees"] += 1
-            if _prune(r, kept) is None:
+            if _prune(r, kept, excluded) is None:
                 c["roots_dropped_whole"] += 1
                 affected.add(nid)
                 examples.append({"notice_id": nid, "root": i, "effect": "요건 전체가 빠짐", "dropped": [kind.get(x, "MISSING") for x in _ref_ids(r)]})
                 continue
             tree_hit = False
             for g in walk_groups(r):
-                lost = [k for k in g.get("children") or [] if _prune(k, kept) is None]
+                lost = [k for k in g.get("children") or [] if _prune(k, kept, excluded) is None]
                 if not lost:
                     continue
                 tree_hit = True

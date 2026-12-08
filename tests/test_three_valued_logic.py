@@ -294,31 +294,30 @@ class GoldBridgeValidationTest(unittest.TestCase):
 
 
 class PruneTest(unittest.TestCase):
-    """우대·미분류 조건 가지를 뺄 때의 의미 변화. OR에서 빼면 더 엄격해지고 AND에서 빼면 더 느슨해진다."""
+    """명시적 비자격만 제외하고 미변환 필수 참조는 UNKNOWN으로 보존한다."""
 
     def test_or_branch_pruned_makes_requirement_stricter(self):
         raw = group("OR", leaf("age"), leaf("pref"))
         pruned = gold_bridge._prune(raw, {"age"})
-        self.assertEqual(pruned, leaf("age"))  # 자식 하나 남은 OR은 그 자식으로 줄어든다
+        self.assertEqual(pruned, raw)
         by_id = {"age": UNSAT, "pref": SAT}
         self.assertEqual(evaluate_tree(raw, by_id), SAT)
-        self.assertEqual(evaluate_tree(pruned, by_id), UNSAT)  # 원래는 우대 가지로 충족되던 것이 불충족이 된다
-        for a, p in itertools.product(VALUES, repeat=2):  # 어떤 값에서도 빼고 난 쪽이 더 너그럽지 않다
-            self.assertLessEqual(RANK[evaluate_tree(pruned, {"age": a, "pref": p})], RANK[evaluate_tree(raw, {"age": a, "pref": p})])
+        self.assertEqual(evaluate_tree(pruned, by_id), SAT)
+        self.assertEqual(evaluate_tree(group("OR", leaf("age"), leaf("missing")), {"age": UNSAT}), UNK)
 
     def test_or_with_three_keeps_two(self):
         raw = group("OR", leaf("a"), leaf("pref"), leaf("b"))
-        self.assertEqual(gold_bridge._prune(raw, {"a", "b"}), group("OR", leaf("a"), leaf("b")))
+        self.assertEqual(gold_bridge._prune(raw, {"a", "b"}), raw)
 
     def test_and_branch_pruned_makes_requirement_looser(self):
         raw = group("AND", leaf("age"), leaf("pref"))
         pruned = gold_bridge._prune(raw, {"age"})
         for a, p in itertools.product(VALUES, repeat=2):
-            self.assertGreaterEqual(RANK[evaluate_tree(pruned, {"age": a, "pref": p})], RANK[evaluate_tree(raw, {"age": a, "pref": p})])
+            self.assertEqual(evaluate_tree(pruned, {"age": a, "pref": p}), evaluate_tree(raw, {"age": a, "pref": p}))
 
     def test_not_with_pruned_child_disappears(self):
-        self.assertIsNone(gold_bridge._prune(group("NOT", leaf("pref")), {"a"}))
-        self.assertIsNone(gold_bridge._prune(leaf("pref"), {"a"}))
+        self.assertEqual(gold_bridge._prune(group("NOT", leaf("pref")), {"a"}), group("NOT", leaf("pref")))
+        self.assertEqual(gold_bridge._prune(leaf("pref"), {"a"}), leaf("pref"))
 
     def test_load_drops_preference_branch_of_or(self):
         with tempfile.TemporaryDirectory() as tmp:

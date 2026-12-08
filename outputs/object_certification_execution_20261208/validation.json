@@ -1,0 +1,25 @@
+{
+  "protected_file_count": 2362,
+  "changed_files": [],
+  "hashes_match": true,
+  "targeted_tests": {
+    "passed": 99
+  },
+  "actual_v4_added_bindings": 7,
+  "operating_api_connected": false,
+  "remaining_blockers": [
+    "address normalization and region membership",
+    "inter-root relation unresolved",
+    "no automatic object selection",
+    "no whole-notice verdict",
+    "N02/N08 HOLD; N17-C05 deferred; SOURCE_INSUFFICIENT 23; R2/R7 pending"
+  ],
+  "full_pytest": {
+    "passed": 1753,
+    "failed": 1,
+    "skipped": 36,
+    "subtests_passed": 446,
+    "failure": "existing LF/CRLF byte mismatch: tools/test_silver_v2_and_synthetic.py::WriteSftTests::test_default_file_unchanged_and_extra_appended",
+    "note": "Additional final object assertions were verified by the targeted 99-test run."
+  }
+}

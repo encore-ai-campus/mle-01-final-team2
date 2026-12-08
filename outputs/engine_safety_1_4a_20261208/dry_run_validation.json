@@ -1,0 +1,52 @@
+{
+  "validation_scope": "isolated synthetic fixtures and artifact integrity only; no Gold re-evaluation",
+  "checks": {
+    "v4_manifest_hashes_match": true,
+    "protected_files_unchanged": true,
+    "N02_HOLD_preserved": true,
+    "N08_HOLD_preserved": true,
+    "N17_gold_promotion_blocked": true,
+    "N06_track_roots_present": true,
+    "N14_track_roots_present": true,
+    "N06_N14_execution_not_promoted": true,
+    "R1_R8_fixture_records_present": true
+  },
+  "pass": true,
+  "v4_manifest_files_checked": 10,
+  "v4_hash_mismatches": [],
+  "protected_files_checked": 633,
+  "baseline_snapshot_mismatches_unchanged_in_HEAD": [
+    "api\\services\\eligibility.py",
+    "agent\\templates.py",
+    "tools\\alert_mail.py",
+    "agent\\orchestrator.py",
+    "tools\\send_alerts.py",
+    "api\\dependencies\\__init__.py",
+    "agent\\agents\\notice_qa.py"
+  ],
+  "protected_files_changed": [],
+  "notice_readiness_rows": 20,
+  "test_results": {
+    "focused_regression_command": "pytest -q tools/test_graphrag.py tests/test_engine_safety_1_4a.py tests/test_three_valued_logic.py tests/test_requirement_review_queue.py tests/test_review_api.py tests/test_rule_recheck.py",
+    "focused_passed": 186,
+    "focused_failed": 0,
+    "focused_subtests_passed": 30,
+    "full_suite_command": "pytest -q",
+    "full_suite_passed": 1664,
+    "full_suite_failed": 1,
+    "full_suite_skipped": 36,
+    "full_suite_subtests_passed": 446,
+    "known_failure": "tools/test_silver_v2_and_synthetic.py::WriteSftTests::test_default_file_unchanged_and_extra_appended (LF output vs CRLF saved file; also failed before changes)"
+  },
+  "v4_track_candidate_notices_checked": [
+    "N06",
+    "N14"
+  ],
+  "hold_states": {
+    "N02": "True",
+    "N08": "True"
+  },
+  "N17_official_gold_promotion_possible": "False",
+  "production_gold_connected": false,
+  "official_score_calculated": false
+}

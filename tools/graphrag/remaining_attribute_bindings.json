@@ -1,0 +1,92 @@
+{
+  "V4A:964BE8BB864A38FBDC0A7084": {
+    "hash": "c0607fe14f4fc6c81ddcc45dbde22ea48c97663a738d15ae9798f536e5697103",
+    "fact_id": "enterprise.tax_arrears.national",
+    "expected": true,
+    "accepted_source_kinds": [
+      "APPLICANT_DECLARATION",
+      "GOVERNMENT_VERIFICATION"
+    ]
+  },
+  "V4A:71F131F235C125A62E1A92EB": {
+    "hash": "ddd874cae8fde97fb804f8d2df4258bc09b78d70a09a3f438c8517301c75683b",
+    "fact_id": "enterprise.tax_arrears.local",
+    "expected": true,
+    "accepted_source_kinds": [
+      "APPLICANT_DECLARATION",
+      "GOVERNMENT_VERIFICATION"
+    ]
+  },
+  "V4A:137E98F5286987679C7D7648": {
+    "hash": "00786ac299bc4ceea33b507b9feea22166d08bccc9d5f28bcc4086a591f39be1",
+    "fact_id": "enterprise.legal_form",
+    "expected": "INDIVIDUAL_BUSINESS",
+    "accepted_source_kinds": [
+      "APPLICANT_DECLARATION",
+      "GOVERNMENT_VERIFICATION"
+    ]
+  },
+  "V4A:9DA0B39B91E086EB3BF9304D": {
+    "hash": "707a6716b5cfc0cc46dedf69df45b1662109afc22219ddcdb0da074d0c10e05d",
+    "fact_id": "enterprise.tax_arrears.national",
+    "expected": true,
+    "accepted_source_kinds": [
+      "APPLICANT_DECLARATION",
+      "GOVERNMENT_VERIFICATION"
+    ]
+  },
+  "V4A:0B8CFDB859ECB43AE4A65B0C": {
+    "hash": "50a0f1866093d74049247f08a428fde8134f48024ffded7004ac4b4aef41f3f7",
+    "fact_id": "enterprise.tax_arrears.local",
+    "expected": true,
+    "accepted_source_kinds": [
+      "APPLICANT_DECLARATION",
+      "GOVERNMENT_VERIFICATION"
+    ]
+  },
+  "V4A:A5024D5595C6E859EB3EA163": {
+    "hash": "5892fa1b0b6b523ad73217143f78f1f6e69a39a859c51d50e0fa2e70a1032e72",
+    "fact_id": "enterprise.tax_arrears.national",
+    "expected": true,
+    "accepted_source_kinds": [
+      "APPLICANT_DECLARATION",
+      "GOVERNMENT_VERIFICATION"
+    ]
+  },
+  "V4A:DA6490B2C5E191D9CFD644B1": {
+    "hash": "90c94a9971d4840f74ac34a03b6acf9f1e88c88799646e08553fabe7739e82d4",
+    "fact_id": "enterprise.tax_arrears.local",
+    "expected": true,
+    "accepted_source_kinds": [
+      "APPLICANT_DECLARATION",
+      "GOVERNMENT_VERIFICATION"
+    ]
+  },
+  "V4A:BC4FC1677D4A198E75DAEF19": {
+    "hash": "b7e37eee83a99031abdc392feb8dc9891ad5e7362a431bbaf2566d2b6aa6fe46",
+    "fact_id": "enterprise.succession_status",
+    "expected": "IN_PROGRESS",
+    "accepted_source_kinds": [
+      "APPLICANT_DECLARATION",
+      "GOVERNMENT_VERIFICATION"
+    ]
+  },
+  "V4A:18D319820A7BD0FFB4C2381B": {
+    "hash": "892df10d505e3c4e559bac1510ae95377277a40e72af612125585c504d2aa14e",
+    "fact_id": "enterprise.succession_intent",
+    "expected": "INTENDED",
+    "accepted_source_kinds": [
+      "APPLICANT_DECLARATION",
+      "GOVERNMENT_VERIFICATION"
+    ]
+  },
+  "V4A:37C8472958750FA5EE8450C6": {
+    "hash": "87525532db3fe3cf6d008fab6f56239a89f6916979887c11228dcb94031a6dd3",
+    "fact_id": "enterprise.legal_form",
+    "expected": "CORPORATION",
+    "accepted_source_kinds": [
+      "APPLICANT_DECLARATION",
+      "GOVERNMENT_VERIFICATION"
+    ]
+  }
+}

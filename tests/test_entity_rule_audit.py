@@ -192,7 +192,9 @@ class EligibilityContractTest(unittest.TestCase):
                       for cid, value in [('a', 3), ('b', 7)]]
         notice = {'notice_id': 'SYN:2', 'text_requirements': 'reviewed', 'conditions': [], 'gold_requirements': [
             {'req_id': 'R', 'logic_basis': 'assumed', 'logic_tree': group('AND', leaf('a'), leaf('b')), 'conditions': conditions}]}
-        for age, expected in [(1, 'NEEDS_CHECK'), (5, 'NOT_ELIGIBLE'), (10, 'NOT_ELIGIBLE')]:
+        # The missing relation is not proof of AND, even when every atom is individually hard.
+        # Only explicit independent_required provenance can fail closed in this group.
+        for age, expected in [(1, 'NEEDS_CHECK'), (5, 'NEEDS_CHECK'), (10, 'NEEDS_CHECK')]:
             self.assertEqual(evaluate_notice(notice, Profile(business_age_years=age), self.rg,
                                              today=date(2030, 1, 1))['verdict'], expected)
 

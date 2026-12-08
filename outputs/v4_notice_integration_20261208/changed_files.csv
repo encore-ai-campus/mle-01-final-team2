@@ -1,0 +1,13 @@
+﻿path,reason
+api/schemas/eligibility.py,resolver scope/date shadowing and enum type validation
+tools/graphrag/fact_policy.py,"shared source, validity and enum policy"
+tools/graphrag/evaluator.py,shared fact policy before approved binding comparison
+tools/graphrag/object_fact_evaluator.py,research organization affiliation; expired facts UNKNOWN; explicit source policy
+tools/graphrag/remaining_attribute_evaluator.py,input guards and explicit binding source policy
+tools/graphrag/remaining_attribute_bindings.json,accepted source kinds per reviewed binding
+tools/graphrag/v4_track_runner.py,reuse shared evaluator trust policy and preserve unknown reasons
+tools/graphrag/v4_notice_runner.py,"isolated 20-notice integration, context preflight and completeness gate"
+tests/test_object_fact_evaluator.py,affiliation fixtures and requested expired-certificate UNKNOWN policy
+tests/test_v4_profile_fact_bindings.py,server-attested fixtures and API label trust regression
+tests/test_v4_notice_integration.py,notice integration and shared fact safety regressions
+outputs/v4_notice_integration_20261208/run_integration.py,read-only actual notice scenarios and baseline coverage comparison

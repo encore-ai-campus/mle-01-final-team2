@@ -5,13 +5,185 @@ from datetime import date
 import math
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
+from pydantic import (BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictInt, StrictStr,
+                      ValidationInfo, field_validator, model_validator)
 
 from ..core.errors import api_error
 from .common import ResponseMeta
 
 Verdict = Literal["ELIGIBLE", "NOT_ELIGIBLE", "NEEDS_CHECK"]
 CondStatus = Literal["SATISFIED", "UNSATISFIED", "UNKNOWN"]
+
+
+ProfileFactState = Literal["MISSING", "NOT_APPLICABLE", "PROVIDED", "CONFLICT", "INVALID", "AS_OF_UNKNOWN"]
+ProfileFactValue = StrictStr | StrictInt | StrictFloat | StrictBool | date | list[StrictStr] | None
+
+
+class ProfileFact(BaseModel):
+    """A provenance-aware applicant fact. Presence is never inferred from a falsey value."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    fact_id: str = Field(min_length=1, max_length=100, pattern=r"^[a-z][a-z0-9_.-]*$")
+    state: ProfileFactState
+    value: ProfileFactValue = None
+    object_id: str | None = Field(default=None, min_length=1, max_length=120)
+    object_type: Literal["ENTERPRISE", "HEADQUARTERS", "BRANCH", "FACTORY", "RESEARCH_ORG", "PERSON", "CONTRACT", "OTHER"] | None = None
+    notice_id: str | None = Field(default=None, min_length=1, max_length=160)
+    track_id: str | None = Field(default=None, min_length=1, max_length=120)
+    unit: Literal["KRW", "USD", "MONTH", "YEAR", "DAY", "M2", "PERSON", "PERCENT"] | None = None
+    code_system: str | None = Field(default=None, max_length=80)
+    issuer: str | None = Field(default=None, max_length=200)
+    as_of: date | None = None
+    valid_from: date | None = None
+    valid_until: date | None = None
+    source: str | None = Field(default=None, max_length=300)
+    source_kind: Literal["APPLICANT_DECLARATION", "GOVERNMENT_VERIFICATION", "DOCUMENT", "OTHER"] = "APPLICANT_DECLARATION"
+
+    @field_validator("value")
+    @classmethod
+    def reject_nonfinite_fact_numbers(cls, value):
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError("fact values must be finite")
+        return value
+
+    @model_validator(mode="after")
+    def validate_state_and_validity(self):
+        if self.state == "PROVIDED" and self.value is None:
+            raise ValueError("PROVIDED facts require a value; use false or [] when explicitly known")
+        if self.state in {"MISSING", "NOT_APPLICABLE", "CONFLICT", "INVALID"} and self.value is not None:
+            raise ValueError(f"{self.state} facts cannot carry a resolved value")
+        if self.valid_from and self.valid_until and self.valid_until < self.valid_from:
+            raise ValueError("valid_until must be on or after valid_from")
+        enum_values = {
+            "enterprise.operating_status": {"ACTIVE", "SUSPENDED", "CLOSED"},
+            "enterprise.listing_status": {"LISTED", "UNLISTED"},
+            "enterprise.legal_form": {"INDIVIDUAL_BUSINESS", "CORPORATION"},
+            "enterprise.succession_status": {"NOT_STARTED", "IN_PROGRESS", "COMPLETED"},
+            "enterprise.succession_intent": {"INTENDED", "NOT_INTENDED"},
+        }
+        allowed = enum_values.get(self.fact_id)
+        if self.state == "PROVIDED" and allowed is not None and (type(self.value) is not str or self.value not in allowed):
+            raise ValueError(f"{self.fact_id} value must be one of {sorted(allowed)}")
+        if self.fact_id == "enterprise.tax_arrears":
+            raise ValueError("use enterprise.tax_arrears.national or enterprise.tax_arrears.local independently")
+        if self.state == "PROVIDED" and self.fact_id in {"enterprise.tax_arrears.national", "enterprise.tax_arrears.local"} and type(self.value) is not bool:
+            raise ValueError("national/local tax arrears facts require explicit boolean values")
+        if self.state == "PROVIDED" and self.fact_id == "enterprise.legal_form":
+            if not isinstance(self.value, str) or self.code_system != "KR_LEGAL_FORM_V1":
+                raise ValueError("legal_form requires an allowed code and code_system KR_LEGAL_FORM_V1")
+        if self.state == "PROVIDED" and self.fact_id.startswith("enterprise."):
+            if self.object_type != "ENTERPRISE" or not self.object_id:
+                raise ValueError("enterprise facts require an explicit enterprise object identity")
+        if self.state == "PROVIDED" and self.fact_id == "enterprise.industry_code":
+            if not isinstance(self.value, str) or not self.code_system:
+                raise ValueError("industry codes require a string value and code_system")
+        if self.state == "PROVIDED" and self.fact_id.startswith("business_site."):
+            if not self.object_id or self.object_type not in {"HEADQUARTERS", "BRANCH", "FACTORY", "OTHER"}:
+                raise ValueError("site facts require a typed site object identity")
+        if self.state == "PROVIDED" and self.fact_id.startswith("certification.") and not self.issuer:
+            raise ValueError("certification facts require the issuing organization")
+        return self
+
+
+class ProfileTrackSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    notice_id: str = Field(min_length=1, max_length=160)
+    track_id: str | None = Field(default=None, min_length=1, max_length=120)
+    state: Literal["MISSING", "PROVIDED", "CONFLICT", "INVALID"] = "PROVIDED"
+    source: str | None = Field(default=None, max_length=300)
+
+    @model_validator(mode="after")
+    def validate_selection_state(self):
+        if self.state == "PROVIDED" and not self.track_id:
+            raise ValueError("PROVIDED track selection requires track_id")
+        if self.state != "PROVIDED" and self.track_id is not None:
+            raise ValueError("unresolved track selection cannot carry a selected track_id")
+        return self
+
+
+class ProfileFactContract(BaseModel):
+    """Optional additive v1 envelope; null means the legacy client omitted the contract."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal["profile-facts-v1", "profile-facts-v2"] = "profile-facts-v1"
+    facts: list[ProfileFact] | None = Field(default=None, max_length=500)
+    track_selections: list[ProfileTrackSelection] = Field(default_factory=list, max_length=100)
+
+    @model_validator(mode="after")
+    def reject_duplicate_fact_keys(self):
+        seen: dict[tuple, ProfileFact] = {}
+        for fact in self.facts or []:
+            key = (fact.fact_id, fact.notice_id, fact.track_id, fact.object_id, fact.as_of)
+            if key in seen:
+                raise ValueError("duplicate fact key; represent conflicting values once with state CONFLICT")
+            seen[key] = fact
+        tracks: set[str] = set()
+        for selection in self.track_selections:
+            if selection.notice_id in tracks:
+                raise ValueError("one track selection per notice is allowed")
+            tracks.add(selection.notice_id)
+        return self
+
+    def validate_track_catalog(self, tracks_by_notice: dict[str, set[str]]) -> list[str]:
+        """Return invalid selections only when a caller supplies that notice's known catalog."""
+        return [s.notice_id for s in self.track_selections
+                if s.state == "PROVIDED" and s.track_id not in tracks_by_notice.get(s.notice_id, set())]
+
+    def get_fact(self, fact_id: str, *, notice_id: str | None = None, track_id: str | None = None,
+                 object_id: str | None = None, as_of: date | None = None) -> ProfileFact | None:
+        matches = [f for f in (self.facts or []) if f.fact_id == fact_id and f.notice_id == notice_id
+                   and f.track_id == track_id and f.object_id == object_id and f.as_of == as_of]
+        return matches[0] if len(matches) == 1 else None
+
+    def resolve_fact(self, fact_id: str, *, notice_id: str, track_id: str | None,
+                     object_type: str, object_id: str | None, as_of: date) -> ProfileFact | None:
+        """Resolve using evaluator policy; unresolved states shadow less-specific facts."""
+        row = resolve_profile_fact_record(
+            [fact.model_dump(mode="json") for fact in (self.facts or [])], fact_id=fact_id,
+            notice_id=notice_id, track_id=track_id, object_type=object_type,
+            object_id=object_id, as_of=as_of,
+        )
+        if row is None:
+            return None
+        return ProfileFact.model_validate(row)
+
+
+def resolve_profile_fact_record(facts: list[dict], *, fact_id: str, notice_id: str,
+                                track_id: str | None, object_type: str,
+                                object_id: str | None, as_of: date) -> dict | None:
+    """Shared fail-closed resolver for API model and evaluator.
+
+    Exact notice scope overrides common scope; within that tier, exact track scope
+    overrides shared scope. Any non-PROVIDED value at the winning scope blocks
+    fallback. An omitted object selector is accepted only for a unique object.
+    """
+    if type(as_of) is not date or not isinstance(facts, list):
+        return None
+    target_date = as_of.isoformat()
+    candidates = [f for f in facts if isinstance(f, dict) if f.get("fact_id") == fact_id
+                  and f.get("notice_id") in (None, notice_id)
+                  and f.get("track_id") in (None, track_id)
+                  and f.get("object_type") == object_type
+                  and (object_id is None or f.get("object_id") == object_id)
+                  and (f.get("as_of") == target_date or f.get("as_of") is None
+                       or f.get("state") in {"AS_OF_UNKNOWN", "CONFLICT", "INVALID"})]
+    if object_id is None:
+        object_ids = {f.get("object_id") for f in candidates}
+        if len(object_ids) != 1 or None in object_ids:
+            return None
+    if not candidates:
+        return None
+    notice_specific = [f for f in candidates if f.get("notice_id") == notice_id]
+    candidates = notice_specific or [f for f in candidates if f.get("notice_id") is None]
+    if track_id is not None:
+        track_specific = [f for f in candidates if f.get("track_id") == track_id]
+        candidates = track_specific or [f for f in candidates if f.get("track_id") is None]
+    if len(candidates) != 1 or candidates[0].get("state") != "PROVIDED" or candidates[0].get("as_of") != target_date:
+        return None
+    return candidates[0]
 
 
 class ApplicantProfile(BaseModel):
@@ -39,6 +211,8 @@ class ApplicantProfile(BaseModel):
     employees: int | None = Field(default=None, ge=0, description="상시 근로자 수(G-2)")
     revenue_krw: float | None = Field(default=None, ge=0, description="최근 결산연도 매출액(원)(G-2)")
 
+
+    fact_contract: ProfileFactContract | None = None
 
     @field_validator("business_age_years", "founder_age", "employees", "revenue_krw", mode="before")
     @classmethod

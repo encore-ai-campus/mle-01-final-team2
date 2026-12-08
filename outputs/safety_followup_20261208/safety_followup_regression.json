@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-08",
+  "scope": "isolated synthetic safety regressions; no operational Gold application, v4-wide rollout, or score evaluation",
+  "focused_tests": {
+    "command": "pytest -q tests/test_engine_safety_1_4a.py tests/test_three_valued_logic.py tests/test_requirement_review_queue.py tests/test_review_api.py tests/test_rule_recheck.py tests/test_entity_rule_audit.py tools/test_graphrag.py",
+    "passed": 211,
+    "subtests_passed": 30,
+    "failed": 0
+  },
+  "full_suite": {
+    "command": "pytest -q",
+    "passed": 1669,
+    "skipped": 36,
+    "failed": 1,
+    "subtests_passed": 446,
+    "known_failure": "tools/test_silver_v2_and_synthetic.py::WriteSftTests::test_default_file_unchanged_and_extra_appended",
+    "reason": "generated LF bytes differ from checked-in CRLF bytes; known unrelated baseline issue"
+  },
+  "policy_change": {
+    "id": "R2",
+    "before": "assumed AND could treat a hard UNSAT atom as an AND hard failure even though independent mandatory status was not established",
+    "after": "assumed/unresolved relation yields NEEDS_CHECK; NOT_ELIGIBLE remains for explicit hard AND failure and independently confirmed hard requirement",
+    "team_consensus_required": true,
+    "test_expectation_updated": "tests/test_entity_rule_audit.py::test_assumed_multiple_condition_logic_does_not_grant_eligibility"
+  },
+  "cases": [
+    {
+      "id": "R2-assumed-UNSAT-SAT",
+      "before": "could hard-fail under assumed AND",
+      "after": "NEEDS_CHECK",
+      "test": "tests/test_engine_safety_1_4a.py::test_r2_assumed_relations_do_not_create_hard_failure_without_independent_provenance",
+      "status": "PASS"
+    },
+    {
+      "id": "R2-assumed-UNSAT-UNKNOWN",
+      "before": "could hard-fail under assumed AND",
+      "after": "NEEDS_CHECK",
+      "test": "tests/test_engine_safety_1_4a.py::test_r2_assumed_relations_do_not_create_hard_failure_without_independent_provenance",
+      "status": "PASS"
+    },
+    {
+      "id": "R2-assumed-SAT-SAT",
+      "before": "assumed relation might confirm eligibility",
+      "after": "NEEDS_CHECK",
+      "test": "tests/test_engine_safety_1_4a.py::test_r2_assumed_relations_do_not_create_hard_failure_without_independent_provenance",
+      "status": "PASS"
+    },
+    {
+      "id": "R2-explicit-AND-hard-UNSAT",
+      "before": "NOT_ELIGIBLE",
+      "after": "NOT_ELIGIBLE",
+      "test": "tests/test_engine_safety_1_4a.py::test_r2_explicit_and_or_and_independently_reviewed_hard_policy",
+      "status": "PASS"
+    },
+    {
+      "id": "R2-explicit-OR-hard-UNSAT-SAT",
+      "before": "ELIGIBLE",
+      "after": "ELIGIBLE",
+      "test": "tests/test_engine_safety_1_4a.py::test_r2_explicit_and_or_and_independently_reviewed_hard_policy",
+      "status": "PASS"
+    },
+    {
+      "id": "R2-independent-hard-UNSAT",
+      "before": "NOT_ELIGIBLE",
+      "after": "NOT_ELIGIBLE",
+      "test": "tests/test_engine_safety_1_4a.py::test_r2_explicit_and_or_and_independently_reviewed_hard_policy",
+      "status": "PASS"
+    },
+    {
+      "id": "unreferenced-unconverted-required",
+      "before": "could be omitted from returned requirement set",
+      "after": "separate UNKNOWN requirement; no inferred AND",
+      "test": "tests/test_engine_safety_1_4a.py::test_unreferenced_unconverted_required_condition_is_separate_unknown_requirement",
+      "status": "PASS"
+    },
+    {
+      "id": "empty-or-invalid-gold-logic",
+      "before": "completeness gate could be bypassed",
+      "after": "ELIGIBLE blocked; invalid branches retained fail-closed",
+      "test": "tests/test_engine_safety_1_4a.py::test_all_conversion_failure_empty_gold_and_missing_logic_fail_closed; tests/test_engine_safety_1_4a.py::test_invalid_logic_does_not_drop_branches_or_produce_eligible",
+      "status": "PASS"
+    },
+    {
+      "id": "same-id-context-collision",
+      "before": "returned conditions could disagree with requirement UNKNOWN",
+      "after": "returned condition result and aggregate both UNKNOWN; occurrences retained",
+      "test": "tests/test_engine_safety_1_4a.py::test_r8_same_id_different_scope_is_not_memoized_together",
+      "status": "PASS"
+    },
+    {
+      "id": "track-selection",
+      "before": "track metadata might be lost in conversion",
+      "after": "match, mismatch and unselected remain UNKNOWN; runtime track execution unsupported",
+      "test": "tests/test_engine_safety_1_4a.py::test_r4_track_mismatch_and_unselected_track_are_not_evaluated_as_false",
+      "status": "PASS_CONSERVATIVE"
+    },
+    {
+      "id": "body-priority",
+      "before": "same-attribute body text could remove structured condition across scopes",
+      "after": "only fully verified same-scope supported mandatory body condition can take priority",
+      "test": "tests/test_engine_safety_1_4a.py::test_r7_body_priority_requires_same_full_scope",
+      "status": "PASS_POLICY_CHANGE_RECORDED"
+    }
+  ],
+  "remaining_risks": [
+    "Track-specific runtime evaluation is not implemented; tests confirm conservative UNKNOWN only, not successful track execution.",
+    "N06/N14 checks are structural diagnostics; they do not establish execution readiness.",
+    "Body-priority narrowing is a change from prior attribute-level team policy and needs team agreement.",
+    "Gold completeness gate still depends on trustworthy review metadata and evidence coverage; no automated external-source completeness proof is provided."
+  ],
+  "protected_data": {
+    "operational_gold_changed": false,
+    "evaluation_sets_changed": false,
+    "v4_wide_rollout": false,
+    "source_insufficient_23_preserved": true,
+    "N02_N08_HOLD_preserved": true,
+    "N17_C05_gold_deferred": true
+  }
+}

@@ -74,7 +74,7 @@ class TestApi(unittest.TestCase):
                    'employees': 0, 'revenue_krw': 0}
         response = self.client.post('/api/eligibility', json={'profile': profile})
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(self.fake.last.profile.model_dump(mode='json'), profile)
+        self.assertEqual(self.fake.last.profile.model_dump(mode='json'), {**profile, 'fact_contract': None})
         for missing in ({}, {'business_age_years': None, 'founder_age': None}):
             with self.subTest(profile=missing):
                 response = self.client.post('/api/eligibility', json={'profile': missing})
