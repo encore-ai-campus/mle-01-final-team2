@@ -250,7 +250,11 @@ def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), res
                 if candidate.get("conversion_status") == "UNCONVERTED_UNKNOWN" and cid not in referenced_ids:
                     reqs.append({"req_id": f"{nid}#UNRESOLVED:{cid}", "logic_tree": {"node_type": "CONDITION_REF", "condition_id": cid},
                                  "logic_basis": "unresolved", "conditions": [candidate]})
-            logic_reviewed = bool(lg and lg.get("gold_logic_roots"))
+            # 조건 사이 관계를 정할 것이 없으면(검수 조건이 하나뿐이면) 논리 검수가 따로 필요 없다.
+            # 검수 화면은 자격 조건이 2개 이상일 때만 AND/OR를 저장하므로(api/routers/reviews.py logic_roots),
+            # 이 경우까지 명시 논리를 요구하면 조건 1개 공고는 검수해도 충족이 나올 수 없었다.
+            logic_reviewed = (bool(lg and lg.get("gold_logic_roots"))
+                              or (bool(reqs) and all(r["logic_basis"] == "single_condition" for r in reqs)))
             out[nid] = {"requirements": reqs, "review": {"split": split.upper(), "reviewer": row["reviewer"], "reviewed_at": row["reviewed_at"],
                                                          "adjudication_status": row["adjudication_status"], "source_field": row["source_field"],
                                                          "logic_reviewed": logic_reviewed, "whole_notice_complete": row["whole_notice_conditions_complete"] is True,

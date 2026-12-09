@@ -170,6 +170,34 @@ class EngineSafety14ATest(unittest.TestCase):
         self.assertEqual(r["verdict"], NEEDS_CHECK)
         self.assertIn("GOLD_COMPLETENESS_UNCONFIRMED", r["reasons"])
 
+    def test_r5b_single_condition_needs_no_logic_review(self):
+        # 검수 화면은 자격 조건이 1개면 AND/OR를 저장하지 않는다(logic_roots가 빈 목록).
+        # 공고 전체 확인까지 했으면 논리가 없어도 충족이 나와야 한다.
+        for include_logic in (False, True):
+            with tempfile.TemporaryDirectory() as tmp:
+                write_gold(Path(tmp), [gold_source("only")], None, include_logic=include_logic)
+                loaded = gold_bridge.load(Path(tmp), resolve_region=lambda _: (None, True))["N-SYN"]
+            self.assertEqual([r["logic_basis"] for r in loaded["requirements"]], ["single_condition"])
+            self.assertTrue(loaded["review"]["logic_reviewed"])
+            self.assertTrue(loaded["review"]["eligibility_gate"])
+            ok = evaluate_notice(notice(loaded["requirements"], gold_review=loaded["review"]), Profile(business_age_years=1), self.rg)
+            self.assertEqual(ok["verdict"], "ELIGIBLE")
+            no = evaluate_notice(notice(loaded["requirements"], gold_review=loaded["review"]), Profile(business_age_years=5), self.rg)
+            self.assertNotEqual(no["verdict"], "ELIGIBLE")
+
+    def test_r5c_single_condition_still_needs_whole_notice_review(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_gold(Path(tmp), [gold_source("only")], None, include_logic=False, complete=False)
+            loaded = gold_bridge.load(Path(tmp), resolve_region=lambda _: (None, True))["N-SYN"]
+        self.assertFalse(loaded["review"]["eligibility_gate"])
+
+    def test_r5d_two_conditions_without_logic_stay_blocked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_gold(Path(tmp), [gold_source("a"), gold_source("b")], None, include_logic=False)
+            loaded = gold_bridge.load(Path(tmp), resolve_region=lambda _: (None, True))["N-SYN"]
+        self.assertFalse(loaded["review"]["logic_reviewed"])
+        self.assertFalse(loaded["review"]["eligibility_gate"])
+
     def test_r6_post_selection_is_guidance_and_future_feasibility_is_unknown(self):
         post = condition("post", evaluation_phase="POST_SELECTION", fulfillment_phase="POST_SELECTION",
                          requirement_kind="FULFILLMENT_OBLIGATION")
