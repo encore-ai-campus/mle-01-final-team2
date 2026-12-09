@@ -32,6 +32,7 @@ export function sectionLabel(section: unknown): string {
 export const REASON_CODE: Record<string, string> = {
   SERVICE_DEGRADED: "설명 모델을 쓸 수 없어 규칙 결과만 보여 드립니다",
   REQ_UNPARSED: "자격 요건 일부를 자동으로 해석하지 못했습니다",
+  PROVISIONAL_PASS: "요건 검수 전이라 임시로 통과 처리했습니다",
   OUTPUT_BLOCKED: "답변 일부를 안전 문구로 바꿨습니다",
   EVIDENCE_MISSING: "근거 표시가 부족해 원문을 함께 보여 드립니다",
   EVIDENCE_WEAK: "질문에 딱 맞는 원문을 찾지 못했습니다",
