@@ -107,6 +107,15 @@ class ReviewApiTest(unittest.TestCase):
         exported = Q.read_jsonl(Path(self.tmp.name) / "service/reviewed_condition_gold.jsonl")[0]["gold_conditions"][0]
         self.assertEqual(exported["strength"], "soft")
 
+    def test_ingest_unwritable_dir_is_clear_503(self):
+        # 2026-12-09 운영: 반영 폴더 쓰기 권한이 없어 500이 났다. 원인을 알 수 있는 503으로 돌려준다
+        with mock.patch("tools.requirement_review_queue.write_jsonl", side_effect=PermissionError(13, "denied")):
+            r = self.c.post("/api/admin/reviews/ingest")
+        self.assertEqual(r.status_code, 503, r.text)
+        self.assertEqual(r.json()["detail"]["error"]["code"], "REVIEW_DIR_NOT_WRITABLE")
+        self.assertNotIn(self.tmp.name, r.text)
+        self.engine.reload_reviews.assert_not_called()
+
     def test_unanchored_or_preference_hard_strength_is_not_saved(self):
         for change in ({"strength": "hard", "strength_evidence": "조건 밖의 문장"},
                        {"strength": "hard"},

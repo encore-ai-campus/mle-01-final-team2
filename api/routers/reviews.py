@@ -270,7 +270,12 @@ def ingest_reviews(reload: bool = Query(True, description="반영 뒤 판정 엔
                    service=Depends(get_eligibility_service)) -> dict:
     from tools.requirement_review_queue import ingest
 
-    rep = ingest(rows=_store(store).export_rows(), out_dir=store.service_dir)
+    try:
+        rep = ingest(rows=_store(store).export_rows(), out_dir=store.service_dir)
+    except OSError as e:
+        # 2026-12-09 운영: 반영 폴더를 컨테이너 사용자가 못 써서 500이 났다. 원인을 알 수 있게 돌려준다(경로는 내보내지 않는다)
+        raise api_error(503, "REVIEW_DIR_NOT_WRITABLE",
+                        f"판정 반영 파일을 쓰지 못했습니다({type(e).__name__}). 서버의 data/reviews 쓰기 권한을 확인하세요.") from e
     loaded = _reload(service) if reload else None
     note = (f"판정에 반영했습니다. 검수 요건이 붙은 공고 {loaded['after']}건(공고 전체 확인 {loaded['reviewed']}건)." if loaded
             else "판정 엔진이 없어 다시 읽지 않았습니다. API를 다시 띄우면 반영됩니다.")

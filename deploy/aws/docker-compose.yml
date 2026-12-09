@@ -30,6 +30,10 @@ services:
       # glibc가 스레드마다 메모리 구역(arena)을 따로 잡아 동기 엔드포인트(스레드 풀)에서 메모리가 부풀지 않게 2개로 묶는다.
       # 2026-12-05 운영 측정: API 1.25GB(로컬 같은 요청 0.69GB), 스왑 875MB, 응답 최대 55초
       MALLOC_ARENA_MAX: "2"
+      HOME: /tmp  # 서버 사용자(1000)로 도므로 이미지의 app 홈(/home/app)을 쓰지 않는다
+    # 서버 파일 주인(ubuntu, 1000)으로 돈다. 쓰기로 붙인 data/reviews(검수 반영·오류 제보·재처리 작업)를 밤 파이프라인(1000)과 같이 쓴다.
+    # 2026-12-09: 이미지 기본 사용자(app, 10001)로는 data/reviews/requirements/service를 못 만들어 '판정에 반영'이 500이었다
+    user: "1000:1000"
     volumes:
       - ../../data:/app/data:ro
       # 요건 검수 큐(검수 화면이 쓴다). 나머지 data는 읽기 전용
