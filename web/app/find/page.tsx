@@ -2,6 +2,7 @@
 // SCR-01 공고 찾기(/find, 2026-12-08 홈 화면을 / 에 새로 두면서 옮겼다): 내 기업 조건 → 버튼 판정(POST /api/eligibility, 모델·Router 없이 규칙 평가기만) → 3값 공고 카드.
 // 카드의 행동은 공고 상세(SCR-02)의 원문·조건별 검증·추론 과정 탭으로 이어진다. 화면설계서 v3.5 §5 SCR-01.
 import Link from "next/link";
+import { ProvisionalTag } from "@/components/ProvisionalTag";
 import { useEffect, useMemo, useState } from "react";
 
 import { DdayBadge, DeadlineReminder, MaybeRegionNote, NewBadge, SaveStar } from "@/components/NoticeBits";
@@ -36,6 +37,7 @@ type Result = {
   region_label?: string | null;
   checklist?: CheckItem[] | null;
   maybe_other_region?: string | null;
+  provisional?: boolean; // 임시 통과(본문 요건 검수 전, 2026-12-09)
 };
 type Hint = { field: string; label: string; candidates: number };
 type Resp = {
@@ -587,6 +589,7 @@ export default function FindPage() {
             <section className={`panel notice-card v-${r.verdict}`} key={r.notice_id}>
               <div className="card-verdict">
                 <span className={`badge stamp ${r.verdict}`}>{VERDICT_MARK[r.verdict] ?? r.verdict}</span>
+                <ProvisionalTag on={r.provisional} />
                 <DdayBadge deadline={r.deadline} dDay={r.d_day} />
               </div>
               <div className="card-head">

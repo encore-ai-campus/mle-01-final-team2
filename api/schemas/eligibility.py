@@ -281,6 +281,10 @@ class NoticeVerdict(BaseModel):
     reasons: list[str]
     conditions: list[ConditionResult]
     score: float | None = None
+    # 임시 통과(2026-12-09 사용자 결정·팀 검토 전, tools/graphrag/provisional.py): 본문 요건 미검수만 걸려 확인 필요였던 공고를
+    # 조건 충족으로 임시로 올렸으면 true. 사유에 PROVISIONAL_PASS가 붙고, 원래 판정은 verdict_before에 남는다
+    provisional: bool = False
+    verdict_before: Verdict | None = None
     # 출처·수집 시각(근거 표시 의무, N-05). 엔진 공고 정보에서 채운다
     title: str | None = None
     source: str | None = None
