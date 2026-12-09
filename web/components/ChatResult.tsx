@@ -3,6 +3,7 @@
 // 검색 근거는 기본으로 접어 두고, 펼치거나 답변의 인용 번호를 누르면 열린다(2026-12-08).
 // 내부 코드(의도·사유 코드·구역 키·검색 점수·모델 이름)는 사용자 화면에 그대로 내지 않고 '처리 과정 보기'(기본 접힘)에만 둔다.
 import { Fragment, useState } from "react";
+import { ProvisionalTag } from "./ProvisionalTag";
 
 import type { AgentEvent } from "@/lib/sse";
 import { answerTokens, buildTurn, lawArticleLabel, UNPARSED, type Chunk, type NoticeView, type TurnView } from "@/lib/chat";
@@ -254,6 +255,7 @@ export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null, 
       <div className="card-head">
         <h2>{s(n.verdict?.title) || n.id}</h2>
         {n.verdict && <span className={`badge ${s(n.verdict.verdict)}`}>{VERDICT[s(n.verdict.verdict)] ?? s(n.verdict.verdict)}</span>}
+        <ProvisionalTag on={n.verdict?.provisional} />
       </div>
       <div className="meta">
         {n.verdict?.source ? `출처 ${SOURCE[s(n.verdict.source)] ?? s(n.verdict.source)}` : "출처 미상"}

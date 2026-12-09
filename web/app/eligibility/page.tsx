@@ -3,6 +3,7 @@
 // 2026-11-27 회의 결정을 화면에 반영했다: 신청 대상 여러 개(A-5), 사업 개시일·생년월일(A-2·A-4),
 // 중소기업확인서·중소기업 예정(E-5), 상세 입력은 선택. 예비창업자(신규창업)는 확장 기능이라 입력만 받는다.
 import { useState } from "react";
+import { ProvisionalTag } from "@/components/ProvisionalTag";
 import { apiFetch } from "@/lib/auth";
 import { safeUrl } from "@/lib/labels";
 import RegionSelect from "@/components/RegionSelect";
@@ -291,6 +292,7 @@ export default function EligibilityPoc() {
           <div className="card-head">
             <h2>{n.title || n.notice_id}</h2>
             <span className={`badge ${n.verdict}`}>{VERDICT[n.verdict] ?? n.verdict}</span>
+            <ProvisionalTag on={(n as { provisional?: boolean }).provisional} />
           </div>
           <div className="meta">
             {n.notice_id}

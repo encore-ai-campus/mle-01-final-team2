@@ -11,6 +11,7 @@ from datetime import date
 
 from . import cleaned, gold_bridge
 from .clock import today_kst
+from . import provisional
 from .data import load_all
 from .evaluator import (
     DEFAULT_OPTIONS,
@@ -147,7 +148,8 @@ class Engine:
         for n in self.notices:
             if not include_closed and not self.is_listed(n):
                 continue
-            out.append(evaluate_notice(n, prof, self.rg, opts, today=today))
+            # 임시 통과(PROVISIONAL_PASS_UNREVIEWED, 2026-12-09 사용자 결정·팀 검토 전). 꺼져 있으면 그대로
+            out.append(provisional.apply(evaluate_notice(n, prof, self.rg, opts, today=today)))
         return out
 
     def query(self, prof: Profile, question: str = "", top: int = 10, include_closed: bool = False, source: str | None = None,

@@ -2,6 +2,7 @@
 // SCR-02 공고 상세(화면설계서 v3.5). 위: 기본 정보 + 판정 요약 막대. 탭: 원문(SCR-02) · 조건별 검증(SCR-02-1) · 추론 과정(SCR-02-2).
 // 판정은 POST /api/eligibility/{id}(규칙 평가기만, 모델 없음). 모델 설명(자격 판정 에이전트)은 추론 과정 탭에서 따로 부르고 판정과 섞지 않는다.
 import Link from "next/link";
+import { ProvisionalTag } from "./ProvisionalTag";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import AskButton from "@/components/AskButton";
@@ -90,7 +91,7 @@ type Check = {
 type Checks = {
   notice_id: string;
   evaluation_id?: string;
-  result: { verdict: string; reasons: string[]; requirements?: { req_id: string; logic: string; status: string; cond_ids: string[] }[]; structured: string; unparsed_text?: { chunk_id: string; label: string; text: string }[] };
+  result: { verdict: string; reasons: string[]; requirements?: { req_id: string; logic: string; status: string; cond_ids: string[] }[]; structured: string; provisional?: boolean; unparsed_text?: { chunk_id: string; label: string; text: string }[] };
   checks: Check[];
   by_result: Record<string, number>;
   by_source: Record<string, number>;
@@ -372,6 +373,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
         {!checking && check && verdict && (
           <>
             <span className={`badge ${verdict}`}>{VERDICT_MARK[verdict] ?? verdict}</span>{" "}
+            <ProvisionalTag on={check.result.provisional} />{" "}
             {rows.length === 0 ? (
               <span>이 공고 원문에서 자동으로 따질 자격 조건을 찾지 못했습니다. 아래 원문에서 신청 대상을 직접 확인하세요.</span>
             ) : (
@@ -748,6 +750,7 @@ function AtAGlance({ detail, verdict, check }: { detail: Detail; verdict: string
       verdict ? (
         <>
           <span className={`badge ${verdict}`}>{VERDICT_MARK[verdict] ?? verdict}</span>
+          <ProvisionalTag on={check?.result.provisional} />
           {unknown > 0 && <span className="muted"> · 직접 확인할 조건 {unknown}개</span>}
         </>
       ) : (
