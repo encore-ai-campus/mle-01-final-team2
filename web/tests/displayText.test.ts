@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { answerTokens, plainCodes } from "@/lib/chat";
+import { REASON } from "@/lib/labels";
 import { firstLine, noticeSummary } from "@/lib/summary";
 import { reasonParts } from "@/lib/reason";
 
@@ -11,6 +12,10 @@ describe("plainCodes", () => {
   it("코드와 말이 겹치면 하나만 남긴다", () => {
     expect(plainCodes("확인 필요(NEEDS_CHECK)")).toBe("확인 필요");
     expect(plainCodes("NEEDS_CHECK(확인 필요) 공고")).toBe("확인 필요 공고");
+  });
+  it("임시 통과 코드도 화면 말로 바꾼다", () => {
+    expect(plainCodes("사유: PROVISIONAL_PASS")).toBe("사유: 임시 통과");
+    expect(REASON.PROVISIONAL_PASS).not.toContain("PROVISIONAL");
   });
   it("인용 id는 건드리지 않는다", () => {
     const t = answerTokens("NEEDS_CHECK입니다[c#1].", new Set(["c#1"]));

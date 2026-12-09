@@ -18,6 +18,7 @@ export const ATTR: Record<string, string> = {
 };
 export const REASON: Record<string, string> = {
   REQ_UNPARSED: "본문·첨부 자격 요건을 자동으로 해석하지 못함",
+  PROVISIONAL_PASS: "요건 검수 전이라 임시로 통과 처리함(자격 요건은 원문에서 확인)",
   UNKNOWN_CONDITION: "입력하지 않았거나 확인할 수 없는 조건이 있음",
   SOFT_CONDITION_UNSATISFIED: "권장 조건 일부를 충족하지 않음",
 };
