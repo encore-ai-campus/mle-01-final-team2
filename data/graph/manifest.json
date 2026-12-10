@@ -1,24 +1,24 @@
 {
- "built": "2026-12-01",
+ "built": "2026-11-29",
  "nodes": {
   "Concept": 370,
-  "Notice": 5282,
+  "Notice": 5259,
   "Requirement": 5048,
   "Condition": 16756,
   "ExternalLaw": 44,
   "LawArticle": 2325,
   "LawAppendix": 59,
   "Definition": 23,
-  "Organization": 1408,
+  "Organization": 1407,
   "SupportCategory": 19
  },
  "edges": {
   "WITHIN": 284,
   "MEMBER_OF": 35,
   "SUCCEEDED_BY": 35,
-  "ANNOUNCED_BY": 5282,
-  "IN_SUPPORT_CATEGORY": 5282,
-  "EXECUTED_BY": 998,
+  "ANNOUNCED_BY": 5259,
+  "IN_SUPPORT_CATEGORY": 5259,
+  "EXECUTED_BY": 987,
   "HAS_REQUIREMENT": 5048,
   "HAS_CONDITION": 16756,
   "ABOUT": 22743,
@@ -28,8 +28,7 @@
   "DEFINED_BY": 21
  },
  "skipped": {
-  "bizinfo_no_region_condition": 361,
-  "archived_notices": 45
+  "bizinfo_no_region_condition": 353
  },
  "gold_requirements": 39,
  "note": "구조화 필드 조건과 사람이 검수한 본문 요건(발췌)만 담는다. Aura 적재 여부는 docs/LOAD_Neo4j_적재기록_v0.1.md를 본다."

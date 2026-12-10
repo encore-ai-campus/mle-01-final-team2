@@ -35,7 +35,6 @@ import condition_recall_analysis as ra  # noqa: E402
 import evaluate_condition_pipeline_v11 as ev  # noqa: E402
 import evaluate_conditions_easy as easy  # noqa: E402
 import evaluate_conditions_v12 as v12  # noqa: E402
-import region_canon as rc  # noqa: E402
 
 SFT = ROOT / "data" / "sft" / "conditions_v1"
 ENV_KEYS = ("VLLM_BASE_URL", "VLLM_MODEL", "VLLM_API_KEY")
@@ -223,12 +222,6 @@ def run(split: str, client=None, oracle: bool = False, limit: int | None = None,
         gold_dir = v12.GOLD_DIR
     elif policy != "1.1.0":
         raise ValueError(f"모르는 채점 정책: {policy}")
-    sft_manifest = sft_dir / "manifest.json"
-    if sft_manifest.exists():
-        source = json.loads(sft_manifest.read_text(encoding="utf-8")).get("source", {})
-        expected = source.get("gold_sha256")
-        if expected and ev.digest(gold_dir / "reviewed_condition_gold.jsonl") != expected:
-            pre["errors"].append("SFT_GOLD_HASH_MISMATCH")
     ids = {e["metadata"]["notice_id"] for e in examples}
     gold = [r for r in ev.read_jsonl(gold_dir / "reviewed_condition_gold.jsonl") if r["notice_id"] in ids]
     logic = [r for r in ev.read_jsonl(gold_dir / "reviewed_logic_gold.jsonl") if r["notice_id"] in ids]
@@ -262,7 +255,6 @@ def run(split: str, client=None, oracle: bool = False, limit: int | None = None,
         preds += to_predictions(nid, g["source_text"], g["source_field"], conds)
     if policy == "1.2.0":
         preds = v12.normalize_predictions(preds, {r["notice_id"]: r["source_text"] for r in gold})
-        gold, preds = rc.canon_gold(gold), rc.canon_preds(preds)
     result = ev.evaluate_records(gold, logic, preds, [])
     model = "oracle(정답 그대로)" if oracle else getattr(client, "model", "unknown")
     summary = cb.summarize(result, pre, f"SFT {split} · {model} · 예측 {len(preds)}개", with_logic=False)

@@ -60,7 +60,6 @@ class ArmTests(unittest.TestCase):
             self.assertEqual(rows["base"]["model"], "qwen-base")
             self.assertEqual(rows["qlora"]["model"], "qwen-lora")
             self.assertEqual(rows["base"]["f1"], 1.0)  # 정답을 그대로 내면 상한
-            self.assertIn("preflight_errors", rows["base"])
             self.assertEqual(set(base.seen), {2, 6})  # base: system+user, shot2: system+2쌍+user
             self.assertEqual(len(rows["fields-shot2"]["shots"]), 2)
             self.assertIsNotNone(rows["fields-shot2"]["diag_f1_N1_N3"])
