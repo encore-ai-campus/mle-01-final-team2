@@ -93,6 +93,11 @@ class FakeClient:
 
 
 class RunTests(unittest.TestCase):
+    def test_v12_oracle_normalizes_region_aliases(self):
+        result = s.run("test", oracle=True, sft_dir=ROOT / "data/sft/conditions_v2", policy="1.2.0")
+        self.assertEqual(result["common"]["micro"]["f1"], 1.0)
+        self.assertIn("SFT_GOLD_HASH_MISMATCH", result["preflight_errors"])
+
     def test_run_with_fake_model(self):
         with tempfile.TemporaryDirectory() as d:
             b.build(GOLD, Path(d))

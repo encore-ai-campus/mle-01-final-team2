@@ -72,7 +72,8 @@ def row_of(arm: dict, summary: dict) -> dict:
             "precision": m.get("precision"), "recall": m.get("recall"), "f1": m.get("f1"),
             "diag_f1_N1_N3": diag.get("f1"), "easy_f1": (summary.get("easy") or {}).get("f1"),
             "easy_age_f1": ((summary.get("easy") or {}).get("focus") or {}).get("f1"), "parse_ok_rate": sft["parse_ok_rate"], "failures": len(sft["failures"]), "structured": sft.get("structured", "off"),
-            "latency_p50_s": (sft.get("latency_s") or {}).get("p50"), "shots": sft["prompt"]["shot_notice_ids"]}
+            "latency_p50_s": (sft.get("latency_s") or {}).get("p50"), "shots": sft["prompt"]["shot_notice_ids"],
+            "preflight_errors": summary.get("preflight_errors", [])}
 
 
 def _f(x) -> str:
@@ -87,10 +88,12 @@ def to_markdown(split: str, rows: list[dict], reference: dict | None = None, pol
              f"{_f(r['diag_f1_N1_N3'])} | {_f(r['parse_ok_rate'])} | {_f(r['latency_p50_s'])} |" for r in rows]
     ref = [f"| (참고) 규칙 최신판({'v4' if policy == '1.2.0' else 'v3'}) | {reference['tp']}/{reference['fp']}/{reference['fn']} | {_f(reference['precision'])} | "
            f"{_f(reference['recall'])} | **{_f(reference['f1'])}** | {_f(reference.get('easy_f1'))} | {_f(reference.get('easy_age_f1'))} | – | – | – |"] if reference else []
+    warnings = sorted({error for row in rows for error in row.get("preflight_errors", [])})
+    warning_text = ["사전 점검 경고: " + ", ".join(warnings), ""] if warnings else []
     return "\n".join([f"# LLM 조건 추출 비교 · {split} · 정책 {policy} · {date.today().isoformat()}", "",
                       "엄격 F1이 공식 점수다. 쉬운 F1은 (공고, 필드)마다 그 필드 조건이 있는지만 본 참고값이다"
                       "(`tools/evaluate_conditions_easy.py`). 진단 F1은 닫힌 필드 목록으로 바꿔 잰 참고값이다(fields 팔만).", "",
-                      *head, *lines, *ref, ""])
+                      *warning_text, *head, *lines, *ref, ""])
 
 
 def rules_reference(split: str, policy: str = "1.1.0") -> dict | None:
