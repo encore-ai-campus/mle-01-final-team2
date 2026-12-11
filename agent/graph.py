@@ -26,6 +26,7 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
 from . import templates
+from .guard_check import has_route_model, output_check, output_check_enabled
 from .guards import (
     input_guard,
     normalize_citations,
@@ -102,24 +103,64 @@ RETRY_RULE = ("방금 설명의 다음 문장이 규칙을 어겨 내보내지 �
               "모르면 '공고 원문과 주관 기관에 확인'하라고 쓴다.")
 
 
-async def _pass(h, known: set[str], any_eligible: bool, shown: list[str]) -> str | None:
-    """스트림 한 번을 문장 단위로 출력 가드에 통과시키며 내보낸다. 위반 유형 또는 None. 내보낸 문장은 shown에 쌓는다."""
+async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checker=None, stats: dict | None = None) -> str | None:
+    """스트림 한 번을 문장 단위로 출력 가드에 통과시키며 내보낸다. 위반 유형 또는 None. 내보낸 문장은 shown에 쌓는다.
+
+    checker가 있으면 출력 2층(모델 점검, 2026-12-11): 정규식을 통과한 문장마다 점검을 띄워 두고 생성은 계속 받는다.
+    문장은 점검이 끝난 순서대로(원래 순서 유지) 낸다. 모델이 막은 문장과 그 뒤는 내보내지 않는다(정규식 위반과 같다).
+    모델 장애면 그 문장은 정규식 결과만으로 내보낸다(fail-open, stats["failed"]에 센다).
+    """
+    queue: list[tuple[str, asyncio.Task | None]] = []
+    stats = stats if stats is not None else {}
+
+    def _show(sent: str) -> None:
+        _emit("token", text=sent)
+        shown.append(sent)
+
+    async def _drain(wait: bool) -> str | None:
+        while queue:
+            sent, task = queue[0]
+            if task is not None and not task.done() and not wait:
+                return None
+            queue.pop(0)
+            if task is not None:
+                v = await task
+                if v is None:
+                    stats["failed"] = stats.get("failed", 0) + 1
+                elif v.block:
+                    stats["blocked"] = stats.get("blocked", 0) + 1
+                    return "model_promise"
+            _show(sent)
+        return None
+
+    def _cancel() -> None:
+        for _, t in queue:
+            if t is not None:
+                t.cancel()
+        queue.clear()
+
+    async def _one(sent: str) -> str | None:
+        if (blocked := sentence_guard(sent, known, any_eligible)):
+            return (await _drain(True)) or blocked  # 앞 문장 점검을 끝낸 뒤 멈춘다
+        queue.append((sent, asyncio.create_task(checker(sent)) if checker else None))
+        return await _drain(False)
+
     buf = ""
-    async for piece in h.tokens():
-        buf += piece
-        done, buf = split_sentences(buf)
-        for sent in map(normalize_citations, done):
-            if (blocked := sentence_guard(sent, known, any_eligible)):
-                return blocked
-            _emit("token", text=sent + " ")
-            shown.append(sent + " ")
-    if buf.strip():
-        buf = normalize_citations(buf)
-        if (blocked := sentence_guard(buf, known, any_eligible)):
+    try:
+        async for piece in h.tokens():
+            buf += piece
+            done, buf = split_sentences(buf)
+            for sent in map(normalize_citations, done):
+                if (blocked := await _one(sent + " ")):
+                    return blocked
+        if buf.strip() and (blocked := await _one(normalize_citations(buf))):
             return blocked
-        _emit("token", text=buf)
-        shown.append(buf)
-    return None
+        return await _drain(True)
+    except LLMError:
+        await _drain(True)  # 끊기기 전에 받은 문장은 점검을 마치고 낸다
+        raise
+    finally:
+        _cancel()
 
 
 def _add_usage(a: dict, b: dict | None) -> dict:
@@ -394,8 +435,11 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         usage: dict[str, int] = {}
         shown_text: list[str] = []
         active_handle = h
+        checking = output_check_enabled() and has_route_model(router)
+        checker = (lambda sent: output_check(router, sent, kind="verdict")) if checking else None
+        stats: dict[str, int] = {}
         try:
-            blocked = await _pass(h, known, any_eligible, shown_text)
+            blocked = await _pass(h, known, any_eligible, shown_text, checker, stats)
             usage = _add_usage(usage, h.usage)
             if blocked:
                 retry = messages + [{"role": "assistant", "content": "".join(shown_text)},
@@ -407,7 +451,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                 if h2 is not None and not h2.degraded:
                     first_block = blocked
                     active_handle = h2
-                    blocked = await _pass(h2, known, any_eligible, shown_text)
+                    blocked = await _pass(h2, known, any_eligible, shown_text, checker, stats)
                     usage = _add_usage(usage, h2.usage)
                     _emit("banner", code="OUTPUT_REGENERATED", text="설명 일부를 다시 만들었습니다.")
                     s = {**s, "failures": {**s.get("failures", {}), "output_guard_first": first_block}}
@@ -422,10 +466,14 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
             _emit("usage", **usage)
         update: dict = {"provider": active_handle.provider, "fallback_depth": active_handle.fallback_depth, "tools_used": ["answer"],
                         "failures": s.get("failures", {})}
+        if checking:
+            update["tools_used"] = ["answer", "output_check:failed" if stats.get("failed") else "output_check"]
+            if stats.get("failed"):
+                update["failures"] = {**update["failures"], "output_check": f"unavailable:{stats['failed']}"}
         if blocked:
             _emit("banner", code="OUTPUT_BLOCKED", text="설명 일부를 안전 문구로 바꿨습니다.")
             _emit("token", text=templates.render("OUTPUT_BLOCKED"), source="template")
-            update.update(reason_code="OUTPUT_BLOCKED", failures={**s.get("failures", {}), "output_guard": blocked})
+            update.update(reason_code="OUTPUT_BLOCKED", failures={**update["failures"], "output_guard": blocked})
         return update
 
     def _degraded(s: AgentState, h, why: str) -> dict:
