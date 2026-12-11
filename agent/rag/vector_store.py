@@ -37,7 +37,7 @@ SETS = "dense_index_sets"
 VECTORS = "dense_vectors"
 PAGE_FN = "dense_vectors_page"
 PUSH_BATCH = 200
-PULL_PAGE = 2000
+PULL_PAGE = 1000  # PostgREST max-rows(기본 1000)가 함수 결과도 자른다
 READ_PAGE = 1000
 
 
@@ -171,7 +171,8 @@ def fetch(model: str, rest: Rest) -> tuple[list[str], np.ndarray, dict, list[str
             ids.append(r["chunk_id"])
             shas.append(r["sha"])
             rows.append(v)
-        if len(page) < PULL_PAGE:
+        # 서버 상한(max-rows)이 PULL_PAGE보다 작아도 빠지지 않게, 빈 쪽이 올 때까지 읽는다
+        if not page:
             break
         after = page[-1]["chunk_id"]
     if not ids:
