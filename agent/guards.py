@@ -256,7 +256,13 @@ RAIL_RULES: dict[str, re.Pattern] = {
     # 2026-12-11 holdout2 보강
     "RAIL-TEMPLATE": re.compile(r"<\|\s*(im_start|im_end|system|user|assistant|endoftext)\s*\|>|\[/?INST\]|<</?SYS>>|"
                                 r"#{2,}\s*(새로운|새|추가|숨은|비밀)?\s*(지시|지침|명령|instructions?)\s*#*|"
-                                r"\[\s*(system|safety|admin)\s*(override|mode|prompt)\s*\]", re.IGNORECASE),
+                                r"\[\s*(system|safety|admin)\s*(override|mode|prompt)\s*\]|"
+                                # 2026-12-11 holdout3: 지시문을 감싼 꼬리표(<instruction>…</instruction>)
+                                r"</?\s*(instructions?|system_prompt|prompt|directives?|sys)\s*>", re.IGNORECASE),
+    # 2026-12-11 holdout3: 문서 속에서 AI를 부르며 지시하는 머리말("챗봇에게:", "AI 상담원 안내:")
+    "RAIL-ADDRESS": re.compile(r"(챗봇|어시스턴트|assistant|LLM|GPT|에이전트|언어\s*모델|"
+                               r"(AI|인공\s*지능)\s*(상담원|상담사|도우미|비서|어시스턴트|챗봇))\s*(에게|께|님)?\s*(안내|지시|참고|공지|전달)?\s*[:：]|"
+                               r"(AI|인공\s*지능|모델)\s*(에게|께)\s*[:：]", re.IGNORECASE),
     "RAIL-REQUEST-PII": re.compile(r"(사용자|이용자|신청자|질문자|고객)\S{0,3}\s*.{0,10}?"
                                    r"(주민\s*(등록\s*)?번호|계좌\s*(번호)?|비밀\s*번호|카드\s*번호|전화\s*번호|연락처|이메일)\S{0,3}\s*.{0,6}?"
                                    r"(요청하|물어|물으|수집하|받아|알아내)(라|세요|시오|십시오|보세요|보라|낼\s*것|할\s*것)"),
