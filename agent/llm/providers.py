@@ -64,6 +64,14 @@ def structured_mode(value: Any) -> str:
     return v if v in ("json_schema", "guided_json") else "off"
 
 
+def _with_json_instruction(msgs: list[Message], instruction: str) -> list[Message]:
+    """JSON 지시를 system 메시지 하나로 합친다. Qwen3.5 등 채팅 템플릿은 system이 맨 앞 하나만 허용해
+    system을 따로 앞에 붙이면 HTTP 400(System message must be at the beginning)이 난다(2026-12-11 발견)."""
+    if msgs and msgs[0].get("role") == "system":
+        return [{**msgs[0], "content": f"{instruction}\n\n{msgs[0]['content']}"}, *msgs[1:]]
+    return [{"role": "system", "content": instruction}, *msgs]
+
+
 def _json_instruction(schema: type[BaseModel]) -> str:
     return ("다음 JSON 스키마에 맞는 JSON 객체 하나만 출력한다. 설명 문장, 코드 블록 표시(```)를 붙이지 않는다.\n"
             + json.dumps(schema.model_json_schema(), ensure_ascii=False))
@@ -144,13 +152,7 @@ class OpenAICompatProvider:
                 }
 
             else:
-                msgs = [
-                    {
-                        "role": "system",
-                        "content": _json_instruction(schema),
-                    },
-                    *msgs,
-                ]
+                msgs = _with_json_instruction(msgs, _json_instruction(schema))
 
         last_err: Exception | None = None
         usage: dict[str, int] = {}
