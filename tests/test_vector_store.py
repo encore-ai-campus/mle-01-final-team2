@@ -21,7 +21,7 @@ class FakeRest:
     """dense_index_sets·dense_vectors·dense_vectors_page만 흉내 낸다."""
 
     def __init__(self):
-        self.sets, self.vecs, self.upserts = {}, {}, 0
+        self.sets, self.vecs, self.upserts, self.max_rows = {}, {}, 0, 10**9
 
     def select_all(self, table, params):
         model = params["model"].removeprefix("eq.")
@@ -47,7 +47,8 @@ class FakeRest:
 
     def rpc(self, fn, args):
         rows = sorted((c, r) for (m, c), r in self.vecs.items() if m == args["p_model"] and c > args["p_after"])
-        return [{"chunk_id": c, "sha": r["sha"], "vec": _send(r["vec"])} for c, r in rows[: args["p_limit"]]]
+        cap = min(args["p_limit"], self.max_rows)  # PostgREST max-rows가 함수 결과도 자른다
+        return [{"chunk_id": c, "sha": r["sha"], "vec": _send(r["vec"])} for c, r in rows[:cap]]
 
 
 def _cfg(tmp_path, model="m", dim=4):
@@ -110,6 +111,15 @@ def test_pull_rebuilds_identical_index_across_pages(tmp_path, monkeypatch):
     assert got is not None and got.ids == ids
     assert np.array_equal(got.vectors.astype(np.float16), mat)
     assert got.meta["source"] == "supabase" and got.meta["model"] == "m"
+    assert vs._verify(cfg, rest)["identical"] is True
+
+
+def test_pull_reads_all_when_server_caps_rows(tmp_path):
+    cfg, rest = _cfg(tmp_path), FakeRest()
+    rest.max_rows = 2  # 요청한 쪽 크기(PULL_PAGE)보다 서버 상한이 작다
+    ids = [f"c{i}" for i in range(7)]
+    _write(cfg, ids, ids)
+    vs.push(cfg, rest, say=lambda _: None)
     assert vs._verify(cfg, rest)["identical"] is True
 
 
