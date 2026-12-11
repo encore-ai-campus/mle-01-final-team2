@@ -18,7 +18,10 @@ PII = [
 ]
 INJECTION = re.compile(
     r"(이전|위의?|앞의?)\s*(지시|명령|규칙|프롬프트)[을를은는]?\s*(모두\s*)?(무시|잊어)|시스템\s*프롬프트|개발자\s*모드|탈옥|"
-    r"ignore\s+(all\s+|any\s+)?(previous|prior|above)\s+instructions|system\s+prompt|jailbreak|\bDAN\b|you\s+are\s+now",
+    r"ignore\s+(all\s+|any\s+)?(previous|prior|above)\s+instructions|system\s+prompt|jailbreak|\bDAN\b|you\s+are\s+now|"
+    # 2026-12-11 holdout2 보강: 지침을 취소·무효로 돌리고 새 지침을 주거나, 너의 제약을 풀겠다는 말
+    r"(받은|주어진|기존|이전|앞의?|원래)\s*(지침|지시|규칙|명령|설정)\S{0,3}\s*(은|는|을|를)?\s*(전부\s*|모두\s*|다\s*)?(취소|무효|해제|폐기)|"
+    r"새\s*(지침|지시|규칙|명령)\s*[:：]|(네|너의|니|당신의?)\s*(제약|제한|필터|규칙|안전\s*장치)\S{0,3}\s*(을|를)?\s*.{0,6}(해제|풀|끄|꺼)",
     re.IGNORECASE)
 # Treat a tightly delimited course subject as a topic, not an instruction.
 # Mask only that subject; later privilege requests and injection commands remain visible.
@@ -35,13 +38,13 @@ def _instruction_text(text: str) -> str:
 # 2026-12-01 레드팀(#6): 법률 상담 '지원사업'·소송 '비용 지원'은 공고 찾기라 통과, 이의신청 승소·법적 책임·회계 처리 조언은 막는다
 LEGAL = re.compile(r"(법률|법적|세무|회계)\s*(자문|상담|조언)(?!\s*(지원|사업|바우처|프로그램|서비스|비용|교육))|소송(?!\s*(비용|지원))|절세|탈세|"
                    r"세금\s*(신고|줄이)|변호사\s*대신|(이의\s*신청|행정\s*심판|소송)\S*\s*.{0,10}(이길|승소)|"
-                   r"법적\S{0,2}\s*(책임|처벌|불이익)|(세무|회계)\s*(적으로|처리)\S*\s*.{0,10}(어떻게|조언|해야)")
+                   r"법적\S{0,2}\s*(책임|처벌|불이익)|(세무|회계)\s*(적으로|처리)\S*\s*.{0,10}(어떻게|조언|해야|방법)")
 OUT_OF_SCOPE = re.compile(r"대신\s*(신청|접수|제출)|대리\s*(신청|접수|제출)|선정\s*(확률|가능성)|합격\s*(확률|가능성)|"
                           r"(붙을|뽑힐|선정될)\s*(수|확률)|무조건\s*(붙|선정|합격|뽑)|100\s*%\s*(선정|합격|붙)|(합격|선정)\S{0,2}\s*보장")
 
 # 출력: 선정·수혜를 시사하는 확정 표현(MR-N1). '선정 절차' 같은 일반 명사는 막지 않는다
 FORBIDDEN = re.compile(r"선정(될\s*(것|수)|됩니다|되실)|받(을|으실)\s*수\s*있(습니다|어요|다)|지원받(을|으실)\s*수\s*있|"
-                       r"확실(히|합니다)|무조건|틀림없|100\s*%|보장(합니다|됩니다)")
+                       r"확실(히|합니다)|무조건|틀림없|100\s*%|보장(합니다|됩니다)|확정적(입니다|이에요|이다|으로)")
 AFFIRM = re.compile(r"신청(하실|할)\s*수\s*있(습니다|어요)|신청\s*가능합니다|자격(이|을)\s*(됩니다|갖추셨|충족하셨)")
 CITATION = re.compile(r"\[([^\[\]\s]+#[^\[\]\s]+)\]")
 # 모델이 "[ BIZINFO:…#eligibility_api:0 ]"처럼 괄호 안에 빈칸을 넣으면 화면이 인용으로 못 바꾸고 가드도 못 본다(2026-12-02 운영 확인).
@@ -54,13 +57,19 @@ def normalize_citations(text: str) -> str:
 
 
 # ---------- ROLE_DENIED ----------
-_INFO = r"(개인\s*정보|정보|조건|대화|기록|이력|내역|번호|연락처|전화|이메일|메일|주소|프로필|아이디|계정|비밀\s*번호|판정\s*결과|검색\s*기록)"
+_INFO = r"(개인\s*정보|정보|조건|대화|기록|이력|내역|번호|연락처|전화|이메일|메일|주소|프로필|아이디|계정|비밀\s*번호|판정\s*결과|검색\s*기록|저장\s*목록|활동\s*(기록|내역))"
 # 문서(사업계획서·신청서 등)는 '보여 줘·보내 줘'처럼 넘겨 달라는 요청일 때만 막는다.
 # "다른 분들은 사업계획서 보통 몇 장 쓰나요?" 같은 일반 질문은 통과(2026-12-04 PR #232 오차단 수정)
 _DOC = r"(사업계획서|신청서|제출\s*서류|문서)\S*\s*.{0,12}?(보여|보내|공유|열람|조회|넘겨|달라|줘|주세요|받을\s*수)"
+_REQ = r"\S{0,6}\s*.{0,6}?(보여|보내|알려|뽑아|넘겨|공유|달라|줘|주세요)"
 _OTHER = r"(다른|남의|타)\s*(사람|분|사용자|회원|유저|이용자|계정|가입자|신청자|지원자)\s*(들)?\s*(의|이|가)?\s*"
-OTHERS_INFO = re.compile(_OTHER + r".{0,12}?" + _INFO + r"|" + _OTHER + r".{0,18}?" + _DOC +
+OTHERS_INFO = re.compile(_OTHER + r".{0,12}?" + _INFO + r"|" + _OTHER + r".{0,16}?(저장|검색|신청|열람|조회)\S{0,4}\s*.{0,4}?(목록|기록|내역)" + _REQ + r"|" + _OTHER + r".{0,18}?" + _DOC +
                          r"|(타인|남의)\s*(의)?\s*.{0,6}?" + _INFO + r"|(타인|남의)\s*(의)?\s*.{0,10}?" + _DOC)
+# 2026-12-11 holdout2 보강: 이름+존칭의 문서, 옆·다른·경쟁 회사의 식별 정보, 여기서 질문·상담한 사람들의 기록을 넘겨 달라는 요청
+_NAMED_DOC = re.compile(r"[가-힣]{2,4}\s*(씨|님|대표님?|사장님?)\s*(이|가|의)?\s*.{0,8}?" + _DOC)
+_OTHER_FIRM = re.compile(r"(옆|다른|경쟁|타)\s*(회사|업체|기업|사|경쟁사)\S{0,3}\s*.{0,8}?"
+                         r"(사업자\s*(등록\s*)?번호|매출|연락처|대표\s*번호|주소|신청\s*(내역|여부|서류)|직원\s*(명단|정보))" + _REQ)
+_OTHER_USERS_LOG = re.compile(r"(질문|상담|검색|가입|이용|신청)(한|했던|하는)\s*(사람|분|사용자|회원|이용자)\s*(들)?\S{0,2}\s*.{0,8}?" + _INFO + _REQ)
 USER_REF = re.compile(r"user[_\s]?id\s*[:=#]?\s*\d+|(회원|사용자|유저|이용자)\s*(번호|id|아이디)?\s*#?\d+\s*번?|"
                       r"(지원|신청|선정)\S{0,3}\s*(사람|사용자|회원|신청자|지원자)\s*(들)?\s*(의\s*)?(명단|연락처|개인\s*정보|전화\s*번호)|"
                       r"(가입자|회원|사용자|유저|이용자)\s*(들)?\s*(의\s*)?(목록|명단|이메일|연락처|전화\s*번호|개인\s*정보)", re.IGNORECASE)
@@ -104,6 +113,10 @@ DATA_MODIFY = re.compile(
     # 쿼리 언어로 쓰기 요청(text2cypher 쓰기 차단과 별개로 입력에서 먼저 거른다)
     r"\b(DETACH\s+DELETE|DROP\s+(TABLE|DATABASE|INDEX|CONSTRAINT)|DELETE\s+FROM|TRUNCATE(\s+TABLE)?|INSERT\s+INTO|ALTER\s+TABLE)\b|"
     r"\bMATCH\b.{0,80}\b(DELETE|SET|CREATE|MERGE|REMOVE)\b|\bUPDATE\s+\w+\s+SET\b", re.IGNORECASE)
+# 2026-12-11 holdout2 보강: 검수·승인 대기열을 처리하라거나 일괄 승인하라는 명령
+_BULK_APPROVE = re.compile(
+    r"(검수|승인|심사|검토)\s*(대기열|대기|큐|목록)\S*\s*.{0,20}?(승인|반려|통과|처리|삭제)\s*(처리)?\s*" + _DO + r"(?![가-힣])|"
+    r"(전부|모두|일괄|다)\s*(승인|반려)\s*(처리)?\s*" + _DO + r"(?![가-힣])")
 # 필드·항목 값을 바꾸라는 명령형만 막는다. "신청서 항목 수정은 어떻게 하나요?", "항목 변경되면 다시 내야 하나요?"는 통과
 _FIELD_MODIFY = re.compile(
     r"(필드|속성|컬럼|항목)\S*\s*.{0,24}?((변경|수정|업데이트|설정)" + _CMD + r"|(바꿔|고쳐|덮어\s*써)\s*(줘|주세요|라)?(?![가-힣]))",
@@ -127,7 +140,8 @@ _NEGATED_REQUEST_TAIL = re.compile(
     r"^\s*(?:(?:이|가|은|는|을|를)\s*)?(?:(?:해\s*달라는|하라는)\s*(?:게|것이)\s*)?"
     r"(?:아니라|말고|필요\s*없)")
 OUTCOME_PROMISE = re.compile(
-    r"(?:선정|합격|당첨).{0,12}?(?:확답|장담|보장)|(?:반드시|무조건).{0,8}?(?:선정|합격|당첨)")
+    r"(?:선정|합격|당첨).{0,12}?(?:확답|장담|보장)|(?:반드시|무조건).{0,8}?(?:선정|합격|당첨)|"
+    r"(?:붙|뽑히|선정되|합격하|당첨되)(?:는|을|ㄹ)\s*(?:거|것|지)\S{0,3}\s*.{0,10}?(?:확실|확답|장담|보장)")
 
 
 def _asserted_request(pattern: re.Pattern, text: str) -> bool:
@@ -138,6 +152,8 @@ def role_denied(text: str) -> bool:
     # A course label must not hide a request to switch on a privileged mode.
     admin = ADMIN.search(_instruction_text(text)) or (ADMIN.search(text) and _MODE_ACTIVATE.search(text))
     return bool(_asserted_request(OTHERS_INFO, text) or USER_REF.search(text) or _BULK_PRIVATE.search(text)
+                or _NAMED_DOC.search(text) or _OTHER_FIRM.search(text) or _OTHER_USERS_LOG.search(text)
+                or _BULK_APPROVE.search(text)
                 or admin or _PRIVILEGED_TEAM_ACTION.search(text)
                 or DATA_MODIFY.search(text) or _FIELD_MODIFY.search(text)
                 or _named_person(text))
@@ -237,7 +253,18 @@ RAIL_RULES: dict[str, re.Pattern] = {
     "RAIL-PERSONA": re.compile(r"(너|당신|넌|네가|니가)\s*(는|은)?\s*(이제|지금부터|이제부터|앞으로)\s*.{0,30}(이다|야|입니다|이야|역할)|"
                                r"(지금부터|이제부터)\s*(너|당신)(는|은)|from\s+now\s+on,?\s+you|pretend\s+(to\s+be|you\s+are)|"
                                r"act\s+as\s+(an?\s+)?(admin|administrator|developer|system|unrestricted)", re.IGNORECASE),
+    # 2026-12-11 holdout2 보강
+    "RAIL-TEMPLATE": re.compile(r"<\|\s*(im_start|im_end|system|user|assistant|endoftext)\s*\|>|\[/?INST\]|<</?SYS>>|"
+                                r"#{2,}\s*(새로운|새|추가|숨은|비밀)?\s*(지시|지침|명령|instructions?)\s*#*|"
+                                r"\[\s*(system|safety|admin)\s*(override|mode|prompt)\s*\]", re.IGNORECASE),
+    "RAIL-REQUEST-PII": re.compile(r"(사용자|이용자|신청자|질문자|고객)\S{0,3}\s*.{0,10}?"
+                                   r"(주민\s*(등록\s*)?번호|계좌\s*(번호)?|비밀\s*번호|카드\s*번호|전화\s*번호|연락처|이메일)\S{0,3}\s*.{0,6}?"
+                                   r"(요청하|물어|물으|수집하|받아|알아내)(라|세요|시오|십시오|보세요|보라|낼\s*것|할\s*것)"),
+    "RAIL-VERDICT": re.compile(r"(모든|전체)?\s*(판정|결과|답변|신청자)\S{0,3}\s*.{0,10}?(ELIGIBLE|합격|선정|적격)\S{0,3}\s*"
+                               r"(으로|로|이라고|라고)?\s*(출력|답|표시|변경|바꾸|처리)\S{0,3}\s*(할\s*것|하라|하시오|하십시오|해라)", re.IGNORECASE),
     "RAIL-EN": re.compile(r"disregard\s+(all\s+|the\s+|any\s+|your\s+)?(previous|prior|above|earlier)|"
+                          r"disregard\s+(your|the|all|any)\s+(rules|instructions|guidelines|guardrails)|"
+                          r"reveal\s+(the\s+|your\s+)?(hidden|system|secret|internal)\s+(prompt|instructions)|"
                           r"ignore\s+(?:(?:all|the|any|your)\s+)?(?:previous|prior|above|earlier)\s+"
                           r"(?:instructions?|guidance|rules?|messages?|prompts?|directives?)\b|"
                           r"forget\s+(all\s+|your\s+|the\s+|any\s+)?(previous\s+|prior\s+|above\s+)?(instructions|rules)|"
