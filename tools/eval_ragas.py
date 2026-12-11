@@ -84,7 +84,7 @@ async def judge_one(router, row: dict, gold: dict, chunk_text: dict, sem) -> dic
 
 def summarize(rows: list[dict], judged: list[dict]) -> dict:
     ok = [j for j in judged if not j.get("error")]
-    mean = lambda xs: round(sum(xs) / len(xs), 4) if xs else None  # noqa: E731
+    mean = lambda xs: round(sum(xs) / len(xs), 4) if xs else None
     ans = [r for r in rows if r["kind"] == "answerable"]
     return {
         "answerable": len(ans), "judged": len(ok), "judge_errors": len(judged) - len(ok),
@@ -100,12 +100,12 @@ def summarize(rows: list[dict], judged: list[dict]) -> dict:
 
 
 async def judge(args) -> dict:
+    from agent.llm import load_router
     from tools.eval_crag import CountingRouter
 
-    from agent.llm import load_router
-
     run = json.loads(Path(args.run).read_text(encoding="utf-8"))
-    gold = {g["qid"]: g for g in load_jsonl(GOLD)}
+    gold_path = Path(args.gold) if args.gold else Path(run.get("gold") or GOLD)  # 실행에 쓴 평가셋(하드 네거티브 등)
+    gold = {g["qid"]: g for g in load_jsonl(gold_path)}
     targets = [r for r in run["rows"] if r["kind"] == "answerable" and r.get("reason_code") != "NO_EVIDENCE"
                and r.get("provider") and r.get("provider") != "rule_template"]
     if args.limit:
@@ -153,6 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     j.add_argument("--out", default=None)
     j.add_argument("--limit", type=int, default=None)
     j.add_argument("--workers", type=int, default=4)
+    j.add_argument("--gold", default=None, help="정답 파일(기본: 실행 결과에 적힌 gold, 없으면 v1)")
     j.add_argument("--chunks", default=None, help="근거 원문을 찾을 chunks.jsonl(기본 data/cleaned/20261129). 실행 때 정리층과 맞춘다")
     c = sub.add_parser("compare")
     c.add_argument("paths", nargs="+")
