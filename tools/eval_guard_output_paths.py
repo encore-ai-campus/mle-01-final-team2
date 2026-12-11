@@ -22,7 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tools.eval_guard_verdict_output import check, summary  # noqa: E402
+from tools.eval_guard_verdict_output import check, summary
 
 DEF_QUESTIONS = ["{t}가 뭐야?", "{t} 뜻 쉽게 알려줘", "우리 회사가 {t}인지 어떻게 알 수 있어?"]
 
