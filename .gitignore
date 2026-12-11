@@ -42,3 +42,6 @@ tools/kordoc/node_modules/
 
 # 마감 보관소 학습·평가 나누기 결과(tools/build_archive_split.py, 로컬 전용)
 data/datasets/
+
+# 첨부 추출 텍스트로 만든 평가셋(로컬 전용, tools/sft_expand_v3.py eval-set으로 다시 만든다)
+data/sft/conditions_v3/eval_goldv2_chunks.jsonl

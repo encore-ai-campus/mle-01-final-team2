@@ -1,0 +1,15 @@
+{
+ "dir": "expansion_v3",
+ "notices": 300,
+ "kept": 164,
+ "reasons": {
+  "OK": 164,
+  "UNSTABLE": 134,
+  "NO_AGREEMENT": 2
+ },
+ "conditions": 662,
+ "negatives": 0,
+ "stability_mean": 0.801,
+ "min_stability": 0.6,
+ "prompt_version": "teacher-sft-conditions-v3.0"
+}
