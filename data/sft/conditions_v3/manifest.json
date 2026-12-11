@@ -1,0 +1,45 @@
+{
+ "made_by": "tools/sft_expand_v3.py build",
+ "prompt_version": "teacher-sft-conditions-v3.0",
+ "files": {
+  "train_expanded.jsonl": 368,
+  "test.jsonl": 6,
+  "eval_goldv2_chunks.jsonl": 45
+ },
+ "train_parts": {
+  "gold_train24": 24,
+  "old_silver_filtered": 120,
+  "teacher_silver_v3": 163,
+  "synthetic": 61
+ },
+ "negatives": 0,
+ "skipped": {
+  "old": {},
+  "new": {
+   "HELD_NOTICE": 1
+  }
+ },
+ "synthetic": {
+  "tried": 921,
+  "made_unique": 425,
+  "kept": 61,
+  "kinds": {
+   "NUM": 378,
+   "REG": 138
+  }
+ },
+ "contamination_vs_eval_test": {
+  "n": 10,
+  "threshold": 0.5,
+  "max_overlap": 0.3514,
+  "flagged": [],
+  "notice_overlap": [],
+  "ok": true
+ },
+ "sha256": {
+  "train_expanded.jsonl": "651326b79a3ddd0587a4e131f679c5ef11e57248c2252cdad77dabf51aa1f2c8",
+  "test.jsonl": "9f22323f596d45e6ae22b26a8551c2cb8c7f7a4ab026c925e4f73e08faaa8fce",
+  "eval_goldv2_chunks.jsonl": "52cda86e8e6fdaa163be653df73dd71e87154594bbcdc4a2c60294faee336c98"
+ },
+ "note": "은 라벨·합성은 사람 검수 정답이 아니다. 학습에만 쓰고 평가(eval·test)에는 넣지 않는다(사용자 결정 2026-12-11, 팀 검토 전)"
+}
