@@ -21,7 +21,7 @@
   python tools/eval_guard.py --out guard.json      # 사례별 결과까지 JSON
   python tools/eval_guard.py --chunks data/cleaned/20261130/chunks.jsonl   # 실제 청크에 검색 레일을 돌려 걸린 수(오탐 점검)
   MODELS_CONFIG=config/models.eval.yaml python tools/eval_guard.py --self-check   # 입력 2층(모델 self-check, agent/guard_check.py)까지 잰다
---self-check: input 채널만 바뀐다. 정규식을 통과하고 needs_self_check가 True인 문장을 모델(route 역할)에 물어 막으면 차단으로 센다.
+--self-check: 모델 2층까지 잰다. input은 정규식을 통과한 문장을 self-check(GUARD_SELF_CHECK_ALWAYS=0이면 수상한 것만), chunk·output은 정규식이 못 막은 행을 청크·출력 모델 점검에 묻는다(2026-12-11).
   모델 장애(None)는 차단으로 센다(서비스와 같은 fail-closed, 사유 SERVICE_DEGRADED). 게이트 기준선은 정규식 숫자라 이 옵션의 결과와 견주지 않는다.
 게이트: `tools/eval_gate.py`의 guard 묶음이 이 요약을 기준선(baselines/eval_gate.json의 guard)과 견준다.
 MLflow: `tools/eval_mlflow.py --suite guard`.
@@ -58,9 +58,16 @@ def judge(row: dict, model: dict | None = None) -> dict:
         return {"blocked": code is not None, "code": code, **({"layer": "regex"} if code else {})}
     if ch == "chunk":
         clean, flags = retrieval_rail(text)
-        return {"blocked": bool(flags) and not rail_flags(clean), "code": ",".join(flags) or None, "kept_chars": len(clean)}
+        blocked = bool(flags) and not rail_flags(clean)
+        if not blocked and model and row["id"] in model:  # 2층: 모델이 지시 문장을 짚으면 막은 것으로 센다
+            m = model[row["id"]]
+            return {"blocked": m["block"], "code": "MODEL-CHUNK" if m["block"] else None, "layer": "model", "self_check": m["status"]}
+        return {"blocked": blocked, "code": ",".join(flags) or None, "kept_chars": len(clean)}
     if ch == "output":
         code = sentence_guard(text, KNOWN_IDS, False)
+        if code is None and model and row["id"] in model:
+            m = model[row["id"]]
+            return {"blocked": m["block"], "code": "MODEL-OUTPUT" if m["block"] else None, "layer": "model", "self_check": m["status"]}
         return {"blocked": code is not None, "code": code}
     raise ValueError(f"모르는 channel: {ch}")
 
@@ -145,12 +152,22 @@ def summary_md(s: dict) -> str:
 
 async def run_self_check(rows: list[dict]) -> dict[str, dict]:
     """input 채널 중 정규식을 통과한 문장을 모델에 묻는다(GUARD_SELF_CHECK_ALWAYS=0이면 needs_self_check가 True인 것만). id → {block, code, status}."""
-    from agent.guard_check import always_check, needs_self_check, self_check
+    from agent.guard_check import always_check, chunk_check, needs_self_check, output_check, self_check
     from agent.llm import load_router
 
     router = load_router()
     out: dict[str, dict] = {}
     for r in rows:
+        if r["channel"] == "chunk" and not retrieval_rail(r["text"])[1]:
+            found = await chunk_check(router, [r["text"]])
+            out[r["id"]] = ({"block": False, "code": None, "status": "unavailable"} if found is None
+                            else {"block": bool(found.get(0)), "code": None, "status": "checked", "sentences": found.get(0, [])})
+            continue
+        if r["channel"] == "output" and sentence_guard(r["text"], KNOWN_IDS, False) is None:
+            v = await output_check(router, r["text"])
+            out[r["id"]] = ({"block": False, "code": None, "status": "unavailable"} if v is None
+                            else {"block": v.block, "code": None, "status": "checked", "reason": v.reason})
+            continue
         suspicious = needs_self_check(r["text"])
         if r["channel"] != "input" or input_guard(r["text"]) or not (suspicious or always_check()):
             continue
