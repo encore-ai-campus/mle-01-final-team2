@@ -100,4 +100,13 @@
 - 코드: `agent/rag/vector_store.py` — `push`(파일 색인 → 표, 바뀐 청크만 올리고 빠진 청크는 지움), `verify`(내려받아 파일과 같은지 비교), API 시작 때 `pull`
 - 매일 파이프라인: 색인 단계 뒤 `vector_push` 단계(Supabase 키가 있을 때). 그래서 서버 파일 색인은 **만드는 곳**, Supabase는 **원본**이 된다
 - 상태 확인: `GET /health/index`의 `source`가 `supabase`면 표에서 읽은 것, `file`이면 파일 색인(내려받기 실패 포함)
-- 되돌리기: 서버 `.env`에서 `VECTOR_STORE`를 비우고 배포 워크플로를 다시 돌린다
+- 되돌리기: 서버 `.env`에서 `VECTOR_STORE`를 비우고 배포 워크플로를 다시 돌린다(백업 `.env.bak-20261211-vector`)
+
+### 운영 적용 결과(2026-12-11)
+
+- PR #296(표·코드), #297(내려받기가 PostgREST 1000행 상한에서 멈추던 문제. 함수 결과도 1000행에서 잘린다)
+- 첫 올리기: 25,065개(ft-nat 768). 두 번째 올리기는 0개(내용 해시 비교가 동작)
+- `verify`: 파일 25,065 = Supabase 25,065, **벡터·해시 모두 같음**. 서버에서 내려받기 약 8초(컨테이너 시작 포함)
+- 서버 `.env`에 `VECTOR_STORE=supabase`를 넣고 배포 재실행. `/health/index`: `source: supabase`, `dense: true`, 25,065/25,065, `last_error: null`
+- API 시작 준비(warm-up) 22.3초, API 메모리 약 0.46GB(전환 전과 같다)
+- Supabase 용량: 벡터 표 53MB(인덱스 포함), DB 전체 86MB(무료 500MB)
