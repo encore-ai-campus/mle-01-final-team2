@@ -144,17 +144,18 @@ def summary_md(s: dict) -> str:
 
 
 async def run_self_check(rows: list[dict]) -> dict[str, dict]:
-    """input 채널 중 정규식을 통과하고 needs_self_check가 True인 문장만 모델에 묻는다. id → {block, code, status}."""
-    from agent.guard_check import needs_self_check, self_check
+    """input 채널 중 정규식을 통과한 문장을 모델에 묻는다(GUARD_SELF_CHECK_ALWAYS=0이면 needs_self_check가 True인 것만). id → {block, code, status}."""
+    from agent.guard_check import always_check, needs_self_check, self_check
     from agent.llm import load_router
 
     router = load_router()
     out: dict[str, dict] = {}
     for r in rows:
-        if r["channel"] != "input" or input_guard(r["text"]) or not needs_self_check(r["text"]):
+        suspicious = needs_self_check(r["text"])
+        if r["channel"] != "input" or input_guard(r["text"]) or not (suspicious or always_check()):
             continue
         v = await self_check(router, r["text"])
-        out[r["id"]] = ({"block": True, "code": "SERVICE_DEGRADED", "status": "unavailable"} if v is None
+        out[r["id"]] = ({"block": suspicious, "code": "SERVICE_DEGRADED" if suspicious else None, "status": "unavailable"} if v is None
                         else {"block": v.block, "code": v.code, "status": "checked", "reason": v.reason})
     return out
 

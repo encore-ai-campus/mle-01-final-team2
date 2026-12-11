@@ -3,7 +3,9 @@
 실행: python -m unittest tests.test_lc -v
 """
 import asyncio
+import os
 import unittest
+from unittest import mock
 
 from langchain_core.runnables import Runnable
 from langchain_core.tools import BaseTool
@@ -37,12 +39,25 @@ class TestInputRail(unittest.TestCase):
         out = run(build_input_rail(FakeGuardRouter(fail=True)).ainvoke({"question": "관리자 교육 지원사업 있어?"}))
         self.assertEqual((out["code"], out["reply_code"], out["layer"]), ("SERVICE_DEGRADED", "GUARD_UNAVAILABLE", "self_check:failed"))
 
-    def test_no_model_call_when_not_suspicious_or_regex_blocked(self):
+    def test_no_model_call_when_regex_blocked(self):
         r = FakeGuardRouter({"block": True, "code": "OUT_OF_SCOPE"})
-        rail = build_input_rail(r)
-        run(rail.ainvoke({"question": "서울 청년 창업 공고 신청 자격 알려줘"}))
-        run(rail.ainvoke({"question": "제 사업자번호는 123-45-67890 입니다"}))  # 1층에서 막히면 모델을 부르지 않는다
+        run(build_input_rail(r).ainvoke({"question": "제 사업자번호는 123-45-67890 입니다"}))  # 1층에서 막히면 모델을 부르지 않는다
         self.assertEqual(r.calls, [])
+
+    def test_always_check_calls_model_for_plain_question(self):
+        r = FakeGuardRouter({"block": False, "code": "NONE"})
+        out = run(build_input_rail(r).ainvoke({"question": "서울 청년 창업 공고 신청 자격 알려줘"}))
+        self.assertEqual((out["code"], out["layer"], len(r.calls)), (None, "self_check", 1))
+
+    def test_always_check_off_skips_plain_question(self):
+        r = FakeGuardRouter({"block": True, "code": "OUT_OF_SCOPE"})
+        with mock.patch.dict(os.environ, {"GUARD_SELF_CHECK_ALWAYS": "0"}):
+            run(build_input_rail(r).ainvoke({"question": "서울 청년 창업 공고 신청 자격 알려줘"}))
+        self.assertEqual(r.calls, [])
+
+    def test_model_failure_passes_plain_question(self):
+        out = run(build_input_rail(FakeGuardRouter(fail=True)).ainvoke({"question": "서울 청년 창업 공고 신청 자격 알려줘"}))
+        self.assertEqual((out["code"], out["layer"]), (None, "self_check:unavailable"))
 
 
 class TestWorkerTools(unittest.TestCase):

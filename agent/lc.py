@@ -16,7 +16,7 @@ from langchain_core.runnables import Runnable, RunnableLambda
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
 
-from .guard_check import configured, needs_self_check, self_check
+from .guard_check import always_check, configured, needs_self_check, self_check
 from .guards import input_guard
 
 Runner = Callable[[dict], AsyncIterator[dict]]
@@ -29,15 +29,20 @@ def regex_step(x: dict) -> dict:
 
 
 def check_step_for(router) -> Callable[[dict], Any]:
-    """2층: 1층을 통과한 질문 중 수상한 것만 모델에 묻는다. route 모델이 없는 구성이면 건너뛴다."""
+    """2층: 1층을 통과한 질문을 모델에 묻는다(GUARD_SELF_CHECK_ALWAYS=0이면 수상한 것만). route 모델이 없는 구성이면 건너뛴다."""
 
     async def check_step(x: dict) -> dict:
         q = x.get("question", "")
-        if x.get("code") or not configured(router) or not needs_self_check(q):
+        if x.get("code") or not configured(router):
+            return x
+        suspicious = needs_self_check(q)
+        if not (suspicious or always_check()):
             return x
         v = await self_check(router, q)
-        if v is None:  # 모델 장애 → 막는다(설계서 §7.1 안전 우선, SERVICE_DEGRADED 기록)
-            return {**x, "code": "SERVICE_DEGRADED", "reply_code": "GUARD_UNAVAILABLE", "layer": "self_check:failed"}
+        if v is None:
+            if suspicious:  # 모델 장애 → 수상한 질문은 막는다(설계서 §7.1 안전 우선, SERVICE_DEGRADED 기록)
+                return {**x, "code": "SERVICE_DEGRADED", "reply_code": "GUARD_UNAVAILABLE", "layer": "self_check:failed"}
+            return {**x, "layer": "self_check:unavailable"}  # 위험 낱말 없는 질문은 장애 때도 통과(가용성)
         return {**x, "code": v.code if v.block else None, "layer": "self_check"}
 
     return check_step
