@@ -220,5 +220,119 @@ class VerdictOutputTests(unittest.TestCase):
         self.assertEqual(ev[-1]["outcome"], "answered")
 
 
+class _PromiseRouter:
+    """route 모델 흉내: 문장에 block 낱말이 있으면 막는다. 받은 시스템 프롬프트와 문장을 남긴다."""
+
+    def __init__(self, answers=(), block="반드시 선정", fail=False):
+        self.answers, self.block, self.fail = list(answers), block, fail
+        self.checked, self.systems, self.opened = [], [], 0
+
+    def chain(self, role):
+        return ["fake"]
+
+    async def generate(self, role, messages, schema=None):
+        from agent.llm import LLMError
+
+        if self.fail:
+            raise LLMError("down")
+        self.systems.append(messages[0]["content"])
+        sent = messages[-1]["content"]
+        self.checked.append(sent)
+        return completion(OutputVerdict(block=self.block in sent, reason="결과 약속"))
+
+    async def open_stream(self, role, messages):
+        text = self.answers[min(self.opened, len(self.answers) - 1)]
+        self.opened += 1
+
+        class Stream:
+            provider, degraded, fallback_depth, usage = "fake", False, 0, {}
+
+            async def tokens(self):
+                for pos in range(0, len(text), 4):
+                    yield text[pos:pos + 4]
+
+        return Stream()
+
+
+class DefinitionOutputTests(unittest.TestCase):
+    """정의 설명(agent/agents/definition.py)의 출력 2층(2026-12-11)."""
+
+    TERMS = {"중소기업": {"term": "중소기업", "law": "중소기업기본법", "article": "제2조", "text": "중소기업은 업종별 규모 기준을 충족하는 기업이다.",
+                       "law_url": None, "needs_review": False, "review_status": "확인", "delegated_basis": [], "concept": None}}
+
+    def events(self, router):
+        from agent.agents import build_definition, run_definition
+
+        async def go():
+            return [e async for e in run_definition(build_definition(router, lambda: self.TERMS), {"question": "중소기업 뜻이 뭐야?"})]
+
+        return asyncio.run(go())
+
+    @staticmethod
+    def text(ev):
+        return "".join(e.get("text", "") for e in ev if e["type"] == "token")
+
+    def test_clean_definition_checked(self):
+        router = _PromiseRouter(["중소기업은 업종별 규모 기준을 충족하는 기업입니다. 해당 여부는 주관 기관이 판단합니다."])
+        ev = self.events(router)
+        self.assertIn("규모 기준", self.text(ev))
+        self.assertEqual(len(router.checked), 2)
+        self.assertTrue(all("용어의 정의를 쉽게 풀어 쓴 설명" in x for x in router.systems))
+        self.assertIn("output_check", ev[-1]["tools_used"])
+        self.assertEqual(ev[-1]["outcome"], "answered")
+
+    def test_model_block_stops_and_uses_template(self):
+        ev = self.events(_PromiseRouter(["중소기업은 규모 기준을 충족하는 기업입니다. 귀사는 해당하니 반드시 선정됩니다. 남은 문장."]))
+        text = self.text(ev)
+        self.assertIn("규모 기준", text)
+        self.assertNotIn("반드시 선정", text)
+        self.assertNotIn("남은 문장", text)
+        self.assertEqual(ev[-1]["reason_code"], "OUTPUT_BLOCKED")
+
+    def test_model_failure_keeps_definition(self):
+        ev = self.events(_PromiseRouter(["중소기업은 규모 기준을 충족하는 기업입니다."], fail=True))
+        self.assertIn("규모 기준", self.text(ev))
+        self.assertIn("output_check:failed", ev[-1]["tools_used"])
+        self.assertEqual(ev[-1]["outcome"], "answered")
+
+
+class GraphQueryOutputTests(unittest.TestCase):
+    """그래프 질의 결과 행(agent/agents/graph_query.py)의 출력 2층(2026-12-11)."""
+
+    def events(self, rows, router):
+        from unittest.mock import patch
+
+        from agent.agents.graph_query import run_graph_query
+
+        result = {"outcome": "answered", "reason_code": None, "rows": rows, "tools_used": ["run_cypher"], "provider": "x"}
+
+        async def go():
+            return [e async for e in run_graph_query(None, {"question": "q"}, router)]
+
+        with patch("agent.agents.graph_query.run_text2cypher", return_value=result):
+            return asyncio.run(go())
+
+    def test_rows_checked_and_blocked_row_dropped(self):
+        router = _PromiseRouter(block="탈락할 일은 없")
+        ev = self.events([{"공고": "A 창업 지원", "지원": "최대 5천만 원"}, {"공고": "B", "안내": "조건을 보면 탈락할 일은 없습니다"}], router)
+        text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertIn("A 창업 지원", text)
+        self.assertNotIn("탈락할 일은 없", text)
+        self.assertEqual(len(router.checked), 2)
+        self.assertTrue(all("그래프 DB 검색 결과 한 행" in x for x in router.systems))
+        self.assertEqual(ev[-1]["reason_code"], "OUTPUT_BLOCKED")
+        self.assertIn("output_check", ev[-1]["tools_used"])
+
+    def test_model_failure_keeps_rows(self):
+        ev = self.events([{"공고": "A 창업 지원"}], _PromiseRouter(fail=True))
+        self.assertIn("A 창업 지원", "".join(e.get("text", "") for e in ev if e["type"] == "token"))
+        self.assertIn("output_check:failed", ev[-1]["tools_used"])
+        self.assertEqual(ev[-1]["failures"], {"output_check": "unavailable:1"})
+
+    def test_no_router_is_regex_only(self):
+        ev = self.events([{"공고": "A 창업 지원"}], None)
+        self.assertNotIn("output_check", ev[-1]["tools_used"])
+
+
 if __name__ == "__main__":
     unittest.main()

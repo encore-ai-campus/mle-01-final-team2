@@ -18,6 +18,7 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
 from .. import templates
+from ..guard_check import ordered_check, output_checker
 from ..guards import sentence_guard, split_sentences
 from ..llm import LLMError, LLMRouter
 
@@ -251,49 +252,30 @@ def build_definition(
                 "tools_used": ["explain_definition"],
             }
 
-        buf = ""
+        # 출력 가드: 정규식 → 출력 2층(모델 점검, 2026-12-11). 위반 문장과 그 뒤는 내보내지 않는다.
         blocked = None
         stream_error = None
+        checker = output_checker(router, "definition")
+        stats: dict[str, int] = {}
 
-        try:
+        async def sentences():
+            buf = ""
             async with aclosing(h.tokens()) as tokens:
                 async for piece in tokens:
                     buf += piece
                     done, buf = split_sentences(buf)
-
                     for sent in done:
-                        blocked = sentence_guard(
-                            sent,
-                            known,
-                            False,
-                        )
+                        yield sent + " "
+            if buf.strip():
+                yield buf
 
-                        if blocked:
-                            break
-
-                        _emit(
-                            "token",
-                            agent="definition",
-                            text=sent + " ",
-                        )
-
-                    if blocked:
+        try:
+            async with aclosing(ordered_check(sentences(), lambda t: sentence_guard(t, known, False), checker, stats)) as checked:
+                async for sent, why in checked:
+                    if why:
+                        blocked = why
                         break
-
-                if not blocked and buf.strip():
-                    blocked = sentence_guard(
-                        buf,
-                        known,
-                        False,
-                    )
-
-                    if blocked is None:
-                        _emit(
-                            "token",
-                            agent="definition",
-                            text=buf,
-                        )
-
+                    _emit("token", agent="definition", text=sent)
         except LLMError as e:
             stream_error = type(e).__name__
 
@@ -306,6 +288,10 @@ def build_definition(
             "fallback_depth": h.fallback_depth,
             "tools_used": ["explain_definition"],
         }
+        if checker is not None:
+            update["tools_used"] = ["explain_definition", "output_check:failed" if stats.get("failed") else "output_check"]
+            if stats.get("failed"):
+                update["failures"] = {**s.get("failures", {}), "output_check": f"unavailable:{stats['failed']}"}
 
         # 출력 가드 위반과 모델 장애를 구분한다.
         if blocked:
@@ -329,6 +315,7 @@ def build_definition(
                 reason_code="OUTPUT_BLOCKED",
                 failures={
                     **s.get("failures", {}),
+                    **update.get("failures", {}),
                     "output_guard": blocked,
                 },
             )
@@ -356,6 +343,7 @@ def build_definition(
                 reason_code="SERVICE_DEGRADED",
                 failures={
                     **s.get("failures", {}),
+                    **update.get("failures", {}),
                     "explain": stream_error,
                 },
             )

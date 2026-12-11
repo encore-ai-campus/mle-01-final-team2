@@ -8,9 +8,11 @@ Text-to-Cypher로 그래프 관계를 탐색한다.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from typing import Any
 
+from ..guard_check import output_checker
 from ..guards import normalize_citations, sentence_guard
 from ..rag.text2cypher import PROMPT_VERSION, run_text2cypher
 
@@ -44,14 +46,15 @@ def _format_row(row: dict[str, Any]) -> str:
 
 def _render_rows(
     rows: list[dict[str, Any]],
+    model_blocked: set[int] | None = None,
 ) -> tuple[str, int]:
-    """검색 결과를 변환하고 차단된 행의 개수를 반환한다."""
+    """검색 결과를 변환하고 차단된 행의 개수를 반환한다. model_blocked: 출력 2층(모델)이 막은 행 번호."""
 
     lines: list[str] = []
     blocked = 0
     empty = 0
 
-    for row in rows[:SHOW]:
+    for i, row in enumerate(rows[:SHOW]):
         line = _format_row(row)
 
         if not line:
@@ -60,7 +63,7 @@ def _render_rows(
 
         line = normalize_citations(line)
 
-        if sentence_guard(line, set(), False) is not None:
+        if sentence_guard(line, set(), False) is not None or i in (model_blocked or set()):
             blocked += 1
             continue
 
@@ -97,11 +100,27 @@ def rows_to_text(rows: list[dict[str, Any]]) -> str:
     return text
 
 
+async def _model_check_rows(router, rows: list[dict[str, Any]]) -> tuple[set[int], int] | None:
+    """출력 2층(2026-12-11): 정규식을 통과한 표시 행을 모델에 동시에 묻는다. (막은 행 번호, 장애 수). 꺼져 있으면 None."""
+    checker = output_checker(router, "graph")
+    if checker is None:
+        return None
+    idx, lines = [], []
+    for i, row in enumerate(rows[:SHOW]):
+        line = _format_row(row)
+        if line and sentence_guard(normalize_citations(line), set(), False) is None:
+            idx.append(i)
+            lines.append(normalize_citations(line))
+    verdicts = await asyncio.gather(*(checker(t) for t in lines))
+    return {i for i, v in zip(idx, verdicts, strict=True) if v is not None and v.block}, sum(v is None for v in verdicts)
+
+
 async def run_graph_query(
     app: Any,
     request: dict[str, Any],
+    router: Any = None,
 ) -> AsyncIterator[dict[str, Any]]:
-    """그래프 검색을 실행하고 기존 이벤트 계약에 맞춰 반환한다."""
+    """그래프 검색을 실행하고 기존 이벤트 계약에 맞춰 반환한다. router가 있으면 표시 행에 출력 2층(모델 점검)을 건다."""
 
     r = await run_text2cypher(
         app,
@@ -123,8 +142,15 @@ async def run_graph_query(
         "count": len(rows),
     }
 
+    tools_used = list(r["tools_used"] or [])
+    failures: dict[str, Any] = {}
     if outcome == "answered":
-        text, blocked = _render_rows(rows)
+        checked = await _model_check_rows(router, rows)
+        text, blocked = _render_rows(rows, checked[0] if checked else None)
+        if checked is not None:
+            tools_used.append("output_check:failed" if checked[1] else "output_check")
+            if checked[1]:
+                failures["output_check"] = f"unavailable:{checked[1]}"
 
         if blocked:
             yield {
@@ -150,8 +176,9 @@ async def run_graph_query(
         "type": "done",
         "outcome": outcome,
         "reason_code": reason,
-        "tools_used": r["tools_used"] or [],
+        "tools_used": tools_used,
         "provider": r["provider"],
         "fallback_depth": None,
         "prompt_version": PROMPT_VERSION,
+        **({"failures": failures} if failures else {}),
     }

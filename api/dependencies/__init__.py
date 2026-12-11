@@ -217,7 +217,7 @@ def _orchestrator_for_retriever(agent_graph, router, service, graph, retriever):
     dg = build_definition(router, terms)
     # 읽기 전용 실행(read_cypher: READ_ACCESS·시간 제한·50행). 없으면 None → graph_query는 notice_qa가 대신한다
     cypher_app = build_text2cypher(router, graph) if graph is not None and router is not None else None
-    return build_orchestrator(make_runners(agent_graph, qa, dg, cypher_app), router, is_term=lambda q: find_term(q, terms()) is not None,
+    return build_orchestrator(make_runners(agent_graph, qa, dg, cypher_app, router), router, is_term=lambda q: find_term(q, terms()) is not None,
                               region_name=region_label)
 
 

@@ -472,15 +472,16 @@ class _Timing:
                 "stages_ms": self.stages}
 
 
-def make_runners(eligibility_graph, qa_graph=None, def_graph=None, cypher_app=None) -> dict[str, Runner]:
-    """컴파일된 하위 그래프 → 실행 함수. 없는 에이전트는 등록하지 않는다(계획에 나오면 eligibility로 대신)."""
+def make_runners(eligibility_graph, qa_graph=None, def_graph=None, cypher_app=None, router=None) -> dict[str, Runner]:
+    """컴파일된 하위 그래프 → 실행 함수. 없는 에이전트는 등록하지 않는다(계획에 나오면 eligibility로 대신).
+    router: 그래프 질의 결과 행의 출력 2층(모델 점검)에 쓴다. 없으면 정규식만."""
     from .agents import run_definition, run_graph_query, run_qa
     from .graph import run_events
 
     runners: dict[str, Runner] = {"eligibility": lambda req: run_events(eligibility_graph, req)}
     runners["notice_qa"] = (lambda req: run_qa(qa_graph, req)) if qa_graph is not None else runners["eligibility"]
     runners["definition"] = (lambda req: run_definition(def_graph, req)) if def_graph is not None else runners["notice_qa"]
-    runners["graph_query"] = (lambda req: run_graph_query(cypher_app, req)) if cypher_app is not None else runners["notice_qa"]
+    runners["graph_query"] = (lambda req: run_graph_query(cypher_app, req, router)) if cypher_app is not None else runners["notice_qa"]
     return runners
 
 

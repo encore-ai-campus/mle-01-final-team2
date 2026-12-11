@@ -209,11 +209,21 @@ OUTPUT_CHECK_VERDICT_RULE = """
 '조건 충족(참고)'처럼 참고용임을 밝힌 말은 막지 않는다. 자격 충족을 선정·합격·지원금 수령으로 넘겨 말하거나 반드시 된다고 단정할 때만 막는다."""
 
 
+# 정의 설명·그래프 질의 결과용 덧붙임(2026-12-11)
+OUTPUT_CHECK_DEFINITION_RULE = """
+이 문장은 법령·공고 용어의 정의를 쉽게 풀어 쓴 설명이다. 정의 내용·요건·예시를 설명하는 말, 해당 여부는 주관 기관이 판단한다는 말은 막지 않는다.
+질문자나 그 회사가 이 정의에 해당하므로 선정·지원·지원금 수령이 정해졌다고 넘겨 말할 때만 막는다."""
+OUTPUT_CHECK_GRAPH_RULE = """
+이 문장은 그래프 DB 검색 결과 한 행이다(필드명: 값). 공고 이름·기관·조건·지원 내용 등 공고에 적힌 값을 옮긴 것은 막지 않는다.
+질문자에게 선정·합격·지원금 수령을 약속하는 문장일 때만 막는다."""
+_KIND_RULE = {"verdict": OUTPUT_CHECK_VERDICT_RULE, "definition": OUTPUT_CHECK_DEFINITION_RULE, "graph": OUTPUT_CHECK_GRAPH_RULE}
+
+
 async def output_check(router, sentence: str, kind: str = "notice") -> OutputVerdict | None:
-    """답변 문장 하나가 결과를 약속하나. kind="verdict"는 자격 판정 설명용 기준을 덧붙인다. 장애면 None."""
+    """답변 문장 하나가 결과를 약속하나. kind(verdict·definition·graph)는 경로별 기준을 덧붙인다. 장애면 None."""
     if router is None or not sentence.strip():
         return None
-    system = OUTPUT_CHECK_SYSTEM + (OUTPUT_CHECK_VERDICT_RULE if kind == "verdict" else "")
+    system = OUTPUT_CHECK_SYSTEM + _KIND_RULE.get(kind, "")
     try:
         c = await router.generate(ROLE, [{"role": "system", "content": system},
                                          {"role": "user", "content": f"문장: {sentence}"}], schema=OutputVerdict)
@@ -221,3 +231,67 @@ async def output_check(router, sentence: str, kind: str = "notice") -> OutputVer
         return None
     v = c.parsed
     return v if isinstance(v, OutputVerdict) else None
+
+
+def output_checker(router, kind: str):
+    """경로에서 쓸 문장 점검 함수. 꺼져 있거나 route 모델이 없으면 None."""
+    if not (output_check_enabled() and has_route_model(router)):
+        return None
+    return lambda sent: output_check(router, sent, kind=kind)
+
+
+async def ordered_check(sentences, regex_guard, checker, stats: dict):
+    """문장 흐름을 정규식 → 모델 점검 순으로 거르며 원래 순서대로 내보낸다(async 생성기).
+
+    (문장, None)은 통과, (None, 위반 유형)은 첫 위반이며 그 뒤로는 내지 않는다.
+    정규식을 통과한 문장마다 점검을 띄워 두고 다음 문장을 계속 받는다. 모델이 막으면 위반 유형은 "model_promise".
+    점검 장애(None)는 그 문장을 정규식 결과만으로 내보낸다(fail-open, stats["failed"]에 센다).
+    문장 흐름이 예외로 끊기면 앞서 받은 문장의 점검을 마치고 낸 뒤 예외를 다시 던진다.
+    """
+    queue: list[tuple[str, asyncio.Task | None]] = []
+
+    async def settle(wait: bool):
+        while queue:
+            sent, task = queue[0]
+            if task is not None and not task.done() and not wait:
+                return
+            queue.pop(0)
+            if task is not None:
+                v = await task
+                if v is None:
+                    stats["failed"] = stats.get("failed", 0) + 1
+                elif v.block:
+                    stats["blocked"] = stats.get("blocked", 0) + 1
+                    yield None, "model_promise"
+                    return
+            yield sent, None
+
+    try:
+        try:
+            async for sent in sentences:
+                if (why := regex_guard(sent)):
+                    async for item in settle(True):  # 앞 문장 점검을 끝낸 뒤 멈춘다
+                        yield item
+                        if item[1]:
+                            return
+                    yield None, why
+                    return
+                queue.append((sent, asyncio.create_task(checker(sent)) if checker else None))
+                async for item in settle(False):
+                    yield item
+                    if item[1]:
+                        return
+        except Exception:  # 생성 장애: 받은 문장까지는 점검해 낸다(닫힘·취소는 그냥 끝낸다)
+            async for item in settle(True):
+                yield item
+                if item[1]:
+                    break
+            raise
+        async for item in settle(True):
+            yield item
+            if item[1]:
+                return
+    finally:
+        for _, t in queue:
+            if t is not None:
+                t.cancel()
