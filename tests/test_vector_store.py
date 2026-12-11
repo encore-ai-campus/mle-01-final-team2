@@ -1,0 +1,144 @@
+"""Supabase(pgvector) 벡터 저장소: 올리기(바뀐 것만·빠진 것 지우기)·내려받기(이진 해독)·시작 시 대체 동작."""
+import base64
+import re
+import struct
+
+import numpy as np
+import pytest
+
+from agent.rag import dense, hybrid
+from agent.rag import vector_store as vs
+from agent.rag.embedder import MAX_CHARS, EmbedConfig
+
+
+def _send(v: np.ndarray) -> str:
+    """pgvector halfvec_send와 같은 이진을 만든다(실제 DB 출력 000300003c00c0003800 = [1,-2,0.5]로 확인)."""
+    v = v.astype(np.float16)
+    return base64.b64encode(struct.pack(">hh", len(v), 0) + v.astype(">f2").tobytes()).decode()
+
+
+class FakeRest:
+    """dense_index_sets·dense_vectors·dense_vectors_page만 흉내 낸다."""
+
+    def __init__(self):
+        self.sets, self.vecs, self.upserts = {}, {}, 0
+
+    def select_all(self, table, params):
+        model = params["model"].removeprefix("eq.")
+        if table == vs.SETS:
+            return [dict(self.sets[model])] if model in self.sets else []
+        return [{"chunk_id": c, "sha": r["sha"]} for (m, c), r in self.vecs.items() if m == model]
+
+    def upsert(self, table, rows, on_conflict):
+        if table == vs.SETS:
+            for r in rows:
+                self.sets[r["model"]] = r
+            return
+        for r in rows:
+            assert r["model"] in self.sets  # 외래 키
+            vals = np.array([float(x) for x in r["embedding"].strip("[]").split(",")], dtype=np.float16)
+            self.vecs[(r["model"], r["chunk_id"])] = {"sha": r["sha"], "vec": vals}
+            self.upserts += 1
+
+    def delete(self, table, params):
+        model = params["model"].removeprefix("eq.")
+        ids = set(re.findall(r'"([^"]*)"', params["chunk_id"])) if "chunk_id" in params else None
+        self.vecs = {k: v for k, v in self.vecs.items() if not (k[0] == model and (ids is None or k[1] in ids))}
+
+    def rpc(self, fn, args):
+        rows = sorted((c, r) for (m, c), r in self.vecs.items() if m == args["p_model"] and c > args["p_after"])
+        return [{"chunk_id": c, "sha": r["sha"], "vec": _send(r["vec"])} for c, r in rows[: args["p_limit"]]]
+
+
+def _cfg(tmp_path, model="m", dim=4):
+    return EmbedConfig(base_url="http://e/v1", model=model, api_key=None, dim=dim, index_dir=tmp_path / "idx")
+
+
+def _write(cfg, ids, texts, seed=0):
+    rng = np.random.default_rng(seed)
+    m = rng.normal(size=(len(ids), cfg.dim)).astype(np.float32)
+    m /= np.linalg.norm(m, axis=1, keepdims=True)
+    meta = {"model": cfg.model, "dim": cfg.dim, "chunks": len(ids), "max_chars": MAX_CHARS, "doc_prefix": "", "built_at": "t"}
+    dense._save_index(cfg.index_path, m.astype(np.float16), ids, [dense.sha(t) for t in texts], meta)
+    return m.astype(np.float16)
+
+
+def test_decode_matches_pgvector_bytes():
+    assert vs._decode(base64.b64encode(bytes.fromhex("000300003c00c0003800")).decode()).tolist() == [1.0, -2.0, 0.5]
+    with pytest.raises(vs.VectorStoreError):
+        vs._decode(base64.b64encode(bytes.fromhex("00030000")).decode())
+
+
+def test_vec_text_round_trips_float16_exactly():
+    v = np.random.default_rng(1).normal(size=768).astype(np.float16)
+    back = np.array([float(x) for x in vs._vec_text(v).strip("[]").split(",")], dtype=np.float32).astype(np.float16)
+    assert np.array_equal(back, v)
+
+
+def test_push_uploads_only_changed_and_removes_stale(tmp_path):
+    cfg, rest = _cfg(tmp_path), FakeRest()
+    _write(cfg, ["a", "b", "c"], ["A", "B", "C"])
+    assert vs.push(cfg, rest, say=lambda _: None) == {"model": "m", "dim": 4, "chunks": 3, "uploaded": 3, "deleted": 0, "unchanged": 0}
+    # b 본문이 바뀌고 c가 빠지고 d가 들어왔다
+    _write(cfg, ["a", "b", "d"], ["A", "B2", "D"], seed=0)
+    out = vs.push(cfg, rest, say=lambda _: None)
+    assert (out["uploaded"], out["deleted"], out["unchanged"]) == (2, 1, 1)
+    assert sorted(c for _, c in rest.vecs) == ["a", "b", "d"]
+    assert rest.sets["m"]["chunks"] == 3 and "file_hashes" not in rest.sets["m"]["meta"]
+
+
+def test_push_drops_old_vectors_when_dim_changes(tmp_path):
+    rest = FakeRest()
+    _write(_cfg(tmp_path, dim=4), ["a", "b"], ["A", "B"])
+    vs.push(_cfg(tmp_path, dim=4), rest, say=lambda _: None)
+    cfg8 = _cfg(tmp_path / "x", dim=8)
+    _write(cfg8, ["a"], ["A"])
+    # 같은 모델 이름, 다른 차원 → 옛 벡터를 지우고 다시 올린다
+    cfg8 = EmbedConfig(**{**cfg8.__dict__, "model": "m"})
+    out = vs.push(cfg8, rest, say=lambda _: None)
+    assert out["uploaded"] == 1 and len(rest.vecs) == 1 and rest.sets["m"]["dim"] == 8
+
+
+def test_pull_rebuilds_identical_index_across_pages(tmp_path, monkeypatch):
+    monkeypatch.setattr(vs, "PULL_PAGE", 2)
+    cfg, rest = _cfg(tmp_path), FakeRest()
+    ids, texts = ["a", "b", "c", "d", "e"], list("ABCDE")
+    mat = _write(cfg, ids, texts)
+    vs.push(cfg, rest, say=lambda _: None)
+    new = vs.pull(cfg, rest, tmp_path / "cache")
+    got = dense.DenseIndex.load(new.index_path)
+    assert got is not None and got.ids == ids
+    assert np.array_equal(got.vectors.astype(np.float16), mat)
+    assert got.meta["source"] == "supabase" and got.meta["model"] == "m"
+    assert vs._verify(cfg, rest)["identical"] is True
+
+
+def test_pull_missing_model_fails(tmp_path):
+    with pytest.raises(vs.VectorStoreError):
+        vs.pull(_cfg(tmp_path), FakeRest(), tmp_path / "cache")
+
+
+def test_pull_to_cache_falls_back_without_keys(tmp_path):
+    assert vs.pull_to_cache(_cfg(tmp_path), env={}) is None
+
+
+def test_from_env_uses_supabase_then_falls_back_to_file(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path)
+    chunks = [{"chunk_id": c, "notice_id": "n", "text": t} for c, t in zip("ab", "AB", strict=True)]
+    _write(cfg, ["a", "b"], ["A", "B"])
+    monkeypatch.setattr(hybrid, "Embedder", lambda c: object())
+    monkeypatch.setenv("VECTOR_STORE", "supabase")
+
+    rest = FakeRest()
+    vs.push(cfg, rest, say=lambda _: None)
+    monkeypatch.setattr(vs.Rest, "from_env", classmethod(lambda cls, env=None: rest))
+    r = hybrid.from_env(chunks, None, cfg)
+    assert r.status()["source"] == "supabase" and r.status()["dense"] is True
+
+    # 저장소 장애 → 서버 파일 색인
+    def boom(*a, **k):
+        raise vs.VectorStoreError("down")
+
+    monkeypatch.setattr(vs, "fetch", boom)
+    r = hybrid.from_env(chunks, None, cfg)
+    assert r.status()["source"] == "file" and r.status()["dense"] is True

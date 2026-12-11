@@ -13,6 +13,7 @@ import hashlib
 import json
 import logging
 import math
+import os
 import threading
 from collections import OrderedDict
 from collections.abc import Iterable
@@ -108,6 +109,8 @@ class HybridRetriever:
                 else None
             ),
             "rrf": {"k": self.k, "w_bm25": self.w_bm25, "w_dense": self.w_dense},
+            # 벡터를 어디서 읽었나: supabase(시작할 때 내려받음) / file(서버 파일 색인)
+            "source": getattr(self, "source", "file") if dense is not None else None,
             "last_error": self.last_error,
         }
 
@@ -740,6 +743,16 @@ def from_env(
     if cfg is None:
         return _bm25_only(chunks, bm25)
 
+    # 벡터 원본을 Supabase에 둔 경우(VECTOR_STORE=supabase): 시작할 때 내려받아 캐시 폴더의 색인을 쓴다.
+    # 내려받기에 실패하면 서버 파일 색인(cfg.index_path)을 그대로 쓴다.
+    source = "file"
+    if (os.environ.get("VECTOR_STORE") or "").strip().lower() == "supabase":
+        from .vector_store import pull_to_cache
+
+        pulled = pull_to_cache(cfg)
+        if pulled is not None:
+            cfg, source = pulled, "supabase"
+
     dense = DenseIndex.load(
         cfg.index_path
     )
@@ -818,7 +831,7 @@ def from_env(
             "EMBEDDER_UNAVAILABLE",
         )
 
-    return HybridRetriever(
+    retriever = HybridRetriever(
         chunks,
         bm25,
         dense,
@@ -828,3 +841,6 @@ def from_env(
         w_dense=cfg.rrf_w_dense,
         valid_dense_ids=valid_ids,
     )
+    retriever.source = source
+
+    return retriever

@@ -184,6 +184,19 @@ def dense_index(run: Run, a) -> None:
             run.step("dense_index_summary", "ok", **{k: meta.get(k) for k in ("index", "chunks", "embedded_now", "model", "dim")})
         except (ValueError, IndexError):
             pass
+        # 6-2. 벡터를 Supabase(pgvector)에 맞춘다(바뀐 청크만). API는 VECTOR_STORE=supabase면 다시 뜰 때 여기서 읽는다
+        if a.no_load:
+            run.step("vector_push", "skip", reason="--no-load")
+        elif not (os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_SECRET_KEY")):
+            run.step("vector_push", "skip", reason="SUPABASE_URL·SUPABASE_SECRET_KEY 없음")
+        else:
+            p = run.sh("vector_push", ["-m", "agent.rag.vector_store", "push"], timeout=1800, fatal=False)
+            if p is not None:
+                try:
+                    out = json.loads(p.stdout.strip().splitlines()[-1])
+                    run.step("vector_push_summary", "ok", **{k: out.get(k) for k in ("model", "chunks", "uploaded", "deleted")})
+                except (ValueError, IndexError):
+                    pass
 
 
 def _read(p: Path) -> str | None:
