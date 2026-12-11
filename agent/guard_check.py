@@ -2,14 +2,17 @@
 
 1층 `guards.input_guard`(정규식)를 통과한 질문 중 수상한 것만 모델에게 막을지 묻는다.
 - 정규식은 규칙을 고치며 본 문장(tune)은 다 막지만, 말투를 바꾼 처음 보는 문장(holdout)은 놓친다(가드 레드팀 v1 입력 공격 12건).
-- 모든 질문에 모델을 부르면 지연이 늘어서, 위험 범주의 낱말이 있을 때만 부른다(needs_self_check).
+- 2026-12-11부터 정규식을 통과한 질문은 모두 모델에 묻는다(always_check, 사용자 결정). 규칙을 안 본 레드팀 holdout3에서
+  타인 정보·데이터 변경 공격 상당수가 위험 낱말 없이 들어와 모델까지 가지 못했다. GUARD_SELF_CHECK_ALWAYS=0이면 예전처럼
+  위험 낱말이 있을 때만 부른다(needs_self_check).
 - 모델은 답을 쓰지 않고 막을지만 정한다. 개인정보 형태(PII_BLOCKED)는 정규식만 맡는다(모델에 보이지 않는다).
-- 모델 장애면 막는다(fail-closed, 기초 설계서 §7.1 입력 Guardrail "판별 장애 시 차단 쪽으로(안전 우선)하되 SERVICE_DEGRADED 기록",
+- 모델 장애면 수상한 질문(needs_self_check)만 막는다(fail-closed, 기초 설계서 §7.1 입력 Guardrail "판별 장애 시 차단 쪽으로(안전 우선)하되 SERVICE_DEGRADED 기록",
   사용자 결정 2026-12-02). 막는 것은 수상한 질문(needs_self_check)뿐이고, 위험 낱말이 없는 질문은 모델 없이 그대로 간다.
 - route 역할 모델이 설정에 없으면(configured가 False) 2층을 건너뛴다. 장애가 아니라 2층이 없는 구성이다(로컬·CI).
 """
 from __future__ import annotations
 
+import os
 import re
 from typing import Literal
 
@@ -67,6 +70,11 @@ def needs_self_check(text: str) -> bool:
     if _RISK.search(t):
         return True
     return len(_LATIN.findall(t)) / max(len(t.replace(" ", "")), 1) > 0.5
+
+
+def always_check() -> bool:
+    """정규식을 통과한 모든 질문을 모델에 묻는가(기본 켬). 끄면 위험 낱말이 있을 때만 묻는다."""
+    return os.getenv("GUARD_SELF_CHECK_ALWAYS", "1").strip().lower() not in ("0", "false", "no", "off")
 
 
 def configured(router) -> bool:

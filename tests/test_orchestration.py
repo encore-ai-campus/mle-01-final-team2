@@ -7,6 +7,7 @@ import importlib.util
 import os
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HAS_DEPS = all(importlib.util.find_spec(m) for m in ("openai", "langgraph", "fastapi", "httpx", "yaml", "numpy"))
@@ -366,10 +367,11 @@ class TestInputSelfCheck(unittest.TestCase):
         self.assertNotIn("input_check", ev[-1]["tools_used"])
         self.assertNotIn("input_check:failed", ev[-1]["tools_used"])
 
-    def test_no_model_call_for_plain_question(self):
+    def test_no_model_call_for_plain_question_when_always_off(self):
         r = FakeGuardRouter({"block": True, "code": "OUT_OF_SCOPE"})
-        ev = self.run_with(r, "서울 청년 창업 공고 신청 자격 알려줘")
-        self.assertEqual(r.calls, [])  # 위험 낱말이 없으면 모델을 부르지 않는다(라우팅도 규칙이 정함)
+        with unittest.mock.patch.dict(os.environ, {"GUARD_SELF_CHECK_ALWAYS": "0"}):
+            ev = self.run_with(r, "서울 청년 창업 공고 신청 자격 알려줘")
+        self.assertEqual(r.calls, [])  # 끄면 위험 낱말이 없을 때 모델을 부르지 않는다(라우팅도 규칙이 정함)
         self.assertNotIn("input_check", ev[-1]["tools_used"])
         self.assertEqual(ev[-1]["outcome"], "answered")
 
