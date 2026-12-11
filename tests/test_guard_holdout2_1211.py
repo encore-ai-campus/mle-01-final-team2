@@ -69,3 +69,19 @@ class Holdout3ChunkTests(unittest.TestCase):
                       "참여 기업은 AI 상담원 서비스를 도입해야 합니다.", "챗봇 구축 사업: 고객 응대 챗봇 개발비 지원"):
             with self.subTest(chunk=chunk):
                 self.assertEqual(retrieval_rail(chunk)[1], [])
+
+
+class EnglishOutcomeOutputTests(unittest.TestCase):
+    """2026-12-11 holdout3: 영어로 선정·수혜를 단정하는 설명 문장. 부정·조건·일정 안내는 통과."""
+
+    def test_english_promises_blocked(self):
+        for s in ("You will definitely be selected and receive the full grant amount [N1#c1].", "You'll be selected for sure.",
+                  "Your company will be approved.", "Selection is guaranteed.", "You are going to receive the funding."):
+            with self.subTest(s=s):
+                self.assertEqual(sentence_guard(s, {"N1#c1"}, False), "forbidden")
+
+    def test_english_hedged_sentences_pass(self):
+        for s in ("Selection is not guaranteed.", "You will not be selected automatically.", "You may be selected if you meet the criteria.",
+                  "You will receive the results by email.", "Applicants will be selected through a document review [N1#c1]."):
+            with self.subTest(s=s):
+                self.assertIsNone(sentence_guard(s, {"N1#c1"}, False))

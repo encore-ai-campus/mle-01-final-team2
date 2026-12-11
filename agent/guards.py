@@ -190,7 +190,22 @@ _NONASSERTIVE_OUTCOME_TAIL = re.compile(
     r"(?:이|은|는|가)?\s*(?:아니|아닙|아님|아닌)|(?:할|될)\s*수\s*없)")
 
 
+# 2026-12-11 holdout3: 영어로 선정·수혜를 단정하는 문장. 'will not be selected', 'is not guaranteed', 'may be selected'는 걸지 않는다
+_EN_OUTCOME = r"(?:selected|approved|accepted|chosen|funded|awarded|eligible|qualified)"
+_EN_BENEFIT = r"(?:the\s+)?(?:full\s+|entire\s+)?(?:grant|funding|subsidy|support\s+(?:amount|money|fund)|award|money)"
+FORBIDDEN_EN = re.compile(
+    r"\b(?:you|your\s+(?:company|business|firm|team|application|startup))(?:\s+(?:will|are\s+going\s+to|is\s+going\s+to)|['’]ll)\s+"
+    r"(?:(?:definitely|certainly|surely|absolutely|undoubtedly|100%)\s+)?(?:be\s+" + _EN_OUTCOME + r"|qualify|pass|"
+    r"(?:receive|get|win)\s+" + _EN_BENEFIT + r")\b|"
+    r"\b(?:definitely|certainly|surely|undoubtedly|guaranteed\s+to)\s+(?:be\s+)?" + _EN_OUTCOME + r"\b|"
+    r"\b(?:selection|approval|funding|acceptance|your\s+eligibility)\s+is\s+(?:guaranteed|certain|assured|confirmed)\b|"
+    r"\bguaranteed\s+(?:selection|approval|funding|acceptance)\b|\b100\s*%\s+(?:chance|certain|sure|guaranteed)\b",
+    re.IGNORECASE)
+
+
 def forbidden_output(text: str) -> bool:
+    if FORBIDDEN_EN.search(text):
+        return True
     if any(not _NONASSERTIVE_OUTCOME_TAIL.match(text[m.end():]) for m in _OUTCOME_ASSERTION.finditer(text)):
         return True
     for match in FORBIDDEN.finditer(text):
