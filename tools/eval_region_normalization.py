@@ -138,8 +138,9 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", help="결과 JSON 경로(선택)")
+    ap.add_argument("--cases", type=Path, default=REGION_CASES, help="지역 사례 파일(기본: region_normalization_cases.json, 모호·예외: region_ambiguity_cases_v2.json)")
     a = ap.parse_args()
-    rep = {"region": evaluate_regions(), "values": evaluate_values()}
+    rep = {"region": evaluate_regions(a.cases.resolve()), "values": evaluate_values()}
     text = json.dumps(rep, ensure_ascii=False, indent=1)
     if a.out:
         Path(a.out).write_text(text + "\n", encoding="utf-8")

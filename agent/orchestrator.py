@@ -319,6 +319,9 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             carry = list(dict.fromkeys(
                 v["notice_id"] for v in verdicts if v.get("verdict") and v["verdict"] != "NOT_ELIGIBLE"
             ))[:CARRY_TOP]
+        elif name == "graph_query" and done.get("notice_ids"):
+            # 그래프가 찾은 공고를 다음 단계(공고 질의)의 범위로 넘긴다(명세 G3(a), 2026-12-13). 화면이 지목한 공고가 있으면 그쪽이 우선
+            carry = list(dict.fromkeys(done["notice_ids"]))[:CARRY_TOP]
         outcome = done.get("outcome") or "held"
         _emit("agent", name=name, status="end", step=step + 1, outcome=outcome, reason_code=done.get("reason_code"))
         run = {"name": name, "outcome": outcome, "reason_code": done.get("reason_code"), "provider": done.get("provider"),

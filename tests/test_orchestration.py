@@ -276,6 +276,31 @@ class TestGraphQueryWorker(unittest.TestCase):
         self.assertEqual([e for e in ev if e["type"] == "route" and e["method"] == "replan"], [])
         self.assertEqual(ev[-1]["agents"], ["graph_query"])
 
+    def test_graph_notice_ids_scope_next_notice_qa(self):
+        """명세 G3(a)(2026-12-13): 계획이 [graph_query, notice_qa]면 그래프가 찾은 공고(최대 3개)를 공고 질의 범위로 넘긴다."""
+        from types import SimpleNamespace
+
+        from agent.orchestrator import build_orchestrator, run_orchestrated
+
+        class PlanRouter:
+            async def generate(self, role, messages, schema=None):
+                if schema.__name__ == "GuardVerdict":  # 입력 2층이 부르면 통과
+                    return SimpleNamespace(parsed=schema(block=False), text="", provider="fake")
+                return SimpleNamespace(parsed=schema(agents=["notice_qa", "graph_query"]), text="", provider="fake")
+
+        async def graph(req):
+            self.calls.append(("graph_query", req))
+            yield {"type": "token", "text": "행"}
+            yield {"type": "done", "outcome": "answered", "reason_code": None, "tools_used": ["text2cypher"],
+                   "notice_ids": ["G1", "G2", "G1", "G3", "G4"]}
+
+        self.calls = []
+        runners = {n: fake_runner(n, "answered", calls=self.calls) for n in ("eligibility", "notice_qa", "definition")}
+        runners["graph_query"] = graph
+        ev = collect(run_orchestrated(build_orchestrator(runners, PlanRouter()), {"question": "경상권 1인 창조기업 공고"}))
+        self.assertEqual(ev[-1]["agents"], ["graph_query", "notice_qa"])
+        self.assertEqual(self.calls[-1][1]["notice_ids"], ["G1", "G2", "G3"])
+
     def test_make_runners_falls_back_to_notice_qa_without_cypher_app(self):
         from agent.orchestrator import AGENTS, RoutePlan, make_runners
 

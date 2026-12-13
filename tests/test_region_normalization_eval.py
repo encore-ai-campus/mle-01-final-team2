@@ -99,3 +99,27 @@ class ValueParsingTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AmbiguityCasesV2Test(unittest.TestCase):
+    """모호·예외 지역명(강사 피드백 ④, 2026-12-13). 기대값은 지역 자료만 근거. 2026-12-13 값을 하한으로 둔다."""
+
+    CASES = ev.ROOT / "tests" / "fixtures" / "region_ambiguity_cases_v2.json"
+
+    def test_fixture_integrity(self):
+        g = label_eval.rg()
+        for c in json.loads(self.CASES.read_text(encoding="utf-8"))["cases"]:
+            self.assertIn(c["expected"], ("code", "ambiguous", "unresolved"), c)
+            self.assertTrue(c.get("basis"), c)
+            if c["expected"] == "code":
+                self.assertIn(c["code"], g.nodes, c)
+                self.assertNotIn(c["code"], g.retired, c)
+            if c["expected"] == "ambiguous":
+                self.assertGreaterEqual(len(c["candidates"]), 2, c)
+
+    def test_resolver_never_commits_wrongly(self):
+        res = ev.evaluate_regions(self.CASES)["resolvers"]["label_eval.resolve_region"]
+        self.assertEqual(res["precision"], 1.0)
+        self.assertEqual(res["ambiguity_abstain"], 1.0)
+        self.assertEqual(res["unresolved_abstain"], 1.0)
+        self.assertGreaterEqual(res["recall"], 0.88)  # 못 푸는 것: 전라북도(옛 이름)·'서울특별시 전역'·경상권(공고 정의 묶음)

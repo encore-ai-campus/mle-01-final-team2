@@ -1,0 +1,274 @@
+{
+ "description": "모호·예외 지역명 시험(강사 피드백 ④, 2026-12-13). 형식은 region_normalization_cases.json과 같다. 기대값은 data/사전/지역_코드표.csv(헤더 1행)와 data/ref/region_groups.json만 근거로 적었다. 해석기 출력을 보고 정하지 않았다.",
+ "expected_kinds": {
+  "code": "한 지역(또는 묶음)으로 정해져야 한다",
+  "ambiguous": "이름만으로는 여러 지역이라 확정하면 안 된다",
+  "unresolved": "지금 있는 지역으로 옮길 수 없다. 확정하면 안 된다"
+ },
+ "cases": [
+  {
+   "surface": "경기 광주시",
+   "kind": "sido_sigungu",
+   "expected": "code",
+   "code": "REGION:4161000000",
+   "basis": "코드표 131행 경기도 광주시. 옛 광주광역시와 헷갈리기 쉬운 이름"
+  },
+  {
+   "surface": "경기도 광주시",
+   "kind": "sido_sigungu",
+   "expected": "code",
+   "code": "REGION:4161000000",
+   "basis": "코드표 131행"
+  },
+  {
+   "surface": "경기 광주",
+   "kind": "sido_sigungu_nosuffix",
+   "expected": "code",
+   "code": "REGION:4161000000",
+   "basis": "경기 안에서 '광주'는 광주시 하나뿐(131행)"
+  },
+  {
+   "surface": "광주광역시",
+   "kind": "legacy_full",
+   "expected": "code",
+   "code": "REGION_GROUP:GWANGJU_OLD",
+   "basis": "코드표 291행 폐지·MERGED_INTO 1200000000. 약칭 '광주'와 같은 뜻으로 legacy 묶음(region_groups GWANGJU_OLD)"
+  },
+  {
+   "surface": "전남광주통합특별시",
+   "kind": "sido_full",
+   "expected": "code",
+   "code": "REGION:1200000000",
+   "basis": "코드표 4행"
+  },
+  {
+   "surface": "전남광주",
+   "kind": "abbr",
+   "expected": "code",
+   "code": "REGION:1200000000",
+   "basis": "region_groups sido_abbreviations '전남광주'"
+  },
+  {
+   "surface": "대구 군위군",
+   "kind": "sido_sigungu",
+   "expected": "code",
+   "code": "REGION:2772000000",
+   "basis": "코드표 92행 대구광역시 군위군(2023 편입)"
+  },
+  {
+   "surface": "강원도",
+   "kind": "legacy_full",
+   "expected": "code",
+   "code": "REGION:5100000000",
+   "basis": "옛 이름. 코드표 17행 강원특별자치도. 약칭 '강원'"
+  },
+  {
+   "surface": "전라북도",
+   "kind": "legacy_full",
+   "expected": "code",
+   "code": "REGION:5200000000",
+   "basis": "옛 이름. 코드표 18행 전북특별자치도. 약칭 '전북'"
+  },
+  {
+   "surface": "강원 고성",
+   "kind": "sido_sigungu_nosuffix",
+   "expected": "code",
+   "code": "REGION:5182000000",
+   "basis": "코드표 220행 강원특별자치도 고성군"
+  },
+  {
+   "surface": "경남 고성",
+   "kind": "sido_sigungu_nosuffix",
+   "expected": "code",
+   "code": "REGION:4882000000",
+   "basis": "코드표 195행 경상남도 고성군"
+  },
+  {
+   "surface": "세종시",
+   "kind": "sido_variant",
+   "expected": "code",
+   "code": "REGION:3600000000",
+   "basis": "코드표 10행 세종특별자치시, 약칭 '세종'"
+  },
+  {
+   "surface": "제주도",
+   "kind": "sido_variant",
+   "expected": "code",
+   "code": "REGION:5000000000",
+   "basis": "코드표 16행 제주특별자치도, 약칭 '제주'"
+  },
+  {
+   "surface": "제주 제주시",
+   "kind": "sido_sigungu",
+   "expected": "code",
+   "code": "REGION:5011000000",
+   "basis": "코드표 202행"
+  },
+  {
+   "surface": "수원시 팔달구",
+   "kind": "si_gu",
+   "expected": "code",
+   "code": "REGION:4111500000",
+   "basis": "코드표 250행 경기도 수원시 팔달구(일반구)"
+  },
+  {
+   "surface": "경기 수원시 팔달구",
+   "kind": "sido_si_gu",
+   "expected": "code",
+   "code": "REGION:4111500000",
+   "basis": "코드표 250행. 세 단어 주소"
+  },
+  {
+   "surface": "충북 청주시 흥덕구",
+   "kind": "sido_si_gu",
+   "expected": "code",
+   "code": "REGION:4311300000",
+   "basis": "코드표 274행"
+  },
+  {
+   "surface": "경북 포항시 남구",
+   "kind": "sido_si_gu",
+   "expected": "code",
+   "code": "REGION:4711100000",
+   "basis": "코드표 278행. '남구'는 단독으로는 동명"
+  },
+  {
+   "surface": "서울 강서구",
+   "kind": "sido_sigungu",
+   "expected": "code",
+   "code": "REGION:1150000000",
+   "basis": "코드표 32행"
+  },
+  {
+   "surface": "부산 강서구",
+   "kind": "sido_sigungu",
+   "expected": "code",
+   "code": "REGION:2644000000",
+   "basis": "코드표 79행"
+  },
+  {
+   "surface": "전북 전주",
+   "kind": "sido_sigungu_nosuffix",
+   "expected": "code",
+   "code": "REGION:5211000000",
+   "basis": "코드표 222행 전주시"
+  },
+  {
+   "surface": "인천 미추홀구",
+   "kind": "sido_sigungu",
+   "expected": "code",
+   "code": "REGION:2817700000",
+   "basis": "코드표 241행(옛 남구 후계)"
+  },
+  {
+   "surface": "서울특별시 전역",
+   "kind": "noise_token",
+   "expected": "code",
+   "code": "REGION:1100000000",
+   "basis": "'전역'은 지역 이름이 아니라 시도 전체를 뜻하는 말"
+  },
+  {
+   "surface": "경상권",
+   "kind": "group",
+   "expected": "code",
+   "code": "REGION_GROUP:GYEONGSANG",
+   "basis": "region_groups 경상권(공고 KSTARTUP:179834 정의, 미검수)"
+  },
+  {
+   "surface": "강서",
+   "kind": "same_name_nosuffix",
+   "expected": "ambiguous",
+   "candidates": [
+    "REGION:1150000000",
+    "REGION:2644000000"
+   ],
+   "basis": "서울·부산 강서구"
+  },
+  {
+   "surface": "북구",
+   "kind": "same_name",
+   "expected": "ambiguous",
+   "candidates": [
+    "REGION:1230000000",
+    "REGION:2632000000",
+    "REGION:2723000000",
+    "REGION:3120000000",
+    "REGION:4711300000"
+   ],
+   "basis": "부산·대구·울산·경북 포항시 등 여러 곳"
+  },
+  {
+   "surface": "광주 남구",
+   "kind": "legacy_sigungu",
+   "expected": "code",
+   "code": "REGION:1227000000",
+   "basis": "region_groups GWANGJU_OLD 구성원 중 남구는 1227000000 하나(묶음 안에서 좁히면 하나로 정해진다). 처음엔 모호로 적었다가 구성원 목록을 다시 보고 고침"
+  },
+  {
+   "surface": "경북 군위군",
+   "kind": "moved",
+   "expected": "unresolved",
+   "basis": "군위군은 2023년 대구로 편입. 코드표에 경상북도 군위군 없음. 옛 표기를 대구 군위군으로 옮길지는 팀 결정"
+  },
+  {
+   "surface": "경기 고성",
+   "kind": "mismatch",
+   "expected": "unresolved",
+   "basis": "고성은 강원·경남에만 있다(220·195행)"
+  },
+  {
+   "surface": "도내",
+   "kind": "context",
+   "expected": "unresolved",
+   "basis": "공고 기관의 시도가 있어야 정해진다. 표기만으로는 확정 불가"
+  },
+  {
+   "surface": "관내",
+   "kind": "context",
+   "expected": "unresolved",
+   "basis": "도내와 같음"
+  },
+  {
+   "surface": "수도권",
+   "kind": "unknown_group",
+   "expected": "unresolved",
+   "basis": "region_groups에 수도권 묶음 없음"
+  },
+  {
+   "surface": "비수도권",
+   "kind": "negation",
+   "expected": "unresolved",
+   "basis": "부정 표현. 지역 하나로 옮길 수 없음"
+  },
+  {
+   "surface": "충청권",
+   "kind": "unknown_group",
+   "expected": "unresolved",
+   "basis": "region_groups에 충청권 묶음 없음"
+  },
+  {
+   "surface": "광역시",
+   "kind": "unknown",
+   "expected": "unresolved",
+   "basis": "행정 단계 이름일 뿐 지역이 아님"
+  },
+  {
+   "surface": "해외",
+   "kind": "unknown",
+   "expected": "unresolved",
+   "basis": "국외. 지역 코드 없음"
+  },
+  {
+   "surface": "서울 외",
+   "kind": "negation",
+   "expected": "unresolved",
+   "basis": "제외 표현"
+  },
+  {
+   "surface": "전국(서울 제외)",
+   "kind": "negation",
+   "expected": "unresolved",
+   "basis": "전국에서 서울을 뺀 범위. 지역 하나로 옮길 수 없음"
+  }
+ ]
+}
