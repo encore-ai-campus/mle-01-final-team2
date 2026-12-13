@@ -134,12 +134,15 @@ async def run_graph_query(
     rows = r["rows"]
     reason = r["reason_code"]
     outcome = r["outcome"]
+    # 결과 행의 공고 id(있으면). 오케스트레이터가 다음 단계(공고 질의)의 검색 범위로 넘긴다(명세 G3(a), 2026-12-13)
+    notice_ids = list(dict.fromkeys(str(x["notice_id"]) for x in rows if isinstance(x, dict) and x.get("notice_id")))
 
     yield {
         "type": "retrieval",
         "agent": AGENT,
         "mode": "graph",
         "count": len(rows),
+        **({"notice_ids": notice_ids[:SHOW]} if notice_ids else {}),
     }
 
     tools_used = list(r["tools_used"] or [])
@@ -180,5 +183,6 @@ async def run_graph_query(
         "provider": r["provider"],
         "fallback_depth": None,
         "prompt_version": PROMPT_VERSION,
+        **({"notice_ids": notice_ids} if notice_ids and outcome == "answered" else {}),
         **({"failures": failures} if failures else {}),
     }

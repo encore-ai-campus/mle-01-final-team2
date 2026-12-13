@@ -596,3 +596,7 @@ uv run python tools/eval_text2sql.py run --out-dir data/eval/text2cypher/v2/sql/
 uv run python tools/eval_text2sql.py report --out-dir data/eval/text2cypher/v2/sql/20261211
 ```
 예상 호출 수: 73문항 × 2팔 × 3회 = 438회(검사 거부 시 재작성 1회 추가). 14.1·14.3의 신뢰구간·짝 비교는 `report.json`에 없는 계산이라 `uv run python tools/text2sql_hop_report.py <out-dir>`로 따로 구했다(Wilson 점수 구간, 문항별 3회 중 2회 이상 정답을 맞음으로 본 정확 McNemar).
+
+## 15. 5 hop 이상 61문항으로 다시 비교(2026-12-13)
+
+v2의 5 hop 이상 35문항에 새 26문항을 더해 61문항(`data/eval/text2cypher/v3/questions_5hop.jsonl`)으로 같은 설정(14절)을 다시 돌렸다. 그래프 168/183 = 0.918, SQL 168/183 = 0.918. 문항 단위로 그래프만 맞힌 것 3, SQL만 1(정확 McNemar p = 0.625). **우위 없음.** 쿼리 줄 수 중앙값은 6 대 25. 자세한 내용: `docs/EVAL_강사피드백_후속측정_20261213.md` 3절
