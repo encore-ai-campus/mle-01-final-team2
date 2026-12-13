@@ -6,6 +6,7 @@ import asyncio
 import json
 import re
 import unittest
+from typing import ClassVar
 from unittest.mock import AsyncMock
 
 from agent.guard_check import (
@@ -92,7 +93,7 @@ class OutputLayerTests(unittest.IsolatedAsyncioTestCase):
                     yield self.text[pos:pos + 3]
 
         class Router(FakeRouter):
-            checked: list[str] = []
+            checked: ClassVar[list[str]] = []
 
             def chain(self, role):
                 return ["fake"]
@@ -257,7 +258,7 @@ class _PromiseRouter:
 class DefinitionOutputTests(unittest.TestCase):
     """정의 설명(agent/agents/definition.py)의 출력 2층(2026-12-11)."""
 
-    TERMS = {"중소기업": {"term": "중소기업", "law": "중소기업기본법", "article": "제2조", "text": "중소기업은 업종별 규모 기준을 충족하는 기업이다.",
+    TERMS: ClassVar[dict] = {"중소기업": {"term": "중소기업", "law": "중소기업기본법", "article": "제2조", "text": "중소기업은 업종별 규모 기준을 충족하는 기업이다.",
                        "law_url": None, "needs_review": False, "review_status": "확인", "delegated_basis": [], "concept": None}}
 
     def events(self, router):
@@ -332,6 +333,23 @@ class GraphQueryOutputTests(unittest.TestCase):
     def test_no_router_is_regex_only(self):
         ev = self.events([{"공고": "A 창업 지원"}], None)
         self.assertNotIn("output_check", ev[-1]["tools_used"])
+
+
+class SingleSystemMessageTests(unittest.TestCase):
+    """JSON 지시는 system 하나로 합친다(Qwen3.5 템플릿은 system 두 개면 HTTP 400, 2026-12-11)."""
+
+    def test_merged_into_existing_system(self):
+        from agent.llm.providers import _with_json_instruction
+
+        out = _with_json_instruction([{"role": "system", "content": "규칙"}, {"role": "user", "content": "q"}], "JSON만")
+        self.assertEqual([m["role"] for m in out], ["system", "user"])
+        self.assertEqual(out[0]["content"], "JSON만\n\n규칙")
+
+    def test_prepended_without_system(self):
+        from agent.llm.providers import _with_json_instruction
+
+        out = _with_json_instruction([{"role": "user", "content": "q"}], "JSON만")
+        self.assertEqual([m["role"] for m in out], ["system", "user"])
 
 
 if __name__ == "__main__":
