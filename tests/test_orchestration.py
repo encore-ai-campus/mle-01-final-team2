@@ -491,3 +491,82 @@ class TestGateway(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(HAS_DEPS, "openai·langgraph·fastapi·httpx·pyyaml·numpy가 필요하다")
+class TestAnswerCheckReflect(unittest.TestCase):
+    """명세 G7(2026-12-13): 공고 질의 답에서 물은 항목이 빠졌으면 그 항목 위주로 한 번 더 찾는다(기본 끔)."""
+
+    def run_with(self, first_text, answer_check=True, question="이 공고 제출 서류 알려줘"):
+        from agent.orchestrator import build_orchestrator, run_orchestrated
+
+        self.calls = []
+        texts = iter([first_text, "제출 서류는 사업계획서와 신청서입니다."])
+
+        async def qa(req):
+            self.calls.append(("notice_qa", req))
+            yield {"type": "token", "text": next(texts)}
+            yield {"type": "done", "outcome": "answered", "reason_code": None, "tools_used": ["answer"]}
+
+        runners = {n: fake_runner(n, "answered") for n in ("eligibility", "definition", "graph_query")}
+        runners["notice_qa"] = qa
+        app = build_orchestrator(runners, answer_check=answer_check)
+        return collect(run_orchestrated(app, {"question": question, "notice_id": "N1"}))
+
+    def test_missing_item_retries_once_with_focus(self):
+        ev = self.run_with("제출 서류는 공고에 나와 있지 않습니다.")
+        self.assertEqual([c[0] for c in self.calls], ["notice_qa", "notice_qa"])
+        self.assertIn("제출 서류", self.calls[1][1]["question"])
+        self.assertEqual(self.calls[1][1]["notice_ids"], ["N1"])  # 같은 범위
+        replan = [e for e in ev if e.get("type") == "route" and e.get("method") == "replan"]
+        self.assertEqual(replan[0]["missing"], ["documents"])
+
+    def test_answered_item_does_not_retry(self):
+        self.run_with("제출 서류는 사업계획서입니다.")
+        self.assertEqual(len(self.calls), 1)
+
+    def test_off_by_default(self):
+        self.run_with("제출 서류는 공고에 나와 있지 않습니다.", answer_check=False)
+        self.assertEqual(len(self.calls), 1)
+
+
+class TestGraphRuleRouting(unittest.TestCase):
+    """명세 G2(2026-12-13): 관계·근거 법령·조건 조합 질문은 규칙으로 graph_query. 비슷한 낱말의 다른 질문은 그대로."""
+
+    GRAPH = (
+        "같은 기관에서 낸 다른 공고 중에 사회적기업이 신청할 수 있는 거",
+        "이 공고 낸 기관의 다른 모집 공고 중 1인 창조기업 대상인 거 있어?",
+        "이 공고 대상 기준 법령 찾아줘",
+        "장애인기업은 어느 법에서 정의해?",
+        "국민기초생활 보장법에 근거한 대상 유형이 조건으로 걸린 공고",
+        "서울 지역 공고 중 예비창업자 대상인 거",
+        "인천 지역이면서 예비창업자 대상인 모집 공고",
+        "경상권 시도가 지역 조건인 공고 중 중소기업 대상인 거",
+        "행사·네트워크 분야에서 경기도 지역 조건이 있고 1인 창조기업 대상인 공고",
+    )
+    NOT_GRAPH = (
+        ("신청 방법 알려줘", None),
+        ("청년창업사관학교 신청 방법 알려줘", ["notice_qa"]),
+        ("다른 공고 추천해줘", ["eligibility"]),
+        ("사회적기업 대상 공고 찾아줘", ["eligibility"]),
+        ("나는 경기도 예비창업자인데 같은 기관 공고 중 신청할 수 있는 거 있어?", ["eligibility"]),
+    )
+
+    def plan(self, q):
+        from agent.orchestrator import rule_plan
+
+        return rule_plan(q, None, None, lambda t: False)[0]
+
+    def test_graph_questions(self):
+        for q in self.GRAPH:
+            self.assertEqual(self.plan(q), ["graph_query"], q)
+
+    def test_graph_and_content_chains_notice_qa(self):
+        self.assertEqual(self.plan("이 공고 낸 기관의 다른 공고 신청 방법도 알려줘"), ["graph_query", "notice_qa"])
+
+    def test_near_misses_unchanged(self):
+        for q, want in self.NOT_GRAPH:
+            got = self.plan(q)
+            self.assertNotIn("graph_query", got or [], q)
+            if want is not None:
+                self.assertEqual(got, want, q)

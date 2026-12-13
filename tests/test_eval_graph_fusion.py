@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import unittest
 
+from agent.rag import graph_boost as GB
 from tools import eval_graph_fusion as F
 
 NODES = [
@@ -26,7 +27,7 @@ EDGES = [
 
 class GraphIndexTests(unittest.TestCase):
     def setUp(self):
-        self.g = F.GraphIndex(NODES, EDGES, {"예비 창업자": "AT:예비창업자"})
+        self.g = GB.GraphIndex(NODES, EDGES, {"예비 창업자": "AT:예비창업자"})
 
     def test_entities_prefer_longest_name(self):
         ent = self.g.entities("초기창업기업 공간 입주", set())
@@ -44,6 +45,30 @@ class GraphIndexTests(unittest.TestCase):
         self.assertEqual([c["notice_id"] for _, c in F.fuse(base, self.g, ent, 8, 30)], ["A", "B"])
         empty = {"concepts": set(), "regions": set(), "cats": set()}
         self.assertIs(F.fuse(base, self.g, empty, 8, 30), base)
+
+
+class GraphBoostTests(unittest.TestCase):
+    """운영 경로(HybridRetriever.graph_boost)에서 쓰는 GraphBoost.apply."""
+
+    def setUp(self):
+        self.boost = GB.GraphBoost(GB.GraphIndex(NODES, EDGES), rg=None, weight=8, k=30)
+        self.boost.entities = lambda q: self.boost.index.entities(q, set())  # 시도 찾기는 지역 자료가 필요해 뺀다
+
+    def test_apply_reorders_rows_and_marks_graph_part(self):
+        rows = [{"chunk": {"notice_id": "B"}, "score": 0.5}, {"chunk": {"notice_id": "A"}, "score": 0.4}]
+        out = self.boost.apply("예비창업자 지원", rows)
+        self.assertEqual([r["chunk"]["notice_id"] for r in out], ["A", "B"])
+        self.assertGreater(out[0]["graph"], 0)
+        self.assertNotIn("graph", out[1])
+
+    def test_apply_noop_without_entities_or_weight(self):
+        rows = [{"chunk": {"notice_id": "B"}, "score": 0.5}]
+        self.assertIs(self.boost.apply("아무 말", rows), rows)
+        self.boost.weight = 0
+        self.assertIs(self.boost.apply("예비창업자", rows), rows)
+
+    def test_load_off_when_weight_zero(self):
+        self.assertIsNone(GB.load(0, 30))
 
 
 class CvTests(unittest.TestCase):

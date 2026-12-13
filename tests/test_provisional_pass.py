@@ -80,3 +80,16 @@ def test_targets_lists_open_unreviewed_only():
                                    {"notice_id": "D", "text_requirements": "unparsed", "closed": True}],
                           is_listed=lambda n: not n.get("closed"))
     assert [r["notice_id"] for r in P.targets(eng)] == ["A", "C"]
+
+
+def test_min_satisfied_keeps_results_without_checked_conditions():
+    """확인한 조건 하한(2026-12-13): 1이면 충족 확인 조건이 없는 공고는 올리지 않는다. 기본 0은 예전과 같다."""
+    from tools.graphrag.evaluator import SAT, CondResult
+
+    sat = CondResult(cond_id="c1", attribute="region", status=SAT, strength="hard", reason="")
+    none, one = _r(), {**_r(), "conditions": [sat]}
+    env = {**ON, P.MIN_ENV: "1"}
+    assert P.apply(none, env) is none
+    assert P.apply(one, env)["verdict"] == "ELIGIBLE"
+    assert P.apply(none, ON)["verdict"] == "ELIGIBLE"  # 기본(하한 없음)
+    assert P.min_satisfied({P.MIN_ENV: "x"}) == 0

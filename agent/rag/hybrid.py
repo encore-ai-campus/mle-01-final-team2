@@ -61,6 +61,7 @@ class HybridRetriever:
         self.k = k
         self.w_bm25 = w_bm25
         self.w_dense = w_dense
+        self.graph_boost = None  # agent/rag/graph_boost.GraphBoost(RAG_GRAPH_BOOST>0일 때만, 기본 끔)
 
         self._valid_dense_ids = (
             frozenset(valid_dense_ids)
@@ -512,7 +513,15 @@ class HybridRetriever:
         hits = sorted(
             rows.values(),
             key=lambda row: -row["score"],
-        )[:top]
+        )
+
+        if self.graph_boost is not None:  # 그래프 신호를 셋째 순위로 더한다(기본 끔)
+            try:
+                hits = self.graph_boost.apply(query, hits)
+            except Exception as e:  # noqa: BLE001 - 그래프 신호 장애는 기본 순위로 돌아간다
+                log.warning("graph boost failed (%s)", type(e).__name__)
+
+        hits = hits[:top]
 
         return {
             "mode": mode,
@@ -842,5 +851,10 @@ def from_env(
         valid_dense_ids=valid_ids,
     )
     retriever.source = source
+    weight = float(os.getenv("RAG_GRAPH_BOOST", "0") or 0)
+    if weight:
+        from .graph_boost import load as load_graph_boost
+        retriever.graph_boost = load_graph_boost(weight, cfg.rrf_k)
+        log.info("graph boost %s (w=%s)", "on" if retriever.graph_boost else "off", weight)
 
     return retriever

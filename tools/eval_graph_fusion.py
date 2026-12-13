@@ -24,8 +24,8 @@ from __future__ import annotations
 import argparse
 import json
 import random
-import re
 import sys
+import time
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
@@ -37,92 +37,38 @@ sys.path.insert(0, str(ROOT / "tools"))
 CACHE = ROOT / "data/eval/embedding_compare"
 MODEL = "embeddinggemma-2-ft-nat"
 PROD = {"k": 30, "w_bm25": 1.0, "w_dense": 8.0}
-SPLIT = re.compile(r"[ㆍ·()/\s]+")
+from agent.rag.graph_boost import GraphIndex, fuse, jsonl  # 운영과 같은 구현을 잰다
 
 
-def _jsonl(p: Path) -> list[dict]:
-    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
+class OnnxCrossEncoder:
+    """로컬 ONNX cross-encoder 채점기(평가용). 내려받지 않고 HF 캐시 스냅샷의 onnx/model.onnx와 tokenizer.json만 읽는다.
+    운영 리랭커(agent/rag/rerank.py, sentence-transformers)와 같은 모델의 첫 로짓을 점수로 쓴다."""
 
+    def __init__(self, model_id: str, max_length: int = 512):
+        import onnxruntime as ort
+        from tokenizers import Tokenizer
 
-class GraphIndex:
-    """로컬 그래프에서 공고별 개념·분야·지역 집합과 질문 속 개체 찾기."""
+        snaps = sorted((Path.home() / ".cache/huggingface/hub" / f"models--{model_id.replace('/', '--')}" / "snapshots").glob("*/onnx/model.onnx"))
+        if not snaps:
+            raise FileNotFoundError(f"{model_id}: 로컬 ONNX 없음")
+        d = snaps[-1].parents[1]
+        self.name = model_id
+        self.tok = Tokenizer.from_file(str(d / "tokenizer.json"))
+        self.tok.enable_truncation(max_length)
+        self.tok.enable_padding()
+        self.sess = ort.InferenceSession(str(snaps[-1]), providers=["CPUExecutionProvider"])
+        self.inputs = {i.name for i in self.sess.get_inputs()}
 
-    def __init__(self, nodes: list[dict], edges: list[dict], aliases: dict[str, str] | None = None):
-        self.concept_name = {n["concept_id"]: n["name"] for n in nodes if n.get("label") == "Concept"}
-        self.region_ids = {n["concept_id"] for n in nodes if n.get("label") == "Concept" and n.get("scheme") == "REGION"}
-        self.cat_name = {n.get("category_id") or n.get("id") or n.get("name"): n["name"] for n in nodes if n.get("label") == "SupportCategory"}
-        out = defaultdict(list)
-        for e in edges:
-            out[(e["type"], e["from"])].append(e["to"])
-        self.parent = {e["from"]: e["to"] for e in edges if e["type"] == "WITHIN"}
-        self.notice_concepts: dict[str, set[str]] = defaultdict(set)
-        self.notice_regions: dict[str, set[str]] = defaultdict(set)
-        self.notice_cats: dict[str, set[str]] = defaultdict(set)
-        for n in nodes:
-            if n.get("label") != "Notice":
-                continue
-            nid = n["notice_id"]
-            for cat in out[("IN_SUPPORT_CATEGORY", nid)]:
-                self.notice_cats[nid].add(self.cat_name.get(cat, cat))
-            stack = list(out[("HAS_REQUIREMENT", nid)])
-            seen = set()
-            while stack:  # 요건 → 조건(→ 자식 조건)
-                x = stack.pop()
-                if x in seen:
-                    continue
-                seen.add(x)
-                stack += out[("HAS_CONDITION", x)] + out[("HAS_CHILD", x)]
-                for k in out[("ABOUT", x)]:
-                    (self.notice_regions if k in self.region_ids else self.notice_concepts)[nid].add(k)
-        names = {name: cid for cid, name in self.concept_name.items() if cid not in self.region_ids and len(name) >= 2}
-        for a, cid in (aliases or {}).items():
-            if cid in self.concept_name and cid not in self.region_ids and len(a) >= 2:
-                names.setdefault(a, cid)
-        self.concept_terms = sorted(names.items(), key=lambda t: -len(t[0]))  # 긴 이름 먼저(초기창업기업 > 창업기업)
-        self.cat_terms = sorted({(w, name) for name in self.notice_cats_all() for w in SPLIT.split(name) if len(w) >= 2}, key=lambda t: -len(t[0]))
+    def score(self, query: str, texts: list[str]) -> list[float]:
+        import numpy as np
 
-    def notice_cats_all(self) -> set[str]:
-        return {c for s in self.notice_cats.values() for c in s}
-
-    def ancestors(self, rid: str) -> set[str]:
-        out, x = set(), rid
-        while x in self.parent and x not in out:
-            out.add(x)
-            x = self.parent[x]
-        return out | {x}
-
-    def entities(self, q: str, sidos: set[str]) -> dict:
-        concepts, rest = set(), q
-        for term, cid in self.concept_terms:
-            if term in rest:
-                concepts.add(cid)
-                rest = rest.replace(term, " ")  # 겹치는 짧은 이름이 다시 걸리지 않게
-        cats = {name for w, name in self.cat_terms if w in q}
-        return {"concepts": concepts, "regions": set(sidos), "cats": cats}
-
-    def score(self, nid: str, ent: dict) -> int:
-        s = 0
-        if ent["concepts"] and ent["concepts"] & self.notice_concepts.get(nid, set()):
-            s += 1
-        if ent["regions"] and any(ent["regions"] & self.ancestors(r) for r in self.notice_regions.get(nid, set())):
-            s += 1
-        if ent["cats"] and ent["cats"] & self.notice_cats.get(nid, set()):
-            s += 1
-        return s
-
-
-def fuse(base_hits: list[tuple[float, dict]], g: GraphIndex, ent: dict, w_graph: float, k: int) -> list[tuple[float, dict]]:
-    """기본 RRF 결과(점수 내림차순)에 그래프 순위를 더한다. 신호가 없으면 그대로."""
-    if not w_graph or not any(ent.values()):
-        return base_hits
-    nscore = {}
-    for _, c in base_hits:
-        nscore.setdefault(c["notice_id"], g.score(c["notice_id"], ent))
-    order = [i for i, (_, c) in enumerate(base_hits) if nscore[c["notice_id"]] > 0]
-    order.sort(key=lambda i: (-nscore[base_hits[i][1]["notice_id"]], i))
-    grank = {i: r for r, i in enumerate(order, 1)}
-    out = [(s + (w_graph / (k + grank[i]) if i in grank else 0.0), c) for i, (s, c) in enumerate(base_hits)]
-    return sorted(out, key=lambda t: -t[0])
+        enc = self.tok.encode_batch([(query, t) for t in texts])
+        feed = {"input_ids": np.array([e.ids for e in enc], dtype=np.int64),
+                "attention_mask": np.array([e.attention_mask for e in enc], dtype=np.int64)}
+        if "token_type_ids" in self.inputs:
+            feed["token_type_ids"] = np.array([e.type_ids for e in enc], dtype=np.int64)
+        out = self.sess.run(None, {k: v for k, v in feed.items() if k in self.inputs})[0]
+        return [float(x) for x in out.reshape(len(texts), -1)[:, 0]]
 
 
 def cv_pick(per: dict[float, dict[str, float]], folds: int = 5, repeats: int = 20, seed: int = 0) -> dict:
@@ -141,7 +87,8 @@ def cv_pick(per: dict[float, dict[str, float]], folds: int = 5, repeats: int = 2
     return {"ndcg@10_cv": round(sum(vals) / len(vals), 4), "picked": dict(sorted(picks.items()))}
 
 
-def run(qrels_dir: Path, weights: list[float]) -> dict:
+def run(qrels_dir: Path, weights: list[float], pool_out: Path | None = None, pool_k: int = 10, rerank_model: str | None = None,
+        rerank_backend: str | None = None) -> dict:
     import numpy as np
     from embedding_compare import QueryVecs, mrr, paired_diff
     from graphrag import concept_aliases
@@ -154,9 +101,9 @@ def run(qrels_dir: Path, weights: list[float]) -> dict:
 
     eng = Engine()
     open_ids = {n["notice_id"] for n in eng.notices if eng.is_open(n)}
-    queries = [q for q in _jsonl(CACHE / "queries.jsonl") if q["kind"] == "normal"]
+    queries = [q for q in jsonl(CACHE / "queries.jsonl") if q["kind"] == "normal"]
     qrels: dict[str, dict] = {}
-    for r in _jsonl(qrels_dir / "qrels.jsonl"):
+    for r in jsonl(qrels_dir / "qrels.jsonl"):
         qrels.setdefault(r["qid"], {})[r["notice_id"]] = r["rel"]
     d = CACHE / MODEL
     ids = json.loads((d / "ids.json").read_text(encoding="utf-8"))
@@ -167,31 +114,58 @@ def run(qrels_dir: Path, weights: list[float]) -> dict:
     qmap = QueryVecs([q["query"] for q in queries], np.vstack([qv[order[q["qid"]]] for q in queries]))
     hy = HybridRetriever(eng.chunks, eng.bm25, dense, qmap, **PROD)
     aliases = {a: cid for a, cid in concept_aliases.spec()["aliases"].items() if cid}
-    g = GraphIndex(_jsonl(ROOT / "data/graph/nodes.jsonl"), _jsonl(ROOT / "data/graph/edges.jsonl"), aliases)
+    g = GraphIndex(jsonl(ROOT / "data/graph/nodes.jsonl"), jsonl(ROOT / "data/graph/edges.jsonl"), aliases)
 
-    per_w: dict[float, dict[str, float]] = {w: {} for w in weights}
-    agg: dict[float, list[dict]] = {w: [] for w in weights}
-    found = {}
+    reranker = None
+    if rerank_model:  # 명세 G4: ft-nat 기준 리랭커 재측정. 로컬에 받아 둔 모델만 쓴다(내려받지 않음)
+        from agent.rag.rerank import RERANK_POOL, CrossEncoderReranker, rerank_hits
+        reranker = OnnxCrossEncoder(rerank_model) if rerank_backend == "onnx" else CrossEncoderReranker(rerank_model)
+    labels = [str(w) for w in weights] + ([f"{w}+rerank" for w in weights] if reranker else [])
+    per_w: dict[str, dict[str, float]] = {k: {} for k in labels}
+    agg: dict[str, list[dict]] = {k: [] for k in labels}
+    rerank_ms: list[float] = []
+    found, pool = {}, {}
+
+    def record(label: str, qid: str, ranked: list[str]) -> None:
+        m = metrics(ranked, qrels.get(qid, {}))
+        m["mrr"] = mrr(ranked, qrels.get(qid, {}))
+        agg[label].append(m)
+        if m["ndcg@10"] is not None:
+            per_w[label][qid] = m["ndcg@10"]
+
     for q in queries:
         base = hy.search(q["query"], open_ids, top=200)
         ent = g.entities(q["query"], sidos_in_text(q["query"], eng.rg))
         found[q["qid"]] = {"query": q["query"], **{k: sorted(g.concept_name.get(x, x) for x in v) for k, v in ent.items()}}
         for w in weights:
-            ranked = [n for n, _ in notice_rank(fuse(base, g, ent, w, PROD["k"]), 50)]
-            m = metrics(ranked, qrels.get(q["qid"], {}))
-            m["mrr"] = mrr(ranked, qrels.get(q["qid"], {}))
-            agg[w].append(m)
-            if m["ndcg@10"] is not None:
-                per_w[w][q["qid"]] = m["ndcg@10"]
+            fused = fuse(base, g, ent, w, PROD["k"])
+            ranked = [n for n, _ in notice_rank(fused, 50)]
+            record(str(w), q["qid"], ranked)
+            # 기본·그래프 순위 상위 공고 중 판정 없는 것(판정 보강 풀). 기본 쪽도 넣어야 비교가 공정하다
+            for rank, nid in enumerate(ranked[:pool_k], 1):
+                if nid not in qrels.get(q["qid"], {}):
+                    r = pool.setdefault((q["qid"], nid), {"qid": q["qid"], "notice_id": nid, "found_by": ["graph_fusion"]})
+                    r["best_rank"] = min(r.get("best_rank", rank), rank)
+            if reranker:  # 운영과 같이 상위 RERANK_POOL 청크만 다시 매기고 나머지는 뒤에 그대로 둔다
+                t = time.perf_counter()
+                head = rerank_hits(reranker, q["query"], [{"chunk": c, "score": sc} for sc, c in fused[:RERANK_POOL]], RERANK_POOL)
+                rerank_ms.append((time.perf_counter() - t) * 1000)
+                rr = [(len(head) - i, h["chunk"]) for i, h in enumerate(head)] + [(-1.0, c) for _, c in fused[RERANK_POOL:]]
+                record(f"{w}+rerank", q["qid"], [n for n, _ in notice_rank(rr, 50)])
     res = {}
-    for w in weights:
-        res[str(w)] = {k: _mean([m[k] for m in agg[w]]) for k in ("ndcg@10", "recall@5", "mrr", "unjudged@10")}
-        if w:
-            res[str(w)]["ndcg@10_diff_vs_base"] = paired_diff(per_w[w], per_w[weights[0]])
+    for k in labels:
+        res[k] = {m: _mean([x[m] for x in agg[k]]) for m in ("ndcg@10", "recall@5", "mrr", "unjudged@10")}
+        if k != labels[0]:
+            res[k]["ndcg@10_diff_vs_base"] = paired_diff(per_w[k], per_w[labels[0]])
+    if pool_out:
+        pool_out.mkdir(parents=True, exist_ok=True)
+        rows = sorted(pool.values(), key=lambda r: (r["qid"], r["notice_id"]))
+        (pool_out / "pool_new.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
     with_signal = [qid for qid, f in found.items() if f["concepts"] or f["regions"] or f["cats"]]
     return {"measured_at": date.today().isoformat(), "qrels": str(qrels_dir.relative_to(ROOT)), "model": MODEL, "rrf": PROD,
             "queries": len(queries), "queries_with_graph_signal": len(with_signal), "weights": res,
-            "cv": cv_pick({w: per_w[w] for w in weights}), "entities": found}
+            "cv": cv_pick({w: per_w[str(w)] for w in weights}), "reranker": rerank_model,
+            "rerank_ms_p50": sorted(rerank_ms)[len(rerank_ms) // 2] if rerank_ms else None, "entities": found}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -199,13 +173,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--qrels-dir", type=Path, default=ROOT / "data/eval/retrieval/v1_4_ftnat")
     ap.add_argument("--weights", default="0,0.5,1,2,4,8")
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--pool-out", type=Path, help="그래프 융합 상위 --pool-k 안의 판정 없는 쌍을 이 폴더 pool_new.jsonl로(embedding_compare.py augment --step judge가 읽는다)")
+    ap.add_argument("--pool-k", type=int, default=10)
+    ap.add_argument("--rerank-backend", default=None, help="onnx: 로컬에 ONNX 가중치만 있을 때")
+    ap.add_argument("--rerank", default=None, help="로컬 cross-encoder 이름(예: BAAI/bge-reranker-v2-m3). 주면 각 가중치에 +rerank 결과도 잰다")
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     weights = [float(x) for x in a.weights.split(",")]
     if weights[0] != 0:
         weights = [0.0, *weights]
-    rep = run(a.qrels_dir.resolve(), weights)
+    rep = run(a.qrels_dir.resolve(), weights, a.pool_out, a.pool_k, a.rerank, a.rerank_backend)
     text = json.dumps(rep, ensure_ascii=False, indent=1)
     if a.out:
         a.out.write_text(text + "\n", encoding="utf-8")

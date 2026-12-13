@@ -11,14 +11,18 @@
   - 사유에는 `REQ_UNPARSED`를 남기고 `PROVISIONAL_PASS`를 더한다
   - 그래서 화면·로그·평가에서 임시 통과를 따로 골라낼 수 있다
   - 발표 뒤 검수할 대상은 요건 검수 큐의 미검수 공고와 같다
+- 확인한 조건 하한(2026-12-13 추가, 팀 검토 전): `PROVISIONAL_PASS_MIN_SATISFIED=N`이면 사용자 입력으로 '충족'이 확인된
+  구조화 조건이 N개 이상일 때만 올린다. 기본 0은 예전과 같다. 1로 두면 구조화 조건이 하나도 없는 공고(아무것도 확인하지 않은
+  공고)는 '확인 필요'로 남는다. 영향 측정: tools/measure_provisional_impact.py
 """
 from __future__ import annotations
 
 import os
 
-from .evaluator import ELIGIBLE, NEEDS_CHECK
+from .evaluator import ELIGIBLE, NEEDS_CHECK, SAT
 
 ENV = "PROVISIONAL_PASS_UNREVIEWED"
+MIN_ENV = "PROVISIONAL_PASS_MIN_SATISFIED"
 REASON = "PROVISIONAL_PASS"
 _TRUE = ("1", "true", "yes", "on")
 
@@ -27,14 +31,25 @@ def enabled(env: dict | None = None) -> bool:
     return (env if env is not None else os.environ).get(ENV, "").strip().lower() in _TRUE
 
 
-def eligible_for(r: dict) -> bool:
-    """켜져 있으면 임시 통과로 올릴 결과인가(사유가 본문 미검수 하나뿐인 확인 필요)."""
-    return r.get("verdict") == NEEDS_CHECK and list(r.get("reasons") or []) == ["REQ_UNPARSED"]
+def min_satisfied(env: dict | None = None) -> int:
+    raw = (env if env is not None else os.environ).get(MIN_ENV, "").strip()
+    return int(raw) if raw.isdigit() else 0
+
+
+def satisfied_count(r: dict) -> int:
+    """사용자 입력으로 충족이 확인된 구조화 조건 수."""
+    return sum(1 for c in r.get("conditions") or [] if getattr(c, "status", None) == SAT or (isinstance(c, dict) and c.get("status") == SAT))
+
+
+def eligible_for(r: dict, min_sat: int = 0) -> bool:
+    """켜져 있으면 임시 통과로 올릴 결과인가(사유가 본문 미검수 하나뿐인 확인 필요 + 확인한 조건이 하한 이상)."""
+    return (r.get("verdict") == NEEDS_CHECK and list(r.get("reasons") or []) == ["REQ_UNPARSED"]
+            and satisfied_count(r) >= min_sat)
 
 
 def apply(r: dict, env: dict | None = None) -> dict:
     """평가 결과 하나에 임시 통과를 적용한다. 꺼져 있거나 대상이 아니면 그대로 돌려준다(원본은 바꾸지 않는다)."""
-    if not enabled(env) or not eligible_for(r):
+    if not enabled(env) or not eligible_for(r, min_satisfied(env)):
         return r
     return {**r, "verdict": ELIGIBLE, "provisional": True, "verdict_before": NEEDS_CHECK,
             "reasons": [*r["reasons"], REASON]}

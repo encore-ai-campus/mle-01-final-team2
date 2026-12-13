@@ -27,6 +27,7 @@
 from __future__ import annotations
 
 import operator
+import os
 import re
 from collections.abc import AsyncIterator, Callable
 from typing import Annotated, Any, Literal, TypedDict
@@ -36,6 +37,8 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from . import templates
+from .agents.notice_qa import REQUIREMENT_LABELS
+from .answer_check import focus_question, unanswered
 from .history import clean_history, last_user, reference_detail
 from .lc import build_input_rail, regex_step, tool_specs
 from .llm import AllProvidersFailed, LLMError, LLMRouter
@@ -74,6 +77,18 @@ _MY_PROFILE = re.compile(r"(내|제|나의|저의|우리\s*회사)\s*(조건|정
 _REQ_ASK = re.compile(r"(어떤|무슨)\s*(조건|자격|요건)|"
                       r"(신청|지원|참여)?\s*(자격|요건|조건)\s*(요건|조건)?(이|은|을|들이|들은)?\s*(뭐|무엇|어떻게\s*돼|알려|정리|요약|필요)|"
                       r"(있어야|갖춰야|충족해야|해당해야|돼야|되어야)\s*(신청|지원|참여|받을)")
+# 그래프 관계 말투(명세 G2, 2026-12-13, 팀 검토 전): 공고 사이 관계(같은 기관), 근거 법령, 지역·대상·분야를 함께 거는 조합 조회.
+# 판정(사용자 조건)이나 원문 내용으로는 답할 수 없는 질문만 고른다. 사용자 자신의 조건을 말하면(_PERSONAL) 판정이 먼저다.
+_GRAPH = re.compile(
+    # 같은 기관의 다른 공고
+    r"같은\s*(기관|주관|곳|부처)|(수행|주관|운영)\s*기관\s*같은|이\s*기관\s*공고|"
+    r"(기관|곳|여기)(에서|이|가|서)?\s*.{0,14}(다른|또\s*다른)\s*(모집|사업|공고)|"
+    # 근거 법령·법적 정의
+    r"(어떤|무슨|어느)\s*(?<![방편수])(법|법령|법률)(에서|에|을|이|으로)?\s*(근거|따|정의|기준|나와|나오|있)|근거\s*(?<![방편수])(법|법령|법률)|(?<![방편수])(법|법령|법률)\s*(찾아|알려|뭐|이름)|법적\s*(근거|정의)|"
+    r"(?<![방편수])(법|법령|법률)(에|상|에서)\s*(근거한|정의된|정한|따른|정의하는)|정의(를|한)?\s*(따르는|하는)\s*대상|(?<![방편수])(법|법령|법률)\s*정의\s*대상|"
+    # 지역·대상·분야 조합
+    r"지역\s*조건(인|이)?\s*(공고)?\s*(중|가운데|있고|붙은)|지역\s*공고\s*(중|가운데)|지역이면서|(권|권역)\s*공고\s*중|"
+    r"분야(에서|\s*공고\s*중)\s*.{0,20}(지역|대상)")
 DEF_WINDOW = 20  # 용어 뜻 말투 앞 이 글자 수 안에 용어가 있어야 '뜻 질문'으로 본다(다른 질문에 용어만 섞인 경우를 거른다)
 # v0.2b: 용어 바로 뒤에 붙는 짧은 뜻 말투("소상공인 범위", "협동조합의 의미", "마을기업 설명해줘", "청년이란 몇 살").
 # 흔한 낱말이라 용어가 바로 앞(DEF_NEAR_WINDOW 글자 안)에 있을 때만 본다.
@@ -155,6 +170,8 @@ class OrchState(TypedDict, total=False):
     last_notice_ids: list[str]  # 앞 답변이 가리킨 공고(화면이 보냄)
     ref_ids: list[str]          # 지시어("그 공고")로 푼 공고 id(하나)
     ref_how: dict               # 후보가 여럿일 때 고른 방식 {how: first|ordinal, position, candidates}
+    focus: list[str]            # 답 점검(G7)이 찾은 빠진 요구 항목. 있으면 다음 notice_qa가 그 항목 위주로 다시 찾는다
+    reflected: bool             # 답 점검으로 이미 한 번 다시 찾았음(최대 1회)
 
 
 def _emit(kind: str, **data) -> None:
@@ -172,6 +189,10 @@ def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_ter
         return ["profile"], "MY_PROFILE", "입력해 둔 내 조건을 묻는 질문(판정하지 않음)"
     asks_elig = bool(_ELIG.search(q)) or bool(_PERSONAL.search(q))
     qa, elig = bool(_QA.search(q)) or bool(_REQ_ASK.search(q)), asks_elig or _has_profile(profile)
+    if _GRAPH.search(q) and not _PERSONAL.search(q):  # G2: 관계·조합 조회는 그래프. 내용도 물으면 찾은 공고로 공고 질의를 잇는다(G3(a))
+        if _QA.search(q):
+            return ["graph_query", "notice_qa"], "GRAPH_AND_QA", "관계로 공고를 찾고 그 공고의 내용을 묻는 질문"
+        return ["graph_query"], "GRAPH", "공고 사이 관계·근거 법령·조건 조합을 묻는 질문"
     span = _definition_span(q, is_term)
     if span:
         # 용어 뜻만 물으면 정의만. 판정·내용도 같이 물으면 그 계획 뒤에 정의를 붙인다(v0.2)
@@ -202,9 +223,12 @@ def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_ter
 
 def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = None,
                        is_term: Callable[[str], bool] = lambda q: False,
-                       region_name: Callable[[str], str] | None = None):
+                       region_name: Callable[[str], str] | None = None, answer_check: bool | None = None):
     """runners: 에이전트 이름 → (요청 dict → 이벤트 비동기 반복자). 각 반복자는 done 이벤트로 끝난다.
-    region_name: 지역 개념 ID → 이름(입력 조건 요약에 쓴다). 없으면 ID를 그대로 보인다."""
+    region_name: 지역 개념 ID → 이름(입력 조건 요약에 쓴다). 없으면 ID를 그대로 보인다.
+    answer_check: 공고 질의 답에서 물은 항목이 빠졌으면 한 번 더 찾는다(명세 G7). None이면 ORCH_ANSWER_CHECK=1일 때만."""
+    if answer_check is None:
+        answer_check = os.getenv("ORCH_ANSWER_CHECK", "0") == "1"
     rail = build_input_rail(router)  # LangChain Runnable: 정규식 | 모델 self-check(agent/lc.py)
 
     async def n_input_guard(s: OrchState) -> dict:
@@ -271,6 +295,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
         if name == "notice_qa":
             scope = [s["notice_id"]] if s.get("notice_id") else (ref or s.get("carry") or None)
             req = {**base, "notice_ids": scope}
+            if s.get("focus"):  # 답 점검(G7)이 다시 부른 경우: 빠진 항목 이름을 검색어에 덧붙인다
+                req["question"] = focus_question(base["question"], s["focus"])
             if s.get("history"):
                 req["history"] = s["history"]  # 질의 재작성에만 쓴다
             if ref and not s.get("notice_id") and s.get("ref_how"):
@@ -296,6 +322,7 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
         _emit("agent", name=name, status="start", step=step + 1)
         done: dict = {}
         verdicts: list[dict] = []
+        text: list[str] = []  # 이 단계가 낸 답 글(답 점검용)
         asked = False
         try:
             async for ev in runners[name](_request(s, name)):
@@ -307,6 +334,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                     verdicts.append(ev)
                 if kind == "ask":
                     asked = True
+                if kind == "token":
+                    text.append(ev.get("text") or "")
                 if kind in ("token", "retrieval", "citation", "definition") and "agent" not in ev:
                     ev = {**ev, "agent": name}
                 _emit(kind, **{k: v for k, v in ev.items() if k != "type"})
@@ -328,7 +357,7 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                "fallback_depth": done.get("fallback_depth"), "prompt_version": done.get("prompt_version")}
         if done.get("rail_flags"):  # 검색 레일이 뺀 지시문 문장 수(최종 done의 runs로 나간다)
             run["rail_flags"] = done["rail_flags"]
-        return {"last": {**run, "asked": asked, "verdicts": len(verdicts)}, "runs": [run], "carry": carry,
+        return {"last": {**run, "asked": asked, "verdicts": len(verdicts), "text": "".join(text)}, "runs": [run], "carry": carry,
                 "tools_used": [f"{name}:{t}" for t in done.get("tools_used", [])]}
 
     async def n_reflect(s: OrchState) -> dict:
@@ -362,10 +391,20 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             plan.append("notice_qa")
             _emit("route", plan=plan, method="replan", intent=s.get("intent"), reason="그래프에서 찾지 못해 공고 원문에서 찾음")
             stop = False
+        extra: dict = {}
+        if (answer_check and not stop and last.get("name") == "notice_qa" and last.get("outcome") in ("answered", "degraded")
+                and not s.get("reflected") and step + 1 >= len(plan) and len(plan) < MAX_STEPS):
+            missing = unanswered(s.get("question", ""), last.get("text", ""))
+            if missing:  # 물은 항목이 답에 없다: 같은 범위에서 그 항목 위주로 한 번 더 찾는다(G7)
+                plan.append("notice_qa")
+                labels = ", ".join(REQUIREMENT_LABELS.get(m, m) for m in missing)
+                _emit("route", plan=plan, method="replan", intent=s.get("intent"), reason=f"답에서 빠진 항목({labels})을 다시 찾음",
+                      missing=missing)
+                extra = {"focus": missing, "reflected": True}
         nxt = step + 1
         if stop or nxt >= len(plan) or nxt >= MAX_STEPS:
             return {"plan": plan, "step": nxt, "outcome": "__end__", "tools_used": ["reflect"]}
-        return {"plan": plan, "step": nxt, "tools_used": ["reflect"]}
+        return {"plan": plan, "step": nxt, "tools_used": ["reflect"] + (["answer_check"] if extra else []), **extra}
 
     async def n_profile(s: OrchState) -> dict:
         """입력 조건 요약(MY_PROFILE). 판정·모델 호출 없이 입력값을 템플릿으로 보인다. 비워 둔 칸은 '모름'."""
