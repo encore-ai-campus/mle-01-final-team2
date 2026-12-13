@@ -46,9 +46,13 @@ def run(as_of: date) -> dict:
     review = Counter(n.get("text_requirements") or "none" for n in listed)
     env = {provisional.ENV: "1"}
     per, hits = {}, Counter()
+    env_min1 = {**env, provisional.MIN_ENV: "1"}  # 대안: 확인한 조건이 하나 이상일 때만(2026-12-13, 팀 검토 전)
     for name, prof in scenarios(as_of).items():
-        res = [provisional.apply(r, env) for r in _raw(eng, prof)]
+        raw = _raw(eng, prof)
+        res = [provisional.apply(r, env) for r in raw]
         per[name] = impact(res)
+        alt = impact([provisional.apply(r, env_min1) for r in raw])
+        per[name]["min_satisfied_1"] = {"eligible": alt["on"].get(ELIGIBLE, 0), "provisional": alt["provisional"]}
         hits.update(per[name]["provisional_ids"])
     meta = {n["notice_id"]: n for n in listed}
     for v in per.values():
