@@ -1,0 +1,17 @@
+{
+  "contract_version": "e2e-metric-contract-v1",
+  "run": {
+    "run_id": "synthetic-run-001",
+    "mode": "synthetic",
+    "config": {"fixture": "reason-code-contract-v1"},
+    "data_version": "synthetic-v1",
+    "data_sha256": "b07a0d51a0bb3e2b1a5c7dd965a806d7a2301063a61a46e277c72a81f1f3c4aa"
+  },
+  "cases": [
+    {"case_id":"SYN-01","run_id":"synthetic-run-001","notice_id":"SYN-N1","track_id":"SYN-T1","profile_id":"SYN-P1","reference_verdict":"ELIGIBLE","actual_verdict":"ELIGIBLE","reference_reason_codes":["REQ_UNPARSED"],"actual_reason_codes":["REQ_UNPARSED"],"reference_condition_states":{"C1":"PASS"},"actual_condition_states":{"C1":"PASS"},"search_result_ids":[],"reference_citation_ids":[],"actual_citation_ids":[],"hold_reasons":[],"unknown_reasons":[],"evaluation_status":"SCORABLE"},
+    {"case_id":"SYN-02","run_id":"synthetic-run-001","notice_id":"SYN-N2","track_id":"SYN-T1","profile_id":"SYN-P2","reference_verdict":"NOT_ELIGIBLE","actual_verdict":"NOT_ELIGIBLE","reference_reason_codes":["PROFILE_MISSING"],"actual_reason_codes":["UNKNOWN_CONDITION"],"reference_condition_states":{"C2":"FAIL"},"actual_condition_states":{"C2":"FAIL"},"search_result_ids":[],"reference_citation_ids":[],"actual_citation_ids":[],"hold_reasons":[],"unknown_reasons":[],"evaluation_status":"SCORABLE"},
+    {"case_id":"SYN-03","run_id":"synthetic-run-001","notice_id":"SYN-N3","track_id":"SYN-T2","profile_id":"SYN-P3","reference_verdict":"HOLD","actual_verdict":"HOLD","reference_reason_codes":["PROFILE_MISSING","UNKNOWN_CONDITION"],"actual_reason_codes":["PROFILE_MISSING"],"reference_condition_states":{"C3":"HOLD"},"actual_condition_states":{"C3":"HOLD"},"search_result_ids":[{"id":"SYN-D1","rank":1}],"reference_citation_ids":[],"actual_citation_ids":[],"hold_reasons":["evidence_pending"],"unknown_reasons":[],"evaluation_status":"SCORABLE"},
+    {"case_id":"SYN-04","run_id":"synthetic-run-001","notice_id":"SYN-N4","track_id":"SYN-T2","profile_id":"SYN-P4","reference_verdict":"UNKNOWN","actual_verdict":"UNKNOWN","reference_reason_codes":[],"actual_reason_codes":["SYNTHETIC_UNREGISTERED"],"reference_condition_states":{"C4":"UNKNOWN"},"actual_condition_states":{"C4":"UNKNOWN"},"search_result_ids":[],"reference_citation_ids":[],"actual_citation_ids":[],"hold_reasons":[],"unknown_reasons":["input_missing"],"evaluation_status":"SCORABLE"},
+    {"case_id":"SYN-05","run_id":"synthetic-run-001","notice_id":"SYN-N5","track_id":"SYN-T2","profile_id":"SYN-P5","reference_verdict":null,"actual_verdict":"UNKNOWN","actual_reason_codes":["REQ_UNPARSED"],"reference_condition_states":{},"actual_condition_states":{},"search_result_ids":[],"reference_citation_ids":[],"actual_citation_ids":[],"hold_reasons":[],"unknown_reasons":["label_absent"],"evaluation_status":"UNLABELLED"}
+  ]
+}

@@ -1,0 +1,493 @@
+{
+  "contract_version": "e2e-metric-contract-v2",
+  "run": {
+    "run_id": "synthetic-integrated-run-001",
+    "mode": "synthetic",
+    "config": {
+      "fixture": "integrated-contract-v2",
+      "retrieval_k": [
+        1,
+        3,
+        5,
+        10
+      ]
+    },
+    "data_version": "synthetic-integrated-v2",
+    "data_sha256": "9a3e61c997850cc46a85ec9d1337e0ce35f8a34c3817b8ba75abc911f0ddcf21"
+  },
+  "cases": [
+    {
+      "case_id": "V2-01",
+      "run_id": "synthetic-integrated-run-001",
+      "notice_id": "SYN-N1",
+      "track_id": "T1",
+      "profile_id": "P1",
+      "reference_verdict": "ELIGIBLE",
+      "actual_verdict": "ELIGIBLE",
+      "reference_reason_codes": [
+        "REQ_UNPARSED"
+      ],
+      "actual_reason_codes": [
+        "REQ_UNPARSED"
+      ],
+      "reference_condition_states": {
+        "C1": "FAIL"
+      },
+      "actual_condition_states": {
+        "C1": "PASS"
+      },
+      "reference_conditions": [
+        {
+          "condition_id": "C1",
+          "status": "FAIL",
+          "attribute_type": "REVENUE"
+        }
+      ],
+      "actual_conditions": [
+        {
+          "condition_id": "C1",
+          "status": "PASS",
+          "attribute_type": "REVENUE"
+        }
+      ],
+      "condition_search_status": "COMPLETED",
+      "search_result_ids": [
+        {
+          "id": "G1",
+          "rank": 1
+        }
+      ],
+      "relevance": {
+        "G1": 2,
+        "D1": 0
+      },
+      "retrieval_status": "SUCCESS",
+      "reference_citation_ids": [
+        "G1"
+      ],
+      "actual_citation_ids": [
+        "G1"
+      ],
+      "known_citation_ids": [
+        "G1"
+      ],
+      "hold_reasons": [],
+      "unknown_reasons": [],
+      "evaluation_status": "SCORABLE",
+      "execution_status": "COMPLETED",
+      "reference_citation_status": "APPROVED"
+    },
+    {
+      "case_id": "V2-02",
+      "run_id": "synthetic-integrated-run-001",
+      "notice_id": "SYN-N2",
+      "track_id": "T1",
+      "profile_id": "P2",
+      "reference_verdict": "UNKNOWN",
+      "actual_verdict": "UNKNOWN",
+      "reference_reason_codes": [],
+      "actual_reason_codes": [],
+      "reference_condition_states": {
+        "C2": "UNKNOWN"
+      },
+      "actual_condition_states": {
+        "C2": "UNKNOWN"
+      },
+      "reference_conditions": [
+        {
+          "condition_id": "C2",
+          "status": "UNKNOWN",
+          "attribute_type": "REGION"
+        }
+      ],
+      "actual_conditions": [
+        {
+          "condition_id": "C2",
+          "status": "UNKNOWN",
+          "attribute_type": "REGION"
+        }
+      ],
+      "condition_search_status": "NOT_FOUND",
+      "search_result_ids": [],
+      "relevance": {
+        "G2": 1
+      },
+      "retrieval_status": "SUCCESS",
+      "reference_citation_ids": null,
+      "actual_citation_ids": [],
+      "known_citation_ids": [],
+      "hold_reasons": [],
+      "unknown_reasons": [
+        "condition_not_found"
+      ],
+      "evaluation_status": "SCORABLE",
+      "execution_status": "COMPLETED",
+      "reference_citation_status": "UNAVAILABLE"
+    },
+    {
+      "case_id": "V2-03",
+      "run_id": "synthetic-integrated-run-001",
+      "notice_id": "SYN-N3",
+      "track_id": "T2",
+      "profile_id": "P3",
+      "reference_verdict": "NOT_ELIGIBLE",
+      "actual_verdict": "NOT_ELIGIBLE",
+      "reference_reason_codes": [],
+      "actual_reason_codes": [],
+      "reference_condition_states": {
+        "C3R": "FAIL"
+      },
+      "actual_condition_states": {
+        "C3A": "FAIL"
+      },
+      "reference_conditions": [
+        {
+          "condition_id": "C3R",
+          "status": "FAIL",
+          "attribute_type": "AGE"
+        }
+      ],
+      "actual_conditions": [
+        {
+          "condition_id": "C3A",
+          "status": "FAIL",
+          "attribute_type": "AGE"
+        }
+      ],
+      "condition_search_status": "COMPLETED",
+      "search_result_ids": [
+        {
+          "id": "G3",
+          "rank": 1
+        }
+      ],
+      "relevance": {
+        "G3": 2
+      },
+      "retrieval_status": "SUCCESS",
+      "reference_citation_ids": [
+        "G3"
+      ],
+      "actual_citation_ids": [],
+      "known_citation_ids": [
+        "G3"
+      ],
+      "hold_reasons": [],
+      "unknown_reasons": [],
+      "evaluation_status": "SCORABLE",
+      "execution_status": "COMPLETED",
+      "reference_citation_status": "APPROVED"
+    },
+    {
+      "case_id": "V2-04",
+      "run_id": "synthetic-integrated-run-001",
+      "notice_id": "SYN-N4",
+      "track_id": "T2",
+      "profile_id": "P4",
+      "reference_verdict": "HOLD",
+      "actual_verdict": "HOLD",
+      "reference_reason_codes": [],
+      "actual_reason_codes": [],
+      "reference_condition_states": {
+        "C4": "HOLD"
+      },
+      "actual_condition_states": {
+        "C4": "HOLD"
+      },
+      "reference_conditions": [
+        {
+          "condition_id": "C4",
+          "status": "HOLD",
+          "attribute_type": "DOCUMENT"
+        }
+      ],
+      "actual_conditions": [
+        {
+          "condition_id": "C4",
+          "status": "HOLD",
+          "attribute_type": "DOCUMENT"
+        }
+      ],
+      "condition_search_status": "COMPLETED",
+      "search_result_ids": [
+        {
+          "id": "G4",
+          "rank": 1
+        }
+      ],
+      "relevance": {
+        "G4": 1
+      },
+      "retrieval_status": "SUCCESS",
+      "reference_citation_ids": [
+        "G4"
+      ],
+      "actual_citation_ids": [
+        "BAD-ID"
+      ],
+      "known_citation_ids": [
+        "G4"
+      ],
+      "hold_reasons": [
+        "review_pending"
+      ],
+      "unknown_reasons": [],
+      "evaluation_status": "SCORABLE",
+      "execution_status": "COMPLETED",
+      "reference_citation_status": "APPROVED"
+    },
+    {
+      "case_id": "V2-05",
+      "run_id": "synthetic-integrated-run-001",
+      "notice_id": "SYN-N5",
+      "track_id": "T2",
+      "profile_id": "P5",
+      "reference_verdict": "ELIGIBLE",
+      "actual_verdict": "ELIGIBLE",
+      "reference_reason_codes": [],
+      "actual_reason_codes": [],
+      "reference_condition_states": {
+        "C5": "PASS"
+      },
+      "actual_condition_states": {
+        "C5": "PASS"
+      },
+      "reference_conditions": [
+        {
+          "condition_id": "C5",
+          "status": "PASS",
+          "attribute_type": "REGION"
+        }
+      ],
+      "actual_conditions": [
+        {
+          "condition_id": "C5",
+          "status": "PASS",
+          "attribute_type": "REGION"
+        }
+      ],
+      "condition_search_status": "COMPLETED",
+      "search_result_ids": [
+        {
+          "id": "D5",
+          "rank": 1
+        }
+      ],
+      "relevance": {
+        "G5": 2,
+        "D5": 0
+      },
+      "retrieval_status": "SUCCESS",
+      "reference_citation_ids": [
+        "G5"
+      ],
+      "actual_citation_ids": [
+        "D5"
+      ],
+      "known_citation_ids": [
+        "D5",
+        "G5"
+      ],
+      "hold_reasons": [],
+      "unknown_reasons": [],
+      "evaluation_status": "SCORABLE",
+      "execution_status": "COMPLETED",
+      "reference_citation_status": "APPROVED"
+    },
+    {
+      "case_id": "V2-06",
+      "run_id": "synthetic-integrated-run-001",
+      "notice_id": "SYN-N6",
+      "track_id": "T1",
+      "profile_id": "P6",
+      "reference_verdict": "NOT_ELIGIBLE",
+      "actual_verdict": "UNKNOWN",
+      "reference_reason_codes": [],
+      "actual_reason_codes": [],
+      "reference_condition_states": {
+        "C6": "FAIL"
+      },
+      "actual_condition_states": {},
+      "reference_conditions": [
+        {
+          "condition_id": "C6",
+          "status": "FAIL",
+          "attribute_type": "REVENUE"
+        }
+      ],
+      "actual_conditions": [],
+      "condition_search_status": "FAILED",
+      "search_result_ids": [],
+      "relevance": {
+        "G6": 1
+      },
+      "retrieval_status": "FAILED",
+      "reference_citation_ids": [
+        "G6"
+      ],
+      "actual_citation_ids": [],
+      "known_citation_ids": [],
+      "hold_reasons": [],
+      "unknown_reasons": [
+        "retrieval_failed"
+      ],
+      "evaluation_status": "UNSCORABLE",
+      "execution_status": "FAILED",
+      "reference_citation_status": "APPROVED"
+    },
+    {
+      "case_id": "V2-07",
+      "run_id": "synthetic-integrated-run-001",
+      "notice_id": "SYN-N7",
+      "track_id": "T1",
+      "profile_id": "P7",
+      "reference_verdict": "ELIGIBLE",
+      "actual_verdict": "ELIGIBLE",
+      "reference_reason_codes": [],
+      "actual_reason_codes": [],
+      "reference_condition_states": {
+        "C7": "PASS"
+      },
+      "actual_condition_states": {
+        "C7": "PASS"
+      },
+      "reference_conditions": [
+        {
+          "condition_id": "C7",
+          "status": "PASS",
+          "attribute_type": "EMPLOYMENT"
+        }
+      ],
+      "actual_conditions": [
+        {
+          "condition_id": "C7",
+          "status": "PASS",
+          "attribute_type": "EMPLOYMENT"
+        }
+      ],
+      "condition_search_status": "COMPLETED",
+      "search_result_ids": [
+        {
+          "id": "G7",
+          "rank": 1
+        },
+        {
+          "id": "G7",
+          "rank": 2
+        },
+        {
+          "id": "D7",
+          "rank": 3
+        }
+      ],
+      "relevance": {
+        "G7": 2,
+        "D7": 0
+      },
+      "retrieval_status": "SUCCESS",
+      "reference_citation_ids": [
+        "G7"
+      ],
+      "actual_citation_ids": [
+        "G7"
+      ],
+      "known_citation_ids": [
+        "G7"
+      ],
+      "hold_reasons": [],
+      "unknown_reasons": [],
+      "evaluation_status": "SCORABLE",
+      "execution_status": "COMPLETED",
+      "reference_citation_status": "APPROVED"
+    },
+    {
+      "case_id": "V2-08",
+      "run_id": "synthetic-integrated-run-001",
+      "notice_id": "SYN-N8",
+      "track_id": "T3",
+      "profile_id": "P8",
+      "reference_verdict": "ELIGIBLE",
+      "actual_verdict": "ELIGIBLE",
+      "reference_reason_codes": [],
+      "actual_reason_codes": [],
+      "reference_condition_states": {
+        "C8R": "PASS"
+      },
+      "actual_condition_states": {
+        "C8A": "PASS"
+      },
+      "reference_conditions": [
+        {
+          "condition_id": "C8R",
+          "status": "PASS",
+          "attribute_type": "AGE"
+        }
+      ],
+      "actual_conditions": [
+        {
+          "condition_id": "C8A",
+          "status": "PASS",
+          "attribute_type": "AGE"
+        }
+      ],
+      "condition_search_status": "COMPLETED",
+      "condition_alignment": [
+        {
+          "reference_condition_id": "C8R",
+          "actual_condition_id": "C8A",
+          "alignment_id": "SYN-ALIGN-01",
+          "approval_status": "APPROVED"
+        }
+      ],
+      "search_result_ids": [
+        {
+          "id": "G8",
+          "rank": 1
+        }
+      ],
+      "relevance": {
+        "G8": 0
+      },
+      "retrieval_status": "SUCCESS",
+      "reference_citation_ids": [],
+      "actual_citation_ids": [],
+      "known_citation_ids": [
+        "G8"
+      ],
+      "hold_reasons": [],
+      "unknown_reasons": [],
+      "evaluation_status": "SCORABLE",
+      "execution_status": "COMPLETED",
+      "reference_citation_status": "UNAVAILABLE"
+    },
+    {
+      "case_id": "V2-09",
+      "run_id": "synthetic-integrated-run-001",
+      "notice_id": "SYN-N9",
+      "track_id": "T3",
+      "profile_id": "P9",
+      "reference_verdict": null,
+      "actual_verdict": "UNKNOWN",
+      "reference_reason_codes": null,
+      "actual_reason_codes": [],
+      "reference_condition_states": {},
+      "actual_condition_states": {},
+      "reference_conditions": null,
+      "actual_conditions": [],
+      "condition_search_status": "NOT_RUN",
+      "search_result_ids": [],
+      "relevance": null,
+      "retrieval_status": "SUCCESS",
+      "reference_citation_ids": null,
+      "actual_citation_ids": [],
+      "known_citation_ids": [],
+      "hold_reasons": [],
+      "unknown_reasons": [
+        "unlabelled"
+      ],
+      "evaluation_status": "UNLABELLED",
+      "execution_status": "COMPLETED",
+      "reference_citation_status": "UNAVAILABLE"
+    }
+  ]
+}
