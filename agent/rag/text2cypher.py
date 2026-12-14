@@ -526,6 +526,27 @@ def validate_cypher(query: str, params: frozenset[str] | set[str] = frozenset())
     return True, "ok", q
 
 
+# 모델이 공고 제목만 돌려주면 화면에 마감일·D-day가 비었다(2026-12-14 운영 점검).
+# 공고 id가 있고 마감일이 없는 행에 고정 조회로 마감일을 채운다. 실패하면 그대로 둔다.
+_DEADLINE_Q = ("MATCH (n:Notice) WHERE n.notice_id IN $ids "
+               "RETURN n.notice_id AS notice_id, n.deadline AS deadline")
+
+
+def fill_deadlines(graph: Any, rows: list[dict]) -> None:
+    ids = list(dict.fromkeys(str(r["notice_id"]) for r in rows
+                             if isinstance(r, dict) and r.get("notice_id") and "deadline" not in r))
+    if not ids:
+        return
+    try:
+        found = {str(x.get("notice_id")): x.get("deadline") for x in graph.read_cypher(_DEADLINE_Q, {"ids": ids})}
+    except Exception as e:  # noqa: BLE001 - 마감일은 보조 정보라 조회 실패가 답을 막지 않는다
+        log.warning("deadline fill failed: %s", type(e).__name__)
+        return
+    for r in rows:
+        if isinstance(r, dict) and r.get("notice_id") and "deadline" not in r and found.get(str(r["notice_id"])):
+            r["deadline"] = found[str(r["notice_id"])]
+
+
 # ---------- 생성 → 검사 → 실행 ----------
 class CypherState(TypedDict, total=False):
     question: str
@@ -611,7 +632,9 @@ def build_text2cypher(router: LLMRouter | None, graph: Any):
         except Exception as e:  # noqa: BLE001 - 연결 끊김·문법 오류·시간 초과·(②를 통과한) 쓰기 시도 모두 실행 실패로 본다
             log.warning("text2cypher run failed: %s", type(e).__name__)
             return {"rows": [], "outcome": "degraded", "reason_code": "CYPHER_FAILED", "tools_used": ["run_cypher"]}
-        return {"rows": rows[:MAX_ROWS], "outcome": "answered" if rows else "empty", "tools_used": ["run_cypher"]}
+        rows = rows[:MAX_ROWS]
+        await asyncio.to_thread(fill_deadlines, graph, rows)
+        return {"rows": rows, "outcome": "answered" if rows else "empty", "tools_used": ["run_cypher"]}
 
     async def n_finalize(s: CypherState) -> dict:
         if s.get("outcome"):
