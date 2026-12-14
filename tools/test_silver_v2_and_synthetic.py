@@ -79,12 +79,13 @@ class SyntheticTests(unittest.TestCase):
 
 class WriteSftTests(unittest.TestCase):
     def test_default_file_unchanged_and_extra_appended(self):
-        before = (ROOT / "data/sft/conditions_v2/train_plus_silver.jsonl").read_bytes()
+        before = (ROOT / "data/sft/conditions_v2/train_plus_silver.jsonl").read_bytes().replace(b"\r\n", b"\n")
         tmp = Path(tempfile.mkdtemp())
         for f in ("train_all.jsonl", "test.jsonl"):
             (tmp / f).write_bytes((ROOT / "data/sft/conditions_v2" / f).read_bytes())
         sl.write_sft(tmp)
-        self.assertEqual((tmp / "train_plus_silver.jsonl").read_bytes(), before)
+        generated = (tmp / "train_plus_silver.jsonl").read_bytes().replace(b"\r\n", b"\n")
+        self.assertEqual(generated, before)
         extra = tmp / "x.jsonl"
         extra.write_text((ROOT / "data/sft/conditions_v2/test.jsonl").read_text(encoding="utf-8").splitlines()[0] + "\n", encoding="utf-8")
         sl.write_sft(tmp, [sl.DIR], "t2", [extra])  # 시험 원문은 붙지 않는다

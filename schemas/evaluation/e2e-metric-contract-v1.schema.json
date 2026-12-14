@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "e2e-metric-contract-v1.schema.json",
+  "title": "E2E Metric Contract v1",
+  "type": "object",
+  "required": ["contract_version", "run", "cases"],
+  "properties": {
+    "contract_version": {"const": "e2e-metric-contract-v1"},
+    "run": {
+      "type": "object",
+      "required": ["run_id", "mode", "config", "data_version", "data_sha256"],
+      "properties": {
+        "run_id": {"type": "string", "minLength": 1},
+        "mode": {"enum": ["synthetic", "development", "official"]},
+        "config": {"type": "object"},
+        "data_version": {"type": "string"},
+        "data_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }, "additionalProperties": true
+    },
+    "cases": {
+      "type": "array", "items": {
+        "type": "object",
+        "required": ["case_id", "run_id", "notice_id", "track_id", "profile_id", "search_result_ids", "reference_citation_ids", "actual_citation_ids"],
+        "properties": {
+          "case_id": {"type": "string", "minLength": 1},
+          "run_id": {"type": "string", "minLength": 1},
+          "notice_id": {"type": ["string", "null"]},
+          "track_id": {"type": ["string", "null"]},
+          "profile_id": {"type": ["string", "null"]},
+          "reference_verdict": {"enum": ["ELIGIBLE", "NOT_ELIGIBLE", "HOLD", "UNKNOWN", "NEEDS_CHECK", null]},
+          "actual_verdict": {"enum": ["ELIGIBLE", "NOT_ELIGIBLE", "HOLD", "UNKNOWN", "NEEDS_CHECK", null]},
+          "reference_reason_codes": {"type": ["array", "null"], "items": {"type": "string"}},
+          "actual_reason_codes": {"type": "array", "items": {"type": "string"}},
+          "reference_condition_states": {"type": "object"},
+          "actual_condition_states": {"type": "object"},
+          "search_result_ids": {"type": "array", "items": {"type": "object", "required": ["id", "rank"], "properties": {"id": {"type": "string"}, "rank": {"type": "integer", "minimum": 1}}}},
+          "reference_citation_ids": {"type": "array", "items": {"type": "string"}},
+          "actual_citation_ids": {"type": "array", "items": {"type": "string"}},
+          "hold_reasons": {"type": "array", "items": {"type": "string"}},
+          "unknown_reasons": {"type": "array", "items": {"type": "string"}},
+          "evaluation_status": {"enum": ["SCORABLE", "UNLABELLED", "UNSCORABLE"]}
+        }, "additionalProperties": true
+      }
+    }
+  }, "additionalProperties": true
+}

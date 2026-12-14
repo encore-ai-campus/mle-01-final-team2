@@ -42,6 +42,7 @@ import json
 import operator
 import os
 import re
+import time
 from collections.abc import Callable
 from contextlib import aclosing
 from typing import Annotated, Any, Literal, TypedDict
@@ -850,10 +851,15 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                         if intent_expansion and getattr(retriever, "dense_ready", None) is False else query)
         scope = s.get("notice_ids")
         allowed = set(scope) if scope else (None if s.get("include_closed") else open_ids())
+        search_started = time.perf_counter()
         try:
             res = await asyncio.to_thread(retriever.search_detailed, search_query, allowed, RERANK_POOL if reranker else TOP_K)
         except Exception as e:  # noqa: BLE001 - 검색 장애: 근거 없이 답하지 않는다
+            elapsed_ms = round((time.perf_counter() - search_started) * 1000, 2)
+            _emit("retrieval", agent="notice_qa", query=search_query, rewritten=s.get("rewrites", 0) > 0,
+                  mode="error", elapsed_ms=elapsed_ms, chunks=[], error=type(e).__name__)
             return {"hits": [], "mode": "error", "query": query, "search_query": search_query,
+                    "elapsed_ms": elapsed_ms,
                     "failures": {**s.get("failures", {}), "retrieve": type(e).__name__},
                     "tools_used": ["retrieve"], **noted}
         hits, flagged = rail_hits(res["hits"])
@@ -873,7 +879,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             if not ok:
                 failures["chunk_check"] = "unavailable"
         _emit("retrieval", agent="notice_qa", query=search_query, rewritten=s.get("rewrites", 0) > 0, mode=res["mode"],
-              scope=len(scope) if scope else None, chunks=[_chunk_view(h) for h in hits])
+              scope=len(scope) if scope else None, elapsed_ms=round((time.perf_counter() - search_started) * 1000, 2),
+              chunks=[_chunk_view(h) for h in hits])
         out = {"hits": hits, "mode": res["mode"], "query": query, "search_query": search_query, "tools_used": used, **noted}
         if failures != s.get("failures", {}):
             out["failures"] = failures
