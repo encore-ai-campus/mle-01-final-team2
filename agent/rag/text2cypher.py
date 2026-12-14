@@ -26,7 +26,7 @@ from .cypher_scope import scope_current_notices
 
 log = logging.getLogger("jiwongak.text2cypher")
 
-PROMPT_VERSION = "text2cypher-v0.6"
+PROMPT_VERSION = "text2cypher-v0.7"
 MAX_ROWS = 50          # 결과 행 상한. LIMIT이 없으면 붙이고, 더 크면 거부한다
 MAX_HOPS = 3           # 가변 길이 경로 상한(*1..3). 저장소의 MAX_HOPS와 같다
 MAX_RELS = 8           # 패턴 하나(쉼표로 나뉜 한 덩어리)의 관계 개수 상한. 고정 길이 체인을 길게 늘어놓는 것 방지
@@ -38,6 +38,8 @@ MAX_ATTEMPTS = 2       # 첫 작성 + 거부 사유를 붙인 재작성 1회
 # v0.2: v0.1 평가에서 틀린 원인(값 표기·속성 과다 필터·SUCCEEDED_BY 누락)을 고쳤다. 값 목록은 Aura 적재본(2026-12-01)에서 읽었다.
 # v0.3(2026-12-02): 정의·근거 법령 경로. 정의가 상위 개념에만 붙은 개념(소기업·중기업 → 중소기업)에서 IS_A를 건너뛰어 0건,
 #   조문(LawArticle)·별표(LawAppendix) 두 갈래 중 한쪽만 찾던 오류(규칙 13, 예시 교체). 서비스 실호출에서 3회 연속 0건이 나와 고쳤다.
+# v0.7(2026-12-14): 법령 이름으로 공고 찾기. OPTIONAL MATCH 뒤 WHERE로 법령을 걸러 무관한 공고 50건이 나오던 운영 오류(규칙 14, 예시 추가).
+#   코드 검사에도 OPTIONAL_WHERE_NOOP를 더해, 같은 꼴은 거부하고 사유를 붙여 다시 쓰게 한다.
 CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질문에 답할 자료를 찾는 Cypher **조회** 쿼리를 쓴다.
 
 규칙:
@@ -55,6 +57,7 @@ CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질�
 8. 특정 사람·회사·지역이 신청 대상이 "되는지" 묻는 자격 질문(예: "34살이면 되는 공고", "성남시 사람도 되는 공고", "직원 10명인데 대상이야?")은
    NONE을 출력한다. 나이·업력은 Condition.value 안의 JSON이고 지역 포함은 방향을 틀리기 쉬워서 자격 판정이 맡는다.
    "지역 조건이 대전인 공고"처럼 조건 값 자체를 찾는 질문은 조회한다.
+   "예비창업자가 갈 수 있는 공고"처럼 나이·숫자 없이 대상 유형(개념) 이름으로 찾는 질문도 조회한다(규칙 10).
 9. 공고 본문 내용(제출 서류, 지원 금액, 신청 방법, 일정 등)은 그래프에 없다. NONE을 출력한다.
 10. 개념(대상 유형·인증·업종)으로 공고를 찾을 때는 k.name만 거른다. c.attribute나 k.scheme으로 더 좁히지 않는다.
     같은 개념이 applicant_type·business_type·certification 등 여러 속성으로 걸려 있어서, 속성을 붙이면 빠진다.
@@ -67,6 +70,9 @@ CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질�
 13. 개념의 정의·근거 법령을 찾을 때는 항상 -[:IS_A*0..2]->로 상위 개념까지 올라간 뒤 DEFINED_BY를 찾는다.
     정의는 상위 개념에만 붙어 있는 경우가 많다(소기업·중기업은 중소기업의 정의를 쓴다).
     CITES_LAW 대상은 조문과 별표로 나누어 각각 라벨을 붙인다. 검수 상태가 확인되지 않은 SUCCEEDED_BY는 사용하지 않는다.
+14. 법령 이름으로 공고를 찾을 때는(예: "중소기업기본법을 근거로 하는 공고") OPTIONAL MATCH로 법령을 붙인 뒤 WHERE로 거르지 않는다.
+    그 WHERE는 OPTIONAL MATCH만 걸러서 법령과 무관한 공고가 모두 남는다. MATCH 한 줄로 (x)-[:PART_OF]->(l:ExternalLaw {{name: '…'}})까지 잇는다.
+    이때 조문·별표 노드는 라벨 없이 (x)로 둔다(둘 다 찾는다).
 
 스키마(노드와 주요 속성):
 - Notice: notice_id, title, source_system(BIZINFO·KSTARTUP), deadline, is_open(모집 중 true), apply_status_kind, detail_url
@@ -122,6 +128,14 @@ LIMIT 20
 ```cypher
 MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(r:Region {{name: '경상남도'}})
 MATCH (n)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(k:Concept {{name: '예비창업자'}})
+WHERE n.is_open = true AND (n.deadline IS NULL OR n.deadline >= $today)
+RETURN DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline
+ORDER BY n.deadline LIMIT 20
+```
+질문: 중소기업기본법을 근거로 하는 공고 알려줘
+```cypher
+MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(:Concept)
+      -[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(:Definition)-[:CITES_LAW]->(x)-[:PART_OF]->(l:ExternalLaw {{name: '중소기업기본법'}})
 WHERE n.is_open = true AND (n.deadline IS NULL OR n.deadline >= $today)
 RETURN DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline
 ORDER BY n.deadline LIMIT 20
@@ -404,6 +418,36 @@ def _disconnected(sk: str) -> bool:
     return False
 
 
+def _optional_where_noop(sk: str) -> bool:
+    """OPTIONAL MATCH 뒤 WHERE가 결과를 거르지 못하는 꼴이면 True(2026-12-14 운영: 법령 조건이 안 걸려 무관한 공고 50건).
+    - WHERE가 앞선 다른 OPTIONAL MATCH의 변수를 거른다(그 WHERE는 자기 OPTIONAL MATCH만 거른다)
+    - 이 OPTIONAL MATCH가 새로 묶은 변수를 뒤에서 하나도 안 쓴다(거르기만 하려던 것이라 행이 그대로 남는다)"""
+    marks = list(CLAUSE.finditer(sk))
+    bound: set[str] = set()
+    optional_vars: set[str] = set()
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(sk)
+        body = sk[m.end():end]
+        kw = re.sub(r"\s+", " ", m.group(0).upper())
+        if not kw.endswith("MATCH"):
+            bound |= set(ALIAS.findall(body))
+            continue
+        names = set(NODE_VAR.findall(body)) | set(REL_VAR.findall(body)) | set(PATH_VAR.findall(body))
+        new = names - bound
+        bound |= names
+        if kw != "OPTIONAL MATCH":
+            continue
+        if i + 1 < len(marks) and marks[i + 1].group(0).upper() == "WHERE":
+            w_end = marks[i + 2].start() if i + 2 < len(marks) else len(sk)
+            used_in_where = set(WORD.findall(sk[marks[i + 1].end():w_end]))
+            if used_in_where & (optional_vars - new):
+                return True
+            if new and not (set(WORD.findall(sk[w_end:])) & new):
+                return True
+        optional_vars |= new
+    return False
+
+
 def _too_many_rels(sk: str) -> bool:
     """패턴 하나에 관계가 MAX_RELS개를 넘거나, 쿼리 전체가 MAX_RELS_TOTAL개를 넘으면 True.
     공고 → 개념 → 정의 → 법령(7개)은 통과하고, 10단계 고정 길이 체인은 막는다."""
@@ -497,6 +541,8 @@ def validate_cypher(query: str, params: frozenset[str] | set[str] = frozenset())
         return False, "RANGE_TOO_LARGE", ""
     if _disconnected(sk):
         return False, "DISCONNECTED_PATTERN", ""
+    if _optional_where_noop(sk):
+        return False, "OPTIONAL_WHERE_NOOP", ""
     unknown = set(PARAM.findall(sk)) - set(params)
     if unknown:
         return False, f"UNKNOWN_PARAM:{','.join(sorted(unknown))}", ""
