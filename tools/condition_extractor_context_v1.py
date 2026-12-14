@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from typing import Any
 
 from tools.extract_condition_candidates import condition, extract_one
@@ -21,6 +22,15 @@ _AGE_RANGE_ALT = re.compile(r"만\s*(?P<low>\d{1,2})\s*세\s*이상\s*(?:만\s*)
 _AGE_SINGLE = re.compile(r"만\s*(?P<n>\d{1,2})\s*세\s*(?P<op>이상|이하|미만|초과)")
 _BUSINESS_AGE = re.compile(r"창업(?:\s*후)?\s*(?P<n>\d{1,2})\s*년\s*(?P<op>이내|이하|미만|이상|초과)")
 _REGION_RE = re.compile("|".join(map(re.escape, sorted(REGION_NAMES, key=len, reverse=True))))
+_ELIGIBLE_RE = re.compile(r"신청|지원|대상|자격|참여|가능|제외")
+_EXCLUDED_RE = re.compile(r"제외|불가|참여제한")
+_INDUSTRY_RE = re.compile(r"분야|업종|산업|기술|영위|주력")
+_CERT_RE = re.compile(r"보유|취득|인증|확인서")
+_LOCATION_RE = re.compile(r"소재|사업장|본사|지점|거주|주소|주민등록")
+_PERSON_LOCATION_RE = re.compile(r"거주|주민등록|신청자.{0,8}(?:주소|거주)|대표자.{0,8}(?:주소|거주)")
+_AGE_CONTEXT_RE = re.compile(r"청년|신청자|대표자|연령|나이")
+_BOUNDARY_RE = re.compile(r"[\n.;]")
+_OP = {"이내": "LTE", "이하": "LTE", "미만": "LT", "이상": "GTE", "초과": "GT"}
 
 
 def _condition(row: dict[str, Any], field: str, value: Any, start: int, end: int,
@@ -47,11 +57,10 @@ def _terms(out, seen, row, terms, field):
             if at < 0:
                 break
             context = text[max(0, at-32):min(len(text), at+len(term)+32)]
-            eligible = re.search(r"신청|지원|대상|자격|참여|가능|제외", context)
-            if field == "INDUSTRY":
-                eligible = (re.search(r"분야|업종|산업|기술|영위|주력", context)
-                            and re.search(r"신청|지원|대상|자격|참여|가능|제외", context))
-            if eligible:
+            if _EXCLUDED_RE.search(context):
+                at += len(term)
+                continue
+            if _ELIGIBLE_RE.search(context) and (field != "INDUSTRY" or _INDUSTRY_RE.search(context)):
                 _add(out, seen, row, field, term, at, at + len(term))
             at += len(term)
 
@@ -72,37 +81,44 @@ def extract_context_candidates(row: dict[str, Any], *, include_existing=True) ->
     for term in CERTIFICATIONS:
         for m in re.finditer(re.escape(term), text):
             ctx = text[max(0, m.start()-30):min(len(text), m.end()+30)]
-            if re.search(r"보유|취득|인증|확인서", ctx):
+            if _CERT_RE.search(ctx):
                 _add(out, seen, row, "CERTIFICATION", term, m.start(), m.end())
 
+    # Region matches contain no boundary characters. Reuse clause classification
+    # instead of rescanning the same clause for every regional name.
+    boundaries = [-1, *(m.start() for m in _BOUNDARY_RE.finditer(text)), len(text)]
+    previous_bounds = None
+    field = None
     for m in _REGION_RE.finditer(text):
-        left = max(text.rfind(x, 0, m.start()) for x in ("\n", ".", ";")) + 1
-        right_options = [text.find(x, m.end()) for x in ("\n", ".", ";")]
-        right = min((x for x in right_options if x >= 0), default=len(text))
-        context = text[left:right]
-        if not re.search(r"소재|사업장|본사|지점|거주|주소|주민등록", context):
-            continue
-        person = bool(re.search(r"거주|주민등록|신청자.{0,8}(?:주소|거주)|대표자.{0,8}(?:주소|거주)", context))
-        field = "RESIDENCE" if person else "BUSINESS_LOCATION"
-        _add(out, seen, row, field, m.group(), m.start(), m.end())
+        left = boundaries[bisect_left(boundaries, m.start()) - 1] + 1
+        right = boundaries[bisect_left(boundaries, m.end())]
+        bounds = (left, right)
+        if bounds != previous_bounds:
+            context = text[left:right]
+            field = None
+            if _LOCATION_RE.search(context):
+                field = "RESIDENCE" if _PERSON_LOCATION_RE.search(context) else "BUSINESS_LOCATION"
+            previous_bounds = bounds
+        if field is not None:
+            _add(out, seen, row, field, m.group(), m.start(), m.end())
 
     for m in _BUSINESS_AGE.finditer(text):
-        op = {"이내": "LTE", "이하": "LTE", "미만": "LT", "이상": "GTE", "초과": "GT"}[m.group("op")]
+        op = _OP[m.group("op")]
         _add(out, seen, row, "BUSINESS_AGE", int(m.group("n")), m.start(), m.end(), operator=op, unit="YEAR", value_type="NUMBER")
 
     for rx in (_AGE_RANGE_ALT, _AGE_RANGE):
         for m in rx.finditer(text):
             ctx = text[max(0, m.start()-32):min(len(text), m.end()+24)]
-            if not re.search(r"청년|신청자|대표자|연령|나이", ctx):
+            if not _AGE_CONTEXT_RE.search(ctx) and not m.group(0).startswith("만"):
                 continue
             value = {"lower": {"value": int(m.group("low")), "inclusive": True},
                      "upper": {"value": int(m.group("high")), "inclusive": m.group("upper") != "미만"}}
             _add(out, seen, row, "APPLICANT_AGE", value, m.start(), m.end(), operator="BETWEEN", unit="YEAR", value_type="RANGE")
     for m in _AGE_SINGLE.finditer(text):
         ctx = text[max(0, m.start()-32):min(len(text), m.end()+24)]
-        if not re.search(r"청년|신청자|대표자|연령|나이", ctx):
+        if not _AGE_CONTEXT_RE.search(ctx):
             continue
-        op = {"이상": "GTE", "이하": "LTE", "미만": "LT", "초과": "GT"}[m.group("op")]
+        op = _OP[m.group("op")]
         _add(out, seen, row, "APPLICANT_AGE", int(m.group("n")), m.start(), m.end(), operator=op, unit="YEAR", value_type="NUMBER")
 
     additions = out[len(base):]
@@ -114,23 +130,27 @@ def extract_context_candidates(row: dict[str, Any], *, include_existing=True) ->
                 and c["source"]["location"].get("end_char", 0) <= r.get("end_char", -1)
                 for r in full_ranges)
     )]
-    corrected_spans = []
+    corrected_spans = {"LOCATION": [], "AGE": []}
     for candidate in additions:
         field = candidate.get("field")
+        loc = candidate["source"]["location"]
         if field in {"RESIDENCE", "BUSINESS_LOCATION"}:
-            corrected_spans.append(("LOCATION", candidate["source"]["location"]["start_char"], candidate["source"]["location"]["end_char"]))
+            corrected_spans["LOCATION"].append((loc["start_char"], loc["end_char"]))
         if field in {"APPLICANT_AGE", "BUSINESS_AGE"}:
-            corrected_spans.append(("AGE", candidate["source"]["location"]["start_char"], candidate["source"]["location"]["end_char"]))
+            corrected_spans["AGE"].append((loc["start_char"], loc["end_char"]))
     kept_base = []
     for candidate in base:
         field = candidate.get("field")
         loc = candidate.get("source", {}).get("location", {})
         start, end = loc.get("start_char"), loc.get("end_char")
-        conflict = any(
-            start is not None and end is not None and max(start, a) < min(end, b)
-            and ((family == "LOCATION" and field in {"RESIDENCE", "BUSINESS_LOCATION"})
-                 or (family == "AGE" and field in {"APPLICANT_AGE", "REPRESENTATIVE_AGE", "BUSINESS_AGE"}))
-            for family, a, b in corrected_spans
+        if field in {"RESIDENCE", "BUSINESS_LOCATION"}:
+            spans = corrected_spans["LOCATION"]
+        elif field in {"APPLICANT_AGE", "REPRESENTATIVE_AGE", "BUSINESS_AGE"}:
+            spans = corrected_spans["AGE"]
+        else:
+            spans = ()
+        conflict = start is not None and end is not None and any(
+            max(start, a) < min(end, b) for a, b in spans
         )
         if not conflict:
             kept_base.append(candidate)

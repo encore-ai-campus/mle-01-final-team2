@@ -28,7 +28,7 @@ OUT = BASE / "logic"
 
 TYPE_TO_KEY = {"ELIGIBILITY": "eligibility", "EXCLUSION": "exclusion", "PREFERENCE": "preference"}
 QUALIFIER_RE = re.compile(r"(?:다만|단서|예외|제외하고|제외한다|해당하지 않|우대|가점)")
-CONNECTOR_AND = re.compile(r"(?:모두\s*(?:충족|만족)|동시에|각각\s*충족|및\s*)")
+CONNECTOR_AND = re.compile(r"(?:모두\s*(?:충족|만족)|동시에|각각\s*충족|이면서|및\s*)")
 CONNECTOR_OR = re.compile(r"(?:중\s*하나|택\s*일|또는|혹은|\bOR\b)", re.I)
 
 
@@ -78,7 +78,10 @@ def build_collection(kind: str, conditions: list[dict[str, Any]], row: dict[str,
         selected = [c for c in conditions if c["condition_type"] in ("ELIGIBILITY", "UNCLASSIFIED")]
     else:
         selected = [c for c in conditions if c["condition_type"] == kind]
-    evidence_map = {json.dumps(source_reference(c), ensure_ascii=False, sort_keys=True): source_reference(c) for c in selected}
+    evidence_map = {}
+    for c in selected:
+        source = source_reference(c)
+        evidence_map[json.dumps(source, ensure_ascii=False, sort_keys=True)] = source
     refs = [{"node_type": "CONDITION_REF", "condition_id": c["condition_id"]} for c in selected]
     groups: list[dict[str, Any]] = []
     if len(refs) == 1:
@@ -130,11 +133,13 @@ def validate_graph(record: dict[str, Any]) -> None:
     for collection in record["condition_sets"].values():
         if any(c.get("notice_id") != record["notice_id"] for c in collection["conditions"]):
             raise ValueError(f"condition belongs to another notice in {record['notice_id']}")
-        ids = [c["condition_id"] for c in collection["conditions"]]
-        if len(ids) != len(set(ids)):
+        ids = {c["condition_id"] for c in collection["conditions"]}
+        if len(ids) != len(collection["conditions"]) or ids & all_condition_ids:
             raise ValueError(f"duplicate condition ids in {record['notice_id']}")
+        if any(c.get("decision_eligible") is not False for c in collection["conditions"]):
+            raise ValueError("review-only conditions must not be decision eligible")
         all_condition_ids.update(ids)
-        if collection["decision_eligible"]:
+        if collection["decision_eligible"] is not False:
             raise ValueError("review-only output must not be decision eligible")
         referenced: set[str] = set()
         stack = list(collection["logical_roots"])
@@ -143,6 +148,8 @@ def validate_graph(record: dict[str, Any]) -> None:
             if node["node_type"] == "CONDITION_REF":
                 if node["condition_id"] not in ids:
                     raise ValueError(f"dangling reference {node['condition_id']}")
+                if node["condition_id"] in referenced:
+                    raise ValueError(f"duplicate condition reference {node['condition_id']}")
                 referenced.add(node["condition_id"])
             else:
                 gid = node["group_id"]
@@ -154,7 +161,7 @@ def validate_graph(record: dict[str, Any]) -> None:
                 if node["operator"] in ("AND", "OR") and len(node["children"]) < 2:
                     raise ValueError(f"{node['operator']} requires at least two children")
                 stack.extend(node["children"])
-        if referenced != set(ids):
+        if referenced != ids:
             raise ValueError(f"condition reference coverage mismatch {record['notice_id']}")
     if record["decision_readiness"] != {
         "eligibility_decision_eligible": False,
@@ -184,14 +191,23 @@ def build(output_dir: Path = OUT) -> dict[str, Any]:
     samples = [r for r in read_jsonl(SAMPLES) if r.get("split") == "DEVELOPMENT"]
     if len(samples) != 80:
         raise ValueError(f"Expected exactly 80 development samples, got {len(samples)}")
+    sample_ids = {r["notice_id"] for r in samples}
+    if len(sample_ids) != len(samples):
+        raise ValueError("duplicate DEVELOPMENT notice_id")
     schema_validator = make_schema_validator()
-    inputs = {r["notice_id"]: r for r in read_jsonl(INPUTS)}
+    inputs = {r["notice_id"]: r for r in read_jsonl(INPUTS) if r["notice_id"] in sample_ids}
     candidates = read_jsonl(CONDITIONS)
+    if any(c["notice_id"] not in sample_ids for c in candidates):
+        raise ValueError("condition candidate outside DEVELOPMENT split")
+    if any(c["condition_type"] not in TYPE_TO_KEY and c["condition_type"] != "UNCLASSIFIED" for c in candidates):
+        raise ValueError("unsupported condition type; candidate would be omitted")
     by_notice: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for candidate in candidates:
         by_notice[candidate["notice_id"]].append(candidate)
     records, relation_rows, qualifier_rows, notice_review_rows = [], [], [], []
     op_counts: Counter[str] = Counter()
+    relations_by_notice: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    qualifiers_by_notice: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for sample in samples:
         nid = sample["notice_id"]
         row = inputs[nid]
@@ -203,6 +219,7 @@ def build(output_dir: Path = OUT) -> dict[str, Any]:
             groups.extend(candidates_groups)
         for group in groups:
             relation_rows.append(group)
+            relations_by_notice[nid].append(group)
             op_counts[group["operator_candidate"]] += 1
         notice_review_rows.append({"notice_id": nid, "source_system": row["source_system"],
                                    "condition_candidate_count": len(cs),
@@ -222,6 +239,7 @@ def build(output_dir: Path = OUT) -> dict[str, Any]:
                                    "end_char": line_end, "candidate_condition_ids": [c["condition_id"] for c in cs],
                                    "linkage_status": "UNRESOLVED", "review_status": "NEEDS_REVIEW",
                                    "decision_eligible": False, "detection_method": "LEXICAL_REVIEW_CANDIDATE"})
+            qualifiers_by_notice[nid].append(qualifier_rows[-1])
         record = {
             "schema_version": "1.0", "record_type": "notice_condition_set", "notice_id": nid,
             "source_system": row["source_system"], "source_snapshot": row.get("source_snapshot"),
@@ -232,9 +250,9 @@ def build(output_dir: Path = OUT) -> dict[str, Any]:
             "sample_metadata": {"kind": "ACTUAL_SOURCE", "label": "DEVELOPMENT_REVIEW_ONLY"},
         }
         validate_graph(record)
-        errors = list(schema_validator.iter_errors(record))
-        if errors:
-            raise ValueError(f"schema validation failed for {nid}: {errors[0].message}")
+        error = next(schema_validator.iter_errors(record), None)
+        if error is not None:
+            raise ValueError(f"schema validation failed for {nid}: {error.message}")
         records.append(record)
     output_dir.mkdir(parents=True, exist_ok=True)
     write_jsonl(output_dir / "notice_condition_sets.jsonl", records)
@@ -242,13 +260,13 @@ def build(output_dir: Path = OUT) -> dict[str, Any]:
     write_jsonl(output_dir / "unresolved_logic_review.jsonl", notice_review_rows)
     write_jsonl(output_dir / "qualifier_candidates.jsonl", qualifier_rows)
     # Audit map includes every source candidate ID, including UNCLASSIFIED candidates.
-    write_jsonl(output_dir / "condition_group_map.jsonl", [
+    write_jsonl(output_dir / "condition_group_map.jsonl", (
         {"notice_id": r["notice_id"], "condition_id": c["condition_id"],
          "condition_type": c["condition_type"], "group_slot": "eligibility" if c["condition_type"] == "UNCLASSIFIED" else TYPE_TO_KEY[c["condition_type"]],
          "candidate_ref_preserved": c["condition_id"], "mapping_status": "PRESERVED_REVIEW_CANDIDATE",
          "review_status": "UNREVIEWED", "decision_eligible": False}
         for r in records for key in ("eligibility", "exclusion", "preference") for c in r["condition_sets"][key]["conditions"]
-    ])
+    ))
     # Extend the existing 30-notice review packet without changing its human-review state.
     existing_review = read_jsonl(HUMAN_REVIEW)
     review_ids = list(dict.fromkeys(r["notice_id"] for r in existing_review))
@@ -263,8 +281,8 @@ def build(output_dir: Path = OUT) -> dict[str, Any]:
                        "raw_text": input_by_id[nid].get("raw_text"),
                        "condition_candidates": [c for key in ("eligibility", "exclusion", "preference") for c in record["condition_sets"][key]["conditions"]],
                        "proposed_logic": {key: value["logical_roots"] for key, value in record["condition_sets"].items()},
-                       "relation_review": [g for g in relation_rows if g["notice_id"] == nid],
-                       "qualifier_candidates": [q for q in qualifier_rows if q["notice_id"] == nid],
+                       "relation_review": relations_by_notice.get(nid, []),
+                       "qualifier_candidates": qualifiers_by_notice.get(nid, []),
                        "reviewer_logic_correction": None, "review_status": "UNREVIEWED", "review_comment": None})
     write_jsonl(output_dir / "human_logic_review.jsonl", packet)
     csv_path = output_dir / "human_logic_review.csv"
@@ -286,8 +304,10 @@ def build(output_dir: Path = OUT) -> dict[str, Any]:
         by_evidence[key].append(c)
     conflicts = []
     for key, group in by_evidence.items():
+        if len(group) < 2:
+            continue
         interpretations = {(c.get("operator"), json.dumps(c.get("value"), ensure_ascii=False, sort_keys=True)) for c in group}
-        if len(group) > 1 and len(interpretations) > 1:
+        if len(interpretations) > 1:
             conflicts.append({"conflict_id": stable_id("CFL:", key, sorted(c["condition_id"] for c in group)),
                               "notice_id": group[0]["notice_id"], "condition_ids": [c["condition_id"] for c in group],
                               "reason": "SAME_EVIDENCE_DIFFERENT_INTERPRETATION", "review_status": "NEEDS_REVIEW",

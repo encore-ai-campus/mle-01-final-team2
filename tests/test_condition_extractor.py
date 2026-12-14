@@ -1,7 +1,12 @@
-import json, unittest
+import json
+import unittest
 from pathlib import Path
-from tools.extract_condition_candidates import extract_one, LLMProvider
+
 from tests.test_condition_schema import make_validator
+from tools.build_condition_logic import build_collection
+from tools.condition_extractor_context_v1 import extract_context_candidates
+from tools.extract_condition_candidates import LLMProvider, extract_one
+
 
 def row(text):
     return {'notice_id':'TEST:1','source_system':'BIZINFO','raw_text':text,'evidence':[{'chunk_ids':[]}]}
@@ -11,8 +16,8 @@ class ExtractorTests(unittest.TestCase):
     def setUpClass(cls):
         cls.validator=make_validator()
         cls.schemas=Path('schemas/conditions')
-        from jsonschema import Draft202012Validator,FormatChecker
-        from referencing import Registry,Resource
+        from jsonschema import Draft202012Validator, FormatChecker
+        from referencing import Registry, Resource
         resources=[]; root=None
         for p in cls.schemas.glob('*.schema.json'):
             s=json.loads(p.read_text(encoding='utf-8')); resources.append((s['$id'],Resource.from_contents(s)))
@@ -27,6 +32,59 @@ class ExtractorTests(unittest.TestCase):
         self.assertTrue(all(c['decision_eligible'] is False for c in cs))
         self.assertTrue(all(c['review_status']!='VERIFIED' for c in cs))
         self.assertIn('EXCLUSION',[c['condition_type'] for c in cs]); self.assertIn('PREFERENCE',[c['condition_type'] for c in cs])
+    def test_attribute_in_exclusion_sentence_is_held_for_review(self):
+        text='창업 후 3년 이하인 기업은 신청 제외'
+        cs=extract_one(row(text))
+        age=[c for c in cs if c['raw_text']==text]
+        self.assertEqual(len(age),1)
+        self.assertEqual(age[0]['condition_type'],'UNCLASSIFIED')
+        self.assertIsNone(age[0]['field'])
+        self.assertFalse(age[0]['decision_eligible'])
+        self.assertEqual(age[0]['source']['evidence_text'],text)
+    def test_business_age_operator_boundaries_are_preserved(self):
+        expected={'미만':'LT','이하':'LTE','초과':'GT','이상':'GTE'}
+        for phrase,operator in expected.items():
+            with self.subTest(phrase=phrase):
+                cs=extract_one(row(f'창업 후 3년 {phrase}'))
+                age=next(c for c in cs if c['field']=='BUSINESS_AGE')
+                self.assertEqual((age['operator'],age['value'],age['unit']),(operator,3.0,'YEAR'))
+    def test_explicit_age_range_without_context_is_extracted(self):
+        cs=extract_context_candidates(row('만 19세 이상 39세 이하'))
+        age=next((c for c in cs if c['field']=='APPLICANT_AGE' and c['operator']=='BETWEEN'),None)
+        self.assertIsNotNone(age)
+        self.assertEqual(age['value'],{'lower':{'value':19,'inclusive':True},'upper':{'value':39,'inclusive':True}})
+    def test_applicant_type_or_business_age_is_grouped_as_or(self):
+        text='예비창업자 또는 창업 3년 미만 기업'
+        source=row(text)
+        cs=extract_context_candidates(source)
+        applicant=next(c for c in cs if c['field']=='APPLICANT_TYPE')
+        self.assertEqual(applicant['value'],'예비창업자')
+        self.assertFalse(any(c['field']=='BUSINESS_TYPE' and c['value']=='예비창업자' for c in cs))
+        collection,_=build_collection('ELIGIBILITY',cs,source)
+        self.assertEqual(collection['logical_roots'][0]['operator'],'OR')
+    def test_excluded_industry_is_not_emitted_as_positive_eligibility(self):
+        cs=extract_context_candidates(row('인공지능 업종 제외'))
+        self.assertFalse(any(c['field']=='INDUSTRY' and c['condition_type']=='ELIGIBILITY' for c in cs))
+    def test_spaced_money_unit_and_and_relation_are_preserved(self):
+        text='업력 3년 이상이면서 매출액 10억 원 이하'
+        cs=extract_one(row(text))
+        revenue=next((c for c in cs if c['field']=='REVENUE_FINANCIAL'),None)
+        self.assertIsNotNone(revenue)
+        self.assertEqual((revenue['value'],revenue['unit'],revenue['operator']),(10.0,'억원','LTE'))
+        collection,_=build_collection('ELIGIBILITY',cs,row(text))
+        self.assertEqual(collection['logical_roots'][0]['operator'],'AND')
+    def test_track_specific_conditions_remain_unresolved_and_review_only(self):
+        text='A 트랙은 업력 3년 미만, B 트랙은 매출액 10억원 이하'
+        source=row(text)
+        cs=extract_one(source)
+        collection,_=build_collection('ELIGIBILITY',cs,source)
+        self.assertEqual(collection['logical_roots'][0]['operator'],'UNRESOLVED')
+        self.assertTrue(all(not c['decision_eligible'] for c in collection['conditions']))
+    def test_missing_reference_date_stays_unknown(self):
+        cs=extract_one(row('업력 3년 이내'))
+        age=next(c for c in cs if c['field']=='BUSINESS_AGE')
+        self.assertEqual(age['reference_date']['date_type'],'UNKNOWN')
+        self.assertIsNone(age['reference_date']['value'])
     def test_evidence_offsets_match_raw_source_and_schema(self):
         text='대상 요건:\n중소기업이며 창업 후 3년 미만'
         for c in extract_one(row(text)):
