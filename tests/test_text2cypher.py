@@ -111,6 +111,25 @@ class ValidateTest(unittest.TestCase):
             ok, why, _ = validate_cypher(q)
             self.assertTrue(ok, f"{why}: {q}")
 
+    def test_optional_where_noop_rejected(self):
+        """2026-12-14 운영: OPTIONAL MATCH 뒤 WHERE로 법령을 걸러 무관한 공고가 다 나왔다. 그런 꼴은 거부한다."""
+        head = ("MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)"
+                "-[:ABOUT]->(k:Concept)-[:DEFINED_BY]->(d:Definition)\n")
+        two = (head + "OPTIONAL MATCH (d)-[:CITES_LAW]->(:LawArticle)-[:PART_OF]->(la:ExternalLaw)\n"
+               "OPTIONAL MATCH (d)-[:CITES_LAW]->(:LawAppendix)-[:PART_OF]->(lx:ExternalLaw)\n"
+               "WHERE la.name = '중소기업기본법' OR lx.name = '중소기업기본법'\nRETURN n.title AS t")
+        one = (head + "OPTIONAL MATCH (d)-[:CITES_LAW]->(x)-[:PART_OF]->(l:ExternalLaw) WHERE l.name = 'A'\n"
+               "RETURN n.title AS t")
+        for q in (two, one):
+            self.assertEqual(validate_cypher(q)[1], "OPTIONAL_WHERE_NOOP")
+        # 묶은 변수를 돌려주거나, WITH 뒤 WHERE로 거르면 통과
+        ok1 = "MATCH (n:Notice) OPTIONAL MATCH (n)-[:EXECUTED_BY]->(e:Organization) WHERE e.name CONTAINS 'A' RETURN n.title AS t, e.name AS o"
+        ok2 = (head + "OPTIONAL MATCH (d)-[:CITES_LAW]->(a:LawArticle)-[:PART_OF]->(la:ExternalLaw)\n"
+               "OPTIONAL MATCH (d)-[:CITES_LAW]->(x:LawAppendix)-[:PART_OF]->(lx:ExternalLaw)\n"
+               "WITH n, la, lx WHERE la.name = 'A' OR lx.name = 'A'\nRETURN DISTINCT n.title AS t")
+        for q in (ok1, ok2):
+            self.assertTrue(validate_cypher(q)[0], q)
+
     def test_limit_added(self):
         ok, _, q = validate_cypher("MATCH (n:Notice) RETURN n.title AS t;")
         self.assertTrue(ok)
