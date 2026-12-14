@@ -182,6 +182,27 @@ class FlowTest(unittest.TestCase):
         r = run(FakeRouter(["MATCH (n:Notice) RETURN n.title AS t"]), FakeGraph(fail=True))
         self.assertEqual((r["outcome"], r["reason_code"]), ("degraded", "CYPHER_FAILED"))
 
+    def test_missing_deadline_is_filled(self):
+        class G(FakeGraph):
+            def read_cypher(self, query, params=None):
+                self.ran.append((query, params))
+                if "$ids" in query:
+                    return [{"notice_id": "B:1", "deadline": "2026-12-31"}]
+                return [{"notice_id": "B:1", "title": "A"}, {"notice_id": "B:2", "title": "C"},
+                        {"notice_id": "B:3", "title": "D", "deadline": "2027-01-05"}]
+        g = G()
+        r = run(FakeRouter([f"```cypher\n{GOOD}\n```"]), g)
+        self.assertEqual(r["rows"][0]["deadline"], "2026-12-31")
+        self.assertNotIn("deadline", r["rows"][1])          # 그래프에도 없으면 비워 둔다
+        self.assertEqual(r["rows"][2]["deadline"], "2027-01-05")  # 이미 있으면 다시 묻지 않는다
+        self.assertEqual(g.ran[1][1], {"ids": ["B:1", "B:2"]})
+
+    def test_deadline_fill_failure_keeps_rows(self):
+        from agent.rag.text2cypher import fill_deadlines
+        rows = [{"notice_id": "B:1", "title": "A"}]
+        fill_deadlines(FakeGraph(fail=True), rows)
+        self.assertEqual(rows, [{"notice_id": "B:1", "title": "A"}])
+
     def test_no_notice_means_no_param(self):
         g = FakeGraph()
         r = run(FakeRouter([GOOD, GOOD]), g, notice_id=None)
