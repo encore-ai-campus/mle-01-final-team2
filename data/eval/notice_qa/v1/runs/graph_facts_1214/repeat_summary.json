@@ -1,0 +1,78 @@
+{
+ "on": {
+  "correctness": {
+   "off": 0.819,
+   "on": 0.833,
+   "diff": 0.014,
+   "ci95": [
+    -0.083,
+    0.125
+   ],
+   "wins": 2,
+   "losses": 2,
+   "ties": 8,
+   "within_arm_spread": {
+    "off": 0.083,
+    "on": 0.083
+   }
+  },
+  "faithfulness": {
+   "off": 0.921,
+   "on": 0.973,
+   "diff": 0.051,
+   "ci95": [
+    -0.003,
+    0.12
+   ],
+   "wins": 3,
+   "losses": 1,
+   "ties": 8,
+   "within_arm_spread": {
+    "off": 0.132,
+    "on": 0.032
+   }
+  },
+  "graph_context_rows": 36,
+  "graph_cited_rows": 0
+ },
+ "on_v2": {
+  "correctness": {
+   "off": 0.819,
+   "on_v2": 0.819,
+   "diff": 0.0,
+   "ci95": [
+    -0.111,
+    0.097
+   ],
+   "wins": 2,
+   "losses": 1,
+   "ties": 9,
+   "within_arm_spread": {
+    "off": 0.083,
+    "on_v2": 0.167
+   }
+  },
+  "faithfulness": {
+   "off": 0.921,
+   "on_v2": 0.958,
+   "diff": 0.037,
+   "ci95": [
+    -0.042,
+    0.125
+   ],
+   "wins": 3,
+   "losses": 2,
+   "ties": 7,
+   "within_arm_spread": {
+    "off": 0.132,
+    "on_v2": 0.062
+   }
+  },
+  "graph_context_rows": 36,
+  "graph_cited_rows": 2
+ },
+ "off": {
+  "graph_context_rows": 0,
+  "graph_cited_rows": 0
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "made_at": "2026-12-14",
+ "model": "gpt-6-luna",
+ "questions": 40,
+ "qtypes": {
+  "신청자격": 32,
+  "제외대상": 8
+ },
+ "dropped": {
+  "auto_check:인용이 근거 원문에 없음": 3,
+  "not_eligibility": 2
+ },
+ "usage": {
+  "prompt_tokens": 36930,
+  "completion_tokens": 11569
+ }
+}

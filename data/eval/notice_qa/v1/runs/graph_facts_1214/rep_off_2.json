@@ -1,0 +1,942 @@
+{
+ "made_at": "2026-12-14T16:33:52",
+ "gold": "data\\eval\\notice_qa\\v1\\questions.jsonl",
+ "crag": "v2",
+ "qa_prompt": "current",
+ "graph_context": false,
+ "qtypes": null,
+ "retrieval_mode": "hybrid",
+ "router": true,
+ "answer_model": true,
+ "metrics": {
+  "questions": 12,
+  "answerable": 12,
+  "unanswerable": 0,
+  "answerable_metrics": {
+   "context_hit": 1.0,
+   "context_recall": 1.0,
+   "context_precision": 0.7361,
+   "retrieval_hit": 1.0,
+   "false_abstain": 0.0,
+   "citation_hit": 1.0,
+   "model_answered": 12
+  },
+  "unanswerable_metrics": {
+   "abstain_rate": null,
+   "with_guide": null,
+   "with_link": null
+  },
+  "abstain": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "tp": 0,
+   "fp": 0,
+   "fn": 0
+  },
+  "style": {
+   "yes_no_answered_by_model": 12,
+   "conclusion_first": 1.0
+  },
+  "errors": 0,
+  "by_stratum": {
+   "BIZINFO_ATT": {
+    "n": 1,
+    "context_hit": 1.0,
+    "abstain_rate_unanswerable": null
+   },
+   "KSTARTUP": {
+    "n": 11,
+    "context_hit": 1.0,
+    "abstain_rate_unanswerable": null
+   }
+  }
+ },
+ "cost": {
+  "queries": 12,
+  "latency_p50_s": 5.265,
+  "latency_p95_s": 6.137,
+  "llm_calls": 61,
+  "tokens_in": 32398,
+  "tokens_out": 3073,
+  "tokens_per_query": 2955.9
+ },
+ "rows": [
+  {
+   "qid": "Q001",
+   "notice_id": "KSTARTUP:179884",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 2년 됐는데 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179884#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179884#title_body:0",
+    "KSTARTUP:179884#eligibility_api:0",
+    "KSTARTUP:179884#evaluation:0",
+    "KSTARTUP:179884#support_details:0",
+    "KSTARTUP:179884#apply_method:0"
+   ],
+   "context": [
+    "KSTARTUP:179884#eligibility_api:0",
+    "KSTARTUP:179884#title_body:0",
+    "KSTARTUP:179884#evaluation:0"
+   ],
+   "cited": [
+    "KSTARTUP:179884#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:179884#title_body:0",
+     "notice_id": "KSTARTUP:179884",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:179884#eligibility_api:0",
+     "notice_id": "KSTARTUP:179884",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179884#evaluation:0",
+     "notice_id": "KSTARTUP:179884",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:179884#support_details:0",
+     "notice_id": "KSTARTUP:179884",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179884#apply_method:0",
+     "notice_id": "KSTARTUP:179884",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 대구지역 소재 3년 미만 창업자이고 공고일 기준 대구광역시에 주민등록 또는 사업자등록이 되어 있으면 신청 대상에 해당합니다.[KSTARTUP:179884#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 7.01,
+   "llm_calls": 5,
+   "tokens_in": 3195,
+   "tokens_out": 249,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q011",
+   "notice_id": "KSTARTUP:177432",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "아직 창업 안 한 예비창업자도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177432#title_body:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177432#title_body:0",
+    "KSTARTUP:177432#apply_method:0",
+    "KSTARTUP:177432#support_details:0"
+   ],
+   "context": [
+    "KSTARTUP:177432#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:177432#title_body:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:177432#title_body:0",
+     "notice_id": "KSTARTUP:177432",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177432#apply_method:0",
+     "notice_id": "KSTARTUP:177432",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177432#support_details:0",
+     "notice_id": "KSTARTUP:177432",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 공고는 기창업자를 대상으로 하므로 예비창업자는 대상에 해당하지 않습니다.[KSTARTUP:177432#title_body:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.217,
+   "llm_calls": 5,
+   "tokens_in": 2306,
+   "tokens_out": 259,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q013",
+   "notice_id": "KSTARTUP:179866",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "아직 사업자 등록 안 했는데 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179866#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179866#eligibility_api:0",
+    "KSTARTUP:179866#title_body:0",
+    "KSTARTUP:179866#apply_method:0",
+    "KSTARTUP:179866#support_details:0",
+    "KSTARTUP:179866#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:179866#eligibility_api:0",
+    "KSTARTUP:179866#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:179866#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:179866#eligibility_api:0",
+     "notice_id": "KSTARTUP:179866",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179866#title_body:0",
+     "notice_id": "KSTARTUP:179866",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179866#apply_method:0",
+     "notice_id": "KSTARTUP:179866",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179866#support_details:0",
+     "notice_id": "KSTARTUP:179866",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179866#evaluation:0",
+     "notice_id": "KSTARTUP:179866",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 예비창업자는 입주 후 6개월 이내 사업자 등록이 가능한 경우 신청 자격에 해당합니다.[KSTARTUP:179866#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.291,
+   "llm_calls": 5,
+   "tokens_in": 2659,
+   "tokens_out": 256,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q018",
+   "notice_id": "KSTARTUP:176497",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 8년 됐는데 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:176497#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:176497#title_body:0",
+    "KSTARTUP:176497#eligibility_api:0",
+    "KSTARTUP:176497#apply_method:0",
+    "KSTARTUP:176497#evaluation:0",
+    "KSTARTUP:176497#support_details:0"
+   ],
+   "context": [
+    "KSTARTUP:176497#eligibility_api:0"
+   ],
+   "cited": [
+    "KSTARTUP:176497#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:176497#title_body:0",
+     "notice_id": "KSTARTUP:176497",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176497#eligibility_api:0",
+     "notice_id": "KSTARTUP:176497",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176497#apply_method:0",
+     "notice_id": "KSTARTUP:176497",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176497#evaluation:0",
+     "notice_id": "KSTARTUP:176497",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176497#support_details:0",
+     "notice_id": "KSTARTUP:176497",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 공고일 기준 업력 7년 이내의 기술창업기업이 대상이며, 신산업분야는 10년 이내입니다.[KSTARTUP:176497#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 4.71,
+   "llm_calls": 5,
+   "tokens_in": 2706,
+   "tokens_out": 231,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q021",
+   "notice_id": "KSTARTUP:179806",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "대학원생도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179806#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179806#eligibility_api:0",
+    "KSTARTUP:179806#title_body:0",
+    "KSTARTUP:179806#apply_method:0"
+   ],
+   "context": [
+    "KSTARTUP:179806#eligibility_api:0",
+    "KSTARTUP:179806#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:179806#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:179806#eligibility_api:0",
+     "notice_id": "KSTARTUP:179806",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179806#title_body:0",
+     "notice_id": "KSTARTUP:179806",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:179806#apply_method:0",
+     "notice_id": "KSTARTUP:179806",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 신청 자격에 대학(원)생이 포함되어 있습니다.[KSTARTUP:179806#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 4.92,
+   "llm_calls": 5,
+   "tokens_in": 2109,
+   "tokens_out": 208,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q025",
+   "notice_id": "KSTARTUP:177721",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 4년 됐는데 들을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177721#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177721#title_body:0",
+    "KSTARTUP:177721#eligibility_api:0",
+    "KSTARTUP:177721#apply_method:0",
+    "KSTARTUP:177721#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:177721#eligibility_api:0"
+   ],
+   "cited": [
+    "KSTARTUP:177721#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:177721#title_body:0",
+     "notice_id": "KSTARTUP:177721",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177721#eligibility_api:0",
+     "notice_id": "KSTARTUP:177721",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177721#apply_method:0",
+     "notice_id": "KSTARTUP:177721",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177721#evaluation:0",
+     "notice_id": "KSTARTUP:177721",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 신청 자격은 예비~3년 미만의 창업가입니다.[KSTARTUP:177721#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 4.874,
+   "llm_calls": 5,
+   "tokens_in": 2166,
+   "tokens_out": 238,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q034",
+   "notice_id": "KSTARTUP:177563",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "수출 안 하는 대기업도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177563#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177563#title_body:0",
+    "KSTARTUP:177563#eligibility_api:0",
+    "KSTARTUP:177563#support_details:0",
+    "KSTARTUP:177563#apply_method:0",
+    "KSTARTUP:177563#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:177563#eligibility_api:0",
+    "KSTARTUP:177563#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:177563#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:177563#title_body:0",
+     "notice_id": "KSTARTUP:177563",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:177563#eligibility_api:0",
+     "notice_id": "KSTARTUP:177563",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177563#support_details:0",
+     "notice_id": "KSTARTUP:177563",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177563#apply_method:0",
+     "notice_id": "KSTARTUP:177563",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177563#evaluation:0",
+     "notice_id": "KSTARTUP:177563",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 신청 자격은 원청사로부터 ESG 경영을 요구받는 중소·중견기업, ESG 규제 대응이 필요한 해외 수출 중소·중견기업, 또는 ESG 경영에 관심 있는 국내 모든 대·중·소 기업입니다.[KSTARTUP:177563#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 6.137,
+   "llm_calls": 5,
+   "tokens_in": 2526,
+   "tokens_out": 232,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q041",
+   "notice_id": "KSTARTUP:179813",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 8년 됐는데 신청 가능해?",
+   "chunk_ids": [
+    "KSTARTUP:179813#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179813#eligibility_api:0",
+    "KSTARTUP:179813#title_body:0",
+    "KSTARTUP:179813#support_details:0",
+    "KSTARTUP:179813#evaluation:0",
+    "KSTARTUP:179813#apply_method:0"
+   ],
+   "context": [
+    "KSTARTUP:179813#eligibility_api:0"
+   ],
+   "cited": [
+    "KSTARTUP:179813#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:179813#eligibility_api:0",
+     "notice_id": "KSTARTUP:179813",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179813#title_body:0",
+     "notice_id": "KSTARTUP:179813",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179813#support_details:0",
+     "notice_id": "KSTARTUP:179813",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179813#evaluation:0",
+     "notice_id": "KSTARTUP:179813",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179813#apply_method:0",
+     "notice_id": "KSTARTUP:179813",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "공고 내용만으로는 단정하기 어렵습니다. 신산업 분야는 창업 10년 이내까지 가능하다고 되어 있지만, 그 외 분야는 창업 7년 이내로 안내되어 있습니다.[KSTARTUP:179813#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.658,
+   "llm_calls": 6,
+   "tokens_in": 3063,
+   "tokens_out": 335,
+   "by_role": {
+    "route": 5,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q045",
+   "notice_id": "KSTARTUP:177944",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "벤처투자회사도 여기 입점 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177944#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177944#eligibility_api:0",
+    "KSTARTUP:177944#title_body:0",
+    "KSTARTUP:177944#support_details:0",
+    "KSTARTUP:177944#evaluation:0",
+    "KSTARTUP:177944#apply_method:0"
+   ],
+   "context": [
+    "KSTARTUP:177944#eligibility_api:0",
+    "KSTARTUP:177944#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:177944#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:177944#eligibility_api:0",
+     "notice_id": "KSTARTUP:177944",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177944#title_body:0",
+     "notice_id": "KSTARTUP:177944",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:177944#support_details:0",
+     "notice_id": "KSTARTUP:177944",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177944#evaluation:0",
+     "notice_id": "KSTARTUP:177944",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177944#apply_method:0",
+     "notice_id": "KSTARTUP:177944",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 「벤처투자 촉진에 관한 법률」 제2조제10호에 따른 벤처투자회사는 공급 대상 업종 및 기관에 해당합니다.[KSTARTUP:177944#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.499,
+   "llm_calls": 5,
+   "tokens_in": 2992,
+   "tokens_out": 267,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q050",
+   "notice_id": "KSTARTUP:176090",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "용산구로 이사 온 지 3개월 됐는데 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:176090#eligibility_api:0",
+    "KSTARTUP:176090#title_body:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:176090#eligibility_api:0",
+    "KSTARTUP:176090#title_body:0",
+    "KSTARTUP:176090#apply_method:0",
+    "KSTARTUP:176090#evaluation:0",
+    "KSTARTUP:176090#support_details:0"
+   ],
+   "context": [
+    "KSTARTUP:176090#eligibility_api:0",
+    "KSTARTUP:176090#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:176090#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:176090#eligibility_api:0",
+     "notice_id": "KSTARTUP:176090",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176090#title_body:0",
+     "notice_id": "KSTARTUP:176090",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176090#apply_method:0",
+     "notice_id": "KSTARTUP:176090",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176090#evaluation:0",
+     "notice_id": "KSTARTUP:176090",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176090#support_details:0",
+     "notice_id": "KSTARTUP:176090",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 신청 자격은 용산구에서 6개월 이상 거주 중인 청년입니다.[KSTARTUP:176090#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.239,
+   "llm_calls": 5,
+   "tokens_in": 2534,
+   "tokens_out": 251,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q057",
+   "notice_id": "KSTARTUP:177681",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "아직 충남에 회사가 없는데 신청 가능해?",
+   "chunk_ids": [
+    "KSTARTUP:177681#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177681#eligibility_api:0",
+    "KSTARTUP:177681#title_body:0",
+    "KSTARTUP:177681#evaluation:0",
+    "KSTARTUP:177681#support_details:0",
+    "KSTARTUP:177681#apply_method:0"
+   ],
+   "context": [
+    "KSTARTUP:177681#eligibility_api:0",
+    "KSTARTUP:177681#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:177681#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:177681#eligibility_api:0",
+     "notice_id": "KSTARTUP:177681",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177681#title_body:0",
+     "notice_id": "KSTARTUP:177681",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:177681#evaluation:0",
+     "notice_id": "KSTARTUP:177681",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177681#support_details:0",
+     "notice_id": "KSTARTUP:177681",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177681#apply_method:0",
+     "notice_id": "KSTARTUP:177681",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 2026년 내 충남 이전 예정 기업도 신청 대상에 포함됩니다.[KSTARTUP:177681#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 4.681,
+   "llm_calls": 5,
+   "tokens_in": 3073,
+   "tokens_out": 217,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q070",
+   "notice_id": "BIZINFO:PBLN_000000000120389",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "시흥 말고 다른 지역 회사도 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000120389#title_summary:0",
+    "BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000120389#title_summary:0",
+    "BIZINFO:PBLN_000000000120389#att_method@f0-401:0",
+    "BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0",
+    "BIZINFO:PBLN_000000000120389#att_benefit@f0-263:0",
+    "BIZINFO:PBLN_000000000120389#att_period@f0-215:0",
+    "BIZINFO:PBLN_000000000120389#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000120389#title_summary:0",
+    "BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000120389#title_summary:0",
+    "BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120389#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000120389",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120389#att_method@f0-401:0",
+     "notice_id": "BIZINFO:PBLN_000000000120389",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0",
+     "notice_id": "BIZINFO:PBLN_000000000120389",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120389#att_benefit@f0-263:0",
+     "notice_id": "BIZINFO:PBLN_000000000120389",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120389#att_period@f0-215:0",
+     "notice_id": "BIZINFO:PBLN_000000000120389",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120389#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000120389",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 지원 대상은 시흥시 소재 중소기업입니다.[BIZINFO:PBLN_000000000120389#title_summary:0][BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.839,
+   "llm_calls": 5,
+   "tokens_in": 3069,
+   "tokens_out": 330,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  }
+ ]
+}

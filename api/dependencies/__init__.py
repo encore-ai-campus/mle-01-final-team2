@@ -1,6 +1,7 @@
 """FastAPI 의존성. 시험에서는 app.dependency_overrides로 가짜 서비스·라우터·그래프를 넣는다."""
 from __future__ import annotations
 
+import os
 import threading
 from copy import copy
 from functools import lru_cache, wraps
@@ -126,7 +127,9 @@ def get_retriever():
         return None
     from agent.rag import from_env
 
-    r = from_env(engine.chunks, engine.bm25)
+    # 그래프 신호(RAG_GRAPH_BOOST)가 켜져 있을 때만 Neo4j 저장소를 넘겨 색인을 Neo4j에서 만든다(끔이면 예전 호출 그대로)
+    kw = {"graph_repo": get_graph_repo()} if float(os.getenv("RAG_GRAPH_BOOST", "0") or 0) else {}
+    r = from_env(engine.chunks, engine.bm25, **kw)
     if hasattr(service, "attach_retriever"):
         service.attach_retriever(r)
     return r
@@ -200,7 +203,9 @@ def _orchestrator_for_retriever(agent_graph, router, service, graph, retriever):
         def meta(nid):
             return engine.by_id.get(nid)
 
-        qa = build_notice_qa(retriever, router, meta, lambda: {n["notice_id"] for n in engine.notices if engine.is_open(n)})
+        # graph: 자격 질문의 그래프 근거(NOTICE_QA_GRAPH=1일 때만 쓴다. 기본 끔)
+        qa = build_notice_qa(retriever, router, meta, lambda: {n["notice_id"] for n in engine.notices if engine.is_open(n)},
+                             graph=graph)
     terms_cache: dict = {}
 
     def terms() -> dict:

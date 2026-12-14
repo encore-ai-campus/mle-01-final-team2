@@ -1,0 +1,249 @@
+{
+ "measured_at": "2026-12-14",
+ "file_export": null,
+ "timing_s": {
+  "neo4j_queries": 9.26,
+  "neo4j_build": 0.04,
+  "file_load_and_build": 0.39
+ },
+ "neo4j_rows": {
+  "concepts": 373,
+  "within": 284,
+  "cats": 5504,
+  "about": 23138
+ },
+ "index": {
+  "notices": {
+   "neo4j": 5504,
+   "file": 5259,
+   "both": 5259,
+   "only_neo4j": 245,
+   "only_file": 0
+  },
+  "concepts": {
+   "neo4j": 373,
+   "file": 370,
+   "name_differs": [],
+   "only_neo4j": [
+    "APPLICANT_TYPE:마을기업",
+    "APPLICANT_TYPE:사회적기업",
+    "APPLICANT_TYPE:자활기업"
+   ],
+   "only_file": []
+  },
+  "region_ids_equal": true,
+  "within": {
+   "neo4j": 284,
+   "file": 284,
+   "differs": 0
+  },
+  "terms_equal": {
+   "concept_terms": false,
+   "cat_terms": true
+  },
+  "notice_concepts": {
+   "notices_differ": 6,
+   "examples": [
+    {
+     "notice_id": "BIZINFO:PBLN_000000000118182",
+     "neo4j": [
+      "APPLICANT_TYPE:마을기업",
+      "APPLICANT_TYPE:사회적기업",
+      "APPLICANT_TYPE:자활기업",
+      "APPLICANT_TYPE:협동조합",
+      "CERTIFICATION:마을기업",
+      "CERTIFICATION:사회적기업",
+      "CERTIFICATION:자활기업"
+     ],
+     "file": [
+      "APPLICANT_TYPE:협동조합",
+      "CERTIFICATION:마을기업",
+      "CERTIFICATION:사회적기업",
+      "CERTIFICATION:자활기업"
+     ]
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000120389",
+     "neo4j": [
+      "APPLICANT_TYPE:중소기업"
+     ],
+     "file": []
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000125345",
+     "neo4j": [
+      "APPLICANT_TYPE:마을기업",
+      "APPLICANT_TYPE:사회적기업",
+      "APPLICANT_TYPE:협동조합",
+      "CERTIFICATION:마을기업",
+      "CERTIFICATION:사회적기업"
+     ],
+     "file": [
+      "APPLICANT_TYPE:협동조합",
+      "CERTIFICATION:마을기업",
+      "CERTIFICATION:사회적기업"
+     ]
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000126772",
+     "neo4j": [
+      "APPLICANT_TYPE:중소기업"
+     ],
+     "file": []
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000128033",
+     "neo4j": [
+      "APPLICANT_TYPE:중소기업"
+     ],
+     "file": []
+    }
+   ],
+   "top_differing_targets": [
+    [
+     "APPLICANT_TYPE:중소기업",
+     3
+    ],
+    [
+     "APPLICANT_TYPE:마을기업",
+     2
+    ],
+    [
+     "APPLICANT_TYPE:사회적기업",
+     2
+    ],
+    [
+     "APPLICANT_TYPE:예비창업자",
+     1
+    ],
+    [
+     "APPLICANT_TYPE:자활기업",
+     1
+    ]
+   ]
+  },
+  "notice_regions": {
+   "notices_differ": 3,
+   "examples": [
+    {
+     "notice_id": "BIZINFO:PBLN_000000000120389",
+     "neo4j": [
+      "REGION:4139000000"
+     ],
+     "file": []
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000126349",
+     "neo4j": [
+      "REGION:4427000000"
+     ],
+     "file": []
+    },
+    {
+     "notice_id": "BIZINFO:PBLN_000000000126772",
+     "neo4j": [
+      "REGION:4800000000"
+     ],
+     "file": []
+    }
+   ],
+   "top_differing_targets": [
+    [
+     "REGION:4427000000",
+     1
+    ],
+    [
+     "REGION:4800000000",
+     1
+    ],
+    [
+     "REGION:4139000000",
+     1
+    ]
+   ]
+  },
+  "notice_cats": {
+   "notices_differ": 0,
+   "examples": [],
+   "top_differing_targets": []
+  }
+ },
+ "query_check": {
+  "queries": 48,
+  "with_signal_neo4j": 20,
+  "entities_equal": 47,
+  "scores_equal_on_common_notices": 46,
+  "differences": [
+   {
+    "qid": "Q01",
+    "query": "예비창업자 사업화 자금 지원",
+    "neo4j": {
+     "concepts": [
+      "APPLICANT_TYPE:예비창업자"
+     ],
+     "regions": [],
+     "cats": [
+      "사업화",
+      "창업"
+     ]
+    },
+    "file": {
+     "concepts": [
+      "APPLICANT_TYPE:예비창업자"
+     ],
+     "regions": [],
+     "cats": [
+      "사업화",
+      "창업"
+     ]
+    },
+    "score_mismatch_notices": 1
+   },
+   {
+    "qid": "Q10",
+    "query": "중소기업 정책자금 융자",
+    "neo4j": {
+     "concepts": [
+      "APPLICANT_TYPE:중소기업"
+     ],
+     "regions": [],
+     "cats": [
+      "융자ㆍ보증",
+      "정책자금"
+     ]
+    },
+    "file": {
+     "concepts": [
+      "APPLICANT_TYPE:중소기업"
+     ],
+     "regions": [],
+     "cats": [
+      "융자ㆍ보증",
+      "정책자금"
+     ]
+    },
+    "score_mismatch_notices": 3
+   },
+   {
+    "qid": "Q20",
+    "query": "사회적기업 육성 지원",
+    "neo4j": {
+     "concepts": [
+      "APPLICANT_TYPE:사회적기업",
+      "CERTIFICATION:사회적기업"
+     ],
+     "regions": [],
+     "cats": []
+    },
+    "file": {
+     "concepts": [
+      "CERTIFICATION:사회적기업"
+     ],
+     "regions": [],
+     "cats": []
+    },
+    "score_mismatch_notices": 0
+   }
+  ]
+ }
+}

@@ -34,6 +34,12 @@ CRAG 판정 방식(crag 인자, 기본은 환경변수 NOTICE_QA_CRAG, 없으면
   구역과 낱말이 맞는 청크 하나를 골라 그 대목을 보여 준다(여러 의도면 의도마다). 범위 공고의 다른 청크에서 보충할 수 있고,
   검색 결과 밖에서 고른 청크는 retrieval(mode=intent)로 낸다. 의도가 없으면 예전처럼 근거 상위 3개.
 - 오케스트레이터가 지시어 후보 여럿 중 하나를 골랐으면(assumed) 답 앞에 "첫 번째 공고「…」 기준으로 답합니다." 한 줄.
+
+그래프 근거(graph_context, 기본은 환경변수 NOTICE_QA_GRAPH, 없으면 끔. 2026-12-14 GraphRAG 2단계, 팀 검토 전)
+- 자격 질문(나이·지역·업력·신청 대상·제외)이고 그래프 저장소가 있으면, 답변 직전(graph_facts 노드)에 근거 공고(최대 3)의 신청 조건을
+  Neo4j에서 읽어 '등록된 신청 조건(그래프)' 구역으로 근거에 더한다(agent/rag/graph_facts.py). 원문 청크와 같은 꼴이라 인용·가드·화면이 그대로 받는다.
+- 원문을 대신하지 않는다: 원문 근거가 없어 거절(abstain)하는 질문에는 붙이지 않고, 프롬프트에 '원문과 다르면 원문 우선' 규칙을 더한다.
+- 그래프 장애면 그래프 근거 없이 예전처럼 답한다(failures에 남김).
 """
 from __future__ import annotations
 
@@ -70,6 +76,7 @@ from ..guards import (
 )
 from ..history import contextual_query
 from ..llm import AllProvidersFailed, LLMError, LLMRouter
+from ..rag import graph_facts
 from ..rag.rerank import RERANK_POOL, rerank_hits
 
 PROMPT_VERSION = "notice-qa-v0.4"  # v0.2(2026-11-30): 예·아니요 결론 먼저, 묻는 것만, 거절은 링크 안내형(사람 검수 피드백)
@@ -158,7 +165,7 @@ MAX_REWRITE = 1
 EXPAND_DEFAULT = False
 EXPAND_CHARS = 2400     # 확장 묶음(같은 공고·구역) 하나의 최대 글자 수. 청크 최대 900자라 2~3청크
 SECTION_KO = {"apply_method": "신청 방법", "eligibility_api": "신청 자격", "title_body": "공고 본문", "title_summary": "공고 요약",
-              "evaluation": "선정·평가", "support_details": "지원 내용"}
+              "evaluation": "선정·평가", "support_details": "지원 내용", graph_facts.SECTION: graph_facts.SECTION_KO}
 STOP = re.compile(r"(알려\s*줘|알려\s*주세요|뭐야|뭔가요|무엇인가요|있나요|있어|어떻게\s*돼|인가요|해\s*줘|주세요|좀|요)\s*[?？]*$")
 
 QA_SYSTEM = """너는 정부지원사업 공고 원문을 근거로 질문에 답하는 도우미다.
@@ -798,17 +805,20 @@ _NO_RERANKER = object()
 
 def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: Callable[[], set[str]], crag: str | None = None,
                     expand: bool | None = None, reranker=_NO_RERANKER, *, intent_expansion: bool = False,
-                    evidence_validation: bool = False):
+                    evidence_validation: bool = False, graph=None, graph_context: bool | None = None):
     """retriever: agent.rag.HybridRetriever. meta(notice_id) -> {title, source, detail_url, fetched_at} 또는 None.
     crag: "v1"(규칙 grade, 기본) 또는 "v2"(모델 3단계 grade·모호 경로·지식 정제). 비우면 NOTICE_QA_CRAG 환경변수.
     expand: 근거 앞뒤 확장. None이면 NOTICE_QA_EXPAND 환경변수(없으면 EXPAND_DEFAULT).
     reranker: agent.rag.rerank.Reranker 또는 None(끔). 주지 않으면 RERANKER_MODEL 환경변수로 만든다(없으면 끔).
     intent_expansion: 명시적 BM25 검증 옵션. Dense 준비 상태가 False일 때만 E1 적용(기본 끔).
-    evidence_validation: 요구 항목별 명시적 사실을 확인하는 보수적 검증 경로(기본 끔)."""
+    evidence_validation: 요구 항목별 명시적 사실을 확인하는 보수적 검증 경로(기본 끔).
+    graph: notice_facts(공고 id들, 조건 종류들)를 가진 그래프 저장소(Neo4jGraphRepository). None이면 그래프 근거 없음.
+    graph_context: 그래프 근거를 켤지. None이면 NOTICE_QA_GRAPH 환경변수(기본 끔)."""
     crag = (crag or os.environ.get("NOTICE_QA_CRAG") or "v1").strip().lower()
     if crag not in ("v1", "v2"):
         raise ValueError(f"crag must be v1 or v2: {crag}")
     expand = expand_enabled(expand)
+    use_graph = graph is not None and graph_facts.enabled(graph_context)
     if reranker is _NO_RERANKER:
         from ..rag.rerank import from_env as reranker_from_env
 
@@ -1056,6 +1066,26 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             _emit("expand", agent="notice_qa", groups=groups)
         return {"relevant": rel, "tools_used": ["expand_context"] if groups else []}
 
+    async def n_graph_facts(s: QAState) -> dict:
+        """그래프 근거: 자격 질문이면 근거 공고(지목 공고 먼저, 최대 3)의 등록된 신청 조건을 원문 구역처럼 근거에 더한다."""
+        attrs = graph_facts.wanted_attrs(detect_intents(s.get("question", "")))
+        rel = s.get("relevant", [])
+        if not attrs or not rel:
+            return {}
+        order = list(dict.fromkeys([*(s.get("notice_ids") or []), *(h["chunk"]["notice_id"] for h in rel)]))[:graph_facts.MAX_NOTICES]
+        try:
+            rows = await asyncio.to_thread(graph.notice_facts, order, attrs)
+        except Exception as e:  # noqa: BLE001 - 외부 의존성 장애 경계: 그래프 근거 없이 예전처럼 답한다
+            return {"failures": {**s.get("failures", {}), "graph_facts": type(e).__name__}, "tools_used": ["graph_facts:failed"]}
+        have = set(context_ids(rel))
+        facts = [c for c in graph_facts.fact_chunks(rows, order) if c["chunk_id"] not in have]
+        if not facts:
+            return {"tools_used": ["graph_facts"]}
+        hits = [{"chunk": c, "score": 0.0, "graph": True} for c in facts]
+        _emit("retrieval", agent="notice_qa", query=s.get("question", ""), rewritten=False, mode="graph",
+              scope=len(s.get("notice_ids") or []) or None, chunks=[_chunk_view(h) for h in hits])
+        return {"relevant": rel + hits, "tools_used": ["graph_facts"]}
+
     async def n_abstain_v2(s: QAState) -> dict:
         # 지목한 공고가 있으면 그 공고 링크를 먼저(공고 상세의 '이 공고에 질문하기'), 없으면 검색에서 가까웠던 공고
         named = list(s.get("notice_ids") or [])
@@ -1241,7 +1271,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         sources = [{"id": c["chunk_id"], "공고": (meta(c["notice_id"]) or {}).get("title"), "구역": section_label(c["section"]),
                     "원문": (c["text"] if h.get("expanded") else (h.get("strip") or c["text"]))[:CONTEXT_CHARS]}
                    for h in rel for c in context_chunks(h)]
-        messages = [{"role": "system", "content": QA_SYSTEM},
+        system = QA_SYSTEM + ("\n" + graph_facts.GRAPH_RULE if any(h.get("graph") for h in rel) else "")
+        if use_graph and graph_facts.wanted_attrs(detect_intents(s.get("question", ""))):
+            system += "\n" + graph_facts.OTHER_CONDITIONS_RULE  # 자격 질문: 그 밖의 자격 조건도 한 문장 덧붙임
+        messages = [{"role": "system", "content": system},
                     {"role": "user", "content": f"<sources>{json.dumps(sources, ensure_ascii=False)}</sources>\n질문: {s.get('question', '')}"}]
         try:
             h = await router.open_stream("answer", messages)
@@ -1440,6 +1473,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                  ("answer", n_answer), ("reflect", n_reflect), ("finalize", n_finalize)]
     if expand:
         nodes.append(("expand", n_expand))
+    if use_graph:
+        nodes.append(("graph_facts", n_graph_facts))
+    ans = "graph_facts" if use_graph else "answer"  # 그래프 근거는 답변 바로 앞
     for name, fn in nodes:
         g.add_node(name, fn)
     g.add_node("meta", n_meta)
@@ -1453,13 +1489,15 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         g.add_edge("use_ambiguous", nxt)
         if expand:
             g.add_edge("expand", "refine")
-        g.add_edge("refine", "answer")
+        g.add_edge("refine", ans)
     else:
-        g.add_conditional_edges("grade", after_grade, {"answer": "expand" if expand else "answer", "rewrite": "rewrite",
+        g.add_conditional_edges("grade", after_grade, {"answer": "expand" if expand else ans, "rewrite": "rewrite",
                                                        "abstain": "abstain"})
         if expand:
-            g.add_edge("expand", "answer")
+            g.add_edge("expand", ans)
     g.add_edge("rewrite", "retrieve")
+    if use_graph:
+        g.add_edge("graph_facts", "answer")
     g.add_edge("answer", "reflect")
     g.add_edge("reflect", "finalize")
     g.add_edge("abstain", "finalize")

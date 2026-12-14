@@ -1,0 +1,144 @@
+{
+ "made_at": "2026-12-14",
+ "source": "data\\cleaned\\20261129",
+ "seed": 20261214,
+ "strata": {
+  "KSTARTUP": 8,
+  "BIZINFO_ATT": 7,
+  "BIZINFO_API": 5
+ },
+ "excluded": "notice_qa v1 공고 40개",
+ "pool_sizes": {
+  "BIZINFO_ATT": 1179,
+  "BIZINFO_API": 15,
+  "KSTARTUP": 140
+ },
+ "skipped": {
+  "in_v1": 40,
+  "size": 74,
+  "no_eligibility_chunk": 25
+ },
+ "filter": "모집 중, 청크 3~40개, 글자 합 20000 이하, 자격·제외 구역 청크 있음",
+ "notices": [
+  {
+   "notice_id": "KSTARTUP:178214",
+   "stratum": "KSTARTUP",
+   "title": "한국폴리텍Ⅱ대학 창업보육센터 입주기업 상시 모집",
+   "chunks": 5
+  },
+  {
+   "notice_id": "KSTARTUP:175366",
+   "stratum": "KSTARTUP",
+   "title": "SK하이닉스청년창업파크 입주기업 모집(상시모집)",
+   "chunks": 5
+  },
+  {
+   "notice_id": "KSTARTUP:179659",
+   "stratum": "KSTARTUP",
+   "title": "[우리금융그룹 지정기탁사업] 청년사업가 도약기반 지원사업 '우리새희망가게' 참여자 모집",
+   "chunks": 5
+  },
+  {
+   "notice_id": "KSTARTUP:177957",
+   "stratum": "KSTARTUP",
+   "title": "화성동탄2 인큐베이팅센터 및 스마트주차장 상가 임대공급 선착순 수의계약 공고(일반형)",
+   "chunks": 5
+  },
+  {
+   "notice_id": "KSTARTUP:178023",
+   "stratum": "KSTARTUP",
+   "title": "[정부지원] 2026년 중소기업 AI 역량 강화 및 실무 자동화 교육생 모집 (인재키움 프리미엄)",
+   "chunks": 4
+  },
+  {
+   "notice_id": "KSTARTUP:176316",
+   "stratum": "KSTARTUP",
+   "title": "2026년 창업·벤처 녹색융합클러스터 그린아이디어랩 비상주오피스 이용자 모집",
+   "chunks": 5
+  },
+  {
+   "notice_id": "KSTARTUP:179856",
+   "stratum": "KSTARTUP",
+   "title": "서부 경기문화창조허브 공간입주 18기 입주기업 모집",
+   "chunks": 5
+  },
+  {
+   "notice_id": "KSTARTUP:179871",
+   "stratum": "KSTARTUP",
+   "title": "[창업행사] IR 피칭·피치덱 완성, 1:1 피치덱 밀착 멘토링까지 한 번에!!!",
+   "chunks": 5
+  },
+  {
+   "notice_id": "BIZINFO:PBLN_000000000126610",
+   "stratum": "BIZINFO_ATT",
+   "title": "[충남] 2026년 충남형 계약학과 우수기업 발굴 지원 협의체 참여기업 모집 공고",
+   "chunks": 9
+  },
+  {
+   "notice_id": "BIZINFO:PBLN_000000000128082",
+   "stratum": "BIZINFO_ATT",
+   "title": "[강원] 인제군 2026년 개별기업 해외 특판행사 참가 지원사업 참가기업 모집 공고",
+   "chunks": 9
+  },
+  {
+   "notice_id": "BIZINFO:PBLN_000000000127868",
+   "stratum": "BIZINFO_ATT",
+   "title": "[강원] 평창군 사회보험료 지원 공고",
+   "chunks": 9
+  },
+  {
+   "notice_id": "BIZINFO:PBLN_000000000121197",
+   "stratum": "BIZINFO_ATT",
+   "title": "[경남] 창녕군 2026년 지역지식재산 창출지원사업 공고",
+   "chunks": 10
+  },
+  {
+   "notice_id": "BIZINFO:PBLN_000000000127935",
+   "stratum": "BIZINFO_ATT",
+   "title": "[전남광주] 영광군 2027년 청년 어촌정착 지원사업 신청자 모집 공고",
+   "chunks": 7
+  },
+  {
+   "notice_id": "BIZINFO:PBLN_000000000126517",
+   "stratum": "BIZINFO_ATT",
+   "title": "[경남] 김해시 2026년 하반기 소상공인 육성자금 지원계획 공고",
+   "chunks": 22
+  },
+  {
+   "notice_id": "BIZINFO:PBLN_000000000119420",
+   "stratum": "BIZINFO_ATT",
+   "title": "[대전] 2026년 수출보증보험료 지원사업 참가기업 모집 공고",
+   "chunks": 9
+  },
+  {
+   "notice_id": "BIZINFO:PBLN_000000000125089",
+   "stratum": "BIZINFO_API",
+   "title": "[울산] 울산콘텐츠코리아랩 U-Grow 상시 컨설팅 모집 공고",
+   "chunks": 3
+  },
+  {
+   "notice_id": "BIZINFO:PBLN_000000000119624",
+   "stratum": "BIZINFO_API",
+   "title": "2026년 지역ㆍ산업 맞춤형 인력양성사업 무료교육 참여자 및 참여기업 모집 공고",
+   "chunks": 3
+  },
+  {
+   "notice_id": "BIZINFO:PBLN_000000000128164",
+   "stratum": "BIZINFO_API",
+   "title": "[전남광주] 신안군 2027년 1차 해양수산사업 공모 변경 공고",
+   "chunks": 3
+  },
+  {
+   "notice_id": "BIZINFO:PBLN_000000000125680",
+   "stratum": "BIZINFO_API",
+   "title": "[경기] 2026년 2차 중소기업육성자금 융자지원계획 변경 공고",
+   "chunks": 3
+  },
+  {
+   "notice_id": "BIZINFO:PBLN_000000000118617",
+   "stratum": "BIZINFO_API",
+   "title": "[충북] 지능형첨단부품산업의 디지털전환 거점 구축 사업 오픈랩 AI 개발플랫폼 활용 지원 수혜기업 모집 공고",
+   "chunks": 3
+  }
+ ]
+}

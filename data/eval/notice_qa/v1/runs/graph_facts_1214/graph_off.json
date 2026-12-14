@@ -1,0 +1,3727 @@
+{
+ "made_at": "2026-12-14T16:27:46",
+ "gold": "data\\eval\\notice_qa\\v1\\questions.jsonl",
+ "crag": "v2",
+ "qa_prompt": "current",
+ "graph_context": false,
+ "qtypes": "신청자격,제외대상",
+ "retrieval_mode": "hybrid",
+ "router": true,
+ "answer_model": true,
+ "metrics": {
+  "questions": 47,
+  "answerable": 43,
+  "unanswerable": 4,
+  "answerable_metrics": {
+   "context_hit": 0.9767,
+   "context_recall": 0.9767,
+   "context_precision": 0.6754,
+   "retrieval_hit": 1.0,
+   "false_abstain": 0.0233,
+   "citation_hit": 1.0,
+   "model_answered": 42
+  },
+  "unanswerable_metrics": {
+   "abstain_rate": 1.0,
+   "with_guide": 1.0,
+   "with_link": 1.0
+  },
+  "abstain": {
+   "precision": 0.8,
+   "recall": 1.0,
+   "f1": 0.8889,
+   "tp": 4,
+   "fp": 1,
+   "fn": 0
+  },
+  "style": {
+   "yes_no_answered_by_model": 31,
+   "conclusion_first": 1.0
+  },
+  "errors": 0,
+  "by_stratum": {
+   "BIZINFO_API": {
+    "n": 15,
+    "context_hit": 1.0,
+    "abstain_rate_unanswerable": 1.0
+   },
+   "BIZINFO_ATT": {
+    "n": 16,
+    "context_hit": 0.9375,
+    "abstain_rate_unanswerable": null
+   },
+   "KSTARTUP": {
+    "n": 16,
+    "context_hit": 1.0,
+    "abstain_rate_unanswerable": 1.0
+   }
+  }
+ },
+ "cost": {
+  "queries": 47,
+  "latency_p50_s": 5.63,
+  "latency_p95_s": 7.845,
+  "llm_calls": 240,
+  "tokens_in": 166541,
+  "tokens_out": 11682,
+  "tokens_per_query": 3792.0
+ },
+ "rows": [
+  {
+   "qid": "Q001",
+   "notice_id": "KSTARTUP:179884",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 2년 됐는데 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179884#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179884#title_body:0",
+    "KSTARTUP:179884#eligibility_api:0",
+    "KSTARTUP:179884#evaluation:0",
+    "KSTARTUP:179884#support_details:0",
+    "KSTARTUP:179884#apply_method:0"
+   ],
+   "context": [
+    "KSTARTUP:179884#eligibility_api:0",
+    "KSTARTUP:179884#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:179884#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:179884#title_body:0",
+     "notice_id": "KSTARTUP:179884",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:179884#eligibility_api:0",
+     "notice_id": "KSTARTUP:179884",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179884#evaluation:0",
+     "notice_id": "KSTARTUP:179884",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179884#support_details:0",
+     "notice_id": "KSTARTUP:179884",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179884#apply_method:0",
+     "notice_id": "KSTARTUP:179884",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 대구지역 소재이고 공고일 기준 대구광역시에 주민등록 또는 사업자등록이 되어 있다면 3년 미만 창업자에 해당합니다. [KSTARTUP:179884#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 11.174,
+   "llm_calls": 5,
+   "tokens_in": 3194,
+   "tokens_out": 178,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q005",
+   "notice_id": "KSTARTUP:177922",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "나이 제한 있어? 몇 살부터 신청돼?",
+   "chunk_ids": [
+    "KSTARTUP:177922#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177922#eligibility_api:0",
+    "KSTARTUP:177922#title_body:0",
+    "KSTARTUP:177922#apply_method:0"
+   ],
+   "context": [
+    "KSTARTUP:177922#eligibility_api:0",
+    "KSTARTUP:177922#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:177922#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:177922#eligibility_api:0",
+     "notice_id": "KSTARTUP:177922",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177922#title_body:0",
+     "notice_id": "KSTARTUP:177922",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177922#apply_method:0",
+     "notice_id": "KSTARTUP:177922",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 공고일 기준 만 40세 이상부터 신청 대상입니다.[KSTARTUP:177922#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 6.778,
+   "llm_calls": 5,
+   "tokens_in": 2434,
+   "tokens_out": 190,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q006",
+   "notice_id": "KSTARTUP:177922",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "예전에 임대사업자로 등록한 적 있는데 그래도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177922#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177922#eligibility_api:0",
+    "KSTARTUP:177922#title_body:0",
+    "KSTARTUP:177922#apply_method:0"
+   ],
+   "context": [
+    "KSTARTUP:177922#eligibility_api:0",
+    "KSTARTUP:177922#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:177922#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:177922#eligibility_api:0",
+     "notice_id": "KSTARTUP:177922",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177922#title_body:0",
+     "notice_id": "KSTARTUP:177922",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:177922#apply_method:0",
+     "notice_id": "KSTARTUP:177922",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 임대사업자 등록 이력은 사업자등록 이력이 없어야 한다는 조건의 예외에 해당합니다.[KSTARTUP:177922#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 6.296,
+   "llm_calls": 5,
+   "tokens_in": 2451,
+   "tokens_out": 238,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q011",
+   "notice_id": "KSTARTUP:177432",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "아직 창업 안 한 예비창업자도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177432#title_body:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177432#title_body:0",
+    "KSTARTUP:177432#apply_method:0",
+    "KSTARTUP:177432#support_details:0"
+   ],
+   "context": [
+    "KSTARTUP:177432#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:177432#title_body:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:177432#title_body:0",
+     "notice_id": "KSTARTUP:177432",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177432#apply_method:0",
+     "notice_id": "KSTARTUP:177432",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177432#support_details:0",
+     "notice_id": "KSTARTUP:177432",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 공고는 기창업자를 대상으로 안내하고 있어 예비창업자는 신청 대상이 아닙니다.[KSTARTUP:177432#title_body:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.865,
+   "llm_calls": 5,
+   "tokens_in": 2308,
+   "tokens_out": 272,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q013",
+   "notice_id": "KSTARTUP:179866",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "아직 사업자 등록 안 했는데 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179866#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179866#eligibility_api:0",
+    "KSTARTUP:179866#title_body:0",
+    "KSTARTUP:179866#apply_method:0",
+    "KSTARTUP:179866#support_details:0",
+    "KSTARTUP:179866#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:179866#eligibility_api:0",
+    "KSTARTUP:179866#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:179866#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:179866#eligibility_api:0",
+     "notice_id": "KSTARTUP:179866",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179866#title_body:0",
+     "notice_id": "KSTARTUP:179866",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179866#apply_method:0",
+     "notice_id": "KSTARTUP:179866",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179866#support_details:0",
+     "notice_id": "KSTARTUP:179866",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179866#evaluation:0",
+     "notice_id": "KSTARTUP:179866",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 예비창업자는 입주 후 6개월 이내 사업자 등록이 가능한 경우 신청 대상입니다.[KSTARTUP:179866#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.631,
+   "llm_calls": 5,
+   "tokens_in": 2656,
+   "tokens_out": 301,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q018",
+   "notice_id": "KSTARTUP:176497",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 8년 됐는데 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:176497#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:176497#title_body:0",
+    "KSTARTUP:176497#eligibility_api:0",
+    "KSTARTUP:176497#apply_method:0",
+    "KSTARTUP:176497#evaluation:0",
+    "KSTARTUP:176497#support_details:0"
+   ],
+   "context": [
+    "KSTARTUP:176497#eligibility_api:0",
+    "KSTARTUP:176497#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:176497#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:176497#title_body:0",
+     "notice_id": "KSTARTUP:176497",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:176497#eligibility_api:0",
+     "notice_id": "KSTARTUP:176497",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176497#apply_method:0",
+     "notice_id": "KSTARTUP:176497",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176497#evaluation:0",
+     "notice_id": "KSTARTUP:176497",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176497#support_details:0",
+     "notice_id": "KSTARTUP:176497",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 공고일 기준 업력 7년 이내 기업이 대상이며, 신산업분야는 10년 이내입니다.[KSTARTUP:176497#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.802,
+   "llm_calls": 5,
+   "tokens_in": 2702,
+   "tokens_out": 372,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q021",
+   "notice_id": "KSTARTUP:179806",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "대학원생도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179806#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179806#eligibility_api:0",
+    "KSTARTUP:179806#title_body:0",
+    "KSTARTUP:179806#apply_method:0"
+   ],
+   "context": [
+    "KSTARTUP:179806#eligibility_api:0",
+    "KSTARTUP:179806#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:179806#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:179806#eligibility_api:0",
+     "notice_id": "KSTARTUP:179806",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179806#title_body:0",
+     "notice_id": "KSTARTUP:179806",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:179806#apply_method:0",
+     "notice_id": "KSTARTUP:179806",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 신청 자격에 대학(원)생이 포함되어 있습니다.[KSTARTUP:179806#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 4.73,
+   "llm_calls": 5,
+   "tokens_in": 2109,
+   "tokens_out": 184,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q025",
+   "notice_id": "KSTARTUP:177721",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 4년 됐는데 들을 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177721#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177721#title_body:0",
+    "KSTARTUP:177721#eligibility_api:0",
+    "KSTARTUP:177721#apply_method:0",
+    "KSTARTUP:177721#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:177721#eligibility_api:0",
+    "KSTARTUP:177721#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:177721#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:177721#title_body:0",
+     "notice_id": "KSTARTUP:177721",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:177721#eligibility_api:0",
+     "notice_id": "KSTARTUP:177721",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177721#apply_method:0",
+     "notice_id": "KSTARTUP:177721",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177721#evaluation:0",
+     "notice_id": "KSTARTUP:177721",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 신청 자격은 예비~3년 미만의 창업가입니다.[KSTARTUP:177721#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.674,
+   "llm_calls": 5,
+   "tokens_in": 2166,
+   "tokens_out": 238,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q032",
+   "notice_id": "KSTARTUP:176286",
+   "stratum": "KSTARTUP",
+   "kind": "unanswerable",
+   "qtype": "신청자격",
+   "question": "국내 체류 기간이 몇 년 이상이어야 신청 가능해?",
+   "chunk_ids": [],
+   "retrieved": [
+    "KSTARTUP:176286#title_body:0",
+    "KSTARTUP:176286#support_details:0",
+    "KSTARTUP:176286#eligibility_api:0",
+    "KSTARTUP:176286#apply_method:0",
+    "KSTARTUP:176286#evaluation:0"
+   ],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "rewrite_query",
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "abstain",
+    "abstain_guide"
+   ],
+   "provider": null,
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:176286#title_body:0",
+     "notice_id": "KSTARTUP:176286",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176286#support_details:0",
+     "notice_id": "KSTARTUP:176286",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176286#eligibility_api:0",
+     "notice_id": "KSTARTUP:176286",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:176286#apply_method:0",
+     "notice_id": "KSTARTUP:176286",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176286#evaluation:0",
+     "notice_id": "KSTARTUP:176286",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176286#title_body:0",
+     "notice_id": "KSTARTUP:176286",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176286#support_details:0",
+     "notice_id": "KSTARTUP:176286",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176286#eligibility_api:0",
+     "notice_id": "KSTARTUP:176286",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:176286#apply_method:0",
+     "notice_id": "KSTARTUP:176286",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176286#evaluation:0",
+     "notice_id": "KSTARTUP:176286",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "이 내용은 저희가 모은 공고 데이터에서는 확인되지 않았습니다. 세부 신청 자격과 제외 대상은 공고의 '신청 자격' 항목에 나와 있고, 애매하면 주관 기관에 문의하는 것이 가장 정확합니다. 아래 공고 원문에서 한번 확인해 보세요.\n「민간기업 분야 우수인재 특별귀화 추천 신청 모집 공고 (Announcement on the Call for Applications for Recommendation for Special Naturalization of Outstanding Private-Sector Talent)」 https://www.k-startup.go.kr/web/contents/bizpbanc-ongoing.do?schM=view&pbancSn=176286",
+   "graph_text": {},
+   "seconds": 7.845,
+   "llm_calls": 5,
+   "tokens_in": 3698,
+   "tokens_out": 323,
+   "by_role": {
+    "route": 5
+   }
+  },
+  {
+   "qid": "Q034",
+   "notice_id": "KSTARTUP:177563",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "수출 안 하는 대기업도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177563#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177563#title_body:0",
+    "KSTARTUP:177563#eligibility_api:0",
+    "KSTARTUP:177563#apply_method:0",
+    "KSTARTUP:177563#support_details:0",
+    "KSTARTUP:177563#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:177563#eligibility_api:0",
+    "KSTARTUP:177563#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:177563#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:177563#title_body:0",
+     "notice_id": "KSTARTUP:177563",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:177563#eligibility_api:0",
+     "notice_id": "KSTARTUP:177563",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177563#apply_method:0",
+     "notice_id": "KSTARTUP:177563",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177563#support_details:0",
+     "notice_id": "KSTARTUP:177563",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177563#evaluation:0",
+     "notice_id": "KSTARTUP:177563",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 신청 자격은 원청사로부터 ESG경영을 요구받는 중소‧중견기업, ESG 규제 대응이 필요한 해외 수출 중소‧중견기업, 또는 ESG 경영에 관심있는 국내 모든 대‧중‧소 기업입니다.[KSTARTUP:177563#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 4.905,
+   "llm_calls": 5,
+   "tokens_in": 2530,
+   "tokens_out": 148,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q037",
+   "notice_id": "KSTARTUP:179894",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "예비창업자도 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179894#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179894#eligibility_api:0",
+    "KSTARTUP:179894#title_body:0",
+    "KSTARTUP:179894#apply_method:0",
+    "KSTARTUP:179894#support_details:0",
+    "KSTARTUP:179894#evaluation:0"
+   ],
+   "context": [
+    "KSTARTUP:179894#eligibility_api:0",
+    "KSTARTUP:179894#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:179894#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:179894#eligibility_api:0",
+     "notice_id": "KSTARTUP:179894",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179894#title_body:0",
+     "notice_id": "KSTARTUP:179894",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:179894#apply_method:0",
+     "notice_id": "KSTARTUP:179894",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179894#support_details:0",
+     "notice_id": "KSTARTUP:179894",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179894#evaluation:0",
+     "notice_id": "KSTARTUP:179894",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 예비창업자 등이 신청 자격에 포함됩니다.[KSTARTUP:179894#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 6.304,
+   "llm_calls": 5,
+   "tokens_in": 2294,
+   "tokens_out": 272,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q041",
+   "notice_id": "KSTARTUP:179813",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 8년 됐는데 신청 가능해?",
+   "chunk_ids": [
+    "KSTARTUP:179813#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179813#eligibility_api:0",
+    "KSTARTUP:179813#title_body:0",
+    "KSTARTUP:179813#support_details:0",
+    "KSTARTUP:179813#evaluation:0",
+    "KSTARTUP:179813#apply_method:0"
+   ],
+   "context": [
+    "KSTARTUP:179813#eligibility_api:0"
+   ],
+   "cited": [
+    "KSTARTUP:179813#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:179813#eligibility_api:0",
+     "notice_id": "KSTARTUP:179813",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179813#title_body:0",
+     "notice_id": "KSTARTUP:179813",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179813#support_details:0",
+     "notice_id": "KSTARTUP:179813",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179813#evaluation:0",
+     "notice_id": "KSTARTUP:179813",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179813#apply_method:0",
+     "notice_id": "KSTARTUP:179813",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "공고 내용만으로는 단정하기 어렵습니다. 창업 7년 이내 기업이 대상이며, 신산업 분야는 10년 이내까지 가능합니다.[KSTARTUP:179813#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.949,
+   "llm_calls": 6,
+   "tokens_in": 3053,
+   "tokens_out": 305,
+   "by_role": {
+    "route": 5,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q045",
+   "notice_id": "KSTARTUP:177944",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "벤처투자회사도 여기 입점 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:177944#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177944#eligibility_api:0",
+    "KSTARTUP:177944#title_body:0",
+    "KSTARTUP:177944#support_details:0",
+    "KSTARTUP:177944#evaluation:0",
+    "KSTARTUP:177944#apply_method:0"
+   ],
+   "context": [
+    "KSTARTUP:177944#eligibility_api:0",
+    "KSTARTUP:177944#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:177944#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:177944#eligibility_api:0",
+     "notice_id": "KSTARTUP:177944",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177944#title_body:0",
+     "notice_id": "KSTARTUP:177944",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:177944#support_details:0",
+     "notice_id": "KSTARTUP:177944",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177944#evaluation:0",
+     "notice_id": "KSTARTUP:177944",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177944#apply_method:0",
+     "notice_id": "KSTARTUP:177944",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 입주자모집공고일 현재 「벤처투자 촉진에 관한 법률」 제2조제10호에 따른 벤처투자회사는 공급 대상에 해당합니다.[KSTARTUP:177944#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 4.377,
+   "llm_calls": 5,
+   "tokens_in": 2997,
+   "tokens_out": 183,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q050",
+   "notice_id": "KSTARTUP:176090",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "용산구로 이사 온 지 3개월 됐는데 신청할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:176090#eligibility_api:0",
+    "KSTARTUP:176090#title_body:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:176090#eligibility_api:0",
+    "KSTARTUP:176090#title_body:0",
+    "KSTARTUP:176090#apply_method:0",
+    "KSTARTUP:176090#evaluation:0",
+    "KSTARTUP:176090#support_details:0"
+   ],
+   "context": [
+    "KSTARTUP:176090#eligibility_api:0",
+    "KSTARTUP:176090#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:176090#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:176090#eligibility_api:0",
+     "notice_id": "KSTARTUP:176090",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176090#title_body:0",
+     "notice_id": "KSTARTUP:176090",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176090#apply_method:0",
+     "notice_id": "KSTARTUP:176090",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176090#evaluation:0",
+     "notice_id": "KSTARTUP:176090",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:176090#support_details:0",
+     "notice_id": "KSTARTUP:176090",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 신청 자격은 용산구에서 6개월 이상 거주 중인 청년 기업인입니다.[KSTARTUP:176090#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.237,
+   "llm_calls": 5,
+   "tokens_in": 2536,
+   "tokens_out": 219,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q053",
+   "notice_id": "KSTARTUP:179841",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "작년에 초기창업패키지 졸업했는데 참가할 수 있어?",
+   "chunk_ids": [
+    "KSTARTUP:179841#eligibility_api:0",
+    "KSTARTUP:179841#title_body:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:179841#eligibility_api:0",
+    "KSTARTUP:179841#title_body:0",
+    "KSTARTUP:179841#evaluation:0",
+    "KSTARTUP:179841#apply_method:0",
+    "KSTARTUP:179841#support_details:0"
+   ],
+   "context": [
+    "KSTARTUP:179841#eligibility_api:0",
+    "KSTARTUP:179841#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:179841#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:179841#eligibility_api:0",
+     "notice_id": "KSTARTUP:179841",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179841#title_body:0",
+     "notice_id": "KSTARTUP:179841",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179841#evaluation:0",
+     "notice_id": "KSTARTUP:179841",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179841#apply_method:0",
+     "notice_id": "KSTARTUP:179841",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:179841#support_details:0",
+     "notice_id": "KSTARTUP:179841",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, '23년~'26년 초기창업패키지 선정·졸업기업이 신청 자격이므로 작년에 졸업한 경우 해당 기간에 포함됩니다.[KSTARTUP:179841#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 4.916,
+   "llm_calls": 5,
+   "tokens_in": 2551,
+   "tokens_out": 192,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q057",
+   "notice_id": "KSTARTUP:177681",
+   "stratum": "KSTARTUP",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "아직 충남에 회사가 없는데 신청 가능해?",
+   "chunk_ids": [
+    "KSTARTUP:177681#eligibility_api:0"
+   ],
+   "retrieved": [
+    "KSTARTUP:177681#eligibility_api:0",
+    "KSTARTUP:177681#title_body:0",
+    "KSTARTUP:177681#evaluation:0",
+    "KSTARTUP:177681#support_details:0",
+    "KSTARTUP:177681#apply_method:0"
+   ],
+   "context": [
+    "KSTARTUP:177681#eligibility_api:0",
+    "KSTARTUP:177681#title_body:0"
+   ],
+   "cited": [
+    "KSTARTUP:177681#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "KSTARTUP:177681#eligibility_api:0",
+     "notice_id": "KSTARTUP:177681",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177681#title_body:0",
+     "notice_id": "KSTARTUP:177681",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "KSTARTUP:177681#evaluation:0",
+     "notice_id": "KSTARTUP:177681",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177681#support_details:0",
+     "notice_id": "KSTARTUP:177681",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "KSTARTUP:177681#apply_method:0",
+     "notice_id": "KSTARTUP:177681",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 2026년 내 충남 이전 예정 기업도 신청 자격에 포함됩니다.[KSTARTUP:177681#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.182,
+   "llm_calls": 5,
+   "tokens_in": 3074,
+   "tokens_out": 302,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q062",
+   "notice_id": "BIZINFO:PBLN_000000000125778",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "기업부설연구소 없으면 신청 못 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000125778#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0",
+    "BIZINFO:PBLN_000000000125778#att_method@f0-2582:0",
+    "BIZINFO:PBLN_000000000125778#title_summary:0",
+    "BIZINFO:PBLN_000000000125778#att_criterion@f0-1927:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-508:0",
+    "BIZINFO:PBLN_000000000125778#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125778#att_period@f0-2522:0",
+    "BIZINFO:PBLN_000000000125778#att_benefit@f0-744:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0",
+    "BIZINFO:PBLN_000000000125778#title_summary:0",
+    "BIZINFO:PBLN_000000000125778#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-508:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0",
+     "notice_id": "BIZINFO:PBLN_000000000125778",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125778#att_method@f0-2582:0",
+     "notice_id": "BIZINFO:PBLN_000000000125778",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125778#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000125778",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125778#att_criterion@f0-1927:0",
+     "notice_id": "BIZINFO:PBLN_000000000125778",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125778#att_eligibility@f0-508:0",
+     "notice_id": "BIZINFO:PBLN_000000000125778",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125778#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000125778",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125778#att_period@f0-2522:0",
+     "notice_id": "BIZINFO:PBLN_000000000125778",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125778#att_benefit@f0-744:0",
+     "notice_id": "BIZINFO:PBLN_000000000125778",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 신청자격에 국내 본사 또는 공장과 기업부설연구소를 보유한 중소·중견기업이라고 명시되어 있어 기업부설연구소가 없으면 대상에 해당하지 않습니다.[BIZINFO:PBLN_000000000125778#att_eligibility@f0-1675:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.63,
+   "llm_calls": 5,
+   "tokens_in": 5387,
+   "tokens_out": 207,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q065",
+   "notice_id": "BIZINFO:PBLN_000000000127061",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "창업한 지 5년 된 회사도 참가할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0",
+    "BIZINFO:PBLN_000000000127061#eligibility_api:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0",
+    "BIZINFO:PBLN_000000000127061#title_summary:0",
+    "BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0",
+    "BIZINFO:PBLN_000000000127061#apply_method:0",
+    "BIZINFO:PBLN_000000000127061#eligibility_api:0",
+    "BIZINFO:PBLN_000000000127061#att_period@f0-1587:0",
+    "BIZINFO:PBLN_000000000127061#att_exclusion@f0-1197:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0",
+    "BIZINFO:PBLN_000000000127061#title_summary:0",
+    "BIZINFO:PBLN_000000000127061#eligibility_api:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0",
+     "notice_id": "BIZINFO:PBLN_000000000127061",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127061#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000127061",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0",
+     "notice_id": "BIZINFO:PBLN_000000000127061",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127061#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000127061",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127061#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000127061",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127061#att_period@f0-1587:0",
+     "notice_id": "BIZINFO:PBLN_000000000127061",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127061#att_exclusion@f0-1197:0",
+     "notice_id": "BIZINFO:PBLN_000000000127061",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 경기지역에 소재하고 신청일 현재 유효한 창업 중소기업이라면 창업 후 7년 이내이므로 참가 대상에 해당합니다.[BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.404,
+   "llm_calls": 5,
+   "tokens_in": 3825,
+   "tokens_out": 278,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q066",
+   "notice_id": "BIZINFO:PBLN_000000000127061",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "채용 조건 같은 거 따로 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000127061#att_exclusion@f0-1197:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0",
+    "BIZINFO:PBLN_000000000127061#title_summary:0",
+    "BIZINFO:PBLN_000000000127061#att_exclusion@f0-1197:0",
+    "BIZINFO:PBLN_000000000127061#apply_method:0",
+    "BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0",
+    "BIZINFO:PBLN_000000000127061#att_period@f0-1587:0",
+    "BIZINFO:PBLN_000000000127061#eligibility_api:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000127061#att_exclusion@f0-1197:0",
+    "BIZINFO:PBLN_000000000127061#title_summary:0",
+    "BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0",
+    "BIZINFO:PBLN_000000000127061#eligibility_api:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000127061#att_exclusion@f0-1197:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127061#att_method@f0-1630:0",
+     "notice_id": "BIZINFO:PBLN_000000000127061",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127061#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000127061",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127061#att_exclusion@f0-1197:0",
+     "notice_id": "BIZINFO:PBLN_000000000127061",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127061#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000127061",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127061#att_eligibility@f0-1003:0",
+     "notice_id": "BIZINFO:PBLN_000000000127061",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127061#att_period@f0-1587:0",
+     "notice_id": "BIZINFO:PBLN_000000000127061",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127061#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000127061",
+     "label": "ambiguous"
+    }
+   ],
+   "text": "네, 4대보험 가입 및 연봉 3,000만원 이상 정규직 채용이 필수이며, 인턴 채용은 정규직 전환 조건이 포함된 경우 인정됩니다.[BIZINFO:PBLN_000000000127061#att_exclusion@f0-1197:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.536,
+   "llm_calls": 5,
+   "tokens_in": 3827,
+   "tokens_out": 196,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q070",
+   "notice_id": "BIZINFO:PBLN_000000000120389",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "시흥 말고 다른 지역 회사도 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000120389#title_summary:0",
+    "BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000120389#title_summary:0",
+    "BIZINFO:PBLN_000000000120389#att_method@f0-401:0",
+    "BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0",
+    "BIZINFO:PBLN_000000000120389#att_benefit@f0-263:0",
+    "BIZINFO:PBLN_000000000120389#att_period@f0-215:0",
+    "BIZINFO:PBLN_000000000120389#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000120389#title_summary:0",
+    "BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0",
+    "BIZINFO:PBLN_000000000120389#att_method@f0-401:0",
+    "BIZINFO:PBLN_000000000120389#att_benefit@f0-263:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120389#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000120389",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120389#att_method@f0-401:0",
+     "notice_id": "BIZINFO:PBLN_000000000120389",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0",
+     "notice_id": "BIZINFO:PBLN_000000000120389",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120389#att_benefit@f0-263:0",
+     "notice_id": "BIZINFO:PBLN_000000000120389",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120389#att_period@f0-215:0",
+     "notice_id": "BIZINFO:PBLN_000000000120389",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120389#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000120389",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 지원 대상은 시흥시 소재 중소기업입니다.[BIZINFO:PBLN_000000000120389#att_eligibility@f0-242:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 6.991,
+   "llm_calls": 5,
+   "tokens_in": 3051,
+   "tokens_out": 357,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q074",
+   "notice_id": "BIZINFO:PBLN_000000000123743",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "지방세 체납 처분 받은 적 있으면 신청 못 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1367:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1416:0",
+    "BIZINFO:PBLN_000000000123743#att_criterion@f0-1669:0",
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-2301:0",
+    "BIZINFO:PBLN_000000000123743#att_method@f0-2583:0",
+    "BIZINFO:PBLN_000000000123743#att_period@f0-2520:0",
+    "BIZINFO:PBLN_000000000123743#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0",
+     "notice_id": "BIZINFO:PBLN_000000000123743",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123743#att_criterion@f0-1367:0",
+     "notice_id": "BIZINFO:PBLN_000000000123743",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123743#att_criterion@f0-1416:0",
+     "notice_id": "BIZINFO:PBLN_000000000123743",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123743#att_criterion@f0-1669:0",
+     "notice_id": "BIZINFO:PBLN_000000000123743",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123743#att_exclusion@f0-2301:0",
+     "notice_id": "BIZINFO:PBLN_000000000123743",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123743#att_method@f0-2583:0",
+     "notice_id": "BIZINFO:PBLN_000000000123743",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123743#att_period@f0-2520:0",
+     "notice_id": "BIZINFO:PBLN_000000000123743",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000123743#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000123743",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 세무당국에 의해 지방세 체납처분을 받은 기업은 지원 제외 대상입니다.[BIZINFO:PBLN_000000000123743#att_exclusion@f0-415:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.918,
+   "llm_calls": 5,
+   "tokens_in": 4746,
+   "tokens_out": 291,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q078",
+   "notice_id": "BIZINFO:PBLN_000000000126464",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "프랜차이즈 가맹점도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126464#att_exclusion@f0-361:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126464#att_exclusion@f0-361:0",
+    "BIZINFO:PBLN_000000000126464#att_method@f0-1092:0",
+    "BIZINFO:PBLN_000000000126464#att_benefit@f0-724:0",
+    "BIZINFO:PBLN_000000000126464#title_summary:0",
+    "BIZINFO:PBLN_000000000126464#att_method@f0-1156:0",
+    "BIZINFO:PBLN_000000000126464#apply_method:0",
+    "BIZINFO:PBLN_000000000126464#att_benefit@f0-597:0",
+    "BIZINFO:PBLN_000000000126464#att_eligibility@f0-263:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000126464#att_exclusion@f0-361:0",
+    "BIZINFO:PBLN_000000000126464#title_summary:0",
+    "BIZINFO:PBLN_000000000126464#att_eligibility@f0-263:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000126464#att_exclusion@f0-361:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126464#att_exclusion@f0-361:0",
+     "notice_id": "BIZINFO:PBLN_000000000126464",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126464#att_method@f0-1092:0",
+     "notice_id": "BIZINFO:PBLN_000000000126464",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126464#att_benefit@f0-724:0",
+     "notice_id": "BIZINFO:PBLN_000000000126464",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126464#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126464",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126464#att_method@f0-1156:0",
+     "notice_id": "BIZINFO:PBLN_000000000126464",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126464#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000126464",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126464#att_benefit@f0-597:0",
+     "notice_id": "BIZINFO:PBLN_000000000126464",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126464#att_eligibility@f0-263:0",
+     "notice_id": "BIZINFO:PBLN_000000000126464",
+     "label": "ambiguous"
+    }
+   ],
+   "text": "아니요, 프랜차이즈 가맹점은 지원 제외 대상입니다.[BIZINFO:PBLN_000000000126464#att_exclusion@f0-361:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.354,
+   "llm_calls": 5,
+   "tokens_in": 3930,
+   "tokens_out": 287,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q082",
+   "notice_id": "BIZINFO:PBLN_000000000125144",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "본사는 서울인데 공장이 경기도에 있어도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000125144#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-908:0",
+    "BIZINFO:PBLN_000000000125144#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-908:0",
+    "BIZINFO:PBLN_000000000125144#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-321:0",
+    "BIZINFO:PBLN_000000000125144#title_summary:0",
+    "BIZINFO:PBLN_000000000125144#att_period@f0-1062:0",
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0",
+    "BIZINFO:PBLN_000000000125144#att_benefit@f0-346:0",
+    "BIZINFO:PBLN_000000000125144#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-908:0",
+    "BIZINFO:PBLN_000000000125144#eligibility_api:0",
+    "BIZINFO:PBLN_000000000125144#title_summary:0",
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-321:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000125144#att_eligibility@f0-908:0",
+    "BIZINFO:PBLN_000000000125144#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125144#att_eligibility@f0-908:0",
+     "notice_id": "BIZINFO:PBLN_000000000125144",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125144#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000125144",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125144#att_eligibility@f0-321:0",
+     "notice_id": "BIZINFO:PBLN_000000000125144",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125144#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000125144",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125144#att_period@f0-1062:0",
+     "notice_id": "BIZINFO:PBLN_000000000125144",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125144#att_benefit@f0-380:0",
+     "notice_id": "BIZINFO:PBLN_000000000125144",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125144#att_benefit@f0-346:0",
+     "notice_id": "BIZINFO:PBLN_000000000125144",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000125144#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000125144",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 본사나 공장 중 하나가 경기도에 있는 에너지 관련 기업이면 신청 대상에 해당합니다.[BIZINFO:PBLN_000000000125144#att_eligibility@f0-908:0][BIZINFO:PBLN_000000000125144#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.828,
+   "llm_calls": 5,
+   "tokens_in": 3790,
+   "tokens_out": 197,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q087",
+   "notice_id": "BIZINFO:PBLN_000000000128138",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "감척 대상 어선도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128138#att_eligibility@f0-511:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:1",
+    "BIZINFO:PBLN_000000000128138#att_eligibility@f0-511:0",
+    "BIZINFO:PBLN_000000000128138#att_method@f0-2665:0",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:7",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:4",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:2",
+    "BIZINFO:PBLN_000000000128138#att_period@f0-426:0",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:3",
+    "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:5"
+   ],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "rewrite_query",
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "abstain",
+    "abstain_guide"
+   ],
+   "provider": null,
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128138#att_method@f0-2665:1",
+     "notice_id": "BIZINFO:PBLN_000000000128138",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128138#att_eligibility@f0-511:0",
+     "notice_id": "BIZINFO:PBLN_000000000128138",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128138#att_method@f0-2665:0",
+     "notice_id": "BIZINFO:PBLN_000000000128138",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:7",
+     "notice_id": "BIZINFO:PBLN_000000000128138",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:4",
+     "notice_id": "BIZINFO:PBLN_000000000128138",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:2",
+     "notice_id": "BIZINFO:PBLN_000000000128138",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128138#att_period@f0-426:0",
+     "notice_id": "BIZINFO:PBLN_000000000128138",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:3",
+     "notice_id": "BIZINFO:PBLN_000000000128138",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128138#att_method@f0-2665:0",
+     "notice_id": "BIZINFO:PBLN_000000000128138",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:7",
+     "notice_id": "BIZINFO:PBLN_000000000128138",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128138#att_method@f0-2665:1",
+     "notice_id": "BIZINFO:PBLN_000000000128138",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128138#att_eligibility@f0-511:0",
+     "notice_id": "BIZINFO:PBLN_000000000128138",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:3",
+     "notice_id": "BIZINFO:PBLN_000000000128138",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128138#att_period@f0-426:0",
+     "notice_id": "BIZINFO:PBLN_000000000128138",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:2",
+     "notice_id": "BIZINFO:PBLN_000000000128138",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128138#att_benefit@f0-4831:5",
+     "notice_id": "BIZINFO:PBLN_000000000128138",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "이 내용은 저희가 모은 공고 데이터에서는 확인되지 않았습니다. 세부 신청 자격과 제외 대상은 공고의 '신청 자격' 항목에 나와 있고, 애매하면 주관 기관에 문의하는 것이 가장 정확합니다. 아래 공고 원문에서 한번 확인해 보세요.\n「[부산] 수영구 2027년 수산자원보호 직불제사업 신청 공고」 https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128138",
+   "graph_text": {},
+   "seconds": 7.018,
+   "llm_calls": 5,
+   "tokens_in": 16023,
+   "tokens_out": 376,
+   "by_role": {
+    "route": 5
+   }
+  },
+  {
+   "qid": "Q090",
+   "notice_id": "BIZINFO:PBLN_000000000128102",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "양식 안 하는 어업인도 신청돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128102#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128102#att_eligibility@f0-259:0",
+    "BIZINFO:PBLN_000000000128102#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128102#title_summary:0",
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-437:0",
+    "BIZINFO:PBLN_000000000128102#att_eligibility@f0-259:0",
+    "BIZINFO:PBLN_000000000128102#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128102#apply_method:0",
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-403:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128102#title_summary:0",
+    "BIZINFO:PBLN_000000000128102#att_eligibility@f0-259:0",
+    "BIZINFO:PBLN_000000000128102#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-437:0",
+    "BIZINFO:PBLN_000000000128102#apply_method:0",
+    "BIZINFO:PBLN_000000000128102#att_benefit@f0-403:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128102#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128102#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000128102",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128102#att_benefit@f0-437:0",
+     "notice_id": "BIZINFO:PBLN_000000000128102",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128102#att_eligibility@f0-259:0",
+     "notice_id": "BIZINFO:PBLN_000000000128102",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128102#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000128102",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128102#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000128102",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128102#att_benefit@f0-403:0",
+     "notice_id": "BIZINFO:PBLN_000000000128102",
+     "label": "ambiguous"
+    }
+   ],
+   "text": "아니요, 양식어업인 중 어업경영체 등록을 한 자가 신청 대상입니다.[BIZINFO:PBLN_000000000128102#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.917,
+   "llm_calls": 5,
+   "tokens_in": 3230,
+   "tokens_out": 346,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q094",
+   "notice_id": "BIZINFO:PBLN_000000000119669",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "공장등록증이 없는 수출 초보 기업도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0",
+    "BIZINFO:PBLN_000000000119669#eligibility_api:0",
+    "BIZINFO:PBLN_000000000119669#title_summary:0",
+    "BIZINFO:PBLN_000000000119669#att_method@f0-820:0",
+    "BIZINFO:PBLN_000000000119669#att_benefit@f0-727:0",
+    "BIZINFO:PBLN_000000000119669#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0",
+    "BIZINFO:PBLN_000000000119669#eligibility_api:0",
+    "BIZINFO:PBLN_000000000119669#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0",
+     "notice_id": "BIZINFO:PBLN_000000000119669",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119669#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000119669",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119669#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000119669",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119669#att_method@f0-820:0",
+     "notice_id": "BIZINFO:PBLN_000000000119669",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119669#att_benefit@f0-727:0",
+     "notice_id": "BIZINFO:PBLN_000000000119669",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119669#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000119669",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 수출 초보기업은 공장등록증이 없어도 경상북도 내 사업자등록증이 있고, 중소기업 확인서와 수출 초보기준을 충족하면 신청 대상입니다. 수출 초보기준은 창업 이후 5년 이내 또는 전년 수출실적 8천달러 이하이며, 수출실적이 해당 기준인 경우 수출실적증명서를 제출해야 합니다.[BIZINFO:PBLN_000000000119669#att_eligibility@f0-414:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.755,
+   "llm_calls": 6,
+   "tokens_in": 3754,
+   "tokens_out": 297,
+   "by_role": {
+    "route": 5,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q098",
+   "notice_id": "BIZINFO:PBLN_000000000117624",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "세금 밀린 게 있으면 신청 못 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000117624#att_method@f0-597:0",
+    "BIZINFO:PBLN_000000000117624#att_period@f0-632:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-669:0",
+    "BIZINFO:PBLN_000000000117624#apply_method:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-858:0",
+    "BIZINFO:PBLN_000000000117624#att_method@f0-1332:0",
+    "BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0",
+    "BIZINFO:PBLN_000000000117624#att_benefit@f0-429:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117624#att_method@f0-597:0",
+     "notice_id": "BIZINFO:PBLN_000000000117624",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117624#att_period@f0-632:0",
+     "notice_id": "BIZINFO:PBLN_000000000117624",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117624#att_method@f0-669:0",
+     "notice_id": "BIZINFO:PBLN_000000000117624",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117624#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000117624",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117624#att_method@f0-858:0",
+     "notice_id": "BIZINFO:PBLN_000000000117624",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117624#att_method@f0-1332:0",
+     "notice_id": "BIZINFO:PBLN_000000000117624",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0",
+     "notice_id": "BIZINFO:PBLN_000000000117624",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000117624#att_benefit@f0-429:0",
+     "notice_id": "BIZINFO:PBLN_000000000117624",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 신청일 현재 국세·지방세 등의 체납이 있는 업체는 특례보증 제한 업체입니다.[BIZINFO:PBLN_000000000117624#att_eligibility@f0-159:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 4.904,
+   "llm_calls": 5,
+   "tokens_in": 4717,
+   "tokens_out": 223,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q102",
+   "notice_id": "BIZINFO:PBLN_000000000124501",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "사회적기업인데 다른 국비 일경험 사업도 하고 있으면 신청 못 해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0",
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0",
+    "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0",
+    "BIZINFO:PBLN_000000000124501#title_summary:0",
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-1667:0",
+    "BIZINFO:PBLN_000000000124501#att_method@f0-3929:0",
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-3337:0",
+    "BIZINFO:PBLN_000000000124501#eligibility_api:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0",
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-3337:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0",
+     "notice_id": "BIZINFO:PBLN_000000000124501",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0",
+     "notice_id": "BIZINFO:PBLN_000000000124501",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0",
+     "notice_id": "BIZINFO:PBLN_000000000124501",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124501#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000124501",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124501#att_eligibility@f0-1667:0",
+     "notice_id": "BIZINFO:PBLN_000000000124501",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124501#att_method@f0-3929:0",
+     "notice_id": "BIZINFO:PBLN_000000000124501",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124501#att_exclusion@f0-3337:0",
+     "notice_id": "BIZINFO:PBLN_000000000124501",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124501#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000124501",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 「사회적기업 육성법」에 따른 사회적기업은 다른 국비 지원 일경험 사업에 참여 중인 경우 참여할 수 없습니다. 다만, 공고의 참여대상에 해당하는 사회적기업은 다른 국비 지원 일경험 사업에 참여하고 있지 않은 경우에 한해 참여 가능합니다.[BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 6.648,
+   "llm_calls": 6,
+   "tokens_in": 6947,
+   "tokens_out": 478,
+   "by_role": {
+    "route": 5,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q103",
+   "notice_id": "BIZINFO:PBLN_000000000124501",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "우리 회사에서 청년 몇 명까지 받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0",
+    "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0",
+    "BIZINFO:PBLN_000000000124501#att_method@f0-3929:0",
+    "BIZINFO:PBLN_000000000124501#apply_method:0",
+    "BIZINFO:PBLN_000000000124501#title_summary:0",
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-1667:0",
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-3337:0",
+    "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0",
+    "BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0",
+    "BIZINFO:PBLN_000000000124501#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124501#att_eligibility@f0-355:0",
+     "notice_id": "BIZINFO:PBLN_000000000124501",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0",
+     "notice_id": "BIZINFO:PBLN_000000000124501",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124501#att_method@f0-3929:0",
+     "notice_id": "BIZINFO:PBLN_000000000124501",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124501#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000124501",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124501#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000124501",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124501#att_eligibility@f0-1667:0",
+     "notice_id": "BIZINFO:PBLN_000000000124501",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124501#att_exclusion@f0-3337:0",
+     "notice_id": "BIZINFO:PBLN_000000000124501",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124501#att_exclusion@f0-2331:0",
+     "notice_id": "BIZINFO:PBLN_000000000124501",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "기업당 참여청년을 최대 4명까지 배정 신청할 수 있으며, 시군별 최대 배정인원을 초과할 수는 없습니다.[BIZINFO:PBLN_000000000124501#att_criterion@f0-885:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.465,
+   "llm_calls": 5,
+   "tokens_in": 6565,
+   "tokens_out": 232,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q106",
+   "notice_id": "BIZINFO:PBLN_000000000128035",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "부모님 어업 도와서 같이 하고 있는데 신청 돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128035#att_eligibility@f0-205:0",
+    "BIZINFO:PBLN_000000000128035#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0",
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:1",
+    "BIZINFO:PBLN_000000000128035#title_summary:0",
+    "BIZINFO:PBLN_000000000128035#att_method@f0-2775:0",
+    "BIZINFO:PBLN_000000000128035#att_eligibility@f0-394:0",
+    "BIZINFO:PBLN_000000000128035#att_criterion@f0-2525:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0",
+    "BIZINFO:PBLN_000000000128035#att_eligibility@f0-205:0",
+    "BIZINFO:PBLN_000000000128035#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128035#title_summary:0",
+    "BIZINFO:PBLN_000000000128035#att_eligibility@f0-394:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128035#att_eligibility@f0-205:0",
+     "notice_id": "BIZINFO:PBLN_000000000128035",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128035#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000128035",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0",
+     "notice_id": "BIZINFO:PBLN_000000000128035",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:1",
+     "notice_id": "BIZINFO:PBLN_000000000128035",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128035#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000128035",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128035#att_method@f0-2775:0",
+     "notice_id": "BIZINFO:PBLN_000000000128035",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128035#att_eligibility@f0-394:0",
+     "notice_id": "BIZINFO:PBLN_000000000128035",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128035#att_criterion@f0-2525:0",
+     "notice_id": "BIZINFO:PBLN_000000000128035",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 부모님 등 경영주를 도와 함께 수산업을 경영하는 독립경영이 아닌 자는 선정 제외 대상입니다.[BIZINFO:PBLN_000000000128035#att_exclusion@f0-1318:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.783,
+   "llm_calls": 5,
+   "tokens_in": 5581,
+   "tokens_out": 280,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q110",
+   "notice_id": "BIZINFO:PBLN_000000000128120",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "제외대상",
+   "question": "농기계나 트럭 사는 데도 쓸 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0",
+    "BIZINFO:PBLN_000000000128120#att_method@f0-184:0",
+    "BIZINFO:PBLN_000000000128120#att_benefit@f0-1067:0",
+    "BIZINFO:PBLN_000000000128120#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128120#att_eligibility@f0-623:0",
+    "BIZINFO:PBLN_000000000128120#title_summary:0",
+    "BIZINFO:PBLN_000000000128120#att_benefit@f0-531:0",
+    "BIZINFO:PBLN_000000000128120#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0",
+    "BIZINFO:PBLN_000000000128120#att_benefit@f0-1067:0",
+    "BIZINFO:PBLN_000000000128120#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0",
+     "notice_id": "BIZINFO:PBLN_000000000128120",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128120#att_method@f0-184:0",
+     "notice_id": "BIZINFO:PBLN_000000000128120",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128120#att_benefit@f0-1067:0",
+     "notice_id": "BIZINFO:PBLN_000000000128120",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128120#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000128120",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128120#att_eligibility@f0-623:0",
+     "notice_id": "BIZINFO:PBLN_000000000128120",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128120#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000128120",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128120#att_benefit@f0-531:0",
+     "notice_id": "BIZINFO:PBLN_000000000128120",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128120#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000128120",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 트랙터 등 농기계와 차량 구입에는 사용할 수 없습니다. 다만 사업목적에 맞는 저온차량은 예외입니다.[BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.076,
+   "llm_calls": 6,
+   "tokens_in": 4781,
+   "tokens_out": 260,
+   "by_role": {
+    "route": 5,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q111",
+   "notice_id": "BIZINFO:PBLN_000000000128120",
+   "stratum": "BIZINFO_ATT",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "농업회사법인도 신청 가능해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128120#att_eligibility@f0-623:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128120#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128120#att_eligibility@f0-623:0",
+    "BIZINFO:PBLN_000000000128120#title_summary:0",
+    "BIZINFO:PBLN_000000000128120#att_benefit@f0-531:0",
+    "BIZINFO:PBLN_000000000128120#att_benefit@f0-1067:0",
+    "BIZINFO:PBLN_000000000128120#att_method@f0-184:0",
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0",
+    "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1853:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128120#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128120#att_eligibility@f0-623:0",
+    "BIZINFO:PBLN_000000000128120#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128120#att_eligibility@f0-623:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128120#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000128120",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128120#att_eligibility@f0-623:0",
+     "notice_id": "BIZINFO:PBLN_000000000128120",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128120#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000128120",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128120#att_benefit@f0-531:0",
+     "notice_id": "BIZINFO:PBLN_000000000128120",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128120#att_benefit@f0-1067:0",
+     "notice_id": "BIZINFO:PBLN_000000000128120",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128120#att_method@f0-184:0",
+     "notice_id": "BIZINFO:PBLN_000000000128120",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1682:0",
+     "notice_id": "BIZINFO:PBLN_000000000128120",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128120#att_exclusion@f0-1853:0",
+     "notice_id": "BIZINFO:PBLN_000000000128120",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 농업회사법인도 신청 대상입니다. 다만 구성원(출자자 등) 모두 만 18세 이상~ 만 50세 미만 농업인들로만 구성되어야 합니다.[BIZINFO:PBLN_000000000128120#att_eligibility@f0-623:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.195,
+   "llm_calls": 6,
+   "tokens_in": 4909,
+   "tokens_out": 300,
+   "by_role": {
+    "route": 5,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q114",
+   "notice_id": "BIZINFO:PBLN_000000000126265",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "소상공인도 상담받을 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126265#title_summary:0",
+    "BIZINFO:PBLN_000000000126265#eligibility_api:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126265#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126265#title_summary:0",
+    "BIZINFO:PBLN_000000000126265#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000126265#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126265#title_summary:0",
+    "BIZINFO:PBLN_000000000126265#apply_method:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000126265#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126265#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000126265",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126265#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126265",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126265#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000126265",
+     "label": "ambiguous"
+    }
+   ],
+   "text": "네, 경영상담이 필요한 소상공인도 상담 대상입니다.[BIZINFO:PBLN_000000000126265#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.701,
+   "llm_calls": 5,
+   "tokens_in": 2206,
+   "tokens_out": 228,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q118",
+   "notice_id": "BIZINFO:PBLN_000000000109049",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "아직 의료기기 회사 아닌 개인도 상담 신청돼?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000109049#eligibility_api:0",
+    "BIZINFO:PBLN_000000000109049#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000109049#title_summary:0",
+    "BIZINFO:PBLN_000000000109049#eligibility_api:0",
+    "BIZINFO:PBLN_000000000109049#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000109049#title_summary:0",
+    "BIZINFO:PBLN_000000000109049#eligibility_api:0",
+    "BIZINFO:PBLN_000000000109049#apply_method:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000109049#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000109049#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000109049",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000109049#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000109049",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000109049#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000109049",
+     "label": "ambiguous"
+    }
+   ],
+   "text": "네, 의료기기 시장진출을 희망하는 개인도 신청 대상입니다.[BIZINFO:PBLN_000000000109049#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.013,
+   "llm_calls": 5,
+   "tokens_in": 2233,
+   "tokens_out": 251,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q122",
+   "notice_id": "BIZINFO:PBLN_000000000119309",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "어떤 회사가 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119309#eligibility_api:0",
+    "BIZINFO:PBLN_000000000119309#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119309#eligibility_api:0",
+    "BIZINFO:PBLN_000000000119309#title_summary:0",
+    "BIZINFO:PBLN_000000000119309#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000119309#eligibility_api:0",
+    "BIZINFO:PBLN_000000000119309#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000119309#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119309#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000119309",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119309#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000119309",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119309#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000119309",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "「2026년 현장실습 훈련(구 시니어인턴십) 지원사업 공고(위더스)」는 만 60세 이상 근로자를 고용할 의사가 있는 4대보험 가입 사업장이 신청 대상입니다.[BIZINFO:PBLN_000000000119309#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 7.5,
+   "llm_calls": 5,
+   "tokens_in": 2485,
+   "tokens_out": 150,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q124",
+   "notice_id": "BIZINFO:PBLN_000000000119309",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "제외대상",
+   "question": "사업주 가족을 채용해도 지원금 받을 수 있어?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119309#title_summary:0",
+    "BIZINFO:PBLN_000000000119309#eligibility_api:0",
+    "BIZINFO:PBLN_000000000119309#apply_method:0"
+   ],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "rewrite_query",
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "abstain",
+    "abstain_guide"
+   ],
+   "provider": null,
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119309#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000119309",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119309#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000119309",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119309#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000119309",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119309#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000119309",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119309#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000119309",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119309#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000119309",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "이 내용은 저희가 모은 공고 데이터에서는 확인되지 않았습니다. 세부 지원 금액과 참여 비용·부담 조건은 보통 첨부 공고문에 자세히 나와 있습니다. 아래 공고 원문에서 한번 확인해 보세요.\n「2026년 현장실습 훈련(구 시니어인턴십) 지원사업 공고(위더스)」 https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000119309",
+   "graph_text": {},
+   "seconds": 12.217,
+   "llm_calls": 5,
+   "tokens_in": 3541,
+   "tokens_out": 327,
+   "by_role": {
+    "route": 5
+   }
+  },
+  {
+   "qid": "Q126",
+   "notice_id": "BIZINFO:PBLN_000000000126507",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "우리 회사는 디자인 쪽인데 참여할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126507#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126507#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126507#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126507#apply_method:0",
+    "BIZINFO:PBLN_000000000126507#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000126507#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126507#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000126507#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126507#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000126507",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126507#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000126507",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126507#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126507",
+     "label": "relevant"
+    }
+   ],
+   "text": "네, 디자인 분야의 특성화고 졸업(예정)자를 추천받고 싶은 기업이 참여 대상입니다.[BIZINFO:PBLN_000000000126507#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.181,
+   "llm_calls": 5,
+   "tokens_in": 2545,
+   "tokens_out": 146,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q128",
+   "notice_id": "BIZINFO:PBLN_000000000126507",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "제외대상",
+   "question": "직원 몇 명 이하여야 한다는 기준 있어?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126507#title_summary:0",
+    "BIZINFO:PBLN_000000000126507#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126507#apply_method:0"
+   ],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "rewrite_query",
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "abstain",
+    "abstain_guide"
+   ],
+   "provider": null,
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126507#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126507",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126507#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000126507",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126507#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000126507",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126507#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126507",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126507#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000126507",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126507#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000126507",
+     "label": "ambiguous"
+    }
+   ],
+   "text": "이 내용은 저희가 모은 공고 데이터에서는 확인되지 않았습니다. 세부 신청 자격과 제외 대상은 공고의 '신청 자격' 항목에 나와 있고, 애매하면 주관 기관에 문의하는 것이 가장 정확합니다. 아래 공고 원문에서 한번 확인해 보세요.\n「2026년 중소기업 특성화고 인력양성사업 참여기업 모집 공고」 https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000126507",
+   "graph_text": {},
+   "seconds": 7.033,
+   "llm_calls": 5,
+   "tokens_in": 3703,
+   "tokens_out": 322,
+   "by_role": {
+    "route": 5
+   }
+  },
+  {
+   "qid": "Q130",
+   "notice_id": "BIZINFO:PBLN_000000000126995",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "석유화학 협력업체도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126995#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126995#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126995#title_summary:0",
+    "BIZINFO:PBLN_000000000126995#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126995#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000126995#title_summary:0",
+    "BIZINFO:PBLN_000000000126995#eligibility_api:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000126995#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126995#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126995",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126995#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000126995",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126995#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000126995",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 울산광역시 소재 석유화학업 전후방 기업에 해당하고 우선지원대상기업이면 신청 대상입니다.[BIZINFO:PBLN_000000000126995#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 4.814,
+   "llm_calls": 5,
+   "tokens_in": 2541,
+   "tokens_out": 165,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q134",
+   "notice_id": "BIZINFO:PBLN_000000000120715",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "신용점수가 몇 점 이상이어야 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000120715#title_summary:0",
+    "BIZINFO:PBLN_000000000120715#eligibility_api:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000120715#apply_method:0",
+    "BIZINFO:PBLN_000000000120715#eligibility_api:0",
+    "BIZINFO:PBLN_000000000120715#title_summary:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000120715#eligibility_api:0",
+    "BIZINFO:PBLN_000000000120715#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000120715#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120715#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000120715",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120715#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000120715",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120715#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000120715",
+     "label": "relevant"
+    }
+   ],
+   "text": "나이스평가정보(주) 기준 개인신용평점이 350점 이상이어야 신청 대상입니다.[BIZINFO:PBLN_000000000120715#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 4.468,
+   "llm_calls": 5,
+   "tokens_in": 2370,
+   "tokens_out": 164,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q136",
+   "notice_id": "BIZINFO:PBLN_000000000120715",
+   "stratum": "BIZINFO_API",
+   "kind": "unanswerable",
+   "qtype": "제외대상",
+   "question": "세금 체납 중이면 신청 못 해?",
+   "chunk_ids": [],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000120715#apply_method:0",
+    "BIZINFO:PBLN_000000000120715#title_summary:0",
+    "BIZINFO:PBLN_000000000120715#eligibility_api:0"
+   ],
+   "context": [],
+   "cited": [],
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "rewrite_query",
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "abstain",
+    "abstain_guide"
+   ],
+   "provider": null,
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120715#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000120715",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120715#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000120715",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120715#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000120715",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120715#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000120715",
+     "label": "ambiguous"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120715#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000120715",
+     "label": "irrelevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000120715#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000120715",
+     "label": "ambiguous"
+    }
+   ],
+   "text": "이 내용은 저희가 모은 공고 데이터에서는 확인되지 않았습니다. 세부 신청 자격과 제외 대상은 공고의 '신청 자격' 항목에 나와 있고, 애매하면 주관 기관에 문의하는 것이 가장 정확합니다. 아래 공고 원문에서 한번 확인해 보세요.\n「[광주] 2026년 중동사태 대응을 위한 소상공인 특례보증 지원사업 공고」 https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000120715",
+   "graph_text": {},
+   "seconds": 10.226,
+   "llm_calls": 5,
+   "tokens_in": 3349,
+   "tokens_out": 341,
+   "by_role": {
+    "route": 5
+   }
+  },
+  {
+   "qid": "Q137",
+   "notice_id": "BIZINFO:PBLN_000000000124379",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "대기업도 신청할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000124379#title_summary:0",
+    "BIZINFO:PBLN_000000000124379#eligibility_api:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000124379#eligibility_api:0",
+    "BIZINFO:PBLN_000000000124379#title_summary:0",
+    "BIZINFO:PBLN_000000000124379#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000124379#eligibility_api:0",
+    "BIZINFO:PBLN_000000000124379#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000124379#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124379#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000124379",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124379#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000124379",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000124379#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000124379",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 신청 자격은 국내 중소·중견기업(대기업 집단 제외) 및 협·단체입니다.[BIZINFO:PBLN_000000000124379#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 4.979,
+   "llm_calls": 5,
+   "tokens_in": 2188,
+   "tokens_out": 201,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q142",
+   "notice_id": "BIZINFO:PBLN_000000000122497",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "직원 몇 명 이상이어야 신청 가능해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000122497#title_summary:0",
+    "BIZINFO:PBLN_000000000122497#eligibility_api:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000122497#eligibility_api:0",
+    "BIZINFO:PBLN_000000000122497#title_summary:0",
+    "BIZINFO:PBLN_000000000122497#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000122497#eligibility_api:0",
+    "BIZINFO:PBLN_000000000122497#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000122497#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000122497#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000122497",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000122497#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000122497",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000122497#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000122497",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "피보험자 수 5인 이상 기업이 신청 대상입니다.[BIZINFO:PBLN_000000000122497#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.392,
+   "llm_calls": 5,
+   "tokens_in": 2354,
+   "tokens_out": 175,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q146",
+   "notice_id": "BIZINFO:PBLN_000000000128049",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "어떤 기업이 참여할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000128049#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128049#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000128049#title_summary:0",
+    "BIZINFO:PBLN_000000000128049#eligibility_api:0",
+    "BIZINFO:PBLN_000000000128049#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000128049#title_summary:0",
+    "BIZINFO:PBLN_000000000128049#eligibility_api:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000128049#title_summary:0",
+    "BIZINFO:PBLN_000000000128049#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128049#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000128049",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128049#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000128049",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000128049#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000128049",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "제주도내 중소기업, 창업·벤처기업·스타트업 기업의 제품이 참여 대상입니다.[BIZINFO:PBLN_000000000128049#title_summary:0][BIZINFO:PBLN_000000000128049#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 5.3,
+   "llm_calls": 5,
+   "tokens_in": 2202,
+   "tokens_out": 183,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q150",
+   "notice_id": "BIZINFO:PBLN_000000000119489",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "직원 몇 명 이상이어야 참여할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000119489#title_summary:0",
+    "BIZINFO:PBLN_000000000119489#eligibility_api:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000119489#title_summary:0",
+    "BIZINFO:PBLN_000000000119489#eligibility_api:0",
+    "BIZINFO:PBLN_000000000119489#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000119489#title_summary:0",
+    "BIZINFO:PBLN_000000000119489#eligibility_api:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000119489#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119489#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000119489",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119489#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000119489",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000119489#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000119489",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "고용보험 피보험자 10인 이상이어야 참여 대상입니다.[BIZINFO:PBLN_000000000119489#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 4.062,
+   "llm_calls": 5,
+   "tokens_in": 2288,
+   "tokens_out": 155,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q154",
+   "notice_id": "BIZINFO:PBLN_000000000126763",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "사업자등록 안 돼 있어도 신청 가능해?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000126763#title_summary:0",
+    "BIZINFO:PBLN_000000000126763#eligibility_api:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000126763#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126763#title_summary:0",
+    "BIZINFO:PBLN_000000000126763#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000126763#eligibility_api:0",
+    "BIZINFO:PBLN_000000000126763#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000126763#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126763#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000126763",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126763#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000126763",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000126763#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000126763",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "아니요, 사업자등록증이 있는 경상북도 내 장애인기업이 신청 대상입니다.[BIZINFO:PBLN_000000000126763#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 4.796,
+   "llm_calls": 5,
+   "tokens_in": 2248,
+   "tokens_out": 195,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  },
+  {
+   "qid": "Q158",
+   "notice_id": "BIZINFO:PBLN_000000000127602",
+   "stratum": "BIZINFO_API",
+   "kind": "answerable",
+   "qtype": "신청자격",
+   "question": "숙박업체도 참여할 수 있어?",
+   "chunk_ids": [
+    "BIZINFO:PBLN_000000000127602#eligibility_api:0",
+    "BIZINFO:PBLN_000000000127602#title_summary:0"
+   ],
+   "retrieved": [
+    "BIZINFO:PBLN_000000000127602#eligibility_api:0",
+    "BIZINFO:PBLN_000000000127602#title_summary:0",
+    "BIZINFO:PBLN_000000000127602#apply_method:0"
+   ],
+   "context": [
+    "BIZINFO:PBLN_000000000127602#eligibility_api:0",
+    "BIZINFO:PBLN_000000000127602#title_summary:0"
+   ],
+   "cited": [
+    "BIZINFO:PBLN_000000000127602#eligibility_api:0"
+   ],
+   "outcome": "answered",
+   "reason_code": null,
+   "tools_used": [
+    "retrieve",
+    "chunk_check",
+    "grade_evidence_llm",
+    "refine_knowledge",
+    "answer",
+    "output_check",
+    "verify_evidence"
+   ],
+   "provider": "eval_llm",
+   "banners": [],
+   "grades": [
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127602#eligibility_api:0",
+     "notice_id": "BIZINFO:PBLN_000000000127602",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127602#title_summary:0",
+     "notice_id": "BIZINFO:PBLN_000000000127602",
+     "label": "relevant"
+    },
+    {
+     "chunk_id": "BIZINFO:PBLN_000000000127602#apply_method:0",
+     "notice_id": "BIZINFO:PBLN_000000000127602",
+     "label": "irrelevant"
+    }
+   ],
+   "text": "네, 외국인 개별관광객(FIT) 대상 상품·콘텐츠 및 서비스를 제공하는 숙박업체는 신청 자격에 해당합니다.[BIZINFO:PBLN_000000000127602#eligibility_api:0] 자세한 내용은 공고 원문에서 확인해 주세요. ",
+   "graph_text": {},
+   "seconds": 4.541,
+   "llm_calls": 5,
+   "tokens_in": 2472,
+   "tokens_out": 157,
+   "by_role": {
+    "route": 4,
+    "answer": 1
+   }
+  }
+ ]
+}

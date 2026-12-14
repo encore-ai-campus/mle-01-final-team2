@@ -25,6 +25,9 @@ export function sectionLabel(section: unknown): string {
   const key = raw.split("@")[0];
   if (SECTION[key]) return SECTION[key];
   if (key.startsWith("att_")) return "첨부 공고문";
+  // 공고 질의 검색 근거는 서버가 이미 화면 이름으로 보낸다(notice_qa section_label: "신청 자격", "등록된 신청 조건(그래프)" 등).
+  // 그대로 쓴다. 전에는 모두 "공고 원문"으로 바뀌어 그래프 조건도 원문처럼 보였다(2026-12-14)
+  if (/[가-힣]/.test(raw)) return raw;
   return raw ? "공고 원문" : "";
 }
 

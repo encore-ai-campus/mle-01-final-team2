@@ -1,0 +1,246 @@
+{
+ "made_at": "2026-12-14T16:34:03",
+ "run": "C:\\Users\\Playdata\\AppData\\Local\\Temp\\claude\\s\\888707726694\\scratchpad\\runs\\rep_off_2.json",
+ "chunks": "data/cleaned/20261129/chunks.jsonl",
+ "run_crag": "v2",
+ "run_qa_prompt": "current",
+ "judge_model": "gpt-6-luna",
+ "summary": {
+  "answerable": 12,
+  "judged": 12,
+  "judge_errors": 0,
+  "not_judged_abstained": 0,
+  "not_judged_no_model_answer": 0,
+  "faithfulness": 0.9514,
+  "answer_relevancy": 1.0,
+  "answer_correctness": 0.8333,
+  "answer_correctness_all": 0.8333,
+  "correctness_labels": {
+   "correct": 8,
+   "partial": 4,
+   "incorrect": 0
+  }
+ },
+ "judge_tokens": {
+  "in": 9543,
+  "out": 2258
+ },
+ "judged": [
+  {
+   "qid": "Q001",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "대구지역 소재 3년 미만 창업자는 신청 대상이 될 수 있다.",
+     "supported": true
+    },
+    {
+     "claim": "공고일 기준 대구광역시에 주민등록 또는 사업자등록이 되어 있어야 한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "창업 2년은 3년 미만 요건에 해당하므로 답변은 질문에 직접 답했습니다. 다만 정답에 있는 기창업자의 입주 계약 후 1개월 이내 주사업장(본사) 이전 가능 요건을 빠뜨렸습니다."
+  },
+  {
+   "qid": "Q011",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "공고는 기창업자를 대상으로 합니다.",
+     "supported": true
+    },
+    {
+     "claim": "예비창업자는 신청 대상에 해당하지 않습니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q013",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "예비창업자는 입주 후 6개월 이내 사업자 등록이 가능한 경우 신청 자격에 해당한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q018",
+   "faithfulness": 0.6667,
+   "claims": [
+    {
+     "claim": "공고일 기준 업력 7년 이내의 기술창업기업이 대상이다.",
+     "supported": true
+    },
+    {
+     "claim": "신산업분야는 업력 10년 이내까지 대상이다.",
+     "supported": true
+    },
+    {
+     "claim": "업력 8년 기업은 신청할 수 없다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "일반 분야의 7년 기준과 신산업분야의 10년 기준은 제시했지만, ‘아니요’라고 단정해 신산업분야의 업력 8년 기업은 신청할 수 있다는 점을 명확히 답하지 않았고 부산시 소재 요건도 빠졌다."
+  },
+  {
+   "qid": "Q021",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청 자격에 대학(원)생이 포함되어 있습니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q025",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청 자격은 예비창업가부터 창업 3년 미만인 창업가까지이다.",
+     "supported": true
+    },
+    {
+     "claim": "창업한 지 4년 된 사람은 신청할 수 없다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q034",
+   "faithfulness": 0.75,
+   "claims": [
+    {
+     "claim": "수출하지 않는 대기업은 신청할 수 없다.",
+     "supported": false
+    },
+    {
+     "claim": "원청사로부터 ESG 경영을 요구받는 중소·중견기업이 신청 대상이다.",
+     "supported": true
+    },
+    {
+     "claim": "ESG 규제 대응이 필요한 해외 수출 중소·중견기업이 신청 대상이다.",
+     "supported": true
+    },
+    {
+     "claim": "ESG 경영에 관심 있는 국내 모든 대·중·소 기업이 신청 대상이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "수출하지 않는 대기업도 ESG 경영에 관심이 있으면 대상에 포함되지만, 답변 첫머리의 ‘아니요’는 이를 부정해 답변이 서로 모순됩니다."
+  },
+  {
+   "qid": "Q041",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "공고 내용만으로는 신청 가능 여부를 단정하기 어렵다.",
+     "supported": true
+    },
+    {
+     "claim": "신산업 분야는 창업 10년 이내까지 가능하다.",
+     "supported": true
+    },
+    {
+     "claim": "그 외 분야는 창업 7년 이내로 안내되어 있다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "신산업 분야인지 여부에 따라 창업 8년 차의 신청 가능성이 달라진다는 취지로 정답과 일치합니다."
+  },
+  {
+   "qid": "Q045",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "「벤처투자 촉진에 관한 법률」 제2조제10호에 따른 벤처투자회사는 공급 대상 업종 및 기관에 해당한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q050",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청할 수 없습니다.",
+     "supported": true
+    },
+    {
+     "claim": "신청 자격에는 용산구에서 6개월 이상 거주해야 한다는 조건이 있습니다.",
+     "supported": true
+    },
+    {
+     "claim": "신청 자격에는 청년이어야 한다는 조건이 있습니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "신청할 수 없다는 결론은 맞지만, 용산구 사업자등록과 신청일 기준 39세 이하라는 조건을 답변에서 빠뜨렸습니다."
+  },
+  {
+   "qid": "Q057",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "2026년 내 충남으로 이전 예정인 기업도 신청 대상에 포함된다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q070",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "지원 대상은 시흥시 소재 중소기업이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  }
+ ]
+}
