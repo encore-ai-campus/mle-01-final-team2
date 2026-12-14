@@ -10,10 +10,14 @@
 """
 from __future__ import annotations
 
+import contextvars
+import math
 import os
 import time
+import uuid
 from collections.abc import AsyncIterator, Callable, Mapping
-from contextlib import suppress
+from contextlib import contextmanager, suppress
+from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -35,6 +39,68 @@ from .providers import (
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = REPO / "config" / "models.yaml"
 EXTERNAL_FORBIDDEN_ROLES = {"answer"}
+
+_LLM_METRICS: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("jiwongak_llm_metrics", default=None)
+
+
+@contextmanager
+def capture_llm_metrics(run_id: str | None = None, case_id: str | None = None):
+    """Capture router calls for one service run; ContextVar isolates concurrent requests."""
+    metrics: dict[str, Any] = {"run_id": run_id, "case_id": case_id, "logical_calls": []}
+    token = _LLM_METRICS.set(metrics)
+    try:
+        yield metrics
+    finally:
+        _LLM_METRICS.reset(token)
+
+
+def _metric_call(role: str, kind: str, started: float) -> dict[str, Any] | None:
+    metrics = _LLM_METRICS.get()
+    if metrics is None:
+        return None
+    call = {"call_id": uuid.uuid4().hex, "role": role, "kind": kind, "provider_attempts": [],
+            "provider": None, "fallback_count": 0, "retry_count": 0, "elapsed_ms": None,
+            "prompt_tokens": None, "completion_tokens": None, "total_tokens": None}
+    call["_started"] = started
+    metrics["logical_calls"].append(call)
+    return call
+
+
+def _finish_metric(call: dict[str, Any] | None, *, provider: str | None = None,
+                   tried: list[str] | None = None, usage: Mapping[str, Any] | None = None,
+                   started: float | None = None) -> None:
+    if call is None:
+        return
+    elapsed_start = started if started is not None else call.pop("_started", None)
+    if elapsed_start is not None:
+        call["elapsed_ms"] = round((time.perf_counter() - elapsed_start) * 1000, 2)
+    call["provider"] = provider
+    attempts = tried or []
+    call["provider_attempts"] = [{"provider": item, "attempt": i + 1} for i, item in enumerate(attempts)]
+    call["fallback_count"] = sum(previous != current for previous, current in zip(attempts, attempts[1:]))
+    call["retry_count"] = sum(previous == current for previous, current in zip(attempts, attempts[1:]))
+    if usage is not None:
+        for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
+            value = usage.get(key)
+            if type(value) is int and value >= 0:
+                call[key] = value
+            elif type(value) is float and math.isfinite(value) and value >= 0:
+                call[key] = int(value)
+    call.pop("_started", None)
+
+
+def summarize_llm_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
+    calls = deepcopy([{k: v for k, v in item.items() if not k.startswith("_")} for item in metrics["logical_calls"]])
+    attempt_count = sum(len(call.get("provider_attempts", [])) for call in calls)
+    token_keys = ("prompt_tokens", "completion_tokens", "total_tokens")
+    return {"run_id": metrics.get("run_id"), "case_id": metrics.get("case_id"),
+            "logical_call_count": len(calls), "provider_attempt_count": attempt_count,
+            "fallback_count": sum(call.get("fallback_count", 0) for call in calls),
+            "retry_count": sum(call.get("retry_count", 0) for call in calls),
+            "token_usage": {key: (sum(call[key] for call in calls if call.get(key) is not None)
+                                   if any(call.get(key) is not None for call in calls) else None)
+                            for key in token_keys},
+            "calls": calls}
 
 
 class AllProvidersFailed(LLMError):
@@ -67,6 +133,8 @@ class StreamHandle:
     _closed: bool = field(default=False, init=False)
     _started: bool = field(default=False, init=False)
     _chunks: int = field(default=0, init=False)
+    _metric_call: dict[str, Any] | None = field(default=None, repr=False)
+    _metric_started: float | None = field(default=None, repr=False)
 
     async def aclose(self, *, failed: str | None = None) -> None:
         """소비 중단 시에도 호출자가 명시적으로 닫을 수 있다."""
@@ -81,17 +149,21 @@ class StreamHandle:
                 with suppress(Exception):
                     await close()
         finally:
-            if self._on_release is not None:
-                self._on_release()
-            if self._obs is not None:
-                from agent.observability import usage_details
+            try:
+                if self._on_release is not None:
+                    self._on_release()
+                if self._obs is not None:
+                    from agent.observability import usage_details
 
-                obs, self._obs = self._obs, None
-                try:
-                    obs.update(usage_details=usage_details(self.usage), metadata={"chunks": self._chunks},
-                               **({"level": "ERROR", "status_message": failed} if failed else {}))
-                finally:
-                    obs.end()
+                    obs, self._obs = self._obs, None
+                    try:
+                        obs.update(usage_details=usage_details(self.usage), metadata={"chunks": self._chunks},
+                                   **({"level": "ERROR", "status_message": failed} if failed else {}))
+                    finally:
+                        obs.end()
+            finally:
+                _finish_metric(self._metric_call, provider=None if self.degraded else self.provider,
+                               tried=self.tried, usage=self.usage, started=self._metric_started)
 
     async def tokens(self) -> AsyncIterator[str]:
         if self._closed or self._started:
@@ -157,7 +229,9 @@ class LLMRouter:
             return None
         b = self._breakers[name]
         if b.opened_at is not None:
-            b.probing, b.probe_at = True, self._clock()
+            b = _Breaker(failures=b.failures, opened_at=b.opened_at,
+                         probing=True, probe_at=self._clock())
+            self._breakers[name] = b
         return b
 
     @staticmethod
@@ -188,32 +262,67 @@ class LLMRouter:
     async def generate(self, role: str, messages: list[Message], schema: type[BaseModel] | None = None) -> Completion:
         from agent.observability import get_observer, usage_details
 
-        with get_observer().child(f"llm.{role}", as_type="generation", input=messages,
-                                  metadata={"role": role, "schema": schema.__name__ if schema else None}) as g:
-            tried = []
-            for depth, p in enumerate(self.chain(role)):
-                if (lease := self._acquire(p.name)) is None:
-                    continue
-                tried.append(p.name)
-                try:
-                    c = await p.generate(messages, schema)
-                    self._ok(p.name, lease)
-                    g.update(model=c.model, output=c.text, usage_details=usage_details(c.usage),
-                             metadata={"provider": p.name, "fallback_depth": depth, "tried": tried, "parsed": c.parsed is not None})
-                    return c
-                except ProviderUnavailable:
-                    self._fail(p.name, lease)
-                except LLMOutputError:
-                    self._ok(p.name, lease)  # 서버는 살아 있다. 출력 문제는 호출한 쪽이 unparsed로 처리한다
-                    g.update(level="WARNING", status_message="LLMOutputError", metadata={"provider": p.name, "tried": tried})
-                    raise
-                finally:
-                    self._release(lease)
-            g.update(level="ERROR", status_message="AllProvidersFailed", metadata={"tried": tried})
-            raise AllProvidersFailed(f"{role}: 시도 {tried or '없음'}")
+        metric_started = time.perf_counter()
+        metric = _metric_call(role, "generate", metric_started)
+        tried: list[str] = []
+        attempts: list[dict[str, Any]] = []
+        provider = None
+        usage = None
+        try:
+            with get_observer().child(f"llm.{role}", as_type="generation", input=messages,
+                                      metadata={"role": role, "schema": schema.__name__ if schema else None}) as g:
+                for depth, p in enumerate(self.chain(role)):
+                    if (lease := self._acquire(p.name)) is None:
+                        continue
+                    tried.append(p.name)
+                    attempt_started = time.perf_counter() if metric is not None else 0.0
+                    status = "success"
+                    try:
+                        c = await p.generate(messages, schema)
+                    except ProviderUnavailable:
+                        status = "unavailable"
+                        self._fail(p.name, lease)
+                        continue
+                    except LLMOutputError:
+                        status = "output_error"
+                        self._ok(p.name, lease)
+                        g.update(level="WARNING", status_message="LLMOutputError", metadata={"provider": p.name, "tried": tried})
+                        raise
+                    except BaseException as e:
+                        status = type(e).__name__
+                        raise
+                    else:
+                        provider, usage = p.name, c.usage
+                        self._ok(p.name, lease)
+                        g.update(model=c.model, output=c.text, usage_details=usage_details(c.usage),
+                                 metadata={"provider": p.name, "fallback_depth": depth, "tried": tried, "parsed": c.parsed is not None})
+                        return c
+                    finally:
+                        self._release(lease)
+                        if metric is not None:
+                            attempts.append({"provider": p.name, "attempt": len(attempts) + 1,
+                                             "elapsed_ms": round((time.perf_counter() - attempt_started) * 1000, 2),
+                                             "status": status})
+                g.update(level="ERROR", status_message="AllProvidersFailed", metadata={"tried": tried})
+                raise AllProvidersFailed(f"{role}: 시도 {tried or '없음'}")
+        finally:
+            _finish_metric(metric, provider=provider, tried=tried, usage=usage, started=metric_started)
+            if metric is not None:
+                metric["provider_attempts"] = attempts
 
     async def open_stream(self, role: str, messages: list[Message]) -> StreamHandle:
-        h = await self._open_stream(role, messages)
+        metric_started = time.perf_counter()
+        metric = _metric_call(role, "stream", metric_started)
+        tried: list[str] = []
+        try:
+            h = await self._open_stream(role, messages, tried=tried)
+        except BaseException:
+            _finish_metric(metric, tried=tried, started=metric_started)
+            raise
+        h._metric_call, h._metric_started = metric, metric_started
+        if metric is not None:
+            metric["provider_attempts"] = [{"provider": item, "attempt": i + 1, "status": "opened"}
+                                           for i, item in enumerate(h.tried)]
         from agent.observability import get_observer
 
         try:
@@ -227,10 +336,14 @@ class LLMRouter:
         except BaseException:
             await h.aclose()
             raise
+        if h.degraded:
+            await h.aclose()
         return h
 
-    async def _open_stream(self, role: str, messages: list[Message]) -> StreamHandle:
-        tried = []
+    async def _open_stream(self, role: str, messages: list[Message], *,
+                           tried: list[str] | None = None) -> StreamHandle:
+        if tried is None:
+            tried = []
         for depth, p in enumerate(self.chain(role)):
             if (lease := self._acquire(p.name)) is None:
                 continue

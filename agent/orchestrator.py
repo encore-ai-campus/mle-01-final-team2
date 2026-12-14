@@ -30,6 +30,7 @@ import operator
 import os
 import re
 from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal, TypedDict
 
 from langgraph.config import get_stream_writer
@@ -42,6 +43,17 @@ from .answer_check import focus_question, unanswered
 from .history import clean_history, last_user, reference_detail
 from .lc import build_input_rail, regex_step, tool_specs
 from .llm import AllProvidersFailed, LLMError, LLMRouter
+
+
+@asynccontextmanager
+async def _closing(iterator):
+    try:
+        yield iterator
+    finally:
+        close = getattr(iterator, "aclose", None)
+        if close is not None:
+            await close()
+
 
 PROMPT_VERSION = "orchestrator-v0.1"
 AGENTS = ("eligibility", "graph_query", "notice_qa", "definition")
@@ -322,11 +334,11 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             return req
         return base
 
-    def _runner_failed(s: OrchState, name: str, step: int, asked: bool, why: str) -> dict:
+    def _runner_failed(s: OrchState, name: str, step: int, asked: bool, why: str, meta: dict) -> dict:
         done = {"outcome": "failed", "reason_code": "SERVICE_DEGRADED"}
         _emit("banner", code="SERVICE_DEGRADED", text=templates.render("FAILED"))
-        _emit("agent", name=name, status="end", step=step + 1, **done)
-        run = {"name": name, **done}
+        _emit("agent", name=name, status="end", step=step + 1, **done, **meta)
+        run = {"name": name, **done, **meta}
         return {"last": {**run, "asked": asked}, "runs": [run],
                 "failures": {**s.get("failures", {}), name: why},
                 "tools_used": [f"{name}:failed"]}
@@ -334,30 +346,38 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
     async def n_run(s: OrchState) -> dict:
         step, plan = s.get("step", 0), s.get("plan", [])
         name = plan[step]
-        _emit("agent", name=name, status="start", step=step + 1)
+        runner_fallback = (name == "graph_query" and runners.get("graph_query") is not None
+                           and runners.get("graph_query") is runners.get("notice_qa"))
+        runner_name = "notice_qa" if runner_fallback else name
+        fallback_reason = "cypher_app_unconfigured" if runner_fallback else None
+        meta = {"requested_agent": name, "runner": runner_name, "fallback": runner_fallback,
+                "fallback_reason": fallback_reason,
+                "graph_query_executed": name == "graph_query" and not runner_fallback}
+        _emit("agent", name=name, status="start", step=step + 1, **meta)
         done: dict = {}
         verdicts: list[dict] = []
         text: list[str] = []  # 이 단계가 낸 답 글(답 점검용)
         asked = False
         try:
-            async for ev in runners[name](_request(s, name)):
-                kind = ev.get("type")
-                if kind == "done":
-                    done = ev
-                    continue
-                if kind == "verdict":
-                    verdicts.append(ev)
-                if kind == "ask":
-                    asked = True
-                if kind == "token":
-                    text.append(ev.get("text") or "")
-                if kind in ("token", "retrieval", "citation", "definition") and "agent" not in ev:
-                    ev = {**ev, "agent": name}
-                _emit(kind, **{k: v for k, v in ev.items() if k != "type"})
+            async with _closing(runners[name](_request(s, name))) as events:
+                async for ev in events:
+                    kind = ev.get("type")
+                    if kind == "done":
+                        done = ev
+                        continue
+                    if kind == "verdict":
+                        verdicts.append(ev)
+                    if kind == "ask":
+                        asked = True
+                    if kind == "token" and answer_check and name == "notice_qa":
+                        text.append(ev.get("text") or "")
+                    if kind in ("token", "retrieval", "citation", "definition") and "agent" not in ev:
+                        ev = {**ev, "agent": name}
+                    _emit(kind, **{k: v for k, v in ev.items() if k != "type"})
         except Exception as e:  # noqa: BLE001 - 하위 에이전트 장애 경계에서 종료 이벤트 보장
-            return _runner_failed(s, name, step, asked, type(e).__name__)
+            return _runner_failed(s, name, step, asked, type(e).__name__, meta)
         if not done or not done.get("outcome"):
-            return _runner_failed(s, name, step, asked, "MissingDone")
+            return _runner_failed(s, name, step, asked, "MissingDone", meta)
         carry = s.get("carry") or []
         if name == "eligibility":  # 불가가 아닌 상위 공고를 다음 단계(공고 질의)의 범위로 넘긴다
             carry = list(dict.fromkeys(
@@ -367,9 +387,11 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             # 그래프가 찾은 공고를 다음 단계(공고 질의)의 범위로 넘긴다(명세 G3(a), 2026-12-13). 화면이 지목한 공고가 있으면 그쪽이 우선
             carry = list(dict.fromkeys(done["notice_ids"]))[:CARRY_TOP]
         outcome = done.get("outcome") or "held"
-        _emit("agent", name=name, status="end", step=step + 1, outcome=outcome, reason_code=done.get("reason_code"))
+        _emit("agent", name=name, status="end", step=step + 1, outcome=outcome,
+              reason_code=done.get("reason_code"), **meta)
         run = {"name": name, "outcome": outcome, "reason_code": done.get("reason_code"), "provider": done.get("provider"),
-               "fallback_depth": done.get("fallback_depth"), "prompt_version": done.get("prompt_version")}
+               "fallback_depth": done.get("fallback_depth"), "prompt_version": done.get("prompt_version"),
+               **meta}
         if done.get("rail_flags"):  # 검색 레일이 뺀 지시문 문장 수(최종 done의 runs로 나간다)
             run["rail_flags"] = done["rail_flags"]
         return {"last": {**run, "asked": asked, "verdicts": len(verdicts), "text": "".join(text)}, "runs": [run], "carry": carry,
@@ -478,11 +500,16 @@ async def run_orchestrated(graph, request: dict) -> AsyncIterator[dict]:
     if ids:
         state["last_notice_ids"] = ids
     clock = _Timing()
-    async for ev in graph.astream(state, stream_mode="custom", config={"recursion_limit": RECURSION_LIMIT}):
-        clock.see(ev)
-        if ev.get("type") == "done":
-            ev = {**ev, "timing": clock.result()}
-        yield ev
+    from .llm.router import capture_llm_metrics, summarize_llm_metrics
+
+    with capture_llm_metrics(request.get("run_id"), request.get("case_id")) as metrics:
+        async with _closing(graph.astream(state, stream_mode="custom", config={"recursion_limit": RECURSION_LIMIT})) as events:
+            async for ev in events:
+                clock.see(ev)
+                if ev.get("type") == "done":
+                    ev = {**ev, "timing": clock.result(), "llm_metrics": summarize_llm_metrics(metrics),
+                          "run_id": request.get("run_id"), "case_id": request.get("case_id")}
+                yield ev
 
 
 class _Timing:
@@ -523,10 +550,10 @@ class _Timing:
             self.end = now
 
     def result(self) -> dict:
-        end = getattr(self, "end", self._now())
+        end = self.end if hasattr(self, "end") else self._now()
         return {"total_ms": self._ms(self.t0, end),
                 "first_token_ms": None if self.first_token is None else self._ms(self.t0, self.first_token),
-                "stages_ms": self.stages}
+                "stages_ms": dict(self.stages)}
 
 
 def make_runners(eligibility_graph, qa_graph=None, def_graph=None, cypher_app=None, router=None) -> dict[str, Runner]:

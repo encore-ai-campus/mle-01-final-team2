@@ -6,8 +6,8 @@ official evaluation remains subject to evaluate_metric_contract's input guard.
 """
 from __future__ import annotations
 
-from typing import Any, Mapping
-
+from collections.abc import Mapping
+from typing import Any
 
 _STATUS = {"SATISFIED": "PASS", "UNSATISFIED": "FAIL", "UNKNOWN": "UNKNOWN"}
 
@@ -80,8 +80,10 @@ def service_response_case(*, run_id: str, case_id: str, notice_id: str,
             hold_reasons.extend(actual_reasons or ["NEEDS_CHECK"])
     retrieval_events = []
     graph_paths = []
+    graph_results = []
     agent_events = []
     agent_done = []
+    llm_metrics = []
     definition_events = []
     requirement_events = []
     banners = []
@@ -115,8 +117,16 @@ def service_response_case(*, run_id: str, case_id: str, notice_id: str,
                 eligibility_citations.extend(cid for cid in ids if isinstance(cid, str) and cid)
         elif kind == "path":
             graph_paths.append({key: event[key] for key in
-                                ("notice_id", "cond_id", "source", "target", "reached", "nodes", "rels")
+                                ("notice_id", "cond_id", "source", "target", "reached", "nodes", "rels",
+                                 "edge_evidence", "evidence_status")
                                 if key in event})
+        elif kind == "graph_rows":
+            rows = []
+            for row in event.get("rows") or []:
+                if isinstance(row, Mapping):
+                    rows.append({key: row[key] for key in ("notice_id", "title", "deadline", "text") if key in row})
+            graph_results.append({"total": event.get("total"), "relations": list(event.get("relations") or []),
+                                  "rows": rows})
         elif kind == "definition":
             definition_events.append({key: event[key] for key in
                                       ("notice_id", "cond_id", "term", "concept", "law", "article_no",
@@ -129,11 +139,28 @@ def service_response_case(*, run_id: str, case_id: str, notice_id: str,
             banners.append({key: event[key] for key in ("code", "notice_ids", "text") if key in event})
         elif kind == "agent":
             agent_events.append({key: event[key] for key in
-                                 ("name", "status", "step", "outcome", "reason_code") if key in event})
+                                 ("name", "requested_agent", "runner", "fallback", "fallback_reason",
+                                  "graph_query_executed", "status", "step", "outcome", "reason_code") if key in event})
+        elif kind == "error":
+            execution_error = execution_error or str(event.get("code") or "TRACE_ERROR")
         elif kind == "done":
+            for key, expected in (("run_id", run_id), ("case_id", case_id)):
+                if event.get(key) not in (None, "", expected):
+                    raise ValueError(f"trace {key} mismatch")
+            if event.get("outcome") == "failed":
+                execution_error = execution_error or str(event.get("reason_code") or "TRACE_FAILED")
             agent_done.append({key: event[key] for key in
-                               ("outcome", "reason_code", "agents", "plan", "route_method", "runs", "failures", "timing")
+                               ("outcome", "reason_code", "agents", "plan", "route_method", "runs", "failures", "timing",
+                                "run_id", "case_id")
                                if key in event})
+            if isinstance(event.get("llm_metrics"), Mapping):
+                metric = dict(event["llm_metrics"])
+                for key, expected in (("run_id", run_id), ("case_id", case_id)):
+                    if metric.get(key) not in (None, "", expected):
+                        raise ValueError(f"llm_metrics {key} mismatch")
+                metric["run_id"] = metric.get("run_id") or run_id
+                metric["case_id"] = metric.get("case_id") or case_id
+                llm_metrics.append(metric)
         elif kind == "token" and event.get("text"):
             answer_tokens.append(str(event["text"]))
     retrieval_failed = any(event.get("mode") == "error" for event in retrieval_events)
@@ -170,10 +197,12 @@ def service_response_case(*, run_id: str, case_id: str, notice_id: str,
         "retrieval_modes": trace_retrieval_modes,
         "retrieval_events": retrieval_events,
         "graph_paths": graph_paths,
+        "graph_results": graph_results,
         "definition_events": definition_events,
         "requirement_events": requirement_events,
         "agent_events": agent_events,
         "agent_done": agent_done,
+        "llm_metrics": llm_metrics[-1] if llm_metrics else None,
         "banners": banners,
         "answer_text": "".join(answer_tokens) if answer_tokens else None,
         "hold_reasons": hold_reasons, "unknown_reasons": unknown_reasons,

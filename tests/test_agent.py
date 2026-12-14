@@ -332,7 +332,9 @@ class FakeGraph:
         if self.fail:
             raise ConnectionError("down")
         return [{"cond_id": c, "target": "서울특별시", "nodes": [{"id": "KR-11-680", "name": "강남구"}, {"id": "KR-11", "name": "서울특별시"}],
-                 "rels": ["WITHIN"]} for c in cond_ids]
+                 "rels": ["WITHIN"], "edge_evidence": [{"type": "WITHIN", "basis": "ADMIN_CODE", "evidence": None,
+                                                               "source": None, "source_field": None, "article_ref": None}]}
+                for c in cond_ids]
 
     def definitions_for_notices(self, notice_ids):
         self.calls.append(("defs", tuple(notice_ids)))
@@ -351,12 +353,36 @@ class TestGraphRag(unittest.TestCase):
 
         return build_graph(fake_judge([region_notice()]), router(provider()), graph)
 
+    def test_graph_path_queries_return_edge_provenance_separately_from_citations(self):
+        from api.repositories.graph import Q_COND_PATHS, Q_EVIDENCE, Q_PATHS
+
+        for query in (Q_COND_PATHS, Q_EVIDENCE, Q_PATHS):
+            self.assertIn("AS edge_evidence", query)
+            self.assertIn("r.evidence", query)
+            self.assertIn("r.basis", query)
+        self.assertNotIn("chunk_id", Q_COND_PATHS)
+
+    def test_repository_keeps_each_intermediate_edge_provenance(self):
+        from api.repositories.graph import Neo4jGraphRepository
+
+        repo = Neo4jGraphRepository.__new__(Neo4jGraphRepository)
+        edges = [{"type": "MEMBER_OF", "basis": "GROUP_MEMBER"},
+                 {"type": "WITHIN", "basis": "ADMIN_CODE"}]
+        repo._read = lambda query, **params: [{"target": "T", "nodes": [{"id": "S"}, {"id": "M"}, {"id": "T"}],
+                                             "rels": ["MEMBER_OF", "WITHIN"], "edge_evidence": edges}]
+
+        path = repo.region_paths("S", ["T"])["T"]
+        self.assertEqual(path["hops"], 2)
+        self.assertEqual(path["edge_evidence"], edges)
+
     def test_paths_and_definitions_come_from_graph(self):
         g = FakeGraph()
         ev = run(self.build(g), question="서울 공고", profile={"region": "KR-11-680"})
         paths = [e for e in ev if e["type"] == "path"]
         self.assertEqual([(p["source"], p["reached"], p["notice_id"]) for p in paths], [("neo4j", True, "KSTARTUP:1")])
         self.assertEqual([n["name"] for n in paths[0]["nodes"]], ["강남구", "서울특별시"])
+        self.assertEqual(paths[0]["edge_evidence"][0]["basis"], "ADMIN_CODE")
+        self.assertEqual(paths[0]["evidence_status"], "AVAILABLE")
         defs = [e for e in ev if e["type"] == "definition"]
         self.assertEqual(len(defs), 1)
         self.assertEqual((defs[0]["law"], defs[0]["article_no"], defs[0]["broken"]), ("중소기업기본법", "제2조", False))
@@ -373,6 +399,20 @@ class TestGraphRag(unittest.TestCase):
         self.assertIn("verdict", kinds(ev))  # 그래프가 죽어도 판정은 나온다
         self.assertEqual(ev[-1]["type"], "done")
 
+    def test_relationship_without_source_evidence_is_marked_not_stored(self):
+        class NoEvidenceGraph(FakeGraph):
+            def condition_paths(self, region, cond_ids):
+                rows = super().condition_paths(region, cond_ids)
+                for row in rows:
+                    row["edge_evidence"] = [{"type": "WITHIN", "evidence": None, "basis": None,
+                                             "source": None, "source_field": None, "article_ref": None}]
+                return rows
+
+        ev = run(self.build(NoEvidenceGraph()), question="서울 공고", profile={"region": "KR-11-680"})
+        path = next(e for e in ev if e["type"] == "path")
+        self.assertEqual(path["evidence_status"], "NOT_STORED")
+        self.assertEqual(path["edge_evidence"][0]["type"], "WITHIN")
+
     def test_without_graph_uses_evaluator_path(self):
         ev = run(self.build(None), question="서울 공고", profile={"region": "KR-11-680"})
         self.assertEqual([e["source"] for e in ev if e["type"] == "path"], ["evaluator"])
@@ -384,6 +424,7 @@ class TestGraphRag(unittest.TestCase):
         paths = [e for e in ev if e["type"] == "path"]
         self.assertEqual([(p["source"], p["reached"], [n["name"] for n in p["nodes"]]) for p in paths],
                          [("neo4j", True, ["강남구", "서울특별시"])])
+        self.assertEqual(paths[0]["evidence_status"], "AVAILABLE")
         defs = [e for e in ev if e["type"] == "definition"]
         self.assertEqual([(d["term"], d["article_no"], d["broken"]) for d in defs],
                          [("1인 창조기업", "2", False), ("1인 창조기업", "[별표 1]", False)])  # 같은 정의라도 조문·별표는 따로 보인다
@@ -415,6 +456,8 @@ class EvidenceGraph(FakeGraph):
         return [{"notice_id": notice_ids[0], "cond_id": "KSTARTUP:1#region", "attribute": "region", "target": "KR-11",
                  "concept": "서울특별시", "nodes": [{"id": "KR-11-680", "name": "강남구"}, {"id": "KR-11", "name": "서울특별시"}] if reached else None,
                  "rels": ["WITHIN"] if reached else None,
+                 "edge_evidence": [{"type": "WITHIN", "evidence": None, "source": None, "source_field": None,
+                                    "basis": "ADMIN_CODE", "article_ref": None}] if reached else None,
                  "basis": [{**base, "provision_kind": "LawArticle", "article_id": "A2", "article_no": "2", "article_title": "정의"},
                            {**base, "provision_kind": "LawAppendix", "article_id": "T1", "article_no": "[별표 1]", "article_title": "제외 업종"}]}]
 
@@ -466,7 +509,11 @@ class TestChatApi(unittest.TestCase):
     def test_chat_streams_sse_events(self):
         from fastapi.testclient import TestClient
 
-        from api.dependencies import get_eligibility_service, get_graph_repo, get_llm_router
+        from api.dependencies import (
+            get_eligibility_service,
+            get_graph_repo,
+            get_llm_router,
+        )
         from api.main import create_app
         from api.schemas.eligibility import EligibilityResponse
 

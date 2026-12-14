@@ -39,7 +39,10 @@ Q_REGIONS = """MATCH (r:Region) RETURN r.concept_id AS id, r.name AS name, r.ful
 Q_PATHS = f"""MATCH p=(u:Concept {{concept_id: $u}})-[:WITHIN|MEMBER_OF*0..{MAX_HOPS}]->(t:Concept)
               WHERE t.concept_id IN $targets
               RETURN t.concept_id AS target, [n IN nodes(p) | {{id: n.concept_id, name: n.name}}] AS nodes,
-                     [r IN relationships(p) | type(r)] AS rels ORDER BY length(p)"""
+                     [r IN relationships(p) | type(r)] AS rels,
+                     [r IN relationships(p) | {{type: type(r), evidence: r.evidence, source: r.source,
+                         source_field: r.source_field, basis: r.basis, article_ref: r.article_ref}}] AS edge_evidence
+              ORDER BY length(p)"""
 Q_SAT = f"""MATCH (u:Concept {{concept_id: $u}})-[:WITHIN|MEMBER_OF*0..{MAX_HOPS}]->(:Concept)<-[:ABOUT]-(:Condition {{attribute: 'region'}})
             <-[:HAS_CONDITION]-(:Requirement)<-[:HAS_REQUIREMENT]-(n:Notice {{is_open: true}})
             WHERE n.deadline IS NULL OR n.deadline >= $today RETURN DISTINCT n.notice_id AS id"""
@@ -82,7 +85,9 @@ Q_COND_PATHS = f"""MATCH (u:Concept {{concept_id: $u}})
                    WITH c, t, head(collect(p)) AS p
                    RETURN c.cond_id AS cond_id, t.concept_id AS target, t.name AS target_name,
                           CASE WHEN p IS NULL THEN null ELSE [n IN nodes(p) | {{id: n.concept_id, name: n.name}}] END AS nodes,
-                          CASE WHEN p IS NULL THEN null ELSE [r IN relationships(p) | type(r)] END AS rels"""
+                          CASE WHEN p IS NULL THEN null ELSE [r IN relationships(p) | type(r)] END AS rels,
+                          CASE WHEN p IS NULL THEN null ELSE [r IN relationships(p) | {{type: type(r), evidence: r.evidence,
+                              source: r.source, source_field: r.source_field, basis: r.basis, article_ref: r.article_ref}}] END AS edge_evidence"""
 Q_NOTICE_DEFS = f"""MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(c:Condition)-[:ABOUT]->(k:Concept)
                    -[:IS_A*0..2]->(k2:Concept)-[:DEFINED_BY]->(d:Definition)
                    WHERE n.notice_id IN $ids
@@ -102,6 +107,8 @@ Q_EVIDENCE = f"""MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDI
                 RETURN n.notice_id AS notice_id, c.cond_id AS cond_id, c.attribute AS attribute, k.concept_id AS target, k.name AS concept,
                        CASE WHEN p IS NULL THEN null ELSE [x IN nodes(p) | {{id: x.concept_id, name: x.name}}] END AS nodes,
                        CASE WHEN p IS NULL THEN null ELSE [r IN relationships(p) | type(r)] END AS rels,
+                       CASE WHEN p IS NULL THEN null ELSE [r IN relationships(p) | {{type: type(r), evidence: r.evidence,
+                           source: r.source, source_field: r.source_field, basis: r.basis, article_ref: r.article_ref}}] END AS edge_evidence,
                        collect(DISTINCT CASE WHEN d IS NULL THEN null ELSE {{def_id: d.def_id, term: d.term, defined_concept: k2.name,
                            needs_review: d.needs_review, law_name: l.name, law_url: l.source_url, provision_kind: provision_kind,
                            article_id: article_id, article_no: article_no, article_title: article_title}} END) AS basis
@@ -146,7 +153,7 @@ class Neo4jGraphRepository:
 
     def read_cypher(self, query: str, params: dict | None = None, timeout_s: float = 10.0, max_rows: int = 50) -> list[dict]:
         """모델이 만든 조회 쿼리 실행(text2cypher 대비책). 호출 전에 agent.rag.text2cypher.validate_cypher를 통과해야 한다.
-        READ_ACCESS 세션이라 쓰기 절은 서버가 거부하고, 서버 쪽 시간 제한(timeout_s)으로 무거운 읽기를 끊는다. 행은 max_rows까지만 읽는다."""
+        READ_ACCESS는 라우팅 모드이며 쓰기 차단은 검증기·DB 권한에 의존한다. 서버 쪽 시간 제한(timeout_s)으로 무거운 읽기를 끊는다. 행은 max_rows까지만 읽는다."""
         from itertools import islice
 
         from neo4j import READ_ACCESS, Query
@@ -174,7 +181,9 @@ class Neo4jGraphRepository:
             return {}
         out: dict[str, dict] = {}
         for r in self._read(Q_PATHS, u=user_region, targets=list(set(targets))):
-            out.setdefault(r["target"], {"nodes": r["nodes"], "rels": r["rels"], "hops": len(r["rels"])})
+            out.setdefault(r["target"], {"nodes": r["nodes"], "rels": r["rels"],
+                                          "edge_evidence": r.get("edge_evidence") or [],
+                                          "hops": len(r["rels"])})
         return out
 
     def region_candidates(self, user_region: str | None) -> dict[str, set[str]]:
@@ -223,13 +232,16 @@ class Neo4jGraphRepository:
         rows = self._read(Q_NOTICE, nid=notice_id)
         nodes: dict[str, dict] = {}
         edges: list[dict] = []
+        edge_buckets: dict[tuple[str, str, str], list[dict]] = {}
 
         def node(nid: str, kind: str, label: str, **extra) -> None:
             nodes.setdefault(nid, {"id": nid, "kind": kind, "label": label, **extra})
 
         def edge(a: str, b: str, kind: str, **extra) -> None:
             e = {"from": a, "to": b, "type": kind, **extra}
-            if e not in edges:
+            bucket = edge_buckets.setdefault((a, b, kind), [])
+            if e not in bucket:
+                bucket.append(e)
                 edges.append(e)
 
         if not rows or rows[0]["notice"] is None:
@@ -256,10 +268,14 @@ class Neo4jGraphRepository:
         if user_region:
             paths = self.region_paths(user_region, region_targets)
             for target, p in paths.items():
-                for a, b, rel in zip(p["nodes"], p["nodes"][1:], p["rels"]):
+                for i, (a, b, rel) in enumerate(zip(p["nodes"], p["nodes"][1:], p["rels"])):
                     node(a["id"], "Concept", a["name"], scheme="region")
                     node(b["id"], "Concept", b["name"], scheme="region")
-                    edge(a["id"], b["id"], rel, highlight=True)
+                    edge_evidence = p.get("edge_evidence", [])
+                    props = edge_evidence[i] if i < len(edge_evidence) else {}
+                    edge(a["id"], b["id"], rel, highlight=True,
+                         **{k: props[k] for k in ("evidence", "source", "source_field", "basis", "article_ref")
+                            if props.get(k) is not None})
                 if p["nodes"]:
                     nodes[p["nodes"][0]["id"]]["user"] = True
             for t in region_targets:

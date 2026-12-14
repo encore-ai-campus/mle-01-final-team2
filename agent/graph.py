@@ -112,13 +112,14 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
     """
     async def sentences():
         buf = ""
-        async for piece in h.tokens():
-            buf += piece
-            done, buf = split_sentences(buf)
-            for sent in done:
-                yield normalize_citations(sent) + " "
-        if buf.strip():
-            yield normalize_citations(buf)
+        async with aclosing(h.tokens()) as tokens:
+            async for piece in tokens:
+                buf += piece
+                done, buf = split_sentences(buf)
+                for sent in done:
+                    yield normalize_citations(sent) + " "
+            if buf.strip():
+                yield normalize_citations(buf)
 
     async with aclosing(ordered_check(sentences(), lambda t: sentence_guard(t, known, any_eligible), checker,
                                       stats if stats is not None else {})) as checked:
@@ -224,8 +225,8 @@ def _parse_timestamp(value: Any) -> datetime | None:
 
 
 def _as_of(results: list[dict]) -> str | None:
-    timestamps = [dt for r in results if (dt := _parse_timestamp(r.get("fetched_at"))) is not None]
-    return min(timestamps).isoformat() if timestamps else None
+    oldest = min((dt for r in results if (dt := _parse_timestamp(r.get("fetched_at"))) is not None), default=None)
+    return oldest.isoformat() if oldest is not None else None
 
 
 def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
@@ -310,9 +311,10 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
             try:
                 cards = await asyncio.to_thread(graph.evidence, [r["notice_id"] for r in results], region)
                 wanted = {c["cond_id"] for c in region_conds}
-                rows = [c for c in cards if c["cond_id"] in wanted] if region else None
-                evidence_defs = [{"notice_id": c["notice_id"], "cond_id": c["cond_id"], "concept": c["concept"], **b}
+                candidate_rows = [c for c in cards if c["cond_id"] in wanted] if region else None
+                candidate_defs = [{"notice_id": c["notice_id"], "cond_id": c["cond_id"], "concept": c["concept"], **b}
                                  for c in cards for b in c.get("basis") or []]
+                rows, evidence_defs = candidate_rows, candidate_defs
             except Exception as e:  # noqa: BLE001 - 외부 의존성 장애 경계에서 기존 실패·fallback 계약 유지
                 failures["trace_path"] = type(e).__name__
                 _emit("banner", code="GRAPH_UNAVAILABLE", text="그래프 DB에 닿지 않아 경로는 내장 지역 사전으로 표시합니다.")
@@ -324,14 +326,22 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                 _emit("banner", code="GRAPH_UNAVAILABLE", text="그래프 DB에 닿지 않아 경로는 내장 지역 사전으로 표시합니다.")
         if rows is not None:
             for p in rows:
+                edge_evidence = p.get("edge_evidence") or []
+                evidence_status = ("NO_PATH" if p["nodes"] is None else
+                                   "NOT_APPLICABLE" if not (p.get("rels") or []) else
+                                   "AVAILABLE" if any(any(e.get(k) is not None for k in
+                                                           ("evidence", "basis", "article_ref"))
+                                                       for e in edge_evidence) else "NOT_STORED")
                 _emit("path", notice_id=owner.get(p["cond_id"]), cond_id=p["cond_id"], source="neo4j", target=p["target"],
                       target_name=p.get("target_name") or p.get("concept"),
-                      reached=p["nodes"] is not None, nodes=p["nodes"] or [], rels=p["rels"] or [])
+                      reached=p["nodes"] is not None, nodes=p["nodes"] or [], rels=p["rels"] or [],
+                      edge_evidence=edge_evidence, evidence_status=evidence_status)
         else:  # 그래프 없음: 평가기가 계산한 경로(이름 목록)를 그대로 쓴다
             for c in region_conds:
                 if c.get("path"):
                     _emit("path", notice_id=owner.get(c["cond_id"]), cond_id=c["cond_id"], source="evaluator", reached=True,
-                          nodes=[{"id": None, "name": n} for n in c["path"]], rels=[])
+                          nodes=[{"id": None, "name": n} for n in c["path"]], rels=[], edge_evidence=[],
+                          evidence_status="NOT_GRAPH_PATH")
         return {"failures": failures, "evidence_defs": evidence_defs, "tools_used": ["trace_path"]}
 
     async def n_fetch_definition(s: AgentState) -> dict:
@@ -402,10 +412,10 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         usage: dict[str, int] = {}
         shown_text: list[str] = []
         active_handle = h
-        checker = output_checker(router, "verdict")
-        checking = checker is not None
         stats: dict[str, int] = {}
         try:
+            checker = output_checker(router, "verdict")
+            checking = checker is not None
             blocked = await _pass(h, known, any_eligible, shown_text, checker, stats)
             usage = _add_usage(usage, h.usage)
             if blocked:
@@ -492,5 +502,6 @@ async def run_events(graph, request: dict) -> AsyncIterator[dict]:
                          "include_closed": request.get("include_closed", False),
                          "defer_content": bool(request.get("defer_content")), "ask_count": request.get("ask_count", 0),
                          "tools_used": [], "failures": {}, "banners": []}
-    async for ev in graph.astream(state, stream_mode="custom", config={"recursion_limit": RECURSION_LIMIT}):
-        yield ev
+    async with aclosing(graph.astream(state, stream_mode="custom", config={"recursion_limit": RECURSION_LIMIT})) as events:
+        async for ev in events:
+            yield ev
