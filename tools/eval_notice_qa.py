@@ -22,6 +22,8 @@
   # 설명(answer)까지 GPT로 재려면(로컬 시험 전용): $env:LLM_ALLOW_EXTERNAL_ANSWER="1"
   uv run python tools/eval_notice_qa.py run --crag v1 --no-router --out data/eval/notice_qa/v1/runs/v1_rule.json   # 모델 없이
   uv run python tools/eval_notice_qa.py compare data/eval/notice_qa/v1/runs/v1_gpt.json data/eval/notice_qa/v1/runs/v2_gpt.json
+  # 그래프 근거(GraphRAG 2단계) 켜고/끄고, 자격 문항만(Neo4j 읽기 전용, .env의 NEO4J_*):
+  uv run python tools/eval_notice_qa.py run --crag v2 --graph --qtypes 신청자격,제외대상 --out .../graph_on.json
 """
 from __future__ import annotations
 
@@ -62,10 +64,13 @@ async def run_one(graph, question: str, notice_id: str) -> dict:
     text: list[str] = []
     banners: list[str] = []
     grades: list[dict] = []
+    graph_text: dict[str, str] = {}
     done: dict = {}
     async for ev in run_qa(graph, {"question": question, "notice_ids": [notice_id]}):
         k = ev.get("type")
-        if k == "retrieval":
+        if k == "retrieval" and ev.get("mode") == "graph":  # 그래프 근거 구역(정리층 청크 파일에 없다): 채점에 쓸 글을 남긴다
+            graph_text.update({c["chunk_id"]: c.get("text", "") for c in ev.get("chunks", [])})
+        elif k == "retrieval":
             retrieved += [c["chunk_id"] for c in ev.get("chunks", [])]
         elif k == "token":
             text.append(ev.get("text", ""))
@@ -77,7 +82,7 @@ async def run_one(graph, question: str, notice_id: str) -> dict:
             done = ev
     return {"retrieved": list(dict.fromkeys(retrieved)), "context": done.get("context", []), "cited": done.get("cited", []),
             "outcome": done.get("outcome"), "reason_code": done.get("reason_code"), "tools_used": done.get("tools_used", []),
-            "provider": done.get("provider"), "banners": banners, "grades": grades, "text": "".join(text)}
+            "provider": done.get("provider"), "banners": banners, "grades": grades, "text": "".join(text), "graph_text": graph_text}
 
 
 def _rate(n: int, d: int) -> float | None:
@@ -154,6 +159,9 @@ async def run(args) -> dict:
     if args.qids:  # 특정 문항만(예: 시간 초과로 대체 응답이 된 문항 재실행)
         want = set(args.qids.split(","))
         gold = [g for g in gold if g["qid"] in want]
+    if getattr(args, "qtypes", None):  # 문항 종류만(예: 신청자격,제외대상)
+        kinds = set(args.qtypes.split(","))
+        gold = [g for g in gold if g["qtype"] in kinds]
     if args.limit:
         gold = gold[: args.limit]
     prompt_version = None
@@ -162,7 +170,12 @@ async def run(args) -> dict:
 
         NQ.QA_SYSTEM = Path(args.qa_system).read_text(encoding="utf-8")
         NQ.PROMPT_VERSION = prompt_version = args.qa_system_version or Path(args.qa_system).stem
-    graph, router, retriever = build(args.crag, not args.no_router)
+    repo = None
+    if getattr(args, "graph", False):
+        from tools.check_graph_boost_parity import neo4j_repo
+
+        repo = neo4j_repo()
+    graph, router, retriever = build(args.crag, not args.no_router, graph=repo)
     rows = []
     for g in gold:
         if router is not None:
@@ -181,7 +194,8 @@ async def run(args) -> dict:
         hit = "적중" if set(res["context"]) & set(g["chunk_ids"]) else "-"
         print(f"{g['qid']} {g['kind'][:5]} {res['outcome']:<9} {hit} {dt:.2f}s", flush=True)
     return {"made_at": datetime.now().isoformat(timespec="seconds"), "gold": str(Path(args.gold).resolve().relative_to(ROOT)),
-            "crag": args.crag, "qa_prompt": prompt_version or "current",
+            "crag": args.crag, "qa_prompt": prompt_version or "current", "graph_context": repo is not None,
+            "qtypes": getattr(args, "qtypes", None),
             "retrieval_mode": "hybrid" if retriever.dense_ready else "bm25", "router": not args.no_router,
             "answer_model": any(model_answered(r) for r in rows), "metrics": score(rows),
             "cost": cost_block(rows, args.price_in, args.price_out), "rows": rows}
@@ -300,6 +314,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--offset", type=int, default=0, help="앞에서 이만큼 건너뛴다(나눠 돌리기용)")
     r.add_argument("--qids", default=None, help="이 문항만(쉼표로 구분, 예: Q061,Q126)")
     r.add_argument("--no-router", action="store_true", help="모델 없이(규칙 판정·템플릿)")
+    r.add_argument("--graph", action="store_true", help="그래프 근거 켜기(Neo4j 읽기 전용, GraphRAG 2단계)")
+    r.add_argument("--qtypes", default=None, help="이 문항 종류만(쉼표로 구분, 예: 신청자격,제외대상)")
     r.add_argument("--price-in", type=float, default=None, help="입력 1M 토큰당 달러")
     r.add_argument("--price-out", type=float, default=None, help="출력 1M 토큰당 달러")
     r.add_argument("--qa-system", default=None, help="답변 프롬프트를 이 파일 내용으로 바꿔 재현(예: data/eval/notice_qa/v1/qa_system_v0.1.txt)")

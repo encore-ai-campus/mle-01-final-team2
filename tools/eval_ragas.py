@@ -117,6 +117,8 @@ async def judge(args) -> dict:
             c = json.loads(line)
             if c["chunk_id"] in need:
                 chunk_text[c["chunk_id"]] = c["text"]
+    for r in targets:  # 그래프 근거 구역(GraphRAG 2단계)은 청크 파일에 없어 실행 결과에 남긴 글을 쓴다
+        chunk_text.update(r.get("graph_text") or {})
     router = CountingRouter(load_router())
     if not router.inner.chain("extract"):
         raise SystemExit("extract 역할 모델이 없다(MODELS_CONFIG 확인)")

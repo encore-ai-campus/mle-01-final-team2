@@ -133,7 +133,8 @@ class CountingRouter:
 
 
 # ---------------------------------------------------------------- 실행
-def build(crag: str, use_router: bool):
+def build(crag: str, use_router: bool, graph=None):
+    """graph: 그래프 저장소(notice_facts)를 주면 notice_qa의 그래프 근거를 켠다(GraphRAG 2단계 측정용)."""
     from agent.agents.notice_qa import build_notice_qa
     from agent.rag import from_env
     from tools.graphrag.engine import Engine
@@ -148,8 +149,8 @@ def build(crag: str, use_router: bool):
         router = CountingRouter(load_router())
     meta = lambda nid: eng.by_id.get(nid)
     open_ids = lambda: {n["notice_id"] for n in eng.notices if eng.is_open(n)}
-    graph = build_notice_qa(retriever, router, meta, open_ids, crag=crag)
-    return graph, router, retriever
+    app = build_notice_qa(retriever, router, meta, open_ids, crag=crag, graph=graph, graph_context=graph is not None)
+    return app, router, retriever
 
 
 async def run_one(graph, question: str) -> dict:

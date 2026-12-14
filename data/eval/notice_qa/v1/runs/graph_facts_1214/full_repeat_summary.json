@@ -1,0 +1,42 @@
+{
+ "on_v3": {
+  "correctness": {
+   "off": 0.893,
+   "on_v3": 0.921,
+   "diff": 0.028,
+   "ci95": [
+    -0.02,
+    0.079
+   ],
+   "wins": 10,
+   "losses": 9,
+   "ties": 23,
+   "within_arm_spread": {
+    "off": 0.131,
+    "on_v3": 0.179
+   }
+  },
+  "faithfulness": {
+   "off": 0.964,
+   "on_v3": 0.964,
+   "diff": 0.0,
+   "ci95": [
+    -0.043,
+    0.037
+   ],
+   "wins": 6,
+   "losses": 4,
+   "ties": 32,
+   "within_arm_spread": {
+    "off": 0.067,
+    "on_v3": 0.084
+   }
+  },
+  "graph_context_rows": 39,
+  "graph_cited_rows": 0
+ },
+ "off": {
+  "graph_context_rows": 0,
+  "graph_cited_rows": 0
+ }
+}
