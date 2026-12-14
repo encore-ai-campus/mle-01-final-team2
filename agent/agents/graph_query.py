@@ -9,6 +9,7 @@ Text-to-Cypher로 그래프 관계를 탐색한다.
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -32,25 +33,71 @@ def _format_value(value: Any) -> str:
     return str(value)
 
 
+# 화면에 그대로 내던 'notice_id: … | title: …'을 읽는 글로 바꾼다(2026-12-14 운영 점검).
+# 별칭(RETURN … AS 공고명)은 모델이 정하므로 모르는 키는 '키: 값'으로 둔다.
+_ID_KEYS = {"notice_id", "concept_id", "org_id", "req_id", "cond_id", "def_id", "article_id",
+            "appendix_id", "law_id", "category_id"}
+_HIDDEN = {"detail_url", "fetched_at", "text_requirements", "apply_status_kind"}
+_SOURCE = {"BIZINFO": "기업마당", "KSTARTUP": "K-Startup"}
+_LABEL = {
+    "deadline": "마감", "source_system": "출처", "name": "이름", "full_name": "전체 이름", "term": "용어",
+    "article_no": "조항", "article_title": "조항 제목", "table_no": "별표", "attribute": "항목",
+    "operator": "비교", "value": "값", "strength": "강도", "kind": "종류", "logic": "결합", "scheme": "분류",
+    "level": "단계", "table_kind": "표 종류", "reviewed": "검수", "needs_review": "검수 필요", "source_url": "출처 주소",
+}
+# 관계 이름 → 화면 말(따라간 관계 한 줄)
+_REL = {
+    "HAS_REQUIREMENT": "요건", "HAS_CONDITION": "조건", "ABOUT": "대상 개념", "ANNOUNCED_BY": "공고 기관",
+    "EXECUTED_BY": "수행 기관", "IN_SUPPORT_CATEGORY": "지원 분야", "WITHIN": "포함 지역", "MEMBER_OF": "권역",
+    "IS_A": "상위 개념", "DEFINED_BY": "법령 정의", "CITES_LAW": "인용 법령", "PART_OF": "소속 조항",
+}
+_REL_RE = re.compile(r"\[[^\]]*?:\s*([A-Z_|:]+)")
+
+
+def relations(cypher: str | None) -> list[str]:
+    """Cypher에서 따라간 관계를 나온 순서대로 화면 말로. 모르는 관계·없으면 빈 목록."""
+    out: list[str] = []
+    for m in _REL_RE.finditer(cypher or ""):
+        for rel in re.split(r"[|:]", m.group(1)):
+            name = _REL.get(rel.strip())
+            if name and name not in out:
+                out.append(name)
+    return out
+
+
 def _format_row(row: dict[str, Any]) -> str:
-    """필드명과 검색 결과의 의미를 보존한다."""
+    """한 행을 읽는 글로. 제목을 앞에, 다른 이름 값이 있으면 id는 뺀다. 아무 값도 없으면 빈 문자열."""
 
-    fields = [
-        f"{key}: {_format_value(value)}"
-        for key, value in row.items()
-        if value is not None
-    ]
-
-    return "- " + " | ".join(fields) if fields else ""
+    vals = {k: v for k, v in row.items() if v is not None and v != "" and k not in _HIDDEN}
+    named = any(k not in _ID_KEYS for k in vals)
+    head: list[str] = []
+    rest: list[str] = []
+    for key, value in vals.items():
+        if key in _ID_KEYS and named:
+            continue
+        if key == "title":
+            head.insert(0, _format_value(value))
+        elif key == "is_open" and isinstance(value, bool):
+            rest.append("모집 중" if value else "마감")
+        elif key == "source_system":
+            rest.append(f"출처 {_SOURCE.get(str(value), value)}")
+        elif key == "deadline":
+            rest.append(f"마감 {str(value)[:10]}")
+        else:
+            rest.append(f"{_LABEL.get(key, key)}: {_format_value(value)}")
+    parts = head + rest
+    return "- " + " · ".join(parts) if parts else ""
 
 
 def _render_rows(
     rows: list[dict[str, Any]],
     model_blocked: set[int] | None = None,
-) -> tuple[str, int]:
-    """검색 결과를 변환하고 차단된 행의 개수를 반환한다. model_blocked: 출력 2층(모델)이 막은 행 번호."""
+    rels: list[str] | None = None,
+) -> tuple[str, int, list[dict[str, Any]]]:
+    """검색 결과를 글로 바꾼다. (글, 막은 행 수, 화면 목록용 행). model_blocked: 출력 2층(모델)이 막은 행 번호."""
 
     lines: list[str] = []
+    shown: list[dict[str, Any]] = []
     blocked = 0
     empty = 0
 
@@ -68,8 +115,11 @@ def _render_rows(
             continue
 
         lines.append(line)
+        shown.append({"text": line[2:], **{k: str(row[k]) for k in ("notice_id", "title", "deadline") if row.get(k)}})
 
     header = f"그래프에서 {len(rows)}건을 찾았습니다."
+    if rels:
+        header += f" (따라간 관계: {' → '.join(rels)})"
     remaining = max(0, len(rows) - SHOW)
 
     parts = [header, *lines]
@@ -88,15 +138,15 @@ def _render_rows(
         parts.append(f"외 {remaining}건")
 
     if not lines and blocked:
-        return BLOCKED_TEXT, blocked
+        return BLOCKED_TEXT, blocked, []
 
-    return "\n".join(parts), blocked
+    return "\n".join(parts), blocked, shown
 
 
 def rows_to_text(rows: list[dict[str, Any]]) -> str:
     """기존 공개 인터페이스를 유지한다."""
 
-    text, _ = _render_rows(rows)
+    text, _, _ = _render_rows(rows)
     return text
 
 
@@ -149,7 +199,8 @@ async def run_graph_query(
     failures: dict[str, Any] = {}
     if outcome == "answered":
         checked = await _model_check_rows(router, rows)
-        text, blocked = _render_rows(rows, checked[0] if checked else None)
+        rels = relations(r.get("cypher"))
+        text, blocked, shown = _render_rows(rows, checked[0] if checked else None, rels)
         if checked is not None:
             tools_used.append("output_check:failed" if checked[1] else "output_check")
             if checked[1]:
@@ -174,6 +225,9 @@ async def run_graph_query(
             event["source"] = "template"
 
         yield event
+
+        if shown:  # 화면이 공고 링크·마감일 목록으로 그린다(글은 위 token과 같은 내용, 2026-12-14)
+            yield {"type": "graph_rows", "agent": AGENT, "total": len(rows), "relations": rels, "rows": shown}
 
     yield {
         "type": "done",

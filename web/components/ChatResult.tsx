@@ -8,7 +8,7 @@ import { ProvisionalTag } from "./ProvisionalTag";
 import type { AgentEvent } from "@/lib/sse";
 import { answerTokens, buildTurn, lawArticleLabel, UNPARSED, type Chunk, type NoticeView, type TurnView } from "@/lib/chat";
 import { OUTCOME, reasonText, sectionLabel } from "@/lib/chatLabels";
-import { MaybeRegionNote } from "@/components/NoticeBits";
+import { DdayBadge, MaybeRegionNote } from "@/components/NoticeBits";
 import { AGENT, ATTR, day, REASON, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, VERDICT } from "@/lib/labels";
 
 type Props = {
@@ -66,7 +66,11 @@ export default function ChatResult({ events, turnKey, running, onAskContinue, sh
           {v.segments.map((seg, i) => (
             <div className={`answer${seg.template ? " template" : ""}`} key={i}>
               {seg.agent && (v.segments.length > 1 || v.steps.length > 1) ? <span className="agent-tag">{AGENT[seg.agent] ?? seg.agent}</span> : null}
-              <Cited text={seg.text} chunks={v.chunks} onJump={jump} />
+              {seg.agent === "graph_query" && v.graphRows && !seg.template ? (
+                <GraphRows e={v.graphRows} />
+              ) : (
+                <Cited text={seg.text} chunks={v.chunks} onJump={jump} />
+              )}
             </div>
           ))}
           {v.done && (
@@ -153,6 +157,50 @@ function Timeline({ v, running }: { v: TurnView; running?: boolean }) {
       {v.banners.some((b) => b.code) && <div className="muted">안내 코드: {v.banners.map((b) => s(b.code)).filter(Boolean).join(", ")}</div>}
     </details>
   );
+}
+
+type GraphRow = { text: string; notice_id?: string; title?: string; deadline?: string };
+
+/** 그래프 질의 결과: 찾은 수·따라간 관계 한 줄, 공고는 제목을 상세 링크로 걸고 마감일·D-day를 붙인다(2026-12-14). */
+export function GraphRows({ e }: { e: AgentEvent }) {
+  const rows = (e.rows as GraphRow[] | undefined) ?? [];
+  const rels = (e.relations as string[] | undefined) ?? [];
+  const total = Number(e.total) || rows.length;
+  return (
+    <div className="graph-rows">
+      <p>
+        그래프에서 <strong>{total.toLocaleString()}건</strong>을 찾았습니다.
+        {rels.length > 0 && <span className="muted"> 따라간 관계: {rels.join(" → ")}</span>}
+      </p>
+      <ul>
+        {rows.map((r, i) => (
+          <li key={i}>
+            {r.notice_id && r.title ? (
+              <>
+                <a className="link" href={`/notices/${encodeURIComponent(r.notice_id)}`}>
+                  {r.title}
+                </a>
+                {r.deadline ? <span className="muted"> · 마감 {r.deadline.slice(0, 10)} </span> : null}
+                <DdayBadge deadline={r.deadline} />
+                {graphRest(r) ? <span className="muted"> · {graphRest(r)}</span> : null}
+              </>
+            ) : (
+              r.text
+            )}
+          </li>
+        ))}
+      </ul>
+      {total > rows.length && <p className="muted">외 {(total - rows.length).toLocaleString()}건은 질문을 좁히면 더 정확히 볼 수 있습니다.</p>}
+    </div>
+  );
+}
+
+/** 목록 글에서 제목·마감일 조각을 뺀 나머지(출처 등). */
+export function graphRest(r: GraphRow): string {
+  return r.text
+    .split(" · ")
+    .filter((p) => p !== r.title && !p.startsWith("마감 "))
+    .join(" · ");
 }
 
 function Cited({ text, chunks, onJump }: { text: string; chunks: Chunk[]; onJump: (id: string) => void }) {

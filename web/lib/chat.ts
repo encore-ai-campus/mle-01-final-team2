@@ -104,6 +104,7 @@ export type TurnView = {
   cited: Set<string>;
   notices: NoticeView[];
   definitions: AgentEvent[]; // 공고에 붙지 않은 정의(정의 에이전트)
+  graphRows?: AgentEvent; // 그래프 질의 결과 목록(공고 링크·마감일, 2026-12-14)
   segments: Segment[];
   banners: AgentEvent[];
   ask?: AgentEvent;
@@ -198,6 +199,9 @@ export function buildTurn(events: AgentEvent[]): TurnView {
         break;
       case "done":
         view.done = e;
+        break;
+      case "graph_rows":
+        view.graphRows = e;
         break;
     }
   }
