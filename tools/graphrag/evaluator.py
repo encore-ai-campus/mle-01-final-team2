@@ -986,7 +986,8 @@ def evaluate_notice(notice: dict, prof: Profile, rg: RegionGraph, opts: RuleOpti
     if notice.get("text_requirements", "unparsed") != "reviewed":
         reasons.append("REQ_UNPARSED")  # 본문·첨부 요건 미추출/미검수 → ELIGIBLE 금지
     review = notice.get("gold_review") or {}
-    if "gold_requirements" in notice and not notice.get("gold_requirements"):
+    if not notice.get("gold_requirements") and (
+            "gold_requirements" in notice or not notice.get("conditions")):
         reasons.append("GOLD_REQUIREMENTS_EMPTY")
     if "gold_review" in notice and not review.get("eligibility_gate", False):
         reasons.append("GOLD_COMPLETENESS_UNCONFIRMED")

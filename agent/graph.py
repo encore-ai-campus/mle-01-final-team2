@@ -104,7 +104,8 @@ RETRY_RULE = ("방금 설명의 다음 문장이 규칙을 어겨 내보내지 �
               "모르면 '공고 원문과 주관 기관에 확인'하라고 쓴다.")
 
 
-async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checker=None, stats: dict | None = None) -> str | None:
+async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checker=None,
+                stats: dict | None = None, notice_verdicts: dict[str, dict] | None = None) -> str | None:
     """스트림 한 번을 문장 단위로 출력 가드에 통과시키며 내보낸다. 위반 유형 또는 None. 내보낸 문장은 shown에 쌓는다.
 
     checker가 있으면 출력 2층(모델 점검, 2026-12-11)을 거친다(guard_check.ordered_check). 모델이 막은 문장과 그 뒤는
@@ -121,7 +122,7 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
             if buf.strip():
                 yield normalize_citations(buf)
 
-    async with aclosing(ordered_check(sentences(), lambda t: sentence_guard(t, known, any_eligible), checker,
+    async with aclosing(ordered_check(sentences(), lambda t: sentence_guard(t, known, any_eligible, notice_verdicts), checker,
                                       stats if stats is not None else {})) as checked:
         async for sent, why in checked:
             if why:
@@ -398,6 +399,10 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
             return _degraded(s, None, "no_router")
         known = cite_ids(results)
         any_eligible = any(r["verdict"] == "ELIGIBLE" for r in results[:MAX_NOTICES_IN_PROMPT])
+        notice_verdicts = {
+            r["notice_id"]: {"verdict": r["verdict"], "title": r.get("title")}
+            for r in results[:MAX_NOTICES_IN_PROMPT]
+        }
         ctx = json.dumps(_context(results, s.get("definitions", [])), ensure_ascii=False)
         messages = answer_messages(ctx, s.get("question", ""), bool(s.get("defer_content")))
         try:
@@ -416,7 +421,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         try:
             checker = output_checker(router, "verdict")
             checking = checker is not None
-            blocked = await _pass(h, known, any_eligible, shown_text, checker, stats)
+            blocked = await _pass(h, known, any_eligible, shown_text, checker, stats, notice_verdicts)
             usage = _add_usage(usage, h.usage)
             if blocked:
                 retry = messages + [{"role": "assistant", "content": "".join(shown_text)},
@@ -428,7 +433,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                 if h2 is not None and not h2.degraded:
                     first_block = blocked
                     active_handle = h2
-                    blocked = await _pass(h2, known, any_eligible, shown_text, checker, stats)
+                    blocked = await _pass(h2, known, any_eligible, shown_text, checker, stats, notice_verdicts)
                     usage = _add_usage(usage, h2.usage)
                     _emit("banner", code="OUTPUT_REGENERATED", text="설명 일부를 다시 만들었습니다.")
                     s = {**s, "failures": {**s.get("failures", {}), "output_guard_first": first_block}}
