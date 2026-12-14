@@ -2,12 +2,18 @@
 // 홈(/): 서비스 소개와 공고 숫자 요약(2026-12-08 사용자 요청). 숫자를 누르면 공고 찾기의 '전체 공고 둘러보기'로 가서
 // 그 필터(출처·마감 임박)로 마감 가까운 순 정렬해 보인다. 숫자는 GET /api/notices의 total(size=1)로 센다.
 // 이 API는 로그인이 필요해 로그인 전에는 숫자 대신 안내를 보인다. 수집 시각은 공개 API(/api/meta)에서 읽는다.
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { apiFetch, useAuth } from "@/lib/auth";
 
 const SOON_DAYS = 7;
+// 관계 그래프는 canvas·window를 써서 서버에서 그리지 않는다. 라이브러리(react-force-graph-2d)도 이때 따로 받는다
+const HomeGraph = dynamic(() => import("@/components/HomeGraph"), {
+  ssr: false,
+  loading: () => <div className="hg-stage hg-empty" style={{ height: 460 }}>그래프를 불러오는 중…</div>,
+});
 
 type StatKey = "all" | "open" | "soon" | "bizinfo" | "kstartup";
 type Stat = { key: StatKey; label: string; sub: string; query: Record<string, string>; href: string; tone?: "main" | "urgent" | "src" };
@@ -182,6 +188,17 @@ export default function HomePage() {
           ))}
         </div>
         <div className="muted home-stats-note">숫자를 누르면 공고 찾기에서 마감이 가까운 순으로 보여 드립니다.</div>
+      </section>
+
+      <section className="home-graph" aria-labelledby="home-graph-title">
+        <div className="home-stats-head">
+          <h2 id="home-graph-title">공고 뒤의 관계 그래프</h2>
+          <span className="muted">공고 · 기관 · 신청 대상 · 지역 · 법령</span>
+        </div>
+        <p className="muted home-graph-lead">
+          지원각은 공고 요건을 그래프로 정리해 판정합니다. &lsquo;중소기업&rsquo; 같은 신청 대상은 법령 정의로, 공고는 주관 기관과 지역으로 이어집니다.
+        </p>
+        <HomeGraph />
       </section>
 
       <section className="home-steps" aria-label="이용 방법">

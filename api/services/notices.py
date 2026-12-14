@@ -14,7 +14,9 @@ from datetime import date
 
 from ..schemas.notices import NoticeDetail, NoticeListResponse, NoticeSection, NoticeSummary
 
-SORTS = ("deadline", "recent", "latest", "relevance")  # latest = recent(웹 이름). 모르는 값은 deadline으로
+# latest = recent(웹 이름). amount=지원 금액 큰 순(어림값, 없는 공고는 뒤), organization=기관명 가나다순, title=공고명 가나다순,
+# closing_last=마감 늦은 순. 모르는 값은 deadline으로
+SORTS = ("deadline", "recent", "latest", "relevance", "amount", "organization", "title", "closing_last")
 
 
 # 정리층 원본에서 API가 실제로 쓰는 필드만 남긴다(공고 상세·운영 현황·알림). 원본 행 전체(본문·구조화 원문 등)를 들고 있으면
@@ -34,6 +36,14 @@ def load_cleaned_raw() -> dict[str, dict]:
 
 def _norm(s: str | None) -> str:
     return (s or "").lower()
+
+
+_ORG_PREFIX = re.compile(r"^\s*[\(（\[]\s*(?:사|재|주|유|합|사단법인|재단법인|주식회사)\s*[\)）\]]\s*|^\s*(?:사단법인|재단법인|주식회사)\s+")
+
+
+def _org_key(org: str | None) -> str:
+    """기관명 가나다순 열쇠. 앞의 (사)·(재)·(주)·사단법인 같은 법인 형태 표시는 빼고 비교한다."""
+    return _ORG_PREFIX.sub("", org or "").strip()
 
 
 def tokens(q: str | None) -> list[str]:
@@ -104,6 +114,7 @@ class NoticeService:
             related_group_id=n.get("related_group_id"),
             published_at=n.get("published_at"),
             target=n.get("target"),
+            support_amount_max=n.get("support_amount_max"),
         )
 
     def _elig_text(self, notice_id: str) -> str:
@@ -170,6 +181,15 @@ class NoticeService:
                           reverse=True)
         elif sort == "relevance" and scores:
             rows = sorted(by_deadline, key=lambda n: -scores[n["notice_id"]])
+        elif sort == "amount":    # 금액을 못 읽은 공고는 뒤로(그 안은 마감 순)
+            rows = sorted(by_deadline, key=lambda n: -(n.get("support_amount_max") or 0))
+        elif sort == "organization":  # 기관 모름은 뒤로
+            rows = sorted(by_deadline, key=lambda n: (not n.get("org"), _org_key(n.get("org"))))
+        elif sort == "title":
+            rows = sorted(by_deadline, key=lambda n: _norm(n.get("title")))
+        elif sort == "closing_last":  # 마감 늦은 순. 마감일 없는(상시) 공고는 뒤로
+            dated = sorted((n for n in by_deadline if n.get("deadline")), key=lambda n: n["deadline"], reverse=True)
+            rows = dated + [n for n in by_deadline if not n.get("deadline")]
         else:
             rows = by_deadline
 

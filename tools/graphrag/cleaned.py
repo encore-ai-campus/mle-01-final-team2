@@ -15,6 +15,7 @@ from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 
+from .amount import support_amount
 from .evaluator import (
     parse_age_options,
     parse_applicant_options,
@@ -171,6 +172,8 @@ def load_cleaned(rg: RegionGraph | None = None, archive: Path | None = None) -> 
                         "start": r.get("application_start"), "apply_url": r.get("apply_url"), "contact_text": r.get("contact_text"),
                         "contact_phone_raw": r.get("contact_phone_raw"),
                         "target": st.get("target_group_text") or st.get("applicant_target_raw"),
+                        # 목록 '지원 금액 큰 순' 정렬·카드 표시용 어림값(amount.py). 판정에는 쓰지 않는다
+                        "support_amount_max": support_amount(r.get("support_text"), r.get("body_text")),
                         # 개인 신청 가능 추정(individual.py). 검색의 '개인 창업자 공고만' 거르기에만 쓰고 판정에는 쓰지 않는다
                         "individual_hint": individual_hint(r["title"], r.get("eligibility_text"), st.get("target_group_text"))
                         if r["source_system"] == "BIZINFO" else None,

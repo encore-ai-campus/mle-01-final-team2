@@ -9,8 +9,8 @@ HAS_DEPS = all(importlib.util.find_spec(m) for m in ("fastapi", "httpx", "pydant
 SEOUL, JEONBUK = "REGION:1100000000", "REGION:5200000000"
 
 
-def n(nid, title, deadline, ids=(), hint=None, tags=(), org=None, cat=None, pub=None, gid=None, is_open=True):
-    return {"notice_id": nid, "source": nid.split(":")[0], "title": title, "org": org, "category": cat, "deadline": deadline,
+def n(nid, title, deadline, ids=(), hint=None, tags=(), org=None, cat=None, pub=None, gid=None, is_open=True, amt=None):
+    return {"support_amount_max": amt, "notice_id": nid, "source": nid.split(":")[0], "title": title, "org": org, "category": cat, "deadline": deadline,
             "is_open": is_open, "region_concept_ids": list(ids), "region_scope_hint": hint, "region_tags_hint": list(tags),
             "published_at": pub, "related_group_id": gid, "fetched_at": "2026-11-29T00:00:00"}
 
@@ -21,10 +21,12 @@ class FakeEngine:
 
         self.rg = RegionGraph()
         self.notices = [
-            n("BIZINFO:1", "[서울] 청년창업 지원사업", "2026-12-05", [SEOUL], "SPECIFIC_SIDO_TAGGED", ["서울"], pub="2026-11-01", gid="RG:a"),
+            n("BIZINFO:1", "[서울] 청년창업 지원사업", "2026-12-05", [SEOUL], "SPECIFIC_SIDO_TAGGED", ["서울"], pub="2026-11-01", gid="RG:a",
+              amt=30_000_000),
             n("BIZINFO:2", "[전북] 임실군 청년 창업 패키지", "2026-12-02", [JEONBUK], "SPECIFIC_SIDO_TAGGED", ["전북"], pub="2026-11-20"),
-            n("KSTARTUP:3", "창업 도약 지원", "2026-12-30", ["REGION:NATIONWIDE"], org="창업진흥원", cat="청년", pub="2026-11-25"),
-            n("BIZINFO:4", "수출 바우처", None, [], "ALL_SIDO_TAGGED", org="중진공", pub="2026-11-10"),
+            n("KSTARTUP:3", "창업 도약 지원", "2026-12-30", ["REGION:NATIONWIDE"], org="창업진흥원", cat="청년", pub="2026-11-25",
+              amt=100_000_000),
+            n("BIZINFO:4", "수출 바우처", None, [], "ALL_SIDO_TAGGED", org="중진공", pub="2026-11-10", amt=50_000_000),
             n("BIZINFO:5", "[서울] 2차 청년창업 지원사업", "2026-11-20", [SEOUL], "SPECIFIC_SIDO_TAGGED", ["서울"], gid="RG:a",
               is_open=False),
             n("BIZINFO:6", "[서울] 3차 청년창업 지원사업", "2027-01-10", [SEOUL], "SPECIFIC_SIDO_TAGGED", ["서울"], pub="2026-10-01", gid="RG:a"),
@@ -83,6 +85,28 @@ class TestNoticeSearch(unittest.TestCase):
         self.assertEqual(self.ids(sort="latest"), self.ids(sort="recent"))
         self.assertEqual(self.ids(sort="nonsense"), self.ids())  # 422 대신 마감 순
 
+    def test_more_sorts(self):
+        self.assertEqual(self.ids(), ["BIZINFO:2", "BIZINFO:1", "KSTARTUP:3", "BIZINFO:6", "BIZINFO:4"])  # 마감 임박(상시는 뒤)
+        self.assertEqual(self.ids(sort="amount"), ["KSTARTUP:3", "BIZINFO:4", "BIZINFO:1", "BIZINFO:2", "BIZINFO:6"])  # 금액 없으면 뒤(마감 순)
+        self.assertEqual(self.ids(sort="organization"), ["BIZINFO:4", "KSTARTUP:3", "BIZINFO:2", "BIZINFO:1", "BIZINFO:6"])  # 가나다순(중진공·창업진흥원), 기관 모름은 뒤
+        self.assertEqual(self.ids(sort="title"), ["BIZINFO:6", "BIZINFO:1", "BIZINFO:2", "BIZINFO:4", "KSTARTUP:3"])
+        self.assertEqual(self.ids(sort="closing_last"), ["BIZINFO:6", "KSTARTUP:3", "BIZINFO:1", "BIZINFO:2", "BIZINFO:4"])
+        self.assertEqual(self.get()["items"][1]["support_amount_max"], 30_000_000)
+
+    def test_org_sort_ignores_legal_form_prefix(self):
+        from api.services.notices import _org_key
+
+        self.assertEqual(_org_key("(사)경기경영자총협회"), "경기경영자총협회")
+        self.assertEqual(_org_key("재단법인 서울경제진흥원"), "서울경제진흥원")
+        self.assertEqual(_org_key("(주)  가나"), "가나")
+        self.assertEqual(_org_key(None), "")
+
+    def test_page_and_total_follow_sort(self):
+        body = self.get(sort="amount", size=2, page=2)
+        self.assertEqual((body["total"], body["page"], body["size"]), (5, 2, 2))
+        self.assertEqual([i["notice_id"] for i in body["items"]], ["BIZINFO:1", "BIZINFO:2"])
+        self.assertEqual(self.get(size=2, page=4)["items"], [])  # 마지막 쪽 너머는 빈 목록
+
     def test_region_filter_keeps_national_and_unknown(self):
         body = self.get(region="REGION:1168000000")  # 강남구 → 서울
         ids = [i["notice_id"] for i in body["items"]]
@@ -127,3 +151,32 @@ class TestNoticeSearch(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSupportAmount(unittest.TestCase):
+    """지원 금액 어림(tools/graphrag/amount.py). 목록 정렬·카드 표시용."""
+
+    def test_units(self):
+        from tools.graphrag.amount import parse_max_won
+
+        self.assertEqual(parse_max_won("지원 한도 : 1회 참가 비용 최대 600만원"), 6_000_000)
+        self.assertEqual(parse_max_won("최대 1억 5천만원 지원"), 150_000_000)
+        self.assertEqual(parse_max_won("1.5억원 이내"), 150_000_000)
+        self.assertEqual(parse_max_won("기업당 3,000만원\n교육비 200만원"), 30_000_000)
+
+    def test_skips_non_support_money(self):
+        from tools.graphrag.amount import parse_max_won
+
+        self.assertIsNone(parse_max_won("매출액 10억원 이하 기업"))
+        self.assertIsNone(parse_max_won("기업당 50만원 자부담"))
+        self.assertEqual(parse_max_won("총 예산 50억원\n기업당 최대 2천만원"), 20_000_000)
+        self.assertIsNone(parse_max_won("200억원 이내"))  # 100억 이상은 총액으로 본다
+        self.assertIsNone(parse_max_won(None))
+
+    def test_body_fallback(self):
+        from tools.graphrag.amount import support_amount
+
+        body = "부산 소재 중소기업 대상\n기업당 최대 1,500만원 지원\n매출액 100억원 이하"
+        self.assertEqual(support_amount(None, body), 15_000_000)
+        self.assertEqual(support_amount("최대 300만원", body), 3_000_000)  # 지원 내용이 있으면 그것만
+        self.assertIsNone(support_amount(None, "공고일 현재 2억원 투자 실적 보유"))  # 지원을 말하는 줄이 아니면 안 읽는다

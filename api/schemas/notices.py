@@ -32,6 +32,7 @@ class NoticeSummary(BaseModel):
     related_group_id: str | None = Field(default=None, description="비슷한 공고 묶음 ID(차수·추가 모집 등). GET /api/notices/{id}/related")
     published_at: str | None = Field(default=None, description="게시 시각(기업마당). K-Startup은 없어 null")
     target: str | None = Field(default=None, description="지원 대상 원문(기업마당 지원 대상 분류 / K-Startup 신청 대상 목록)")
+    support_amount_max: int | None = Field(default=None, description="지원 내용 글에서 어림한 최대 지원 금액(원). 못 읽으면 null. 정렬·표시용, 판정에 안 씀")
 
 
 class NoticeListResponse(BaseModel):

@@ -8,12 +8,14 @@ import { useEffect, useMemo, useState } from "react";
 import { DdayBadge, DeadlineReminder, MaybeRegionNote, NewBadge, SaveStar } from "@/components/NoticeBits";
 import AskButton from "@/components/AskButton";
 import NoticeBrowser from "@/components/NoticeBrowser";
+import Pager from "@/components/Pager";
 import ProfileFields from "@/components/ProfileFields";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch, useAuth } from "@/lib/auth";
 import { ATTR, REASON, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, safeUrl } from "@/lib/labels";
 import { reasonParts } from "@/lib/reason";
 import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
+import { clampPage, pageCount, withPage } from "@/lib/paging";
 import { EMPTY_PROFILE, hasPII, isIndividual, loadProfile, saveProfile, toApiProfile, type ProfileForm } from "@/lib/profile";
 
 type Cond = { cond_id: string; attribute: string; status: string; strength: string; reason: string };
@@ -72,6 +74,14 @@ const TABS: { key: Tab; label: string; short: string }[] = [
   { key: "NOT_ELIGIBLE", label: "✕ 조건 미충족", short: "✕ 미충족" },
 ];
 const TOP = 50;
+const PAGE_SIZE = 10; // 판정 결과 한 쪽에 보일 공고 수(2026-12-14 페이지 번호 방식)
+type ResultSort = "relevance" | "deadline" | "closing_last" | "latest";
+const RESULT_SORTS: { key: ResultSort; label: string }[] = [
+  { key: "relevance", label: "관련도순" },
+  { key: "deadline", label: "마감 임박순" },
+  { key: "closing_last", label: "마감 늦은순" },
+  { key: "latest", label: "최신 등록순" },
+];
 // 빠른 검색어(벤치마킹: 지원금AI·고지원의 분야 버튼). 누르면 검색어로 넣고 바로 찾는다
 const QUICK = ["창업", "자금", "R&D", "수출", "마케팅", "시제품", "인력", "교육"];
 const CHECK_SHOWN = 2; // '직접 확인할 항목'은 앞 2개만 펼쳐 둔다
@@ -113,7 +123,8 @@ export default function FindPage() {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<{ code: "PII_BLOCKED" | "SERVICE_DEGRADED" | null; message: string }>({ code: null, message: "" });
   const [tab, setTab] = useState<Tab>("ALL");
-  const [sort, setSort] = useState<"relevance" | "deadline">("relevance");
+  const [sort, setSortState] = useState<ResultSort>("relevance");
+  const [page, setPageState] = useState(1);
   const [includeOther, setIncludeOther] = useState(false);
   const [condNote, setCondNote] = useState("");
   const [hasSavedCond, setHasSavedCond] = useState(false);
@@ -135,12 +146,35 @@ export default function FindPage() {
     setView(v);
     try {
       const u = new URL(window.location.href);
+      u.searchParams.delete("page"); // 두 보기의 쪽 번호는 따로다
       if (v === "all") u.searchParams.set("view", "all");
       else u.searchParams.delete("view");
       window.history.replaceState(null, "", u.pathname + u.search + u.hash);
     } catch {
       /* 주소를 못 바꿔도 화면은 바꾼다 */
     }
+  };
+
+  // 판정 결과 쪽 번호 ↔ 주소 ?page=. 쪽을 넘기면 방문 기록에 쌓고, 뒤로 가기로 앞 쪽에 돌아온다
+  const setPage = (p: number, push = true) => {
+    setPageState(p);
+    try {
+      const url = window.location.pathname + withPage(window.location.search, p) + window.location.hash;
+      if (url !== window.location.pathname + window.location.search + window.location.hash)
+        window.history[push ? "pushState" : "replaceState"](null, "", url);
+    } catch {
+      /* 주소를 못 바꿔도 쪽은 바뀐다 */
+    }
+  };
+  useEffect(() => {
+    if (view !== "match") return;
+    const onPop = () => setPageState(clampPage(new URLSearchParams(window.location.search).get("page")));
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [view]);
+  const setSort = (v: ResultSort) => {
+    setSortState(v);
+    setPage(1, false);
   };
 
   useEffect(() => {
@@ -224,6 +258,7 @@ export default function FindPage() {
       setResp(d as Resp);
       setLastQuery(question);
       setTab("ALL");
+      setPage(1, false);
       setFormOpen(false); // 결과를 보이게 조건 칸을 한 줄로 접는다(벤치마킹: 지원금AI의 '내 정보' 요약)
       setTimeout(() => document.getElementById("result-summary")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     } catch {
@@ -242,8 +277,18 @@ export default function FindPage() {
   const shown = useMemo(() => {
     const rows = (resp?.results ?? []).filter((r) => tab === "ALL" || r.verdict === tab);
     if (sort === "deadline") return [...rows].sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999"));
+    if (sort === "closing_last") return [...rows].sort((a, b) => (b.deadline ?? "").localeCompare(a.deadline ?? "")); // 마감일 없는 공고는 뒤
+    if (sort === "latest")
+      return [...rows].sort((a, b) => (b.published_at ?? b.application_start ?? "").slice(0, 10).localeCompare((a.published_at ?? a.application_start ?? "").slice(0, 10)));
     return rows;
   }, [resp, tab, sort]);
+  const pages = pageCount(shown.length, PAGE_SIZE);
+  const curPage = Math.min(page, pages);
+  const paged = shown.slice((curPage - 1) * PAGE_SIZE, curPage * PAGE_SIZE);
+  const goPage = (p: number) => {
+    setPage(Math.min(Math.max(1, p), pages));
+    document.getElementById("result-summary")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const listed = (v: Tab) => (resp?.results ?? []).filter((r) => v === "ALL" || r.verdict === v).length;
 
   const viewSwitch = (
@@ -512,7 +557,7 @@ export default function FindPage() {
           <div className="row result-bar">
             <div className="row result-tabs" role="tablist" aria-label="판정 결과">
               {TABS.map((t) => (
-                <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`tab ${tab === t.key ? "on" : ""}`} onClick={() => setTab(t.key)}>
+                <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`tab ${tab === t.key ? "on" : ""}`} onClick={() => { setTab(t.key); setPage(1, false); }}>
                   <span className="tab-long">{t.label}</span>
                   <span className="tab-short" aria-hidden="true">
                     {t.short}
@@ -523,9 +568,12 @@ export default function FindPage() {
             </div>
             <label className="check result-sort">
               정렬
-              <select aria-label="결과 정렬" value={sort} onChange={(e) => setSort(e.target.value as "relevance" | "deadline")}>
-                <option value="relevance">관련순</option>
-                <option value="deadline">마감순</option>
+              <select aria-label="결과 정렬" value={sort} onChange={(e) => setSort(e.target.value as ResultSort)}>
+                {RESULT_SORTS.map((o) => (
+                  <option key={o.key} value={o.key}>
+                    {o.label}
+                  </option>
+                ))}
               </select>
             </label>
           </div>
@@ -577,7 +625,7 @@ export default function FindPage() {
       )}
 
       <div className="notice-list" id="notice-list">
-        {shown.map((r) => {
+        {paged.map((r) => {
           const c = r.conditions;
           const sat = c.filter((x) => x.status === "SATISFIED").length;
           const bad = c.filter((x) => x.status === "UNSATISFIED").length;
@@ -688,6 +736,14 @@ export default function FindPage() {
           );
         })}
       </div>
+      {resp && shown.length > 0 && (
+        <>
+          <div className="muted pager-note">
+            {shown.length.toLocaleString()}건 중 {((curPage - 1) * PAGE_SIZE + 1).toLocaleString()}–{Math.min(curPage * PAGE_SIZE, shown.length).toLocaleString()}번째
+          </div>
+          <Pager page={curPage} pages={pages} onChange={goPage} label="판정 결과 쪽 이동" />
+        </>
+      )}
     </main>
   );
 }
