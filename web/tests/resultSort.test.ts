@@ -19,6 +19,7 @@ describe("공고찾기 결과 정렬", () => {
   it("최신 등록순", () => expect(ids("latest")).toEqual(["b", "a", "c"]));
   it("기관명순은 법인 표시를 빼고", () => {
     expect(orgKey("(재)경기창조경제혁신센터")).toBe("경기창조경제혁신센터");
+    expect(orgKey("㈜블루포인트파트너스")).toBe("블루포인트파트너스");
     expect(ids("organization")).toEqual(["b", "a", "c"]);
   });
   it("공고명순", () => expect(ids("title")).toEqual(["b", "a", "c"]));

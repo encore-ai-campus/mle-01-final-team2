@@ -100,6 +100,8 @@ class TestNoticeSearch(unittest.TestCase):
         self.assertEqual(_org_key("재단법인 서울경제진흥원"), "서울경제진흥원")
         self.assertEqual(_org_key("(주)  가나"), "가나")
         self.assertEqual(_org_key(None), "")
+        self.assertEqual(_org_key("㈜블루포인트파트너스"), "블루포인트파트너스")
+        self.assertEqual(_org_key("㈔ 한국여성벤처협회"), "한국여성벤처협회")
 
     def test_page_and_total_follow_sort(self):
         body = self.get(sort="amount", size=2, page=2)

@@ -23,7 +23,7 @@ export type SortableResult = {
 };
 
 // 기관명 앞의 (사)·(재)·(주)·사단법인 같은 법인 형태 표시는 빼고 비교한다(백엔드 api/services/notices.py org_key와 같은 규칙)
-const ORG_PREFIX = /^\s*[(（[]\s*(?:사|재|주|유|합|사단법인|재단법인|주식회사)\s*[)）\]]\s*|^\s*(?:사단법인|재단법인|주식회사)\s+/;
+const ORG_PREFIX = /^\s*[(（[]\s*(?:사|재|주|유|합|사단법인|재단법인|주식회사)\s*[)）\]]\s*|^\s*[㈜㈔㈕]\s*|^\s*(?:사단법인|재단법인|주식회사)\s+/;
 export function orgKey(org: string | null | undefined): string {
   return (org ?? "").replace(ORG_PREFIX, "").trim();
 }
