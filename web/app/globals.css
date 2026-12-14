@@ -189,7 +189,7 @@ input[type="checkbox"] { width: 18px; height: 18px; padding: 0; accent-color: va
   background: var(--panel); border-bottom: 1px solid var(--line-strong);
 }
 .site-head nav { max-width: var(--page); margin: 0 auto; padding: 0 20px; height: 60px; display: flex; gap: 4px; align-items: center; }
-.site-head a { text-decoration: none; font-size: 15px; font-weight: 600; color: var(--text-2); padding: 8px 12px; border-radius: 0; }
+.site-head a { text-decoration: none; font-size: 15px; font-weight: 600; color: var(--text-2); padding: 8px 12px; border-radius: 0; white-space: nowrap; flex-shrink: 0; }
 .site-head a:hover { color: var(--text); }
 .site-head nav > a:not(.brand):not(.nav-right) { align-self: stretch; display: inline-flex; align-items: center; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .site-head a.on { color: var(--accent); border-bottom-color: var(--accent); }
@@ -796,4 +796,13 @@ a.stat-card.urgent .stat-card-num { color: var(--bad); }
 @media (max-width: 640px) {
   .hg-chip { padding: 4px 9px; font-size: 12px; }
   .hg-info { right: 54px; max-width: none; }
+}
+
+/* 아주 좁은 화면(≤360px, 2026-12-14): 머리글 글자가 두 줄로 깨지지 않게 로고 글자를 숨기고 간격을 줄인다. 넘치면 옆으로 밀어 본다 */
+@media (max-width: 360px) {
+  .site-head nav { overflow-x: auto; scrollbar-width: none; }
+  .site-head nav::-webkit-scrollbar { display: none; }
+  .site-head a { padding: 8px 6px; font-size: 13px; }
+  .site-head a.brand { margin-right: 2px; gap: 0; font-size: 0; }
+  .site-head a.nav-right { padding: 4px 8px; font-size: 12px; }
 }

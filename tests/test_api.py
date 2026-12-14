@@ -50,6 +50,7 @@ class TestApi(unittest.TestCase):
 
     def test_unknown_profile_fields_are_rejected_before_judging(self):
         from unittest import mock
+
         from fastapi.testclient import TestClient
 
         fixture_response = self.fake.judge(None)
@@ -84,6 +85,7 @@ class TestApi(unittest.TestCase):
 
     def test_chat_profile_rejects_unknown_fields_and_keeps_supported_inputs(self):
         from pydantic import ValidationError
+
         from api.schemas.chat import ChatRequest
 
         for bad_key in ('business_age', 'residence', 'employee_count'):
@@ -101,6 +103,7 @@ class TestApi(unittest.TestCase):
     def test_boolean_and_nonfinite_numeric_profiles_are_rejected(self):
         import json
         from unittest import mock
+
         from fastapi.testclient import TestClient
 
         fixture_response = self.fake.judge(None)
@@ -142,6 +145,36 @@ class TestApi(unittest.TestCase):
     def test_invalid_input_is_rejected(self):
         self.assertEqual(self.client.post("/api/eligibility", json={"profile": {"founder_age": -1}}).status_code, 422)
         self.assertEqual(self.client.post("/api/eligibility", json={"profile": {}, "source": "NARA"}).status_code, 422)
+
+
+class TestEligibilitySortFields(unittest.TestCase):
+    """공고찾기 결과 정렬(2026-12-14): 판정 결과에 기관명·지원 금액·등록일이 실린다."""
+
+    @unittest.skipUnless(HAS_DEPS, "fastapi·pydantic이 없다")
+    def test_row_carries_sort_fields(self):
+        from types import SimpleNamespace
+
+        import api.services.eligibility as mod
+        import tools.graphrag.region_filter as rf
+        from api.schemas.eligibility import NoticeVerdict
+        from api.services.eligibility import (
+            EngineEligibilityService as EligibilityService,
+        )
+
+        svc = EligibilityService.__new__(EligibilityService)
+        n = {"notice_id": "N:1", "title": "공고", "org": "(재)센터", "support_amount_max": 30_000_000,
+             "published_at": "2026-12-01", "application_start": None, "deadline": "2026-12-31"}
+        svc._engine = SimpleNamespace(by_id={"N:1": n}, rg=None)
+        orig = None
+        try:
+            orig, rf.region_label = rf.region_label, lambda n, rg: (None, None)
+            row = svc._row({"notice_id": "N:1", "verdict": "ELIGIBLE", "structured": "PASS", "reasons": [], "conditions": []})
+        finally:
+            if orig:
+                rf.region_label = orig
+        v = NoticeVerdict(**row)
+        self.assertEqual((v.organization, v.support_amount_max, v.published_at), ("(재)센터", 30_000_000, "2026-12-01"))
+        self.assertTrue(mod.SORT_META)
 
 
 if __name__ == "__main__":

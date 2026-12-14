@@ -291,6 +291,11 @@ class NoticeVerdict(BaseModel):
     detail_url: str | None = None
     fetched_at: str | None = None
     deadline: str | None = None
+    # 공고찾기 결과 정렬·표시용(2026-12-14): 기관명순·지원 금액순·최신 등록순. 판정에는 쓰지 않는다
+    organization: str | None = None
+    support_amount_max: int | None = Field(default=None, description="글에서 어림한 최대 지원 금액(원). 못 읽으면 null")
+    published_at: str | None = None
+    application_start: str | None = None
     # REQ_UNPARSED일 때 자동으로 해석하지 못한 자격 요건의 원문 구역(§7.3 #3). 판정에는 쓰지 않고 사용자가 직접 확인하도록 보인다
     unparsed_text: list[UnparsedExcerpt] = []
     # REQ_UNPARSED일 때 원문에서 규칙으로 고른 '직접 확인할 항목'(나이·지역·업력·업종·기업 규모·제외 대상). 판정에는 쓰지 않는다
