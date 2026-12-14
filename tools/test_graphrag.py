@@ -306,6 +306,12 @@ class NoticeTests(unittest.TestCase):
         n = {"notice_id": "N", "conditions": [age_cond("3년미만")], "text_requirements": "reviewed"}
         self.assertEqual(evaluate_notice(n, Profile(business_age_years=1), RG)["verdict"], ELIGIBLE)
 
+    def test_reviewed_notice_without_any_requirements_is_not_eligible(self):
+        n = {"notice_id": "SYN:EMPTY", "conditions": [], "text_requirements": "reviewed"}
+        result = evaluate_notice(n, Profile(), RG)
+        self.assertEqual(result["verdict"], NEEDS_CHECK)
+        self.assertIn("GOLD_REQUIREMENTS_EMPTY", result["reasons"])
+
 
 class RequirementLogicTests(unittest.TestCase):
     """평가기가 그래프와 같은 요건 단위(`requirement_groups`)로 AND/OR를 합친다."""

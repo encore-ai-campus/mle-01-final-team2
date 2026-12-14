@@ -215,7 +215,8 @@ def forbidden_output(text: str) -> bool:
     return False
 
 
-def sentence_guard(sentence: str, known_ids: set[str], any_eligible: bool) -> str | None:
+def sentence_guard(sentence: str, known_ids: set[str], any_eligible: bool,
+                   notice_verdicts: dict[str, dict] | None = None) -> str | None:
     """설명 문장 하나를 검사한다. 위반 유형(로그용) 또는 None.
 
     - forbidden: 확정·수혜 시사 표현
@@ -224,8 +225,41 @@ def sentence_guard(sentence: str, known_ids: set[str], any_eligible: bool) -> st
     """
     if forbidden_output(sentence):
         return "forbidden"
-    if not any_eligible and AFFIRM.search(sentence):
-        return "contradiction"
+    if AFFIRM.search(sentence):
+        if not any_eligible:
+            return "contradiction"
+        verdicts = notice_verdicts or {}
+        if any(item.get("verdict") != "ELIGIBLE" for item in verdicts.values()):
+            normalized = re.sub(r"\s+", "", sentence).casefold()
+            title_matches = {
+                notice_id for notice_id, item in verdicts.items()
+                if isinstance(item.get("title"), str) and item["title"].strip()
+                and re.sub(r"\s+", "", item["title"]).casefold() in normalized
+            }
+            if title_matches:
+                longest_title = max(
+                    len(re.sub(r"\s+", "", verdicts[nid]["title"])) for nid in title_matches
+                )
+                title_matches = {
+                    nid for nid in title_matches
+                    if len(re.sub(r"\s+", "", verdicts[nid]["title"])) == longest_title
+                }
+            cited = {cid.split("#", 1)[0] for cid in CITATION.findall(normalize_citations(sentence))}
+            mentioned = cited or title_matches
+            if cited:
+                cited_titles = {
+                    re.sub(r"\s+", "", verdicts[nid]["title"]).casefold()
+                    for nid in cited
+                    if nid in verdicts and isinstance(verdicts[nid].get("title"), str)
+                }
+                if any(
+                    verdicts[nid].get("verdict") != "ELIGIBLE"
+                    and re.sub(r"\s+", "", verdicts[nid]["title"]).casefold() not in cited_titles
+                    for nid in title_matches
+                ):
+                    return "contradiction"
+            if not mentioned or any(verdicts.get(nid, {}).get("verdict") != "ELIGIBLE" for nid in mentioned):
+                return "contradiction"
     if any(
         cid not in known_ids
         for cid in CITATION.findall(normalize_citations(sentence))
@@ -238,7 +272,7 @@ def sentence_guard(sentence: str, known_ids: set[str], any_eligible: bool) -> st
 # 「[부산] …」 같은 공고명 속 대괄호(# 없음) 뒤에서는 끊지 않는다(2026-12-01).
 # 숫자 바로 뒤 마침표('2020. 12. 31.', '2020.12.31. 이전')에서는 끊지 않는다(2026-12-14: 날짜에서 문장이 잘려
 # 반쪽 문장마다 출력 점검이 따로 돌고 평가에서 출처 없는 문장으로 셌다).
-_END = re.compile(r"(?<=[.!?。])(?<!\d\.)\s+(?!\s|\[\s*[^\[\]\s]+#)|(?<=\])\s+(?!\s)")
+_END = re.compile(r"(?<=[.!?。])(?<!\d\.)\s+(?!\s|\[)|(?<=\])\s+(?!\s|\[)")
 _CITE_TAIL = re.compile(r"\[\s*[^\[\]\s]+#[^\[\]\s]+\s*\]$")
 
 

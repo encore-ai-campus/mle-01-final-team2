@@ -146,7 +146,7 @@ class OutputLayerTests(unittest.IsolatedAsyncioTestCase):
 class VerdictOutputTests(unittest.TestCase):
     """자격 판정 설명(agent/graph.py)에도 출력 2층을 붙였다(2026-12-11)."""
 
-    def events(self, answers, *, fail_output=False, block="반드시 선정"):
+    def events(self, answers, *, fail_output=False, block="반드시 선정", results=None):
         from agent.graph import build_graph
         from tests.test_agent import fake_judge, notice, run
 
@@ -183,7 +183,7 @@ class VerdictOutputTests(unittest.TestCase):
                 return Stream(text)
 
         router = Router()
-        ev = run(build_graph(fake_judge([notice()]), router), question="찾아줘", profile={"founder_age": 30})
+        ev = run(build_graph(fake_judge(results or [notice()]), router), question="찾아줘", profile={"founder_age": 30})
         return ev, router
 
     @staticmethod
@@ -219,6 +219,98 @@ class VerdictOutputTests(unittest.TestCase):
         self.assertIn("확인 필요입니다", self.text(ev))
         self.assertIn("output_check:failed", ev[-1]["tools_used"])
         self.assertEqual(ev[-1]["outcome"], "answered")
+
+    @staticmethod
+    def mixed_results(*, duplicate_title=False):
+        from tests.test_agent import notice
+
+        eligible = notice("ELIGIBLE", "SATISFIED")
+        eligible.update(notice_id="N-OK", title="수출 창업 지원")
+        eligible["conditions"] = [{**eligible["conditions"][0], "cond_id": "N-OK#age"}]
+        needs_check = notice("NEEDS_CHECK", "UNKNOWN")
+        needs_check.update(notice_id="N-CHECK", title="수출 창업 지원" if duplicate_title else "청년 창업 지원")
+        needs_check["conditions"] = [{**needs_check["conditions"][0], "cond_id": "N-CHECK#age"}]
+        not_eligible = notice("NOT_ELIGIBLE", "UNSATISFIED")
+        not_eligible.update(notice_id="N-NO", title="수출 창업 지원(고도화)" if duplicate_title else "기준초과 지원")
+        not_eligible["conditions"] = [{**not_eligible["conditions"][0], "cond_id": "N-NO#age"}]
+        return [eligible, needs_check, not_eligible]
+
+    def test_mixed_verdict_blocks_affirmative_claim_about_needs_check_notice(self):
+        claim = "청년 창업 지원은 신청하실 수 있습니다 [N-CHECK#age]."
+        ev, _ = self.events([claim, claim], fail_output=True, results=self.mixed_results())
+        self.assertNotIn(claim, self.text(ev))
+        self.assertEqual(ev[-1]["reason_code"], "OUTPUT_BLOCKED")
+        verdicts = [e for e in ev if e["type"] == "verdict"]
+        tokens = [i for i, e in enumerate(ev) if e["type"] == "token"]
+        self.assertEqual([v["verdict"] for v in verdicts], ["ELIGIBLE", "NEEDS_CHECK", "NOT_ELIGIBLE"])
+        self.assertTrue(tokens and max(ev.index(v) for v in verdicts) < tokens[0])
+
+    def test_mixed_verdict_blocks_affirmative_claim_about_not_eligible_notice(self):
+        claim = "기준초과 지원은 신청하실 수 있습니다 [N-NO#age]."
+        ev, _ = self.events([claim, claim], results=self.mixed_results())
+        self.assertNotIn(claim, self.text(ev))
+        self.assertEqual(ev[-1]["reason_code"], "OUTPUT_BLOCKED")
+
+    def test_mixed_verdict_requires_notice_reference_for_affirmative_claim(self):
+        claim = "신청하실 수 있습니다."
+        ev, _ = self.events([claim, claim], results=self.mixed_results())
+        self.assertNotIn(claim, self.text(ev))
+        self.assertEqual(ev[-1]["reason_code"], "OUTPUT_BLOCKED")
+
+    def test_mixed_verdict_allows_affirmative_claim_for_eligible_notice(self):
+        claim = "수출 창업 지원은 신청하실 수 있습니다 [N-OK#age]."
+        ev, _ = self.events([claim], results=self.mixed_results())
+        self.assertIn(claim, self.text(ev))
+        self.assertNotEqual(ev[-1]["reason_code"], "OUTPUT_BLOCKED")
+
+    def test_duplicate_and_similar_titles_are_disambiguated_by_eligible_citation(self):
+        claim = "수출 창업 지원은 신청하실 수 있습니다 [N-OK#age]."
+        ev, _ = self.events([claim], results=self.mixed_results(duplicate_title=True))
+        self.assertIn(claim, self.text(ev))
+        self.assertNotEqual(ev[-1]["reason_code"], "OUTPUT_BLOCKED")
+
+    def test_duplicate_title_without_citation_stays_ambiguous(self):
+        claim = "수출 창업 지원은 신청하실 수 있습니다."
+        ev, _ = self.events([claim, claim], results=self.mixed_results(duplicate_title=True))
+        self.assertNotIn(claim, self.text(ev))
+        self.assertEqual(ev[-1]["reason_code"], "OUTPUT_BLOCKED")
+
+    def test_similar_noneligible_title_in_same_sentence_blocks_claim(self):
+        claim = "수출 창업 지원과 수출 창업 지원(고도화)은 신청하실 수 있습니다 [N-OK#age]."
+        ev, _ = self.events([claim, claim], results=self.mixed_results(duplicate_title=True))
+        self.assertNotIn(claim, self.text(ev))
+        self.assertEqual(ev[-1]["reason_code"], "OUTPUT_BLOCKED")
+
+    def test_multiple_citations_block_positive_claim_if_any_notice_is_not_eligible(self):
+        claim = "신청하실 수 있습니다 [N-OK#age] [N-CHECK#age]."
+        ev, _ = self.events([claim, claim], results=self.mixed_results())
+        self.assertNotIn(claim, self.text(ev))
+        self.assertNotIn("신청하실 수 있습니다", self.text(ev))
+        self.assertEqual(ev[-1]["reason_code"], "OUTPUT_BLOCKED")
+
+    def test_negated_claim_for_needs_check_notice_is_not_misread_as_positive(self):
+        claim = "청년 창업 지원은 신청하실 수 없습니다 [N-CHECK#age]."
+        ev, _ = self.events([claim], results=self.mixed_results())
+        self.assertIn(claim, self.text(ev))
+        self.assertNotEqual(ev[-1]["reason_code"], "OUTPUT_BLOCKED")
+
+    def test_conditional_claim_for_needs_check_notice_remains_blocked(self):
+        claim = "청년 창업 지원은 조건을 충족한다면 신청하실 수 있습니다 [N-CHECK#age]."
+        ev, _ = self.events([claim, claim], results=self.mixed_results())
+        self.assertNotIn(claim, self.text(ev))
+        self.assertEqual(ev[-1]["reason_code"], "OUTPUT_BLOCKED")
+
+    def test_judgment_failure_emits_no_eligibility_answer(self):
+        from agent.graph import build_graph
+        from tests.test_agent import run
+
+        def fail_judge(**_kwargs):
+            raise ConnectionError("synthetic judgment failure")
+
+        ev = run(build_graph(fail_judge, None), question="신청할 수 있어?", profile={"founder_age": 30})
+        self.assertFalse([e for e in ev if e["type"] == "verdict"])
+        self.assertFalse([e for e in ev if e["type"] == "token"])
+        self.assertEqual((ev[-1]["outcome"], ev[-1]["reason_code"]), ("failed", "SERVICE_DEGRADED"))
 
 
 class _PromiseRouter:
