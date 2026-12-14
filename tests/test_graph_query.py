@@ -63,6 +63,15 @@ class GraphQueryTest(unittest.TestCase):
         self.assertEqual(g["rows"][0]["notice_id"], "KSTARTUP:1")
         self.assertEqual(g["rows"][0]["text"], "문경시 1인 창조기업 · 마감 2026-12-14 · 출처 K-Startup")
 
+    def test_apply_status_when_no_deadline(self):
+        """마감일 없는 공고는 모집 방식을, 마감일이 있으면 마감일만. 모르는 값(DATE_RANGE)은 숨긴다."""
+        from agent.agents.graph_query import _format_row
+        self.assertEqual(_format_row({"notice_id": "B:1", "title": "물류바우처", "apply_status_kind": "UNTIL_BUDGET_EXHAUSTED"}),
+                         "- 물류바우처 · 예산 소진 시까지")
+        self.assertEqual(_format_row({"notice_id": "B:2", "title": "A", "deadline": "2026-12-31", "apply_status_kind": "ALWAYS_OPEN"}),
+                         "- A · 마감 2026-12-31")
+        self.assertEqual(_format_row({"notice_id": "B:3", "title": "C", "apply_status_kind": "DATE_RANGE"}), "- C")
+
     def test_relations(self):
         from agent.agents.graph_query import relations
         q = "MATCH (n)-[:HAS_REQUIREMENT]->()-[:HAS_CONDITION]->(c)-[r:ABOUT]->(k)-[:DEFINED_BY|CITES_LAW]->(l) RETURN n"

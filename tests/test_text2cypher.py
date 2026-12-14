@@ -197,6 +197,15 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(r["rows"][2]["deadline"], "2027-01-05")  # 이미 있으면 다시 묻지 않는다
         self.assertEqual(g.ran[1][1], {"ids": ["B:1", "B:2"]})
 
+    def test_status_filled_when_no_deadline(self):
+        from agent.rag.text2cypher import fill_deadlines
+        class G(FakeGraph):
+            def read_cypher(self, query, params=None):
+                return [{"notice_id": "B:1", "deadline": None, "apply_status_kind": "UNTIL_BUDGET_EXHAUSTED"}]
+        rows = [{"notice_id": "B:1", "title": "A"}]
+        fill_deadlines(G(), rows)
+        self.assertEqual(rows, [{"notice_id": "B:1", "title": "A", "apply_status_kind": "UNTIL_BUDGET_EXHAUSTED"}])
+
     def test_deadline_fill_failure_keeps_rows(self):
         from agent.rag.text2cypher import fill_deadlines
         rows = [{"notice_id": "B:1", "title": "A"}]

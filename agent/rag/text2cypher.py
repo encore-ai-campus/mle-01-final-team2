@@ -528,8 +528,9 @@ def validate_cypher(query: str, params: frozenset[str] | set[str] = frozenset())
 
 # 모델이 공고 제목만 돌려주면 화면에 마감일·D-day가 비었다(2026-12-14 운영 점검).
 # 공고 id가 있고 마감일이 없는 행에 고정 조회로 마감일을 채운다. 실패하면 그대로 둔다.
+# 마감일이 없는 공고(예산 소진 시까지·상시 등)는 모집 방식(apply_status_kind)을 대신 채운다.
 _DEADLINE_Q = ("MATCH (n:Notice) WHERE n.notice_id IN $ids "
-               "RETURN n.notice_id AS notice_id, n.deadline AS deadline")
+               "RETURN n.notice_id AS notice_id, n.deadline AS deadline, n.apply_status_kind AS apply_status_kind")
 
 
 def fill_deadlines(graph: Any, rows: list[dict]) -> None:
@@ -538,13 +539,18 @@ def fill_deadlines(graph: Any, rows: list[dict]) -> None:
     if not ids:
         return
     try:
-        found = {str(x.get("notice_id")): x.get("deadline") for x in graph.read_cypher(_DEADLINE_Q, {"ids": ids})}
+        found = {str(x.get("notice_id")): x for x in graph.read_cypher(_DEADLINE_Q, {"ids": ids})}
     except Exception as e:  # noqa: BLE001 - 마감일은 보조 정보라 조회 실패가 답을 막지 않는다
         log.warning("deadline fill failed: %s", type(e).__name__)
         return
     for r in rows:
-        if isinstance(r, dict) and r.get("notice_id") and "deadline" not in r and found.get(str(r["notice_id"])):
-            r["deadline"] = found[str(r["notice_id"])]
+        if not (isinstance(r, dict) and r.get("notice_id") and "deadline" not in r):
+            continue
+        x = found.get(str(r["notice_id"])) or {}
+        if x.get("deadline"):
+            r["deadline"] = x["deadline"]
+        elif x.get("apply_status_kind") and "apply_status_kind" not in r:
+            r["apply_status_kind"] = x["apply_status_kind"]
 
 
 # ---------- 생성 → 검사 → 실행 ----------

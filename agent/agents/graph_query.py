@@ -37,7 +37,10 @@ def _format_value(value: Any) -> str:
 # 별칭(RETURN … AS 공고명)은 모델이 정하므로 모르는 키는 '키: 값'으로 둔다.
 _ID_KEYS = {"notice_id", "concept_id", "org_id", "req_id", "cond_id", "def_id", "article_id",
             "appendix_id", "law_id", "category_id"}
-_HIDDEN = {"detail_url", "fetched_at", "text_requirements", "apply_status_kind"}
+_HIDDEN = {"detail_url", "fetched_at", "text_requirements"}
+# 마감일이 없는 공고의 모집 방식(마감일이 있으면 마감일만 보인다). 날짜 범위(DATE_RANGE) 등 모르는 값은 숨긴다
+_STATUS = {"UNTIL_BUDGET_EXHAUSTED": "예산 소진 시까지", "ALWAYS_OPEN": "상시 모집", "UNTIL_FILLED": "모집 인원이 찰 때까지",
+           "VARIES_OR_TBD": "마감 추후 안내", "FIRST_COME": "선착순"}
 _SOURCE = {"BIZINFO": "기업마당", "KSTARTUP": "K-Startup"}
 _LABEL = {
     "deadline": "마감", "source_system": "출처", "name": "이름", "full_name": "전체 이름", "term": "용어",
@@ -83,6 +86,9 @@ def _format_row(row: dict[str, Any]) -> str:
             rest.append(f"출처 {_SOURCE.get(str(value), value)}")
         elif key == "deadline":
             rest.append(f"마감 {str(value)[:10]}")
+        elif key == "apply_status_kind":
+            if not vals.get("deadline") and str(value) in _STATUS:
+                rest.append(_STATUS[str(value)])
         else:
             rest.append(f"{_LABEL.get(key, key)}: {_format_value(value)}")
     parts = head + rest
