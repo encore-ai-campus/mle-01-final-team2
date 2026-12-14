@@ -1,19 +1,19 @@
 """Reason-code set metrics for reviewed, case-aligned evaluations.
 
 Missing reference labels are excluded. An explicitly empty reference is a valid
-empty set. Codes are compared literally; unknown codes are reported, never
+empty set. Codes are compared after trimming surrounding whitespace; unknown codes are reported, never
 renamed or silently discarded.
 """
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 
 
 def _codes(value: object, *, field: str, case_id: str) -> tuple[set[str], int]:
     if value is None:
         raise ValueError(f"{field} must be a list when present: {case_id}")
-    if isinstance(value, (str, bytes)) or not isinstance(value, Iterable):
+    if isinstance(value, (str, bytes, Mapping)) or not isinstance(value, Iterable):
         raise ValueError(f"{field} must be a list: {case_id}")
     result: set[str] = set()
     duplicates = 0
@@ -38,8 +38,13 @@ def evaluate_reason_codes(
     denominators. Empty lists are labelled empty sets. Duplicate case IDs fail.
     Unregistered codes remain literal metric tokens and are separately reported.
     """
+    if isinstance(registered_codes, (str, bytes, Mapping)):
+        raise ValueError("registered_codes must be an iterable of codes")
+    registry = set(registered_codes) if registered_codes is not None else None
+    if registry is not None and any(not isinstance(code, str) or not code.strip() for code in registry):
+        raise ValueError("registered_codes contains an invalid code")
     seen: set[str] = set()
-    per_code: dict[str, Counter[str]] = {}
+    per_code: dict[str, Counter[str]] = defaultdict(Counter)
     tp = fp = fn = labelled = exact = duplicates = 0
     missing_labels = 0
     all_ref: set[str] = set()
@@ -71,7 +76,7 @@ def evaluate_reason_codes(
         exact += predicted == reference
         all_ref.update(reference); all_pred.update(predicted)
         for code in reference | predicted:
-            count = per_code.setdefault(code, Counter())
+            count = per_code[code]
             count.update({"tp": int(code in hit), "fp": int(code in extra), "fn": int(code in absent)})
         cases.append({"case_id": case_id, "labelled": True, "scored": True,
                       "exact_set_match": predicted == reference,
@@ -82,7 +87,7 @@ def evaluate_reason_codes(
         else:
             verdict_unavailable += 1
 
-    code_names = sorted(set(per_code) | (set(registered_codes) if registered_codes is not None else set()))
+    code_names = sorted(set(per_code) | (registry if registry is not None else set()))
     code_metrics = {}
     macro_values = {name: [] for name in ("precision", "recall", "f1")}
     for code in code_names:
@@ -105,7 +110,7 @@ def evaluate_reason_codes(
         "by_code": code_metrics,
         "missing_code_counts": dict(sorted(Counter(code for c in cases for code in c["missing_codes"]).items())),
         "extra_code_counts": dict(sorted(Counter(code for c in cases for code in c["extra_codes"]).items())),
-        "unregistered_codes": sorted((all_ref | all_pred) - set(registered_codes)) if registered_codes is not None else [],
+        "unregistered_codes": sorted((all_ref | all_pred) - registry) if registry is not None else [],
         "verdict_reason_cross_tab": {
             "both_match": verdict_reason_cross[(True, True)],
             "verdict_match_reason_mismatch": verdict_reason_cross[(True, False)],

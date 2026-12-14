@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
+from contextlib import aclosing
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
@@ -46,13 +48,21 @@ async def chat(req: ChatRequest, request: Request, graph=Depends(get_orchestrato
         kinds: Counter = Counter()
         with get_observer().trace("chat", as_type="agent", input={"question": req.question}) as t:
             try:
-                async for ev in run_events(graph, req.model_dump()):
-                    kinds[ev.get("type", "message")] += 1
-                    if ev.get("type") == "done" and metrics is not None:
-                        metrics.count_chat(ev)
-                    yield sse(ev)
+                run_id, case_id = uuid.uuid4().hex, uuid.uuid4().hex
+                run_request = {**req.model_dump(), "run_id": run_id, "case_id": case_id}
+                counted = False
+                async with aclosing(run_events(graph, run_request)) as events:
+                    async for ev in events:
+                        kinds[ev.get("type", "message")] += 1
+                        if ev.get("type") == "done" and metrics is not None and not counted:
+                            counted = True  # do not retry a possibly partially applied counter update
+                            try:
+                                metrics.count_chat(ev)
+                            except Exception as exc:
+                                log.warning("chat metric failed: %s", type(exc).__name__)
+                        yield sse(ev)
             except Exception as e:  # 스트림 도중 예외는 error 이벤트로 알리고 끝낸다(내용은 남기지 않음)
-                log.exception("chat stream failed: %s", type(e).__name__)
+                log.error("chat stream failed: %s", type(e).__name__)
                 t.update(level="ERROR", status_message=type(e).__name__)
                 yield sse({"type": "error", "code": "SERVICE_DEGRADED", "message": "일시적으로 답할 수 없습니다."})
             finally:

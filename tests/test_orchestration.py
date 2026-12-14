@@ -275,6 +275,10 @@ class TestGraphQueryWorker(unittest.TestCase):
         ev = self.run_with("answered", question="소기업 정의는 어느 법에 있어?", agent="graph_query")
         self.assertEqual([e for e in ev if e["type"] == "route" and e["method"] == "replan"], [])
         self.assertEqual(ev[-1]["agents"], ["graph_query"])
+        start = next(e for e in ev if e.get("type") == "agent" and e.get("status") == "start")
+        self.assertEqual(start["runner"], "graph_query")
+        self.assertFalse(start["fallback"])
+        self.assertTrue(start["graph_query_executed"])
 
     def test_graph_notice_ids_scope_next_notice_qa(self):
         """명세 G3(a)(2026-12-13): 계획이 [graph_query, notice_qa]면 그래프가 찾은 공고(최대 3개)를 공고 질의 범위로 넘긴다."""
@@ -309,6 +313,28 @@ class TestGraphQueryWorker(unittest.TestCase):
         self.assertIsNot(make_runners("elig", "qa", "def", cypher_app="app")["graph_query"], runners["notice_qa"])
         self.assertEqual(AGENTS.index("graph_query") + 1, AGENTS.index("notice_qa"))  # 그래프 먼저, 못 찾으면 원문
         self.assertEqual(RoutePlan(agents=["graph_query"]).agents, ["graph_query"])
+
+    def test_graph_query_alias_is_reported_as_qa_fallback_not_graph_success(self):
+        from agent.orchestrator import build_orchestrator, run_orchestrated
+
+        calls = []
+        qa = fake_runner("notice_qa", "answered", calls=calls)
+        runners = {"eligibility": fake_runner("eligibility", "answered"), "notice_qa": qa,
+                   "definition": fake_runner("definition", "answered"), "graph_query": qa}
+        events = collect(run_orchestrated(build_orchestrator(runners), {
+            "question": "synthetic graph query", "agent": "graph_query", "run_id": "run-fallback",
+            "case_id": "case-fallback",
+        }))
+
+        start = next(e for e in events if e.get("type") == "agent" and e.get("status") == "start")
+        done = events[-1]
+        self.assertEqual((start["requested_agent"], start["runner"], start["fallback_reason"]),
+                         ("graph_query", "notice_qa", "cypher_app_unconfigured"))
+        self.assertFalse(start["graph_query_executed"])
+        self.assertFalse(done["runs"][0]["graph_query_executed"])
+        self.assertEqual(done["llm_metrics"]["run_id"], "run-fallback")
+        self.assertEqual(done["llm_metrics"]["case_id"], "case-fallback")
+        self.assertEqual(calls[0][0], "notice_qa")
 
     def test_chat_schema_accepts_graph_query(self):
         from api.schemas.chat import ChatRequest

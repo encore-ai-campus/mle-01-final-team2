@@ -43,6 +43,7 @@ import operator
 import os
 import re
 import time
+from collections import deque
 from collections.abc import Callable
 from contextlib import aclosing
 from typing import Annotated, Any, Literal, TypedDict
@@ -291,6 +292,7 @@ class QAState(TypedDict, total=False):
     rail_flags: int         # 검색 레일이 청크에서 뺀 지시문 문장 수(재검색 포함 누적)
     history: list[dict]     # 입력 가드를 통과한 최근 턴(오케스트레이터가 넘김). 질의 재작성에만 쓴다
     assumed: dict           # 지시어 후보가 여럿이라 하나를 골랐을 때 {how: first|ordinal, position, candidates}(오케스트레이터)
+    screened_chunks: dict[str, dict | None]
     noted: bool             # assumed 안내 줄을 이미 내보냈는지
 
 
@@ -705,10 +707,13 @@ def section_map(chunks: list[dict]) -> dict[tuple[str, str], list[dict]]:
     return {k: sorted(v.values(), key=lambda c: chunk_index(c["chunk_id"])) for k, v in out.items()}  # type: ignore[arg-type,return-value]
 
 
-def expand_hits(hits: list[dict], smap: dict[tuple[str, str], list[dict]], cap: int = EXPAND_CHARS) -> list[dict]:
+def expand_hits(hits: list[dict], smap: dict[tuple[str, str], list[dict]], cap: int = EXPAND_CHARS, *,
+                screened: dict[str, dict | None] | None = None) -> list[dict]:
     """근거 청크를 같은 구역 이웃으로 넓힌다. 같은 (공고, 구역)의 청크가 2개 이상이면 구역 전체, 1개면 i-1·i+1.
     묶음은 처음 나온 청크 자리에 하나로 두고(뒤에 나온 같은 구역 청크는 흡수), hit["expanded"]에 구역 순서대로 청크를 담는다.
     cap을 넘으면 잡힌 청크 범위에서 시작해 양옆으로 번갈아 넓히다 멈춘다. 넓힐 것이 없으면 hit를 그대로 둔다."""
+    screened = {**(screened or {}), **{h["chunk"]["chunk_id"]: h["chunk"] for h in hits
+                                      if h["chunk"]["chunk_id"] not in (screened or {})}}
     groups: dict[tuple[str, str], list[dict]] = {}
     for h in hits:
         c = h["chunk"]
@@ -751,11 +756,17 @@ def expand_hits(hits: list[dict], smap: dict[tuple[str, str], list[dict]], cap: 
                         a, b = min(a, nxt), max(b, nxt)
                         grew = True
             picked = list(range(a, b + 1))
-        ext = [c for i in picked if (c := _railed(seq[i]))["text"].strip()]
+        ext = []
+        for i in picked:
+            original = seq[i]
+            cid = original["chunk_id"]
+            c = screened[cid] if cid in screened else _railed(original)
+            if c is not None and c["text"].strip():
+                ext.append(c)
         if not ext:
             continue
         if len(ext) == 1 and ext[0]["chunk_id"] == h["chunk"]["chunk_id"]:
-            out.append(h)
+            out.append({**h, "chunk": ext[0]})
         else:
             out.append({**h, "expanded": ext, "expand": "section" if len(idx) >= 2 else "neighbors"})
     return out
@@ -862,7 +873,13 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     "elapsed_ms": elapsed_ms,
                     "failures": {**s.get("failures", {}), "retrieve": type(e).__name__},
                     "tools_used": ["retrieve"], **noted}
+        screened = dict(s.get("screened_chunks", {}))
         hits, flagged = rail_hits(res["hits"])
+        survivors = {h["chunk"]["chunk_id"]: h["chunk"] for h in hits}
+        for raw in res["hits"]:
+            cid = raw["chunk"]["chunk_id"]
+            if cid not in survivors:
+                screened[cid] = None
         used = ["retrieve"] + (["retrieval_rail"] if flagged else [])
         failures = dict(s.get("failures", {}))
         if reranker and hits:
@@ -872,16 +889,27 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             except Exception as e:  # noqa: BLE001 - 보조 검색기 장애 시 기존 검색 결과 유지
                 hits = hits[:TOP_K]
                 failures["rerank"] = type(e).__name__
+        hits = [{**h, "chunk": screened.get(h["chunk"]["chunk_id"], h["chunk"])}
+                for h in hits if screened.get(h["chunk"]["chunk_id"], h["chunk"]) is not None]
         if hits and chunk_check_enabled() and has_route_model(router):
+            checked_ids = {h["chunk"]["chunk_id"] for h in hits}
             hits, model_flags, ok = await model_rail_hits(router, hits)
+            if ok:
+                checked = {h["chunk"]["chunk_id"]: h["chunk"] for h in hits}
+                for cid in checked_ids:
+                    # Keep prior exclusions fail-closed across rewrites.
+                    if cid not in screened or screened[cid] is not None:
+                        screened[cid] = checked.get(cid)
             used.append("chunk_check" if ok else "chunk_check:failed")
             flagged += model_flags
             if not ok:
                 failures["chunk_check"] = "unavailable"
+        hits = [{**h, "chunk": screened.get(h["chunk"]["chunk_id"], h["chunk"])}
+                for h in hits if screened.get(h["chunk"]["chunk_id"], h["chunk"]) is not None]
         _emit("retrieval", agent="notice_qa", query=search_query, rewritten=s.get("rewrites", 0) > 0, mode=res["mode"],
               scope=len(scope) if scope else None, elapsed_ms=round((time.perf_counter() - search_started) * 1000, 2),
               chunks=[_chunk_view(h) for h in hits])
-        out = {"hits": hits, "mode": res["mode"], "query": query, "search_query": search_query, "tools_used": used, **noted}
+        out = {"hits": hits, "mode": res["mode"], "query": query, "search_query": search_query, "tools_used": used, "screened_chunks": screened, **noted}
         if failures != s.get("failures", {}):
             out["failures"] = failures
         if flagged:
@@ -959,6 +987,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 
     async def n_grade_v2(s: QAState) -> dict:
         """모델이 상위 청크를 relevant·ambiguous·irrelevant로 판정한다. 실패하면 v1 규칙 grade로 내려간다."""
+        screened = s.get("screened_chunks", {})
+        s = {**s, "ambiguous": [{**h, "chunk": screened.get(h["chunk"]["chunk_id"], h["chunk"])}
+                               for h in s.get("ambiguous", [])
+                               if screened.get(h["chunk"]["chunk_id"], h["chunk"]) is not None]}
         hits = s.get("hits", [])[:GRADE_TOP]
         if router is None or not hits:
             out = await n_grade(s)
@@ -1017,7 +1049,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 
     async def n_expand(s: QAState) -> dict:
         """근거 앞뒤 확장: 같은 구역 청크가 2개 이상이면 구역 전체, 1개면 i±1(실제 chunk_id 그대로 근거에 더한다)."""
-        rel = expand_hits(s.get("relevant", []), smap())
+        rel = expand_hits(s.get("relevant", []), smap(), screened=s.get("screened_chunks"))
         groups = [{"chunk_id": h["chunk"]["chunk_id"], "mode": h["expand"], "chunk_ids": [c["chunk_id"] for c in h["expanded"]]}
                   for h in rel if h.get("expanded")]
         if groups:
@@ -1066,8 +1098,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             if not sents or c is None:
                 return None
             name = f"「{m.get('title') or nid}」의 "
-            c = _railed(c)
-            if not c["text"].strip():
+            c = s.get("screened_chunks", {}).get(c["chunk_id"], _railed(c))
+            if c is None or not c["text"].strip():
                 return None
             out.append((f"공고 원문 기준으로 {name}{' '.join(sents)} [{c['chunk_id']}]", c))
         return out
@@ -1099,8 +1131,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             cands += [h["chunk"] for h in s.get("hits", [])]
             cands += [_railed(c) for nid in list(dict.fromkeys(s.get("notice_ids") or []))[:3] for c in notice_chunks(nid)]
         seen, pool = set(), []
+        screened = s.get("screened_chunks", {})
         for c in cands:
-            if c["text"].strip() and c["chunk_id"] not in seen:
+            c = screened.get(c["chunk_id"], c)
+            if c is not None and c["text"].strip() and c["chunk_id"] not in seen:
                 seen.add(c["chunk_id"])
                 pool.append(c)
         return pool
@@ -1213,149 +1247,154 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             h = await router.open_stream("answer", messages)
         except (AllProvidersFailed, LLMError) as e:
             return _extractive(s, type(e).__name__)
-        if h.degraded:
-            return _extractive(s, "template")
-        known = set(context_ids(rel))
-        # 출력 가드(2026-12-08): 금지 표현(forbidden, 예: "…상담을 받을 수 있습니다")에 걸린 문장은 그 문장만 빼고 계속 받는다.
-        # 지어낸 근거 번호(citation)·모순(contradiction)은 예전처럼 그 자리에서 멈춘다.
-        # 근거 번호가 없는 문장(마무리 안내 등)은 근거 있는 문장이 나올 때까지 잡아 두었다가 함께 낸다:
-        # 근거 있는 문장이 하나도 안 남으면 빠진 문장이 인용한 원문 구역을 먼저 보여 주고 그 뒤에 붙이기 위해서다.
-        buf, shown, blocked = "", [], None
-        pending: list[str] = []   # 아직 내보내지 않은 근거 없는 문장
-        dropped: list[str] = []   # 금지 표현으로 뺀 문장
-        cited_shown = False
-
-        def _cites(sent: str) -> list[str]:
-            return [c for c in CITATION.findall(normalize_citations(sent)) if c in known]
-
-        def _flush() -> None:
-            for p in pending:
-                _emit("token", agent="notice_qa", text=p + " ")
-                shown.append(p)
-            pending.clear()
-
-        def _take(sent: str, model_block: bool = False) -> str | None:
-            nonlocal cited_shown
-            why = sentence_guard(sent, known, False)
-            if why is None and model_block:  # 출력 2층(모델)이 결과 약속으로 본 문장: 금지 표현처럼 그 문장만 뺀다
-                why = "forbidden"
-                model_dropped.append(sent)
-            if why == "forbidden":
-                dropped.append(sent)
-                return None
-            if why:
-                return why
-            if _cites(sent):
-                _flush()
-                _emit("token", agent="notice_qa", text=sent + " ")
-                shown.append(sent)
-                cited_shown = True
-            else:
-                pending.append(sent)
-            return None
-
-        # 출력 2층(2026-12-11): 문장마다 모델 점검을 띄워 두고 생성은 계속 받는다. 문장은 점검이 끝난 순서대로(원래 순서 유지) 낸다.
-        # 정규식이 이미 막은 문장은 모델에 묻지 않는다. 모델 장애면 정규식 결과만으로 간다(실패 수를 기록).
-        checking = output_check_enabled() and has_route_model(router)
-        queue: list[tuple[str, asyncio.Task | None]] = []
-        model_dropped: list[str] = []
-        check_failed = [0]
-
-        def _start(sent: str) -> None:
-            need = checking and sentence_guard(sent, known, False) is None
-            queue.append((sent, asyncio.create_task(output_check(router, sent)) if need else None))
-
-        async def _drain(wait: bool) -> str | None:
-            while queue:
-                sent, task = queue[0]
-                if task is not None and not task.done() and not wait:
-                    return None
-                queue.pop(0)
-                v = await task if task is not None else None
-                if task is not None and v is None:
-                    check_failed[0] += 1
-                if (b := _take(sent, bool(v and v.block))):
-                    return b
-            return None
-
+        queue: deque[tuple[str, asyncio.Task | None]] = deque()
         try:
-            async with aclosing(h.tokens()) as tokens:
-                async for piece in tokens:
-                    buf += piece
-                    done, buf = split_sentences(buf)
-                    for sent in done:
-                        _start(sent)
-                    if (blocked := await _drain(False)):
-                        break
-            if not blocked:
-                if buf.strip():
-                    _start(buf)
-                blocked = await _drain(True)
-        except LLMError as e:
-            for _, t in queue:
-                if t is not None:
-                    t.cancel()
+            if h.degraded:
+                return _extractive(s, "template")
+            known = set(context_ids(rel))
+            # 출력 가드(2026-12-08): 금지 표현(forbidden, 예: "…상담을 받을 수 있습니다")에 걸린 문장은 그 문장만 빼고 계속 받는다.
+            # 지어낸 근거 번호(citation)·모순(contradiction)은 예전처럼 그 자리에서 멈춘다.
+            # 근거 번호가 없는 문장(마무리 안내 등)은 근거 있는 문장이 나올 때까지 잡아 두었다가 함께 낸다:
+            # 근거 있는 문장이 하나도 안 남으면 빠진 문장이 인용한 원문 구역을 먼저 보여 주고 그 뒤에 붙이기 위해서다.
+            buf, shown, blocked = "", [], None
+            pending: list[str] = []   # 아직 내보내지 않은 근거 없는 문장
+            dropped: list[str] = []   # 금지 표현으로 뺀 문장
+            cited_shown = False
+
+            def _cites(sent: str) -> list[str]:
+                return [c for c in CITATION.findall(normalize_citations(sent)) if c in known]
+
+            def _flush() -> None:
+                for p in pending:
+                    _emit("token", agent="notice_qa", text=p + " ")
+                    shown.append(p)
+                pending.clear()
+
+            def _take(sent: str, model_block: bool = False) -> str | None:
+                nonlocal cited_shown
+                why = sentence_guard(sent, known, False)
+                if why is None and model_block:  # 출력 2층(모델)이 결과 약속으로 본 문장: 금지 표현처럼 그 문장만 뺀다
+                    why = "forbidden"
+                    model_dropped.append(sent)
+                if why == "forbidden":
+                    dropped.append(sent)
+                    return None
+                if why:
+                    return why
+                if _cites(sent):
+                    _flush()
+                    _emit("token", agent="notice_qa", text=sent + " ")
+                    shown.append(sent)
+                    cited_shown = True
+                else:
+                    pending.append(sent)
+                return None
+
+            # 출력 2층(2026-12-11): 문장마다 모델 점검을 띄워 두고 생성은 계속 받는다. 문장은 점검이 끝난 순서대로(원래 순서 유지) 낸다.
+            # 정규식이 이미 막은 문장은 모델에 묻지 않는다. 모델 장애면 정규식 결과만으로 간다(실패 수를 기록).
+            checking = output_check_enabled() and has_route_model(router)
+            model_dropped: list[str] = []
+            check_failed = [0]
+
+            def _start(sent: str) -> None:
+                need = checking and sentence_guard(sent, known, False) is None
+                queue.append((sent, asyncio.create_task(output_check(router, sent)) if need else None))
+
+            async def _drain(wait: bool) -> str | None:
+                while queue:
+                    sent, task = queue[0]
+                    if task is not None and not task.done() and not wait:
+                        return None
+                    v = await task if task is not None else None
+                    queue.popleft()
+                    if task is not None and v is None:
+                        check_failed[0] += 1
+                    if (b := _take(sent, bool(v and v.block))):
+                        return b
+                return None
+
+            try:
+                async with aclosing(h.tokens()) as tokens:
+                    async for piece in tokens:
+                        buf += piece
+                        done, buf = split_sentences(buf)
+                        for sent in done:
+                            _start(sent)
+                        if (blocked := await _drain(False)):
+                            break
+                if not blocked:
+                    if buf.strip():
+                        _start(buf)
+                    blocked = await _drain(True)
+            except LLMError as e:
+                if h.usage:
+                    _emit("usage", **h.usage)
+                if cited_shown:
+                    _flush()
+                if not shown:
+                    return _extractive(s, type(e).__name__)
+                _emit("banner", code="SERVICE_DEGRADED", text="설명 모델의 응답이 중단되었습니다.")
+                _emit("token", agent="notice_qa", source="template", text="나머지 내용은 공고 원문에서 확인해 주세요.")
+                return {"answer_text": " ".join(shown), "provider": h.provider, "fallback_depth": h.fallback_depth,
+                        "outcome": "degraded", "reason_code": "SERVICE_DEGRADED",
+                        "failures": {**s.get("failures", {}), "answer": type(e).__name__}, "tools_used": ["answer"]}
             if h.usage:
                 _emit("usage", **h.usage)
-            if cited_shown:
+            quoted: list[str] = []
+            if not blocked and dropped and not cited_shown:
+                # 근거 있는 문장이 모두 빠졌다: 빠진 문장이 인용한 원문 구역을 모델 표현 없이 그대로 보여 준다
+                by_id = {c["chunk_id"]: c for h_ in rel for c in context_chunks(h_)}
+                for cid in dict.fromkeys(c for sent in dropped for c in _cites(sent)):
+                    c = by_id.get(cid)
+                    if c is not None and c.get("text", "").strip():
+                        quoted.append(f"· {display_section(c['section'])} 원문: {snippet(c['text'], None)} [{cid}]")
+                if quoted:
+                    text = "공고 원문을 그대로 옮깁니다.\n" + "\n".join(quoted)
+                    _emit("token", agent="notice_qa", source="template", text=text + "\n")
+                    shown.append(text)
+                else:
+                    blocked = "forbidden"  # 옮길 원문이 없다: 예전처럼 안전 문구
+            if not blocked:
                 _flush()
-            if not shown:
-                return _extractive(s, type(e).__name__)
-            _emit("banner", code="SERVICE_DEGRADED", text="설명 모델의 응답이 중단되었습니다.")
-            _emit("token", agent="notice_qa", source="template", text="나머지 내용은 공고 원문에서 확인해 주세요.")
-            return {"answer_text": " ".join(shown), "provider": h.provider, "fallback_depth": h.fallback_depth,
-                    "outcome": "degraded", "reason_code": "SERVICE_DEGRADED",
-                    "failures": {**s.get("failures", {}), "answer": type(e).__name__}, "tools_used": ["answer"]}
-        if h.usage:
-            _emit("usage", **h.usage)
-        quoted: list[str] = []
-        if not blocked and dropped and not cited_shown:
-            # 근거 있는 문장이 모두 빠졌다: 빠진 문장이 인용한 원문 구역을 모델 표현 없이 그대로 보여 준다
-            by_id = {c["chunk_id"]: c for h_ in rel for c in context_chunks(h_)}
-            for cid in dict.fromkeys(c for sent in dropped for c in _cites(sent)):
-                c = by_id.get(cid)
-                if c is not None and c.get("text", "").strip():
-                    quoted.append(f"· {display_section(c['section'])} 원문: {snippet(c['text'], None)} [{cid}]")
-            if quoted:
-                text = "공고 원문을 그대로 옮깁니다.\n" + "\n".join(quoted)
-                _emit("token", agent="notice_qa", source="template", text=text + "\n")
-                shown.append(text)
-            else:
-                blocked = "forbidden"  # 옮길 원문이 없다: 예전처럼 안전 문구
-        if not blocked:
-            _flush()
-        update: dict = {"answer_text": " ".join(shown), "provider": h.provider, "fallback_depth": h.fallback_depth,
-                        "outcome": "answered", "tools_used": ["answer"]}
-        for _, t in queue:  # 멈춘 뒤 남은 점검은 버린다
-            if t is not None:
-                t.cancel()
-        if checking:
-            update["tools_used"] = ["answer", "output_check" if not check_failed[0] else "output_check:failed"]
-            if check_failed[0]:
-                update["failures"] = {**s.get("failures", {}), **update.get("failures", {}), "output_check": f"unavailable:{check_failed[0]}"}
-        if dropped and not blocked:
-            _emit("banner", code="OUTPUT_BLOCKED",
-                  text="단정으로 보일 수 있는 문장을 빼고 보여 드립니다." + (" 해당 내용은 공고 원문 그대로 옮겼습니다." if quoted else ""))
-            update.update(reason_code="OUTPUT_BLOCKED",
-                          failures={**s.get("failures", {}), **update.get("failures", {}),
-                                    "output_guard": f"forbidden_dropped:{len(dropped)}" + (f":model{len(model_dropped)}" if model_dropped else "")
-                                    + (":quoted" if quoted else "")})
-        if blocked:
-            _emit("banner", code="OUTPUT_BLOCKED", text="답변 일부를 안전 문구로 바꿨습니다.")
-            _emit("token", agent="notice_qa", source="template",
-                  text="자세한 내용은 아래 원문 구역과 공고 원문을 직접 확인해 주세요. 신청 가능 여부와 선정은 주관 기관이 판단합니다.")
-            update.update(reason_code="OUTPUT_BLOCKED", failures={**s.get("failures", {}), **update.get("failures", {}), "output_guard": blocked})
-        return update
+            update: dict = {"answer_text": " ".join(shown), "provider": h.provider, "fallback_depth": h.fallback_depth,
+                            "outcome": "answered", "tools_used": ["answer"]}
+            if checking:
+                update["tools_used"] = ["answer", "output_check" if not check_failed[0] else "output_check:failed"]
+                if check_failed[0]:
+                    update["failures"] = {**s.get("failures", {}), **update.get("failures", {}), "output_check": f"unavailable:{check_failed[0]}"}
+            if dropped and not blocked:
+                _emit("banner", code="OUTPUT_BLOCKED",
+                      text="단정으로 보일 수 있는 문장을 빼고 보여 드립니다." + (" 해당 내용은 공고 원문 그대로 옮겼습니다." if quoted else ""))
+                update.update(reason_code="OUTPUT_BLOCKED",
+                              failures={**s.get("failures", {}), **update.get("failures", {}),
+                                        "output_guard": f"forbidden_dropped:{len(dropped)}" + (f":model{len(model_dropped)}" if model_dropped else "")
+                                        + (":quoted" if quoted else "")})
+            if blocked:
+                _emit("banner", code="OUTPUT_BLOCKED", text="답변 일부를 안전 문구로 바꿨습니다.")
+                _emit("token", agent="notice_qa", source="template",
+                      text="자세한 내용은 아래 원문 구역과 공고 원문을 직접 확인해 주세요. 신청 가능 여부와 선정은 주관 기관이 판단합니다.")
+                update.update(reason_code="OUTPUT_BLOCKED", failures={**s.get("failures", {}), **update.get("failures", {}), "output_guard": blocked})
+            return update
+        finally:
+            tasks = [task for _, task in queue if task is not None]
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            if tasks:
+                await asyncio.gather(*tasks, return_exceptions=True)
+
 
     async def n_reflect(s: QAState) -> dict:
         """자기 점검: 답이 실제 검색 결과를 인용했는지 코드로 확인한다. 인용이 없으면 근거 목록을 붙여 보이게 한다."""
         known = set(context_ids(s.get("relevant", [])))
         cited = [c for c in dict.fromkeys(CITATION.findall(normalize_citations(s.get("answer_text", ""))))
                  if c in known] or [c for c in s.get("cited", []) if c in known]
+        actual_cited = list(cited)
         if s.get("outcome") == "answered" and not cited:
             _emit("banner", code="EVIDENCE_MISSING", text="답변에 근거 표시가 없어 검색된 원문 구역을 함께 보여 드립니다.")
             cited = [h["chunk"]["chunk_id"] for h in s.get("relevant", [])[:3]]
-        _emit("citation", agent="notice_qa", chunk_ids=cited)
+        _emit("citation", agent="notice_qa", chunk_ids=cited, actual_chunk_ids=actual_cited,
+              supplemental_chunk_ids=[] if actual_cited else cited)
         return {"cited": cited, "tools_used": ["verify_evidence"]}
 
     async def n_finalize(s: QAState) -> dict:
@@ -1365,7 +1404,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
               disclaimer=templates.DISCLAIMER, cited=s.get("cited", []), notice_ids=list(dict.fromkeys(
                   h["chunk"]["notice_id"] for h in s.get("relevant", []))),
               context=context_ids(s.get("relevant", [])),  # 답변에 넘긴 근거 청크(확장한 이웃 포함, 관측·평가용)
-              rail_flags=s.get("rail_flags", 0))
+              rail_flags=s.get("rail_flags", 0), failures=s.get("failures", {}))
         return {"outcome": outcome}
 
     def after_grade(s: QAState) -> str:

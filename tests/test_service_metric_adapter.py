@@ -47,6 +47,10 @@ def test_real_service_response_maps_to_contract_without_copying_reference():
                                 relevance={"SYN:SERVICE-ADAPTER": 2},
                                 trace_events=[
                                     {"type": "agent", "name": "eligibility", "status": "start", "step": 1},
+                                    {"type": "agent", "name": "graph_query", "requested_agent": "graph_query",
+                                     "runner": "notice_qa", "fallback": True,
+                                     "fallback_reason": "cypher_app_unconfigured", "graph_query_executed": False,
+                                     "status": "start", "step": 2},
                                     {"type": "retrieval", "agent": "notice_qa", "mode": "hybrid",
                                      "query": "synthetic query", "elapsed_ms": 4.2,
                                      "chunks": [{"chunk_id": "SYN-NOTICE#chunk:1", "notice_id": "SYN:SERVICE-ADAPTER",
@@ -54,12 +58,22 @@ def test_real_service_response_maps_to_contract_without_copying_reference():
                                     {"type": "citation", "agent": "notice_qa", "chunk_ids": ["SYN-NOTICE#chunk:1"]},
                                     {"type": "path", "notice_id": "SYN:SERVICE-ADAPTER", "cond_id": "cert",
                                      "source": "neo4j", "target": "SYN:CONCEPT", "reached": True,
-                                     "nodes": [{"id": "SYN:FROM"}, {"id": "SYN:CONCEPT"}], "rels": ["WITHIN"]},
+                                     "nodes": [{"id": "SYN:FROM"}, {"id": "SYN:MID"}, {"id": "SYN:CONCEPT"}],
+                                     "rels": ["MEMBER_OF", "WITHIN"], "evidence_status": "AVAILABLE",
+                                     "edge_evidence": [{"type": "MEMBER_OF", "basis": "GROUP_MEMBER", "evidence": None},
+                                                       {"type": "WITHIN", "basis": "ADMIN_CODE", "evidence": None}]},
+                                    {"type": "graph_rows", "total": 1, "relations": ["HAS_CONDITION", "ABOUT"],
+                                     "rows": [{"notice_id": "SYN:SERVICE-ADAPTER", "title": "Synthetic notice",
+                                               "deadline": "2026-12-31", "text": "Synthetic graph result"}]},
                                     {"type": "agent", "name": "eligibility", "status": "end", "step": 1,
                                      "outcome": "answered"},
                                     {"type": "token", "agent": "notice_qa", "text": "Synthetic answer [SYN-NOTICE#chunk:1]."},
                                     {"type": "done", "outcome": "answered", "agents": ["eligibility", "notice_qa"],
-                                     "plan": ["eligibility", "notice_qa"], "route_method": "rule"},
+                                     "plan": ["eligibility", "notice_qa"], "route_method": "rule",
+                                     "llm_metrics": {"logical_call_count": 1,
+                                     "provider_attempt_count": 2, "fallback_count": 1,
+                                     "token_usage": {"prompt_tokens": 7, "completion_tokens": None,
+                                                     "total_tokens": None}}},
                                 ])
     assert case["actual_verdict"] == "NEEDS_CHECK"
     assert case["reference_verdict"] == "ELIGIBLE"
@@ -71,8 +85,20 @@ def test_real_service_response_maps_to_contract_without_copying_reference():
     assert case["eligibility_citation_ids"] == ["SYN-NOTICE#eligibility:0"]
     assert case["retrieval_modes"] == [{"agent": "notice_qa", "mode": "hybrid"}]
     assert case["retrieval_events"][0]["chunks"][0]["rank_bm25"] == 2
-    assert case["graph_paths"][0]["rels"] == ["WITHIN"]
+    assert case["graph_paths"][0]["rels"] == ["MEMBER_OF", "WITHIN"]
+    assert [edge["basis"] for edge in case["graph_paths"][0]["edge_evidence"]] == ["GROUP_MEMBER", "ADMIN_CODE"]
+    assert case["graph_paths"][0]["evidence_status"] == "AVAILABLE"
+    assert "SYN:MID" in [node["id"] for node in case["graph_paths"][0]["nodes"]]
+    assert "ADMIN_CODE" not in case["actual_citation_ids"]
+    assert case["graph_results"] == [{"total": 1, "relations": ["HAS_CONDITION", "ABOUT"],
+                                       "rows": [{"notice_id": "SYN:SERVICE-ADAPTER", "title": "Synthetic notice",
+                                                 "deadline": "2026-12-31", "text": "Synthetic graph result"}]}]
     assert case["agent_done"][0]["agents"] == ["eligibility", "notice_qa"]
+    assert case["agent_events"][1]["fallback_reason"] == "cypher_app_unconfigured"
+    assert case["agent_events"][1]["graph_query_executed"] is False
+    assert case["llm_metrics"]["run_id"] == "synthetic-run-1"
+    assert case["llm_metrics"]["case_id"] == "synthetic-case-1"
+    assert case["llm_metrics"]["token_usage"]["completion_tokens"] is None
     assert case["answer_text"] == "Synthetic answer [SYN-NOTICE#chunk:1]."
     contract = {"contract_version": "e2e-metric-contract-v2",
                 "run": {"run_id": "synthetic-run-1", "mode": "synthetic", "config": {},
