@@ -1,6 +1,8 @@
 "use client";
 // SCR-01 공고 찾기(/find, 2026-12-08 홈 화면을 / 에 새로 두면서 옮겼다): 내 기업 조건 → 버튼 판정(POST /api/eligibility, 모델·Router 없이 규칙 평가기만) → 3값 공고 카드.
 // 카드의 행동은 공고 상세(SCR-02)의 원문·조건별 검증·추론 과정 탭으로 이어진다. 화면설계서 v3.5 §5 SCR-01.
+import { amountLabel } from "@/lib/noticeQuery";
+import { RESULT_SORTS, sortResults, type ResultSort } from "@/lib/resultSort";
 import Link from "next/link";
 import { ProvisionalTag } from "@/components/ProvisionalTag";
 import { useEffect, useMemo, useState } from "react";
@@ -34,6 +36,8 @@ type Result = {
   fetched_at: string | null;
   published_at?: string | null;
   application_start?: string | null;
+  organization?: string | null;
+  support_amount_max?: number | null;
   d_day?: number | null;
   region?: string | null;
   region_label?: string | null;
@@ -75,13 +79,6 @@ const TABS: { key: Tab; label: string; short: string }[] = [
 ];
 const TOP = 50;
 const PAGE_SIZE = 10; // 판정 결과 한 쪽에 보일 공고 수(2026-12-14 페이지 번호 방식)
-type ResultSort = "relevance" | "deadline" | "closing_last" | "latest";
-const RESULT_SORTS: { key: ResultSort; label: string }[] = [
-  { key: "relevance", label: "관련도순" },
-  { key: "deadline", label: "마감 임박순" },
-  { key: "closing_last", label: "마감 늦은순" },
-  { key: "latest", label: "최신 등록순" },
-];
 // 빠른 검색어(벤치마킹: 지원금AI·고지원의 분야 버튼). 누르면 검색어로 넣고 바로 찾는다
 const QUICK = ["창업", "자금", "R&D", "수출", "마케팅", "시제품", "인력", "교육"];
 const CHECK_SHOWN = 2; // '직접 확인할 항목'은 앞 2개만 펼쳐 둔다
@@ -276,11 +273,7 @@ export default function FindPage() {
   };
   const shown = useMemo(() => {
     const rows = (resp?.results ?? []).filter((r) => tab === "ALL" || r.verdict === tab);
-    if (sort === "deadline") return [...rows].sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999"));
-    if (sort === "closing_last") return [...rows].sort((a, b) => (b.deadline ?? "").localeCompare(a.deadline ?? "")); // 마감일 없는 공고는 뒤
-    if (sort === "latest")
-      return [...rows].sort((a, b) => (b.published_at ?? b.application_start ?? "").slice(0, 10).localeCompare((a.published_at ?? a.application_start ?? "").slice(0, 10)));
-    return rows;
+    return sortResults(rows, sort);
   }, [resp, tab, sort]);
   const pages = pageCount(shown.length, PAGE_SIZE);
   const curPage = Math.min(page, pages);
@@ -652,7 +645,14 @@ export default function FindPage() {
                 </span>
               </div>
               <div className="meta">
+                {r.organization ? `${r.organization} · ` : ""}
                 {(r.region_label ?? r.region) ? `지역 ${r.region_label ?? r.region} · ` : ""}출처 {SOURCE[r.source ?? ""] ?? r.source ?? "미상"} · {r.deadline ? `마감 ${r.deadline}` : "마감일 원문 확인"}
+                {amountLabel(r.support_amount_max) ? (
+                  <span className="amount-tag" title="공고 지원 내용 글에서 읽은 최대 금액(어림값)">
+                    {" · "}
+                    {amountLabel(r.support_amount_max)}
+                  </span>
+                ) : null}
                 {r.detail_url && (
                   <>
                     {" · "}

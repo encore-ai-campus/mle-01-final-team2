@@ -13,13 +13,31 @@ _UNIT = {"천": 1_000, "만": 10_000, "백만": 1_000_000, "천만": 10_000_000}
 _NUM = r"\d[\d,]*(?:\.\d+)?"
 # 'N억 M천만원' / 'N억원' / 'N만원' / 'N원'
 _AMOUNT = re.compile(rf"({_NUM})\s*억(?:\s*({_NUM})\s*(천만|백만|만|천)?)?\s*원|({_NUM})\s*(천만|백만|만|천)?\s*원")
-_SKIP = re.compile(r"매출|자본금|자부담|부담금|수수료|보험료|참가비|납부|환수|과태료|벌금|이하인|미만인|이상인"
+_SKIP = re.compile(r"자본금|자부담|환수|과태료|벌금|이하인|미만인|이상인"
                    r"|펀드|조성|운용|누적|총\s*사업비|총\s*예산|예산|사업\s*규모|투자\s*유치|기업\s*가치")
+# 지원해 주는 비용 항목이기도 한 말(2026-12-14 표본 점검: '카드수수료 지원(최대 40만원)'을 통째로 놓쳤다).
+# 이런 줄은 '지원·지급'이 있고, 금액 바로 앞뒤에 상한 표현이 붙은 값만 읽는다('매출액 50억원 이하'는 안 읽는다)
+_SOFT = re.compile(r"매출|부담금|수수료|보험료|참가비|납부")
+_SOFT_OK = re.compile(r"지원|지급")
+_CAP_BEFORE = re.compile(r"(?:최대|한도|업체당|기업당|개사당|인당|연간|월)\s*$")
+_CAP_AFTER = re.compile(r"^\s*(?:한도|이내|범위|까지)")
 _MAX = 10**10  # 100억원 이상은 기업 한 곳이 받는 돈이 아니라 사업 총액·펀드 규모일 때가 많다
 
 
 def _f(s: str) -> float:
     return float(s.replace(",", ""))
+
+
+_PER_MONTH = re.compile(r"(?<!개)월\s*$")
+_MONTHS = re.compile(r"(\d+)\s*개월|(\d+)\s*년\s*간")
+
+
+def _months(line: str) -> int:
+    """같은 줄에 적힌 지원 기간(개월). '12개월'·'1년간'. 없으면 0(월 금액을 곱하지 않는다)."""
+    m = _MONTHS.search(line)
+    if not m:
+        return 0
+    return int(m.group(1)) if m.group(1) else int(m.group(2)) * 12
 
 
 def parse_max_won(text: str | None) -> int | None:
@@ -30,6 +48,12 @@ def parse_max_won(text: str | None) -> int | None:
     for line in re.split(r"[\n\r]+|(?<=[.。])\s", text):
         if _SKIP.search(line):
             continue
+        soft = bool(_SOFT.search(line))
+        if soft and not _SOFT_OK.search(line):
+            continue
+        after = line.rsplit("→", 1)[1] if "→" in line else ""
+        if _AMOUNT.search(after):  # '1억원 이내→1천만원 이내로 변경': 바뀐 뒤 값만 본다(2026-12-14 표본 점검)
+            line = after
         for m in _AMOUNT.finditer(line):
             try:
                 if m.group(1):  # 억 단위
@@ -40,6 +64,10 @@ def parse_max_won(text: str | None) -> int | None:
                     v = _f(m.group(4)) * _UNIT.get(m.group(5) or "", 1)
             except ValueError:
                 continue
+            if soft and not (_CAP_BEFORE.search(line[max(0, m.start() - 8):m.start()]) or _CAP_AFTER.search(line[m.end():m.end() + 4])):
+                continue
+            if _PER_MONTH.search(line[max(0, m.start() - 4):m.start()]):  # '월 60만원 x 12개월' → 12개월 치
+                v *= _months(line[m.end():]) or _months(line[:m.start()]) or 1
             if 10_000 <= v < _MAX:  # 1만원 아래는 금액 표기가 아니거나 의미가 없다
                 best = max(best, int(v))
     return best or None

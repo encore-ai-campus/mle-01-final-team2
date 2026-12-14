@@ -11,6 +11,7 @@ from typing import Protocol
 from ..schemas.eligibility import ApplicantProfile, EligibilityRequest, EligibilityResponse
 
 META = ("title", "source", "detail_url", "fetched_at", "deadline")
+SORT_META = ("support_amount_max", "published_at", "application_start")  # 공고찾기 결과 정렬용(2026-12-14)
 # REQ_UNPARSED 공고에 붙일 자격 요건 원문 구역(앞 순서 우선). 판정은 바꾸지 않는다(결정 B-3: 검수 전에는 원문 표시)
 UNPARSED_SECTIONS = (("eligibility_api", "신청 자격(공고 요약)"), ("att_eligibility", "첨부 공고문 · 신청 자격"),
                      ("att_exclusion", "첨부 공고문 · 신청 제외 대상"))
@@ -94,7 +95,7 @@ class EngineEligibilityService:
             items = checklist(chunks, profile, self._engine.rg.name)
         label = region_label(n, self._engine.rg)[1] if n else None
         return {**{k: v for k, v in r.items() if k not in ("conditions", "chunks")},
-                **{k: n.get(k) for k in META}, "conditions": [asdict(c) for c in r["conditions"]], "unparsed_text": unparsed,
+                **{k: n.get(k) for k in META}, "organization": n.get("org"), **{k: n.get(k) for k in SORT_META}, "conditions": [asdict(c) for c in r["conditions"]], "unparsed_text": unparsed,
                 "checklist": items, "region_label": label}
 
     def judge(self, req: EligibilityRequest) -> EligibilityResponse:

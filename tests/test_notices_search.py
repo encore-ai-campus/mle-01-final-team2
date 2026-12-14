@@ -173,6 +173,30 @@ class TestSupportAmount(unittest.TestCase):
         self.assertIsNone(parse_max_won("200억원 이내"))  # 100억 이상은 총액으로 본다
         self.assertIsNone(parse_max_won(None))
 
+    def test_monthly_and_changed_amounts(self):
+        """2026-12-14 표본 50건 점검에서 틀린 꼴: 월 금액(기간을 곱한다), '→'로 바뀐 금액(뒤 값)."""
+        from tools.graphrag.amount import parse_max_won
+
+        self.assertEqual(parse_max_won("1년간 기업지원금 지원(월 60만원x12개월)"), 7_200_000)
+        self.assertEqual(parse_max_won("인건비 월 100만 원, 최대 10개월(총 1,000만 원 한도)"), 10_000_000)
+        self.assertEqual(parse_max_won("기업 운영비 월 23만원 지원"), 230_000)  # 기간이 없으면 곱하지 않는다
+        self.assertEqual(parse_max_won("연 500만원 이내(월 50만원 한도)"), 5_000_000)
+        self.assertEqual(parse_max_won("업체당 대출한도 최대 1억원 이내→대출한도 1천만원 이내로 변경됨"), 10_000_000)
+        self.assertEqual(parse_max_won("12개월 동안 최대 300만원"), 3_000_000)  # 월 금액이 아니면 곱하지 않는다
+        self.assertEqual(parse_max_won("월 최대 56시간(577,920원) → 월단위 지급"), 577_920)  # 화살표 뒤에 금액이 없으면 그대로
+
+    def test_supported_cost_items(self):
+        """수수료·보험료·참가비 같은 말이 있어도 그 비용을 '지원'하는 줄의 상한 금액은 읽는다(2026-12-14)."""
+        from tools.graphrag.amount import parse_max_won
+
+        self.assertEqual(parse_max_won("전년도 카드매출액의 0.4% 지원(업체당 최저 5만원 최대 40만원 이내)"), 400_000)
+        self.assertEqual(parse_max_won("수출보증보험료 100%(업체당 연간 25만원) 지원"), 250_000)
+        self.assertEqual(parse_max_won("기술평가 수수료 90% 지원(최대 1,350만원/건당)"), 13_500_000)
+        self.assertEqual(parse_max_won("참가비용 지원(최대 2,500천원)"), 2_500_000)
+        self.assertEqual(parse_max_won("수수료, 시험비 등 기업당 300 ~ 500만원 범위내 지원"), 5_000_000)
+        self.assertIsNone(parse_max_won("매출액 50억원 이하 기업 대상 지원"))  # 자격 기준 금액은 읽지 않는다
+        self.assertIsNone(parse_max_won("참가비 10만원 납부"))  # 지원을 말하지 않으면 읽지 않는다
+
     def test_body_fallback(self):
         from tools.graphrag.amount import support_amount
 
