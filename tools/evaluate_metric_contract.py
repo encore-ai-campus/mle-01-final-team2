@@ -2,20 +2,25 @@
 from __future__ import annotations
 
 import argparse
-from collections import Counter
 import json
-from pathlib import Path
 import sys
+from collections import Counter
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from tools.e2e_metric_contract import load_manifest, validate_records
-from tools.e2e_metric_contract import reference_records_sha256
+from tools.e2e_metric_contract import (
+    load_manifest,
+    reference_records_sha256,
+    validate_records,
+)
 from tools.reason_code_metrics import evaluate_reason_codes
 
 
 def _validate_envelope(payload: dict) -> None:
+    if not isinstance(payload, dict):
+        raise ValueError("Contract must be an object")
     if payload.get("contract_version") not in {"e2e-metric-contract-v1", "e2e-metric-contract-v2"}:
         raise ValueError("Unsupported contract_version")
     run = payload.get("run")
@@ -33,7 +38,7 @@ def _validate_envelope(payload: dict) -> None:
         from jsonschema import Draft202012Validator
         schema_path = ROOT / "schemas/evaluation/e2e-metric-contract-v2.schema.json"
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
-        errors = sorted(Draft202012Validator(schema).iter_errors(payload), key=lambda error: list(error.absolute_path))
+        errors = sorted(Draft202012Validator(schema).iter_errors(payload), key=lambda error: tuple((0, part) if isinstance(part, int) else (1, str(part)) for part in error.absolute_path))
         if errors:
             error = errors[0]
             path = "/".join(str(part) for part in error.absolute_path)
@@ -142,6 +147,7 @@ def evaluate(payload: dict, *, official_manifest: Path | None = None) -> dict:
                 failure_types.append("EVALUATION_UNSCORABLE")
             if row.get("failure_type"):
                 failure_types.append(str(row["failure_type"]))
+            failure_types = sorted(set(failure_types))
             failure_type_counts.update(failure_types)
             result["case_results"].append({
                 "case_id": case_id, "run_id": run["run_id"], "notice_id": row.get("notice_id"),
@@ -155,7 +161,7 @@ def evaluate(payload: dict, *, official_manifest: Path | None = None) -> dict:
                 "citation_metrics": citation_rows.get(case_id),
                 "hold_reasons": row.get("hold_reasons", []), "unknown_reasons": row.get("unknown_reasons", []),
                 "execution_status": row.get("execution_status", "COMPLETED"),
-                "failure_types": sorted(set(failure_types)),
+                "failure_types": failure_types,
             })
         unlabelled_verdict = sum(row.get("reference_verdict") is None for row in records)
         unlabelled_reason = sum(row.get("reference_reason_codes") is None for row in records)

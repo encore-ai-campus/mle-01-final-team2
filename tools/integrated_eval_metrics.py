@@ -32,7 +32,9 @@ def _context(case: Mapping[str, Any], row: Mapping[str, Any]) -> tuple[Any, Any,
 
 def _condition_map(case: Mapping[str, Any], key: str) -> dict[tuple[tuple[Any, ...], str], dict[str, Any]]:
     out = {}
-    rows = case.get(key) or []
+    rows = case.get(key)
+    if rows is None:
+        rows = []
     if not isinstance(rows, list):
         raise ValueError(f"{key} must be a list: {case.get('case_id')}")
     for row in rows:
@@ -94,6 +96,10 @@ def condition_metrics(cases: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         paired_pred = set()
         case_detail = {"case_id": case.get("case_id"), "status": "SCORED", "omitted_conditions": [],
                        "extra_conditions": [], "condition_mismatches": []}
+        # Explicit and implicit matches must jointly be one-to-one.
+        targets = [mapping.get(key, key) for key in refs if mapping.get(key, key) in preds]
+        if len(targets) != len(set(targets)):
+            raise ValueError(f"Condition alignment conflicts with implicit ID match: {case.get('case_id')}")
         for ref_key, ref in refs.items():
             target_key = mapping.get(ref_key, ref_key)
             pred = preds.get(target_key)
@@ -128,24 +134,26 @@ def condition_metrics(cases: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         fn = sum(confusion[state][p] for p in CONDITION_STATES if p != state)
         state_metrics[state] = {**_prf(tp, fp, fn), "tp": tp, "fp": fp, "fn": fn}
     case_den = matched
+    correct = sum(confusion[s][s] for s in CONDITION_STATES)
+    unknown_count = sum(row.get("status") == "UNKNOWN" for c in cases for row in (c.get("actual_conditions") or []))
+    actual_count = sum(len(c.get("actual_conditions") or []) for c in cases)
+    known_ref_count = sum(confusion[g][p] for g in ("PASS", "FAIL") for p in CONDITION_STATES)
     return {
-        "condition_accuracy": {"numerator": sum(confusion[s][s] for s in CONDITION_STATES),
-                               "denominator": case_den, "value": _ratio(sum(confusion[s][s] for s in CONDITION_STATES), case_den)},
+        "condition_accuracy": {"numerator": correct,
+                               "denominator": case_den, "value": _ratio(correct, case_den)},
         "matched_condition_pairs": matched,
         "confusion_matrix": confusion,
         "state_metrics": state_metrics,
         "attribute_accuracy": {name: {"numerator": count["correct"], "denominator": count["total"],
                                       "value": _ratio(count["correct"], count["total"])}
                                for name, count in sorted(by_attribute.items())},
-        "unknown_rate": {"numerator": sum(row.get("status") == "UNKNOWN" for c in cases for row in (c.get("actual_conditions") or [])),
-                         "denominator": sum(len(c.get("actual_conditions") or []) for c in cases),
-                         "value": _ratio(sum(row.get("status") == "UNKNOWN" for c in cases for row in (c.get("actual_conditions") or [])),
-                                          sum(len(c.get("actual_conditions") or []) for c in cases))},
+        "unknown_rate": {"numerator": unknown_count, "denominator": actual_count,
+                         "value": _ratio(unknown_count, actual_count)},
         "reference_unknown_recall": {"numerator": unknown_recalled, "denominator": unknown_ref,
                                      "value": _ratio(unknown_recalled, unknown_ref)},
         "false_unknown_rate": {"numerator": false_unknown,
-                                "denominator": sum(confusion[g][p] for g in ("PASS", "FAIL") for p in CONDITION_STATES),
-                                "value": _ratio(false_unknown, sum(confusion[g][p] for g in ("PASS", "FAIL") for p in CONDITION_STATES))},
+                                "denominator": known_ref_count,
+                                "value": _ratio(false_unknown, known_ref_count)},
         "unsafe_fail_as_pass": unsafe_pass,
         "omitted_reference_conditions": omitted,
         "extra_predicted_conditions": extra,
@@ -200,11 +208,11 @@ def retrieval_metrics(cases: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             no_relevant += 1
         detail = {"case_id": case.get("case_id"), "retrieval_status": status, "ranked_ids": ranked,
                   "judged_relevant_count": relevant_count, "search_failed": status == "FAILED"}
+        judged_ranked = [rid for rid in ranked if qrels.get(rid) is not None]
         for k in ks:
             # Preserve retrieval_eval.metrics semantics: unjudged items are
             # omitted from rank order; P@K uses fixed K; nDCG gain is 2^rel-1.
             base = retrieval_eval.metrics(ranked, qrels, k5=k, k10=k)
-            judged_ranked = [rid for rid in ranked if qrels.get(rid) is not None]
             found = any(qrels[rid] >= 1 for rid in judged_ranked[:k])
             reciprocal = next((1 / rank for rank, rid in enumerate(judged_ranked[:k], 1)
                                if qrels.get(rid) is not None and qrels[rid] >= 1), None)
