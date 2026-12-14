@@ -40,13 +40,13 @@ def summarize(rows: list[dict]) -> dict:
             "retry_llm_calls_mean": round(sum(r["calls_retry"] for r in trig) / len(trig), 2) if trig else None}
 
 
-async def run(limit: int | None) -> dict:
+async def run(limit: int | None, gold_path: Path = GOLD) -> dict:
     from eval_crag import build
     from eval_notice_qa import load_jsonl, run_one
 
     from agent.answer_check import focus_question, unanswered
 
-    gold = [g for g in load_jsonl(GOLD) if g["kind"] == "answerable"][: limit or None]
+    gold = [g for g in load_jsonl(gold_path) if g["kind"] == "answerable"][: limit or None]
     graph, router, _ = build("v2", True)
     rows = []
     for g in gold:
@@ -66,17 +66,18 @@ async def run(limit: int | None) -> dict:
                        text_retry=second["text"][:600])
         rows.append(row)
         print(g["qid"], row["outcome"], row["missing"], "→", row["missing_after"], flush=True)
-    return {"measured_at": date.today().isoformat(), "gold": str(GOLD.relative_to(ROOT)), "summary": summarize(rows), "rows": rows}
+    return {"measured_at": date.today().isoformat(), "gold": str(Path(gold_path).resolve().relative_to(ROOT)), "summary": summarize(rows), "rows": rows}
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--gold", type=Path, default=GOLD, help="다른 문항(예: data/eval/notice_qa/v2_hardneg/questions.jsonl)")
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    rep = asyncio.run(run(a.limit))
+    rep = asyncio.run(run(a.limit, a.gold))
     a.out.write_text(json.dumps(rep, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(rep["summary"], ensure_ascii=False, indent=1))
     return 0

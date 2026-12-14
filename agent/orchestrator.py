@@ -81,13 +81,15 @@ _REQ_ASK = re.compile(r"(어떤|무슨)\s*(조건|자격|요건)|"
 # 판정(사용자 조건)이나 원문 내용으로는 답할 수 없는 질문만 고른다. 사용자 자신의 조건을 말하면(_PERSONAL) 판정이 먼저다.
 _GRAPH = re.compile(
     # 같은 기관의 다른 공고
-    r"같은\s*(기관|주관|곳|부처)|(수행|주관|운영)\s*기관\s*같은|이\s*기관\s*공고|"
+    r"같은\s*(기관|주관|곳|부처)|(수행|주관|운영)\s*기관(이|가)?\s*같은|이\s*기관\s*공고|"
     r"(기관|곳|여기)(에서|이|가|서)?\s*.{0,14}(다른|또\s*다른)\s*(모집|사업|공고)|"
     # 근거 법령·법적 정의
     r"(어떤|무슨|어느)\s*(?<![방편수])(법|법령|법률)(에서|에|을|이|으로)?\s*(근거|따|정의|기준|나와|나오|있)|근거\s*(?<![방편수])(법|법령|법률)|(?<![방편수])(법|법령|법률)\s*(찾아|알려|뭐|이름)|법적\s*(근거|정의)|"
     r"(?<![방편수])(법|법령|법률)(에|상|에서)\s*(근거한|정의된|정한|따른|정의하는)|정의(를|한)?\s*(따르는|하는)\s*대상|(?<![방편수])(법|법령|법률)\s*정의\s*대상|"
+    # 법 이름 뒤 근거·정의 말투(2026-12-14 보강, 그래프 문항 초안에서 놓친 꼴): '○○법을 근거로', '○○법에서 말하는', '○○법상 사회적기업'
+    r"\S(?<![방편수])법(을|를)\s*근거|\S(?<![방편수])법에서\s*말하는|\S{2,}(?<![방편수])법상\s|법령이랑|"
     # 지역·대상·분야 조합
-    r"지역\s*조건(인|이)?\s*(공고)?\s*(중|가운데|있고|붙은)|지역\s*공고\s*(중|가운데)|지역이면서|(권|권역)\s*공고\s*중|"
+    r"지역\s*조건(인|이)?\s*(공고)?\s*(중|가운데|있고|붙은)|지역\s*공고\s*(중|가운데)|지역이면서|(권|권역)\s*공고\s*(중|가운데)|"
     r"분야(에서|\s*공고\s*중)\s*.{0,20}(지역|대상)")
 DEF_WINDOW = 20  # 용어 뜻 말투 앞 이 글자 수 안에 용어가 있어야 '뜻 질문'으로 본다(다른 질문에 용어만 섞인 경우를 거른다)
 # v0.2b: 용어 바로 뒤에 붙는 짧은 뜻 말투("소상공인 범위", "협동조합의 의미", "마을기업 설명해줘", "청년이란 몇 살").
@@ -180,6 +182,16 @@ def _emit(kind: str, **data) -> None:
 
 def _has_profile(profile: dict | None) -> bool:
     return any(v not in (None, "", []) for v in (profile or {}).values())
+
+
+def graph_part(q: str) -> str:
+    """'경기도 지역 공고 중 예비창업자 대상인 공고의 신청 방법 알려줘' → '… 대상인 공고 찾아줘'.
+    그래프 질의와 공고 질의가 이어질 때 그래프 쪽에는 공고를 찾는 부분만 넘긴다(Cypher가 내용 질문에 거절하지 않게, 2026-12-14)."""
+    m = _QA.search(q)
+    if not m or m.start() < 4:
+        return q
+    head = re.sub(r"(의|에서|에|은|는|이|가|을|를|과|와)?\s*$", "", q[:m.start()].rstrip())
+    return f"{head} 찾아줘" if head else q
 
 
 def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_term: Callable[[str], bool]) -> tuple[list[str] | None, str, str]:
@@ -304,7 +316,10 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             return req
         if name == "graph_query":  # 지목 공고(또는 지시어로 가리킨 공고 하나)가 있으면 $notice_id로 쓴다
             nid = s.get("notice_id") or (ref[0] if len(ref) == 1 else None)
-            return {**base, "notice_id": nid}
+            req = {**base, "notice_id": nid}
+            if "notice_qa" in s.get("plan", [])[s.get("step", 0) + 1:]:  # 내용은 뒤 단계가 답한다: 공고 찾는 부분만
+                req["question"] = graph_part(base["question"])
+            return req
         return base
 
     def _runner_failed(s: OrchState, name: str, step: int, asked: bool, why: str) -> dict:
