@@ -202,9 +202,10 @@ class FlowTest(unittest.TestCase):
         class G(FakeGraph):
             def read_cypher(self, query, params=None):
                 return [{"notice_id": "B:1", "deadline": None, "apply_status_kind": "UNTIL_BUDGET_EXHAUSTED"}]
-        rows = [{"notice_id": "B:1", "title": "A"}]
-        fill_deadlines(G(), rows)
-        self.assertEqual(rows, [{"notice_id": "B:1", "title": "A", "apply_status_kind": "UNTIL_BUDGET_EXHAUSTED"}])
+        rows = [{"notice_id": "B:1", "title": "A"}, {"notice_id": "B:1", "title": "A", "deadline": None}]
+        fill_deadlines(G(), rows)  # 모델이 deadline 열을 null로 돌려줘도 채운다
+        self.assertEqual(rows[0], {"notice_id": "B:1", "title": "A", "apply_status_kind": "UNTIL_BUDGET_EXHAUSTED"})
+        self.assertEqual(rows[1]["apply_status_kind"], "UNTIL_BUDGET_EXHAUSTED")
 
     def test_deadline_fill_failure_keeps_rows(self):
         from agent.rag.text2cypher import fill_deadlines
