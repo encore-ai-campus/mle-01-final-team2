@@ -255,6 +255,14 @@ class TestEvalCragScore(unittest.TestCase):
         self.assertEqual(done, ["해외 전시회 지원으로는 「[부산] 2026년 해외전시회 참가 지원」이 있습니다. [B#elig:0]"])
         self.assertEqual(rest, "다음 문장")
 
+    def test_dates_do_not_split_sentences(self):
+        """2026-12-14: '2020. 12. 31.'·'2020.12.31.' 날짜에서 문장이 잘렸다. 숫자 바로 뒤 마침표에서는 끊지 않는다."""
+        from agent.guards import split_sentences
+
+        done, rest = split_sentences("지원은 2020. 12. 31. 이전 설비가 대상입니다.[A#x:1] 기간은 2026.12.14.까지입니다. 다음")
+        self.assertEqual(done, ["지원은 2020. 12. 31. 이전 설비가 대상입니다.[A#x:1]", "기간은 2026.12.14.까지입니다."])
+        self.assertEqual(rest, "다음")
+
     def test_spaced_citation_is_normalized(self):
         """운영(2026-12-02)에서 모델이 [ id ]처럼 빈칸을 넣어 인용이 날 글자로 보였다. 가드 전에 빈칸을 지운다."""
         from agent.guards import CITATION, normalize_citations, sentence_guard, split_sentences
