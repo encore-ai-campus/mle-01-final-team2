@@ -113,6 +113,12 @@ class HybridRetriever:
             # 벡터를 어디서 읽었나: supabase(시작할 때 내려받음) / file(서버 파일 색인)
             "source": getattr(self, "source", "file") if dense is not None else None,
             "last_error": self.last_error,
+            # 그래프 신호(RAG_GRAPH_BOOST): 끔이면 None, 켜져 있으면 가중치와 색인 출처(neo4j / file)
+            "graph_boost": (
+                {"weight": self.graph_boost.weight, "index": getattr(self.graph_boost.index, "source", "file")}
+                if self.graph_boost is not None
+                else None
+            ),
         }
 
     def _set_error(
@@ -738,8 +744,12 @@ def from_env(
     chunks: list[dict],
     bm25,
     cfg: EmbedConfig | None = None,
+    graph_repo=None,
 ) -> HybridRetriever:
-    """호환되는 인덱스와 임베딩 설정이 있을 때 Dense를 활성화한다."""
+    """호환되는 인덱스와 임베딩 설정이 있을 때 Dense를 활성화한다.
+
+    graph_repo: Neo4j 읽기 전용 저장소(boost_rows). RAG_GRAPH_BOOST가 켜져 있으면 그래프 신호 색인을 여기서 만든다
+    (없거나 실패하면 data/graph 파일, RAG_GRAPH_SOURCE로 고른다)."""
 
     from .embedder import config_from_env
 
@@ -854,7 +864,8 @@ def from_env(
     weight = float(os.getenv("RAG_GRAPH_BOOST", "0") or 0)
     if weight:
         from .graph_boost import load as load_graph_boost
-        retriever.graph_boost = load_graph_boost(weight, cfg.rrf_k)
-        log.info("graph boost %s (w=%s)", "on" if retriever.graph_boost else "off", weight)
+        retriever.graph_boost = load_graph_boost(weight, cfg.rrf_k, repo=graph_repo)
+        log.info("graph boost %s (w=%s, index=%s)", "on" if retriever.graph_boost else "off", weight,
+                 retriever.graph_boost.index.source if retriever.graph_boost else None)
 
     return retriever

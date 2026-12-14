@@ -115,6 +115,35 @@ Q_EVIDENCE = f"""MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDI
                 ORDER BY notice_id, cond_id, concept"""
 
 
+# 검색 그래프 신호 색인(agent/rag/graph_boost.py, 2026-12-14). 시작 때 한 번 읽는다. 질문마다 묻지 않는다.
+# 공고 → 요건 → 조건 → 개념만 본다. 파일 버전은 자식 조건(HAS_CHILD)도 따라가지만 지금 내보내기·Aura 모두 그 관계가 없다
+# (없는 관계 이름을 쓰면 Aura가 시작할 때마다 경고를 낸다). 생기면 여기에 -[:HAS_CHILD*0..3]->를 더한다.
+Q_BOOST = {
+    "concepts": """MATCH (k:Concept) RETURN k.concept_id AS id, k.name AS name, (k:Region OR k.scheme = 'REGION') AS region""",
+    "within": """MATCH (a:Concept)-[:WITHIN]->(b:Concept) RETURN a.concept_id AS child, b.concept_id AS parent""",
+    "cats": """MATCH (n:Notice)-[:IN_SUPPORT_CATEGORY]->(x:SupportCategory) RETURN n.notice_id AS notice_id, x.name AS cat""",
+    "about": """MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(k:Concept)
+                RETURN DISTINCT n.notice_id AS notice_id, k.concept_id AS concept_id""",
+}
+
+
+# 공고 질의 답변 근거용 공고 조건(agent/rag/graph_facts.py, 2026-12-14). 조건의 정형 값·출처·검수 여부와
+# 개념 이름(지역은 전체 이름), 개념 정의가 인용한 법령 조항을 함께 읽는다. 판정은 하지 않는다.
+Q_NOTICE_FACTS = f"""MATCH (n:Notice)-[:HAS_REQUIREMENT]->(q:Requirement)-[:HAS_CONDITION]->(c:Condition)
+                     WHERE n.notice_id IN $ids AND c.attribute IN $attrs
+                     OPTIONAL MATCH (c)-[:ABOUT]->(k:Concept)
+                     OPTIONAL MATCH (k)-[:IS_A*0..2]->(k2:Concept)-[:DEFINED_BY]->(d:Definition)
+                     OPTIONAL MATCH (d)-[:CITES_LAW]->(a:LawArticle|LawAppendix)-[:PART_OF]->(l:ExternalLaw)
+                     WITH n, q, c, k, k2, d, l, {PROVISION}
+                     RETURN n.notice_id AS notice_id, q.kind AS req_kind, c.cond_id AS cond_id, c.attribute AS attribute,
+                            c.operator AS operator, c.value AS value, c.negate AS negate, c.strength AS strength,
+                            c.evidence_source AS evidence_source, c.reviewed AS reviewed,
+                            collect(DISTINCT coalesce(k.full_name, k.name)) AS concepts,
+                            collect(DISTINCT CASE WHEN d IS NULL THEN null ELSE {{term: d.term, defined_concept: k2.name,
+                                law_name: l.name, law_url: l.source_url, article_no: article_no, article_title: article_title}} END) AS basis
+                     ORDER BY notice_id, attribute, cond_id"""
+
+
 class GraphUnavailable(RuntimeError):
     pass
 
@@ -226,6 +255,16 @@ class Neo4jGraphRepository:
         if not concept_ids:
             return []
         return self._read(Q_DEFS, ids=list(set(concept_ids)))
+
+    def notice_facts(self, notice_ids: list[str], attributes: list[str]) -> list[dict]:
+        """공고들의 신청 조건(정형 값·출처·검수 여부·개념·정의 법령). 공고 질의 답변의 그래프 근거로 쓴다."""
+        if not notice_ids or not attributes:
+            return []
+        return self._read(Q_NOTICE_FACTS, ids=list(dict.fromkeys(notice_ids)), attrs=list(attributes))
+
+    def boost_rows(self) -> dict[str, list[dict]]:
+        """검색 그래프 신호 색인 재료(개념·지역 계층·공고 분야·공고 개념). 읽기 전용 질의 4번."""
+        return {name: self._read(query) for name, query in Q_BOOST.items()}
 
     def notice_subgraph(self, notice_id: str, user_region: str | None = None) -> dict:
         """그래프 화면용 노드·간선. 공고가 없으면 nodes가 빈 목록이다."""
