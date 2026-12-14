@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GRID = [round(0.30 + 0.02 * i, 2) for i in range(21)]  # 0.30 ~ 0.70
-CURRENT = 0.50
+CURRENT = 0.44  # 운영값(agent/agents/notice_qa.py DENSE_MIN, 2026-12-14)
 
 
 # ---------------------------------------------------------------- 계산(모델·검색 없음, 시험 대상)
