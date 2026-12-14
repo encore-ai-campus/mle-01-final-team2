@@ -30,7 +30,8 @@ DIR = ROOT / "data" / "eval" / "routing" / "v1"
 DRAFT = DIR / "cases_draft.jsonl"
 REVIEWED = DIR / "cases.jsonl"  # 사람 검수 반영본(merge가 만든다). 있으면 이것을 기본으로 쓴다
 CASES = REVIEWED if REVIEWED.exists() else DRAFT
-ROUTES = ["definition", "notice_qa", "eligibility", "eligibility+notice_qa", "eligibility+definition", "notice_qa+definition", "none"]
+ROUTES = ["definition", "notice_qa", "eligibility", "eligibility+notice_qa", "eligibility+definition", "notice_qa+definition",
+          "graph_query", "graph_query+notice_qa", "none"]
 VERDICTS = ["맞음", "수정", "삭제"]
 PROFILE = {"region": "서울", "biz_years": 2, "company_type": "개인사업자"}  # 조건 폼을 채웠을 때의 대표 값(판정에는 쓰지 않는다)
 NOTICE_ID = "EVAL:NOTICE"
@@ -130,7 +131,7 @@ async def run(args) -> dict:
 CAT_KO = {"DEF": "용어 뜻", "QA": "공고 내용(일반)", "QA_NOTICE": "공고 내용(공고 지목)", "JUDGE_NOTICE": "자격 판정(공고 지목)",
           "JUDGE_AND_QA": "판정+내용(공고 지목)", "FIND": "공고 찾기", "FIND_AND_QA": "찾기+내용", "PROFILE": "조건 폼 채운 상태",
           "MIXED": "용어 뜻+다른 질문", "OOS": "잡담·범위 밖"}
-ROUTE_KO = {"definition": "법령 정의", "notice_qa": "공고 질의", "eligibility": "자격 판정", "none": "부르지 않음"}
+ROUTE_KO = {"definition": "법령 정의", "notice_qa": "공고 질의", "eligibility": "자격 판정", "graph_query": "그래프 조회", "none": "부르지 않음"}
 
 
 def route_ko(plan: list[str]) -> str:

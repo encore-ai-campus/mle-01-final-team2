@@ -533,6 +533,15 @@ class TestAnswerCheckReflect(unittest.TestCase):
 class TestGraphRuleRouting(unittest.TestCase):
     """명세 G2(2026-12-13): 관계·근거 법령·조건 조합 질문은 규칙으로 graph_query. 비슷한 낱말의 다른 질문은 그대로."""
 
+    def test_graph_part_strips_content_question(self):
+        """그래프+내용 질문이면 그래프 단계에는 공고 찾는 부분만 넘긴다(2026-12-14, Cypher가 내용 질문에 거절하던 것)."""
+        from agent.orchestrator import graph_part
+
+        self.assertEqual(graph_part("경기도 지역 공고 중 예비창업자 대상인 공고의 신청 방법 알려줘"),
+                         "경기도 지역 공고 중 예비창업자 대상인 공고 찾아줘")
+        self.assertEqual(graph_part("신청 방법 알려줘"), "신청 방법 알려줘")
+        self.assertEqual(graph_part("같은 기관 공고 보여줘"), "같은 기관 공고 보여줘")
+
     GRAPH = (
         "같은 기관에서 낸 다른 공고 중에 사회적기업이 신청할 수 있는 거",
         "이 공고 낸 기관의 다른 모집 공고 중 1인 창조기업 대상인 거 있어?",

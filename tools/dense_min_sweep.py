@@ -90,7 +90,7 @@ def sweep(raw: dict, qrels: dict[str, dict[str, int]], split: dict) -> dict:
     by["all"] = rows
     grid = {name: [evaluate(rs, qrels, t) for t in GRID] for name, rs in by.items()}
     best = pick(grid["dev"])
-    at = lambda name, t: next(r for r in grid[name] if r["t"] == t)  # noqa: E731
+    at = lambda name, t: next(r for r in grid[name] if r["t"] == t)
     return {"meta": raw.get("meta", {}), "grid": grid, "chosen_on_dev": best["t"],
             "compare": {name: {"current": at(name, CURRENT), "chosen": at(name, best["t"])} for name in ("dev", "test", "all")},
             "dense_top1": {r["qid"]: {"kind": r["kind"], "pass1": max((h.get("dense") or 0) for h in r["pass1"]) if r["pass1"] else 0,
@@ -103,7 +103,35 @@ def _paths():
     sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
 
-async def collect(out: Path) -> dict:
+class _LocalST:
+    """ft-nat 질의 임베딩을 로컬 sentence-transformers로(HF 캐시 전용, 내려받지 않음). 운영 임베딩 서버와 같은 모델·접두어."""
+
+    def __init__(self, model_id: str, query_prefix: str):
+        os.environ.setdefault("HF_HUB_OFFLINE", "1")
+        from sentence_transformers import SentenceTransformer
+
+        self.cfg = type("Cfg", (), {"query_prefix": query_prefix, "doc_prefix": ""})()
+        self.model = SentenceTransformer(model_id, device="cpu")
+
+    def embed(self, texts, prefix: str = "") -> list[list[float]]:
+        return self.model.encode([prefix + t for t in texts], normalize_embeddings=True).tolist()
+
+
+def _ftnat_retriever(eng):
+    """운영 검색(ft-nat 768, RRF k=30, w_bm25=1, w_dense=8)을 로컬에서: 청크 벡터는 embedding_compare 캐시, 질의는 로컬 모델."""
+    import numpy as np
+
+    from agent.rag.dense import DenseIndex
+    from agent.rag.hybrid import HybridRetriever
+
+    d = ROOT / "data/eval/embedding_compare/embeddinggemma-2-ft-nat"
+    meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+    dense = DenseIndex(json.loads((d / "ids.json").read_text(encoding="utf-8")), np.load(d / "vectors.npy"), {"dim": meta["dim"]})
+    emb = _LocalST("blanden77/jiwongak-embeddinggemma-2-ft-nat", meta["query_prefix"])
+    return HybridRetriever(eng.chunks, eng.bm25, dense, emb, k=30, w_bm25=1.0, w_dense=8.0)
+
+
+async def collect(out: Path, embed: str = "openai") -> dict:
     _paths()
     os.environ.setdefault("LLM_ALLOW_EXTERNAL_ANSWER", "1")
     import eval_crag as ec
@@ -117,12 +145,15 @@ async def collect(out: Path) -> dict:
     from tools.graphrag.engine import Engine
 
     eng = Engine()
-    key = load_key()
-    cfg = EmbedConfig("https://api.openai.com/v1", "text-embedding-3-small", key, 512, ROOT / "data" / "index")
-    dense = DenseIndex.load(cfg.index_path)
-    if not key or dense is None:
-        raise SystemExit("임베딩 키나 벡터 색인이 없어 하이브리드 검색을 할 수 없다")
-    retr = HybridRetriever(eng.chunks, eng.bm25, dense, Embedder(cfg))
+    if embed == "ftnat":  # 명세 G6(2026-12-14): 운영 임베딩(ft-nat)으로 다시 잰다
+        retr = _ftnat_retriever(eng)
+    else:
+        key = load_key()
+        cfg = EmbedConfig("https://api.openai.com/v1", "text-embedding-3-small", key, 512, ROOT / "data" / "index")
+        dense = DenseIndex.load(cfg.index_path)
+        if not key or dense is None:
+            raise SystemExit("임베딩 키나 벡터 색인이 없어 하이브리드 검색을 할 수 없다")
+        retr = HybridRetriever(eng.chunks, eng.bm25, dense, Embedder(cfg))
     router = ec.CountingRouter(load_router())
     allowed = {n["notice_id"] for n in eng.notices if eng.is_open(n)}
     queries = ec.load_jsonl(ec.EVAL_DIR / "queries.jsonl")
@@ -146,7 +177,7 @@ async def collect(out: Path) -> dict:
         rows.append({"qid": q["qid"], "kind": q["kind"], "query": q["query"], "rewrite": new[:200],
                      "mode1": r1["mode"], "mode2": r2["mode"], "pass1": view(r1), "pass2": view(r2)})
     raw = {"meta": {"questions": len(rows), "top_k": TOP_K, "allowed_open_notices": len(allowed),
-                    "llm_calls": getattr(router, "calls", None), "data": "cleaned LATEST(로컬)"}, "rows": rows}
+                    "llm_calls": getattr(router, "calls", None), "data": "cleaned LATEST(로컬)", "embed": embed}, "rows": rows}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(raw, ensure_ascii=False, indent=1), encoding="utf-8")
     return raw
@@ -157,12 +188,13 @@ def main(argv: list[str] | None = None) -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("collect")
     c.add_argument("--out", required=True)
+    c.add_argument("--embed", choices=["openai", "ftnat"], default="openai", help="ftnat: 운영 임베딩(로컬 모델+청크 벡터 캐시)")
     s = sub.add_parser("sweep")
     s.add_argument("--raw", required=True)
     s.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     if a.cmd == "collect":
-        raw = asyncio.run(collect(Path(a.out)))
+        raw = asyncio.run(collect(Path(a.out), a.embed))
         print(f"질문 {raw['meta']['questions']}개 수집, 모델 호출 {raw['meta']['llm_calls']}")
         return
     _paths()
