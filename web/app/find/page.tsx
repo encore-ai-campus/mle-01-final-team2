@@ -14,15 +14,15 @@ import Pager from "@/components/Pager";
 import ProfileFields from "@/components/ProfileFields";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch, useAuth } from "@/lib/auth";
-import { ATTR, REASON, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, safeUrl } from "@/lib/labels";
-import { reasonParts } from "@/lib/reason";
+import { ATTR, REVIEW_PENDING_REASONS, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, reasonLabel, safeUrl } from "@/lib/labels";
+import { hintText, reasonParts } from "@/lib/reason";
 import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
 import { clampPage, pageCount, withPage } from "@/lib/paging";
 import { EMPTY_PROFILE, hasPII, isIndividual, loadProfile, saveProfile, toApiProfile, type ProfileForm } from "@/lib/profile";
 
 type Cond = { cond_id: string; attribute: string; status: string; strength: string; reason: string };
 // 확인 필요 공고에서 사용자가 직접 볼 항목(백엔드가 주면 보인다)
-type CheckItem = { kind?: string; text: string; source_chunk_id?: string | null; user_value_hint?: string | null };
+type CheckItem = { kind?: string; label?: string; text: string; source_chunk_id?: string | null; user_value_hint?: string | null };
 type Result = {
   notice_id: string;
   verdict: string;
@@ -103,11 +103,30 @@ function profileSummary(f: ProfileForm, sido: string | null | undefined): string
   return out.length ? out.join(" · ") : "입력한 조건 없음(모두 모름)";
 }
 
+/** '직접 확인할 항목' 한 줄: [종류] 원문 문장, 그 아래 내 입력값(비교용, 충족 판정 아님), 근거 원문 링크 */
+function CheckLine({ x, noticeId }: { x: CheckItem; noticeId: string }) {
+  return (
+    <li>
+      {x.label && <span className="check-kind">{x.label}</span>}
+      {x.text}
+      {(x.user_value_hint || x.source_chunk_id) && (
+        <div className="check-sub">
+          {x.user_value_hint && <span title="내가 입력한 값입니다. 원문 문장과 비교해 보세요(자동 판정 아님)">{hintText(x.user_value_hint)}</span>}
+          {x.source_chunk_id && (
+            <Link href={`/notices/${encodeURIComponent(noticeId)}?tab=source&chunk=${encodeURIComponent(x.source_chunk_id)}`}>근거 원문 보기</Link>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
 /** 판정을 가른 사유: 미충족 조건 → 모르는 조건 → 공고 단위 사유 순 */
 function decisive(r: Result): string[] {
   const bad = r.conditions.filter((c) => c.status === "UNSATISFIED").map((c) => `${ATTR[c.attribute] ?? c.attribute}: ${c.reason}`);
   const unknown = r.conditions.filter((c) => c.status === "UNKNOWN" && c.strength === "hard").map((c) => `${ATTR[c.attribute] ?? c.attribute}: ${c.reason}`);
-  const why = r.reasons.map((x) => REASON[x] ?? x);
+  // '검수 전' 사유는 거의 모든 공고에 붙어 결과 위에 한 번만 알린다(카드마다 반복하지 않음). 모르는 코드는 보이지 않는다
+  const why = r.reasons.filter((x) => !REVIEW_PENDING_REASONS.has(x)).map(reasonLabel).filter(Boolean);
   return [...bad, ...unknown, ...why].slice(0, 3);
 }
 
@@ -324,14 +343,7 @@ export default function FindPage() {
 
       <DeadlineReminder />
 
-      <div className="row tabs" role="tablist" aria-label="공고 유형">
-        <button type="button" role="tab" aria-selected="true" className="tab on">
-          지원사업
-        </button>
-        <button type="button" role="tab" aria-selected="false" className="tab" disabled title="입찰공고 판정은 준비 중입니다">
-          입찰공고(준비 중)
-        </button>
-      </div>
+      {/* '입찰공고(준비 중)' 탭은 누를 수 없는데 기능처럼 보여 뺐다(2026-12-15). 나라장터를 다시 싣게 되면 탭을 되살린다 */}
 
       {!formOpen && (
         <section className="panel profile-summary" id="profile-form">
@@ -365,7 +377,7 @@ export default function FindPage() {
           </span>
         </div>
         <div className="muted">
-          비워 둔 칸은 &lsquo;모름&rsquo;입니다. 조건은 이 브라우저 탭에만 남고 서버에 저장하지 않습니다. &lsquo;이 조건 저장&rsquo;은 이 기기 브라우저에만 저장하며 서버로 보내지 않습니다.
+          비워 둔 칸은 &lsquo;모름&rsquo;으로 봅니다. 입력한 조건은 서버에 저장하지 않습니다(&lsquo;이 조건 저장&rsquo;은 이 기기에만 보관).
         </div>
         {condNote && (
           <div className="muted" role="status">
@@ -380,11 +392,11 @@ export default function FindPage() {
         <div className="grid">
           <label>
             검색어(공고명·내용)
-            <input id="query-input" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={500} placeholder="비우면 판정만" />
+            <input id="query-input" aria-label="검색어(공고명·내용)" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={500} placeholder="비우면 판정만" />
           </label>
           <label>
             출처
-            <select value={source} onChange={(e) => setSource(e.target.value)}>
+            <select aria-label="출처" value={source} onChange={(e) => setSource(e.target.value)}>
               <option value="">전체</option>
               <option value="BIZINFO">기업마당</option>
               <option value="KSTARTUP">K-Startup</option>
@@ -482,16 +494,23 @@ export default function FindPage() {
             </div>
           </div>
           <div className="muted">
-            모집 중 공고 {resp.evaluated.toLocaleString()}건을 판정했습니다{resp.individual_filter ? "(개인 신청 기준)" : ""} ·{" "}
-            {Object.entries(resp.counts)
-              .map(([k, v]) => `${VERDICT_MARK[k] ?? k} ${v.toLocaleString()}`)
-              .join(" · ")}
-          </div>
-          <div className="muted">
+            모집 중 공고 {resp.evaluated.toLocaleString()}건을 판정했습니다{resp.individual_filter ? "(개인 신청 기준)" : ""}
+            {(resp.counts.NOT_ELIGIBLE ?? 0) > 0 ? ` · ${VERDICT_MARK.NOT_ELIGIBLE} ${(resp.counts.NOT_ELIGIBLE ?? 0).toLocaleString()}건은 판정 사유만 보입니다` : ""}.{" "}
             {resp.results.length
-              ? `아래에는 관련도가 높은 ${resp.results.length}건을 보입니다(최대 ${TOP}건). 조건 미충족 공고는 판정 사유만 보입니다.`
+              ? resp.results.length >= TOP
+                ? `관련도가 높은 ${TOP}건만 보입니다. 검색어(예: 수출, 시제품, 채용)를 넣거나 조건을 더 채우면 좁혀집니다.`
+                : `관련도순으로 ${resp.results.length}건을 보입니다.`
               : "보여 드릴 공고가 없습니다. 아래 안내를 보세요."}
           </div>
+          {(() => {
+            const pending = resp.results.filter((r) => r.verdict !== "NOT_ELIGIBLE" && r.reasons.some((x) => REVIEW_PENDING_REASONS.has(x))).length;
+            return pending > 0 ? (
+              <div className="banner info">
+                {pending === resp.results.filter((r) => r.verdict !== "NOT_ELIGIBLE").length ? "보이는 공고는 모두" : `보이는 공고 중 ${pending}건은`} 본문 자격 요건을 아직 검수하지 않아
+                &lsquo;확인 필요&rsquo;로 나옵니다. 카드의 &lsquo;직접 확인할 항목&rsquo;과 근거 원문을 함께 보세요.
+              </div>
+            ) : null;
+          })()}
           {!!resp.excluded_other_region && resp.excluded_other_region > 0 && !includeOther && (
             <div className="banner info">
               다른 지역 공고 {resp.excluded_other_region.toLocaleString()}건은 제외했습니다.{" "}
@@ -522,11 +541,6 @@ export default function FindPage() {
               >
                 내 지역만 보기
               </button>
-            </div>
-          )}
-          {resp.results.length >= TOP && (
-            <div className="muted">
-              결과가 많아 관련도가 높은 {TOP}건만 보입니다. 검색어(예: 수출, 시제품, 채용)를 넣거나 조건을 더 채우면 좁혀집니다.
             </div>
           )}
           {individual && (
@@ -685,19 +699,10 @@ export default function FindPage() {
               )}
               {r.verdict === "NEEDS_CHECK" && checklist.length > 0 && (
                 <div className="checklist">
-                  <strong>직접 확인할 항목 {checklist.length}개</strong>
+                  <strong>원문에서 직접 확인할 항목 {checklist.length}개</strong>
                   <ul>
                     {checklist.slice(0, CHECK_SHOWN).map((x, i) => (
-                      <li key={i}>
-                        {x.text}
-                        {x.user_value_hint && <span className="muted"> — {x.user_value_hint}</span>}
-                        {x.source_chunk_id && (
-                          <>
-                            {" "}
-                            <Link href={`/notices/${encodeURIComponent(r.notice_id)}?tab=source&chunk=${encodeURIComponent(x.source_chunk_id)}`}>근거 원문</Link>
-                          </>
-                        )}
-                      </li>
+                      <CheckLine key={i} x={x} noticeId={r.notice_id} />
                     ))}
                   </ul>
                   {checklist.length > CHECK_SHOWN && (
@@ -705,31 +710,22 @@ export default function FindPage() {
                       <summary>나머지 {checklist.length - CHECK_SHOWN}개 더 보기</summary>
                       <ul>
                         {checklist.slice(CHECK_SHOWN).map((x, i) => (
-                          <li key={i}>
-                            {x.text}
-                            {x.user_value_hint && <span className="muted"> — {x.user_value_hint}</span>}
-                            {x.source_chunk_id && (
-                              <>
-                                {" "}
-                                <Link href={`/notices/${encodeURIComponent(r.notice_id)}?tab=source&chunk=${encodeURIComponent(x.source_chunk_id)}`}>근거 원문</Link>
-                              </>
-                            )}
-                          </li>
+                          <CheckLine key={i} x={x} noticeId={r.notice_id} />
                         ))}
                       </ul>
                     </details>
                   )}
                 </div>
               )}
-              {/* 행동(상세·질문·신청서 만들기)을 앞에, 나머지 탭은 작은 링크로. 신청서 만들기는 2026-12-08 사용자 결정으로 다시 보인다(팀 검토 전) */}
+              {/* 큰 버튼은 공고 상세·질문 둘만, 나머지는 작은 링크로(2026-12-15 화면 정리). 신청서 만들기는 2026-12-08 사용자 결정대로 계속 보인다 */}
               <div className="row card-actions">
                 <Link href={href("source")} className="btn">
                   공고 상세
                 </Link>
                 <AskButton noticeId={r.notice_id} title={title} className="btn primary" />
-                <Link href={`/apply/${encodeURIComponent(r.notice_id)}`} className="btn">신청서 만들기</Link>
                 <span className="card-sublinks">
-                  <Link href={href("verify")}>조건별 검증</Link> · <Link href={href("reasoning")}>추론 과정</Link>
+                  <Link href={href("verify")}>조건별 검증</Link> · <Link href={href("reasoning")}>추론 과정</Link> ·{" "}
+                  <Link href={`/apply/${encodeURIComponent(r.notice_id)}`}>신청서 만들기</Link>
                 </span>
               </div>
             </section>

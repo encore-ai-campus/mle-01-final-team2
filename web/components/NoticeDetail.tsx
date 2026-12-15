@@ -18,8 +18,9 @@ import {
   ATTR,
   DISCLAIMER,
   PII_WARNING,
-  REASON,
+  REVIEW_PENDING_REASONS,
   SOURCE,
+  reasonLabel,
   STATUS_MARK,
   VALUE_SOURCE,
   VERDICT_MARK,
@@ -34,6 +35,8 @@ import { loadRegions, regionName, type Region } from "@/lib/regions";
 import { EMPTY_PROFILE, loadProfile, saveProfile, toApiProfile, toChatProfile, type ProfileForm } from "@/lib/profile";
 import { DOC_LABEL, listDocs, requiredDocs } from "@/lib/documents";
 import { noticeSummary } from "@/lib/summary";
+import { amountLabel } from "@/lib/noticeQuery";
+import { dedupeRelated } from "@/lib/related";
 import type { AgentEvent } from "@/lib/sse";
 
 export type DetailTab = "source" | "verify" | "reasoning";
@@ -61,6 +64,7 @@ type Detail = {
   d_day?: number | null;
   target?: string | null;
   related_group_id?: string | null;
+  support_amount_max?: number | null; // 목록 카드의 '최대 …만원'과 같은 값(지원 내용 글에서 어림)
 };
 // GET /api/notices/{id}/related(백엔드 추가 예정). 모양이 정해지기 전이라 칸 이름을 넓게 받는다
 type Related = {
@@ -211,7 +215,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
         if (!r.ok) return setRelated(null);
         const d = (await r.json().catch(() => null)) as unknown;
         const list = Array.isArray(d) ? d : ((d as { items?: unknown; related?: unknown } | null)?.items ?? (d as { related?: unknown } | null)?.related);
-        setRelated(Array.isArray(list) ? (list as Related[]).filter((x) => x && typeof x.notice_id === "string" && x.notice_id !== id) : null);
+        setRelated(Array.isArray(list) ? dedupeRelated((list as Related[]).filter((x) => x && typeof x.notice_id === "string" && x.notice_id !== id)) : null);
       })
       .catch(() => setRelated(null));
     return () => ctl.abort();
@@ -329,11 +333,11 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
             </span>
           </div>
           <div className="meta">
-            {detail.organization ?? "기관 미상"}
+            {detail.organization ?? "주관 기관 원문 확인"}
             {detail.category ? ` · ${detail.category}` : ""}
             {(detail.region_label ?? detail.region) ? ` · 지역 ${detail.region_label ?? detail.region}` : ""} · 접수 {period(detail.application_start, detail.deadline)}
             <br />
-            출처 {SOURCE[detail.source_system] ?? detail.source_system} · 수집 {detail.fetched_at ? day(detail.fetched_at) : "미상"}
+            출처 {SOURCE[detail.source_system] ?? detail.source_system} · 수집 {detail.fetched_at ? day(detail.fetched_at) : "시각 정보 없음"}
             {detail.detail_url && (
               <>
                 {" · "}
@@ -364,7 +368,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
         </section>
       )}
 
-      {detail && <AtAGlance detail={detail} verdict={verdict} check={check} />}
+      {detail && <AtAGlance detail={detail} />}
       {detail && <DocChecklist detail={detail} uid={session?.user.id ?? null} />}
 
       {/* 판정 요약 막대: 판정 배지와 조건 개수. 예외 배지(.ex-badge)와 모양이 다르다 */}
@@ -375,7 +379,12 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
             <span className={`badge ${verdict}`}>{VERDICT_MARK[verdict] ?? verdict}</span>{" "}
             <ProvisionalTag on={check.result.provisional} />{" "}
             {rows.length === 0 ? (
-              <span>이 공고 원문에서 자동으로 따질 자격 조건을 찾지 못했습니다. 아래 원문에서 신청 대상을 직접 확인하세요.</span>
+              <span>
+                {check.result.reasons.some((x) => REVIEW_PENDING_REASONS.has(x))
+                  ? "이 공고의 자격 요건은 아직 검수 전이라 자동으로 판정하지 않았습니다."
+                  : "이 공고 원문에서 자동으로 따질 자격 조건을 찾지 못했습니다."}{" "}
+                아래 원문에서 신청 대상을 직접 확인하세요.
+              </span>
             ) : (
               <>
                 <span>
@@ -420,8 +429,13 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
         <section className="panel" role="tabpanel">
           <h2>원문</h2>
           <div className="muted">
-            정리된 원문 구역입니다. 판정 근거로 쓴 문구는 <mark>표시</mark>합니다. 출처 {SOURCE[detail?.source_system ?? ""] ?? "미상"} · 수집{" "}
-            {detail?.fetched_at ? day(detail.fetched_at) : "미상"}
+            정리된 원문 구역입니다. 판정 근거로 쓴 문구는 <mark>표시</mark>합니다.
+            {detail && (
+              <>
+                {" "}
+                출처 {SOURCE[detail.source_system] ?? detail.source_system} · 수집 {detail.fetched_at ? day(detail.fetched_at) : "시각 정보 없음"}
+              </>
+            )}
           </div>
           {unparsed && <StatusScreen code="REQ_UNPARSED" action={unparsedActions} />}
           {unparsed && reportOpen && (
@@ -583,7 +597,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
                 {verdict ? <span className={`badge ${verdict}`}>{VERDICT_MARK[verdict] ?? verdict}</span> : "—"}{" "}
                 <span className="muted">
                   조건을 요건별 AND·OR·예외 규칙에 따라 합친 뒤 필수·참고 강도와 검수 상태를 반영합니다. 최종 판정과 사유를 함께 확인하세요.
-                  {check?.result.reasons.length ? ` 사유: ${check.result.reasons.map((x) => REASON[x] ?? x).join(", ")}` : ""}
+                  {check?.result.reasons.length ? ` 사유: ${check.result.reasons.map(reasonLabel).filter(Boolean).join(", ")}` : ""}
                 </span>
               </div>
               {!!check?.result.requirements?.length && (
@@ -736,27 +750,29 @@ function DocChecklist({ detail, uid }: { detail: Detail; uid: string | null }) {
   );
 }
 
-function AtAGlance({ detail, verdict, check }: { detail: Detail; verdict: string | undefined; check: Checks | null }) {
+function AtAGlance({ detail }: { detail: Detail }) {
   const sum = useMemo(() => noticeSummary(detail.sections), [detail.sections]);
-  const unknown = check?.by_result.UNKNOWN ?? 0;
+  const none = <span className="muted">원문 확인</span>;
+  const listed = amountLabel(detail.support_amount_max);
   const rows: [string, React.ReactNode][] = [
-    ["지원 규모", sum.amount ? <>{sum.amount.text} <span className="muted">(지원 내용 중 가장 큰 금액, 원문 확인)</span></> : sum.benefitLine ?? "원문 확인"],
-    ["자부담", sum.selfPay ?? <span className="muted">원문에서 찾지 못함</span>],
-    ["신청 대상", detail.target ? (detail.target.length > 90 ? `${detail.target.slice(0, 90)}…` : detail.target) : "원문 확인"],
-    ["접수", <>{period(detail.application_start, detail.deadline)} {detail.is_open && <DdayBadge deadline={detail.deadline} dDay={detail.d_day} />}</>],
-    ["신청 방법", sum.method ?? "원문 확인"],
     [
-      "내 판정",
-      verdict ? (
+      "지원 규모",
+      sum.amount ? (
         <>
-          <span className={`badge ${verdict}`}>{VERDICT_MARK[verdict] ?? verdict}</span>
-          <ProvisionalTag on={check?.result.provisional} />
-          {unknown > 0 && <span className="muted"> · 직접 확인할 조건 {unknown}개</span>}
+          {sum.amount.text} <span className="muted">(지원 내용 중 가장 큰 금액, 원문 확인)</span>
+        </>
+      ) : listed ? (
+        <>
+          {listed} <span className="muted">(공고 글에서 어림, 원문 확인)</span>
         </>
       ) : (
-        <span className="muted">판정 전</span>
+        sum.benefitLine ?? none
       ),
     ],
+    ["자부담", sum.selfPay ?? none],
+    ["신청 대상", detail.target ? (detail.target.length > 90 ? `${detail.target.slice(0, 90)}…` : detail.target) : none],
+    ["접수", <>{period(detail.application_start, detail.deadline)} {detail.is_open && <DdayBadge deadline={detail.deadline} dDay={detail.d_day} />}</>],
+    ["신청 방법", sum.method ?? none],
   ];
   return (
     <section className="panel at-a-glance" aria-label="한눈에 보기">

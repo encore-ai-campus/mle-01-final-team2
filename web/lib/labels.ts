@@ -16,12 +16,23 @@ export const ATTR: Record<string, string> = {
   employee_count: "상시 근로자 수",
   revenue: "매출액",
 };
+// 판정 사유 코드(tools/graphrag/evaluator.py) → 화면 문구. 여기 없는 코드는 reasonLabel이 빈 문자열을 돌려 화면에 코드가 그대로 보이지 않게 한다
 export const REASON: Record<string, string> = {
-  REQ_UNPARSED: "본문·첨부 자격 요건을 자동으로 해석하지 못함",
+  REQ_UNPARSED: "본문·첨부 자격 요건을 아직 검수하지 않음",
   PROVISIONAL_PASS: "요건 검수 전이라 임시로 통과 처리함(자격 요건은 원문에서 확인)",
   UNKNOWN_CONDITION: "입력하지 않았거나 확인할 수 없는 조건이 있음",
   SOFT_CONDITION_UNSATISFIED: "권장 조건 일부를 충족하지 않음",
+  SCOPE_VARIES: "세부 사업마다 조건이 달라 원문 확인이 필요함",
+  REVIEW_STALE: "검수 뒤 공고 문구가 바뀌어 검수한 조건을 쓰지 않음",
+  GOLD_REQUIREMENTS_EMPTY: "자동으로 따질 자격 조건을 찾지 못함",
+  GOLD_COMPLETENESS_UNCONFIRMED: "자격 조건을 빠짐없이 옮겼는지 아직 확인하지 않음",
+  GOLD_LOGIC_INVALID: "자격 조건의 묶음(그리고·또는)을 확인하지 못함",
+  UNCONVERTED_REQUIRED_CONDITIONS: "자동으로 따질 수 없는 필수 조건이 있음",
 };
+/** 공고마다 붙는 '검수 전' 사유. 거의 모든 공고에 붙어 카드마다 보이면 정보가 없어서, 결과 위에 한 번만 알린다 */
+export const REVIEW_PENDING_REASONS = new Set(["REQ_UNPARSED", "GOLD_REQUIREMENTS_EMPTY", "GOLD_COMPLETENESS_UNCONFIRMED", "GOLD_LOGIC_INVALID"]);
+/** 판정 사유 코드 → 화면 문구. 모르는 코드는 ""(코드를 그대로 보이지 않는다) */
+export const reasonLabel = (code: string): string => REASON[code] ?? "";
 export const SOURCE: Record<string, string> = { BIZINFO: "기업마당", KSTARTUP: "K-Startup" };
 export const AGENT: Record<string, string> = {
   auto: "자동",

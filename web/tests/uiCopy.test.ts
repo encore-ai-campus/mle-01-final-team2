@@ -1,0 +1,60 @@
+// 2026-12-15 화면 문구 정리: 내부 코드가 화면에 보이지 않는지, 반복 문구·중복 줄이 빠지는지
+import { describe, expect, it } from "vitest";
+import { REVIEW_PENDING_REASONS, reasonLabel } from "@/lib/labels";
+import { hintText, reasonParts } from "@/lib/reason";
+import { dedupeRelated } from "@/lib/related";
+import { groupRegions } from "@/lib/regions";
+
+describe("reasonLabel", () => {
+  it("평가기 사유 코드는 한국어 문구로 바꾼다", () => {
+    expect(reasonLabel("GOLD_REQUIREMENTS_EMPTY")).toBe("자동으로 따질 자격 조건을 찾지 못함");
+    expect(reasonLabel("REQ_UNPARSED")).toContain("검수");
+  });
+  it("모르는 코드는 빈 문자열(코드를 그대로 보이지 않는다)", () => {
+    expect(reasonLabel("SOME_NEW_CODE")).toBe("");
+  });
+  it("검수 전 사유 묶음에 GOLD_REQUIREMENTS_EMPTY가 들어 있다", () => {
+    expect(REVIEW_PENDING_REASONS.has("GOLD_REQUIREMENTS_EMPTY")).toBe(true);
+    expect(REVIEW_PENDING_REASONS.has("UNKNOWN_CONDITION")).toBe(false);
+  });
+});
+
+describe("reasonParts", () => {
+  const base = { verdict: "NEEDS_CHECK", conditions: [], region_label: "서울", deadline: "2026-12-18", d_day: 3 };
+  it("확인 필요 공고에 '자동 판정으로 걸린 조건 없음'을 붙이지 않는다", () => {
+    expect(reasonParts(base, { userSido: "서울특별시" }).join(" ")).not.toContain("자동 판정으로 걸린 조건 없음");
+  });
+  it("마감은 카드 위 D-day와 겹쳐 넣지 않는다", () => {
+    expect(reasonParts(base, { userSido: "서울특별시" })).toEqual(["서울특별시 대상(구·군 범위는 원문 확인)"]);
+  });
+});
+
+describe("hintText", () => {
+  it("입력값 안내를 '내 입력 · …'로 줄인다", () => {
+    expect(hintText("입력한 소재지: 서울특별시")).toBe("내 입력 · 소재지: 서울특별시");
+    expect(hintText("중소기업확인서 보유로 입력했습니다")).toBe("내 입력 · 중소기업확인서 보유");
+    expect(hintText("중소기업 예정으로 입력했습니다")).toBe("내 입력 · 중소기업 예정");
+  });
+  it("미입력 안내는 그대로 둔다", () => {
+    expect(hintText("소재지를 입력하지 않았습니다")).toBe("소재지를 입력하지 않았습니다");
+  });
+});
+
+describe("dedupeRelated", () => {
+  it("제목(공백 무시)·지역·마감이 같으면 한 줄만", () => {
+    const list = [
+      { notice_id: "a", title: "2026년 청년일자리 도약장려금 참여기업 모집 공고", region_label: "전국", deadline: null },
+      { notice_id: "b", title: "2026년 청년일자리도약장려금 참여기업 모집 공고", region_label: "전국", deadline: null },
+      { notice_id: "c", title: "2026년 청년일자리도약장려금 참여기업 모집 공고", region_label: "서울", deadline: null },
+    ];
+    expect(dedupeRelated(list).map((x) => x.notice_id)).toEqual(["a", "c"]);
+  });
+});
+
+describe("groupRegions 순서", () => {
+  it("새 코드 시도는 서울 바로 다음이 아니라 맨 뒤에 둔다", () => {
+    const sido = (c: string, name: string) => ({ id: `REGION:${c}00000000`, name, full_name: name, level: "SIDO" });
+    const order = groupRegions([sido("50", "제주특별자치도"), sido("12", "전남광주통합특별시"), sido("26", "부산광역시"), sido("11", "서울특별시"), sido("51", "강원특별자치도")]).map((g) => g.sido.name);
+    expect(order).toEqual(["서울특별시", "부산광역시", "강원특별자치도", "제주특별자치도", "전남광주통합특별시"]);
+  });
+});

@@ -810,3 +810,8 @@ a.stat-card.urgent .stat-card-num { color: var(--bad); }
   .site-head a.brand { margin-right: 2px; gap: 0; font-size: 0; }
   .site-head a.nav-right { padding: 4px 8px; font-size: 12px; }
 }
+
+/* 2026-12-15 화면 문구 정리: 확인 항목의 종류 표시와 내 입력값 줄 */
+.check-kind { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 3px; border: 1px solid var(--warn-line); color: var(--warn); font-size: var(--fs-xs); font-weight: 700; vertical-align: 1px; }
+.check-sub { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; font-size: var(--fs-sm); color: var(--muted); }
+.checklist li + li { margin-top: 6px; }

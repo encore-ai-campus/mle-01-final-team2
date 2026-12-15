@@ -9,7 +9,7 @@ import type { AgentEvent } from "@/lib/sse";
 import { answerTokens, buildTurn, lawArticleLabel, UNPARSED, type Chunk, type NoticeView, type TurnView } from "@/lib/chat";
 import { OUTCOME, reasonText, sectionLabel } from "@/lib/chatLabels";
 import { DdayBadge, MaybeRegionNote } from "@/components/NoticeBits";
-import { AGENT, ATTR, day, REASON, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, VERDICT } from "@/lib/labels";
+import { AGENT, ATTR, day, reasonLabel, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, VERDICT } from "@/lib/labels";
 
 type Props = {
   events: AgentEvent[];
@@ -336,7 +336,7 @@ export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null, 
         <ul>
           {(n.verdict!.reasons as string[]).map((r, i) => (
             <li key={i}>
-              <span title={r}>{REASON[r] ?? (reasonText(r) || "확인이 필요한 조건이 있음")}</span>
+              <span title={r}>{reasonLabel(r) || reasonText(r) || "확인이 필요한 조건이 있음"}</span>
             </li>
           ))}
         </ul>

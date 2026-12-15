@@ -335,7 +335,7 @@ export default function HomeGraph() {
       </div>
       <p className="muted hg-help">
         노드를 끌어 당겨 보고(놓으면 제자리로), 휠·두 손가락으로 확대·축소하세요. 노드를 누르면 이어진 관계만 밝게 보이고, 공고는 한 번 더 누르면 상세로 갑니다.
-        {raw?.built_from ? ` 데이터: 그래프 적재본에서 고른 샘플(${raw.built_from.replace(/^data\/graph \((.*)\)$/, "$1 적재")}).` : ""}
+        {raw?.built_from ? ` 관계를 보여 주려고 고른 예시 공고입니다(${raw.built_from.replace(/^data\/graph \((.*)\)$/, "$1")} 기준). 최신 공고는 공고 찾기에서 보세요.` : ""}
       </p>
     </div>
   );
