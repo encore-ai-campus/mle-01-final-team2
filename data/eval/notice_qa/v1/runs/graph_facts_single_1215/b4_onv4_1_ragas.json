@@ -1,0 +1,754 @@
+{
+ "made_at": "2026-12-15T12:59:41",
+ "run": "data/eval/notice_qa/v1/runs/graph_facts_single_1215/b4_onv4_1.json",
+ "chunks": "data/cleaned/20261129/chunks.jsonl",
+ "run_crag": "single",
+ "run_qa_prompt": "current",
+ "judge_model": "gpt-6-luna",
+ "summary": {
+  "answerable": 43,
+  "judged": 42,
+  "judge_errors": 0,
+  "not_judged_abstained": 0,
+  "not_judged_no_model_answer": 1,
+  "faithfulness": 0.8413,
+  "answer_relevancy": 0.9405,
+  "answer_correctness": 0.7381,
+  "answer_correctness_all": 0.7209,
+  "correctness_labels": {
+   "correct": 24,
+   "partial": 14,
+   "incorrect": 4
+  }
+ },
+ "judge_tokens": {
+  "in": 56151,
+  "out": 9260
+ },
+ "judged": [
+  {
+   "qid": "Q001",
+   "faithfulness": 0.6667,
+   "claims": [
+    {
+     "claim": "창업한 지 2년 된 기업은 신청 대상에 해당합니다.",
+     "supported": false
+    },
+    {
+     "claim": "업력은 3년 미만이어야 합니다.",
+     "supported": true
+    },
+    {
+     "claim": "창업 2년은 3년 미만 조건을 충족합니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 0.5,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "2년 업력은 3년 미만 조건을 충족하지만, 대구지역 소재 여부와 공고일 기준 주민등록 또는 사업자등록, 입주 계약 후 1개월 이내 본사 이전 가능 여부 등 신청 조건이 빠졌습니다."
+  },
+  {
+   "qid": "Q005",
+   "faithfulness": 0.75,
+   "claims": [
+    {
+     "claim": "신청하려면 만 40세 이상이어야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "신청하려면 경기도에 거주해야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "신청자는 도내 창업을 희망해야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "신청하려면 사업자등록 이력이 없어야 한다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "나이와 거주지, 도내 창업 희망 조건은 정답과 일치한다. 사업자등록 이력에는 근거에 예외가 있으므로 예외 없이 없어야 한다는 표현은 정확하지 않지만, 정답의 핵심 조건에는 답했다."
+  },
+  {
+   "qid": "Q006",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "임대사업자는 사업자등록 이력 제한의 예외로 신청 대상에 해당한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "질문한 임대사업자 예외를 직접 답했고, 근거와 정답에 부합합니다."
+  },
+  {
+   "qid": "Q011",
+   "faithfulness": 0.75,
+   "claims": [
+    {
+     "claim": "예비창업자도 신청할 수 있다.",
+     "supported": false
+    },
+    {
+     "claim": "기창업자도 신청 대상이다.",
+     "supported": true
+    },
+    {
+     "claim": "대표자는 만 20세 이상이어야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "업력은 10년 미만이어야 한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.0,
+   "correctness_label": "incorrect",
+   "reason": "공고는 기창업자를 대상으로 하므로 예비창업자는 신청할 수 없다는 정답과 반대입니다. 나이와 업력 조건은 근거에 기재되어 있지만, 질문의 핵심에 대한 답은 틀렸습니다."
+  },
+  {
+   "qid": "Q013",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "입주 후 6개월 이내 사업자 등록이 가능한 예비창업자는 신청할 수 있다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q018",
+   "faithfulness": 0.6667,
+   "claims": [
+    {
+     "claim": "창업한 지 8년 된 기업은 신청할 수 있다.",
+     "supported": false
+    },
+    {
+     "claim": "신청하려면 부산시 소재(본사 기준) 기술창업기업이어야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "해외 프로그램에 참가할 예정이어야 한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.0,
+   "correctness_label": "incorrect",
+   "reason": "8년 업력 기업은 신산업분야에 해당하는 경우에만 업력 기준을 충족할 수 있는데, 답변은 신산업분야 여부를 확인하지 않고 신청 가능하다고 단정했다."
+  },
+  {
+   "qid": "Q021",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "대학원생도 신청 대상에 포함됩니다.",
+     "supported": true
+    },
+    {
+     "claim": "신청자는 제조·설계·메이커 분야에 관심이 있어야 합니다.",
+     "supported": true
+    },
+    {
+     "claim": "신청자는 시제품 제작 및 제조 기술 역량 강화를 희망해야 합니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "대학(원)생이 신청 대상으로 명시되어 있으며, 답변의 추가 설명도 근거에 적힌 대상의 특성과 부합합니다."
+  },
+  {
+   "qid": "Q025",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "창업 업력이 3년 미만이어야 합니다.",
+     "supported": true
+    },
+    {
+     "claim": "창업한 지 4년 된 사람은 들을 수 없습니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q034",
+   "faithfulness": 0.5,
+   "claims": [
+    {
+     "claim": "수출하지 않는 대기업도 신청 대상에 해당한다.",
+     "supported": false
+    },
+    {
+     "claim": "ESG 경영에 관심 있는 국내 모든 대·중·소 기업이 지원 대상이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "근거와 정답상 국내 대기업도 대상에 포함되지만, ESG 경영에 관심이 있어야 한다는 조건을 답변 첫 문장에서 확인하지 않고 신청 가능하다고 단정했습니다."
+  },
+  {
+   "qid": "Q037",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "예비창업자는 신청 대상에 해당한다.",
+     "supported": true
+    },
+    {
+     "claim": "스타트업, 중소기업, 1인기업도 신청 대상이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q041",
+   "faithfulness": 0.6667,
+   "claims": [
+    {
+     "claim": "창업한 지 8년 된 기업은 신청 대상에 해당한다.",
+     "supported": false
+    },
+    {
+     "claim": "창업 7년 이내 창업기업이 신청 자격이다.",
+     "supported": true
+    },
+    {
+     "claim": "신산업 분야는 창업 10년 이내까지 가능하다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "기본 자격과 신산업 분야의 예외는 언급했지만, 8년 된 기업은 신산업 분야에 해당하는 경우에만 가능하다는 점을 답변 첫 문장에서 잘못 단정했습니다."
+  },
+  {
+   "qid": "Q045",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "벤처투자회사는 신청 대상에 해당한다.",
+     "supported": true
+    },
+    {
+     "claim": "금융(은행·보증기금 등), 창업·경영컨설팅, 특허, 법률, 회계서비스업 및 마케팅 업종이 공급 대상이다.",
+     "supported": true
+    },
+    {
+     "claim": "「중소기업창업 지원법」 제32조에 따른 대학 내 창업지원 전담 조직을 갖춘 대학교가 공급 대상이다.",
+     "supported": true
+    },
+    {
+     "claim": "「벤처투자 촉진에 관한 법률」 제2조제9호 및 제10호에 따른 창업기획자(액셀러레이터) 및 벤처투자회사가 공급 대상이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "질문에 직접 답했고, 벤처투자회사가 공급 대상이라는 정답과 일치합니다. 덧붙인 신청 대상 업종·기관 목록도 근거와 같습니다."
+  },
+  {
+   "qid": "Q050",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "용산구에 이사 온 지 3개월 된 경우 신청할 수 없다.",
+     "supported": true
+    },
+    {
+     "claim": "신청하려면 용산구에 6개월 이상 거주해야 한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "질문에 직접 답했고, 6개월 이상 거주 요건을 근거로 신청할 수 없다고 판단한 내용이 정답과 일치합니다."
+  },
+  {
+   "qid": "Q053",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "'23년~'26년 초기창업패키지 선정·졸업기업이 신청 대상입니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q057",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청 기업은 충남 도내에 소재하거나 2026년 내 충남으로 이전할 예정이어야 한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "충남으로 이전할 예정인 기업도 대상이므로, 충남에 아직 회사가 없어도 이전 예정이면 신청 가능하다는 점을 명확히 답하지 않았습니다. 대상 분야도 빠졌습니다."
+  },
+  {
+   "qid": "Q062",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청하려면 국내에 본사 또는 공장과 기업부설연구소를 보유한 중소·중견기업이어야 한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q065",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "창업한 지 7년 이내인 중소기업은 참가 대상이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "창업한 지 5년 된 기업도 창업 중소기업 기준에 해당할 수 있다는 답변은 맞지만, 참가하려면 사업자등록증상 주소가 경기지역(본점 또는 지점)이어야 한다는 조건을 빠뜨렸습니다."
+  },
+  {
+   "qid": "Q066",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "채용 필수조건이 따로 있다.",
+     "supported": true
+    },
+    {
+     "claim": "4대보험에 가입하고 연봉 3,000만원 이상인 정규직을 채용해야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "인턴 직원은 정규직 전환 조건이 포함된 경우 인정된다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q070",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "시흥시 소재 기업만 지원 대상입니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q074",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "지방세 체납 처분을 받은 기업은 신청 대상에서 제외됩니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q078",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "프랜차이즈 가맹점은 지원 제외 대상이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q082",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "경기도 내 사업장(본사 또는 공장)이 있는 에너지 관련 기업 및 대학·연구기관이 신청 대상이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "질문에 직접 답했고 사업장 요건은 맞지만, 대상 분야의 기술을 활용하거나 에너지 분야 사업을 영위해야 한다는 조건은 빠져 있습니다."
+  },
+  {
+   "qid": "Q090",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청 대상은 양식어업인이다.",
+     "supported": true
+    },
+    {
+     "claim": "신청하려면 「양식산업발전법」 제10조·제38조·제43조에 따른 면허·허가(행사계약 포함) 또는 「수산종자산업육성법」 제21조에 따른 허가를 받고 어업경영체 등록을 해야 한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q094",
+   "faithfulness": 0.0,
+   "claims": [
+    {
+     "claim": "신청 가능 여부와 선정은 주관 기관이 판단한다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 0.0,
+   "correctness": 0.0,
+   "correctness_label": "incorrect",
+   "reason": "공고는 수출 초보기업도 정해진 요건을 갖추면 신청할 수 있다고 안내하지만, 답변은 신청 가능 여부를 밝히지 않았습니다."
+  },
+  {
+   "qid": "Q098",
+   "faithfulness": 0.0,
+   "claims": [
+    {
+     "claim": "세금이 체납된 경우 신청 대상에서 제외된다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "답변의 핵심은 정답과 일치하지만, 제공된 근거에는 체납 관련 조건이 없어 주장을 뒷받침하지 못합니다."
+  },
+  {
+   "qid": "Q102",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "사회적기업이 다른 국비 지원 일경험 사업에 참여 중이면 신청 대상이 아니다.",
+     "supported": true
+    },
+    {
+     "claim": "「사회적기업 육성법」에 따른 사회적기업으로서 타 국비 지원 일경험 사업에 참여 중인 경우 참여할 수 없다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "질문에 직접 답했고 참여 중인 경우 참여할 수 없다는 핵심은 맞습니다. 다만 참여 중이지 않은 경우에만 참여 가능하며, 중복 참여 시 향후 일경험 사업 참여에서 배제된다는 정답의 내용은 빠졌습니다."
+  },
+  {
+   "qid": "Q103",
+   "faithfulness": 0.0,
+   "claims": [
+    {
+     "claim": "신청 가능 여부와 선정은 주관 기관이 판단합니다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 0.0,
+   "correctness": 0.0,
+   "correctness_label": "incorrect",
+   "reason": "답변은 회사가 신청할 수 있는 청년 수를 답하지 않았습니다. 근거에는 참여기업이 최대 4명까지 배정 신청할 수 있고, 시군별 최대 배정인원을 초과할 수 없다고 되어 있습니다."
+  },
+  {
+   "qid": "Q106",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "부모님 어업을 도와 함께 경영하는 경우 신청 대상에서 제외됩니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "근거에 부모 등 경영주를 도와 함께 수산업을 경영하는 자(독립경영이 아닌 자)는 선정 제외대상이라고 명시되어 있습니다."
+  },
+  {
+   "qid": "Q110",
+   "faithfulness": 0.5,
+   "claims": [
+    {
+     "claim": "농기계 구매는 지원 대상이 아니다.",
+     "supported": true
+    },
+    {
+     "claim": "트럭 구매는 지원 대상이 아니다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "농기계는 지원 제외 대상이며, 차량도 원칙적으로 제외되지만 사업목적에 맞는 저온차량은 예외로 가능하다는 조건을 답변이 빠뜨렸다."
+  },
+  {
+   "qid": "Q111",
+   "faithfulness": 0.3333,
+   "claims": [
+    {
+     "claim": "농업회사법인은 신청 대상에 포함된다.",
+     "supported": true
+    },
+    {
+     "claim": "농업회사법인은 관내 거주 조건을 충족해야 한다.",
+     "supported": false
+    },
+    {
+     "claim": "농업회사법인의 구성원(출자자 등)은 모두 만 18세 이상~만 50세 미만이어야 한다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "농업회사법인도 신청 대상이라는 점은 맞지만, 구성원 모두가 해당 연령대의 농업인이어야 한다는 핵심 조건을 빠뜨렸고, 관내 거주 조건을 법인에도 적용되는 것처럼 안내했습니다."
+  },
+  {
+   "qid": "Q114",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청 자격에 경영상담이 필요한 기업 및 소상공인 등이 포함됩니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q118",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "의료기기 시장진출을 희망하는 개인도 상담 신청 대상이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q122",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "만 60세 이상 근로자를 고용할 의사가 있는 4대보험 가입 사업장이 신청 대상입니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q126",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "디자인 업종은 신청 자격에 포함됩니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "디자인 분야 기업이 포함된다는 점은 맞지만, 특성화고 졸업(예정)자를 추천받거나 채용 연계하고 싶은 기업이 대상이라는 조건을 답변에서 빠뜨렸습니다."
+  },
+  {
+   "qid": "Q130",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "석유화학 협력업체도 신청 대상에 포함됩니다.",
+     "supported": true
+    },
+    {
+     "claim": "울산광역시 소재 석유화학업(전후방 포함)이 신청 자격에 명시되어 있습니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "전후방 업체가 포함된다는 점은 맞지만, 우선지원대상기업에 해당하는 기업과 그 근로자가 대상이라는 조건을 답변에서 누락했습니다."
+  },
+  {
+   "qid": "Q134",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "개인신용평점이 나이스평가정보(주)에서 산정한 CB 기준 350점 이상이어야 한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q137",
+   "faithfulness": 0.5,
+   "claims": [
+    {
+     "claim": "대기업은 신청 대상이 아니다.",
+     "supported": false
+    },
+    {
+     "claim": "지원 대상은 국내 중소·중견기업(대기업 집단 제외) 및 협·단체이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "근거와 정답은 대기업 일반이 아니라 대기업 집단이 제외된다고 명시하므로, ‘대기업은 신청 대상이 아니다’라고 단정한 부분은 범위가 넓습니다."
+  },
+  {
+   "qid": "Q142",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "피보험자 수 5인 이상이어야 합니다.",
+     "supported": true
+    },
+    {
+     "claim": "디지털 분야 인재 양성 및 산학 협력에 관심 있는 기업이어야 합니다.",
+     "supported": true
+    },
+    {
+     "claim": "SW 개발 인재 채용 계획 또는 관심이 있는 기업이어야 합니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q146",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "도내 중소기업, 창업·벤처기업·스타트업 기업이 참여할 수 있다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "참여 대상 기업의 종류는 맞지만, 정답은 해당 기업들의 제품이 대상이라고 구체화하고 있다."
+  },
+  {
+   "qid": "Q150",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "고용보험 피보험자 10인 이상이어야 합니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q154",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "사업자등록증이 없는 업체는 신청할 수 없습니다.",
+     "supported": true
+    },
+    {
+     "claim": "신청하려면 사업자등록증이 있어야 합니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "Q158",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "숙박업체도 참여할 수 있습니다.",
+     "supported": true
+    },
+    {
+     "claim": "숙박업은 업종 예시에 포함됩니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "숙박업이 업종 예시에 포함된다는 점은 맞지만, 모집 대상은 외국인 개별관광객(FIT)에게 상품·콘텐츠·서비스를 제공하는 기업이라는 조건이 빠졌습니다."
+  }
+ ]
+}
