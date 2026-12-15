@@ -105,7 +105,8 @@ type Checks = {
 type Run = { events: AgentEvent[]; running: boolean; error: string; key: number };
 
 const REQ_STATUS: Record<string, string> = { parsed: "자격 요건 자동 해석 완료", partial: "자격 요건 일부만 자동 해석", unparsed: "자격 요건 원문 확인 필요" };
-const TAB_LABEL: Record<DetailTab, string> = { source: "원문", verify: "조건별 검증", reasoning: "추론 과정" };
+const LOGIC_LABEL: Record<string, string> = { AND: "모두 충족", OR: "하나만 충족", NOT: "해당하면 제외", EXCEPT: "예외" };
+const TAB_LABEL: Record<DetailTab, string> = { source: "원문", verify: "조건별 검증", reasoning: "판정 과정" };
 const SME: Record<string, string> = { certified: "중소기업확인서 보유", expected: "중소기업 예정" };
 const FIELD_LABEL: Record<string, string> = { region: "지역", business_start_date: "사업 개시일", business_age_years: "업력", birth_date: "대표자 생년월일", founder_age: "대표자 나이", pre_founder: "예비창업자", sme_status: "중소기업 여부", applicant_type: "신청 대상",
   sme_cert_valid_until: "중소기업확인서 유효기간", business_types: "사업 형태", certifications: "보유 인증", employees: "상시 근로자", revenue_krw: "매출액" };
@@ -329,8 +330,11 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
             <h1 title={`공고 번호 ${detail.notice_id}`}>{detail.title}</h1>
             <span className="row" style={{ marginTop: 0 }}>
               {detail.is_open && <DdayBadge deadline={detail.deadline} dDay={detail.d_day} />}
-              <span className="ex-badge">{detail.is_open ? "모집 중" : "마감"}</span>
-              <span className="ex-badge">{REQ_STATUS[detail.requirements_status] ?? "자격 요건 원문 확인 필요"}</span>
+              {!detail.is_open && <span className="ex-badge">마감</span>}
+              {/* '검수 전'은 바로 아래 판정 막대가 알려 배지로 되풀이하지 않는다(2026-12-15) */}
+              {detail.requirements_status && detail.requirements_status !== "unparsed" && REQ_STATUS[detail.requirements_status] && (
+                <span className="ex-badge">{REQ_STATUS[detail.requirements_status]}</span>
+              )}
             </span>
           </div>
           <div className="meta">
@@ -361,10 +365,6 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
               notice={{ notice_id: detail.notice_id, title: detail.title, deadline: detail.deadline, source: detail.source_system, organization: detail.organization }}
             />
             <AskButton noticeId={detail.notice_id} title={detail.title} />
-            <details className="ids">
-              <summary>공고 번호</summary>
-              <code>{detail.notice_id}</code>
-            </details>
           </div>
         </section>
       )}
@@ -430,7 +430,16 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
               </>
             )}
           </div>
-          {unparsed && <StatusScreen code="REQ_UNPARSED" action={unparsedActions} />}
+          {/* 검수 전 안내는 위 판정 막대에 있다. 원문 탭에는 오류 제보만 작게 둔다(2026-12-15) */}
+          {unparsed && (
+            <div className="muted">
+              원문 정리가 이상하면{" "}
+              <button type="button" className="link" onClick={() => { setReportOpen(true); setTimeout(() => document.getElementById("report-form")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0); }}>
+                오류 제보
+              </button>
+              로 알려 주세요.
+            </div>
+          )}
           {unparsed && reportOpen && (
             <ErrorReport noticeId={id} evaluationId={check?.evaluation_id} reasonCodes={check?.result.reasons} onClose={() => setReportOpen(false)} />
           )}
@@ -444,7 +453,12 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
           )}
           {detail?.contact_text && <div className="meta">문의: {detail.contact_text}</div>}
           {detail && detail.sections.length === 0 && <div className="muted">정리된 원문 구역이 없습니다. 공고 원문 링크에서 확인하세요.</div>}
-          {detail?.sections.map((sec, i) => (
+          {detail?.sections.map((sec, i, all) => {
+            // 같은 제목 구역이 이어지면 '2/3'처럼 순번을 붙인다(같은 제목이 세 번 나란히 보이지 않게)
+            const name = `${sectionLabel(sec.section)}|${sec.origin}`;
+            const same = all.filter((x) => `${sectionLabel(x.section)}|${x.origin}` === name);
+            const nth = same.length > 1 ? `${same.indexOf(sec) + 1}/${same.length}` : "";
+            return (
             <details
               key={sec.chunk_id}
               id={`chunk-${sec.chunk_id}`}
@@ -452,11 +466,12 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
               open={i < 2 || focusChunk === sec.chunk_id}
             >
               <summary title={sec.section}>
-                {sectionLabel(sec.section)} <span className="muted">({originLabel(sec.origin)})</span>
+                {sectionLabel(sec.section)} <span className="muted">({originLabel(sec.origin)}){nth ? ` · ${nth}` : ""}</span>
               </summary>
               <div className="chunk-text">{highlight(sec.text, evidence)}</div>
             </details>
-          ))}
+            );
+          })}
         </section>
       )}
 
@@ -543,11 +558,11 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
 
       {tab === "reasoning" && (
         <section className="panel" role="tabpanel">
-          <h2>추론 과정</h2>
-          <div className="muted">규칙 평가기가 판정한 순서입니다. 모델 설명은 맨 아래에 따로 있고 판정을 바꾸지 않습니다.</div>
+          <h2>판정 과정</h2>
+          <div className="muted">넣은 조건을 공고 조건과 맞춰 본 순서입니다. 맨 아래 각이의 설명은 이 판정을 바꾸지 않습니다.</div>
           <ol className="steps">
             <li>
-              <strong>입력 사실</strong>
+              <strong>내가 넣은 조건</strong>
               <div className="muted">
                 {Object.entries(judgedForm ? toApiProfile(judgedForm) : {})
                   .filter(([, v]) => v != null)
@@ -556,26 +571,27 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
               </div>
             </li>
             <li>
-              <strong>개념 추론</strong>
-              <div className="muted">조건 값과 내 값을 같은 개념(지역 계층·기업 유형)으로 맞춥니다.</div>
+              <strong>같은 기준으로 맞추기</strong>
+              <div className="muted">&lsquo;송파구는 서울에 속한다&rsquo;처럼 지역·기업 유형을 공고와 같은 기준으로 맞춥니다.</div>
               <ul className="why">
                 {rows.filter((c) => c.path?.length).map((c) => (
                   <li key={c.cond_id}>
                     {ATTR[c.attribute] ?? c.attribute}: {c.path!.join(" → ")}
                   </li>
                 ))}
-                {!rows.some((c) => c.path?.length) && <li className="muted">개념 경로가 필요한 조건이 없습니다.</li>}
+                {!rows.some((c) => c.path?.length) && <li className="muted">맞출 조건이 없습니다.</li>}
               </ul>
             </li>
             <li>
-              <strong>정의·법령</strong>
+              <strong>관계 그래프</strong>
               <div className="muted">
-                공고 → 요건 → 조건 → 개념 → 정의 → 법령. {judgedRegion ? "내 지역에서 조건 지역으로 가는 경로를 굵게 표시합니다." : "지역을 넣고 판정하면 내 지역 경로가 함께 표시됩니다."}
+                공고가 자격 요건, 조건, 법령 정의로 이어지는 모습입니다. {judgedRegion ? "굵은 선은 내 지역에서 공고 지역으로 가는 길입니다." : "지역을 넣고 판정하면 내 지역에서 가는 길이 함께 보입니다."}
               </div>
               <PathGraph noticeId={id} region={judgedRegion || undefined} />
             </li>
             <li>
-              <strong>조건 평가</strong>
+              <strong>조건마다 비교</strong>
+              {rows.length === 0 && <div className="muted">자동으로 비교한 조건이 없습니다(자격 요건 검수 전).</div>}
               <ul className="why">
                 {rows.map((c) => (
                   <li key={c.cond_id}>
@@ -585,11 +601,11 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
               </ul>
             </li>
             <li>
-              <strong>판정 합성</strong>
+              <strong>최종 판정</strong>
               <div>
                 {verdict ? <span className={`badge ${verdict}`}>{VERDICT_MARK[verdict] ?? verdict}</span> : "—"}{" "}
                 <span className="muted">
-                  조건을 요건별 AND·OR·예외 규칙에 따라 합친 뒤 필수·참고 강도와 검수 상태를 반영합니다. 최종 판정과 사유를 함께 확인하세요.
+                  조건 결과를 공고의 &lsquo;모두 충족&rsquo;·&lsquo;하나만 충족&rsquo; 규칙대로 합쳤습니다.
                   {check?.result.reasons.length ? ` 사유: ${check.result.reasons.map(reasonLabel).filter(Boolean).join(", ")}` : ""}
                 </span>
               </div>
@@ -597,7 +613,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
                 <ul>
                   {check.result.requirements.map((req, index) => (
                     <li key={req.req_id}>
-                      요건 {index + 1} ({req.logic}): {STATUS_MARK[req.status] ?? req.status}
+                      요건 {index + 1} ({LOGIC_LABEL[req.logic] ?? req.logic}): {STATUS_MARK[req.status] ?? req.status}
                       <div className="muted">
                         포함 조건: {req.cond_ids.map((id) => ATTR[rows.find((c) => c.cond_id === id)?.attribute ?? ""] ?? id).join(", ")}
                       </div>
@@ -608,11 +624,11 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
             </li>
           </ol>
 
-          <h2 className="sub">모델 설명(선택)</h2>
-          <div className="muted">자격 판정 에이전트가 위 판정을 문장으로 풀어 줍니다. 모델을 부르므로 버튼을 눌렀을 때만 돕니다.</div>
+          <h2 className="sub">각이의 설명(선택)</h2>
+          <div className="muted">각이가 위 판정을 문장으로 풀어 줍니다. 누를 때만 AI를 부릅니다.</div>
           <div className="row">
             <button type="button" disabled={explain.run.running || checking || !judgedForm} onClick={() => judgedForm && explain.start("이 공고에 내 조건으로 신청 자격이 되는지 확인해 줘", toApiProfile(judgedForm))}>
-              {explain.run.running ? "설명 만드는 중…" : "모델 설명 보기"}
+              {explain.run.running ? "설명 만드는 중…" : "각이 설명 보기"}
             </button>
             {explain.run.running && (
               <button type="button" onClick={explain.stop}>
@@ -675,26 +691,16 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
         </section>
       )}
 
-      <form className="panel" onSubmit={ask}>
-        <h2>이 공고에 질문하기</h2>
-        <div className="muted">공고 원문 구역을 찾아 답하고, 답의 번호는 근거 구역을 가리킵니다.</div>
-        <textarea value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={1000} placeholder="예: 신청 방법과 제출 서류가 뭐야?" aria-label="공고 질문" />
-        <div className="row">
-          <button className="primary" disabled={qa.run.running || !question.trim()}>
-            {qa.run.running ? "찾는 중…" : "질문"}
-          </button>
-          {qa.run.running && (
-            <button type="button" onClick={qa.stop}>
-              중지
-            </button>
-          )}
-          <span className="muted">{PII_WARNING}</span>
-        </div>
-      </form>
-      {(qa.run.events.length > 0 || qa.run.running) && (
-        <ChatResult events={qa.run.events} turnKey={`qa${qa.run.key}`} running={qa.run.running} showNoticeLink={false} />
+      {/* 아래 질문 상자는 위 '이 공고에 질문'·각이와 같은 일을 해 각이 하나로 모았다(2026-12-15) */}
+      {detail && (
+        <section className="panel ask-gaki">
+          <div>
+            <strong>이 공고에서 궁금한 점이 있나요?</strong>
+            <div className="muted">신청 방법·제출 서류·일정을 물으면 각이가 공고 원문을 인용해 답합니다.</div>
+          </div>
+          <AskButton noticeId={detail.notice_id} title={detail.title} className="btn primary" />
+        </section>
       )}
-      {qa.run.error && <div className="banner">{qa.run.error}</div>}
     </main>
   );
 }

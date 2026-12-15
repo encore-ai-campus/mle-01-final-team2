@@ -983,3 +983,17 @@ details.q-more .q-row { grid-template-columns: 134px minmax(0, 1fr); } /* 바깥
 details.q-more .q-row.q-row-wide { grid-template-columns: 1fr; }
 @media (max-width: 600px) { details.q-more .q-row { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .seg { align-self: stretch; } }
+
+/* 판정 결과 위 안내 한 상자(2026-12-15) */
+.result-notes { list-style: none; margin: 12px 0 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-soft); font-size: var(--fs-sm); color: var(--text-2); display: flex; flex-direction: column; gap: 6px; }
+.result-notes li { position: relative; padding-left: 14px; line-height: 1.55; }
+.result-notes li::before { content: ""; position: absolute; left: 2px; top: 0.6em; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+.result-notes li.stale-note::before { background: var(--warn); }
+.ask-gaki { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.list-count { display: flex; align-items: baseline; gap: 8px; margin: 14px 2px 2px; font-size: 15px; }
+label.file-pick { cursor: pointer; display: inline-flex; align-items: center; }
+label.file-pick:has(input:focus-visible) { box-shadow: var(--focus); }
+label.file-pick.disabled { opacity: 0.6; cursor: default; }
+.not-found { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 72px 16px; gap: 6px; }
+.not-found h1 { margin: 12px 0 0; }
+.not-found .row { justify-content: center; margin-top: 14px; }

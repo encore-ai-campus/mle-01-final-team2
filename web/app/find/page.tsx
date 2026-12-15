@@ -16,7 +16,7 @@ import ProfileMeter from "@/components/ProfileMeter";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch, useAuth } from "@/lib/auth";
 import { ATTR, REVIEW_PENDING_REASONS, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, reasonLabel, safeUrl } from "@/lib/labels";
-import { hintText, reasonParts } from "@/lib/reason";
+import { hintText, isGarbled, reasonParts } from "@/lib/reason";
 import { staleText } from "@/lib/stale";
 import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
 import { clampPage, pageCount, withPage } from "@/lib/paging";
@@ -110,7 +110,7 @@ function CheckLine({ x, noticeId }: { x: CheckItem; noticeId: string }) {
   return (
     <li>
       {x.label && <span className="check-kind">{x.label}</span>}
-      {x.text}
+      {isGarbled(x.text) ? <span className="muted">첨부 문서 글자가 깨져 문장을 옮기지 못했습니다. 근거 원문에서 확인하세요.</span> : x.text}
       {(x.user_value_hint || x.source_chunk_id) && (
         <div className="check-sub">
           {x.user_value_hint && <span title="내가 입력한 값입니다. 원문 문장과 비교해 보세요(자동 판정 아님)">{hintText(x.user_value_hint)}</span>}
@@ -324,7 +324,7 @@ export default function FindPage() {
           <p className="lead">검색어·지역·마감일로 공고를 찾아보세요.</p>
         </header>
         {viewSwitch}
-        <div className="muted">K-Startup·기업마당에서 수집한 공고를 검색어·지역·마감으로 둘러봅니다(판정 없음). 내 조건으로 신청 가능 여부를 보려면 &lsquo;내 조건으로 판정&rsquo;을 누르세요.</div>
+        <div className="muted" style={{ marginTop: 10 }}>판정 없이 모집 중 공고를 둘러봅니다. 신청할 수 있는지 보려면 &lsquo;내 조건으로 판정&rsquo;을 누르세요.</div>
         <NoticeBrowser />
       </main>
     );
@@ -340,7 +340,7 @@ export default function FindPage() {
       {viewSwitch}
       <div className="muted" style={{ marginTop: 10 }}>
         결과는 참고용이며, 신청 가능 여부는 공고 원문과 주관 기관이 정합니다.{" "}
-        <AskButton className="link">오른쪽 아래 챗봇으로 묻기</AskButton>
+        <AskButton className="link">각이에게 묻기</AskButton>
       </div>
 
       <DeadlineReminder />
@@ -466,11 +466,6 @@ export default function FindPage() {
         <StatusScreen code="SERVICE_DEGRADED" action={<StatusActions items={[{ label: "다시 시도", onClick: () => void find() }]} />} />
       )}
       {!error.code && error.message && <div className="banner">{error.message}</div>}
-      {resp?.meta?.stale && (
-        <div className="banner stale" role="status">
-          {staleText(resp.meta.data_as_of)}
-        </div>
-      )}
 
       {resp && (
         <section className="panel result-summary" id="result-summary">
@@ -499,35 +494,44 @@ export default function FindPage() {
             {(resp.counts.NOT_ELIGIBLE ?? 0) > 0 ? ` · ${VERDICT_MARK.NOT_ELIGIBLE} ${(resp.counts.NOT_ELIGIBLE ?? 0).toLocaleString()}건은 판정 사유만 보입니다` : ""}.{" "}
             {resp.results.length
               ? resp.results.length >= TOP
-                ? `관련도가 높은 ${TOP}건만 보입니다. 검색어(예: 수출, 시제품, 채용)를 넣거나 조건을 더 채우면 좁혀집니다.`
+                ? `관련도가 높은 ${TOP}건만 보입니다. 검색어를 넣으면 좁혀집니다.`
                 : `관련도순으로 ${resp.results.length}건을 보입니다.`
               : "보여 드릴 공고가 없습니다. 아래 안내를 보세요."}
           </div>
           {(() => {
-            const pending = resp.results.filter((r) => r.verdict !== "NOT_ELIGIBLE" && r.reasons.some((x) => REVIEW_PENDING_REASONS.has(x))).length;
-            return pending > 0 ? (
-              <div className="banner info">
-                {pending === resp.results.filter((r) => r.verdict !== "NOT_ELIGIBLE").length ? "보이는 공고는 모두" : `보이는 공고 중 ${pending}건은`} 본문 자격 요건을 아직 검수하지 않아
-                &lsquo;확인 필요&rsquo;로 나옵니다. 카드의 &lsquo;직접 확인할 항목&rsquo;과 근거 원문을 함께 보세요.
-              </div>
-            ) : null;
+            // 결과 위 안내를 한 상자에 모은다(2026-12-15): 수집 시점 · 검수 전 · 다른 지역 제외
+            const open = resp.results.filter((r) => r.verdict !== "NOT_ELIGIBLE");
+            const pending = open.filter((r) => r.reasons.some((x) => REVIEW_PENDING_REASONS.has(x))).length;
+            const other = !includeOther ? resp.excluded_other_region ?? 0 : 0;
+            if (!pending && !other && !resp.meta?.stale) return null;
+            return (
+              <ul className="result-notes" role="status">
+                {pending > 0 && (
+                  <li>
+                    {pending === open.length ? "보이는 공고는 모두" : `보이는 공고 중 ${pending}건은`} 자격 요건을 아직 검수하지 않아 &lsquo;확인 필요&rsquo;입니다. 카드의
+                    확인할 항목을 원문과 맞춰 보세요.
+                  </li>
+                )}
+                {other > 0 && (
+                  <li>
+                    다른 지역 공고 {other.toLocaleString()}건은 뺐습니다.{" "}
+                    <button
+                      type="button"
+                      className="link"
+                      disabled={running}
+                      onClick={() => {
+                        setIncludeOther(true);
+                        void find(undefined, query, true);
+                      }}
+                    >
+                      포함해서 보기
+                    </button>
+                  </li>
+                )}
+                {resp.meta?.stale && <li className="stale-note">{staleText(resp.meta.data_as_of)}</li>}
+              </ul>
+            );
           })()}
-          {!!resp.excluded_other_region && resp.excluded_other_region > 0 && !includeOther && (
-            <div className="banner info">
-              다른 지역 공고 {resp.excluded_other_region.toLocaleString()}건은 제외했습니다.{" "}
-              <button
-                type="button"
-                className="link"
-                disabled={running}
-                onClick={() => {
-                  setIncludeOther(true);
-                  void find(undefined, query, true);
-                }}
-              >
-                포함해서 보기
-              </button>
-            </div>
-          )}
           {includeOther && (
             <div className="muted">
               다른 지역 공고도 함께 보고 있습니다.{" "}
@@ -646,7 +650,7 @@ export default function FindPage() {
               <div className="card-verdict">
                 <span className={`badge stamp ${r.verdict}`}>{VERDICT_MARK[r.verdict] ?? r.verdict}</span>
                 <ProvisionalTag on={r.provisional} />
-                <DdayBadge deadline={r.deadline} dDay={r.d_day} />
+                {r.deadline ? <DdayBadge deadline={r.deadline} dDay={r.d_day} /> : <span className="dday later">상시·미정</span>}
               </div>
               <div className="card-head">
                 <h2>
@@ -661,7 +665,7 @@ export default function FindPage() {
               </div>
               <div className="meta">
                 {r.organization ? `${r.organization} · ` : ""}
-                {(r.region_label ?? r.region) ? `지역 ${r.region_label ?? r.region} · ` : ""}출처 {SOURCE[r.source ?? ""] ?? r.source ?? "미상"} · {r.deadline ? `마감 ${r.deadline}` : "마감일 원문 확인"}
+                {(r.region_label ?? r.region) ? `지역 ${r.region_label ?? r.region} · ` : ""}출처 {SOURCE[r.source ?? ""] ?? r.source ?? "미상"}{r.deadline ? ` · 마감 ${r.deadline}` : ""}
                 {amountLabel(r.support_amount_max) ? (
                   <span className="amount-tag" title="공고 지원 내용 글에서 읽은 최대 금액(어림값)">
                     {" · "}
@@ -679,7 +683,8 @@ export default function FindPage() {
               </div>
               {r.maybe_other_region && <MaybeRegionNote sido={r.maybe_other_region} />}
               {(() => {
-                const parts = reasonParts(r, { userSido: resp?.region_filter?.user_sido_label, query: lastQuery });
+                // 내 지역으로 거른 결과에서는 '○○ 대상'이 모든 카드에 똑같이 붙어 뺀다(2026-12-15)
+                const parts = reasonParts(r, { userSido: resp?.region_filter?.user_sido_label, query: lastQuery }).filter((x) => includeOther || !x.endsWith("대상(구·군 범위는 원문 확인)"));
                 return parts.length ? (
                   <div className="reason-line">
                     <span className="reason-tag">추천 이유</span> {parts.join(" · ")}
@@ -725,7 +730,7 @@ export default function FindPage() {
                 </Link>
                 <AskButton noticeId={r.notice_id} title={title} className="btn primary" />
                 <span className="card-sublinks">
-                  <Link href={href("verify")}>조건별 검증</Link> · <Link href={href("reasoning")}>추론 과정</Link> ·{" "}
+                  <Link href={href("verify")}>조건별 검증</Link> · <Link href={href("reasoning")}>판정 과정</Link> ·{" "}
                   <Link href={`/apply/${encodeURIComponent(r.notice_id)}`}>신청서 만들기</Link>
                 </span>
               </div>

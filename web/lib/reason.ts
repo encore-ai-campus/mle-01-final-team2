@@ -32,5 +32,17 @@ export function reasonParts(r: ReasonInput, ctx: { userSido?: string | null; que
 /** 서버의 입력값 안내("입력한 소재지: 서울", "…로 입력했습니다")를 짧게 "내 입력 · 소재지: 서울"로. 미입력 안내는 그대로 */
 export function hintText(h: string): string {
   if (/입력하지 않았/.test(h)) return h;
-  return `내 입력 · ${h.replace(/^입력한\s*/, "").replace(/(으로|로) 입력했습니다$/, "")}`;
+  const t = h.replace(/^입력한\s*/, "").replace(/(으로|로) 입력했습니다$/, "").replace(/(\d+)\.0(?!\d)/g, "$1");
+  return `내 입력 · ${t}`;
+}
+
+/** 첨부 문서를 글자로 뽑다 깨진 문장(예: "업력연 DHE] ' 기 준 피보험자 +’ x")인지 어림한다. 깨졌으면 원문 대신 안내를 보인다 */
+export function isGarbled(text: string): boolean {
+  const t = text.trim();
+  if (t.length < 12) return false;
+  const odd = (t.match(/[^\uAC00-\uD7A3A-Za-z0-9\s.,·()\[\]「」『』<>\-~%:/'"‘’“”!?※○●□■◦·ㆍ]/g) ?? []).length;
+  const toks = t.split(/\s+/).filter(Boolean);
+  const singles = toks.filter((x) => /^[\uAC00-\uD7A3]$/.test(x)).length;
+  const latinInKo = /[\uAC00-\uD7A3][A-Z]{2,}|[A-Z]{2,}\]/.test(t);
+  return odd / t.length > 0.08 || (toks.length >= 6 && singles / toks.length > 0.35) || (latinInKo && odd > 0);
 }

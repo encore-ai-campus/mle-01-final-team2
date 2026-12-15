@@ -111,7 +111,7 @@ export function daysLeft(deadline: string | null | undefined, serverDday?: numbe
   return Math.round((end - today) / 86_400_000);
 }
 export function dDayText(d: number): string {
-  return d < 0 ? "마감" : d === 0 ? "D-day" : `D-${d}`;
+  return d < 0 ? "마감" : d === 0 ? "오늘 마감" : `D-${d}`;
 }
 /** D-3 이내 빨강, D-7 이내 노랑, 그 밖은 회색 */
 export const dDayTone = (d: number) => (d < 0 ? "closed" : d <= 3 ? "urgent" : d <= 7 ? "soon" : "later");

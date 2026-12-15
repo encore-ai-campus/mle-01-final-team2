@@ -1,7 +1,7 @@
 // 2026-12-15 화면 문구 정리: 내부 코드가 화면에 보이지 않는지, 반복 문구·중복 줄이 빠지는지
 import { describe, expect, it } from "vitest";
-import { REVIEW_PENDING_REASONS, reasonLabel } from "@/lib/labels";
-import { hintText, reasonParts } from "@/lib/reason";
+import { REVIEW_PENDING_REASONS, dDayText, reasonLabel } from "@/lib/labels";
+import { hintText, isGarbled, reasonParts } from "@/lib/reason";
 import { dedupeRelated } from "@/lib/related";
 import { groupRegions } from "@/lib/regions";
 
@@ -67,5 +67,19 @@ describe("staleText", () => {
   });
   it("시각이 없으면 일반 안내", () => {
     expect(staleText(undefined)).toContain("수집이 늦어져");
+  });
+});
+
+describe("화면 정비 2차(2026-12-15)", () => {
+  it("깨진 첨부 문장을 알아본다", () => {
+    expect(isGarbled("업력연 DHE] ' 기 준 피보험자 +’ x 1,900 만 원 이상 기업 ( 업 력 1 년 미만 기업 매출액 요건 x)")).toBe(true);
+    expect(isGarbled("관내 중소기업 영위자로 사업자등록 후 6개월 이상 경과된 자")).toBe(false);
+    expect(isGarbled("(기업소재지)「중소기업기본법」 제2조에 따른 중소기업으로서, 본사 또는 독립된 사업장(지사 등)이 서울특별시에 소재하며")).toBe(false);
+    expect(isGarbled("¡ 신청대상 : 중랑구 관내 사업장을 둔 중소기업 및 소상공인")).toBe(false);
+  });
+  it("입력값의 .0은 떼고, 오늘 마감은 말로", () => {
+    expect(hintText("입력한 업력: 2.0년")).toBe("내 입력 · 업력: 2년");
+    expect(hintText("입력한 업력: 2.5년")).toBe("내 입력 · 업력: 2.5년");
+    expect(dDayText(0)).toBe("오늘 마감");
   });
 });

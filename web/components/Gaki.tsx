@@ -32,8 +32,8 @@ export default function Gaki({ mood = "idle", size = 40, className = "" }: { moo
           </g>
         ) : mood === "sorry" ? (
           <g className="gaki-eyes">
-            <path d="M23.5 31.5l5 2" />
-            <path d="M40.5 31.5l-5 2" />
+            <path d="M23.5 32.8l5 -1.8" />
+            <path d="M40.5 32.8l-5 -1.8" />
             <circle cx="27" cy="35.6" r="1.9" />
             <circle cx="37" cy="35.6" r="1.9" />
           </g>

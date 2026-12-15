@@ -211,13 +211,13 @@ export default function HomePage() {
           </li>
           <li>
             <span className="step-no">2</span>
-            <strong>3값 판정과 근거</strong>
-            <span>규칙 평가기가 공고 조건과 하나씩 맞춰 보고, 판정마다 공고 원문 근거를 붙입니다.</span>
+            <strong>세 가지로 판정하고 근거 붙이기</strong>
+            <span>공고 조건과 하나씩 맞춰 충족·확인 필요·미충족으로 나누고, 판정마다 공고 원문 문장을 붙입니다.</span>
           </li>
           <li>
             <span className="step-no">3</span>
             <strong>공고에 질문</strong>
-            <span>오른쪽 아래 챗봇에 지원 내용·서류·일정을 물으면 원문을 인용해 답합니다.</span>
+            <span>오른쪽 아래 각이에게 지원 내용·서류·일정을 물으면 원문을 인용해 답합니다.</span>
           </li>
         </ol>
       </section>
