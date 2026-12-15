@@ -3,8 +3,23 @@
 #   bash deploy/aws/pack_data.sh            -> dist/jiwongak-data.tar.gz
 # 서버에 올린 뒤 배포 폴더에서: tar -xzf jiwongak-data.tar.gz
 # 원문 첨부·추출 텍스트(data/bizinfo/extracted의 본문)는 넣지 않는다. 추출 보고서(extraction_report.json)만 넣는다(운영 화면 대기열).
+#
+# 첨부 추출 텍스트만 따로 묶기(2026-12-15, 사용자 결정·팀 검토 전):
+#   bash deploy/aws/pack_data.sh --attachments  -> dist/jiwongak-attachments.tar.gz (data/bizinfo/extracted/*/*.txt, 약 30MB)
+# 서버 정리 단계(tools/preprocess_notices.py)는 추출 보고서의 text_file을 열어 첨부 청크를 만든다. 위 기본 묶음은 보고서만 넣어
+# 서버에서 예전 공고의 첨부 청크가 생기지 않았다(정리 보고서 bizinfo_attachment_text_unreadable). 보고서는 넣지 않는다:
+# 서버 보고서에는 서버가 새로 읽은 항목이 더해져 있어 덮으면 안 된다. 서버에서 풀 때 이미 있는 파일은 건너뛴다(--skip-old-files).
+# 순서: docs/GUIDE_배포점검_v0.1.md §9 "첨부 추출 텍스트 반영".
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+if [ "${1:-}" = "--attachments" ]; then
+  mkdir -p dist
+  find data/bizinfo/extracted -mindepth 2 -maxdepth 2 -type f -name "*.txt" -print0 \
+    | tar --null -czf dist/jiwongak-attachments.tar.gz -T -
+  echo "파일 $(tar -tzf dist/jiwongak-attachments.tar.gz | wc -l)개"
+  ls -lh dist/jiwongak-attachments.tar.gz
+  exit 0
+fi
 LATEST=$(cat data/cleaned/LATEST)
 PATHS=(
   "data/cleaned/LATEST"
