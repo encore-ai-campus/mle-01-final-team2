@@ -209,5 +209,51 @@ class TestSingleCall(unittest.TestCase):
             build_notice_qa(retriever(), None, META.get, lambda: set(), crag="v3")
 
 
+    def test_silence_inference_sentence_becomes_abstain(self):
+        """규칙 12: '명시하지 않았으므로 해당합니다'(원문에 없음을 근거로 한 결론)는 빼고, 남는 근거 문장이 없으면 거절한다(운영 Q124)."""
+        import re
+
+        def pieces(user):
+            cid = re.search(r'"id": "([^"]+)"', user).group(1)
+            return [f"공고 원문에서 사업주 가족에 대한 제한을 명시하지 않았으므로, 지원 대상에 해당합니다.[{cid}] "]
+
+        r = StreamRouter(pieces)
+        ev = run(self.build(r), "사업주 가족을 채용해도 지원 자금 받을 수 있어?", notice_ids=["N1"])
+        self.assertEqual(r.calls, ["answer"])                 # 검색으로 끝나지 않고 답변 모델까지 갔다
+        self.assertIn("명시하지 않았으므로", r.prompts[0])     # 규칙 12를 프롬프트에 붙였다
+        self.assertEqual((ev[-1]["outcome"], ev[-1]["reason_code"]), ("held", "NO_EVIDENCE"))
+        text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertNotIn("해당합니다", text)
+        self.assertNotIn("원문을 그대로 옮깁니다", text)      # 금지 표현처럼 원문을 옮기지 않는다
+
+    def test_silence_inference_dropped_but_cited_sentence_kept(self):
+        import re
+
+        def pieces(user):
+            cid = re.search(r'"id": "([^"]+)"', user).group(1)
+            return [f"지원 대상은 중소기업입니다[{cid}]. ", f"가족 채용 제한이 언급되어 있지 않으므로 가능합니다[{cid}]. "]
+
+        ev = run(self.build(StreamRouter(pieces)), "가족을 채용해도 지원 자금 줘?", notice_ids=["N1"])
+        self.assertEqual(ev[-1]["outcome"], "answered")
+        text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertIn("중소기업입니다", text)
+        self.assertNotIn("않으므로", text)
+
+    def test_leading_yes_removed_for_wh_question_only(self):
+        """무엇·얼마를 묻는 질문에 붙인 첫머리 '네,'는 뗀다(운영 Q076·Q152). 예·아니요 질문은 그대로 둔다."""
+        import re
+
+        def pieces(user):
+            cid = re.search(r'"id": "([^"]+)"', user).group(1)
+            return [f"네, 평가는 서류와 발표로 합니다[{cid}]. "]
+
+        def shown(question):
+            ev = run(self.build(StreamRouter(pieces)), question, notice_ids=["N1"])
+            return "".join(e.get("text", "") for e in ev if e["type"] == "token")
+
+        self.assertTrue(shown("지원 자금은 얼마인가요?").startswith("평가는"))
+        self.assertTrue(shown("지원 자금도 줘?").startswith("네,"))
+
+
 if __name__ == "__main__":
     unittest.main()
