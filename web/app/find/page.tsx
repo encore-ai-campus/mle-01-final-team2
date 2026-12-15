@@ -12,6 +12,7 @@ import AskButton from "@/components/AskButton";
 import NoticeBrowser from "@/components/NoticeBrowser";
 import Pager from "@/components/Pager";
 import ProfileFields from "@/components/ProfileFields";
+import ProfileMeter from "@/components/ProfileMeter";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch, useAuth } from "@/lib/auth";
 import { ATTR, REVIEW_PENDING_REASONS, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, reasonLabel, safeUrl } from "@/lib/labels";
@@ -338,7 +339,7 @@ export default function FindPage() {
       </header>
       {viewSwitch}
       <div className="muted" style={{ marginTop: 10 }}>
-        조건을 넣고 찾기를 누르면 규칙 평가기가 모집 중 공고를 판정합니다(모델을 쓰지 않습니다). 결과는 참고용이며 신청 가능을 보장하지 않습니다.{" "}
+        결과는 참고용이며, 신청 가능 여부는 공고 원문과 주관 기관이 정합니다.{" "}
         <AskButton className="link">오른쪽 아래 챗봇으로 묻기</AskButton>
       </div>
 
@@ -357,80 +358,87 @@ export default function FindPage() {
           </button>
         </section>
       )}
-      <form className="panel" id="profile-form-full" onSubmit={find} hidden={!formOpen}>
+      <form className="panel profile-form" id="profile-form-full" onSubmit={find} hidden={!formOpen}>
         <div className="card-head">
-          <h2>내 기업 조건</h2>
-          <span className="row" style={{ marginTop: 0 }}>
-            <button type="button" className="link" onClick={restoreCondition} disabled={!hasSavedCond} title={hasSavedCond ? "이 기기에 저장한 조건을 불러옵니다" : "저장한 조건이 없습니다"}>
-              저장 조건 불러오기
-            </button>
-            <button type="button" className="link" onClick={storeCondition}>
-              이 조건 저장
-            </button>
+          <div>
+            <h2>내 기업 조건</h2>
+            <p className="form-sub">비워 둔 칸은 &lsquo;모름&rsquo;으로 봅니다. 조건은 서버에 저장하지 않습니다.</p>
+          </div>
+          <span className="form-tools">
             {hasSavedCond && (
-              <button type="button" className="link" onClick={forgetCondition}>
-                저장 조건 지우기
+              <button type="button" className="tool" onClick={restoreCondition} title="이 기기에 저장한 조건을 불러옵니다">
+                저장한 조건 불러오기
               </button>
             )}
-            <button type="button" className="link" onClick={() => setForm(EMPTY_PROFILE)}>
+            <button type="button" className="tool" onClick={storeCondition} title="이 기기에만 저장합니다">
+              이 기기에 저장
+            </button>
+            {hasSavedCond && (
+              <button type="button" className="tool" onClick={forgetCondition}>
+                저장 지우기
+              </button>
+            )}
+            <button type="button" className="tool" onClick={() => setForm(EMPTY_PROFILE)}>
               비우기
             </button>
           </span>
-        </div>
-        <div className="muted">
-          비워 둔 칸은 &lsquo;모름&rsquo;으로 봅니다. 입력한 조건은 서버에 저장하지 않습니다(&lsquo;이 조건 저장&rsquo;은 이 기기에만 보관).
         </div>
         {condNote && (
           <div className="muted" role="status">
             {condNote}
           </div>
         )}
-        <ProfileFields form={form} onChange={setForm} />
-        <section className="field-group" aria-label="검색 옵션">
-        <h3 className="field-group-title">
-          검색 옵션 <span className="muted">선택</span>
-        </h3>
-        <div className="grid">
-          <label>
-            검색어(공고명·내용)
-            <input id="query-input" aria-label="검색어(공고명·내용)" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={500} placeholder="비우면 판정만" />
-          </label>
-          <label>
-            출처
-            <select aria-label="출처" value={source} onChange={(e) => setSource(e.target.value)}>
-              <option value="">전체</option>
-              <option value="BIZINFO">기업마당</option>
-              <option value="KSTARTUP">K-Startup</option>
-            </select>
-          </label>
-          <label className="check" htmlFor="find-include-closed">
-            <input id="find-include-closed" type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} /> 마감 공고 포함
-          </label>
-        </div>
-        <div className="row quick-chips" aria-label="빠른 검색어">
-          <span className="muted">빠른 검색어</span>
-          {QUICK.map((k) => (
-            <button
-              key={k}
-              type="button"
-              className={`chip${query.trim() === k ? " on" : ""}`}
-              disabled={running}
-              onClick={() => {
-                const next = query.trim() === k ? "" : k;
-                setQuery(next);
-                void find(undefined, next);
-              }}
-            >
-              {k}
+        <div className="form-split">
+          <div className="form-main">
+            <ProfileFields form={form} onChange={setForm} />
+            <details className="more-fields q-more search-more" open={!!(query.trim() || source || includeClosed) || undefined}>
+              <summary>
+                <span>검색어·출처로 좁히기</span>
+                <span className="muted">{query.trim() ? `검색어 '${query.trim()}'` : "선택"}</span>
+              </summary>
+              <div className="grid">
+                <label>
+                  검색어(공고명·내용)
+                  <input id="query-input" aria-label="검색어(공고명·내용)" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={500} placeholder="비우면 판정만" />
+                </label>
+                <label>
+                  출처
+                  <select aria-label="출처" value={source} onChange={(e) => setSource(e.target.value)}>
+                    <option value="">전체</option>
+                    <option value="BIZINFO">기업마당</option>
+                    <option value="KSTARTUP">K-Startup</option>
+                  </select>
+                </label>
+                <label className="check" htmlFor="find-include-closed">
+                  <input id="find-include-closed" type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} /> 마감 공고 포함
+                </label>
+              </div>
+              <div className="row quick-chips" aria-label="빠른 검색어">
+                <span className="muted">빠른 검색어</span>
+                {QUICK.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`chip${query.trim() === k ? " on" : ""}`}
+                    disabled={running}
+                    onClick={() => {
+                      const next = query.trim() === k ? "" : k;
+                      setQuery(next);
+                      void find(undefined, next);
+                    }}
+                  >
+                    {k}
+                  </button>
+                ))}
+              </div>
+            </details>
+          </div>
+          <ProfileMeter form={form}>
+            <button className="primary meter-submit" disabled={running}>
+              {running ? "판정 중…" : "맞는 공고 찾기"}
             </button>
-          ))}
-        </div>
-        </section>
-        <div className="row form-submit">
-          <button className="primary" disabled={running}>
-            {running ? "판정 중…" : "맞는 공고 찾기"}
-          </button>
-          <span className="muted">사업자번호·주민번호·연락처 같은 식별 정보는 입력하지 마세요.</span>
+            <p className="meter-note">사업자번호·주민번호·연락처는 넣지 마세요.</p>
+          </ProfileMeter>
         </div>
       </form>
 
