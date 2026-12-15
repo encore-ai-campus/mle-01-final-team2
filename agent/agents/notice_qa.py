@@ -69,6 +69,7 @@ from ..guard_check import (
 )
 from ..guards import (
     CITATION,
+    asks_personal_eligibility,
     normalize_citations,
     retrieval_rail,
     sentence_guard,
@@ -278,6 +279,7 @@ Meta = Callable[[str], dict | None]
 class QAState(TypedDict, total=False):
     question: str
     notice_ids: list[str] | None
+    eligibility_verdicts: dict[str, dict]
     include_closed: bool
     query: str
     search_query: str
@@ -793,6 +795,19 @@ def context_ids(hits: list[dict]) -> list[str]:
     return list(dict.fromkeys(c["chunk_id"] for h in hits for c in context_chunks(h)))
 
 
+def qa_output_guard(sentence: str, known_ids: set[str], question: str,
+                    eligibility_verdicts: dict[str, dict] | None = None) -> str | None:
+    """Shared output guard for streamed answers and extractive fallback answers."""
+    verdicts = eligibility_verdicts or {}
+    return sentence_guard(
+        sentence,
+        known_ids,
+        any(item.get("verdict") == "ELIGIBLE" for item in verdicts.values()),
+        verdicts,
+        personal_eligibility_question=asks_personal_eligibility(question),
+    )
+
+
 def expand_enabled(expand: bool | None = None) -> bool:
     if expand is not None:
         return expand
@@ -1180,7 +1195,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             if item is None:
                 continue
             sent = f"· {REQUIREMENT_LABELS.get(req, req)} 원문: {item['text']} [{item['chunk_id']}]"
-            if sentence_guard(sent, known, False):
+            if qa_output_guard(sent, known, s.get("question", ""), s.get("eligibility_verdicts")):
                 lines.append(f"· {REQUIREMENT_LABELS.get(req, req)}: 공고 원문에서 확인해 주세요.")
                 continue
             lines.append(sent)
@@ -1305,7 +1320,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 
             def _take(sent: str, model_block: bool = False) -> str | None:
                 nonlocal cited_shown
-                why = sentence_guard(sent, known, False)
+                why = qa_output_guard(sent, known, s.get("question", ""), s.get("eligibility_verdicts"))
                 if why is None and model_block:  # 출력 2층(모델)이 결과 약속으로 본 문장: 금지 표현처럼 그 문장만 뺀다
                     why = "forbidden"
                     model_dropped.append(sent)
@@ -1330,7 +1345,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             check_failed = [0]
 
             def _start(sent: str) -> None:
-                need = checking and sentence_guard(sent, known, False) is None
+                need = checking and qa_output_guard(sent, known, s.get("question", ""),
+                                                    s.get("eligibility_verdicts")) is None
                 queue.append((sent, asyncio.create_task(output_check(router, sent)) if need else None))
 
             async def _drain(wait: bool) -> str | None:
@@ -1423,7 +1439,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         cited = [c for c in dict.fromkeys(CITATION.findall(normalize_citations(s.get("answer_text", ""))))
                  if c in known] or [c for c in s.get("cited", []) if c in known]
         actual_cited = list(cited)
-        if s.get("outcome") == "answered" and not cited:
+        if s.get("outcome") == "answered" and s.get("reason_code") != "OUTPUT_BLOCKED" and not cited:
             _emit("banner", code="EVIDENCE_MISSING", text="답변에 근거 표시가 없어 검색된 원문 구역을 함께 보여 드립니다.")
             cited = [h["chunk"]["chunk_id"] for h in s.get("relevant", [])[:3]]
         _emit("citation", agent="notice_qa", chunk_ids=cited, actual_chunk_ids=actual_cited,
@@ -1508,6 +1524,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 async def run_qa(graph, request: dict[str, Any]):
     state: QAState = {"question": request.get("question", ""), "notice_ids": request.get("notice_ids"),
                       "include_closed": request.get("include_closed", False), "rewrites": 0, "tools_used": [], "failures": {}}
+    if request.get("eligibility_verdicts"):
+        state["eligibility_verdicts"] = request["eligibility_verdicts"]
     if request.get("history"):
         state["history"] = request["history"]
     if request.get("assumed"):

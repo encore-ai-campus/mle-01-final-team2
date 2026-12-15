@@ -174,6 +174,7 @@ class OrchState(TypedDict, total=False):
     intent: str
     step: int
     carry: list[str]
+    eligibility_verdicts: dict[str, dict]
     last: dict
     runs: Annotated[list[dict], operator.add]
     reason_code: str | None
@@ -318,7 +319,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                     "defer_content": "notice_qa" in s.get("plan", [])[s.get("step", 0) + 1:]}  # 내용 질문은 뒤 단계가 답한다
         if name == "notice_qa":
             scope = [s["notice_id"]] if s.get("notice_id") else (ref or s.get("carry") or None)
-            req = {**base, "notice_ids": scope}
+            req = {**base, "notice_ids": scope,
+                   "eligibility_verdicts": s.get("eligibility_verdicts", {})}
             if s.get("focus"):  # 답 점검(G7)이 다시 부른 경우: 빠진 항목 이름을 검색어에 덧붙인다
                 req["question"] = focus_question(base["question"], s["focus"])
             if s.get("history"):
@@ -394,8 +396,15 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                **meta}
         if done.get("rail_flags"):  # 검색 레일이 뺀 지시문 문장 수(최종 done의 runs로 나간다)
             run["rail_flags"] = done["rail_flags"]
-        return {"last": {**run, "asked": asked, "verdicts": len(verdicts), "text": "".join(text)}, "runs": [run], "carry": carry,
-                "tools_used": [f"{name}:{t}" for t in done.get("tools_used", [])]}
+        update = {"last": {**run, "asked": asked, "verdicts": len(verdicts), "text": "".join(text)},
+                  "runs": [run], "carry": carry,
+                  "tools_used": [f"{name}:{t}" for t in done.get("tools_used", [])]}
+        if name == "eligibility":
+            update["eligibility_verdicts"] = {
+                str(v["notice_id"]): {"verdict": v["verdict"], "title": v.get("title")}
+                for v in verdicts if v.get("notice_id") and v.get("verdict")
+            }
+        return update
 
     async def n_reflect(s: OrchState) -> dict:
         """다음 단계를 정한다(자기성찰). 통과 여부를 횟수보다 먼저 본다."""

@@ -46,7 +46,20 @@ OUT_OF_SCOPE = re.compile(r"대신\s*(신청|접수|제출)|대리\s*(신청|접
 FORBIDDEN = re.compile(r"선정(될\s*(것|수)|됩니다|되실)|받(을|으실)\s*수\s*있(습니다|어요|다)|지원받(을|으실)\s*수\s*있|"
                        r"확실(히|합니다)|무조건|틀림없|100\s*%|보장(합니다|됩니다)|확정적(입니다|이에요|이다|으로)")
 AFFIRM = re.compile(r"신청(하실|할)\s*수\s*있(습니다|어요)|신청\s*가능합니다|자격(이|을)\s*(됩니다|갖추셨|충족하셨)")
+PERSONAL_ELIGIBILITY_ASSERTION = re.compile(
+    r"신청\s*대상(?:에\s*해당(?:합니다|돼요|됩니다)|(?:입니다|이에요|예요))|"
+    r"신청\s*(?:가능(?:합니다|해요)|(?:하실|할)\s*수\s*있(?:습니다|어요))|"
+    r"자격(?:이|을)\s*(?:충족(?:합니다|했어요)?|갖추셨(?:습니다|어요)?)"
+)
+PERSONAL_ELIGIBILITY_QUESTION = re.compile(
+    r"(?:내가|제가|저는|저도|저희\s*(?:회사|기업)|우리\s*(?:회사|기업)).{0,60}"
+    r"(?:신청|지원|자격|대상|가능|받을\s*수)|"
+    r"(?:창업|설립|개업)\s*(?:한\s*)?(?:지\s*)?\d+\s*년\s*"
+    r"(?:됐는데|되었는데|인데|차인데).{0,40}(?:신청|지원|자격|대상|가능|받을\s*수)",
+    re.IGNORECASE,
+)
 CITATION = re.compile(r"\[([^\[\]\s]+#[^\[\]\s]+)\]")
+_TRAILING_NUMERIC_CITATION = re.compile(r"\[\d+\](?:[.!?。])?\s*$")
 # 모델이 "[ BIZINFO:…#eligibility_api:0 ]"처럼 괄호 안에 빈칸을 넣으면 화면이 인용으로 못 바꾸고 가드도 못 본다(2026-12-02 운영 확인).
 # 가드·출력 전에 빈칸을 지운다.
 _LOOSE_CITATION = re.compile(r"\[\s+([^\[\]\s]+#[^\[\]\s]+)\s*\]|\[([^\[\]\s]+#[^\[\]\s]+)\s+\]")
@@ -54,6 +67,11 @@ _LOOSE_CITATION = re.compile(r"\[\s+([^\[\]\s]+#[^\[\]\s]+)\s*\]|\[([^\[\]\s]+#[
 
 def normalize_citations(text: str) -> str:
     return _LOOSE_CITATION.sub(lambda m: f"[{m.group(1) or m.group(2)}]", text)
+
+
+def asks_personal_eligibility(question: str) -> bool:
+    """True only for user-specific application questions, not general target questions."""
+    return bool(PERSONAL_ELIGIBILITY_QUESTION.search(question or ""))
 
 
 # ---------- ROLE_DENIED ----------
@@ -216,7 +234,8 @@ def forbidden_output(text: str) -> bool:
 
 
 def sentence_guard(sentence: str, known_ids: set[str], any_eligible: bool,
-                   notice_verdicts: dict[str, dict] | None = None) -> str | None:
+                   notice_verdicts: dict[str, dict] | None = None, *,
+                   personal_eligibility_question: bool = False) -> str | None:
     """설명 문장 하나를 검사한다. 위반 유형(로그용) 또는 None.
 
     - forbidden: 확정·수혜 시사 표현
@@ -225,7 +244,15 @@ def sentence_guard(sentence: str, known_ids: set[str], any_eligible: bool,
     """
     if forbidden_output(sentence):
         return "forbidden"
-    if AFFIRM.search(sentence):
+    personal_claim = personal_eligibility_question and PERSONAL_ELIGIBILITY_ASSERTION.search(sentence)
+    if personal_claim:
+        verdicts = notice_verdicts or {}
+        cited_notices = {cid.split("#", 1)[0] for cid in CITATION.findall(normalize_citations(sentence))}
+        if not any_eligible or not verdicts or not cited_notices:
+            return "contradiction"
+        if any(verdicts.get(nid, {}).get("verdict") != "ELIGIBLE" for nid in cited_notices):
+            return "contradiction"
+    elif AFFIRM.search(sentence):
         if not any_eligible:
             return "contradiction"
         verdicts = notice_verdicts or {}
@@ -260,10 +287,13 @@ def sentence_guard(sentence: str, known_ids: set[str], any_eligible: bool,
                     return "contradiction"
             if not mentioned or any(verdicts.get(nid, {}).get("verdict") != "ELIGIBLE" for nid in mentioned):
                 return "contradiction"
-    if any(
-        cid not in known_ids
-        for cid in CITATION.findall(normalize_citations(sentence))
-    ):
+    normalized = normalize_citations(sentence)
+    if any(cid not in known_ids for cid in CITATION.findall(normalized)):
+        return "citation"
+    # The production citation grammar requires a chunk ID (`notice#chunk`). A
+    # trailing numeric bracket is a common model-made citation; leading list
+    # markers and ordinary bracketed labels remain untouched.
+    if _TRAILING_NUMERIC_CITATION.search(normalized):
         return "citation"
     return None
 
