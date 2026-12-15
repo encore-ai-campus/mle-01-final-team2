@@ -58,3 +58,14 @@ describe("groupRegions 순서", () => {
     expect(order).toEqual(["서울특별시", "부산광역시", "강원특별자치도", "제주특별자치도", "전남광주통합특별시"]);
   });
 });
+
+import { staleText } from "@/lib/stale";
+describe("staleText", () => {
+  it("가장 오래된 수집 시각으로 며칠 늦었는지 말한다", () => {
+    const t = staleText({ BIZINFO: "2026-11-29T01:09:00+09:00", KSTARTUP: "2026-12-10T00:00:00+09:00" }, new Date("2026-12-15T09:00:00+09:00"));
+    expect(t).toContain("16일 전(11/29)");
+  });
+  it("시각이 없으면 일반 안내", () => {
+    expect(staleText(undefined)).toContain("수집이 늦어져");
+  });
+});

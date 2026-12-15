@@ -1,27 +1,110 @@
 "use client";
-// 머리글의 로그인 상태. 역할 표시는 서버(/api/me)가 정한 값이다.
+// 머리글 오른쪽 계정 메뉴. 역할 표시는 서버(/api/me)가 정한 값이다.
+// 2026-12-15 화면 정리: 마이페이지·운영을 주 메뉴에서 빼고, 로그인하면 프로필 단추를 눌러 여는 메뉴에 모았다.
+// 로그인 전에는 이 기기에 저장한 관심 공고로 가는 링크와 로그인 단추만 둔다.
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
-import { useAuth } from "@/lib/auth";
+import { signOut, useAuth } from "@/lib/auth";
 
 export default function AuthNav() {
   const { ready, enabled, session, me } = useAuth();
-  if (!ready) return null;
-  if (!enabled || !session) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+
+  // 다른 곳을 누르거나 Esc, 화면을 옮기면 닫는다
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  if (!ready) return <span className="nav-right nav-placeholder" aria-hidden="true" />;
+  const admin = me?.role === "admin";
+  const signedIn = enabled && !!session;
+  // 개발용 사용자(로컬 APP_DEV_AUTH)도 메뉴를 쓸 수 있게 한다
+  if (!signedIn && !me?.dev) {
     return (
-      <Link href="/login" className="nav-right">
-        {me?.dev ? "개발용 사용자 · 로그인" : "로그인"}
-      </Link>
+      <div className="nav-right nav-account">
+        <Link href="/my#my-saved" className="nav-plain">
+          ☆ 관심 공고
+        </Link>
+        <Link href="/login" className="btn primary nav-login">
+          로그인
+        </Link>
+      </div>
     );
   }
+  const email = session?.user.email ?? (me?.dev ? "개발용 사용자" : "내 계정");
+  const initial = (email.trim()[0] ?? "나").toUpperCase();
   return (
-    <Link href="/login" className="nav-right" title="계정·로그아웃">
-      {/* 휴대폰에서는 메일 주소 대신 짧게(머리글이 두 줄이 되지 않게) */}
-      <span className="nav-long">
-        {session.user.email ?? "내 계정"}
-        {me?.role === "admin" ? " (관리자)" : ""}
-      </span>
-      <span className="nav-short">{me?.role === "admin" ? "관리자" : "내 계정"}</span>
-    </Link>
+    <div className="nav-right nav-account" ref={box}>
+      <button type="button" className="profile-btn" aria-label={`계정 메뉴: ${email}${admin ? " (관리자)" : ""}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <span className="avatar" aria-hidden="true">
+          {initial}
+        </span>
+        <span className="nav-long">{email}</span>
+        {admin && <span className="role-chip">관리자</span>}
+        <span className="caret" aria-hidden="true">
+          ▾
+        </span>
+      </button>
+      {open && (
+        <div className="profile-menu" role="menu" aria-label="계정 메뉴">
+          <div className="profile-menu-head">
+            <strong>{email}</strong>
+            <span className="muted">{admin ? "관리자 계정" : me?.dev ? "로컬 개발용" : "기업 사용자"}</span>
+          </div>
+          <Link role="menuitem" href="/my">
+            마이페이지
+          </Link>
+          <Link role="menuitem" href="/my#my-profile">
+            내 기업 조건
+          </Link>
+          <Link role="menuitem" href="/my#my-saved">
+            관심 공고
+          </Link>
+          <Link role="menuitem" href="/my#my-docs">
+            필수 서류
+          </Link>
+          {admin && (
+            <>
+              <hr />
+              <Link role="menuitem" href="/admin">
+                운영
+              </Link>
+            </>
+          )}
+          <hr />
+          {signedIn ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                void signOut();
+              }}
+            >
+              로그아웃
+            </button>
+          ) : (
+            <Link role="menuitem" href="/login">
+              로그인
+            </Link>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

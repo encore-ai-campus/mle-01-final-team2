@@ -37,6 +37,7 @@ import { DOC_LABEL, listDocs, requiredDocs } from "@/lib/documents";
 import { noticeSummary } from "@/lib/summary";
 import { amountLabel } from "@/lib/noticeQuery";
 import { dedupeRelated } from "@/lib/related";
+import { staleText } from "@/lib/stale";
 import type { AgentEvent } from "@/lib/sse";
 
 export type DetailTab = "source" | "verify" | "reasoning";
@@ -99,7 +100,7 @@ type Checks = {
   checks: Check[];
   by_result: Record<string, number>;
   by_source: Record<string, number>;
-  meta?: { stale?: boolean; disclaimer?: string };
+  meta?: { stale?: boolean; disclaimer?: string; data_as_of?: Record<string, string> };
 };
 type Run = { events: AgentEvent[]; running: boolean; error: string; key: number };
 
@@ -313,7 +314,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   return (
     <main>
       <div className="muted">
-        <Link href="/find">← 공고 찾기</Link> · <Link href="/find?view=all">전체 공고</Link> · <Link href="/my">마이페이지</Link>
+        <Link href="/find">← 공고 찾기</Link> · <Link href="/find?view=all">전체 공고</Link>
       </div>
       {loadError && (
         <>
@@ -404,17 +405,9 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
         <StatusScreen code="SERVICE_DEGRADED" action={<StatusActions items={[{ label: "다시 시도", disabled: checking, onClick: () => void judge(form) }]} />} />
       )}
       {check?.meta?.stale && (
-        <StatusScreen
-          code="STALE_DATA"
-          action={
-            <StatusActions
-              items={[
-                { label: "판정 결과 보기", onClick: () => setTab("verify") },
-                { label: "다시 시도", disabled: checking, onClick: () => void judge(form) },
-              ]}
-            />
-          }
-        />
+        <div className="banner stale" role="status">
+          {staleText(check.meta.data_as_of)}
+        </div>
       )}
 
       <div className="row tabs" role="tablist" aria-label="공고 상세">
@@ -759,11 +752,11 @@ function AtAGlance({ detail }: { detail: Detail }) {
       "지원 규모",
       sum.amount ? (
         <>
-          {sum.amount.text} <span className="muted">(지원 내용 중 가장 큰 금액, 원문 확인)</span>
+          {sum.amount.text} <span className="glance-note">지원 내용 중 가장 큰 금액 · 원문 확인</span>
         </>
       ) : listed ? (
         <>
-          {listed} <span className="muted">(공고 글에서 어림, 원문 확인)</span>
+          {listed} <span className="glance-note">공고 글에서 어림 · 원문 확인</span>
         </>
       ) : (
         sum.benefitLine ?? none

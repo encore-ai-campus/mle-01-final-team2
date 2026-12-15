@@ -19,6 +19,13 @@ export default function MyPage() {
   return (
     <main className="my-page">
       <h1>마이페이지</h1>
+      <nav className="my-jump" aria-label="마이페이지 바로가기">
+        <a href="#my-profile">내 기업 조건</a>
+        <a href="#my-docs">필수 서류</a>
+        <a href="#my-saved">관심 공고 {saved.length > 0 && <span className="h-count">{saved.length}</span>}</a>
+        <a href="#my-chats">상담 이력</a>
+        <a href="#my-alerts">마감 알림</a>
+      </nav>
       <section className="panel">
         <h2 style={{ marginTop: 0 }}>계정</h2>
         {!ready ? (
@@ -37,19 +44,19 @@ export default function MyPage() {
 
       <DeadlineReminder />
 
-      <h2>내 기업 조건</h2>
+      <h2 id="my-profile">내 기업 조건</h2>
       <MyProfile />
 
-      <h2>필수 서류</h2>
+      <h2 id="my-docs">필수 서류</h2>
       <MyDocuments />
 
-      <h2>관심 공고 <span className="h-count">{saved.length}</span></h2>
+      <h2 id="my-saved">관심 공고 <span className="h-count">{saved.length}</span></h2>
       <SavedNotices />
 
-      <h2>상담 이력</h2>
+      <h2 id="my-chats">상담 이력</h2>
       <ChatHistory />
 
-      <h2>마감 알림</h2>
+      <h2 id="my-alerts">마감 알림</h2>
       <AlertSettings />
 
       {enabled && session && !me?.dev && (

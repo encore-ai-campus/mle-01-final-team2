@@ -16,6 +16,7 @@ import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch, useAuth } from "@/lib/auth";
 import { ATTR, REVIEW_PENDING_REASONS, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, reasonLabel, safeUrl } from "@/lib/labels";
 import { hintText, reasonParts } from "@/lib/reason";
+import { staleText } from "@/lib/stale";
 import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
 import { clampPage, pageCount, withPage } from "@/lib/paging";
 import { EMPTY_PROFILE, hasPII, isIndividual, loadProfile, saveProfile, toApiProfile, type ProfileForm } from "@/lib/profile";
@@ -51,7 +52,7 @@ type Resp = {
   candidates: number;
   counts: Record<string, number>;
   results: Result[];
-  meta?: { stale?: boolean };
+  meta?: { stale?: boolean; data_as_of?: Record<string, string> };
   searched?: { notices: number; source: string; include_closed: boolean; with_question: boolean };
   relax_hints?: Hint[];
   reason_codes?: string[];
@@ -458,17 +459,9 @@ export default function FindPage() {
       )}
       {!error.code && error.message && <div className="banner">{error.message}</div>}
       {resp?.meta?.stale && (
-        <StatusScreen
-          code="STALE_DATA"
-          action={
-            <StatusActions
-              items={[
-                { label: "판정 결과 보기", onClick: () => document.getElementById("notice-list")?.scrollIntoView({ behavior: "smooth", block: "start" }) },
-                { label: "다시 시도", onClick: () => void find() },
-              ]}
-            />
-          }
-        />
+        <div className="banner stale" role="status">
+          {staleText(resp.meta.data_as_of)}
+        </div>
       )}
 
       {resp && (
