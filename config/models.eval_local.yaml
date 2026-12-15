@@ -1,0 +1,63 @@
+# 로컬 모델 재평가용(2026-12-15). config/models.eval.yaml과 같되 답변·추출·라우팅 모델만 RunPod vLLM(VLLM_BASE_URL·VLLM_MODEL)이다.
+# - 예전 숫자(gpt-6-luna)와 모델만 바꿔 비교하려고 검색 임베딩은 eval.yaml과 같게 둔다(text-embedding-3-small 512차원).
+# - OpenAI로 넘어가는 경로는 두지 않는다: vLLM이 실패하면 rule_template(설명 없음)으로 내려가 숫자에 그대로 드러난다.
+# - 채점(eval_ragas judge)은 이 파일이 아니라 config/models.eval.yaml(gpt-6-luna)로 한다(사용자 결정 2026-12-15).
+providers:
+  vllm_local:
+    type: openai_compat
+    base_url_env: VLLM_BASE_URL
+    model_env: VLLM_MODEL
+    api_key_env: VLLM_API_KEY
+    timeout_s_env: VLLM_TIMEOUT_S
+    data_policy: self_hosted
+    chat_template_kwargs:      # Qwen3.5: 생각 모드를 끄지 않으면 느리고 JSON이 깨진다(models.yaml과 같다)
+      enable_thinking: false
+    capabilities:
+      json_schema: false
+    structured_output_env: VLLM_STRUCTURED_OUTPUT
+  gpt_judge:                 # 판정 전용(eval_guard_e2e의 judge 역할). 답변·라우팅에는 쓰지 않는다
+    type: openai_compat
+    base_url: https://api.openai.com/v1
+    model: gpt-6-luna
+    api_key_env: EVAL_LLM_API_KEY
+    api_key_fallback_env: OPENAI_API_KEY
+    require_api_key: true
+    timeout_s: 120
+    data_policy: external
+    reasoning: true
+    max_tokens: 8000
+    reasoning_effort: low
+    capabilities:
+      json_schema: false
+  rule_template:
+    type: template
+    data_policy: self_hosted
+
+roles:
+  answer:
+    primary: vllm_local
+    fallbacks: [rule_template]
+  extract:
+    primary: vllm_local
+    fallbacks: []
+  route:
+    primary: vllm_local
+    fallbacks: []
+  judge:
+    primary: gpt_judge
+    fallbacks: []
+
+embedding:
+  base_url: https://api.openai.com/v1
+  base_url_env: EVAL_EMBED_BASE_URL
+  model: text-embedding-3-small
+  model_env: EVAL_EMBED_MODEL
+  dim: 512
+  dim_env: EVAL_EMBED_DIM
+  api_key_env: EVAL_EMBED_API_KEY
+  api_key_fallback_env: OPENAI_API_KEY
+  index_dir_env: RAG_INDEX_DIR
+
+circuit_breaker:
+  failures: 3
+  cooldown_s: 30

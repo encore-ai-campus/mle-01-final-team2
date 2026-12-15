@@ -1,0 +1,752 @@
+{
+ "made_at": "2026-12-15T15:34:13",
+ "run": "data/eval/notice_qa/holdout_v1/runs/single4_1215/off_1.json",
+ "chunks": "data/cleaned/20261129/chunks.jsonl",
+ "run_crag": "single",
+ "run_qa_prompt": "current",
+ "judge_model": "gpt-6-luna",
+ "summary": {
+  "answerable": 40,
+  "judged": 39,
+  "judge_errors": 0,
+  "not_judged_abstained": 1,
+  "not_judged_no_model_answer": 0,
+  "faithfulness": 0.9017,
+  "answer_relevancy": 1.0,
+  "answer_correctness": 0.8205,
+  "answer_correctness_all": 0.8,
+  "correctness_labels": {
+   "correct": 27,
+   "partial": 10,
+   "incorrect": 2
+  }
+ },
+ "judge_tokens": {
+  "in": 54044,
+  "out": 6754
+ },
+ "judged": [
+  {
+   "qid": "H001",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "질문자의 조건은 신청 대상에 해당합니다.",
+     "supported": true
+    },
+    {
+     "claim": "신청 대상은 만 45세 이하의 예비창업자입니다.",
+     "supported": true
+    },
+    {
+     "claim": "예비창업자는 스파크 주소로 1개월 이내에 사업자등록이 가능해야 합니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H002",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "창업기업도 신청 대상이다.",
+     "supported": true
+    },
+    {
+     "claim": "만 45세 이하의 예비창업자 또는 창업기업이 지원 대상이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "창업기업도 신청할 수 있다는 핵심은 맞지만, 정답에 명시된 스파크 주소로 사업장 주소지를 1개월 이내 이전해야 한다는 조건을 답변에서 빠뜨렸다."
+  },
+  {
+   "qid": "H003",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청 대상에 해당한다.",
+     "supported": true
+    },
+    {
+     "claim": "대상은 만 19~39세 저신용·저소득 청년사업자 중 개인 명의 사업자등록증 소지자이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "정답의 대상 조건과 답변의 조건이 일치하며, 질문자가 제시한 만 35세·저신용·저소득 개인사업자라는 조건에 맞춰 신청 대상이라고 답했다."
+  },
+  {
+   "qid": "H004",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청자는 만 19세 이상 39세 이하여야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "신청자는 저신용이어야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "신청자는 저소득이어야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "신청자는 청년사업자여야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "신청자는 개인 명의 사업자 등록증을 소지해야 한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H005",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "건축물을 실제 사용하고자 하는 개인은 신청 대상에 해당한다.",
+     "supported": true
+    },
+    {
+     "claim": "신청 자격은 건축물을 실제 사용하고자 하는 개인 또는 법인이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "개인도 신청할 수 있다는 핵심은 맞지만, 정답에 명시된 입점 업종 제한을 답변에서 빠뜨렸다."
+  },
+  {
+   "qid": "H006",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "슈퍼와 편의점은 인큐베이팅센터 1호에만 입점할 수 있고, 다른 호실에는 입점할 수 없습니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H007",
+   "faithfulness": 0.0,
+   "claims": [
+    {
+     "claim": "질문자가 신청 대상에 해당한다.",
+     "supported": false
+    },
+    {
+     "claim": "스타트업 대표 및 관계자 누구나 신청 자격이다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "정답은 훈련에 관심 있는 스타트업 대표 및 관계자라면 신청할 수 있다는 조건을 포함하지만, 답변은 관심 조건 없이 신청 자격이 있다고 단정한다."
+  },
+  {
+   "qid": "H008",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "교육은 중소기업인재키움 프리미엄 훈련 지원 대상 기업에 해당하는 기업을 대상으로 진행된다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H009",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청 대상에 해당한다.",
+     "supported": true
+    },
+    {
+     "claim": "녹색산업 및 녹색연관사업을 연구·개발하거나 사업을 영위할 계획인 예비창업자이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H010",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "녹색산업 및 녹색연관사업을 연구·개발하거나 사업을 영위할 계획인 예비창업자가 신청 대상이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H011",
+   "faithfulness": 0.5,
+   "claims": [
+    {
+     "claim": "콘텐츠 IP 분야로 창업을 준비 중인 사람은 신청 대상이 아닙니다.",
+     "supported": false
+    },
+    {
+     "claim": "지원 대상에는 공고일 기준 7년 미만 기업 또는 예비창업자가 포함됩니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.0,
+   "correctness_label": "incorrect",
+   "reason": "정답은 콘텐츠 IP 분야의 예비창업자가 신청 대상에 포함된다는 것이지만, 답변은 신청 대상이 아니라고 했습니다."
+  },
+  {
+   "qid": "H012",
+   "faithfulness": 0.5,
+   "claims": [
+    {
+     "claim": "신청 대상에 해당한다.",
+     "supported": false
+    },
+    {
+     "claim": "콘텐츠 산업 분야 기업은 공고일 기준 7년 미만이어야 신청 대상이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.0,
+   "correctness_label": "incorrect",
+   "reason": "공고는 공고일 기준 7년 미만 기업을 대상으로 하므로, 업력이 정확히 7년인 기업은 신청 대상에 해당하지 않습니다."
+  },
+  {
+   "qid": "H013",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "초기 청년 창업가는 신청 대상에 해당한다.",
+     "supported": true
+    },
+    {
+     "claim": "지원 대상은 예비 및 초기 청년(만 19세~39세) 창업가이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H014",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "충남 소재이고 고용보험 피보험자 수가 5명이므로 지원대상 기준에 해당합니다.",
+     "supported": true
+    },
+    {
+     "claim": "신청은 이메일(hrd_youth@ctp.or.kr)로 합니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "충남 소재 및 고용보험 피보험자 5인 이상이라는 지원대상 조건과 신청 방법은 맞지만, 지원 제외 대상에 해당하는지 별도로 확인해야 한다는 정답의 단서가 빠져 있습니다."
+  },
+  {
+   "qid": "H015",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "휴·폐업 중인 기업은 지원 대상에서 제외됩니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H016",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청 대상에 해당합니다.",
+     "supported": true
+    },
+    {
+     "claim": "인제군 소재 중소 제조·유통기업이어야 합니다.",
+     "supported": true
+    },
+    {
+     "claim": "2026년 1월 1일 이후 해외 수출해야 합니다.",
+     "supported": true
+    },
+    {
+     "claim": "해당 기업 관계자가 직접 출장해 특판행사에 참여해야 합니다.",
+     "supported": true
+    },
+    {
+     "claim": "현지 체류기간 중 특판행사 참가 기간이 50% 이상이어야 합니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H017",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "인제군에 있는 중소 유통기업도 신청 대상에 해당한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "신청 대상에 해당한다는 답은 맞지만, 해외 수출·기업 관계자의 직접 출장 및 행사 참여·체류기간 중 행사 참가 기간 50% 이상 조건을 모두 충족해야 한다는 내용을 빠뜨렸다."
+  },
+  {
+   "qid": "H018",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "세금 체납기업은 지원 제외대상이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "세금 체납기업이 지원 제외 대상이라는 질문의 핵심에는 답했지만, 정답에 포함된 금융기관 등의 채무불이행 조건은 언급하지 않았습니다."
+  },
+  {
+   "qid": "H019",
+   "faithfulness": 0.6667,
+   "claims": [
+    {
+     "claim": "질문자의 사업장은 신청 대상에 해당한다.",
+     "supported": false
+    },
+    {
+     "claim": "근로자 수가 10인 미만인 사업장이다.",
+     "supported": true
+    },
+    {
+     "claim": "월 평균 보수 260만 원은 270만 원 미만이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "직원 8명과 월 평균 보수 260만 원은 각각 근로자 10인 미만 및 보수 270만 원 미만 조건에 부합합니다. 다만 1개월 이상 고용 유지, 최저임금 준수, 두루누리 사회보험 지원 여부 등 추가 조건이 있어 신청 대상이라고 단정하기 어렵습니다."
+  },
+  {
+   "qid": "H021",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "질문자의 기업은 신청 대상에 해당합니다.",
+     "supported": true
+    },
+    {
+     "claim": "지원 대상은 창녕군 소재 지방세 체납이 없는 중소기업입니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H022",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "이미 출원이 완료된 건은 신청할 수 없습니다.",
+     "supported": true
+    },
+    {
+     "claim": "동일 출원 건에 대해 다른 기관에서 지원받은 건은 신청할 수 없습니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H023",
+   "faithfulness": 0.0,
+   "claims": [
+    {
+     "claim": "어업 경력이 2년 이하이고 영광군에 실제 거주하면 신청 대상에 해당한다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "경력 3년 이하와 경영기반이 있는 시·군·구에 실제 거주하는 요건에는 부합하지만, 만 18세 이상 만 40세 미만 등 다른 자격 요건도 충족해야 하므로 신청 대상이라고 단정할 수 없습니다."
+  },
+  {
+   "qid": "H024",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "일반회사 등에 상근직원으로 채용되어 매월 보수 또는 보수에 준하는 급여를 받는 사람은 사업대상에서 제외된다.",
+     "supported": true
+    },
+    {
+     "claim": "경영주(부모)를 도와 함께 수산업을 경영하는 사람은 사업대상에서 제외된다.",
+     "supported": true
+    },
+    {
+     "claim": "농어업 외 분야의 사업체를 경영하는 사람은 사업대상에서 제외된다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H025",
+   "faithfulness": 0.5,
+   "claims": [
+    {
+     "claim": "신청 대상에 해당한다.",
+     "supported": false
+    },
+    {
+     "claim": "김해시에 사업장을 두고 사업자등록을 한 소상공인이어야 한다.",
+     "supported": true
+    },
+    {
+     "claim": "광업·제조업·건설업·운수업이 아닌 업종은 상시종업원 5인 미만 업체가 대상이다.",
+     "supported": true
+    },
+    {
+     "claim": "음식점은 그 외의 업종에 해당한다.",
+     "supported": false
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "직원 4명인 음식점은 업종별 인원 기준에 맞지만, 김해 사업장과 사업자등록 및 소상공인 요건이 확인되지 않아 신청 가능 여부를 단정할 수 없습니다. 정답처럼 조건부로 안내했어야 합니다."
+  },
+  {
+   "qid": "H026",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "지방세 체납이 있으면 신청할 수 없습니다.",
+     "supported": true
+    },
+    {
+     "claim": "지방세 체납액이 있는 소상공인이 운영하는 업체는 제한 대상입니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H027",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "대전에 사업장이 있는 중소기업이면 신청 대상에 해당합니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H028",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "보험료 연체 중인 업체는 지원 대상에서 제외된다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "근거에 보험료 연체 업체는 제외된다고 명시되어 있으며, 답변은 정답과 일치합니다."
+  },
+  {
+   "qid": "H029",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "대전에 본사가 있어도 중견기업이면 신청할 수 없습니다.",
+     "supported": true
+    },
+    {
+     "claim": "지원 대상은 대전에 본사 또는 사업장이 있는 중소기업입니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "근거에는 지원 대상이 대전에 본사 또는 사업장이 있는 중소기업으로 명시되어 있어, 중견기업은 신청 대상에 포함되지 않는다는 답변과 정답의 핵심이 일치합니다."
+  },
+  {
+   "qid": "H030",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청 대상에 해당합니다.",
+     "supported": true
+    },
+    {
+     "claim": "울산광역시 소재 콘텐츠 분야 창업 3년 이내 스타트업은 신청 대상입니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "질문자의 울산 소재 콘텐츠 스타트업 창업 2년은 공고의 창업 3년 이내 조건에 해당합니다."
+  },
+  {
+   "qid": "H031",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "콘텐츠 제작 역량을 높이고 싶은 창작자도 신청 대상이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H032",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "고용보험에 가입된 중소기업(우선지원대상기업) 재직자는 대상이다.",
+     "supported": true
+    },
+    {
+     "claim": "재직자가 소속된 중소기업이 신청하여 참여할 수 있다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H033",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "재직자가 소속된 중소기업이 신청하여 교육에 참여할 수 있다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H034",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청 대상은 고용보험에 가입된 중소기업(우선지원대상기업)의 재직자만이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H035",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "어업인은 신청 대상에 해당합니다.",
+     "supported": true
+    },
+    {
+     "claim": "신청은 신안군 해양수산과 또는 읍·면 수산팀·농수산팀에서 방문 접수합니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "정답의 핵심인 어업인의 신청 대상 포함 여부에 답했고, 접수 방법도 근거와 일치합니다."
+  },
+  {
+   "qid": "H036",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "수협은 신청 대상입니다.",
+     "supported": true
+    },
+    {
+     "claim": "어촌계는 신청 대상입니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H037",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "경기도 소재 중소기업은 지원 대상에 해당한다.",
+     "supported": true
+    },
+    {
+     "claim": "신청은 온라인 또는 방문 접수로 한다.",
+     "supported": true
+    },
+    {
+     "claim": "온라인 접수는 경기도중소기업육성자금(G-money)에서 한다.",
+     "supported": true
+    },
+    {
+     "claim": "방문 접수는 사업장 소재지 경기신용보증재단 지점에서 한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 0.5,
+   "correctness_label": "partial",
+   "reason": "경기도 소재 중소기업이 지원 대상이라는 핵심은 맞지만, 자세한 지원 대상은 공고문을 참조해야 한다는 조건을 안내하지 않고 신청 대상이라고 단정했습니다."
+  },
+  {
+   "qid": "H038",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청 대상은 경기도 소재 중소기업이다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": ""
+  },
+  {
+   "qid": "H039",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "신청 대상에 해당합니다.",
+     "supported": true
+    },
+    {
+     "claim": "지원 대상은 충북지역 중소·중견 기업입니다.",
+     "supported": true
+    },
+    {
+     "claim": "지원 대상은 인공지능 연구·개발 관련 기업입니다.",
+     "supported": true
+    },
+    {
+     "claim": "신청은 이메일로 합니다.",
+     "supported": true
+    },
+    {
+     "claim": "신청 이메일 주소는 chheo@cbtp.or.kr입니다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "충북지역 중소·중견 기업 중 인공지능 연구·개발 관련 기업을 대상으로 하며, 클러스터 내 지역특화산업 관련 기업이 우선 대상이라는 정답의 핵심에 부합합니다. 이메일 접수 정보도 근거로 뒷받침됩니다."
+  },
+  {
+   "qid": "H040",
+   "faithfulness": 1.0,
+   "claims": [
+    {
+     "claim": "인공지능 연구·개발 관련 기업이 신청 대상이다.",
+     "supported": true
+    },
+    {
+     "claim": "클러스터 내 지역특화산업 관련 기업이 우선 대상이다.",
+     "supported": true
+    },
+    {
+     "claim": "충북지역 중소·중견 기업이다.",
+     "supported": true
+    },
+    {
+     "claim": "지능형첨단부품산업의 범위는 KSIC Code를 참조한다.",
+     "supported": true
+    }
+   ],
+   "relevancy": 1.0,
+   "correctness": 1.0,
+   "correctness_label": "correct",
+   "reason": "정답의 핵심 대상과 우선 대상 조건을 모두 답했으며, 추가 설명도 근거와 일치합니다."
+  }
+ ]
+}

@@ -241,3 +241,13 @@ class FlowTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCategoryDots(unittest.TestCase):
+    def test_support_category_dot_normalized_only_there(self):
+        from agent.rag.text2cypher import fix_category_dots
+
+        q = "MATCH (n)-[:IN_SUPPORT_CATEGORY]->(:SupportCategory {name: '융자·보증'}) MATCH (k:Concept {name: '바이오·헬스'}) RETURN n LIMIT 5"
+        out = fix_category_dots(q)
+        self.assertIn("'융자ㆍ보증'", out)
+        self.assertIn("'바이오·헬스'", out)

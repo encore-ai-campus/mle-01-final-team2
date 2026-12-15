@@ -1,0 +1,194 @@
+"""공고 질의 한 번 호출 모드(NOTICE_QA_CRAG=single, 2026-12-15): 답변 모델 1번만 부르고, 근거가 없으면 표지로 거절한다.
+네트워크·모델·데이터 없이 돈다(가짜 라우터).
+"""
+import unittest
+
+from tests.test_notice_qa_crag import HAS_DEPS, run
+
+
+class _Handle:
+    provider, fallback_depth, degraded = "fake", 0, False
+
+    def __init__(self, pieces):
+        self.pieces, self.usage = pieces, {"prompt_tokens": 10, "completion_tokens": 3}
+
+    async def tokens(self):
+        for p in self.pieces:
+            yield p
+
+
+class StreamRouter:
+    """answer 스트림만 흉내 낸다. pieces_fn(sources 글) -> 토큰 조각들. generate(route 등)가 불리면 센다."""
+
+    def __init__(self, pieces_fn):
+        self.pieces_fn, self.calls, self.prompts = pieces_fn, [], []
+
+    async def generate(self, role, messages, schema=None):
+        self.calls.append(role)
+        raise AssertionError("single 모드에서는 answer 말고 다른 모델 호출이 없어야 한다")
+
+    async def open_stream(self, role, messages):
+        self.calls.append(role)
+        self.prompts.append(messages[0]["content"])
+        return _Handle(self.pieces_fn(messages[-1]["content"]))
+
+    def chain(self, role):
+        return [object()]
+
+
+@unittest.skipUnless(HAS_DEPS, "openai·langgraph·pyyaml·numpy가 필요하다")
+class TestSingleCall(unittest.TestCase):
+    def build(self, router):
+        from agent.agents import build_notice_qa
+        from tests.test_orchestration import META, retriever
+
+        return build_notice_qa(retriever(), router, META.get, lambda: {"N1", "N2"}, crag="single")
+
+    def test_answers_with_one_model_call(self):
+        import re
+
+        def pieces(user):
+            cid = re.search(r'"id": "([^"]+)"', user).group(1)
+            return ["지원 내용은 ", f"운영 자금입니다 [{cid}]. ", "자세한 내용은 공고 원문에서 확인해 주세요."]
+
+        r = StreamRouter(pieces)
+        ev = run(self.build(r), "지원 자금은 얼마인가요?", notice_ids=["N1"])
+        done = ev[-1]
+        self.assertEqual(r.calls, ["answer"])                 # 모델 호출은 답변 1번뿐
+        self.assertEqual(done["outcome"], "answered")
+        self.assertIn("pass_hits", done["tools_used"])
+        self.assertNotIn("output_check", done["tools_used"])
+        self.assertIn("[근거 없음]", r.prompts[0])            # 판정 규칙을 답변 프롬프트에 붙였다
+        text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertIn("운영 자금", text)
+
+    def test_abstain_mark_becomes_no_evidence_without_leaking(self):
+        r = StreamRouter(lambda user: ["[근거", " 없음]"])     # 표지가 조각나 와도 가린다
+        ev = run(self.build(r), "드론 자격증 학원비 지원")
+        done = ev[-1]
+        self.assertEqual((done["outcome"], done["reason_code"]), ("held", "NO_EVIDENCE"))
+        self.assertEqual(r.calls, ["answer"])
+        text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertNotIn("[근거", text)                       # 표지는 화면에 나가지 않는다
+        self.assertIn("확인되지 않았습니다", text)
+
+    def test_text_starting_with_bracket_is_not_abstain(self):
+        import re
+
+        def pieces(user):
+            cid = re.search(r'"id": "([^"]+)"', user).group(1)
+            return ["[", f"{cid}] 공고 기준으로 운영 자금을 지원합니다 [{cid}]. "]
+
+        ev = run(self.build(StreamRouter(pieces)), "지원 자금은 얼마인가요?", notice_ids=["N1"])
+        self.assertEqual(ev[-1]["outcome"], "answered")
+
+    def test_uncited_answer_becomes_abstain(self):
+        r = StreamRouter(lambda user: ["공고 원문에서 입주 기간은 ", "확인해 보세요. ", "자세한 내용은 공고 원문에서 확인해 주세요."])
+        ev = run(self.build(r), "입주 기간은 최대 몇 년이야?", notice_ids=["N1"])
+        done = ev[-1]
+        self.assertEqual((done["outcome"], done["reason_code"]), ("held", "NO_EVIDENCE"))
+        text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertNotIn("입주 기간은", text)                 # 얼버무린 문장은 나가지 않는다
+        self.assertIn("확인되지 않았습니다", text)
+
+    def test_numbered_citation_mapped_to_source_id(self):
+        r = StreamRouter(lambda user: ["네, 운영 자금을 지원합니다[1]. ", "자세한 내용은 공고 원문에서 확인해 주세요."])
+        ev = run(self.build(r), "지원 자금은 얼마인가요?", notice_ids=["N1"])
+        done = ev[-1]
+        self.assertEqual(done["outcome"], "answered")
+        text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertNotIn("[1]", text)                         # 순번 대신 원문 id
+        self.assertRegex(text, r"\[N1#[^\]]+\]")
+
+    def test_fix_off_reproduces_pre_fix_behavior(self):
+        import os
+        from unittest import mock
+
+        r = StreamRouter(lambda user: ["공고 원문에서 확인해 보세요."])
+        with mock.patch.dict(os.environ, {"NOTICE_QA_SINGLE_FIX": "0"}):
+            ev = run(self.build(r), "입주 기간은 최대 몇 년이야?", notice_ids=["N1"])
+        self.assertEqual(ev[-1]["outcome"], "answered")       # 보정 전: 근거 표시 없어도 그대로 낸다
+
+    def test_alternate_citation_formats_count_as_evidence(self):
+        import re
+
+        for fmt in ('[id: {c}]', '[id: "{c}"]', '[{{"id": "{c}"}}]'):
+            def pieces(user, fmt=fmt):
+                cid = re.search(r'"id": "([^"]+)"', user).group(1)
+                return [f"네, 운영 자금을 지원합니다{fmt.format(c=cid)}. ", "자세한 내용은 공고 원문에서 확인해 주세요."]
+
+            ev = run(self.build(StreamRouter(pieces)), "지원 자금은 얼마인가요?", notice_ids=["N1"])
+            self.assertEqual(ev[-1]["outcome"], "answered", fmt)
+            text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+            self.assertNotIn("id:", text, fmt)
+
+    def test_affirm_sentence_dropped_not_whole_answer(self):
+        import re
+
+        def pieces(user):
+            cid = re.search(r'"id": "([^"]+)"', user).group(1)
+            return [f"온라인으로 신청할 수 있습니다[{cid}]. ", f"접수는 누리집에서 합니다[{cid}]. "]
+
+        ev = run(self.build(StreamRouter(pieces)), "신청은 어디서 해?", notice_ids=["N1"])
+        done = ev[-1]
+        self.assertEqual(done["outcome"], "answered")
+        text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertIn("누리집에서 합니다", text)             # 나머지 문장은 살린다
+        self.assertNotIn("신청할 수 있습니다", text)          # 단정 문장만 뺀다
+        self.assertNotIn("주관 기관이 판단합니다", text)       # 답 전체를 안전 문구로 바꾸지 않는다
+
+    def test_zero_based_numbered_citation(self):
+        r = StreamRouter(lambda user: ["네, 운영 자금을 지원합니다[0]. ", "자세한 내용은 공고 원문에서 확인해 주세요."])
+        ev = run(self.build(r), "지원 자금은 얼마인가요?", notice_ids=["N1"])
+        self.assertEqual(ev[-1]["outcome"], "answered")
+        text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertNotIn("[0]", text)
+        self.assertRegex(text, r"\[N1#[^\]]+\]")
+
+    def test_number_not_in_cited_source_is_dropped(self):
+        import re
+
+        def pieces(user):
+            cid = re.search(r'"id": "([^"]+)"', user).group(1)
+            return [f"네, 최대 9,876만 원을 지원합니다[{cid}]. "]   # 원문에 없는 금액
+
+        ev = run(self.build(StreamRouter(pieces)), "지원 자금은 얼마인가요?", notice_ids=["N1"])
+        self.assertEqual((ev[-1]["outcome"], ev[-1]["reason_code"]), ("held", "NO_EVIDENCE"))
+        text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertNotIn("9,876", text)
+
+    def test_number_check_off_keeps_sentence(self):
+        import os
+        import re
+        from unittest import mock
+
+        def pieces(user):
+            cid = re.search(r'"id": "([^"]+)"', user).group(1)
+            return [f"네, 최대 9,876만 원을 지원합니다[{cid}]. "]
+
+        with mock.patch.dict(os.environ, {"NOTICE_QA_NUMBER_CHECK": "0"}):
+            ev = run(self.build(StreamRouter(pieces)), "지원 자금은 얼마인가요?", notice_ids=["N1"])
+        self.assertEqual(ev[-1]["outcome"], "answered")
+
+    def test_citation_without_notice_prefix(self):
+        import re
+
+        def pieces(user):
+            cid = re.search(r'"id": "([^"]+)"', user).group(1)
+            return [f"네, 운영 자금을 지원합니다[{cid.split('#', 1)[1]}]. "]
+
+        ev = run(self.build(StreamRouter(pieces)), "지원 자금은 얼마인가요?", notice_ids=["N1"])
+        self.assertEqual(ev[-1]["outcome"], "answered")
+        text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertRegex(text, r"\[N1#[^\]]+\]")
+
+    def test_unknown_mode_rejected(self):
+        from agent.agents import build_notice_qa
+        from tests.test_orchestration import META, retriever
+
+        with self.assertRaises(ValueError):
+            build_notice_qa(retriever(), None, META.get, lambda: set(), crag="v3")
+
+
+if __name__ == "__main__":
+    unittest.main()
