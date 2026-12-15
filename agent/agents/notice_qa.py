@@ -206,9 +206,25 @@ SINGLE_FIX_RULE = f"""
 9. 근거 표시는 반드시 [<sources>의 id 값 그대로] 형태다. [1]처럼 순번을 쓰거나 [id: …]처럼 이름표를 붙이지 않는다.
 10. 신청 방법·장소를 말할 때는 "신청할 수 있습니다" 대신 "신청은 ○○에서 합니다", "○○으로 접수합니다"처럼 쓴다.
 11. 지원·혜택·상담 내용을 말할 때는 "받을 수 있습니다", "지원받을 수 있습니다"를 쓰지 않는다(수혜를 약속하는 말로 보여 문장이 빠진다).
-    "이 사업은 ○○을 지원합니다", "○○ 분야 상담을 제공합니다"처럼 공고가 제공하는 내용으로 쓴다."""
+    "이 사업은 ○○을 지원합니다", "○○ 분야 상담을 제공합니다"처럼 공고가 제공하는 내용으로 쓴다.
+12. 원문에 적혀 있지 않다는 것을 근거로 결론을 내리지 않는다("명시하지 않았으므로 해당합니다"처럼 쓰지 않는다).
+    질문이 묻는 바로 그 내용(예: 임대료를 내는지, 가족 채용이 제외 대상인지)이 원문에 없으면 {ABSTAIN_MARK}만 쓴다.
+    "네,"·"아니요," 뒤에는 질문이 물은 것에 대한 원문 내용을 쓴다. 질문과 관계없는 원문 문장(모집 안내·사업 목적 등)을 옮겨 답하지 않는다.
+    "어떤·무엇·얼마·어디·언제·몇"을 묻는 질문은 "네,"로 시작하지 않고 바로 내용을 말한다."""
 # 규칙 11(2026-12-15, 사용자 결정·팀 검토 전): "어떤 상담 받을 수 있어?"에 9B가 "…받을 수 있습니다"로 답해
 # 출력 가드(FORBIDDEN)가 문장을 모두 빼고 원문 인용으로 바뀌던 문제(운영 Q117·Q157). 가드 규칙은 그대로 두고 표현만 피하게 한다.
+# 규칙 12(2026-12-16, 사용자 결정·팀 검토 전): 운영 160문항 기준선에서 답이 없는 문항에 9B가 단정한 2건.
+# Q124 "공고 원문에서 사업주 가족에 대한 제한을 명시하지 않았으므로 … 지원 대상에 해당합니다"(없음을 근거로 한 결론),
+# Q044 임대료 질문에 "네, … 많은 신청 바랍니다"(관계없는 원문 문장). 앞의 것은 아래 SILENCE_INFERENCE로 문장을 빼고(남는 근거 문장이 없으면 거절),
+# 뒤의 것은 프롬프트로만 줄인다(관계없음을 정규식으로 가릴 수 없다). 무엇·얼마를 묻는데 "네,"로 시작하는 버릇(Q076·Q152)은 첫머리에서 뗀다.
+SILENCE_INFERENCE = re.compile(r"(?:명시|언급|기재|규정|적혀|나와)[^.!?。\n]{0,12}?않(?:았|았기|기)?\s*(?:으므로|므로|때문에|으니까|으니)")
+WH_QUESTION = re.compile(r"어떤|어떻게|어디|언제|얼마|몇|무엇|뭐|뭘|누가|누구")
+
+
+def _wh_only(question: str) -> bool:
+    """물음표로 나눈 질문 조각마다 무엇·얼마·어디 같은 말이 있다(예·아니요로 답할 조각이 없다)."""
+    parts = [x for x in re.split(r"[?？]", question) if x.strip()]
+    return bool(parts) and all(WH_QUESTION.search(x) for x in parts)
 
 # ---- CRAG v2 ----
 GRADE_TOP = 8          # 모델이 판정하는 상위 청크 수(호출 1회에 묶는다)
@@ -1358,6 +1374,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 
             def _take(sent: str, model_block: bool = False) -> str | None:
                 nonlocal cited_shown
+                if single_fix and SILENCE_INFERENCE.search(CITATION.sub(" ", normalize_citations(sent))):
+                    # 규칙 12: 원문에 없음을 근거로 한 결론. 금지 표현처럼 원문을 옮기지 않고 빼기만 한다(모두 이러면 거절)
+                    unsupported.append(sent)
+                    return None
                 why = qa_output_guard(sent, known, s.get("question", ""), s.get("eligibility_verdicts"))
                 if why is None and model_block:  # 출력 2층(모델)이 결과 약속으로 본 문장: 금지 표현처럼 그 문장만 뺀다
                     why = "forbidden"
@@ -1428,9 +1448,15 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 src = _norm_num_text(" ".join(src_text.values()))
                 return [x for x in nums if x not in src]
 
+            first = [True]
+            wh_only = single_fix and _wh_only(s.get("question", ""))
+
             def _start(sent: str) -> None:
                 if single_fix:
                     sent = _renumber(sent)
+                    if first[0] and wh_only:
+                        sent = re.sub(r"^\s*네\s*,\s*", "", sent)  # 규칙 12: 무엇·얼마 질문에 붙인 "네,"
+                    first[0] = False
                 need = checking and qa_output_guard(sent, known, s.get("question", ""),
                                                     s.get("eligibility_verdicts")) is None
                 queue.append((sent, asyncio.create_task(output_check(router, sent)) if need else None))
