@@ -93,6 +93,7 @@ export default function HomeGraph() {
   const [hidden, setHidden] = useState<Set<Kind>>(new Set());
   const [hover, setHover] = useState<N | null>(null);
   const [picked, setPicked] = useState<N | null>(null);
+  const labelBoxes = useRef<[number, number, number, number][]>([]); // 이번 그림에 그린 이름표 자리(겹치면 건너뛴다)
   const touched = useRef(false); // 사용자가 끌거나 확대했으면 자동 맞춤을 멈춘다
 
   useEffect(() => {
@@ -196,7 +197,18 @@ export default function HomeGraph() {
         ctx.font = `${kind === "notice" || kind === "org" ? 500 : 700} ${fs}px Pretendard, "Noto Sans KR", system-ui, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
-        const label = String(node.label ?? "");
+        const full = String(node.label ?? "");
+        const focused = id === focusId || (!!focusId && lit);
+        // 긴 법령 이름은 줄여 쓰고, 앞서 그린 이름표와 겹치면 건너뛴다(2026-12-15: 위쪽 이름이 서로 겹쳐 읽을 수 없었다)
+        const label = !focused && full.length > 12 ? `${full.slice(0, 11)}…` : full;
+        const w = ctx.measureText(label).width;
+        const box: [number, number, number, number] = [x - w / 2, y + r + 2 / scale, x + w / 2, y + r + 2 / scale + fs];
+        const hit = labelBoxes.current.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
+        if (hit && !focused) {
+          ctx.globalAlpha = 1;
+          return;
+        }
+        labelBoxes.current.push(box);
         ctx.lineWidth = 3 / scale;
         ctx.strokeStyle = "rgba(255,255,255,0.92)";
         ctx.strokeText(label, x, y + r + 2 / scale);
@@ -235,7 +247,7 @@ export default function HomeGraph() {
 
   return (
     <div className="hg">
-      <div className="hg-legend" role="group" aria-label="노드 종류 보이기·숨기기">
+      <div className="hg-legend" role="group" aria-label="종류 보이기·숨기기">
         {KINDS.map((k) => (
           <button
             key={k.kind}
@@ -271,6 +283,9 @@ export default function HomeGraph() {
             nodeId="id"
             nodeLabel={(n) => `${kindLabel(n.kind as Kind)} · ${n.title ?? n.label}`}
             nodeCanvasObject={drawNode}
+            onRenderFramePre={() => {
+              labelBoxes.current = [];
+            }}
             nodePointerAreaPaint={paintArea}
             linkColor={(l) => (linkLit(l) ? withAlpha(kindColor((l.source as N)?.kind ?? "notice"), 0.85) : focusId ? "rgba(120,130,145,0.08)" : "rgba(120,130,145,0.28)")}
             linkWidth={(l) => (linkLit(l) ? 1.8 : 0.7)}
@@ -324,7 +339,7 @@ export default function HomeGraph() {
             </span>
             <strong>{info.title ?? info.label}</strong>
             <span className="muted">
-              이어진 노드 {infoLinks}개{info.deadline ? ` · 마감 ${info.deadline}` : ""}
+              이어진 항목 {infoLinks}개{info.deadline ? ` · 마감 ${info.deadline}` : ""}
               {info.doc_kind ? ` · ${info.doc_kind}` : ""}
             </span>
             {info.kind === "notice" && picked?.id === info.id ? (
@@ -334,8 +349,8 @@ export default function HomeGraph() {
         )}
       </div>
       <p className="muted hg-help">
-        노드를 끌어 당겨 보고(놓으면 제자리로), 휠·두 손가락으로 확대·축소하세요. 노드를 누르면 이어진 관계만 밝게 보이고, 공고는 한 번 더 누르면 상세로 갑니다.
-        {raw?.built_from ? ` 데이터: 그래프 적재본에서 고른 샘플(${raw.built_from.replace(/^data\/graph \((.*)\)$/, "$1 적재")}).` : ""}
+        동그라미를 누르면 이어진 관계만 밝게 보이고, 공고는 한 번 더 누르면 상세로 갑니다. 확대하면 가려진 이름도 보입니다.
+        {raw?.built_from ? ` 관계를 보여 주려고 고른 예시 공고입니다(${raw.built_from.replace(/^data\/graph \((.*)\)$/, "$1")} 기준). 최신 공고는 공고 찾기에서 보세요.` : ""}
       </p>
     </div>
   );

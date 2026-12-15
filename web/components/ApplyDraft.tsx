@@ -36,6 +36,13 @@ const STATUS: Record<string, [string, string]> = {
   MANUAL: ["직접 입력", ""],
 };
 const FACT_KEYS = ["회사 소개", "주요 제품·서비스", "사업 아이템", "추진 계획"];
+// 칸마다 다른 예시(2026-12-15: 모든 칸이 같은 예시라 무엇을 쓰는지 알기 어려웠다)
+const FACT_HINT: Record<string, string> = {
+  "회사 소개": "예: 2023년에 세운 식품 포장재 회사로, 직원 5명이 생분해 용기를 만듭니다.",
+  "주요 제품·서비스": "예: 옥수수 전분으로 만든 배달 용기, 카페용 컵 뚜껑",
+  "사업 아이템": "예: 플라스틱 대신 쓸 수 있는 생분해 배달 용기",
+  "추진 계획": "예: 내년 상반기 시제품 완성, 하반기 배달앱 입점 업체 10곳에 납품",
+};
 const POLISH_MSG: Record<string, string> = {
   NOT_ALLOWED: "직접 입력하는 칸은 다듬지 않습니다.",
   NO_INPUT: "다듬을 내용이 없습니다. 칸에 문장을 쓰거나 회사 정보를 채워 주세요.",
@@ -311,7 +318,7 @@ export default function ApplyDraft({ id }: { id: string }) {
         {formsError && !needLogin && <div className="errs">양식 목록을 불러오지 못했습니다: {formsError}</div>}
         {noAutoForm && (
           <p className="muted">
-            이 공고의 첨부에서 신청서·사업계획서 양식을 찾지 못했습니다(K-Startup 공고는 첨부를 모으지 않습니다).{" "}
+            이 공고의 첨부에서 신청서·사업계획서 양식을 찾지 못했습니다{id.startsWith("KSTARTUP") ? "(K-Startup 공고는 첨부를 모으지 않습니다)" : ""}.{" "}
             {detailUrl ? <a href={detailUrl} target="_blank" rel="noreferrer">공고 원문</a> : "공고 원문"}에서 양식을 받아 아래에 넣어 주세요.
           </p>
         )}
@@ -343,7 +350,11 @@ export default function ApplyDraft({ id }: { id: string }) {
             HWP·HWPX·PDF·DOCX, 4MB까지. 파일은 읽은 뒤 바로 지우고 저장하지 않습니다.
           </div>
           <div className="row">
-            <input ref={fileRef} type="file" accept=".hwp,.hwpx,.pdf,.docx" disabled={upload.busy || busy} onChange={(e) => onFile(e.target.files?.[0])} />
+            {/* 브라우저 기본 파일 칸 대신 단추 모양(2026-12-15). 입력은 그대로 label 안에 있어 키보드로도 고를 수 있다 */}
+            <label className={`btn file-pick${upload.busy || busy ? " disabled" : ""}`}>
+              <input ref={fileRef} type="file" className="sr-only" accept=".hwp,.hwpx,.pdf,.docx" disabled={upload.busy || busy} onChange={(e) => onFile(e.target.files?.[0])} />
+              {upload.busy ? "양식 읽는 중…" : "양식 파일 고르기"}
+            </label>
           </div>
           {upload.message && <div className={upload.error ? "errs" : "muted"} style={{ marginTop: 8 }}>{upload.message}</div>}
         </div>
@@ -359,7 +370,7 @@ export default function ApplyDraft({ id }: { id: string }) {
             <input value={f.key} maxLength={60} aria-label="항목 이름" style={{ width: 180 }}
               onChange={(e) => setFacts((xs) => xs.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)))} />
             <textarea value={f.value} maxLength={2000} aria-label={`${f.key} 내용`} style={{ flex: 1, marginTop: 0 }}
-              placeholder="예: 우리 회사는 ○○를 만듭니다."
+              placeholder={FACT_HINT[f.key] ?? "이 항목에 넣을 내용을 적어 주세요."}
               onChange={(e) => setFacts((xs) => xs.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />
           </div>
         ))}

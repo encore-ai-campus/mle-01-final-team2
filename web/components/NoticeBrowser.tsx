@@ -218,11 +218,6 @@ export default function NoticeBrowser() {
           >
             필터 초기화
           </button>
-          {resp && (
-            <span className="muted">
-              {resp.total.toLocaleString()}건 · {resp.page}/{pages}쪽
-            </span>
-          )}
         </div>
         <div className="muted sort-note">
           {filter.sort === "relevance" && !filter.q.trim() ? "관련도순은 검색어가 있을 때만 적용됩니다. 지금은 마감 임박순입니다." : null}
@@ -231,6 +226,14 @@ export default function NoticeBrowser() {
       </form>
 
       {error && <div className="banner">{error}</div>}
+      {resp && resp.total > 0 && (
+        <div className="list-count" role="status">
+          <strong>{resp.total.toLocaleString()}건</strong>
+          <span className="muted">
+            {resp.page}/{pages}쪽
+          </span>
+        </div>
+      )}
       {resp && items.length === 0 && (
         <div className="panel muted">조건에 맞는 공고가 없습니다. 검색어를 줄이거나 지역·마감 임박 필터를 풀거나 마감 공고 포함을 켜 보세요.</div>
       )}
@@ -246,8 +249,8 @@ export default function NoticeBrowser() {
                 {isNewSince(baseline, n.published_at, n.fetched_at) && <NewBadge />}
               </h2>
               <span className="row" style={{ marginTop: 0 }}>
-                {n.is_open ? <DdayBadge deadline={n.deadline} dDay={n.d_day} /> : null}
-                <span className={`badge ${n.is_open ? "SATISFIED" : "UNSATISFIED"}`}>{n.is_open ? "모집 중" : "마감"}</span>
+                {/* 목록은 거의 모집 중이라 '모집 중'은 빼고 마감만 표시한다(2026-12-15) */}
+                {n.is_open ? n.deadline ? <DdayBadge deadline={n.deadline} dDay={n.d_day} /> : <span className="dday later">상시·미정</span> : <span className="badge UNSATISFIED">마감</span>}
                 <SaveStar
                   compact
                   notice={{ notice_id: n.notice_id, title: n.title, deadline: n.deadline, source: n.source_system, organization: n.organization }}
@@ -255,7 +258,7 @@ export default function NoticeBrowser() {
               </span>
             </div>
             <div className="meta">
-              {n.organization ?? "기관 미상"}
+              {n.organization ?? "주관 기관 원문 확인"}
               {n.category ? ` · ${n.category}` : ""}
               {(n.region_label ?? n.region) ? ` · 지역 ${n.region_label ?? n.region}` : ""} · 마감 {n.deadline ?? "상시·미정"}
               {amountLabel(n.support_amount_max) ? (
@@ -265,7 +268,7 @@ export default function NoticeBrowser() {
                 </span>
               ) : null}
               <br />
-              출처 {SOURCE[n.source_system] ?? n.source_system} · 수집 {n.fetched_at ? day(n.fetched_at) : "미상"}
+              출처 {SOURCE[n.source_system] ?? n.source_system}
               {n.detail_url ? (
                 <>
                   {" · "}
@@ -276,7 +279,9 @@ export default function NoticeBrowser() {
               ) : null}
             </div>
             <div className="row card-actions">
-              <Link href={`/notices/${encodeURIComponent(n.notice_id)}`}>공고 상세</Link>
+              <Link href={`/notices/${encodeURIComponent(n.notice_id)}`} className="btn">
+                공고 상세
+              </Link>
               <AskButton noticeId={n.notice_id} title={n.title} className="btn primary" />
             </div>
           </section>

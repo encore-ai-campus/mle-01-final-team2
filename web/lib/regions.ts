@@ -58,7 +58,15 @@ export function groupRegions(items: Region[]): SidoGroup[] {
   }
   const list = [...groups.values()];
   for (const g of list) g.children.sort((a, b) => a.id.localeCompare(b.id));
-  return list.sort((a, b) => a.sido.id.localeCompare(b.sido.id));
+  return list.sort((a, b) => sidoRank(a.sido.id) - sidoRank(b.sido.id) || a.sido.id.localeCompare(b.sido.id));
+}
+
+// 시도는 흔히 보는 순서(서울·부산·…·제주)로. 코드 순으로 두면 새로 생긴 시도(예: 전남광주통합특별시)가 서울 바로 다음에 와서 헷갈린다(2026-12-15).
+// 목록에 없는 코드는 맨 뒤로 보낸다. 강원·전북은 옛 코드(42·45)와 새 코드(51·52)를 모두 둔다
+const SIDO_ORDER = ["11", "26", "27", "28", "29", "30", "31", "36", "41", "42", "51", "43", "44", "45", "52", "46", "47", "48", "50"];
+export function sidoRank(id: string): number {
+  const i = SIDO_ORDER.indexOf(code(id)?.slice(0, 2) ?? "");
+  return i < 0 ? SIDO_ORDER.length : i;
 }
 
 /** 개념 ID → 사람이 읽는 이름(예: 서울특별시 성동구). 모르면 null */

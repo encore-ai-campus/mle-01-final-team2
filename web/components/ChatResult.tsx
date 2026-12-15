@@ -9,7 +9,7 @@ import type { AgentEvent } from "@/lib/sse";
 import { answerTokens, buildTurn, lawArticleLabel, UNPARSED, type Chunk, type NoticeView, type TurnView } from "@/lib/chat";
 import { OUTCOME, reasonText, sectionLabel } from "@/lib/chatLabels";
 import { DdayBadge, MaybeRegionNote } from "@/components/NoticeBits";
-import { AGENT, ATTR, day, REASON, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, VERDICT } from "@/lib/labels";
+import { AGENT, ATTR, day, reasonLabel, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, VERDICT } from "@/lib/labels";
 
 type Props = {
   events: AgentEvent[];
@@ -88,7 +88,7 @@ export default function ChatResult({ events, turnKey, running, onAskContinue, sh
         </div>
       )}
       {/* 답(설명)을 먼저 보이고 판정 카드는 그 아래에 둔다(2026-12-08 화면 정비: 카드가 길어 답이 안 보이던 문제) */}
-      {v.notices.length > 0 && (v.segments.length > 0 || v.done) && <div className="turn-label">판정한 공고 {v.notices.length}건</div>}
+      {v.notices.length > 0 && (v.segments.length > 0 || v.done) && <div className="turn-label">{v.notices.some((n) => n.verdict?.browse) ? "관련 공고" : "판정한 공고"} {v.notices.length}건</div>}
       {v.notices.map((n) => (
         <VerdictCard key={n.id} n={n} showLink={showNoticeLink} turnKey={turnKey} hit={hit} onAsk={onAskNotice} />
       ))}
@@ -105,9 +105,27 @@ const placeName = (v: unknown) => {
   return /^(KR:)?REGION:\d+$/.test(t) ? "" : t;
 };
 
+const STEP_TEXT: Record<string, string> = {
+  eligibility: "내 조건으로 자격을 따져 보는 중이에요",
+  notice_qa: "공고 원문에서 근거를 찾는 중이에요",
+  definition: "용어 뜻을 찾아보는 중이에요",
+  profile: "입력한 조건을 정리하는 중이에요",
+};
+
 function Progress({ v }: { v: TurnView }) {
   const cur = [...v.steps].reverse().find((st) => st.started && !st.ended);
-  return <div className="muted">확인 중…{cur ? ` (${AGENT[cur.name] ?? "처리"})` : ""}</div>;
+  // 점 세 개가 통통 튀며 지금 단계를 말한다(2026-12-15 챗봇 화면 다듬기)
+  const step = cur ? STEP_TEXT[cur.name] ?? `${AGENT[cur.name] ?? "처리"} 중이에요` : "질문을 읽고 있어요";
+  return (
+    <div className="progress-line" role="status">
+      <span className="typing" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
+      <span className="muted">{step}</span>
+    </div>
+  );
 }
 
 const chunkDom = (turnKey: string, chunkId: string) => `chunk-${turnKey}-${chunkId.replace(/[^A-Za-z0-9_-]/g, "_")}`;
@@ -298,12 +316,14 @@ function Retrieval({ v, turnKey, hit, open, onToggle }: RetrievalProps) {
 type CardProps = { n: NoticeView; showLink?: boolean; turnKey?: string; hit?: string | null; onAsk?: (id: string, title: string) => void };
 
 export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null, onAsk }: CardProps) {
+  const browse = !!n.verdict?.browse;
   return (
     <section className="panel">
       <div className="card-head">
         <h2>{s(n.verdict?.title) || n.id}</h2>
-        {n.verdict && <span className={`badge ${s(n.verdict.verdict)}`}>{VERDICT[s(n.verdict.verdict)] ?? s(n.verdict.verdict)}</span>}
-        <ProvisionalTag on={n.verdict?.provisional} />
+        {/* 조건 없이 물은 소개 모드(browse)에서는 판정 배지를 달지 않는다(2026-12-15) */}
+        {n.verdict && !browse && <span className={`badge ${s(n.verdict.verdict)}`}>{VERDICT[s(n.verdict.verdict)] ?? s(n.verdict.verdict)}</span>}
+        {!browse && <ProvisionalTag on={n.verdict?.provisional} />}
       </div>
       <div className="meta">
         {n.verdict?.source ? `출처 ${SOURCE[s(n.verdict.source)] ?? s(n.verdict.source)}` : "출처 미상"}
@@ -332,11 +352,11 @@ export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null, 
           </button>
         </div>
       )}
-      {((n.verdict?.reasons as string[] | undefined) ?? []).length > 0 && (
+      {!browse && ((n.verdict?.reasons as string[] | undefined) ?? []).length > 0 && (
         <ul>
           {(n.verdict!.reasons as string[]).map((r, i) => (
             <li key={i}>
-              <span title={r}>{REASON[r] ?? (reasonText(r) || "확인이 필요한 조건이 있음")}</span>
+              <span title={r}>{reasonLabel(r) || reasonText(r) || "확인이 필요한 조건이 있음"}</span>
             </li>
           ))}
         </ul>
@@ -345,9 +365,13 @@ export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null, 
         // 원문이 길어 기본은 접어 둔다. 답의 번호를 눌러 이 안의 구역으로 가면 펼친다
         <details className="unparsed" open={n.unparsed.some((c) => c.chunk_id === hit) || undefined}>
           <summary>
-            <strong>자동으로 해석하지 못한 자격 요건 원문</strong> <span className="muted">({n.unparsed.length}곳, 눌러서 보기)</span>
+            <strong>{browse ? "신청 자격 원문" : "자동으로 해석하지 못한 자격 요건 원문"}</strong> <span className="muted">({n.unparsed.length}곳, 눌러서 보기)</span>
           </summary>
-          <div className="muted">이 요건이 있어 &lsquo;조건 충족&rsquo;으로 안내하지 않습니다. 아래 원문을 직접 확인해 주세요(판정에는 쓰지 않았습니다).</div>
+          <div className="muted">
+            {browse
+              ? "공고에 적힌 신청 자격입니다. 내 조건을 넣으면 신청할 수 있는지 따져 드립니다."
+              : <>이 요건이 있어 &lsquo;조건 충족&rsquo;으로 안내하지 않습니다. 아래 원문을 직접 확인해 주세요(판정에는 쓰지 않았습니다).</>}
+          </div>
           <ol className="chunks">
             {n.unparsed.map((c) => (
               <li key={c.chunk_id} id={chunkDom(turnKey, c.chunk_id)} className={`chunk${hit === c.chunk_id ? " hit" : ""}`}>

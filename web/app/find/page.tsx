@@ -12,17 +12,19 @@ import AskButton from "@/components/AskButton";
 import NoticeBrowser from "@/components/NoticeBrowser";
 import Pager from "@/components/Pager";
 import ProfileFields from "@/components/ProfileFields";
+import ProfileMeter from "@/components/ProfileMeter";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch, useAuth } from "@/lib/auth";
-import { ATTR, REASON, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, safeUrl } from "@/lib/labels";
-import { reasonParts } from "@/lib/reason";
+import { ATTR, REVIEW_PENDING_REASONS, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, reasonLabel, safeUrl } from "@/lib/labels";
+import { hintText, isGarbled, reasonParts } from "@/lib/reason";
+import { staleText } from "@/lib/stale";
 import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
 import { clampPage, pageCount, withPage } from "@/lib/paging";
 import { EMPTY_PROFILE, hasPII, isIndividual, loadProfile, saveProfile, toApiProfile, type ProfileForm } from "@/lib/profile";
 
 type Cond = { cond_id: string; attribute: string; status: string; strength: string; reason: string };
 // 확인 필요 공고에서 사용자가 직접 볼 항목(백엔드가 주면 보인다)
-type CheckItem = { kind?: string; text: string; source_chunk_id?: string | null; user_value_hint?: string | null };
+type CheckItem = { kind?: string; label?: string; text: string; source_chunk_id?: string | null; user_value_hint?: string | null };
 type Result = {
   notice_id: string;
   verdict: string;
@@ -51,7 +53,7 @@ type Resp = {
   candidates: number;
   counts: Record<string, number>;
   results: Result[];
-  meta?: { stale?: boolean };
+  meta?: { stale?: boolean; data_as_of?: Record<string, string> };
   searched?: { notices: number; source: string; include_closed: boolean; with_question: boolean };
   relax_hints?: Hint[];
   reason_codes?: string[];
@@ -103,11 +105,30 @@ function profileSummary(f: ProfileForm, sido: string | null | undefined): string
   return out.length ? out.join(" · ") : "입력한 조건 없음(모두 모름)";
 }
 
+/** '직접 확인할 항목' 한 줄: [종류] 원문 문장, 그 아래 내 입력값(비교용, 충족 판정 아님), 근거 원문 링크 */
+function CheckLine({ x, noticeId }: { x: CheckItem; noticeId: string }) {
+  return (
+    <li>
+      {x.label && <span className="check-kind">{x.label}</span>}
+      {isGarbled(x.text) ? <span className="muted">첨부 문서 글자가 깨져 문장을 옮기지 못했습니다. 근거 원문에서 확인하세요.</span> : x.text}
+      {(x.user_value_hint || x.source_chunk_id) && (
+        <div className="check-sub">
+          {x.user_value_hint && <span title="내가 입력한 값입니다. 원문 문장과 비교해 보세요(자동 판정 아님)">{hintText(x.user_value_hint)}</span>}
+          {x.source_chunk_id && (
+            <Link href={`/notices/${encodeURIComponent(noticeId)}?tab=source&chunk=${encodeURIComponent(x.source_chunk_id)}`}>근거 원문 보기</Link>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
 /** 판정을 가른 사유: 미충족 조건 → 모르는 조건 → 공고 단위 사유 순 */
 function decisive(r: Result): string[] {
   const bad = r.conditions.filter((c) => c.status === "UNSATISFIED").map((c) => `${ATTR[c.attribute] ?? c.attribute}: ${c.reason}`);
   const unknown = r.conditions.filter((c) => c.status === "UNKNOWN" && c.strength === "hard").map((c) => `${ATTR[c.attribute] ?? c.attribute}: ${c.reason}`);
-  const why = r.reasons.map((x) => REASON[x] ?? x);
+  // '검수 전' 사유는 거의 모든 공고에 붙어 결과 위에 한 번만 알린다(카드마다 반복하지 않음). 모르는 코드는 보이지 않는다
+  const why = r.reasons.filter((x) => !REVIEW_PENDING_REASONS.has(x)).map(reasonLabel).filter(Boolean);
   return [...bad, ...unknown, ...why].slice(0, 3);
 }
 
@@ -303,7 +324,7 @@ export default function FindPage() {
           <p className="lead">검색어·지역·마감일로 공고를 찾아보세요.</p>
         </header>
         {viewSwitch}
-        <div className="muted">K-Startup·기업마당에서 수집한 공고를 검색어·지역·마감으로 둘러봅니다(판정 없음). 내 조건으로 신청 가능 여부를 보려면 &lsquo;내 조건으로 판정&rsquo;을 누르세요.</div>
+        <div className="muted" style={{ marginTop: 10 }}>판정 없이 모집 중 공고를 둘러봅니다. 신청할 수 있는지 보려면 &lsquo;내 조건으로 판정&rsquo;을 누르세요.</div>
         <NoticeBrowser />
       </main>
     );
@@ -318,20 +339,13 @@ export default function FindPage() {
       </header>
       {viewSwitch}
       <div className="muted" style={{ marginTop: 10 }}>
-        조건을 넣고 찾기를 누르면 규칙 평가기가 모집 중 공고를 판정합니다(모델을 쓰지 않습니다). 결과는 참고용이며 신청 가능을 보장하지 않습니다.{" "}
-        <AskButton className="link">오른쪽 아래 챗봇으로 묻기</AskButton>
+        결과는 참고용이며, 신청 가능 여부는 공고 원문과 주관 기관이 정합니다.{" "}
+        <AskButton className="link">각이에게 묻기</AskButton>
       </div>
 
       <DeadlineReminder />
 
-      <div className="row tabs" role="tablist" aria-label="공고 유형">
-        <button type="button" role="tab" aria-selected="true" className="tab on">
-          지원사업
-        </button>
-        <button type="button" role="tab" aria-selected="false" className="tab" disabled title="입찰공고 판정은 준비 중입니다">
-          입찰공고(준비 중)
-        </button>
-      </div>
+      {/* '입찰공고(준비 중)' 탭은 누를 수 없는데 기능처럼 보여 뺐다(2026-12-15). 나라장터를 다시 싣게 되면 탭을 되살린다 */}
 
       {!formOpen && (
         <section className="panel profile-summary" id="profile-form">
@@ -344,80 +358,87 @@ export default function FindPage() {
           </button>
         </section>
       )}
-      <form className="panel" id="profile-form-full" onSubmit={find} hidden={!formOpen}>
+      <form className="panel profile-form" id="profile-form-full" onSubmit={find} hidden={!formOpen}>
         <div className="card-head">
-          <h2>내 기업 조건</h2>
-          <span className="row" style={{ marginTop: 0 }}>
-            <button type="button" className="link" onClick={restoreCondition} disabled={!hasSavedCond} title={hasSavedCond ? "이 기기에 저장한 조건을 불러옵니다" : "저장한 조건이 없습니다"}>
-              저장 조건 불러오기
-            </button>
-            <button type="button" className="link" onClick={storeCondition}>
-              이 조건 저장
-            </button>
+          <div>
+            <h2>내 기업 조건</h2>
+            <p className="form-sub">비워 둔 칸은 &lsquo;모름&rsquo;으로 봅니다. 조건은 서버에 저장하지 않습니다.</p>
+          </div>
+          <span className="form-tools">
             {hasSavedCond && (
-              <button type="button" className="link" onClick={forgetCondition}>
-                저장 조건 지우기
+              <button type="button" className="tool" onClick={restoreCondition} title="이 기기에 저장한 조건을 불러옵니다">
+                저장한 조건 불러오기
               </button>
             )}
-            <button type="button" className="link" onClick={() => setForm(EMPTY_PROFILE)}>
+            <button type="button" className="tool" onClick={storeCondition} title="이 기기에만 저장합니다">
+              이 기기에 저장
+            </button>
+            {hasSavedCond && (
+              <button type="button" className="tool" onClick={forgetCondition}>
+                저장 지우기
+              </button>
+            )}
+            <button type="button" className="tool" onClick={() => setForm(EMPTY_PROFILE)}>
               비우기
             </button>
           </span>
-        </div>
-        <div className="muted">
-          비워 둔 칸은 &lsquo;모름&rsquo;입니다. 조건은 이 브라우저 탭에만 남고 서버에 저장하지 않습니다. &lsquo;이 조건 저장&rsquo;은 이 기기 브라우저에만 저장하며 서버로 보내지 않습니다.
         </div>
         {condNote && (
           <div className="muted" role="status">
             {condNote}
           </div>
         )}
-        <ProfileFields form={form} onChange={setForm} />
-        <section className="field-group" aria-label="검색 옵션">
-        <h3 className="field-group-title">
-          검색 옵션 <span className="muted">선택</span>
-        </h3>
-        <div className="grid">
-          <label>
-            검색어(공고명·내용)
-            <input id="query-input" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={500} placeholder="비우면 판정만" />
-          </label>
-          <label>
-            출처
-            <select value={source} onChange={(e) => setSource(e.target.value)}>
-              <option value="">전체</option>
-              <option value="BIZINFO">기업마당</option>
-              <option value="KSTARTUP">K-Startup</option>
-            </select>
-          </label>
-          <label className="check" htmlFor="find-include-closed">
-            <input id="find-include-closed" type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} /> 마감 공고 포함
-          </label>
-        </div>
-        <div className="row quick-chips" aria-label="빠른 검색어">
-          <span className="muted">빠른 검색어</span>
-          {QUICK.map((k) => (
-            <button
-              key={k}
-              type="button"
-              className={`chip${query.trim() === k ? " on" : ""}`}
-              disabled={running}
-              onClick={() => {
-                const next = query.trim() === k ? "" : k;
-                setQuery(next);
-                void find(undefined, next);
-              }}
-            >
-              {k}
+        <div className="form-split">
+          <div className="form-main">
+            <ProfileFields form={form} onChange={setForm} />
+            <details className="more-fields q-more search-more" open={!!(query.trim() || source || includeClosed) || undefined}>
+              <summary>
+                <span>검색어·출처로 좁히기</span>
+                <span className="muted">{query.trim() ? `검색어 '${query.trim()}'` : "선택"}</span>
+              </summary>
+              <div className="grid">
+                <label>
+                  검색어(공고명·내용)
+                  <input id="query-input" aria-label="검색어(공고명·내용)" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={500} placeholder="비우면 판정만" />
+                </label>
+                <label>
+                  출처
+                  <select aria-label="출처" value={source} onChange={(e) => setSource(e.target.value)}>
+                    <option value="">전체</option>
+                    <option value="BIZINFO">기업마당</option>
+                    <option value="KSTARTUP">K-Startup</option>
+                  </select>
+                </label>
+                <label className="check" htmlFor="find-include-closed">
+                  <input id="find-include-closed" type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} /> 마감 공고 포함
+                </label>
+              </div>
+              <div className="row quick-chips" aria-label="빠른 검색어">
+                <span className="muted">빠른 검색어</span>
+                {QUICK.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`chip${query.trim() === k ? " on" : ""}`}
+                    disabled={running}
+                    onClick={() => {
+                      const next = query.trim() === k ? "" : k;
+                      setQuery(next);
+                      void find(undefined, next);
+                    }}
+                  >
+                    {k}
+                  </button>
+                ))}
+              </div>
+            </details>
+          </div>
+          <ProfileMeter form={form}>
+            <button className="primary meter-submit" disabled={running}>
+              {running ? "판정 중…" : "맞는 공고 찾기"}
             </button>
-          ))}
-        </div>
-        </section>
-        <div className="row form-submit">
-          <button className="primary" disabled={running}>
-            {running ? "판정 중…" : "맞는 공고 찾기"}
-          </button>
-          <span className="muted">사업자번호·주민번호·연락처 같은 식별 정보는 입력하지 마세요.</span>
+            <p className="meter-note">사업자번호·주민번호·연락처는 넣지 마세요.</p>
+          </ProfileMeter>
         </div>
       </form>
 
@@ -445,19 +466,6 @@ export default function FindPage() {
         <StatusScreen code="SERVICE_DEGRADED" action={<StatusActions items={[{ label: "다시 시도", onClick: () => void find() }]} />} />
       )}
       {!error.code && error.message && <div className="banner">{error.message}</div>}
-      {resp?.meta?.stale && (
-        <StatusScreen
-          code="STALE_DATA"
-          action={
-            <StatusActions
-              items={[
-                { label: "판정 결과 보기", onClick: () => document.getElementById("notice-list")?.scrollIntoView({ behavior: "smooth", block: "start" }) },
-                { label: "다시 시도", onClick: () => void find() },
-              ]}
-            />
-          }
-        />
-      )}
 
       {resp && (
         <section className="panel result-summary" id="result-summary">
@@ -482,32 +490,48 @@ export default function FindPage() {
             </div>
           </div>
           <div className="muted">
-            모집 중 공고 {resp.evaluated.toLocaleString()}건을 판정했습니다{resp.individual_filter ? "(개인 신청 기준)" : ""} ·{" "}
-            {Object.entries(resp.counts)
-              .map(([k, v]) => `${VERDICT_MARK[k] ?? k} ${v.toLocaleString()}`)
-              .join(" · ")}
-          </div>
-          <div className="muted">
+            모집 중 공고 {resp.evaluated.toLocaleString()}건을 판정했습니다{resp.individual_filter ? "(개인 신청 기준)" : ""}
+            {(resp.counts.NOT_ELIGIBLE ?? 0) > 0 ? ` · ${VERDICT_MARK.NOT_ELIGIBLE} ${(resp.counts.NOT_ELIGIBLE ?? 0).toLocaleString()}건은 판정 사유만 보입니다` : ""}.{" "}
             {resp.results.length
-              ? `아래에는 관련도가 높은 ${resp.results.length}건을 보입니다(최대 ${TOP}건). 조건 미충족 공고는 판정 사유만 보입니다.`
+              ? resp.results.length >= TOP
+                ? `관련도가 높은 ${TOP}건만 보입니다. 검색어를 넣으면 좁혀집니다.`
+                : `관련도순으로 ${resp.results.length}건을 보입니다.`
               : "보여 드릴 공고가 없습니다. 아래 안내를 보세요."}
           </div>
-          {!!resp.excluded_other_region && resp.excluded_other_region > 0 && !includeOther && (
-            <div className="banner info">
-              다른 지역 공고 {resp.excluded_other_region.toLocaleString()}건은 제외했습니다.{" "}
-              <button
-                type="button"
-                className="link"
-                disabled={running}
-                onClick={() => {
-                  setIncludeOther(true);
-                  void find(undefined, query, true);
-                }}
-              >
-                포함해서 보기
-              </button>
-            </div>
-          )}
+          {(() => {
+            // 결과 위 안내를 한 상자에 모은다(2026-12-15): 수집 시점 · 검수 전 · 다른 지역 제외
+            const open = resp.results.filter((r) => r.verdict !== "NOT_ELIGIBLE");
+            const pending = open.filter((r) => r.reasons.some((x) => REVIEW_PENDING_REASONS.has(x))).length;
+            const other = !includeOther ? resp.excluded_other_region ?? 0 : 0;
+            if (!pending && !other && !resp.meta?.stale) return null;
+            return (
+              <ul className="result-notes" role="status">
+                {pending > 0 && (
+                  <li>
+                    {pending === open.length ? "보이는 공고는 모두" : `보이는 공고 중 ${pending}건은`} 자격 요건을 아직 검수하지 않아 &lsquo;확인 필요&rsquo;입니다. 카드의
+                    확인할 항목을 원문과 맞춰 보세요.
+                  </li>
+                )}
+                {other > 0 && (
+                  <li>
+                    다른 지역 공고 {other.toLocaleString()}건은 뺐습니다.{" "}
+                    <button
+                      type="button"
+                      className="link"
+                      disabled={running}
+                      onClick={() => {
+                        setIncludeOther(true);
+                        void find(undefined, query, true);
+                      }}
+                    >
+                      포함해서 보기
+                    </button>
+                  </li>
+                )}
+                {resp.meta?.stale && <li className="stale-note">{staleText(resp.meta.data_as_of)}</li>}
+              </ul>
+            );
+          })()}
           {includeOther && (
             <div className="muted">
               다른 지역 공고도 함께 보고 있습니다.{" "}
@@ -522,11 +546,6 @@ export default function FindPage() {
               >
                 내 지역만 보기
               </button>
-            </div>
-          )}
-          {resp.results.length >= TOP && (
-            <div className="muted">
-              결과가 많아 관련도가 높은 {TOP}건만 보입니다. 검색어(예: 수출, 시제품, 채용)를 넣거나 조건을 더 채우면 좁혀집니다.
             </div>
           )}
           {individual && (
@@ -631,7 +650,7 @@ export default function FindPage() {
               <div className="card-verdict">
                 <span className={`badge stamp ${r.verdict}`}>{VERDICT_MARK[r.verdict] ?? r.verdict}</span>
                 <ProvisionalTag on={r.provisional} />
-                <DdayBadge deadline={r.deadline} dDay={r.d_day} />
+                {r.deadline ? <DdayBadge deadline={r.deadline} dDay={r.d_day} /> : <span className="dday later">상시·미정</span>}
               </div>
               <div className="card-head">
                 <h2>
@@ -646,7 +665,7 @@ export default function FindPage() {
               </div>
               <div className="meta">
                 {r.organization ? `${r.organization} · ` : ""}
-                {(r.region_label ?? r.region) ? `지역 ${r.region_label ?? r.region} · ` : ""}출처 {SOURCE[r.source ?? ""] ?? r.source ?? "미상"} · {r.deadline ? `마감 ${r.deadline}` : "마감일 원문 확인"}
+                {(r.region_label ?? r.region) ? `지역 ${r.region_label ?? r.region} · ` : ""}출처 {SOURCE[r.source ?? ""] ?? r.source ?? "미상"}{r.deadline ? ` · 마감 ${r.deadline}` : ""}
                 {amountLabel(r.support_amount_max) ? (
                   <span className="amount-tag" title="공고 지원 내용 글에서 읽은 최대 금액(어림값)">
                     {" · "}
@@ -664,7 +683,8 @@ export default function FindPage() {
               </div>
               {r.maybe_other_region && <MaybeRegionNote sido={r.maybe_other_region} />}
               {(() => {
-                const parts = reasonParts(r, { userSido: resp?.region_filter?.user_sido_label, query: lastQuery });
+                // 내 지역으로 거른 결과에서는 '○○ 대상'이 모든 카드에 똑같이 붙어 뺀다(2026-12-15)
+                const parts = reasonParts(r, { userSido: resp?.region_filter?.user_sido_label, query: lastQuery }).filter((x) => includeOther || !x.endsWith("대상(구·군 범위는 원문 확인)"));
                 return parts.length ? (
                   <div className="reason-line">
                     <span className="reason-tag">추천 이유</span> {parts.join(" · ")}
@@ -685,19 +705,10 @@ export default function FindPage() {
               )}
               {r.verdict === "NEEDS_CHECK" && checklist.length > 0 && (
                 <div className="checklist">
-                  <strong>직접 확인할 항목 {checklist.length}개</strong>
+                  <strong>원문에서 직접 확인할 항목 {checklist.length}개</strong>
                   <ul>
                     {checklist.slice(0, CHECK_SHOWN).map((x, i) => (
-                      <li key={i}>
-                        {x.text}
-                        {x.user_value_hint && <span className="muted"> — {x.user_value_hint}</span>}
-                        {x.source_chunk_id && (
-                          <>
-                            {" "}
-                            <Link href={`/notices/${encodeURIComponent(r.notice_id)}?tab=source&chunk=${encodeURIComponent(x.source_chunk_id)}`}>근거 원문</Link>
-                          </>
-                        )}
-                      </li>
+                      <CheckLine key={i} x={x} noticeId={r.notice_id} />
                     ))}
                   </ul>
                   {checklist.length > CHECK_SHOWN && (
@@ -705,31 +716,22 @@ export default function FindPage() {
                       <summary>나머지 {checklist.length - CHECK_SHOWN}개 더 보기</summary>
                       <ul>
                         {checklist.slice(CHECK_SHOWN).map((x, i) => (
-                          <li key={i}>
-                            {x.text}
-                            {x.user_value_hint && <span className="muted"> — {x.user_value_hint}</span>}
-                            {x.source_chunk_id && (
-                              <>
-                                {" "}
-                                <Link href={`/notices/${encodeURIComponent(r.notice_id)}?tab=source&chunk=${encodeURIComponent(x.source_chunk_id)}`}>근거 원문</Link>
-                              </>
-                            )}
-                          </li>
+                          <CheckLine key={i} x={x} noticeId={r.notice_id} />
                         ))}
                       </ul>
                     </details>
                   )}
                 </div>
               )}
-              {/* 행동(상세·질문·신청서 만들기)을 앞에, 나머지 탭은 작은 링크로. 신청서 만들기는 2026-12-08 사용자 결정으로 다시 보인다(팀 검토 전) */}
+              {/* 큰 버튼은 공고 상세·질문 둘만, 나머지는 작은 링크로(2026-12-15 화면 정리). 신청서 만들기는 2026-12-08 사용자 결정대로 계속 보인다 */}
               <div className="row card-actions">
                 <Link href={href("source")} className="btn">
                   공고 상세
                 </Link>
                 <AskButton noticeId={r.notice_id} title={title} className="btn primary" />
-                <Link href={`/apply/${encodeURIComponent(r.notice_id)}`} className="btn">신청서 만들기</Link>
                 <span className="card-sublinks">
-                  <Link href={href("verify")}>조건별 검증</Link> · <Link href={href("reasoning")}>추론 과정</Link>
+                  <Link href={href("verify")}>조건별 검증</Link> · <Link href={href("reasoning")}>판정 과정</Link> ·{" "}
+                  <Link href={`/apply/${encodeURIComponent(r.notice_id)}`}>신청서 만들기</Link>
                 </span>
               </div>
             </section>

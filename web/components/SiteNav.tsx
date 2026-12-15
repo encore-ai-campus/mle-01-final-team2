@@ -3,11 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const MENU = [
-  { href: "/find", label: "공고 찾기", match: (p: string) => p.startsWith("/find") || p.startsWith("/notices") },
-  { href: "/my", label: "마이페이지", match: (p: string) => p.startsWith("/my") },
-  { href: "/admin", label: "운영", match: (p: string) => p.startsWith("/admin") },
-];
+// 마이페이지·운영은 오른쪽 계정 메뉴로 옮겼다(2026-12-15). 운영은 관리자에게만 보인다
+const MENU = [{ href: "/find", label: "공고 찾기", match: (p: string) => p.startsWith("/find") || p.startsWith("/notices") }];
 
 export default function SiteNav() {
   const pathname = usePathname() ?? "";

@@ -35,7 +35,8 @@ DISCLAIMER = "이 결과는 신청 가능 여부의 참고 정보이며, 최종 
 
 def render(code: str, **kw) -> str:
     try:
-        return TEXT[code].format(**kw)
+        # 기준 시각을 모르면 '기준 시각 -'를 그대로 보이지 않고 그 부분을 뺀다(2026-12-15 화면 점검)
+        return TEXT[code].format(**kw).replace(", 기준 시각 -)", ")")
     except (KeyError, IndexError):
         return TEXT.get(code, TEXT["FAILED"]).replace("{", "").replace("}", "")
 

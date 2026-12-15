@@ -183,10 +183,10 @@ function GraphSvg({ g }: { g: Subgraph }) {
         })}
       </svg>
       <div className="meta">
-        굵은 선: 내 지역에서 조건 지역으로 가는 경로 · 점선: 끊긴 구간(닿지 않음·법령 미보유). 노드 위에 마우스를 올리면 전체 이름이 보입니다.
+        굵은 선: 내 지역에서 공고 지역으로 가는 길 · 점선: 이어지지 않은 곳(닿지 않음·법령 없음). 동그라미에 마우스를 올리면 전체 이름이 보입니다.
       </div>
       <details>
-        <summary className="muted">간선 목록(글로 보기)</summary>
+        <summary className="muted">관계 목록(글로 보기)</summary>
         <table>
           <thead>
             <tr>
