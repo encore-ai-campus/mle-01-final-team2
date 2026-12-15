@@ -105,9 +105,27 @@ const placeName = (v: unknown) => {
   return /^(KR:)?REGION:\d+$/.test(t) ? "" : t;
 };
 
+const STEP_TEXT: Record<string, string> = {
+  eligibility: "내 조건으로 자격을 따져 보는 중이에요",
+  notice_qa: "공고 원문에서 근거를 찾는 중이에요",
+  definition: "용어 뜻을 찾아보는 중이에요",
+  profile: "입력한 조건을 정리하는 중이에요",
+};
+
 function Progress({ v }: { v: TurnView }) {
   const cur = [...v.steps].reverse().find((st) => st.started && !st.ended);
-  return <div className="muted">확인 중…{cur ? ` (${AGENT[cur.name] ?? "처리"})` : ""}</div>;
+  // 점 세 개가 통통 튀며 지금 단계를 말한다(2026-12-15 챗봇 화면 다듬기)
+  const step = cur ? STEP_TEXT[cur.name] ?? `${AGENT[cur.name] ?? "처리"} 중이에요` : "질문을 읽고 있어요";
+  return (
+    <div className="progress-line" role="status">
+      <span className="typing" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
+      <span className="muted">{step}</span>
+    </div>
+  );
 }
 
 const chunkDom = (turnKey: string, chunkId: string) => `chunk-${turnKey}-${chunkId.replace(/[^A-Za-z0-9_-]/g, "_")}`;

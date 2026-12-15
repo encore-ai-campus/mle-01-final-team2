@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import ChatPanel, { type ChatRequest } from "@/components/ChatPanel";
+import Gaki from "@/components/Gaki";
 import { OPEN_CHAT, type OpenChatDetail } from "@/lib/chatBus";
 
 export default function ChatWidget() {
@@ -14,6 +15,22 @@ export default function ChatWidget() {
   const [expanded, setExpanded] = useState(false); // 크게 보기(화면 표시만 바뀐다, 2026-12-08)
   const [mounted, setMounted] = useState(false);
   const [request, setRequest] = useState<ChatRequest | null>(null);
+  // 버튼 옆 인사 말풍선: 탭마다 처음 한 번, 몇 초 뒤 사라진다(열면 바로 사라진다). 2026-12-15
+  const [hello, setHello] = useState(false);
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("gaki-hello")) return;
+      sessionStorage.setItem("gaki-hello", "1");
+    } catch {
+      return;
+    }
+    const on = setTimeout(() => setHello(true), 1200);
+    const off = setTimeout(() => setHello(false), 9000);
+    return () => {
+      clearTimeout(on);
+      clearTimeout(off);
+    };
+  }, []);
 
   useEffect(() => {
     const onOpen = (e: Event) => {
@@ -54,13 +71,19 @@ export default function ChatWidget() {
           />
         </div>
       )}
+      {hello && !open && (
+        <button type="button" className="chat-hello" onClick={() => setHello(false)} aria-label="인사 닫기">
+          궁금한 건 각이에게 물어보세요!
+        </button>
+      )}
       <button
         type="button"
         className={`chat-fab${open ? " open" : ""}${open && expanded ? " hidden" : ""}`}
         aria-expanded={open}
-        aria-label={open ? "챗봇 닫기" : "챗봇 열기"}
+        aria-label={open ? "챗봇 닫기" : "챗봇 열기(각이에게 묻기)"}
         onClick={() => {
           setMounted(true);
+          setHello(false);
           setOpen((o) => !o);
         }}
       >
@@ -68,11 +91,8 @@ export default function ChatWidget() {
           "×"
         ) : (
           <>
-            <svg className="fab-icon" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 5.5h16v10H9l-4 3.5v-3.5H4z" />
-              <path d="M8.5 9.5h7M8.5 12.5h4.5" />
-            </svg>
-            <span className="fab-label"> 챗봇</span>
+            <Gaki size={38} className="fab-gaki" />
+            <span className="fab-label">각이에게 묻기</span>
           </>
         )}
       </button>

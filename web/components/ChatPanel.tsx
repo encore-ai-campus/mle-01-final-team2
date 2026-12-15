@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import ChatResult from "@/components/ChatResult";
+import Gaki, { type GakiMood } from "@/components/Gaki";
 import RegionSelect from "@/components/RegionSelect";
 import { CHAT_RESET_EVENT, chatContext, clearTurns, loadTurns, saveTurns, streamChat, watchChatOwner, type AgentMode, type ChatBody, type StoredTurn } from "@/lib/chat";
 import { archiveThread, getThread } from "@/lib/chatHistory";
@@ -30,6 +31,15 @@ const EXAMPLES: Record<AgentMode, string> = {
 // 처음 화면 예시 질문(2026-12-08): 대상 공고가 있으면 그 공고 내용, 없으면 찾기·용어
 const SCOPED_EXAMPLES = ["지원 내용이 뭐야?", "제출 서류 알려줘", "신청 기간이 언제야?"];
 const OPEN_EXAMPLES = ["내 조건으로 신청할 만한 공고 찾아줘", "예비창업자가 받을 수 있는 지원사업 알려줘", "중소기업의 정의가 뭐야?"];
+// 예시 질문 앞의 작은 분류 표시(2026-12-15 챗봇 화면 정리)
+const EXAMPLE_TAG: Record<string, string> = {
+  "내 조건으로 신청할 만한 공고 찾아줘": "공고 찾기",
+  "예비창업자가 받을 수 있는 지원사업 알려줘": "공고 찾기",
+  "중소기업의 정의가 뭐야?": "용어 풀이",
+  "지원 내용이 뭐야?": "이 공고",
+  "제출 서류 알려줘": "이 공고",
+  "신청 기간이 언제야?": "이 공고",
+};
 
 /** 접힌 '내 조건' 한 줄 요약. 지역 이름은 목록을 다시 읽지 않고 '지역 선택함'으로만 보인다 */
 function condSummary(f: { region: string; business_age_years: string; founder_age: string; pre_founder: string }): string {
@@ -79,7 +89,7 @@ export default function ChatPanel({
   const [turns, setTurns] = useState<Turn[]>([]);
   const [scope, setScope] = useState<Scope | null>(null);
   const [manualId, setManualId] = useState("");
-  const [condOpen, setCondOpen] = useState(true);
+  const [condOpen, setCondOpen] = useState(false); // 처음엔 접어 두고 한 줄 요약만(2026-12-15)
   const [loaded, setLoaded] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement | null>(null);
@@ -87,6 +97,9 @@ export default function ChatPanel({
   const latest = useRef<Turn[]>([]);
   latest.current = turns;
   const running = turns.some((t) => t.running);
+  // 캐릭터 표정: 찾는 중 → 생각, 마지막 답이 오류 → 시무룩, 대화 전 → 웃음, 그 밖 → 기본
+  const last = turns[turns.length - 1];
+  const mood: GakiMood = running ? "thinking" : last?.error ? "sorry" : turns.length === 0 ? "happy" : "idle";
 
   /** 대상 공고를 정하고 제목을 불러온다(제목을 못 읽으면 id를 그대로 보인다). */
   const pickNotice = useCallback((id: string, title?: string) => {
@@ -263,7 +276,16 @@ export default function ChatPanel({
   return (
     <Root className={widget ? "chat-panel widget" : "chat-page"}>
       <div className="card-head chat-head">
-        {widget ? <strong>지원각 챗봇</strong> : <h1>챗봇</h1>}
+        <div className="bot-id">
+          <Gaki mood={mood} size={widget ? 38 : 44} />
+          <div className="bot-id-text">
+            {widget ? <strong>각이</strong> : <h1>각이</h1>}
+            <span className="bot-sub">
+              <i className={`bot-dot${running ? " busy" : ""}`} aria-hidden="true" />
+              {running ? "공고를 찾아보는 중이에요" : "지원각 도우미 · 공고 원문 근거로 답해요"}
+            </span>
+          </div>
+        </div>
         <span className="row" style={{ marginTop: 0 }}>
           {turns.length > 0 && (
             <button type="button" onClick={newChat} disabled={running}>
@@ -291,17 +313,15 @@ export default function ChatPanel({
         </span>
       </div>
       <div className="chat-scroll">
-      <div className="muted chat-intro">
-        조건과 질문을 넣으면 규칙 평가기가 판정하고, 모델은 그 근거를 설명만 합니다. 판정 결과는 신청 가능 여부를 보장하지 않습니다.
-      </div>
-
-      <details className="panel" open={condOpen} onToggle={(e) => setCondOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <details className="panel chat-cond" open={condOpen} onToggle={(e) => setCondOpen((e.currentTarget as HTMLDetailsElement).open)}>
         <summary>
-          <strong>내 조건</strong>{" "}
+          <span className="cond-tag">내 조건</span>{" "}
           {condOpen ? (
-            <span className="muted">(비워 둔 칸은 &lsquo;모름&rsquo;이며 &lsquo;제한 없음&rsquo;으로 보지 않습니다)</span>
+            <span className="muted">비워 둔 칸은 &lsquo;모름&rsquo;으로 봐요</span>
           ) : (
-            <span className="cond-line">{condSummary(form)} · 눌러서 수정</span>
+            <span className="cond-line">
+              {condSummary(form)} <span className="cond-edit">수정</span>
+            </span>
           )}
         </summary>
         <form className="grid-form" onSubmit={(e) => e.preventDefault()}>
@@ -350,37 +370,57 @@ export default function ChatPanel({
       <div className="chat">
         {turns.length === 0 && (
           <div className="empty">
-            <div className="muted">아래에 질문을 입력하거나 예시를 눌러 보세요. 질문 종류를 고르지 않으면 질문을 보고 자동으로 나눕니다.</div>
+            <div className="bot-hello">
+              <Gaki mood="happy" size={widget ? 64 : 80} className="gaki-wave" />
+              <div className="bubble">
+                안녕하세요, 저는 <strong>각이</strong>예요!
+                <br />
+                {scope ? (
+                  <>
+                    <strong>{scope.title}</strong> 공고에 대해 궁금한 걸 물어보세요. 원문에서 근거를 찾아 짚어 드릴게요.
+                  </>
+                ) : (
+                  <>회사 조건을 알려 주시면 맞는 지원사업을 찾고, 공고 원문에서 근거를 짚어 드려요.</>
+                )}
+              </div>
+            </div>
+            <div className="suggest-title">이렇게 물어보세요</div>
             {/* 예시 질문: 누르면 입력칸에 넣기만 한다(보내기는 사용자가) */}
             <div className="ask-examples" aria-label="예시 질문">
               {(scope ? SCOPED_EXAMPLES : OPEN_EXAMPLES).map((q) => (
                 <button
                   key={q}
                   type="button"
-                  className="chip"
+                  className="suggest"
                   onClick={() => {
                     setQuestion(q);
                     input.current?.focus();
                   }}
                 >
-                  {q}
+                  {EXAMPLE_TAG[q] && <span className="suggest-tag">{EXAMPLE_TAG[q]}</span>}
+                  <span className="suggest-q">{q}</span>
+                  <span className="suggest-go" aria-hidden="true">
+                    →
+                  </span>
                 </button>
               ))}
             </div>
           </div>
         )}
         {turns.map((t, i) => (
-          <div key={t.id}>
+          <div key={t.id} className="turn">
             <div className="msg user">
-              <div className="msg-meta">
-                나 · {AGENT[t.mode]}
-                {t.noticeId ? ` · 공고: ${t.noticeTitle || t.noticeId}` : ""}
-                {t.askCount ? ` · 되묻기 ${t.askCount}회 뒤` : ""}
-              </div>
+              {(t.mode !== "auto" || t.noticeId || t.askCount > 0) && (
+                <div className="msg-meta">
+                  {[t.mode !== "auto" ? AGENT[t.mode] : "", t.noticeId ? `공고: ${t.noticeTitle || t.noticeId}` : "", t.askCount ? `되묻기 ${t.askCount}회 뒤` : ""].filter(Boolean).join(" · ")}
+                </div>
+              )}
               {t.question}
             </div>
+            <div className="msg-row bot">
+            <Gaki mood={t.running ? "thinking" : t.error ? "sorry" : "idle"} size={34} className="msg-avatar" />
             <div className="msg assistant">
-              <div className="msg-meta">지원각{t.running ? " · 확인 중…" : ""}</div>
+              <div className="msg-meta">각이{t.running ? " · 찾아보는 중…" : ""}</div>
               <ChatResult
                 events={t.events}
                 turnKey={t.id}
@@ -396,6 +436,7 @@ export default function ChatPanel({
                   </button>
                 </div>
               )}
+            </div>
             </div>
           </div>
         ))}
@@ -450,19 +491,25 @@ export default function ChatPanel({
             }}
             maxLength={1000}
             aria-label="질문"
-            placeholder={scope ? "이 공고에 대해 물어보세요 (식별 정보는 넣지 마세요)" : "질문을 입력하세요 (식별 정보는 넣지 마세요)"}
+            placeholder={scope ? "이 공고에 대해 각이에게 물어보세요" : "각이에게 물어보세요"}
           />
           {running ? (
-            <button type="button" onClick={() => abort.current?.abort()}>
-              중지
+            <button type="button" className="send-btn stop" onClick={() => abort.current?.abort()} aria-label="답변 중지" title="중지">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
+              </svg>
             </button>
           ) : (
-            <button className="primary" disabled={!question.trim()}>
-              보내기
+            <button className="primary send-btn" disabled={!question.trim()} aria-label="보내기" title="보내기">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" />
+              </svg>
             </button>
           )}
         </div>
-        <div className="muted composer-hint">Enter 보내기 · Shift+Enter 줄바꿈 · {PII_WARNING}</div>
+        <div className="muted composer-hint" title={PII_WARNING}>
+          사업자번호·주민번호·연락처는 넣지 마세요 · 참고용 안내이며 최종 판단은 공고 원문과 주관 기관이 해요
+        </div>
       </form>
     </Root>
   );
