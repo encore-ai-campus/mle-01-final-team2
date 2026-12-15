@@ -182,6 +182,25 @@ class TestSingleCall(unittest.TestCase):
         text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
         self.assertRegex(text, r"\[N1#[^\]]+\]")
 
+    def test_receive_phrase_rule_in_prompt_and_suggested_phrases_pass_guard(self):
+        """규칙 11: '받을 수 있습니다'를 피하게 한다. 규칙이 권하는 표현은 출력 가드에 걸리지 않아야 한다(운영 Q117·Q157)."""
+        import re
+
+        from agent.guards import forbidden_output
+
+        def pieces(user):
+            cid = re.search(r'"id": "([^"]+)"', user).group(1)
+            return [f"이 사업은 인허가·보험 분야 상담을 제공합니다[{cid}]. "]
+
+        r = StreamRouter(pieces)
+        ev = run(self.build(r), "지원 내용이 뭐야? 어떤 상담 받을 수 있어?", notice_ids=["N1"])
+        self.assertIn("받을 수 있습니다", r.prompts[0])        # 피할 표현을 프롬프트에 적었다
+        self.assertEqual(ev[-1]["reason_code"], None)           # 권하는 표현은 막히지 않는다
+        text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertIn("상담을 제공합니다", text)
+        self.assertTrue(forbidden_output("인허가 분야 상담을 받을 수 있습니다."))   # 가드 규칙은 그대로
+        self.assertFalse(forbidden_output("이 사업은 마케팅 비용을 지원합니다."))
+
     def test_unknown_mode_rejected(self):
         from agent.agents import build_notice_qa
         from tests.test_orchestration import META, retriever
