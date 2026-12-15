@@ -1,11 +1,10 @@
 """Synthetic-only safety and contract tests for the isolated LLM extractor."""
 from __future__ import annotations
 
-import asyncio
 import json
+import sys
 import tempfile
 import unittest
-import sys
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -52,10 +51,12 @@ class FakeProvider:
         self.outputs = list(outputs)
         self.calls = 0
         self.messages: list[list[dict[str, str]]] = []
+        self.schemas: list[type | None] = []
 
     async def generate(self, messages: list[dict[str, str]], schema: type | None = None) -> Any:
         self.calls += 1
         self.messages.append(messages)
+        self.schemas.append(schema)
         value = self.outputs.pop(0)
         if isinstance(value, BaseException):
             raise value
@@ -273,7 +274,7 @@ class LLMExtractorSyntheticTests(unittest.IsolatedAsyncioTestCase):
 
         class FakeCompletions:
             async def create(self, **kwargs):
-                captured["request"] = kwargs
+                captured.setdefault("requests", []).append(kwargs)
                 return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content='{"status":"NO_CONDITIONS_FOUND","conditions":[],"logic_sections":[],"exceptions":[],"unresolved_relations":[]}'))],
                                        usage=SimpleNamespace(prompt_tokens=9, completion_tokens=12,
                                                              completion_tokens_details=SimpleNamespace(reasoning_tokens=2)))
@@ -288,12 +289,157 @@ class LLMExtractorSyntheticTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict(sys.modules, {"openai": fake_module}):
             provider = llm.OpenAIDirectProvider(api_key="synthetic-secret", model="synthetic-model")
             result = await provider.generate([{"role": "user", "content": "synthetic"}])
+            native_provider = llm.OpenAIDirectProvider(api_key="synthetic-secret", model="synthetic-model",
+                                                       max_completion_tokens=320, output_mode="native_json_schema")
+            await native_provider.generate([{"role": "user", "content": "synthetic"}],
+                                           schema=llm._IntermediateSchemaAdapter)
         self.assertEqual(captured["client"]["max_retries"], 0)
         self.assertNotIn("base_url", captured["client"])
-        self.assertEqual(captured["request"]["response_format"], {"type": "json_object"})
-        self.assertEqual(captured["request"]["model"], "synthetic-model")
+        self.assertEqual(captured["requests"][0]["response_format"], {"type": "json_object"})
+        self.assertEqual(captured["requests"][0]["model"], "synthetic-model")
         self.assertEqual(result.usage["reasoning_tokens"], 2)
         self.assertNotIn("synthetic-secret", repr(result))
+        self.assertEqual(captured["requests"][1]["response_format"]["type"], "json_schema")
+        self.assertEqual(captured["requests"][1]["response_format"]["json_schema"]["schema"], llm.INTERMEDIATE_SCHEMA)
+        self.assertEqual(captured["requests"][1]["max_completion_tokens"], 320)
+
+    async def test_30_canonical_failure_types_keep_legacy_statuses(self):
+        cases = [
+            ("{broken", {}, "JSON_PARSE_ERROR"),
+            (json.dumps({"status": "NO_CONDITIONS_FOUND"}), {}, "SCHEMA_VALIDATION_ERROR"),
+            ('{"status":"CONDITIONS_FOUND"', {"finish_reason": "length"}, "OUTPUT_TRUNCATED"),
+            ("", {}, "EMPTY_RESPONSE"),
+        ]
+        for text, metadata, expected in cases:
+            with self.subTest(expected=expected):
+                result = await llm.extract_notice(
+                    source_row(), FakeProvider([SimpleNamespace(text=text, metadata=metadata)]),
+                    max_format_attempts=1)
+                self.assertEqual(result["failure_type"], expected)
+                self.assertEqual(result["outcome_type"], "FAILED")
+                self.assertEqual(result["json_parse_status"],
+                                 "FAIL" if expected == "JSON_PARSE_ERROR" else
+                                 "PASS" if expected == "SCHEMA_VALIDATION_ERROR" else "NOT_EVALUATED")
+                self.assertEqual(result["schema_validation_status"],
+                                 "FAIL" if expected == "SCHEMA_VALIDATION_ERROR" else
+                                 "NOT_EVALUATED" if expected in {"JSON_PARSE_ERROR", "OUTPUT_TRUNCATED", "EMPTY_RESPONSE"}
+                                 else "PASS")
+                legacy_status = {"OUTPUT_TRUNCATED": "OUTPUT_TOKEN_LIMIT", "JSON_PARSE_ERROR": "INVALID_JSON"}
+                self.assertEqual(result["status"], legacy_status.get(expected, expected))
+
+    async def test_30a_recovered_format_error_is_kept_as_attempt_telemetry(self):
+        provider = FakeProvider(["{broken", response([condition()])])
+        result = await llm.extract_notice(source_row(), provider)
+        self.assertEqual(result["failure_type"], "NONE")
+        self.assertEqual(result["json_parse_status"], "PASS")
+        self.assertEqual(result["schema_validation_status"], "PASS")
+        self.assertEqual(result["attempt_failure_types"], ["JSON_PARSE_ERROR"])
+
+    async def test_31_unsupported_schema_requires_explicit_provider_rejection(self):
+        class ProviderRejection(Exception):
+            code = "unsupported_parameter"
+
+        with self.assertRaises(llm.ExtractionFailure) as caught:
+            await llm.call_and_parse(FakeProvider([ProviderRejection("response format unsupported")]),
+                                     source_row(), output_mode="native_json_schema")
+        self.assertEqual(caught.exception.failure_type, "UNSUPPORTED_SCHEMA")
+        self.assertEqual(llm._failure_type("PROVIDER_ERROR", "LLMError"), "API_ERROR")
+
+    async def test_32_native_schema_is_opt_in_and_prompt_schema_is_cached(self):
+        provider = FakeProvider([response()])
+        await llm.call_and_parse(provider, source_row())
+        self.assertIsNone(provider.schemas[0])
+        self.assertIn('"$defs"', provider.messages[0][0]["content"])
+        native_provider = FakeProvider([response()])
+        await llm.call_and_parse(native_provider, source_row(), output_mode="native_json_schema")
+        self.assertIs(native_provider.schemas[0], llm._IntermediateSchemaAdapter)
+        self.assertIn("enforced intermediate JSON Schema", native_provider.messages[0][0]["content"])
+        self.assertNotIn('"$defs"', native_provider.messages[0][0]["content"])
+        self.assertEqual(llm.system_prompt(), llm.system_prompt())
+        self.assertIs(llm.system_prompt(), llm.system_prompt())
+        with tempfile.TemporaryDirectory() as directory:
+            env = Path(directory) / ".env"
+            env.write_text("CONDITION_LLM_PROVIDER=vllm_primary\nVLLM_BASE_URL=http://localhost/v1\nVLLM_MODEL=synthetic\n", encoding="utf-8")
+            status = llm.llm_connection_status(env, output_mode="native_json_schema", max_output_tokens=640)
+            self.assertEqual(status["output_mode_requested"], "native_json_schema")
+            self.assertTrue(status["json_schema_api_requested"])
+            self.assertFalse(status["json_schema_api_enabled"])
+            self.assertEqual(status["max_output_tokens"], 640)
+
+    async def test_33_native_mode_passes_schema_adapter_to_provider(self):
+        class CapturingProvider(FakeProvider):
+            async def generate(self, messages, schema=None):
+                self.received_schema = schema
+                return await super().generate(messages, schema)
+
+        provider = CapturingProvider([response()])
+        await llm.call_and_parse(provider, source_row(), output_mode="native_json_schema")
+        self.assertIs(provider.received_schema, llm._IntermediateSchemaAdapter)
+        self.assertEqual(provider.received_schema.model_json_schema(), llm.INTERMEDIATE_SCHEMA)
+
+    async def test_33a_openai_compat_provider_request_uses_existing_native_schema_path(self):
+        from agent.llm.providers import OpenAICompatProvider
+
+        provider = object.__new__(OpenAICompatProvider)
+        provider.name = "synthetic"
+        provider.model = "synthetic-model"
+        provider.json_schema = True
+        provider.temperature = 0.2
+        provider.max_tokens = 512
+        captured = {}
+
+        async def fake_create(**kwargs):
+            captured.update(kwargs)
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(response())))],
+                usage=None, model="synthetic-model")
+
+        provider._create = fake_create
+        completion = await provider.generate([{"role": "user", "content": "synthetic"}],
+                                             schema=llm._IntermediateSchemaAdapter)
+        self.assertEqual(captured["response_format"]["type"], "json_schema")
+        self.assertEqual(captured["response_format"]["json_schema"]["schema"], llm.INTERMEDIATE_SCHEMA)
+        self.assertEqual(completion.text, json.dumps(response()))
+
+    async def test_34_legitimate_empty_conditions_are_not_a_failure(self):
+        result = await llm.extract_notice(source_row(), FakeProvider([response()]))
+        self.assertEqual(result["status"], "COMPLETED")
+        self.assertEqual(result["failure_type"], "NONE")
+        self.assertEqual(result["outcome_type"], "EMPTY_CONDITIONS")
+
+    async def test_35_fabricated_condition_is_counted_as_held_evidence(self):
+        result = await llm.extract_notice(source_row(), FakeProvider([response([condition(quote="fabricated quote")])]))
+        self.assertEqual(result["failure_type"], "NONE")
+        self.assertEqual(result["evidence_not_in_source_count"], 1)
+        self.assertEqual(result["artifacts"]["review_queue"]["held_items"][0]["status"], "EVIDENCE_NOT_IN_SOURCE")
+
+    async def test_36_many_conditions_preserve_and_or_logic(self):
+        quotes = [f"조건증거시작{index:02d}끝" for index in range(12)]
+        row = source_row("; ".join(quotes))
+        conditions = [condition(quote=quote, field="BUSINESS_TYPE", category_id="BUSINESS_TYPE",
+                                op="EQ", value=f"type-{index}", value_type="STRING")
+                      for index, quote in enumerate(quotes)]
+        draft = response(conditions, logic_sections=[
+            {"section_type": "ELIGIBILITY", "condition_indexes": list(range(6)), "operator": "AND", "evidence_quote": quotes[0]},
+            {"section_type": "ELIGIBILITY", "condition_indexes": list(range(6, 12)), "operator": "OR", "evidence_quote": quotes[6]},
+        ])
+        parsed, _, _, _ = await llm.call_and_parse(FakeProvider([draft]), row, max_format_attempts=1)
+        artifacts = llm._response_to_artifacts(row, parsed)
+        self.assertEqual(len(artifacts["conditions"]), 12)
+        self.assertEqual([s["operator"] for s in artifacts["logic_proposal"]["proposed_logic_sections"]], ["AND", "OR"])
+
+    async def test_37_run_report_captures_experiment_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            llm._write_jsonl(root / "inputs.jsonl", [source_row()])
+            llm._write_jsonl(root / "samples.jsonl", [{"notice_id": "TEST:1", "split": "DEVELOPMENT"}])
+            report = await llm.run_pilot(FakeProvider([response()]), ["TEST:1"], output_dir=root / "out",
+                                         input_path=root / "inputs.jsonl", sample_path=root / "samples.jsonl",
+                                         output_mode="native_json_schema", max_output_tokens=640)
+            self.assertEqual(report["output_mode"], "native_json_schema")
+            self.assertEqual(report["max_output_tokens"], 640)
+            execution = llm._read_jsonl(root / "out" / "per_notice_execution.jsonl")[0]
+            self.assertEqual(execution["outcome_type"], "EMPTY_CONDITIONS")
 
 
 if __name__ == "__main__":
