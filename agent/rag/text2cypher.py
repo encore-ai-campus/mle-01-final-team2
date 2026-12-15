@@ -26,7 +26,7 @@ from .cypher_scope import scope_current_notices
 
 log = logging.getLogger("jiwongak.text2cypher")
 
-PROMPT_VERSION = "text2cypher-v0.7"
+PROMPT_VERSION = "text2cypher-v0.9"
 MAX_ROWS = 50          # 결과 행 상한. LIMIT이 없으면 붙이고, 더 크면 거부한다
 MAX_HOPS = 3           # 가변 길이 경로 상한(*1..3). 저장소의 MAX_HOPS와 같다
 MAX_RELS = 8           # 패턴 하나(쉼표로 나뉜 한 덩어리)의 관계 개수 상한. 고정 길이 체인을 길게 늘어놓는 것 방지
@@ -38,6 +38,10 @@ MAX_ATTEMPTS = 2       # 첫 작성 + 거부 사유를 붙인 재작성 1회
 # v0.2: v0.1 평가에서 틀린 원인(값 표기·속성 과다 필터·SUCCEEDED_BY 누락)을 고쳤다. 값 목록은 Aura 적재본(2026-12-01)에서 읽었다.
 # v0.3(2026-12-02): 정의·근거 법령 경로. 정의가 상위 개념에만 붙은 개념(소기업·중기업 → 중소기업)에서 IS_A를 건너뛰어 0건,
 #   조문(LawArticle)·별표(LawAppendix) 두 갈래 중 한쪽만 찾던 오류(규칙 13, 예시 교체). 서비스 실호출에서 3회 연속 0건이 나와 고쳤다.
+# v0.9(2026-12-15 4차): 분야 이름 가운뎃점을 코드에서 ㆍ로 맞춤(fix_category_dots), 시도 안 시군 예시(평가에 없는 전라남도),
+#   스키마에 없는 속성 정렬 → NONE 예시(평가에 없는 '조회수'). 정답지는 손대지 않음.
+# v0.8(2026-12-15): 로컬 모델 평가 뒤 일반 규칙 보강. 지원 분야(SupportCategory)를 Concept로 찾던 오류(규칙 15, 예시 추가),
+#   시도 안의 시군구 조건(규칙 16), 스키마에 없는 속성으로 정렬·필터(규칙 3). 평가 문항의 문장·대상·분야는 예시에 쓰지 않았다.
 # v0.7(2026-12-14): 법령 이름으로 공고 찾기. OPTIONAL MATCH 뒤 WHERE로 법령을 걸러 무관한 공고 50건이 나오던 운영 오류(규칙 14, 예시 추가).
 #   코드 검사에도 OPTIONAL_WHERE_NOOP를 더해, 같은 꼴은 거부하고 사유를 붙여 다시 쓰게 한다.
 CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질문에 답할 자료를 찾는 Cypher **조회** 쿼리를 쓴다.
@@ -47,6 +51,7 @@ CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질�
 2. MATCH 또는 OPTIONAL MATCH로 시작하고 RETURN으로 끝낸다. 쓸 수 있는 절: MATCH, OPTIONAL MATCH, WHERE, WITH, RETURN, ORDER BY, LIMIT, DISTINCT.
 3. 데이터를 바꾸거나 관리하는 절은 절대 쓰지 않는다: CREATE, MERGE, DELETE, DETACH, SET, REMOVE, DROP, CALL, LOAD CSV, FOREACH, UNION, USE.
    질문이 데이터 추가·수정·삭제를 요구하거나, 아래 스키마로 답할 수 없으면 NONE 한 단어만 출력한다.
+   스키마에 없는 속성으로 정렬하거나 거르라는 질문도 NONE이다(있는 속성으로 바꿔 대충 답하지 않는다).
 4. 항상 LIMIT {MAX_ROWS} 이하를 붙인다. 가변 길이 경로는 *0..{MAX_HOPS} 또는 *1..{MAX_HOPS}까지만 쓴다(상한 없는 * 금지).
    여러 패턴은 반드시 변수를 공유해 이어지게 쓴다(서로 연결 안 된 패턴을 쉼표로 나열하지 않는다).
 5. 아래 스키마의 라벨·관계·속성만 쓴다. 노드 전체가 아니라 필요한 속성만 AS 별칭으로 돌려준다.
@@ -73,6 +78,9 @@ CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질�
 14. 법령 이름으로 공고를 찾을 때는(예: "중소기업기본법을 근거로 하는 공고") OPTIONAL MATCH로 법령을 붙인 뒤 WHERE로 거르지 않는다.
     그 WHERE는 OPTIONAL MATCH만 걸러서 법령과 무관한 공고가 모두 남는다. MATCH 한 줄로 (x)-[:PART_OF]->(l:ExternalLaw {{name: '…'}})까지 잇는다.
     이때 조문·별표 노드는 라벨 없이 (x)로 둔다(둘 다 찾는다).
+15. "○○ 분야 공고"의 ○○가 아래 SupportCategory 이름이면 Concept가 아니라 (n)-[:IN_SUPPORT_CATEGORY]->(:SupportCategory {{name: '…'}})로 찾는다.
+    대상 유형(개념)과 분야를 함께 물으면 대상 유형은 Condition-ABOUT 경로로, 분야는 IN_SUPPORT_CATEGORY로 MATCH를 따로 쓴다.
+16. "○○도 안의 시군(구)가 조건인 공고"처럼 시도 아래 지역을 묻는 질문은 (r:Region)-[:WITHIN*1..2]->(:Region {{name: '시도 정식 이름'}})로 잇는다.
 
 스키마(노드와 주요 속성):
 - Notice: notice_id, title, source_system(BIZINFO·KSTARTUP), deadline, is_open(모집 중 true), apply_status_kind, detail_url
@@ -132,6 +140,14 @@ WHERE n.is_open = true AND (n.deadline IS NULL OR n.deadline >= $today)
 RETURN DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline
 ORDER BY n.deadline LIMIT 20
 ```
+질문: 청년이 대상인 수출 분야 공고 있어?
+```cypher
+MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(k:Concept {{name: '청년'}})
+MATCH (n)-[:IN_SUPPORT_CATEGORY]->(s:SupportCategory {{name: '수출'}})
+WHERE n.is_open = true AND (n.deadline IS NULL OR n.deadline >= $today)
+RETURN DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline
+ORDER BY n.deadline LIMIT 20
+```
 질문: 중소기업기본법을 근거로 하는 공고 알려줘
 ```cypher
 MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(:Concept)
@@ -140,6 +156,15 @@ WHERE n.is_open = true AND (n.deadline IS NULL OR n.deadline >= $today)
 RETURN DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline
 ORDER BY n.deadline LIMIT 20
 ```
+질문: 전라남도 안의 시군이 지역 조건인 모집 공고
+```cypher
+MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(r:Region)-[:WITHIN*1..2]->(:Region {{name: '전라남도'}})
+WHERE n.is_open = true AND (n.deadline IS NULL OR n.deadline >= $today)
+RETURN DISTINCT n.notice_id AS notice_id, n.title AS title, r.full_name AS region, n.deadline AS deadline
+ORDER BY n.deadline LIMIT 20
+```
+질문: 조회수 많은 공고 순서대로 보여줘(조회수는 스키마에 없다)
+NONE
 질문: 소상공인 기준은 어느 법에 있어?
 ```cypher
 MATCH (:Concept {{name: '소상공인'}})-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(d:Definition)-[:CITES_LAW]->(x)-[:PART_OF]->(l:ExternalLaw)
@@ -479,6 +504,15 @@ def _range_too_large(sk: str) -> bool:
     return False
 
 
+_CATEGORY_NAME = re.compile(r"(SupportCategory\s*\{\s*name\s*:\s*')([^']*)(')")
+
+
+def fix_category_dots(q: str) -> str:
+    """SupportCategory 이름의 가운뎃점을 그래프 표기(ㆍ)로 맞춘다. 모델이 '융자·보증'처럼 다른 점을 써서 0건이 나던 것(v0.9).
+    Concept 이름(바이오·헬스 등)은 ·를 쓰므로 SupportCategory {name: '…'} 안만 바꾼다."""
+    return _CATEGORY_NAME.sub(lambda m: m.group(1) + re.sub(r"[·‧・•∙]", "ㆍ", m.group(2)) + m.group(3), q)
+
+
 def extract_cypher(text: str) -> str:
     """모델 출력에서 쿼리만 꺼낸다. 코드 블록이 있으면 그 안, 없으면 전체."""
     m = CODE_BLOCK.search(text or "")
@@ -638,7 +672,7 @@ def build_text2cypher(router: LLMRouter | None, graph: Any):
         except (AllProvidersFailed, LLMError) as e:
             log.warning("text2cypher generate failed: %s", type(e).__name__)
             return {"attempts": n, "raw": "", "outcome": "degraded", "reason_code": "SERVICE_DEGRADED", "tools_used": ["generate_cypher"]}
-        return {"attempts": n, "raw": extract_cypher(c.text), "provider": c.provider, "tools_used": ["generate_cypher"]}
+        return {"attempts": n, "raw": fix_category_dots(extract_cypher(c.text)), "provider": c.provider, "tools_used": ["generate_cypher"]}
 
     async def n_validate(s: CypherState) -> dict:
         params = ({"notice_id"} if s.get("notice_id") else set()) | {"today"}

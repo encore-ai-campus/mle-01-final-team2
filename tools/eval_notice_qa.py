@@ -307,7 +307,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
-    r.add_argument("--crag", choices=["v1", "v2"], required=True)
+    r.add_argument("--crag", choices=["v1", "v2", "single"], required=True)
     r.add_argument("--gold", default=str(GOLD))
     r.add_argument("--out", required=True)
     r.add_argument("--limit", type=int, default=None)

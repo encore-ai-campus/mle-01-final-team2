@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+import asyncio
+
 import json
 import re
 from collections.abc import AsyncIterator
@@ -88,7 +90,8 @@ class OpenAICompatProvider:
     def __init__(self, name: str, base_url: str, model: str, api_key: str | None = None, timeout_s: float = 60.0,
                  data_policy: str = "self_hosted", json_schema: bool | str = False, http_client: Any = None,
                  temperature: float | None = 0.2, max_tokens: int = 800, reasoning: bool = False,
-                 reasoning_effort: str | None = None, chat_template_kwargs: dict | None = None):
+                 reasoning_effort: str | None = None, chat_template_kwargs: dict | None = None,
+                 max_concurrency: int = 0):
         """chat_template_kwargs: vLLM 채팅 템플릿 인자(예: Qwen3.5 생각 모드 끄기 {"enable_thinking": false}). 자체 호스팅 vLLM에만 준다.
         reasoning=True: OpenAI 추론 모델(gpt-6-luna 등) 직접 호출용. temperature를 보내지 않고 max_completion_tokens·
         reasoning_effort를 쓴다(팀 도구들과 같은 방식). 기본값(False)은 vLLM·게이트웨이용 기존 요청 그대로다."""
@@ -100,6 +103,9 @@ class OpenAICompatProvider:
         self.json_schema, self.temperature, self.max_tokens = json_schema, temperature, max_tokens
         self.reasoning, self.reasoning_effort = reasoning, reasoning_effort
         self.chat_template_kwargs = dict(chat_template_kwargs or {})
+        # 동시 요청 상한(0 = 제한 없음, 기본). 공유 RunPod 서버에 평가 부하를 덜 주려고 둔다(2026-12-15, VLLM_MAX_CONCURRENCY).
+        # 스트림은 끝날 때까지 자리를 잡는다. 답변 스트림 중에 띄운 문장 점검은 스트림이 끝난 뒤 차례로 돈다(notice_qa는 스트림 중엔 기다리지 않는다).
+        self._slots = asyncio.Semaphore(max_concurrency) if max_concurrency > 0 else None
         # vLLM은 --api-key를 주지 않으면 키를 검사하지 않지만 SDK는 값이 필요하다
         self._client = AsyncOpenAI(base_url=base_url, api_key=api_key or "EMPTY", timeout=timeout_s, max_retries=0,
                                    http_client=http_client)
@@ -119,6 +125,9 @@ class OpenAICompatProvider:
         if self.chat_template_kwargs:  # guided_json 등 다른 extra_body와 합친다
             kw["extra_body"] = {**kw.get("extra_body", {}), "chat_template_kwargs": self.chat_template_kwargs}
         try:
+            if self._slots is not None and not kw.get("stream"):
+                async with self._slots:
+                    return await self._client.chat.completions.create(model=self.model, **opts, **kw)
             return await self._client.chat.completions.create(model=self.model, **opts, **kw)
         except (openai.APIConnectionError, openai.APITimeoutError, openai.AuthenticationError,
                 openai.PermissionDeniedError, openai.NotFoundError, openai.RateLimitError, openai.InternalServerError) as e:
@@ -227,11 +236,18 @@ class OpenAICompatProvider:
         """
         import openai
 
-        s = await self._create(
-            messages=messages,
-            stream=True,
-            stream_options={"include_usage": True},
-        )
+        if self._slots is not None:
+            await self._slots.acquire()
+        try:
+            s = await self._create(
+                messages=messages,
+                stream=True,
+                stream_options={"include_usage": True},
+            )
+        except BaseException:
+            if self._slots is not None:
+                self._slots.release()
+            raise
 
         try:
             async for chunk in s:
@@ -273,7 +289,11 @@ class OpenAICompatProvider:
             ) from e
 
         finally:
-            await s.close()
+            try:
+                await s.close()
+            finally:
+                if self._slots is not None:
+                    self._slots.release()
 
     async def health(self) -> bool:
         try:
