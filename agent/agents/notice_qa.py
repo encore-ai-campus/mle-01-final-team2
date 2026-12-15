@@ -97,7 +97,12 @@ DENSE_MIN = 0.44
 OVERLAP_MIN = 0.50
 # 사용자가 공고를 지목했거나 판정 결과로 범위가 좁혀졌으면 주제는 이미 정해졌다. 그 공고 안에서는 기준을 낮춘다
 # (실측: 지목 공고의 '신청 방법' 구역 0.47 — 짧은 구역은 유사도가 낮게 나온다)
-SCOPED_DENSE_MIN = 0.30
+# 2026-12-15 0.30 → None(기준 없음, 사용자 결정, 팀 검토 전): 0.30은 옛 임베딩 값이고 ft-nat(12-11 전환)에서는 지목 공고의
+# 정답 청크도 0.05~0.29라 운영 30문항 중 19문항이 "근거 없음"으로 거절됐다. 공고 하나 안에서는 유사도로 답 있는·없는 질문이
+# 갈리지 않아(답 없는 질문도 0.18~0.42) 문턱을 없애고 그 공고 청크를 답 단계로 넘긴다. 답 없는 질문은 답 단계 근거 확인이 거른다.
+# 운영 컨테이너 측정(기본 9B·OpenAI): 답 있는 25문항 정답 2 → 10(9B)·19(OpenAI), 답 없는 5문항 지어냄 0.
+# 되돌리려면 0.30으로 둔다. docs/EVAL_공고지목_근거기준_20261215.md
+SCOPED_DENSE_MIN: float | None = None
 # 질문 의도(2026-12-01, 팀 검토 전). (이름, 화면 표시, 질문 패턴, 먼저 볼 구역, 원문에서 찾을 낱말)
 # 구역 이름은 tools/graphrag/data.py·cleaned 청크(apply_method, eligibility_api, att_eligibility, att_exclusion, att_benefit,
 # support_details, att_method, att_period, evaluation, att_criterion, title_body, title_summary). 여러 의도를 함께 물으면 의도마다 답한다.
@@ -982,7 +987,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 
         relevant = []
         for h in s.get("hits", []):
-            if s.get("mode") == "hybrid":
+            if scoped and SCOPED_DENSE_MIN is None:
+                ok = True  # 지목 공고 안의 청크는 모두 근거 후보(위 SCOPED_DENSE_MIN 설명)
+            elif s.get("mode") == "hybrid":
                 ok = (h.get("dense") or 0) >= (SCOPED_DENSE_MIN if scoped else DENSE_MIN)
             else:
                 ok = len(q & _tokens(h["chunk"]["text"])) / (len(q) or 1) >= OVERLAP_MIN or (scoped and on_topic(h))
