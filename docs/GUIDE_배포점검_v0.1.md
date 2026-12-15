@@ -307,6 +307,16 @@ API가 `GET /metrics`로 Prometheus 형식 지표를 낸다(`api/core/metrics.py
    - `bash deploy/aws/pipeline.sh --install-cron` (매일 05:30 KST)
    - 시험: `bash deploy/aws/pipeline.sh -- --no-load`(Aura·Supabase에 안 씀), `-- --skip-collect`(받은 원본으로 다시)
 
+**첨부 추출 텍스트 반영(한 번, 2026-12-15 원인 확인, 사용자 결정·팀 검토 전).** 서버에는 추출 보고서만 있고 예전 공고의 추출 텍스트(`.txt`)가 없어,
+정리 단계가 그 공고들의 첨부 청크를 만들지 못했다(운영 벡터 25,204개 중 첨부 3,210개, 로컬 스냅숏은 첨부 약 13,000개). 근거·측정은 `docs/EVAL_공고지목_근거기준_20261215.md` 8절.
+1. 🤖 로컬에서 `bash deploy/aws/pack_data.sh --attachments` → `dist/jiwongak-attachments.tar.gz`(`.txt`만, 보고서 없음)
+2. 👤 서버 배포 폴더로 옮긴다(SSM·scp 등). 저장소·채팅에 올리지 않는다(첨부는 로컬·서버 전용)
+3. 🤖 서버 배포 폴더에서 `tar -xzf jiwongak-attachments.tar.gz --skip-old-files` (서버가 만든 파일·보고서는 덮지 않는다)
+4. 🤖 확인(전): `data/cleaned/$(cat data/cleaned/LATEST)/cleaning_report.json`의 `bizinfo_attachment_text_unreadable`
+5. 🤖 `bash deploy/aws/pipeline.sh -- --skip-collect` (정리 → 벡터 색인 → Supabase 올리기 → API 재시작). 새 청크 약 1만 개를 CPU 임베딩 서버가 읽어 오래 걸린다.
+   `dense_index` 단계가 시간 초과로 끝나도 검색은 BM25로 첨부 청크를 찾는다. 다시 돌리면 이미 만든 벡터는 건너뛴다
+6. 🤖 확인(후): 4번 값이 0에 가까운지, Supabase `dense_vectors`에서 `chunk_id like '%#att\_%'` 수, 운영 채팅의 검색 이벤트에 `att_*` 청크가 나오는지(Q094·Q110·Q097·Q086)
+
 **첨부 추출(kordoc, DATA-4).** 이미지에 노드와 kordoc(`tools/kordoc/package-lock.json`으로 고정)이 들어 있고 OCR 모델(PP-OCRv5 한국어)은 빌드 때 받아 둔다. `extract_attachment_text.py`가 내장 추출기로 형식·배포용 여부를 먼저 보고 본문은 kordoc으로 다시 읽는다. 배포용(복사 방지)·암호 hwp는 kordoc에 넘기지 않는다(지금처럼 저장된 미리보기만). kordoc 결과의 한글이 내장 결과의 80%보다 적으면 내장 결과를 쓴다(`KORDOC_FALLBACK`). OCR 결과는 `OK_OCR`·`OCR_LOW_TRUST`로 표시해 청크가 `ATTACHMENT_OCR`이 된다(검토 전에는 요건 근거로 쓰지 않음). 보고서 `extraction_report.json`의 `engines`·각 파일 `engine`에 어느 쪽으로 읽었는지 남는다. 예전 파일을 kordoc으로 다시 읽을 때(한 번): `extract_attachment_text.py --files <폴더> --ocr --incremental --redo-builtin --workers 4`.
 
 **벡터 색인(DATA-4).** 서버 `.env`에 `EMBED_BASE_URL`·`EMBED_MODEL`(text-embedding-3-small)·`EMBED_DIM`(512)·`EMBED_API_KEY`가 있으면 파이프라인이 색인을 다시 만들고, API는 재시작 때 새 색인을 읽어 BM25+벡터(RRF)로 검색한다. 같은 내용의 청크는 다시 임베딩하지 않아 매일 바뀐 청크만 비용이 든다(전체 3만여 청크를 처음부터 만들어도 1달러 아래). 임베딩 서버가 실패하면 검색은 BM25로 낮춘다. 확인: `/health/index`의 `dense`·`indexed`.
