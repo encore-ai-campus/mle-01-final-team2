@@ -863,3 +863,8 @@ a.stat-card.urgent .stat-card-num { color: var(--bad); }
 .glance { grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); }
 .glance dd { font-weight: 600; }
 .glance-note { display: block; font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
+
+/* 마이페이지 로그인 안내(로그인 전) */
+.login-gate ul { margin: 8px 0 12px; padding-left: 20px; color: var(--text-2); line-height: 1.8; }
+.login-gate .row { margin-top: 14px; gap: 8px; }
+.login-gate a.btn { text-decoration: none; }

@@ -1,7 +1,7 @@
 "use client";
 // 머리글 오른쪽 계정 메뉴. 역할 표시는 서버(/api/me)가 정한 값이다.
 // 2026-12-15 화면 정리: 마이페이지·운영을 주 메뉴에서 빼고, 로그인하면 프로필 단추를 눌러 여는 메뉴에 모았다.
-// 로그인 전에는 이 기기에 저장한 관심 공고로 가는 링크와 로그인 단추만 둔다.
+// 로그인 전에는 로그인 단추만 둔다(마이페이지는 로그인한 사람만 쓴다, 2026-12-15 사용자 결정).
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -37,9 +37,6 @@ export default function AuthNav() {
   if (!signedIn && !me?.dev) {
     return (
       <div className="nav-right nav-account">
-        <Link href="/my#my-saved" className="nav-plain">
-          ☆ 관심 공고
-        </Link>
         <Link href="/login" className="btn primary nav-login">
           로그인
         </Link>
