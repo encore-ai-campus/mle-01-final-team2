@@ -250,3 +250,53 @@ details.timeline.debug[open] > summary { margin-bottom: 6px; }
   .msg-row.bot .msg.assistant { padding: 10px 12px; }
   .bot-sub { font-size: 11px; }
 }
+
+/* ===== 말풍선 느낌(2026-12-15): 꼬리 + 둥근 모양 + 부드러운 그림자 ===== */
+.msg.user, .msg-row.bot .msg.assistant, .bot-hello .bubble, .chat-hello { position: relative; overflow: visible; }
+/* 각이 말풍선: 왼쪽 위 꼬리가 각이 얼굴을 가리킨다 */
+.msg-row.bot { gap: 12px; }
+.msg-row.bot .msg.assistant {
+  border-radius: 18px; padding: 12px 16px 14px;
+  box-shadow: 0 1px 2px rgba(20, 24, 32, 0.04), 0 4px 14px rgba(20, 24, 32, 0.06);
+}
+.msg-row.bot .msg.assistant::before {
+  content: ""; position: absolute; left: -7px; top: 14px; width: 13px; height: 13px;
+  background: var(--panel); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  transform: rotate(45deg); border-bottom-left-radius: 3px;
+}
+/* 내 말풍선: 오른쪽 아래 꼬리 */
+.msg.user { border-radius: 18px; padding: 10px 16px; margin-right: 6px; box-shadow: 0 4px 12px rgba(43, 99, 240, 0.22); }
+.msg.user::after {
+  content: ""; position: absolute; right: -5px; bottom: 9px; width: 12px; height: 12px;
+  background: var(--accent); transform: rotate(45deg); border-top-right-radius: 3px;
+}
+/* 첫 인사 말풍선: 왼쪽 아래 꼬리 */
+.bot-hello { gap: 14px; }
+.bot-hello .bubble { border-radius: 18px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(20, 24, 32, 0.04), 0 4px 14px rgba(20, 24, 32, 0.06); }
+.bot-hello .bubble::before {
+  content: ""; position: absolute; left: -7px; bottom: 16px; width: 13px; height: 13px;
+  background: var(--panel); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  transform: rotate(45deg); border-bottom-left-radius: 3px;
+}
+/* 버튼 옆 인사: 오른쪽 아래 꼬리가 버튼을 가리킨다 */
+.chat-hello { border-radius: 16px; }
+.chat-hello::after {
+  content: ""; position: absolute; right: 28px; bottom: -7px; width: 12px; height: 12px;
+  background: var(--panel); border-right: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong);
+  transform: rotate(45deg);
+}
+/* 말풍선 안 상자는 더 옅게(상자보다 말풍선이 먼저 보이게) */
+.msg-row.bot .msg.assistant .panel { background: var(--bg-soft); padding: 10px 12px; }
+.msg-row.bot .msg.assistant .msg-meta { margin-bottom: 6px; }
+@media (max-width: 600px) {
+  .msg-row.bot { gap: 10px; }
+  .msg-row.bot .msg.assistant::before { top: 9px; }
+}
+/* 꼬리를 또렷하게, 답 글은 말풍선에 바로(안쪽 회색 상자 없이) */
+.msg-row.bot .msg.assistant { border-color: var(--line-strong); }
+.msg-row.bot .msg.assistant::before, .bot-hello .bubble::before { width: 15px; height: 15px; left: -8.5px; border-color: var(--line-strong); }
+.bot-hello .bubble { border-color: var(--line-strong); }
+/* '설명' 상자(div.panel)만 말풍선에 녹인다. 근거·정의 상자(details·section)는 그대로 둔다 */
+.msg-row.bot .msg.assistant > .turn > div.panel:not(.ask) { background: transparent; border: none; padding: 0; margin-top: 0; }
+.msg-row.bot .msg.assistant > .turn > div.panel:not(.ask) > h2 { display: none; }
+.msg-row.bot .msg.assistant .answer { line-height: 1.7; }
