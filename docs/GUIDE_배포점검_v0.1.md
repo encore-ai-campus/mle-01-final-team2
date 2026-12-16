@@ -307,15 +307,11 @@ API가 `GET /metrics`로 Prometheus 형식 지표를 낸다(`api/core/metrics.py
    - `bash deploy/aws/pipeline.sh --install-cron` (매일 05:30 KST)
    - 시험: `bash deploy/aws/pipeline.sh -- --no-load`(Aura·Supabase에 안 씀), `-- --skip-collect`(받은 원본으로 다시)
 
-**첨부 추출 텍스트 반영(한 번, 2026-12-15 원인 확인, 사용자 결정·팀 검토 전).** 서버에는 추출 보고서만 있고 예전 공고의 추출 텍스트(`.txt`)가 없어,
-정리 단계가 그 공고들의 첨부 청크를 만들지 못했다(운영 벡터 25,204개 중 첨부 3,210개, 로컬 스냅숏은 첨부 약 13,000개). 근거·측정은 `docs/EVAL_공고지목_근거기준_20261215.md` 8절.
-1. 🤖 로컬에서 `bash deploy/aws/pack_data.sh --attachments` → `dist/jiwongak-attachments.tar.gz`(`.txt`만, 보고서 없음)
-2. 👤 서버 배포 폴더로 옮긴다(SSM·scp 등). 저장소·채팅에 올리지 않는다(첨부는 로컬·서버 전용)
-3. 🤖 서버 배포 폴더에서 `tar -xzf jiwongak-attachments.tar.gz --skip-old-files` (서버가 만든 파일·보고서는 덮지 않는다)
-4. 🤖 확인(전): `data/cleaned/$(cat data/cleaned/LATEST)/cleaning_report.json`의 `bizinfo_attachment_text_unreadable`
-5. 🤖 `bash deploy/aws/pipeline.sh -- --skip-collect` (정리 → 벡터 색인 → Supabase 올리기 → API 재시작). 새 청크 약 1만 개를 CPU 임베딩 서버가 읽어 오래 걸린다.
-   `dense_index` 단계가 시간 초과로 끝나도 검색은 BM25로 첨부 청크를 찾는다. 다시 돌리면 이미 만든 벡터는 건너뛴다
-6. 🤖 확인(후): 4번 값이 0에 가까운지, Supabase `dense_vectors`에서 `chunk_id like '%#att\_%'` 수, 운영 채팅의 검색 이벤트에 `att_*` 청크가 나오는지(Q094·Q110·Q097·Q086)
+**첨부 추출 폴더 고르기(2026-12-16 바로잡음, 사용자 결정·팀 검토 전).** 정리 단계는 `data/bizinfo/extracted/` 안에서 추출 보고서(`extraction_report.json`)가 있는
+가장 최근 폴더 하나와 `00_manual_*` 보충 폴더를 읽는다(`tools/preprocess_notices.py` `extraction_dirs`). 보고서 없는 양식 캐시 `extracted/forms`가 뽑혀
+2026-12-08부터 운영 스냅샷에 기업마당 첨부 청크가 거의 없던 문제를 고쳤다(근거 `docs/EVAL_공고지목_근거기준_20261215.md` 8절).
+- 확인: `data/cleaned/$(cat data/cleaned/LATEST)/chunks.jsonl`에서 `section`이 `att_`로 시작하는 청크 수(수천 개여야 한다), 정리 보고서 `bizinfo_attachment_text_unreadable`이 0에 가까운지
+- 서버에 추출 텍스트가 없을 때만(새 서버 등) 로컬에서 `bash deploy/aws/pack_data.sh --attachments`로 `.txt`를 묶어 배포 폴더에서 `tar -xzf … --skip-old-files`로 푼다(저장소·채팅에 올리지 않는다)
 
 **첨부 추출(kordoc, DATA-4).** 이미지에 노드와 kordoc(`tools/kordoc/package-lock.json`으로 고정)이 들어 있고 OCR 모델(PP-OCRv5 한국어)은 빌드 때 받아 둔다. `extract_attachment_text.py`가 내장 추출기로 형식·배포용 여부를 먼저 보고 본문은 kordoc으로 다시 읽는다. 배포용(복사 방지)·암호 hwp는 kordoc에 넘기지 않는다(지금처럼 저장된 미리보기만). kordoc 결과의 한글이 내장 결과의 80%보다 적으면 내장 결과를 쓴다(`KORDOC_FALLBACK`). OCR 결과는 `OK_OCR`·`OCR_LOW_TRUST`로 표시해 청크가 `ATTACHMENT_OCR`이 된다(검토 전에는 요건 근거로 쓰지 않음). 보고서 `extraction_report.json`의 `engines`·각 파일 `engine`에 어느 쪽으로 읽었는지 남는다. 예전 파일을 kordoc으로 다시 읽을 때(한 번): `extract_attachment_text.py --files <폴더> --ocr --incremental --redo-builtin --workers 4`.
 
