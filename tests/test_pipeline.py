@@ -300,5 +300,15 @@ class DenseStepTests(unittest.TestCase):
             self.assertEqual([(s["step"], s["status"]) for s in run.steps], [("dense_index", "skip"), ("dense_index", "skip")])
 
 
+class DenseBatchTests(unittest.TestCase):
+    """2026-12-16: CPU 임베딩 서버 시간 초과(청크 256개를 요청 하나로 보냄) 뒤 기본 배치를 16으로 줄였다."""
+
+    def test_default_and_override(self):
+        self.assertEqual(D.dense_batch({}), 16)
+        self.assertEqual(D.dense_batch({"DENSE_INDEX_BATCH": "64"}), 64)
+        self.assertEqual(D.dense_batch({"DENSE_INDEX_BATCH": "x"}), 16)
+        self.assertEqual(D.dense_batch({"DENSE_INDEX_BATCH": "0"}), 16)
+
+
 if __name__ == "__main__":
     unittest.main()
