@@ -36,7 +36,7 @@ function Unsubscribe() {
   if (state === "done") {
     return (
       <p role="status">
-        메일 알림을 껐습니다. 더 이상 알림 메일을 보내지 않습니다. 다시 받으려면 <Link href="/my">마이페이지</Link>에서 켜세요.
+        메일 알림을 껐습니다. 더 이상 알림 메일을 보내지 않습니다. 다시 받으려면 <Link href="/my/alerts">마이페이지 마감 알림</Link>에서 켜세요.
       </p>
     );
   }
@@ -48,7 +48,7 @@ function Unsubscribe() {
       </button>
       {state === "error" && (
         <p className="muted" role="alert">
-          {msg} <Link href="/my">마이페이지</Link>에서도 끌 수 있습니다.
+          {msg} <Link href="/my/alerts">마이페이지 마감 알림</Link>에서도 끌 수 있습니다.
         </p>
       )}
     </>

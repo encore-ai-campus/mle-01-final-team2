@@ -74,7 +74,7 @@ def text_body(item: dict, today: date, site: str | None, unsub: str | None = Non
     parts = [f"[{title}]\n" + "\n".join(_text_line(n, today, site) for n in item[k]) for k, title, _ in SECTIONS if item.get(k)]
     total = sum(len(item.get(k) or []) for k, _, _ in SECTIONS)
     return (f"{who(item)}님, 오늘 확인할 공고 {total}건입니다.\n\n" + "\n\n".join(parts)
-            + (f"\n\n전체 공고 보기: {site}/notices" if site else "") + "\n\n" + FOOT + (f"\n알림 설정: {site}/my" if site else "")
+            + (f"\n\n전체 공고 보기: {site}/notices" if site else "") + "\n\n" + FOOT + (f"\n알림 설정: {site}/my/alerts" if site else "")
             + (f"\n메일 알림 끄기: {unsub}" if unsub else ""))
 
 
@@ -129,7 +129,7 @@ def html_body(item: dict, today: date, site: str | None, unsub: str | None = Non
                f'style="display:inline-block;padding:10px 20px;border-radius:8px;border:1px solid {C["accent"]};'
                f'color:{C["accent"]};font-size:14px;font-weight:700;text-decoration:none;">전체 공고 보기 →</a></td></tr>'
                if site else "")
-    settings = (f'<a href="{escape(site, quote=True)}/my" style="color:{C["accent"]};">마이페이지에서 알림 설정 바꾸기</a>'
+    settings = (f'<a href="{escape(site, quote=True)}/my/alerts" style="color:{C["accent"]};">마이페이지에서 알림 설정 바꾸기</a>'
                 if site else "")
     if unsub:
         settings += (" · " if settings else "") + (f'<a href="{escape(unsub, quote=True)}" style="color:{C["muted"]};">'

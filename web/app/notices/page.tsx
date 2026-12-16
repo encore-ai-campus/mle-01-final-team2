@@ -4,5 +4,5 @@ import { redirect } from "next/navigation";
 
 export default async function NoticesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
-  redirect(sp.saved ? "/my" : "/find?view=all");
+  redirect(sp.saved ? "/saved" : "/find?view=all");
 }

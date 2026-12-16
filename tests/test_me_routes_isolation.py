@@ -84,6 +84,7 @@ class MeRoutesIsolationTest(unittest.TestCase):
         ("DELETE", "/api/me/account"): "case_delete_account",
         ("GET", "/api/me/saved-notices"): "case_list_saved",
         ("PUT", "/api/me/saved-notices/{notice_id}"): "case_save_a_notice",
+        ("PATCH", "/api/me/saved-notices/{notice_id}"): "case_patch_a_saved_notice",
         ("DELETE", "/api/me/saved-notices/{notice_id}"): "case_unsave_a_notice",
         ("GET", "/api/me/alerts"): "case_get_alerts",
         ("PUT", "/api/me/alerts"): "case_put_alerts_with_a_condition",
@@ -161,6 +162,15 @@ class MeRoutesIsolationTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertIn({"user_id": B, "notice_id": NOTICE_A}, [{k: x[k] for k in ("user_id", "notice_id")} for x in self.db.tables["saved_notices"]])
         return [r]
+
+    def case_patch_a_saved_notice(self):
+        # B는 A가 저장한 공고의 단계·메모를 못 바꾼다(B의 관심 공고에 없으니 404). B가 저장한 뒤에는 B의 행만 바뀐다
+        miss = self.c.patch(f"/api/me/saved-notices/{NOTICE_A}", json={"stage": "submitted", "memo": "B 메모"})
+        self.assertEqual(miss.status_code, 404, miss.text)
+        self.c.put(f"/api/me/saved-notices/{NOTICE_A}")
+        ok = self.c.patch(f"/api/me/saved-notices/{NOTICE_A}", json={"stage": "preparing"})
+        self.assertEqual((ok.status_code, ok.json()["stage"]), (200, "preparing"))
+        return [miss, ok]
 
     def case_unsave_a_notice(self):
         return [self.c.delete(f"/api/me/saved-notices/{NOTICE_A}")]

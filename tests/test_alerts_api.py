@@ -119,6 +119,29 @@ class AlertsApiTest(unittest.TestCase):
             if op in ("select", "delete") and table == "saved_notices":
                 self.assertEqual(f.get("user_id"), f"eq.{A}")
 
+    def test_saved_stage_and_memo(self):
+        """신청 단계·메모(2026-12-16): 보낸 항목만 바꾸고, 내 행만, 관심 공고에 없으면 404, 'saved'·빈 메모는 NULL로 둔다."""
+        self.c.put("/api/me/saved-notices/BIZINFO:PBLN_1")
+        self.db.tables["saved_notices"].append({"user_id": B, "notice_id": "BIZINFO:PBLN_1", "created_at": "x"})
+        item = self.c.get("/api/me/saved-notices").json()["items"][0]
+        self.assertEqual((item["stage"], item["memo"]), ("saved", ""))  # 컬럼이 비어 있으면 저장 단계
+        r = self.c.patch("/api/me/saved-notices/BIZINFO:PBLN_1", json={"stage": "preparing", "memo": "  담당자 통화 12/18 "})
+        self.assertEqual(r.json(), {"notice_id": "BIZINFO:PBLN_1", "stage": "preparing", "memo": "담당자 통화 12/18"})
+        r = self.c.patch("/api/me/saved-notices/BIZINFO:PBLN_1", json={"stage": "selected"})  # 메모는 그대로
+        self.assertEqual((r.json()["stage"], r.json()["memo"]), ("selected", "담당자 통화 12/18"))
+        mine = next(x for x in self.db.tables["saved_notices"] if x["user_id"] == A)
+        other = next(x for x in self.db.tables["saved_notices"] if x["user_id"] == B)
+        self.assertEqual((mine["stage"], other.get("stage")), ("selected", None))  # 남의 행은 그대로
+        self.c.patch("/api/me/saved-notices/BIZINFO:PBLN_1", json={"stage": "saved", "memo": ""})
+        self.assertEqual((mine["stage"], mine["memo"]), (None, None))
+        for bad in ({}, {"stage": "done"}, {"memo": "x" * 301}):
+            self.assertEqual(self.c.patch("/api/me/saved-notices/BIZINFO:PBLN_1", json=bad).status_code, 422, bad)
+        r = self.c.patch("/api/me/saved-notices/KSTARTUP:9", json={"stage": "preparing"})
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]["code"]), (404, "NOT_SAVED"))
+        for op, table, f in self.db.calls:
+            if op == "update" and table == "saved_notices":
+                self.assertEqual(f.get("user_id"), f"eq.{A}")
+
     def test_saved_rejects_bad_id_and_limit(self):
         self.assertEqual(self.c.put("/api/me/saved-notices/%2E%2E%3Bdrop").status_code, 422)
         self.db.tables["saved_notices"] = [{"user_id": A, "notice_id": f"N:{i}"} for i in range(alerts.SAVED_LIMIT)]

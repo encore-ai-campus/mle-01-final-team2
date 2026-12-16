@@ -47,9 +47,20 @@ export type SavedNotice = {
   source: string | null;
   organization?: string | null;
   saved_at: string;
+  stage?: string; // 신청 단계(서버 저장일 때만 채운다. 브라우저 저장은 lib/applyStage가 따로 둔다)
+  memo?: string;
 };
 type ServerCopy = { user_id: string; items: SavedNotice[] };
-type ServerItem = { notice_id: string; saved_at: string | null; title: string | null; deadline: string | null; source: string | null; organization: string | null };
+type ServerItem = {
+  notice_id: string;
+  saved_at: string | null;
+  title: string | null;
+  deadline: string | null;
+  source: string | null;
+  organization: string | null;
+  stage?: string | null;
+  memo?: string | null;
+};
 
 const SERVER_KEY = "jiwongak.savedServer.v1"; // 로그인 사용자의 서버 목록 사본
 const MERGED_KEY = "jiwongak.savedMerged.v1"; // 브라우저 목록을 이미 서버로 올린 사용자 ID들
@@ -126,6 +137,8 @@ async function syncSaved(): Promise<void> {
     source: x.source ?? byId.get(x.notice_id)?.source ?? null,
     organization: x.organization ?? byId.get(x.notice_id)?.organization ?? null,
     saved_at: x.saved_at ?? new Date().toISOString(),
+    stage: x.stage ?? "saved",
+    memo: x.memo ?? "",
   }));
   const merged = read<string[]>(ls, MERGED_KEY) ?? [];
   if (!merged.includes(uid)) {
@@ -163,6 +176,23 @@ function serverFailed(status: number, before: SavedNotice[], apply: (cur: SavedN
   } else storeSaved(before); // 그 밖(상한 초과 등): 되돌린다
 }
 
+/** 서버 저장일 때 관심 공고의 신청 단계·메모를 바꾼다(2026-12-16). 화면은 먼저 바꾸고, 서버가 못 받으면 되돌린다.
+ *  서버 저장이 아니면 false(브라우저 저장은 lib/applyStage가 맡는다) */
+export async function patchSavedOnServer(id: string, patch: { stage?: string; memo?: string }): Promise<boolean> {
+  if (!serverUser) return false;
+  const before = loadSaved();
+  if (!before.some((x) => x.notice_id === id)) return false;
+  storeSaved(before.map((x) => (x.notice_id === id ? { ...x, ...patch } : x)));
+  const res = await apiFetch(savedUrl(id), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  }).catch(() => null);
+  if (res?.ok) return true;
+  storeSaved(before);
+  return false;
+}
+
 /** 관심 공고 목록과 토글. 같은 화면의 다른 별 버튼·배너도 함께 바뀐다(창 사이에는 storage 이벤트) */
 export function useSaved() {
   const [saved, setSaved] = useState<SavedNotice[]>([]);
@@ -188,12 +218,13 @@ export function useSaved() {
     const apply = (list: SavedNotice[]) =>
       on ? list.filter((x) => x.notice_id !== n.notice_id) : [...list.filter((x) => x.notice_id !== n.notice_id), { ...n, saved_at: new Date().toISOString() }];
     storeSaved(apply(cur));
-    if (serverUser)
-      apiFetch(savedUrl(n.notice_id), { method: on ? "DELETE" : "PUT" })
-        .then((r) => {
-          if (!r.ok) serverFailed(r.status, cur, apply);
-        })
-        .catch(() => serverFailed(0, cur, apply));
+    if (!serverUser) return Promise.resolve();
+    // 서버에 반영될 때까지 기다릴 수 있게 약속을 돌려준다(예: 넣은 뒤 바로 단계를 바꿀 때)
+    return apiFetch(savedUrl(n.notice_id), { method: on ? "DELETE" : "PUT" })
+      .then((r) => {
+        if (!r.ok) serverFailed(r.status, cur, apply);
+      })
+      .catch(() => serverFailed(0, cur, apply));
   }, []);
   return { saved, isSaved, toggle, mode };
 }

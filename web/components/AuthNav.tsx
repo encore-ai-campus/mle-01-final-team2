@@ -66,13 +66,13 @@ export default function AuthNav() {
           <Link role="menuitem" href="/my">
             마이페이지
           </Link>
-          <Link role="menuitem" href="/my#my-profile">
+          <Link role="menuitem" href="/my">
             내 기업 조건
           </Link>
-          <Link role="menuitem" href="/my#my-saved">
+          <Link role="menuitem" href="/saved">
             관심 공고
           </Link>
-          <Link role="menuitem" href="/my#my-docs">
+          <Link role="menuitem" href="/my/docs">
             필수 서류
           </Link>
           {admin && (

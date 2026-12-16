@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import AskButton from "@/components/AskButton";
 import ChatResult from "@/components/ChatResult";
+import { ApplyStageButton } from "@/components/ApplicationBoard";
+import { IcsButton } from "@/components/DeadlineCalendar";
 import { DdayBadge, SaveStar } from "@/components/NoticeBits";
 import PathGraph from "@/components/PathGraph";
 import ProfileFields from "@/components/ProfileFields";
@@ -365,6 +367,16 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
               notice={{ notice_id: detail.notice_id, title: detail.title, deadline: detail.deadline, source: detail.source_system, organization: detail.organization }}
             />
             <AskButton noticeId={detail.notice_id} title={detail.title} />
+            {detail.is_open && (
+              <IcsButton
+                items={[{ notice_id: detail.notice_id, title: detail.title, deadline: detail.deadline, organization: detail.organization }]}
+                filename={`jiwongak-${detail.notice_id.replace(/[^A-Za-z0-9_-]/g, "_")}.ics`}
+                label="내 캘린더에 추가"
+              />
+            )}
+            <ApplyStageButton
+              notice={{ notice_id: detail.notice_id, title: detail.title, deadline: detail.deadline, source: detail.source_system, organization: detail.organization }}
+            />
           </div>
         </section>
       )}
@@ -722,7 +734,7 @@ function DocChecklist({ detail, uid }: { detail: Detail; uid: string | null }) {
   if (need.length === 0) return null;
   const missing = have ? need.filter((t) => !have.has(t)).length : null;
   return (
-    <section className="panel" aria-label="제출 서류 확인">
+    <section className="panel" id="docs" aria-label="제출 서류 확인">
       <h2 style={{ marginTop: 0 }}>제출 서류 확인</h2>
       <div className="muted">
         공고 글에서 찾은 제출 서류입니다(규칙으로 찾은 것이라 빠지거나 더 있을 수 있으니 원문의 제출 서류 목록을 꼭 확인하세요).
@@ -738,7 +750,7 @@ function DocChecklist({ detail, uid }: { detail: Detail; uid: string | null }) {
       </ul>
       <div className="muted" style={{ marginTop: 6 }}>
         {uid ? (
-          <Link href="/my">마이페이지 필수 서류 보관함 →</Link>
+          <Link href="/my/docs">마이페이지 필수 서류 보관함 →</Link>
         ) : (
           <>
             <Link href="/login">로그인</Link>하면 마이페이지에 보관한 서류와 맞춰 봅니다.
