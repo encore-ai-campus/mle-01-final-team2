@@ -67,6 +67,7 @@ class EngineEligibilityService:
     def __init__(self, use_cleaned: bool | None = None, retriever=None):
         from tools.graphrag.engine import Engine  # 무거운 데이터 적재를 import 시점으로 당기지 않는다
 
+        # Engine live mode loads only independently reviewed service conditions.
         self._engine = Engine(use_cleaned=use_cleaned, live=True)
         self.retriever = retriever  # agent.rag.HybridRetriever. None이면 엔진의 BM25만 쓴다(attach_retriever로 붙인다)
         self._chunks_by: dict[str, list[dict]] | None = None
