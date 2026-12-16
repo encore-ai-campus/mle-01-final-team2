@@ -98,6 +98,7 @@ class DailyEndToEndTests(unittest.TestCase):
         args = cmd[1:]
         name = args[1] if args[0] == "-m" else args[0]
         self.calls.append(name)
+        self.last_cmd = list(cmd)
         rc = self.rc.get(name, 0)
         if isinstance(rc, BaseException):
             raise rc
@@ -116,7 +117,8 @@ class DailyEndToEndTests(unittest.TestCase):
             d.mkdir(parents=True, exist_ok=True)
             (d / "manifest.json").write_text(json.dumps({"complete": True}), encoding="utf-8")
         elif name == "tools/preprocess_notices.py":
-            write_snapshot(self.cleaned / NEW, [f"K:{i}" for i in range(32)], self.report_extra)
+            out = self.last_cmd[self.last_cmd.index("--out-name") + 1] if "--out-name" in self.last_cmd else NEW
+            write_snapshot(self.cleaned / out, [f"K:{i}" for i in range(32)], self.report_extra)
 
     def latest(self) -> str:
         return (self.cleaned / "LATEST").read_text(encoding="utf-8").strip()
@@ -234,3 +236,30 @@ class NotifyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ThirtyMinuteTests(DailyEndToEndTests):
+    """30분 수집(2026-12-16): 원본이 같으면 정리·적재 없이 끝내고, 같은 날 두 번째 스냅숏은 YYYYMMDD_HHMM."""
+
+    def test_if_changed_skips_when_inputs_same(self):
+        self.assertEqual(self.main(), D.EXIT_OK)
+        first = self.latest()
+        self.calls.clear()
+        self.assertEqual(self.main("--if-changed"), D.EXIT_OK)
+        self.assertEqual(self.latest(), first)
+        self.assertNotIn("tools/preprocess_notices.py", self.calls)
+        self.assertTrue(self.report().get("no_change"))
+
+    def test_same_day_second_snapshot_gets_time_suffix(self):
+        self.assertEqual(self.main(), D.EXIT_OK)
+        self.assertEqual(self.main(), D.EXIT_OK)
+        self.assertRegex(self.latest(), rf"^{NEW}_\d{{4}}$")
+        self.assertTrue((self.cleaned / NEW / "notices.jsonl").exists())  # 앞 스냅숏은 덮어쓰지 않는다
+
+    def test_if_changed_runs_when_kstartup_changes(self):
+        self.assertEqual(self.main(), D.EXIT_OK)
+        first = self.latest()
+        kfile = self.ks / "raw" / f"{NEW}_full" / "announcements_all.jsonl"
+        kfile.write_text('{"pbanc_sn": 1}\n', encoding="utf-8")
+        self.assertEqual(self.main("--if-changed"), D.EXIT_OK)
+        self.assertNotEqual(self.latest(), first)

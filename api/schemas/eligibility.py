@@ -285,6 +285,8 @@ class NoticeVerdict(BaseModel):
     # 조건 충족으로 임시로 올렸으면 true. 사유에 PROVISIONAL_PASS가 붙고, 원래 판정은 verdict_before에 남는다
     provisional: bool = False
     verdict_before: Verdict | None = None
+    # 구조 조건은 맞음, 본문 확인 필요(2026-12-16 사용자 결정·팀 검토 전, PROVISIONAL_PASS_MODE=label): 판정은 확인 필요 그대로
+    structure_ok: bool = False
     # 출처·수집 시각(근거 표시 의무, N-05). 엔진 공고 정보에서 채운다
     title: str | None = None
     source: str | None = None

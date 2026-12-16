@@ -478,6 +478,7 @@ def main() -> None:
     ap.add_argument("--today", default=f"{run[:4]}-{run[4:6]}-{run[6:8]}", help="기준일(기본: 기업마당 raw/LATEST 수집 날짜)")
     latest = REPO / "data" / "cleaned" / "LATEST"
     prev = latest.read_text(encoding="utf-8").strip() if latest.exists() else None
+    ap.add_argument("--out-name", help="정리층 폴더 이름(기본: 기준일 YYYYMMDD). 같은 날 다시 돌릴 때 파이프라인이 YYYYMMDD_HHMM을 준다")
     ap.add_argument("--no-latest", action="store_true", help="data/cleaned/LATEST를 바꾸지 않는다(파이프라인이 검증·마감 분리 뒤에 바꾼다)")
     ap.add_argument("--carry-closed-from", default=prev, help="이번 수집에 없는 공고(기업마당·K-Startup)를 이어 올 이전 정리층 폴더 이름(기본: 지금 LATEST). none이면 안 함")
     ap.add_argument("--org-llm", action="store_true", default=os.environ.get("ORG_TITLE_LLM") == "1",
@@ -490,15 +491,16 @@ def main() -> None:
     report, changed = Counter(), Counter()
     bn, bc = clean_bizinfo(rg, report, changed)
     kn, kc, org_review = clean_kstartup(rg, kraw, report, changed)
-    carry_name = args.carry_closed_from if args.carry_closed_from not in (None, "none", TODAY.replace("-", "")) else None
-    if carry_name is None and args.carry_closed_from == TODAY.replace("-", ""):  # 같은 날 다시 돌리면 이전 보고서의 출처를 쓴다
+    out_name = args.out_name or TODAY.replace("-", "")
+    carry_name = args.carry_closed_from if args.carry_closed_from not in (None, "none", out_name) else None
+    if carry_name is None and args.carry_closed_from == out_name:  # 같은 폴더에 다시 쓰면 이전 보고서의 출처를 쓴다
         old = REPO / "data" / "cleaned" / args.carry_closed_from / "cleaning_report.json"
         carry_name = (json.loads(old.read_text(encoding="utf-8")).get("carried_closed") or {}).get("from") if old.exists() else None
     cn, cc, carried = carry_closed(REPO / "data" / "cleaned" / carry_name if carry_name else None, bn + kn, bc + kc)
     notices, chunks = bn + cn + kn, bc + cc + kc
     org_titles = split_org_titles(notices, rg, use_llm=args.org_llm)
     rel = related_groups(notices)
-    out = REPO / "data" / "cleaned" / TODAY.replace("-", "")
+    out = REPO / "data" / "cleaned" / out_name
     out.mkdir(parents=True, exist_ok=True)
     for name, rows in (("notices.jsonl", notices), ("chunks.jsonl", chunks)):
         (out / name).write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n", encoding="utf-8")
