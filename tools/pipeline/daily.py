@@ -166,6 +166,17 @@ def push_summary(run: Run, key: str, summary: dict) -> None:
         run.step("summary_supabase", "warn", error=type(e).__name__)
 
 
+def dense_batch(env: dict | None = None) -> int:
+    """색인 때 한 번에 보내는 청크 수. 서버 CPU 임베딩(2코어)은 첨부 청크 256개를 요청 하나(120초) 안에 못 끝내
+    2026-12-16 14:45 수집에서 새 청크 223개가 APITimeoutError로 색인되지 않았다. 기본 16개씩 보낸다(GPU로 다시 만들 때는 DENSE_INDEX_BATCH로 키운다)."""
+    env = os.environ if env is None else env
+    try:
+        n = int(env.get("DENSE_INDEX_BATCH") or 16)
+    except ValueError:
+        return 16
+    return n if n > 0 else 16
+
+
 def dense_index(run: Run, a) -> None:
     from agent.rag.embedder import config_from_env
 
@@ -180,7 +191,7 @@ def dense_index(run: Run, a) -> None:
     if cfg is None:
         run.step("dense_index", "skip", reason="EMBED_MODEL·EMBED_BASE_URL 없음")
         return
-    r = run.sh("dense_index", ["-m", "agent.rag.build_index"], timeout=2400, fatal=False)
+    r = run.sh("dense_index", ["-m", "agent.rag.build_index", "--batch", str(dense_batch())], timeout=2400, fatal=False)
     if r is not None:
         try:
             meta = json.loads(r.stdout.strip().splitlines()[-1])
