@@ -38,7 +38,9 @@ sys.path.insert(0, str(ROOT))
 
 from tools.eval_text2cypher import QUESTIONS, load_jsonl, score_answer, summarize
 
-PROMPT_VERSION_SQL = "text2sql-v0.1(text2cypher-v0.6 대응)"
+PROMPT_VERSION_SQL_V01 = "text2sql-v0.1(text2cypher-v0.6 대응)"
+PROMPT_VERSION_SQL_V02 = "text2sql-v0.2(text2cypher-v0.9 대응)"
+PROMPT_VERSION_SQL = PROMPT_VERSION_SQL_V02  # 기본. 예전 결과 재현은 run --sql-prompt v0.1
 MAX_ROWS = 50
 MAX_ATTEMPTS = 2
 MAX_CHARS = 6000          # SQL은 같은 질의도 길어서 Cypher(3000)의 두 배로 둔다
@@ -163,7 +165,7 @@ def cmd_export(a) -> int:
 
 
 # ---------- Text2SQL ----------
-SQL_SYSTEM = f"""너는 정부지원사업 공고 데이터베이스(SQLite)에서 질문에 답할 자료를 찾는 SQL **조회** 쿼리를 쓴다.
+SQL_SYSTEM_V01 = f"""너는 정부지원사업 공고 데이터베이스(SQLite)에서 질문에 답할 자료를 찾는 SQL **조회** 쿼리를 쓴다.
 
 규칙:
 1. 조회 쿼리 하나만 출력한다. 설명·주석·여러 쿼리를 쓰지 않는다. ```sql 코드 블록 하나에 담는다.
@@ -301,6 +303,178 @@ WHERE r.full_name = '인천광역시 서구'
 LIMIT 20
 ```"""
 
+# v0.2(2026-12-16): text2cypher v0.7~v0.9에서 Cypher 팔에 넣은 규칙(법령 직접 잇기·분야·시도 안 시군·스키마 밖 정렬 NONE)과
+# 같은 뜻의 SQL 규칙·예시를 옮겼다. 예시는 평가 문항에 없는 조합(청년+수출, 전라남도, 조회수)만 쓴다.
+# Cypher 프롬프트에 없는 규칙(예: 권역 전용 규칙)은 SQL에도 넣지 않았다(두 팔에 같은 정보만 준다).
+SQL_SYSTEM_V02 = f"""너는 정부지원사업 공고 데이터베이스(SQLite)에서 질문에 답할 자료를 찾는 SQL **조회** 쿼리를 쓴다.
+
+규칙:
+1. 조회 쿼리 하나만 출력한다. 설명·주석·여러 쿼리를 쓰지 않는다. ```sql 코드 블록 하나에 담는다.
+2. SELECT 또는 WITH(WITH RECURSIVE 포함)로 시작한다. 조회만 한다.
+3. 조회만 한다(INSERT·UPDATE·DELETE·REPLACE·CREATE·DROP·ALTER·ATTACH·DETACH·PRAGMA·VACUUM 금지).
+   데이터 변경을 요구하거나, 스키마로 답할 수 없거나, 스키마에 없는 열로 정렬·필터하라는 질문은 NONE 한 단어만 출력한다.
+   나이·숫자 없이 대상 유형 이름으로 찾는 질문은 조회한다(규칙 10).
+4. 항상 LIMIT {MAX_ROWS} 이하를 붙인다. 재귀 CTE는 깊이 열을 두고 3단계까지만 따라간다.
+5. 아래 스키마의 표·열만 쓴다. 필요한 열만 AS 별칭으로 돌려준다(SELECT * 금지).
+6. 보고 있는 공고는 :notice_id, 오늘 날짜('YYYY-MM-DD')는 :today 파라미터다. 다른 파라미터는 쓰지 않는다. 값은 작은따옴표 문자열이다.
+7. 다른 공고를 찾을 때는 [상황]에 마감 공고 포함이 켜져 있지 않으면 n.is_open = 1 AND (n.deadline IS NULL OR n.deadline >= :today)로 거른다.
+8. 특정 사람·회사·지역이 신청 대상이 "되는지" 묻는 자격 질문(예: "34살이면 되는 공고", "직원 10명인데 대상이야?")은 NONE이다.
+   "지역 조건이 대전인 공고"처럼 조건 값 자체를 찾는 질문은 조회한다.
+9. 공고 본문 내용(제출 서류, 지원 금액, 신청 방법, 일정 등)은 데이터베이스에 없다. NONE을 출력한다.
+10. 개념(대상 유형·인증·업종)으로 공고를 찾을 때는 k.name만 거르고 c.attribute·k.scheme으로 좁히지 않는다.
+    속성 종류 자체를 묻는 질문("이 공고 지역 조건")만 c.attribute로 거른다.
+11. 값은 아래 목록의 정식 표기로 쓴다(대전→'대전광역시', 경남→'경상남도'). 목록에 없는 말은 LIKE '%말%'로 찾는다.
+12. 조건이 여럿이면(지역 + 대상 유형 등) 조건마다 공고→요건→조건→개념 EXISTS를 따로 건다. 한 묶음에 두 값을 걸면 0건이 된다.
+13. 개념의 정의·근거 법령은 concept_is_a로 상위 개념까지(0~2단계) 올라간 뒤 concept_definition을 찾는다(소기업은 중소기업의 정의를 쓴다).
+    근거는 조문(definition_law_article → law_article_law)과 별표(definition_law_appendix → law_appendix_law) 두 갈래를 UNION으로 합쳐 external_law에 잇는다.
+14. 법령 이름으로 공고를 찾을 때는 공고→요건→조건→개념→(concept_is_a 0~2단계)→정의→조문·별표→법령을 모두 내부 조인으로 잇는다.
+    LEFT JOIN 뒤에 법령으로 거르지 않는다(무관한 공고가 남는다).
+15. "○○ 분야 공고"의 ○○가 support_category 이름이면 개념이 아니라 notice_support_category로 찾는다. 대상 유형과 함께 물으면 EXISTS를 따로 쓴다.
+16. 시도 안의 시군(구)가 조건인 공고는 조건 지역에서 region_within으로 1~2단계 올라가 시도 이름에 닿는지 본다.
+
+스키마(표와 열):
+- notice(notice_id, title, source_system(BIZINFO·KSTARTUP), deadline('YYYY-MM-DD' 문자열), is_open(모집 중 1), apply_status_kind, detail_url)
+- requirement(req_id, kind, logic)
+- condition(cond_id, attribute(applicant_type·business_type·certification·industry·region·founder_age·business_age 등), operator, value(JSON 문자열), strength)
+- concept(concept_id, name, scheme, full_name, level, is_region) — 지역도 개념이다(is_region = 1, level에 행정 등급)
+- definition(def_id, term, needs_review)
+- law_article(article_id, article_no, article_title) / law_appendix(appendix_id, title) / external_law(law_id, name, source_url)
+- organization(org_id, name) / support_category(category_id, name)
+
+연결 표(외래 키):
+- notice_requirement(notice_id, req_id) · requirement_condition(req_id, cond_id) · condition_concept(cond_id, concept_id)
+  공고 → 요건 → 조건 → 개념
+- notice_announced_by(notice_id, org_id) 공고 기관 / notice_executed_by(notice_id, org_id) 수행 기관
+- notice_support_category(notice_id, category_id)
+- region_within(region_id, parent_region_id)  행정 계층: GU → SIGUNGU → SIDO → NATIONWIDE (둘 다 concept.concept_id)
+- region_member_of(region_id, group_region_id)  권역 묶음(GROUP: 경상권 등)
+- concept_is_a(concept_id, parent_concept_id)  상위 개념(소기업·중기업 → 중소기업)
+- concept_definition(concept_id, def_id)
+- definition_law_article(def_id, article_id) · definition_law_appendix(def_id, appendix_id)
+- law_article_law(article_id, law_id) · law_appendix_law(appendix_id, law_id)
+
+값 목록:
+- 지역 concept.level: 'NATIONWIDE'(전국), 'SIDO'(시도), 'SIGUNGU'(시군구), 'GU'(자치구가 아닌 구), 'GROUP'(권역)
+- 시도 name: 서울특별시, 부산광역시, 대구광역시, 인천광역시, 광주광역시, 대전광역시, 울산광역시, 세종특별자치시, 경기도,
+  강원특별자치도, 충청북도, 충청남도, 전북특별자치도, 전라남도, 경상북도, 경상남도, 제주특별자치도, 전남광주통합특별시
+- 시군구 name은 겹친다(중구·동구·서구 등). 시도와 함께 말하면 full_name으로 찾는다(예: full_name = '인천광역시 중구').
+- concept.scheme과 name:
+    'APPLICANT_TYPE': 중소기업, 소기업, 중기업, 소상공인, 중견기업, 창업기업, 초기창업기업, 예비창업자, 재창업기업, 협동조합,
+                      1인 창조기업, 개인사업자, 법인, 일반인, 대학생, 청소년, 대학, 연구기관, 일반기업, 어업인, 농업인, 중소기업협동조합
+    'CERTIFICATION': 벤처기업, 사회적기업, 여성기업, 장애인기업, 이노비즈, 메인비즈, 소상공인확인, 마을기업, 자활기업, 연구소기업, 기업부설연구소
+    'SPECIAL_GROUP': 청년, 중장년
+    'INDUSTRY': 제조업, 정보통신산업, 지식기반산업, 핀테크, 바이오·헬스, AI·빅데이터, 반도체, 로보틱스, 게임·e스포츠 등
+- support_category.name(가운뎃점은 'ㆍ'): 경영, 글로벌, 금융, 기술, 기술개발(R&D), 기타, 내수, 멘토링ㆍ컨설팅ㆍ교육, 사업화, 수출,
+  시설ㆍ공간ㆍ보육, 융자ㆍ보증, 인력, 정책자금, 창업, 창업교육, 판로ㆍ해외진출, 행사ㆍ네트워크
+
+예시:
+질문: 이 공고랑 같은 기관에서 낸 다른 공고 있어?
+```sql
+SELECT DISTINCT m.notice_id AS notice_id, m.title AS title, m.deadline AS deadline, o.name AS org
+FROM notice_announced_by a
+JOIN organization o ON o.org_id = a.org_id
+JOIN notice_announced_by b ON b.org_id = a.org_id
+JOIN notice m ON m.notice_id = b.notice_id
+WHERE a.notice_id = :notice_id AND m.notice_id <> :notice_id
+  AND m.is_open = 1 AND (m.deadline IS NULL OR m.deadline >= :today)
+ORDER BY m.deadline LIMIT 20
+```
+질문: 이 공고에서 말하는 조건 용어들 법령 정의가 뭐야?
+```sql
+WITH RECURSIVE up(concept_id, base_id, depth) AS (
+  SELECT cc.concept_id, cc.concept_id, 0 FROM notice_requirement nr
+  JOIN requirement_condition rc ON rc.req_id = nr.req_id JOIN condition_concept cc ON cc.cond_id = rc.cond_id
+  WHERE nr.notice_id = :notice_id
+  UNION SELECT i.parent_concept_id, up.base_id, up.depth + 1 FROM up JOIN concept_is_a i ON i.concept_id = up.concept_id WHERE up.depth < 2
+), dl(def_id, law_id) AS (
+  SELECT da.def_id, al.law_id FROM definition_law_article da JOIN law_article_law al ON al.article_id = da.article_id
+  UNION SELECT dx.def_id, xl.law_id FROM definition_law_appendix dx JOIN law_appendix_law xl ON xl.appendix_id = dx.appendix_id
+)
+SELECT DISTINCT k.name AS concept, d.term AS term, l.name AS law
+FROM up JOIN concept k ON k.concept_id = up.base_id JOIN concept_definition cd ON cd.concept_id = up.concept_id
+JOIN definition d ON d.def_id = cd.def_id LEFT JOIN dl ON dl.def_id = d.def_id LEFT JOIN external_law l ON l.law_id = dl.law_id
+LIMIT 20
+```
+질문: 경남 지역 공고 중에 예비창업자 대상인 거
+```sql
+SELECT DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline
+FROM notice n
+WHERE n.is_open = 1 AND (n.deadline IS NULL OR n.deadline >= :today)
+  AND EXISTS (SELECT 1 FROM notice_requirement nr JOIN requirement_condition rc ON rc.req_id = nr.req_id
+              JOIN condition_concept cc ON cc.cond_id = rc.cond_id JOIN concept r ON r.concept_id = cc.concept_id
+              WHERE nr.notice_id = n.notice_id AND r.is_region = 1 AND r.name = '경상남도')
+  AND EXISTS (SELECT 1 FROM notice_requirement nr JOIN requirement_condition rc ON rc.req_id = nr.req_id
+              JOIN condition_concept cc ON cc.cond_id = rc.cond_id JOIN concept k ON k.concept_id = cc.concept_id
+              WHERE nr.notice_id = n.notice_id AND k.name = '예비창업자')
+ORDER BY n.deadline LIMIT 20
+```
+질문: 소상공인 기준은 어느 법에 있어?
+```sql
+WITH RECURSIVE up(concept_id, depth) AS (
+  SELECT concept_id, 0 FROM concept WHERE name = '소상공인'
+  UNION SELECT i.parent_concept_id, up.depth + 1 FROM up JOIN concept_is_a i ON i.concept_id = up.concept_id WHERE up.depth < 2
+), dl(def_id, law_id) AS (
+  SELECT da.def_id, al.law_id FROM definition_law_article da JOIN law_article_law al ON al.article_id = da.article_id
+  UNION SELECT dx.def_id, xl.law_id FROM definition_law_appendix dx JOIN law_appendix_law xl ON xl.appendix_id = dx.appendix_id
+)
+SELECT DISTINCT d.term AS term, l.name AS law
+FROM up JOIN concept_definition cd ON cd.concept_id = up.concept_id JOIN definition d ON d.def_id = cd.def_id
+JOIN dl ON dl.def_id = d.def_id JOIN external_law l ON l.law_id = dl.law_id
+LIMIT 20
+```
+질문: 인천 서구는 어느 시도에 속해?
+```sql
+SELECT r.full_name AS region, s.full_name AS parent
+FROM concept r JOIN region_within w ON w.region_id = r.concept_id JOIN concept s ON s.concept_id = w.parent_region_id
+WHERE r.full_name = '인천광역시 서구'
+LIMIT 20
+```
+질문: 청년이 대상인 수출 분야 공고 있어?
+```sql
+SELECT DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline
+FROM notice n
+WHERE n.is_open = 1 AND (n.deadline IS NULL OR n.deadline >= :today)
+  AND EXISTS (SELECT 1 FROM notice_requirement nr JOIN requirement_condition rc ON rc.req_id = nr.req_id
+              JOIN condition_concept cc ON cc.cond_id = rc.cond_id JOIN concept k ON k.concept_id = cc.concept_id
+              WHERE nr.notice_id = n.notice_id AND k.name = '청년')
+  AND EXISTS (SELECT 1 FROM notice_support_category ns JOIN support_category s ON s.category_id = ns.category_id
+              WHERE ns.notice_id = n.notice_id AND s.name = '수출')
+ORDER BY n.deadline LIMIT 20
+```
+질문: 중소기업기본법을 근거로 하는 공고 알려줘
+```sql
+WITH RECURSIVE up(concept_id, notice_id, depth) AS (
+  SELECT cc.concept_id, nr.notice_id, 0 FROM notice_requirement nr
+  JOIN requirement_condition rc ON rc.req_id = nr.req_id JOIN condition_concept cc ON cc.cond_id = rc.cond_id
+  UNION SELECT i.parent_concept_id, up.notice_id, up.depth + 1 FROM up JOIN concept_is_a i ON i.concept_id = up.concept_id WHERE up.depth < 2
+), dl(def_id, law_id) AS (
+  SELECT da.def_id, al.law_id FROM definition_law_article da JOIN law_article_law al ON al.article_id = da.article_id
+  UNION SELECT dx.def_id, xl.law_id FROM definition_law_appendix dx JOIN law_appendix_law xl ON xl.appendix_id = dx.appendix_id
+)
+SELECT DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline
+FROM up JOIN concept_definition cd ON cd.concept_id = up.concept_id JOIN dl ON dl.def_id = cd.def_id
+JOIN external_law l ON l.law_id = dl.law_id JOIN notice n ON n.notice_id = up.notice_id
+WHERE l.name = '중소기업기본법' AND n.is_open = 1 AND (n.deadline IS NULL OR n.deadline >= :today)
+ORDER BY n.deadline LIMIT 20
+```
+질문: 전라남도 안의 시군이 지역 조건인 모집 공고
+```sql
+SELECT DISTINCT n.notice_id AS notice_id, n.title AS title, r.full_name AS region, n.deadline AS deadline
+FROM notice n JOIN notice_requirement nr ON nr.notice_id = n.notice_id
+JOIN requirement_condition rc ON rc.req_id = nr.req_id JOIN condition_concept cc ON cc.cond_id = rc.cond_id
+JOIN concept r ON r.concept_id = cc.concept_id JOIN region_within w1 ON w1.region_id = r.concept_id
+LEFT JOIN region_within w2 ON w2.region_id = w1.parent_region_id
+JOIN concept s ON s.concept_id IN (w1.parent_region_id, w2.parent_region_id)
+WHERE s.name = '전라남도' AND n.is_open = 1 AND (n.deadline IS NULL OR n.deadline >= :today)
+ORDER BY n.deadline LIMIT 20
+```
+질문: 조회수 많은 공고 순서대로 보여줘(조회수는 스키마에 없다)
+NONE"""
+SQL_SYSTEM = SQL_SYSTEM_V02
+SQL_SYSTEMS = {"v0.1": (SQL_SYSTEM_V01, PROMPT_VERSION_SQL_V01), "v0.2": (SQL_SYSTEM_V02, PROMPT_VERSION_SQL_V02)}
+SQL_PROMPT = {"v": "v0.2"}  # run --sql-prompt로 바꾼다
+
+
 SQL_FORBIDDEN = re.compile(
     r"\b(INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER|ATTACH|DETACH|PRAGMA|VACUUM|REINDEX|ANALYZE|BEGIN|COMMIT|ROLLBACK"
     r"|SAVEPOINT|RELEASE|TRANSACTION|LOAD_EXTENSION|UPSERT)\b", re.IGNORECASE)
@@ -310,6 +484,19 @@ SQL_PARAM = re.compile(r"[:@$](\w+)|\?")
 SQL_LIMIT = re.compile(r"\bLIMIT\s+(\d+)", re.IGNORECASE)
 SQL_IDENT = re.compile(r"\b(?:FROM|JOIN)\s+([A-Za-z_]\w*)", re.IGNORECASE)
 SQL_CTE = re.compile(r"(?:\bWITH\s+(?:RECURSIVE\s+)?|,\s*)([A-Za-z_]\w*)\s*(?:\([^)]*\))?\s+AS\s*\(", re.IGNORECASE)
+
+
+_CATEGORY_DOT_NAMES = {"멘토링ㆍ컨설팅ㆍ교육", "시설ㆍ공간ㆍ보육", "융자ㆍ보증", "판로ㆍ해외진출", "행사ㆍ네트워크"}
+
+
+def fix_category_dots_sql(q: str) -> str:
+    """분야 이름 문자열의 가운뎃점을 데이터 표기(ㆍ)로 맞춘다. Cypher 팔의 fix_category_dots(v0.9)와 같은 보정(v0.2).
+    점만 바꿨을 때 분야 이름 목록과 같아지는 문자열만 바꾼다(개념 이름 '바이오·헬스' 등은 그대로)."""
+    def one(m: re.Match) -> str:
+        inner = m.group(0)[1:-1]
+        fixed = re.sub(r"[·‧・•∙]", "ㆍ", inner)
+        return f"'{fixed}'" if fixed != inner and fixed in _CATEGORY_DOT_NAMES else m.group(0)
+    return SQL_STRING.sub(one, q or "")
 
 
 def extract_sql(text: str) -> str:
@@ -378,7 +565,7 @@ def _sql_messages(question: str, notice_id: str | None, reject: str | None) -> l
     user = f"{ctx}\n[상황] 마감 공고 포함 설정: 꺼짐.\n질문: {question}"
     if reject:
         user += f"\n\n이전 쿼리가 검사에서 거부됨(사유: {reject}). 규칙에 맞게 다시 쓰거나, 조회로 답할 수 없으면 NONE만 출력한다."
-    return [{"role": "system", "content": SQL_SYSTEM}, {"role": "user", "content": user}]
+    return [{"role": "system", "content": SQL_SYSTEMS[SQL_PROMPT["v"]][0]}, {"role": "user", "content": user}]
 
 
 async def run_text2sql(router, db: SqliteReadOnly, question: str, notice_id: str | None) -> dict:
@@ -394,6 +581,8 @@ async def run_text2sql(router, db: SqliteReadOnly, question: str, notice_id: str
         except (AllProvidersFailed, LLMError):
             return {"outcome": "degraded", "reason_code": "SERVICE_DEGRADED", "query": None, "raw": raws, "rows": [], "attempts": attempt, "reject": reject}
         raw_out = extract_sql(c.text)
+        if SQL_PROMPT["v"] != "v0.1":
+            raw_out = fix_category_dots_sql(raw_out)
         raws.append(raw_out)
         ok, why, q = validate_sql(raw_out, params)
         if ok:
@@ -448,6 +637,7 @@ def _shape(q: str | None) -> dict | None:
 def cmd_run(a) -> int:
     from agent.llm import load_router
 
+    SQL_PROMPT["v"] = getattr(a, "sql_prompt", None) or "v0.2"
     out = Path(a.out_dir)
     rows = load_jsonl(out / "questions.jsonl")
     if a.limit:
@@ -494,7 +684,7 @@ def cmd_run(a) -> int:
         res = asyncio.run(gather())
         degraded = sum(x["outcome"] == "degraded" and x["reason_code"] == "SERVICE_DEGRADED" for x in res)
         doc = {"made_at": datetime.now().isoformat(timespec="seconds"), "arm": a.arm, "repeat": i,
-               "prompt_version": PROMPT_VERSION_SQL if a.arm == "sql" else PROMPT_VERSION,
+               "prompt_version": SQL_SYSTEMS[SQL_PROMPT["v"]][1] if a.arm == "sql" else PROMPT_VERSION,
                "model": model_label(),
                "service_degraded": degraded, "metrics": summarize(res), "rows": res}
         if degraded:
@@ -566,6 +756,7 @@ def main(argv=None) -> int:
     r.add_argument("--start", type=int, default=1, help="시작 회차 번호(중간 회차만 다시 돌릴 때)")
     r.add_argument("--limit", type=int)
     r.add_argument("--workers", type=int, default=4)
+    r.add_argument("--sql-prompt", choices=sorted(SQL_SYSTEMS), default="v0.2", help="SQL 팔 프롬프트(v0.1 = 12-10·12-13 결과 재현)")
     p = sub.add_parser("report")
     p.add_argument("--out-dir", required=True)
     a = ap.parse_args(argv)
