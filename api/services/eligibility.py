@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import date
 from functools import lru_cache
 from typing import Protocol
 
@@ -64,10 +65,20 @@ class NoticeNotFound(KeyError):
 class EngineEligibilityService:
     """tools.graphrag.engine.Engine 위의 얇은 어댑터. 엔진은 처음 쓸 때 한 번만 데이터를 읽는다."""
 
-    def __init__(self, use_cleaned: bool | None = None, retriever=None):
+    def __init__(self, use_cleaned: bool | None = None, retriever=None, *, live: bool = True,
+                 as_of: date | None = None, include_development_gold: bool | None = None,
+                 service_review_root=None):
         from tools.graphrag.engine import Engine  # 무거운 데이터 적재를 import 시점으로 당기지 않는다
 
-        self._engine = Engine(use_cleaned=use_cleaned, live=True)
+        # Engine live mode loads only independently reviewed service conditions.
+        engine_options = {"live": live}
+        if as_of is not None:
+            engine_options["as_of"] = as_of
+        if include_development_gold is not None:
+            engine_options["include_development_gold"] = include_development_gold
+        if service_review_root is not None:
+            engine_options["service_review_root"] = service_review_root
+        self._engine = Engine(use_cleaned=use_cleaned, **engine_options)
         self.retriever = retriever  # agent.rag.HybridRetriever. None이면 엔진의 BM25만 쓴다(attach_retriever로 붙인다)
         self._chunks_by: dict[str, list[dict]] | None = None
 

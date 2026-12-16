@@ -1,12 +1,22 @@
 """조건 입력과 규칙 판정 응답(POST /api/eligibility). 모델 없이 규칙 평가기 결과만 담는다."""
 from __future__ import annotations
 
-from datetime import date
 import math
+from datetime import date
 from typing import Literal
 
-from pydantic import (BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictInt, StrictStr,
-                      ValidationInfo, field_validator, model_validator)
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictFloat,
+    StrictInt,
+    StrictStr,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from ..core.errors import api_error
 from .common import ResponseMeta
@@ -37,6 +47,8 @@ class ProfileFact(BaseModel):
     as_of: date | None = None
     valid_from: date | None = None
     valid_until: date | None = None
+    fact_valid_from: date | None = None
+    fact_valid_until: date | None = None
     source: str | None = Field(default=None, max_length=300)
     source_kind: Literal["APPLICANT_DECLARATION", "GOVERNMENT_VERIFICATION", "DOCUMENT", "OTHER"] = "APPLICANT_DECLARATION"
 
@@ -55,6 +67,8 @@ class ProfileFact(BaseModel):
             raise ValueError(f"{self.state} facts cannot carry a resolved value")
         if self.valid_from and self.valid_until and self.valid_until < self.valid_from:
             raise ValueError("valid_until must be on or after valid_from")
+        if self.fact_valid_from and self.fact_valid_until and self.fact_valid_until < self.fact_valid_from:
+            raise ValueError("fact_valid_until must be on or after fact_valid_from")
         enum_values = {
             "enterprise.operating_status": {"ACTIVE", "SUSPENDED", "CLOSED"},
             "enterprise.listing_status": {"LISTED", "UNLISTED"},
@@ -167,9 +181,7 @@ def resolve_profile_fact_record(facts: list[dict], *, fact_id: str, notice_id: s
                   and f.get("notice_id") in (None, notice_id)
                   and f.get("track_id") in (None, track_id)
                   and f.get("object_type") == object_type
-                  and (object_id is None or f.get("object_id") == object_id)
-                  and (f.get("as_of") == target_date or f.get("as_of") is None
-                       or f.get("state") in {"AS_OF_UNKNOWN", "CONFLICT", "INVALID"})]
+                  and (object_id is None or f.get("object_id") == object_id)]
     if object_id is None:
         object_ids = {f.get("object_id") for f in candidates}
         if len(object_ids) != 1 or None in object_ids:
@@ -181,6 +193,8 @@ def resolve_profile_fact_record(facts: list[dict], *, fact_id: str, notice_id: s
     if track_id is not None:
         track_specific = [f for f in candidates if f.get("track_id") == track_id]
         candidates = track_specific or [f for f in candidates if f.get("track_id") is None]
+    dated = [f for f in candidates if f.get("as_of") == target_date]
+    candidates = dated or candidates
     if len(candidates) != 1 or candidates[0].get("state") != "PROVIDED" or candidates[0].get("as_of") != target_date:
         return None
     return candidates[0]

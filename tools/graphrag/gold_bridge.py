@@ -273,6 +273,11 @@ def load_all(resolve_region=None, service_root: Path = SERVICE_ROOT) -> dict[str
     return {**service, **load(resolve_region=resolve_region)}
 
 
+def load_service(service_root: Path = SERVICE_ROOT, resolve_region=None) -> dict[str, dict]:
+    """Load only reviewed operational records; exclude development/evaluation Gold."""
+    return load(service_root, ("service",), resolve_region)
+
+
 def _refs(node: dict) -> list[str]:
     if node["node_type"] == "CONDITION_REF":
         return [node["condition_id"]]
