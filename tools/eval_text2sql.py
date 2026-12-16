@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import re
 import sqlite3
 import statistics
@@ -74,6 +75,18 @@ EDGES = {  # 표: (출발 라벨, 관계, 도착 라벨, 출발 열, 도착 열)
 }
 KEY_OF = {lab: v[1] for lab, v in NODES.items()} | {"Region": "concept_id"}
 TABLES = {v[0] for v in NODES.values()} | set(EDGES)
+
+
+def model_label(env: dict | None = None) -> str:
+    """결과 파일에 남길 쿼리 생성 모델 이름. 로컬 모델 설정(models.eval_local.yaml)이면 VLLM_MODEL을 적는다(2026-12-16:
+    9B로 잰 결과에 gpt-6-luna라고 찍히던 것을 고침)."""
+    env = os.environ if env is None else env
+    if env.get("EVAL_LLM_MODEL"):
+        return env["EVAL_LLM_MODEL"]
+    cfg = env.get("MODELS_CONFIG", "")
+    if "eval_local" in cfg:
+        return f"{env.get('VLLM_MODEL') or 'VLLM_MODEL 없음'}({cfg}, RunPod vLLM)"
+    return "gpt-6-luna(config/models.eval.yaml 기본값)"
 
 
 def _repo():
@@ -476,15 +489,13 @@ def cmd_run(a) -> int:
 
     from agent.rag.text2cypher import PROMPT_VERSION
 
-    import os
-
     for i in range(a.start, a.repeat + 1):
         holder["router"] = load_router()
         res = asyncio.run(gather())
         degraded = sum(x["outcome"] == "degraded" and x["reason_code"] == "SERVICE_DEGRADED" for x in res)
         doc = {"made_at": datetime.now().isoformat(timespec="seconds"), "arm": a.arm, "repeat": i,
                "prompt_version": PROMPT_VERSION_SQL if a.arm == "sql" else PROMPT_VERSION,
-               "model": os.environ.get("EVAL_LLM_MODEL") or "gpt-6-luna(config/models.eval.yaml 기본값)",
+               "model": model_label(),
                "service_degraded": degraded, "metrics": summarize(res), "rows": res}
         if degraded:
             print(f"경고: 모델 호출 실패 {degraded}건(SERVICE_DEGRADED). 이 회차는 비교에 쓰기 전에 확인하세요", flush=True)
