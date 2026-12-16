@@ -188,8 +188,11 @@ export default function HomeGraph() {
       ctx.fillStyle = color;
       ctx.fill();
       if (id === focusId) {
+        // 고른 노드: 흰 틈 + 진한 고리(남색 기관 노드 위에서도 보이게 바깥에 그린다)
+        ctx.beginPath();
+        ctx.arc(x, y, r + 2.5 / scale, 0, 2 * Math.PI);
         ctx.lineWidth = 2 / scale;
-        ctx.strokeStyle = "#0f1b3d";
+        ctx.strokeStyle = "#191f28";
         ctx.stroke();
       }
       if (showLabel(kind, scale, id === focusId || (!!focusId && lit))) {

@@ -140,15 +140,23 @@ def chunk(nid: str, source: str, section: str, origin: str, text: str | None, me
     return out
 
 
+def extraction_dirs(root: Path) -> tuple[Path | None, list[Path]]:
+    """첨부 추출 폴더 고르기: (가장 최근 추출 폴더, 사람이 보충한 00_manual_* 폴더들).
+    00_manual_*: 사람이 내려받아 보충한 첨부(최신 추출 폴더 선택에 끼지 않는다).
+    추출 보고서(extraction_report.json)가 없는 폴더는 고르지 않는다(2026-12-16): 신청 양식 캐시 extracted/forms(2026-12-08)가
+    이름순으로 날짜 폴더보다 뒤라 최신 추출 폴더로 뽑혀, 운영 서버에서 기업마당 첨부 청크가 하나도 만들어지지 않았다."""
+    all_ed = sorted(Path(d) for d in glob.glob(str(root / "*")))
+    ed = [d for d in all_ed if not d.name.startswith("00_manual_") and (d / "extraction_report.json").exists()]
+    supp = [d for d in all_ed if d.name.startswith("00_manual_")]
+    return (ed[-1] if ed else None), supp
+
+
 def clean_bizinfo(rg: RegionGraph, report: Counter, changed: Counter) -> tuple[list[dict], list[dict]]:
     run = (BIZ / "raw" / "LATEST").read_text().strip()
     rows = [json.loads(l) for l in (BIZ / "parsed" / run / "notices.jsonl").read_text(encoding="utf-8").split("\n") if l.strip()]
-    all_ed = sorted(glob.glob(str(BIZ / "extracted" / "*")))
-    ed = [d for d in all_ed if not Path(d).name.startswith("00_manual_")]  # 00_manual_*: 사람이 내려받아 보충한 첨부(최신 추출 폴더 선택에 끼지 않게 앞에 정렬)
-    supp = [Path(d) for d in all_ed if Path(d).name.startswith("00_manual_")]
+    edir, supp = extraction_dirs(BIZ / "extracted")
     att: dict[str, list[dict]] = defaultdict(list)
     prev: dict[str, list[dict]] = defaultdict(list)
-    edir = Path(ed[-1]) if ed else None
     if edir and (edir / "extraction_report.json").exists():
         for it in json.loads((edir / "extraction_report.json").read_text(encoding="utf-8"))["items"]:
             if it["status"] in ("OK", "OK_OCR"):

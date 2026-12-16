@@ -9,7 +9,7 @@
 # 서버 정리 단계(tools/preprocess_notices.py)는 추출 보고서의 text_file을 열어 첨부 청크를 만든다. 위 기본 묶음은 보고서만 넣어
 # 서버에서 예전 공고의 첨부 청크가 생기지 않았다(정리 보고서 bizinfo_attachment_text_unreadable). 보고서는 넣지 않는다:
 # 서버 보고서에는 서버가 새로 읽은 항목이 더해져 있어 덮으면 안 된다. 서버에서 풀 때 이미 있는 파일은 건너뛴다(--skip-old-files).
-# 순서: docs/GUIDE_배포점검_v0.1.md §9 "첨부 추출 텍스트 반영".
+# 서버에 추출 텍스트가 없을 때만 쓴다(2026-12-16 확인: 운영 서버에는 이미 있다). docs/GUIDE_배포점검_v0.1.md §9 "첨부 추출 폴더 고르기".
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 if [ "${1:-}" = "--attachments" ]; then

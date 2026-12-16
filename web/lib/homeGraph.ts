@@ -6,12 +6,14 @@ export type GNode = { id: string; kind: Kind; label: string; title?: string; sou
 export type GLink = { source: string; target: string; kind: string };
 export type HomeGraphData = { built_from?: string; counts?: Partial<Record<Kind, number>>; nodes: GNode[]; links: GLink[] };
 
+// 색은 파랑 한 가족의 명도 차이로만 나눈다(2026-12-16 디자인 정리: 다색이 화면의 절제된 색 규칙과 부딪혔다).
+// 큰 허브(법령·대상·지역)는 크기로도 구분되고, 진한 남색(기관)부터 옅은 하늘색(지역)까지 순서대로 밝아진다
 export const KINDS: { kind: Kind; label: string; color: string; size: number }[] = [
   { kind: "notice", label: "공고", color: "#2b63f0", size: 3.2 },
-  { kind: "org", label: "기관", color: "#8b5cf6", size: 3.6 },
-  { kind: "target", label: "신청 대상", color: "#0e9f6e", size: 5.6 },
-  { kind: "region", label: "지역", color: "#e08600", size: 5.2 },
-  { kind: "law", label: "법령", color: "#d22d20", size: 6.4 },
+  { kind: "org", label: "기관", color: "#14275f", size: 3.6 },
+  { kind: "target", label: "신청 대상", color: "#6f99ff", size: 5.6 },
+  { kind: "region", label: "지역", color: "#9db8f6", size: 5.2 },
+  { kind: "law", label: "법령", color: "#0a72b8", size: 6.4 },
 ];
 const BY_KIND = Object.fromEntries(KINDS.map((k) => [k.kind, k])) as Record<Kind, (typeof KINDS)[number]>;
 
