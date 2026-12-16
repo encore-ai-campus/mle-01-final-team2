@@ -1,13 +1,48 @@
 "use client";
 // 로그인(SCR-00, A-01). Supabase Auth: Google(대시보드에서 켜야 함) 또는 이메일 로그인 링크.
 // 로그인 링크를 누르면 이 화면으로 돌아오고, supabase-js가 주소의 토큰을 읽어 세션을 만든다.
+// 막 로그인했으면 홈(/)으로 보낸다(2026-12-16 사용자 결정, 팀 검토 전). 이미 로그인한 채로 이 화면을 열면(계정·로그아웃) 그대로 둔다.
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import { loginProviders, signOut, supabase, useAuth } from "@/lib/auth";
+import { arrivedFromLogin } from "@/lib/loginRedirect";
+
+const PENDING_KEY = "jiwongak.loginPending"; // 이 탭에서 로그인을 시작했다는 표시(Google·로그인 링크)
+const AFTER_LOGIN = "/";
+
+function markPending(on: boolean) {
+  try {
+    if (on) sessionStorage.setItem(PENDING_KEY, "1");
+    else sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    /* 저장소를 못 쓰면 표시 없이 간다 */
+  }
+}
 
 export default function LoginPage() {
   const { ready, enabled, session, me } = useAuth();
+  const router = useRouter();
+  const [arrived] = useState(() => {
+    if (typeof window === "undefined") return false;
+    let pending = false;
+    try {
+      pending = sessionStorage.getItem(PENDING_KEY) === "1";
+    } catch {
+      pending = false;
+    }
+    return arrivedFromLogin(window.location.hash, window.location.search, pending);
+  });
+  useEffect(() => {
+    if (!ready || !enabled) return;
+    if (session && arrived) {
+      markPending(false);
+      router.replace(AFTER_LOGIN);
+    } else if (!session && !/access_token=|error=/.test(window.location.hash)) {
+      markPending(false); // 로그인하지 않고 돌아왔으면(취소 등) 표시를 지운다
+    }
+  }, [ready, enabled, session, arrived, router]);
   const [email, setEmail] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -16,6 +51,7 @@ export default function LoginPage() {
   const google = async () => {
     const sb = await supabase();
     if (!sb) return;
+    markPending(true);
     const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: back } });
     if (error) setMsg(error.message.includes("not enabled") ? "Google 로그인이 아직 켜져 있지 않습니다. 이메일 로그인을 쓰세요." : error.message);
   };
@@ -25,6 +61,7 @@ export default function LoginPage() {
     const sb = await supabase();
     if (!sb || !email.trim()) return;
     setBusy(true);
+    markPending(true); // 같은 탭에서 링크를 열면 홈으로 간다. 다른 탭이면 주소의 토큰으로 안다
     const { error } = await sb.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: back } });
     setBusy(false);
     setMsg(error ? error.message : "로그인 링크를 보냈습니다. 메일의 링크를 이 브라우저에서 여세요.");
@@ -42,6 +79,7 @@ export default function LoginPage() {
     setBusy(false);
     setPassword("");
     setMsg(error ? (error.message.includes("Invalid login") ? "이메일 또는 비밀번호가 맞지 않습니다." : error.message) : "");
+    if (!error) router.replace(AFTER_LOGIN);
   };
 
   return (

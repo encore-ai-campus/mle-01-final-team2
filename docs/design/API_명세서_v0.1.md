@@ -49,7 +49,7 @@
 | M-04 | `GET` `PATCH /api/admin/review/{notice_id}` · `POST /api/admin/review/{notice_id}/approve` | 요건 정규화 검수·승인 | SCR-06-2 | 관리자 | P1 | FR-N02, FR-N12 |
 | M-05 | `GET /api/admin/ingest/{notice_id}/report` · `POST /api/admin/ingest/{notice_id}/approve` | 입수 시점 검증 | SCR-06-3 | 관리자 | P1 | FR-N11 |
 | M-06 | `GET /api/admin/audit-logs` · `GET` `POST` `DELETE /api/admin/allowlist` | 감사 로그·관리자 허용 목록 | SCR-06-4 | 관리자 | P1 | FR-N12, MR-N5 |
-| AL-01 | `GET /api/me/saved-notices` · `PUT` `DELETE /api/me/saved-notices/{notice_id}` · `GET` `PUT /api/me/alerts` | 관심 공고(★) 서버 저장·메일 알림 설정(사용자 결정 2026-12-02, 팀 검토 전) | SCR-01 ★ 관심 공고 탭 | 로그인 | P1 | — |
+| AL-01 | `GET /api/me/saved-notices` · `PUT` `PATCH` `DELETE /api/me/saved-notices/{notice_id}` · `GET` `PUT /api/me/alerts` | 관심 공고(★) 서버 저장·메일 알림 설정(사용자 결정 2026-12-02, 팀 검토 전) | SCR-01 ★ 관심 공고 탭 | 로그인 | P1 | — |
 | R-01 | `POST /api/notices/{notice_id}/reports` · `GET /api/admin/reports` · `PATCH /api/admin/reports/{report_id}` | 오류 제보 보내기·관리자 목록. 받을 곳은 임시(R-1, 팀 결정 뒤 수정) | SCR-02 EX-03 | 로그인 / 관리자 | P1 | — |
 | S-01 | `GET /api/meta` | 데이터 기준 시각·버전·면책 문구·구간 코드표 | 모든 화면 배지, 입력 선택지 | 공개 | P0 | NFR-N01, NFR-N05 |
 | O-01 | `GET /api/admin/metrics` | 토큰·비용·응답 시간·사유 코드 집계 | SCR-06 관측·비용 | 관리자 | P1 | NFR-N06, NFR-N08 |
@@ -580,8 +580,9 @@
 
 | 메서드·경로 | 요청 | 응답 |
 |---|---|---|
-| `GET /api/me/saved-notices` | | `{items: [{notice_id, saved_at, title, deadline, source, organization, known}], total}`. 제목·마감일은 공고 데이터(정리층, 마감 보관 포함)에서 붙인다. 데이터에 없는 ID는 `known=false`, 제목 `null` |
+| `GET /api/me/saved-notices` | | `{items: [{notice_id, saved_at, title, deadline, source, organization, known, stage, memo}], total}`. `stage`는 신청 단계(`saved`·`preparing`·`submitted`·`selected`·`rejected`, 비어 있으면 `saved`), `memo`는 메모(없으면 빈 글자). 제목·마감일은 공고 데이터(정리층, 마감 보관 포함)에서 붙인다. 데이터에 없는 ID는 `known=false`, 제목 `null` |
 | `PUT /api/me/saved-notices/{notice_id}` | | `{notice_id, saved: true}`. 이미 있으면 그대로. 형식이 틀린 ID `422 INVALID_NOTICE_ID`, 500개 넘으면 `409 SAVED_LIMIT` |
+| `PATCH /api/me/saved-notices/{notice_id}` | `{stage?, memo?}` | 보낸 항목만 바꾼다(2026-12-16, 팀 검토 전). 응답 `{notice_id, stage, memo}`. `saved`·빈 메모는 NULL로 둔다. 관심 공고에 없으면 `404 NOT_SAVED`, 바꿀 항목이 없거나 값이 틀리면(메모 300자 초과) `422` |
 | `DELETE /api/me/saved-notices/{notice_id}` | | `{notice_id, saved: false}` |
 | `GET /api/me/alerts` | | `{email_enabled, deadline_days, new_notices, condition_id, consent_at, updated_at, conditions: [{id, name, kind}]}`. 설정이 없으면 기본값(`false`, `3`, `false`, `null`, `null`). `conditions`는 내 저장 조건(`user_conditions`) |
 | `PUT /api/me/alerts` | `{email_enabled, deadline_days(1~30), new_notices, condition_id}` | `GET`과 같은 모양. 메일을 새로 켜면 `consent_at`=지금, 켠 채 바꾸면 처음 동의 시각 유지, 끄면 `null`. 내 것이 아닌 조건은 `422 INVALID_CONDITION` |

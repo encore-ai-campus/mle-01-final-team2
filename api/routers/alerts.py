@@ -3,13 +3,15 @@
   GET    /api/me/saved-notices               내 관심 공고(공고 제목·마감일은 공고 데이터에서 붙인다)
   PUT    /api/me/saved-notices/{notice_id}   관심 공고에 넣기(이미 있으면 그대로)
   DELETE /api/me/saved-notices/{notice_id}   관심 공고에서 빼기
+  PATCH  /api/me/saved-notices/{notice_id}   신청 단계·메모 바꾸기(보낸 항목만, 2026-12-16 사용자 결정·팀 검토 전)
   GET    /api/me/alerts                      내 알림 설정 + 고를 수 있는 저장 조건 목록
   PUT    /api/me/alerts                      알림 설정 바꾸기. 메일을 켜면 동의 시각(consent_at)을 지금으로 남긴다
   GET    /api/me/condition                   계정에 저장한 내 기업 조건(user_conditions 기본 1행, 2026-12-03 사용자 결정·팀 검토 전)
   PUT    /api/me/condition                   내 기업 조건 저장(덮어쓰기, 동의 시각 남김)
   DELETE /api/me/condition                   내 기업 조건 지우기
 
-- 표: supabase/migrations/20261202000000_alerts.sql(saved_notices·alert_settings). 메일 발송은 tools/send_alerts.py.
+- 표: supabase/migrations/20261202000000_alerts.sql(saved_notices·alert_settings), 단계·메모 컬럼은 20261216000000_saved_notices_stage.sql.
+  메일 발송은 tools/send_alerts.py, 마감 지난 관심 공고 정리는 tools/cleanup_saved.py.
 - 서비스 키(SUPABASE_SECRET_KEY)로 부르므로 RLS를 건너뛴다. 그래서 모든 읽기·쓰기를 로그인 사용자 ID로 거른다.
 - Supabase 설정이 없거나 개발용 가짜 사용자(APP_DEV_AUTH)면 503. 웹은 이때 브라우저 저장(localStorage)으로 돌아간다.
 - 이메일 주소는 저장하지 않는다(보낼 때 auth.users에서 읽는다). 로그에 사용자 ID·공고 ID를 남기지 않는다.
@@ -21,6 +23,7 @@ import re
 import uuid
 from collections.abc import Callable
 from datetime import datetime, timezone
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel, Field
@@ -35,6 +38,8 @@ log = logging.getLogger("jiwongak.alerts")
 
 SAVED, SETTINGS, CONDITIONS, CONSENTS = "saved_notices", "alert_settings", "user_conditions", "consents"
 SAVED_LIMIT = 500  # 한 사용자의 관심 공고 상한(임시 기본값)
+STAGES = ("saved", "preparing", "submitted", "selected", "rejected")  # DB check 제약과 같다. NULL은 saved로 본다
+MEMO_MAX = 300
 NOTICE_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_:.\-]{0,199}$")
 DEFAULTS = {"email_enabled": False, "deadline_days": 3, "new_notices": False, "condition_id": None, "consent_at": None, "updated_at": None}
 
@@ -95,13 +100,13 @@ def _check_notice_id(notice_id: str) -> str:
 def list_saved(user: CurrentUser = Depends(get_current_user), db: SupabaseRest = Depends(get_alert_db),
                meta: Callable[[str], dict | None] = Depends(get_notice_meta)) -> dict:
     uid = _uid(user)
-    rows = _db_call(lambda: db.select(SAVED, "notice_id,created_at", {"user_id": f"eq.{uid}"}, order="created_at.asc"))
+    rows = _db_call(lambda: db.select(SAVED, "notice_id,created_at,stage,memo", {"user_id": f"eq.{uid}"}, order="created_at.asc"))
     items = []
     for r in rows:
         m = meta(r["notice_id"]) or {}
         items.append({"notice_id": r["notice_id"], "saved_at": r.get("created_at"), "title": m.get("title"),
                       "deadline": m.get("deadline"), "source": m.get("source"), "organization": m.get("organization"),
-                      "known": bool(m)})
+                      "known": bool(m), "stage": r.get("stage") or "saved", "memo": r.get("memo") or ""})
     return {"items": items, "total": len(items)}
 
 
@@ -123,6 +128,30 @@ def unsave_notice(notice_id: str = Path(..., max_length=200), user: CurrentUser 
     uid, nid = _uid(user), _check_notice_id(notice_id)
     _db_call(lambda: db.delete(SAVED, {"user_id": f"eq.{uid}", "notice_id": f"eq.{nid}"}))
     return {"notice_id": nid, "saved": False}
+
+
+class SavedPatchIn(BaseModel):
+    stage: Literal["saved", "preparing", "submitted", "selected", "rejected"] | None = Field(None, description="신청 단계")
+    memo: str | None = Field(None, max_length=MEMO_MAX, description="메모(300자까지, 빈 글자면 지운다)")
+
+
+@router.patch("/saved-notices/{notice_id}")
+def patch_saved(body: SavedPatchIn, notice_id: str = Path(..., max_length=200), user: CurrentUser = Depends(get_current_user),
+                db: SupabaseRest = Depends(get_alert_db)) -> dict:
+    """관심 공고의 신청 단계·메모를 바꾼다. 보낸 항목만 바꾸고, 관심 공고에 없는 공고면 404."""
+    uid, nid = _uid(user), _check_notice_id(notice_id)
+    values: dict = {}
+    if "stage" in body.model_fields_set:
+        values["stage"] = body.stage if body.stage and body.stage != "saved" else None
+    if "memo" in body.model_fields_set:
+        values["memo"] = (body.memo or "").strip() or None
+    if not values:
+        raise api_error(422, "NOTHING_TO_UPDATE", "바꿀 항목(stage·memo)이 없습니다.")
+    rows = _db_call(lambda: db.update(SAVED, {"user_id": f"eq.{uid}", "notice_id": f"eq.{nid}"}, values))
+    if not rows:
+        raise api_error(404, "NOT_SAVED", "관심 공고에 없는 공고입니다. 먼저 관심 공고에 넣으세요.")
+    row = rows[0]
+    return {"notice_id": nid, "stage": row.get("stage") or "saved", "memo": row.get("memo") or ""}
 
 
 # ---------- 알림 설정 ----------
