@@ -98,8 +98,6 @@ class TestBuild(unittest.TestCase):
         self.assertFalse([c for c in candidates if c["attribute"] == "exclusion"])
 
     def test_p2_target_text_conditions_are_review_only_and_exclusions_stay_negative(self):
-        from tools.graphrag.extract_req import extract
-
         examples = [
             "Knowledge-based, ICT, and BT related venture and small businesses",
             "Company technology must be included in the 38 climate technology categories and have environmental relevance",
