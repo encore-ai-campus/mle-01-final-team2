@@ -282,7 +282,7 @@ export default function NoticeBrowser() {
               <Link href={`/notices/${encodeURIComponent(n.notice_id)}`} className="btn">
                 공고 상세
               </Link>
-              <AskButton noticeId={n.notice_id} title={n.title} className="btn primary" />
+              <AskButton noticeId={n.notice_id} title={n.title} className="btn soft" />
             </div>
           </section>
         ))}
