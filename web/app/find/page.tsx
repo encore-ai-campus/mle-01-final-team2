@@ -253,6 +253,7 @@ export default function FindPage() {
     setError({ code: null, message: "" });
     saveProfile(form);
     setSearchedForm(form);
+    if (form.sort_pref && RESULT_SORTS.some((o) => o.key === form.sort_pref)) setSort(form.sort_pref as ResultSort); // 조건에서 고른 보는 순서
     try {
       const r = await apiFetch("/api/eligibility", {
         method: "POST",

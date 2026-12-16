@@ -177,7 +177,8 @@ def put_alerts(body: AlertSettingsIn, user: CurrentUser = Depends(get_current_us
 # 웹 조건 폼(web/lib/profile.ts ProfileForm) 그대로 저장한다. 알 수 있는 칸·값 모양만 받고, 저장하면 동의 시각(consent_at)을 남긴다.
 COND_NAME = "내 기업 조건"
 FORM_TEXT = {"region", "business_start_date", "business_age_years", "birth_date", "founder_age", "pre_founder", "sme_status",
-             "sme_cert_valid_until", "employees", "revenue_million"}
+             "sme_cert_valid_until", "employees", "revenue_million", "sort_pref"}
+SORT_PREFS = {"", "relevance", "relevance_amount", "deadline", "latest", "amount"}  # 결과·알림 정렬 선호(2026-12-16, 팀 검토 전)
 FORM_LIST = {"applicant_type", "business_types", "certifications"}
 
 
@@ -188,6 +189,8 @@ class ConditionIn(BaseModel):
 def _clean_form(form: dict) -> dict:
     out: dict = {}
     for k, v in form.items():
+        if k == "sort_pref" and v not in SORT_PREFS:
+            raise api_error(422, "INVALID_CONDITION_FORM", "보는 순서 값을 저장할 수 없습니다.")
         if k in FORM_TEXT and isinstance(v, str) and len(v) <= 40:
             out[k] = v
         elif k in FORM_LIST and isinstance(v, list) and len(v) <= 20 and all(isinstance(x, str) and len(x) <= 30 for x in v):

@@ -15,7 +15,16 @@ export type ProfileForm = {
   certifications: string[];
   employees: string;
   revenue_million: string; // 매출액(백만원). API에는 원으로 보낸다
+  sort_pref?: string; // 결과·알림 정렬 선호(2026-12-16 멘토링, 팀 검토 전): "" | relevance | relevance_amount | deadline | latest | amount. 판정에는 안 쓴다
 };
+
+export const SORT_PREFS: { key: string; label: string }[] = [
+  { key: "", label: "기본(관련도순)" },
+  { key: "relevance_amount", label: "관련도+지원금액" },
+  { key: "deadline", label: "마감 임박순" },
+  { key: "latest", label: "최신 등록순" },
+  { key: "amount", label: "지원 금액 큰순" },
+];
 
 export const EMPTY_PROFILE: ProfileForm = {
   region: "",

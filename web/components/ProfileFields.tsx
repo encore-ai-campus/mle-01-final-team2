@@ -6,7 +6,7 @@
 import { useId, useState } from "react";
 
 import RegionSelect from "@/components/RegionSelect";
-import { APPLICANT_TYPES, BUSINESS_TYPES, CERTIFICATIONS, INDIVIDUAL_TYPES, NONE, type ProfileForm } from "@/lib/profile";
+import { APPLICANT_TYPES, BUSINESS_TYPES, CERTIFICATIONS, INDIVIDUAL_TYPES, NONE, type ProfileForm, SORT_PREFS } from "@/lib/profile";
 
 type Opt = { v: string; t: string };
 
@@ -192,6 +192,19 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
             {checks("business_types", BUSINESS_TYPES, "기업 형태")}
             {checks("certifications", CERTIFICATIONS, "보유 인증·확인")}
             <span className="q-hint">안 고르면 모름 · 하나도 없으면 &lsquo;해당 없음&rsquo;</span>
+          </div>
+          <div className="q-row">
+            <div className="q-label">보는 순서</div>
+            <div className="q-input">
+              <select aria-label="결과·알림 정렬 선호" value={form.sort_pref ?? ""} onChange={set("sort_pref")}>
+                {SORT_PREFS.map((o) => (
+                  <option key={o.key} value={o.key}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <span className="q-hint">공고찾기 결과와 새 공고 알림 메일을 이 순서로 보여 드립니다. 판정에는 쓰지 않습니다.</span>
+            </div>
           </div>
         </div>
       </details>

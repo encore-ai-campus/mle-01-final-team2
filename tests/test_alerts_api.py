@@ -182,8 +182,13 @@ class AlertsApiTest(unittest.TestCase):
         self.assertEqual(self.c.get("/api/me/condition").json()["form"], None)
         self.assertTrue(any(r["id"] == COND_B for r in self.db.tables["user_conditions"]))  # 남의 조건은 그대로
 
+    def test_condition_keeps_sort_pref(self):
+        """보는 순서(2026-12-16 멘토링, 팀 검토 전)는 조건과 함께 저장한다."""
+        d = self.c.put("/api/me/condition", json={"form": {"region": "REGION:1100000000", "sort_pref": "relevance_amount"}}).json()
+        self.assertEqual(d["form"]["sort_pref"], "relevance_amount")
+
     def test_condition_rejects_unknown_fields(self):
-        for bad in ({"email": "a@b.c"}, {"region": ["x"]}, {"applicant_type": "일반인"}, {"region": "x" * 41}):
+        for bad in ({"email": "a@b.c"}, {"region": ["x"]}, {"applicant_type": "일반인"}, {"region": "x" * 41}, {"sort_pref": "random"}):
             r = self.c.put("/api/me/condition", json={"form": bad})
             self.assertEqual(r.status_code, 422, bad)
         self.assertFalse(any(r.get("is_default") for r in self.db.tables["user_conditions"]))
