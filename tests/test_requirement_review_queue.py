@@ -79,6 +79,54 @@ class TestBuild(unittest.TestCase):
         self.assertEqual({c["condition_type"] for c in r["prefill_candidates"]}, {"ELIGIBILITY", "EXCLUSION"})
         self.assertEqual(r["review_status"], "UNREVIEWED")
 
+    def test_qualitative_eligibility_is_preserved_as_unreviewed_text_candidate(self):
+        text = "온라인 판매 가능한 소비재를 제조·판매하고 플랫폼 방송 등급 이상을 보유한 기업"
+        seg = {"section": "eligibility_api", "condition_type": "ELIGIBILITY", "start": 0, "end": len(text)}
+        candidates = Q.rule_prefill(NID, "BIZINFO", text, [seg])
+        candidate = next(c for c in candidates if c["attribute"] == "qualitative_qualification")
+        ref = candidate["evidence_reference"]
+        self.assertEqual(text[ref["start_char"]:ref["end_char"]], candidate["raw_text"])
+        self.assertEqual(candidate["condition_text"], text)
+        self.assertEqual(candidate["logic_relation_status"], "UNRESOLVED")
+        self.assertEqual(candidate["review_status"], "UNREVIEWED")
+        self.assertFalse(candidate["decision_possible"])
+
+    def test_post_award_recovery_text_is_not_prefilled_as_eligibility_exclusion(self):
+        text = "지원 불가 사유가 선정 이후 발생하면 지원금 환수 조치가 있을 수 있습니다."
+        seg = {"section": "eligibility_api", "condition_type": "ELIGIBILITY", "start": 0, "end": len(text)}
+        candidates = Q.rule_prefill(NID, "BIZINFO", text, [seg])
+        self.assertFalse([c for c in candidates if c["attribute"] == "exclusion"])
+
+    def test_p2_target_text_conditions_are_review_only_and_exclusions_stay_negative(self):
+        from tools.graphrag.extract_req import extract
+
+        examples = [
+            "Knowledge-based, ICT, and BT related venture and small businesses",
+            "Company technology must be included in the 38 climate technology categories and have environmental relevance",
+            "Prospective entrepreneurs or startups with less than 7 years of business history wishing to enter the Korean market",
+            "Products or services being prepared for launch",
+            "A company with a social venture determination notice; move its business address within 30 days",
+            "Business registration completed; able to move the registered headquarters within two months",
+        ]
+        for index, text in enumerate(examples):
+            with self.subTest(text=text):
+                seg = {"section": "eligibility_api", "condition_type": "ELIGIBILITY", "start": 0, "end": len(text)}
+                candidates = Q.rule_prefill(f"KSTARTUP:P2-{index}", "KSTARTUP", text, [seg])
+                matches = [c for c in candidates if c["attribute"] == "qualitative_qualification"]
+                self.assertTrue(matches)
+                for candidate in matches:
+                    ref = candidate["evidence_reference"]
+                    self.assertEqual(text[ref["start_char"]:ref["end_char"]], candidate["raw_text"])
+                    self.assertEqual(candidate["review_status"], "UNREVIEWED")
+                    self.assertFalse(candidate["decision_possible"])
+                    self.assertEqual(candidate["logic_relation_status"], "UNRESOLVED")
+
+        excluded = "Prospective entrepreneurs and sole proprietors are not eligible to apply"
+        seg = {"section": "eligibility_api", "condition_type": "ELIGIBILITY", "start": 0, "end": len(excluded)}
+        candidates = Q.rule_prefill("KSTARTUP:P2-EXCLUDED", "KSTARTUP", excluded, [seg])
+        self.assertFalse([c for c in candidates if c["attribute"] == "qualitative_qualification"])
+        self.assertFalse([c for c in candidates if c["attribute"] == "business_type"])
+
     def test_llm_proposal_anchored_only_when_unique(self):
         text = "대구 소재 기업. 대구 소재 기업. 업력 5년 미만."
         out, unanchored = Q.proposal_prefill(NID, text, [{"condition_id": "C1", "field": "BUSINESS_LOCATION", "raw_text": "대구 소재 기업"},

@@ -109,6 +109,15 @@ def rule_prefill(notice_id: str, source: str, source_text: str, segments: list[d
     if home is None and source == "BIZINFO":
         from tools.graphrag.extract_req import home_region
         home = home_region(notice_id)  # 소관 기관 지역(결정 시트 1-3)
+    qualitative_predicate = re.compile(
+        r"(?:판매\s*가능|방송\s*가능|등급\s*이상|영업\s*중|등록(?:이\s*)?완료|"
+        r"보유\s*(?:한|하고)|인증\s*(?:받은|보유)|수행\s*가능|관련(?:된|한|성)?|"
+        r"포함(?:되어야|되는|된)|준비\s*중|판별결과.{0,12}있는|주소.{0,12}이전\s*가능|"
+        r"이전\s*가능|이전해야|진출하고자|설립하고자|less\s+than\s+\d+\s+years?|"
+        r"related(?:\s+to)?|wish\s+to|enter\s+(?:the\s+)?(?:Korean\s+)?market|"
+        r"establish\s+(?:a\s+)?business|included\s+in|prepared\s+for|"
+        r"determination\s+notice|registration\s+(?:is\s+)?completed|"
+        r"move.{0,30}(?:address|headquarters))", re.IGNORECASE)
     out = []
     for seg in segments:
         seg_text = source_text[seg["start"]:seg["end"]]
@@ -129,7 +138,25 @@ def rule_prefill(notice_id: str, source: str, source_text: str, segments: list[d
                         "ambiguous": bool(c.get("ambiguous")), "raw_text": c["evidence_text"],
                         "evidence_reference": {"start_char": span[0], "end_char": span[1]},
                         "condition_reference": phrase, "condition_text": c.get("phrase_text") if phrase else None,
+                        "logic_relation_status": "UNRESOLVED" if c["attribute"] == "qualitative_qualification" else None,
                         "review_status": "UNREVIEWED", "decision_possible": False})
+        if seg["condition_type"] == "ELIGIBILITY":
+            for line_match in re.finditer(r"\S[^\n]*", seg_text):
+                pos, line = line_match.start(), line_match.group(0).rstrip()
+                if not qualitative_predicate.search(line) or re.search(r"제외|신청\s*불가|지원\s*불가", line):
+                    continue
+                span = _unique_span(source_text, line, seg["start"] + pos, seg["end"])
+                if span is None:
+                    continue
+                out.append({"_seg": seg["start"],
+                            "candidate_id": f"RULE:{source_hash(json.dumps([notice_id, 'qualitative_eligibility', span], ensure_ascii=False))}",
+                            "extraction_method": "rule", "rule_id": "qualitative_eligibility", "condition_type": "ELIGIBILITY",
+                            "attribute": "qualitative_qualification", "operator": "REVIEW",
+                            "value": {"predicate_text": line, "truth_value": None}, "concept": None, "ambiguous": False,
+                            "raw_text": line, "evidence_reference": {"start_char": span[0], "end_char": span[1]},
+                            "condition_reference": {"start_char": span[0], "end_char": span[1]},
+                            "condition_text": line, "logic_relation_status": "UNRESOLVED",
+                            "review_status": "UNREVIEWED", "decision_possible": False})
     return drop_repeats(out)
 
 

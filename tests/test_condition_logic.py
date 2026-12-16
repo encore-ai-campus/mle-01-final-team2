@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -112,17 +113,18 @@ class ConditionLogicCandidateTests(unittest.TestCase):
                 self.assertFalse(row["decision_eligible"])
 
     def test_rebuild_is_deterministic_and_does_not_use_evaluation_split(self):
-        first = read_jsonl(OUT / "notice_condition_sets.jsonl")
-        temp = ROOT / "data/condition_inputs/v1/20261125/logic_test_tmp"
-        try:
-            report = build(temp)
-            second = read_jsonl(temp / "notice_condition_sets.jsonl")
+        with tempfile.TemporaryDirectory(prefix="condition-logic-repro-") as temp_dir:
+            first_dir = Path(temp_dir) / "first"
+            second_dir = Path(temp_dir) / "second"
+            first_report = build(first_dir)
+            second_report = build(second_dir)
+            first = read_jsonl(first_dir / "notice_condition_sets.jsonl")
+            second = read_jsonl(second_dir / "notice_condition_sets.jsonl")
             self.assertEqual(first, second)
-            self.assertFalse(report["evaluation_records_used"])
-            self.assertEqual(report["conditions_in_sets"], 98)
-        finally:
-            import shutil
-            shutil.rmtree(temp, ignore_errors=True)
+            self.assertEqual(first_report["conditions_in_sets"], 98)
+            self.assertEqual(second_report["conditions_in_sets"], 98)
+            self.assertFalse(first_report["evaluation_records_used"])
+            self.assertFalse(second_report["evaluation_records_used"])
 
 
 if __name__ == "__main__":

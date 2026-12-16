@@ -10,13 +10,16 @@ import csv
 import hashlib
 import json
 import re
+import sys
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Iterable
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
+from tools.graphrag.condition_semantics import explicit_relation
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "data/condition_inputs/v1/20261125"
@@ -28,10 +31,6 @@ OUT = BASE / "logic"
 
 TYPE_TO_KEY = {"ELIGIBILITY": "eligibility", "EXCLUSION": "exclusion", "PREFERENCE": "preference"}
 QUALIFIER_RE = re.compile(r"(?:다만|단서|예외|제외하고|제외한다|해당하지 않|우대|가점)")
-CONNECTOR_AND = re.compile(r"(?:모두\s*(?:충족|만족)|동시에|각각\s*충족|이면서|및\s*)")
-CONNECTOR_OR = re.compile(r"(?:중\s*하나|택\s*일|또는|혹은|\bOR\b)", re.I)
-
-
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
     with path.open(encoding="utf-8") as stream:
         return [json.loads(line) for line in stream if line.strip()]
@@ -92,13 +91,9 @@ def build_collection(kind: str, conditions: list[dict[str, Any]], row: dict[str,
         end = max((s.get("end_char") for s in spans if isinstance(s.get("end_char"), int)), default=None)
         text = row.get("raw_text", "")
         context = text[max(0, start or 0):end] if end is not None else ""
-        and_hint = bool(CONNECTOR_AND.search(context))
-        or_hint = bool(CONNECTOR_OR.search(context))
-        operator = "UNRESOLVED"
-        hint = "AMBIGUOUS_OR_NO_EXPLICIT_CONNECTOR"
-        if and_hint != or_hint:
-            operator = "AND" if and_hint else "OR"
-            hint = "EXPLICIT_CONNECTOR_CANDIDATE"
+        operator = explicit_relation(context) or "UNRESOLVED"
+        hint = ("EXPLICIT_CONNECTOR_CANDIDATE" if operator != "UNRESOLVED"
+                else "AMBIGUOUS_OR_NO_EXPLICIT_CONNECTOR")
         gid = stable_id("LGC:", row["notice_id"], kind, operator, sorted(c["condition_id"] for c in selected))
         group_evidence = None
         if context and start is not None and end is not None:

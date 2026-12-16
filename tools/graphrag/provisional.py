@@ -1,22 +1,9 @@
-"""임시 통과: 본문 요건을 아직 사람이 검수하지 않아서만 '확인 필요'인 공고를 '조건 충족'으로 임시로 올린다.
+"""임시 통과 정책.
 
-사용자 결정(2026-12-09, 팀 검토 전): 중간발표(2026-12-10) 동안 검수 전 공고도 판정 결과를 보이고, 발표 뒤에 검수한다.
-
-- 평가기 규칙(`evaluator.py`)은 바꾸지 않는다. 평가 결과를 받은 뒤 여기서만 올린다. 끄면 원래 판정 그대로다
-- 켜기: 환경변수 `PROVISIONAL_PASS_UNREVIEWED=1`(서버 `.env`, 바꾼 뒤 배포 재실행). 기본은 꺼짐
-- 올리는 경우는 하나뿐이다. 판정이 NEEDS_CHECK이고 사유가 `REQ_UNPARSED` 하나뿐일 때다
-  - 구조화 조건은 모두 충족했고, 본문을 검수하지 않았다는 것만 걸린 경우다
-  - 조건 불충족·모름·검수 뒤 원문 변경(REVIEW_STALE) 같은 다른 사유가 하나라도 있으면 그대로 둔다
-- 표시: `verdict=ELIGIBLE`, `provisional=true`, `verdict_before=NEEDS_CHECK`
-  - 사유에는 `REQ_UNPARSED`를 남기고 `PROVISIONAL_PASS`를 더한다
-  - 그래서 화면·로그·평가에서 임시 통과를 따로 골라낼 수 있다
-  - 발표 뒤 검수할 대상은 요건 검수 큐의 미검수 공고와 같다
-- 확인한 조건 하한(2026-12-13 추가, 팀 검토 전): `PROVISIONAL_PASS_MIN_SATISFIED=N`이면 사용자 입력으로 '충족'이 확인된
-  구조화 조건이 N개 이상일 때만 올린다. 기본 0은 예전과 같다. 1로 두면 구조화 조건이 하나도 없는 공고(아무것도 확인하지 않은
-  공고)는 '확인 필요'로 남는다. 영향 측정: tools/measure_provisional_impact.py
-- 표시 방식(2026-12-16 추가, 사용자 결정·팀 검토 전, 동료 47건 평가 뒤 B안): `PROVISIONAL_PASS_MODE=label`이면 판정을 올리지 않는다.
-  같은 대상에 `verdict=NEEDS_CHECK` 그대로 `structure_ok=true`와 사유 `STRUCTURE_OK`만 붙인다
-  (화면: "구조 조건은 맞음, 본문 확인 필요"). 틀린 '신청 가능'을 만들지 않는다. 기본 `pass`는 예전과 같다
+- 환경변수 `PROVISIONAL_PASS_UNREVIEWED=1`은 기존 호출 경로와의 호환을 위해 유지한다.
+- 로컬 안전 결정에 따라 `pass` 모드의 임시 승격은 중단 상태로 유지한다.
+- 원격 `label` 모드는 구조 조건이 확인된 경우 `NEEDS_CHECK`를 유지하면서 표시만 추가한다.
+- `REQ_UNPARSED`는 본문 자격·제외요건 미검수 차단이며, 이를 임시 통과로 우회하지 않는다.
 """
 from __future__ import annotations
 
@@ -42,7 +29,7 @@ def min_satisfied(env: dict | None = None) -> int:
 
 
 def mode(env: dict | None = None) -> str:
-    """pass(기본: 조건 충족으로 올림) 또는 label(확인 필요 그대로 두고 표시만)."""
+    """pass(승격 중단) 또는 label(NEEDS_CHECK를 유지하고 표시만)."""
     raw = (env if env is not None else os.environ).get(MODE_ENV, "").strip().lower()
     return "label" if raw == "label" else "pass"
 
@@ -52,26 +39,54 @@ def satisfied_count(r: dict) -> int:
     return sum(1 for c in r.get("conditions") or [] if getattr(c, "status", None) == SAT or (isinstance(c, dict) and c.get("status") == SAT))
 
 
+def _condition_status(condition) -> str | None:
+    value = condition.get("status") if isinstance(condition, dict) else getattr(condition, "status", None)
+    return str(value).upper() if value is not None else None
+
+
+def _condition_strength(condition) -> str | None:
+    value = condition.get("strength") if isinstance(condition, dict) else getattr(condition, "strength", None)
+    return str(value).lower() if value is not None else None
+
+
 def eligible_for(r: dict, min_sat: int = 0) -> bool:
-    """켜져 있으면 임시 통과로 올릴 결과인가(사유가 본문 미검수 하나뿐인 확인 필요 + 확인한 조건이 하한 이상)."""
-    return (r.get("verdict") == NEEDS_CHECK and list(r.get("reasons") or []) == ["REQ_UNPARSED"]
-            and satisfied_count(r) >= min_sat)
+    """로컬 안전 결정에 따라 임시 승격은 허용하지 않는다."""
+    del min_sat  # Retained for compatibility with callers and the environment setting.
+    if r.get("verdict") != NEEDS_CHECK:
+        return False
+    if "REQ_UNPARSED" in list(r.get("reasons") or []):
+        return False
+    if any(_condition_status(c) == "UNSATISFIED" and _condition_strength(c) == "hard"
+           for c in r.get("conditions") or []):
+        return False
+    return False
+
+
+def _label_eligible_for(r: dict, min_sat: int = 0) -> bool:
+    """구조 조건만 표시할 수 있는 결과인지 검사한다. 이 검사는 판정을 승격하지 않는다."""
+    return (r.get("verdict") == NEEDS_CHECK
+            and list(r.get("reasons") or []) == ["REQ_UNPARSED"]
+            and satisfied_count(r) >= min_sat
+            and not any(_condition_status(c) == "UNSATISFIED" and _condition_strength(c) == "hard"
+                        for c in r.get("conditions") or []))
 
 
 def apply(r: dict, env: dict | None = None) -> dict:
-    """평가 결과 하나에 임시 통과를 적용한다. 꺼져 있거나 대상이 아니면 그대로 돌려준다(원본은 바꾸지 않는다)."""
-    if not enabled(env) or not eligible_for(r, min_satisfied(env)):
+    """호환용 호출 인터페이스. pass에서는 승격하지 않고 label에서는 표시만 추가한다."""
+    if not enabled(env):
         return r
     if mode(env) == "label":
+        if not _label_eligible_for(r, min_satisfied(env)):
+            return r
         return {**r, "structure_ok": True, "reasons": [*r["reasons"], LABEL_REASON]}
+    if not eligible_for(r, min_satisfied(env)):
+        return r
     return {**r, "verdict": ELIGIBLE, "provisional": True, "verdict_before": NEEDS_CHECK,
             "reasons": [*r["reasons"], REASON]}
 
 
 def targets(engine) -> list[dict]:
-    """임시 통과가 걸릴 수 있는 공고 목록(모집 중이고 공고 전체 검수가 아닌 공고). 발표 뒤 검수할 목록이다.
-
-    실제로 올라가는지는 프로필마다 다르다(구조화 조건을 다 충족해야 한다). 여기서는 대상이 될 수 있는 공고만 모은다."""
+    """모집 중이며 공고 전체 검수가 끝나지 않은 공고 목록을 반환한다."""
     out = []
     for n in engine.notices:
         if not engine.is_listed(n) or n.get("text_requirements") == "reviewed":
@@ -82,9 +97,9 @@ def targets(engine) -> list[dict]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """기록 남기기: 임시 통과를 켤 때 대상 공고 목록을 파일로 남긴다.
+    """향후 검수를 위한 미완료 공고 목록을 기록한다.
 
-    python -m tools.graphrag.provisional --out data/reviews/provisional/targets_20261209.jsonl"""
+    python -m tools.graphrag.provisional --out data/reviews/provisional/targets.jsonl"""
     import argparse
     import json
     import time
