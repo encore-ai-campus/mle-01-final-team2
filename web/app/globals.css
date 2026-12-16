@@ -997,3 +997,58 @@ label.file-pick.disabled { opacity: 0.6; cursor: default; }
 .not-found { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 72px 16px; gap: 6px; }
 .not-found h1 { margin: 12px 0 0; }
 .not-found .row { justify-content: center; margin-top: 14px; }
+
+/* ==========================================================================
+   2026-12-16 시각 정리(디자인 평가 반영)
+   1) 회색 3단계: 본문 --text · 보조 --text-2 · 메타 --muted (+ 비활성 --faint)
+   2) 카드 안 상자는 테두리 없이 배경색만. 바깥 카드도 회색 바탕 위 흰 면으로 나누고 선은 뺀다
+   3) 카드 안 버튼은 테두리만 있는 보조 버튼(.btn.soft). 꽉 찬 파랑은 화면당 한 곳만
+   4) 홈 섹션 간격 48px, 섹션 제목 한 단계 크게
+   ========================================================================== */
+:root {
+  --text-2: #333d4b;
+  --muted: #6b7684;
+  --faint: #8b95a1;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --text-2: #c3c8d0; --muted: #9aa1ac; --faint: #6b7380; }
+}
+.meta { color: var(--text-2); }
+.pager-gap, .caret { color: var(--faint); }
+
+/* 바깥 카드: 선 대신 흰 면. 강조 카드(질문·위험·내 조건)는 자기 테두리를 지킨다 */
+.panel { border-color: transparent; box-shadow: 0 1px 2px rgba(20, 24, 32, 0.04); }
+.notice-card:hover { border-color: var(--line-strong); }
+.panel.ask { border-color: var(--warn-line); }
+.panel.danger-zone { border-color: var(--bad-line); }
+.panel.profile-summary { border-color: var(--accent-line); }
+@media (prefers-color-scheme: dark) { .panel { border-color: var(--line); } }
+
+/* 카드 안 상자: 테두리 없이 배경만 */
+.checklist { border: 0; border-radius: var(--r-md); background: var(--bg-soft); }
+.checklist > strong::before { content: "?"; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 50%;
+  background: var(--warn-bg); color: var(--warn); font-size: 12px; font-weight: 800; vertical-align: 1px; }
+.check-kind { border: 0; background: var(--panel); color: var(--text-2); }
+.result-notes { border: 0; }
+.timeline { border: 0; }
+.unparsed { border: 0; background: var(--bg-soft); }
+.chunk { border-color: transparent; background: var(--bg-soft); }
+.chunk.hit { border-color: transparent; background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+details.more-fields { border: 0; }
+.kpi { border: 0; }
+.meter { border: 0; }
+.msg.assistant .panel { border: 0; }
+.chain code, pre { border-color: transparent; }
+
+/* 카드 안 보조 버튼: 흰 바탕 + 파란 테두리·글자 */
+a.btn.soft, button.btn.soft { background: var(--panel); border-color: var(--accent-line); color: var(--accent); }
+a.btn.soft:hover, button.btn.soft:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
+
+/* 홈: 섹션 간격 48px(8의 배수), 섹션 제목은 한 단계 크게 */
+.home-stats, .home-graph, .home-steps { margin-top: 48px; }
+.home-stats-head h2, .home-steps h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
+.site-foot { margin-top: 64px; }
+@media (max-width: 600px) {
+  .home-stats, .home-graph, .home-steps { margin-top: 40px; }
+  .home-stats-head h2, .home-steps h2 { font-size: 20px; }
+}

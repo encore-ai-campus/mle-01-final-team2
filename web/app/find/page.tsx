@@ -728,7 +728,7 @@ export default function FindPage() {
                 <Link href={href("source")} className="btn">
                   공고 상세
                 </Link>
-                <AskButton noticeId={r.notice_id} title={title} className="btn primary" />
+                <AskButton noticeId={r.notice_id} title={title} className="btn soft" />
                 <span className="card-sublinks">
                   <Link href={href("verify")}>조건별 검증</Link> · <Link href={href("reasoning")}>판정 과정</Link> ·{" "}
                   <Link href={`/apply/${encodeURIComponent(r.notice_id)}`}>신청서 만들기</Link>
