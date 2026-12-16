@@ -57,6 +57,17 @@ embedding:
   api_key_env: EVAL_EMBED_API_KEY
   api_key_fallback_env: OPENAI_API_KEY
   index_dir_env: RAG_INDEX_DIR
+  # 운영 임베딩 ft-nat으로 평가할 때(EVAL_EMBED_MODEL): 접두어·RRF를 config/models.yaml 운영 값과 같게(2026-12-16)
+  query_prefix_env: EMBED_QUERY_PREFIX
+  doc_prefix_env: EMBED_DOC_PREFIX
+  rrf_k_env: RAG_RRF_K
+  rrf_w_bm25_env: RAG_RRF_W_BM25
+  rrf_w_dense_env: RAG_RRF_W_DENSE
+  models:
+    blanden77/jiwongak-embeddinggemma-2-ft-nat:
+      query_prefix: "task: search result | query: "
+      doc_prefix: "title: none | text: "
+      rrf: {k: 30, w_bm25: 1.0, w_dense: 8.0}
 
 circuit_breaker:
   failures: 3
