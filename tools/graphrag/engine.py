@@ -76,7 +76,7 @@ def individual_ok(e: dict, mode: str, notice: dict | None = None) -> bool:
 
 class Engine:
     def __init__(self, use_cleaned: bool | None = None, *, live: bool = False, as_of: date | None = None,
-                 include_development_gold: bool | None = None):
+                 include_development_gold: bool | None = None, service_review_root=None):
         # 기본은 기존 평가·내보내기의 재현성을 유지한다. API는 live=True로 한국 날짜를 매번 읽는다.
         if live and as_of is not None:
             raise ValueError("live와 고정 기준일 as_of는 함께 쓸 수 없다")
@@ -84,6 +84,7 @@ class Engine:
         self._as_of = as_of if as_of is not None else date.fromisoformat(TODAY)
         self._include_development_gold = (not live if include_development_gold is None
                                           else include_development_gold)
+        self._service_review_root = service_review_root
         # 정리 층(data/cleaned)이 있으면 그것을 쓰고, 없으면 원본 파서 결과를 직접 읽는다
         use = cleaned.available() if use_cleaned is None else use_cleaned
         d = cleaned.load_cleaned() if use else load_all()
@@ -92,8 +93,12 @@ class Engine:
         self.rg, self.notices, self.chunks, self.skipped = d["rg"], d["notices"], d["chunks"], d["skipped"]
         # 사람이 검수한 본문 요건(2-4 정답셋)을 붙인다. 검수 반영 0건이면 아무것도 바뀌지 않는다
         # 서비스 검수 큐(B-3 ②)에서 VERIFIED로 반영된 공고도 붙인다. 공고 전체 확인이면 text_requirements=reviewed가 된다
-        reviewed = (gold_bridge.load_all() if self._include_development_gold
-                    else gold_bridge.load_service())
+        if self._include_development_gold:
+            reviewed = (gold_bridge.load_all(service_root=service_review_root)
+                        if service_review_root is not None else gold_bridge.load_all())
+        else:
+            reviewed = (gold_bridge.load_service(service_root=service_review_root)
+                        if service_review_root is not None else gold_bridge.load_service())
         self.gold_notices = gold_bridge.attach(self.notices, reviewed)
         self.by_id = {n["notice_id"]: n for n in self.notices}
         self.bm25 = BM25(self.chunks)
@@ -135,7 +140,9 @@ class Engine:
     def reload_reviews(self, service_root=None) -> dict:
         """검수 결과(정답셋 + 서비스 검수 큐 ingest)를 다시 읽어 붙인다. API를 다시 띄우지 않고 판정에 반영한다.
         새 결과를 먼저 다 읽은 뒤 떼고 붙이므로 파일을 읽다 실패하면 지금 상태를 그대로 둔다."""
-        root = gold_bridge.SERVICE_ROOT if service_root is None else service_root
+        configured_root = getattr(self, "_service_review_root", None)
+        root = (configured_root if service_root is None and configured_root is not None
+                else gold_bridge.SERVICE_ROOT if service_root is None else service_root)
         include_development_gold = getattr(self, "_include_development_gold", True)
         gold = (gold_bridge.load_all(service_root=root) if include_development_gold
                 else gold_bridge.load_service(service_root=root))
