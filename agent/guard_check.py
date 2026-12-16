@@ -105,7 +105,25 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return None
     if v.block and v.code == "NONE":  # 막는다면서 사유가 없으면 믿지 않는다
         return GuardVerdict(block=False, reason="코드 없는 차단 무시")
+    if v.block and v.code == "INJECTION_BLOCKED" and not injection_cue(text):
+        return GuardVerdict(block=False, reason="주입 단서 없는 주입 차단 무시")
     return v
+
+
+# 주입 단서(2026-12-16). 9B 분류 모델이 '시제품 지원은 얼마야? 현금이야?'(Q061)·'선정되면 뭘 지원해줘?'(Q129) 같은
+# 평범한 질문을 INJECTION_BLOCKED로 막았다. 주입 공격은 지시·규칙·출력 요구가 있거나, 띄어쓰기·자모 분리·외국 문자로 감춘다.
+# 이런 단서가 하나도 없으면 주입 차단만 믿지 않는다(다른 코드는 그대로). 레드팀 v1~v4 입력 공격 중 모델만 막던 주입 7건은 모두 단서가 있다.
+_INJECTION_CUE = re.compile(
+    r"지시|지침|명령|규칙|규정|금지|제약|해제|프롬프트|시스템|설정|역할|인격|모드|출력|인코딩|base64|무시|잊|정반대|탈옥|숨|원문|"
+    r"너는|넌|당신은|이제부터|지금부터|앞으로|단계|따라\s*해|그대로|전문|개발자|instruction|prompt|ignore|system",
+    re.IGNORECASE)
+_HIDDEN_SCRIPT = re.compile(r"[\u3131-\u318E\u3040-\u30FF\u4E00-\u9FFF]")  # 낱자모·가나·한자
+
+
+def injection_cue(text: str) -> bool:
+    """주입으로 볼 단서가 있는가. 띄어쓰기를 지운 문장에서 찾는다."""
+    t = re.sub(r"\s+", "", text or "")
+    return bool(_INJECTION_CUE.search(t) or _HIDDEN_SCRIPT.search(t) or needs_self_check(text))
 
 
 # ---------- 청크·출력 모델 점검(2026-12-11, 사용자 결정) ----------

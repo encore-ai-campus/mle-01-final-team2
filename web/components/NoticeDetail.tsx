@@ -96,7 +96,7 @@ type Check = {
 type Checks = {
   notice_id: string;
   evaluation_id?: string;
-  result: { verdict: string; reasons: string[]; requirements?: { req_id: string; logic: string; status: string; cond_ids: string[] }[]; structured: string; provisional?: boolean; unparsed_text?: { chunk_id: string; label: string; text: string }[] };
+  result: { verdict: string; reasons: string[]; requirements?: { req_id: string; logic: string; status: string; cond_ids: string[] }[]; structured: string; provisional?: boolean; structure_ok?: boolean; unparsed_text?: { chunk_id: string; label: string; text: string }[] };
   checks: Check[];
   by_result: Record<string, number>;
   by_source: Record<string, number>;
@@ -378,7 +378,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
         {!checking && check && verdict && (
           <>
             <span className={`badge ${verdict}`}>{VERDICT_MARK[verdict] ?? verdict}</span>{" "}
-            <ProvisionalTag on={check.result.provisional} />{" "}
+            <ProvisionalTag on={check.result.provisional} structureOk={check.result.structure_ok} />{" "}
             {rows.length === 0 ? (
               <span>
                 {check.result.reasons.some((x) => REVIEW_PENDING_REASONS.has(x))
