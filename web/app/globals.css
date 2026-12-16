@@ -1123,7 +1123,13 @@ a.btn.soft:hover, button.btn.soft:hover:not(:disabled) { background: var(--accen
 .saved-page { max-width: 1280px; }
 .saved-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .saved-head h1 { margin: 0; }
-.saved-tools { margin: 0; gap: 8px; }
+.saved-tools { margin: 0; gap: 8px; align-items: stretch; flex-wrap: nowrap; }
+/* 보기 전환과 내보내기 버튼을 같은 높이(40px)·같은 둥글기로. 두 칸은 같은 너비 */
+.saved-tools .seg { display: inline-grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; height: 40px; box-sizing: border-box; border-radius: 8px; align-self: center; flex-wrap: nowrap; }
+.saved-tools .seg-opt { height: 100%; justify-content: center; padding: 0 14px; border-radius: 6px; font-size: 14px; }
+.saved-tools .seg-opt.on { border-color: transparent; box-shadow: var(--shadow-sm); }
+.saved-tools > button, .saved-tools > a { height: 40px; box-sizing: border-box; padding: 0 14px; border-radius: 8px; font-size: 14px; display: inline-flex; align-items: center; align-self: center; white-space: nowrap; }
+@media (max-width: 640px) { .saved-tools .seg, .saved-tools > button, .saved-tools > a { height: 44px; } }
 .app-alert { display: flex; gap: 16px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 14px; border: 1px solid var(--warn-line); border-radius: 10px; background: var(--panel); color: var(--text-2); font-size: var(--fs-sm); }
 .app-alert strong { color: var(--warn); }
 .app-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
