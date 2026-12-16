@@ -26,6 +26,9 @@
   python -m tools.pipeline.daily --no-embed         # 벡터 색인을 다시 만들지 않음
   python -m tools.pipeline.daily --cleanup          # 오래된 실행 폴더·마감 공고의 신청 양식 원본 정리(서버 크론이 준다)
   python -m tools.pipeline.daily --retry-pending    # 수집 일시 실패면 알림을 미룬다(pipeline.sh가 30분 뒤 한 번 더 돌린다)
+  python -m tools.pipeline.daily --if-changed       # 30분 수집용: 수집 원본이 앞 실행과 같으면 정리·적재 없이 끝낸다
+같은 날 두 번째 정리층부터는 스냅숏 이름에 시각을 붙인다(YYYYMMDD_HHMM). 서비스 중인 스냅숏 폴더를 덮어쓰지 않기 위해서다
+(2026-12-16 멘토링 '수집 30분 주기' 반영, 사용자 결정·팀 검토 전).
 끝나면 API를 다시 띄워야 새 데이터가 보인다(deploy/aws/pipeline.sh가 한다).
 종료 코드(2026-12-04 사용자 결정, 팀 검토 전)
   0  성공(경고 포함)
@@ -250,6 +253,32 @@ def update_forms(run: Run, raw_run: str) -> None:
     run.sh("forms_extract", ["tools/extract_form_fields.py", "--files", str(FORM_FILES), "--run", raw_run], timeout=3600, fatal=False)
 
 
+def last_inputs_path() -> Path:
+    """마지막으로 서비스 데이터를 바꾼 수집 원본의 지문(--if-changed가 비교)."""
+    return DATA / "pipeline" / "last_inputs.json"
+
+
+def input_fingerprint(parsed_notices: Path, kstartup_dir: Path) -> str:
+    """수집 원본 지문. 기업마당은 공고별 content_hash(수집 시각 칸 제외), K-Startup은 원본 줄(시각 칸 없음)을 정렬해 합친다."""
+    import hashlib
+
+    h = hashlib.sha256()
+    rows = [json.loads(l) for l in parsed_notices.read_text(encoding="utf-8").split("\n") if l.strip()] if parsed_notices.exists() else []
+    for nid, ch in sorted((r.get("notice_id", ""), r.get("content_hash", "")) for r in rows):
+        h.update(f"B|{nid}|{ch}\n".encode())
+    kfile = kstartup_dir / "announcements_all.jsonl"
+    if kfile.exists():
+        for line in sorted(l for l in kfile.read_text(encoding="utf-8").split("\n") if l.strip()):
+            h.update(b"K|" + line.encode() + b"\n")
+    return h.hexdigest()
+
+
+def snapshot_name(today: str, cleaned: Path, now: datetime) -> str:
+    """정리층 스냅숏 이름. 그날 첫 실행은 YYYYMMDD, 이미 있으면 YYYYMMDD_HHMM(서비스 중인 폴더를 덮어쓰지 않는다)."""
+    base = today.replace("-", "")
+    return base if not (cleaned / base).exists() else f"{base}_{now:%H%M}"
+
+
 RETAIN = {"kstartup/raw": 3, "bizinfo/raw": 14, "bizinfo/parsed": 14, "cleaned": 5, "pipeline/runs": 60}
 
 
@@ -305,6 +334,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--skip-attachments", action="store_true")
     ap.add_argument("--no-embed", action="store_true", help="벡터 색인을 다시 만들지 않는다")
     ap.add_argument("--cleanup", action="store_true", help="오래된 실행 폴더를 지운다(서버 디스크용. 로컬에서는 주지 않는다)")
+    ap.add_argument("--if-changed", action="store_true",
+                    help="수집 원본 지문이 마지막 교체 때와 같으면 정리·적재 없이 끝낸다(30분 수집 크론)")
     ap.add_argument("--retry-pending", action="store_true",
                     help="수집 일시 실패(종료 코드 75)면 알림을 보내지 않는다(pipeline.sh가 다시 돌린다)")
     a = ap.parse_args(argv)
@@ -337,6 +368,15 @@ def main(argv: list[str] | None = None) -> int:
         # 2. 파싱(이전 파싱 결과와 버전 비교)
         prev_parsed = BIZ / "parsed" / (prev_raw or "") / "notices.jsonl"
         run.sh("parse_bizinfo", ["tools/parse_bizinfo.py", *(["--prev", str(prev_parsed)] if prev_raw and prev_raw != raw and prev_parsed.exists() else [])])
+        kdirs = sorted(KS.glob("raw/*_full"))
+        fingerprint = input_fingerprint(BIZ / "parsed" / raw / "notices.jsonl", kdirs[-1]) if kdirs else None
+        if a.if_changed and prev_latest and fingerprint and fingerprint == _json(last_inputs_path()).get("fingerprint"):
+            run.step("no_change", "ok", reason="수집 원본이 마지막 교체 때와 같다")
+            if a.cleanup:  # 30분마다 쌓이는 원본 폴더를 여기서도 정리한다
+                run.step("cleanup", "ok", removed=cleanup(keep={prev_latest}))
+            run.say(f"끝: 변경 없음, 스냅숏 {prev_latest} 그대로")
+            run.report(status="ok", no_change=True, **result)
+            return EXIT_OK
         # 3. 첨부: 새 공고 파일만 받고 새 파일만 읽는다(kordoc·OCR). 실패해도 계속
         fdir = None if a.skip_attachments else attachment_dir()
         if fdir:
@@ -360,8 +400,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             update_forms(run, raw)
         # 4. 정리층(LATEST는 아직 안 바꾼다)
-        run.sh("preprocess", ["tools/preprocess_notices.py", "--no-latest"], timeout=1800)
-        snap = CLEANED / today.replace("-", "")
+        snap = CLEANED / snapshot_name(today, CLEANED, started)
+        run.sh("preprocess", ["tools/preprocess_notices.py", "--no-latest", "--out-name", snap.name], timeout=1800)
         rep = _json(snap / "cleaning_report.json")
         prev_rep = _json(CLEANED / prev_latest / "cleaning_report.json") if prev_latest else None
         problems = check_cleaned(rep, prev_rep)
@@ -376,6 +416,9 @@ def main(argv: list[str] | None = None) -> int:
         result.update(snapshot=snap.name, data_changed=True, archive=split,
                       validation={k: rep["validation"].get(k) for k in ("notice_count", "chunk_count", "open_by_source", "notices_by_source")})
         run.step("swap_latest", "ok", previous=prev_latest, now=snap.name)
+        if fingerprint:
+            last_inputs_path().parent.mkdir(parents=True, exist_ok=True)
+            last_inputs_path().write_text(json.dumps({"fingerprint": fingerprint, "snapshot": snap.name}), encoding="utf-8")
         # 6. 그래프·검수 큐(파일)
         graph_ok = run.sh("graph_export", ["tools/graphrag/build.py", "export"], timeout=1800, fatal=False) is not None
         queue_ok = run.sh("review_queue_build", ["tools/requirement_review_queue.py", "build"], timeout=1800, fatal=False) is not None

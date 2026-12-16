@@ -40,7 +40,8 @@ def _snapshot_today(default: str = "2026-11-24") -> str:
         s = (cleaned.CLEANED / "LATEST").read_text(encoding="utf-8").strip()
     except OSError:
         return default
-    return f"{s[:4]}-{s[4:6]}-{s[6:8]}" if len(s) == 8 and s.isdigit() else default
+    ok = len(s) == 8 and s.isdigit() or len(s) == 13 and s[:8].isdigit() and s[8] == "_" and s[9:].isdigit()  # YYYYMMDD[_HHMM]
+    return f"{s[:4]}-{s[4:6]}-{s[6:8]}" if ok else default
 
 
 TODAY = _snapshot_today()  # 기존 평가 도구의 재현 기준일. 서비스의 오늘 날짜와 구분한다.

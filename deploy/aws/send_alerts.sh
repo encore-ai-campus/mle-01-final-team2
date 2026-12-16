@@ -48,7 +48,7 @@ fresh_check() {
     return 1
   fi
   latest="$(cat data/cleaned/LATEST 2>/dev/null || true)"
-  if [ "$latest" != "$today" ]; then
+  if [ "${latest:0:8}" != "$today" ]; then  # 같은 날 30분 수집 스냅숏은 YYYYMMDD_HHMM
     echo "!! 서비스 데이터가 오늘 것이 아니다(data/cleaned/LATEST=${latest:-없음}, 오늘 ${today}). 보내지 않는다"
     return 1
   fi
