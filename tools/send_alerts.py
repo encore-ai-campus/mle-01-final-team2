@@ -185,6 +185,39 @@ def mark_maybe_region(ns: list[dict], sidos: set[str], rg) -> list[dict]:
     return sorted(out, key=lambda n: bool(n.get("maybe_region")))  # 안정 정렬: 같은 무리 안의 순서는 그대로
 
 
+def _amount(n: dict) -> float:
+    if n.get("support_amount_max") is not None:
+        return float(n["support_amount_max"] or 0)
+    from tools.graphrag.amount import support_amount
+
+    return float(support_amount(n.get("support_text"), n.get("body_text")) or 0)
+
+
+def order_new(cand: list[dict], pref: str | None) -> list[dict]:
+    """새 공고 알림 순서 = 저장 조건의 '보는 순서'(2026-12-16 멘토링, 사용자 결정·팀 검토 전). 몇 건을 보낼지(NEW_CAP)도 이 순서로 고른다.
+    deadline: 마감 가까운 순(마감일 없으면 뒤) · amount: 지원 금액 큰 순(못 읽으면 뒤) · relevance_amount: 최신순에 금액 가중치(0.3) ·
+    그 밖(기본·latest·relevance): 최신 등록순(알림에는 검색어가 없어 관련도가 없다)."""
+    latest = sorted(cand, key=lambda n: (_published(n), n["notice_id"]), reverse=True)
+    if pref == "deadline":
+        return sorted(latest, key=lambda n: (not n.get("application_end"), n.get("application_end") or ""))
+    if pref == "amount":
+        return sorted(latest, key=lambda n: -_amount(n))
+    if pref == "relevance_amount" and len(latest) > 1:
+        import math
+
+        logs = [math.log10(a) if (a := _amount(n)) > 0 else None for n in latest]
+        known = [x for x in logs if x is not None]
+        lo, hi = (min(known), max(known)) if known else (0.0, 0.0)
+        k = len(latest) - 1
+
+        def score(i: int) -> float:
+            amt = 0.0 if logs[i] is None else ((logs[i] - lo) / (hi - lo) if hi > lo else 1.0)
+            return 0.7 * (1 - i / k) + 0.3 * amt
+
+        return [latest[i] for i in sorted(range(len(latest)), key=lambda i: (-score(i), i))]
+    return latest
+
+
 def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
          judge: Callable[[dict, dict], str | None] | None = None) -> list[dict]:
     """사용자별 보낼 알림: [{user_id, DEADLINE: [공고 dict], NEW_NOTICE: [공고 dict]}]. 보낼 것이 없는 사용자는 뺀다.
@@ -231,7 +264,7 @@ def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
             cand = [n for n in open_notices if _published(n) >= since and (uid, "NEW_NOTICE", n["notice_id"]) not in done
                     and not (rg is not None and is_other_region(n, sidos, rg))
                     and not (prof is not None and judge(n, prof) == "NOT_ELIGIBLE")]
-            new = sorted(cand, key=lambda n: (_published(n), n["notice_id"]), reverse=True)[:NEW_CAP]
+            new = order_new(cand, ((cond or {}).get("conditions") or {}).get("sort_pref"))[:NEW_CAP]
             new = mark_maybe_region(new, sidos, rg)
         if deadline or new:
             ff = {f"{k}:{n['notice_id']}": first_failed[(uid, k, n["notice_id"])] for k, ns in (("DEADLINE", deadline), ("NEW_NOTICE", new))

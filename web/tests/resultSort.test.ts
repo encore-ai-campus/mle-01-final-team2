@@ -9,7 +9,7 @@ const rows = [
 const ids = (s: Parameters<typeof sortResults>[1]) => sortResults(rows, s).map((r) => r.id);
 
 describe("공고찾기 결과 정렬", () => {
-  it("7가지", () => expect(RESULT_SORTS.map((s) => s.key)).toHaveLength(7));
+  it("8가지", () => expect(RESULT_SORTS.map((s) => s.key)).toHaveLength(8));
   it("관련도순은 그대로", () => expect(ids("relevance")).toEqual(["a", "b", "c"]));
   it("마감 임박·늦은순, 마감일 없으면 뒤", () => {
     expect(ids("deadline")).toEqual(["c", "a", "b"]);
