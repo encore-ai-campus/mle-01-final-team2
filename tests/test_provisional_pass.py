@@ -93,3 +93,27 @@ def test_min_satisfied_keeps_results_without_checked_conditions():
     assert P.apply(one, env)["verdict"] == "ELIGIBLE"
     assert P.apply(none, ON)["verdict"] == "ELIGIBLE"  # 기본(하한 없음)
     assert P.min_satisfied({P.MIN_ENV: "x"}) == 0
+
+
+# ---------- 표시 방식 label(2026-12-16, 사용자 결정·팀 검토 전, B안) ----------
+LABEL = {P.ENV: "1", P.MODE_ENV: "label"}
+
+
+def test_label_mode_keeps_needs_check_and_marks_structure_ok():
+    out = P.apply(_r(), LABEL)
+    assert out["verdict"] == "NEEDS_CHECK" and out["structure_ok"] is True
+    assert out["reasons"] == ["REQ_UNPARSED", P.LABEL_REASON]
+    assert "provisional" not in out and "verdict_before" not in out
+
+
+def test_label_mode_same_targets_as_pass():
+    for r in (_r(reasons=("REQ_UNPARSED", "UNKNOWN_CONDITION")), _r(verdict="NOT_ELIGIBLE"), _r(verdict="ELIGIBLE", reasons=())):
+        assert P.apply(r, LABEL) is r
+    assert P.apply(_r(), {**LABEL, P.MIN_ENV: "1"})["verdict"] == "NEEDS_CHECK"  # 하한 미달이면 표시도 안 한다
+    assert "structure_ok" not in P.apply(_r(), {**LABEL, P.MIN_ENV: "1"})
+
+
+def test_mode_values():
+    assert P.mode({}) == "pass" and P.mode({P.MODE_ENV: "x"}) == "pass"
+    assert P.mode({P.MODE_ENV: " LABEL "}) == "label"
+    assert P.apply(_r(), {P.MODE_ENV: "label"})["verdict"] == "NEEDS_CHECK"  # 임시 통과가 꺼져 있으면 아무것도 안 붙인다

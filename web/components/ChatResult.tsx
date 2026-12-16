@@ -323,7 +323,7 @@ export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null, 
         <h2>{s(n.verdict?.title) || n.id}</h2>
         {/* 조건 없이 물은 소개 모드(browse)에서는 판정 배지를 달지 않는다(2026-12-15) */}
         {n.verdict && !browse && <span className={`badge ${s(n.verdict.verdict)}`}>{VERDICT[s(n.verdict.verdict)] ?? s(n.verdict.verdict)}</span>}
-        {!browse && <ProvisionalTag on={n.verdict?.provisional} />}
+        {!browse && <ProvisionalTag on={n.verdict?.provisional} structureOk={n.verdict?.structure_ok} />}
       </div>
       <div className="meta">
         {n.verdict?.source ? `출처 ${SOURCE[s(n.verdict.source)] ?? s(n.verdict.source)}` : "출처 미상"}
