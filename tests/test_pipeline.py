@@ -156,6 +156,20 @@ class HousekeepingTests(unittest.TestCase):
         mk("manual_20261125", "PRINT_BODY", 5000)
         self.assertEqual(D.attachment_dir(root).name, "20261124_101546")
 
+    def test_extraction_dir_skips_forms_cache_without_report(self):
+        """운영 서버(2026-12-16): 양식 캐시 extracted/forms가 이름순 마지막이라 최신 추출 폴더로 뽑혀 첨부 청크가 0이 됐다."""
+        from tools.preprocess_notices import extraction_dirs
+
+        root = Path(tempfile.mkdtemp())
+        for n in ("00_manual_20261125", "20261124_094715", "20261124_101546"):
+            (root / n).mkdir()
+            (root / n / "extraction_report.json").write_text('{"items": []}', encoding="utf-8")
+        (root / "forms" / "PBLN_1").mkdir(parents=True)               # 보고서 없는 양식 캐시
+        edir, supp = extraction_dirs(root)
+        self.assertEqual(edir.name, "20261124_101546")
+        self.assertEqual([d.name for d in supp], ["00_manual_20261125"])
+        self.assertEqual(extraction_dirs(Path(tempfile.mkdtemp())), (None, []))
+
 
 class AuraSyncArgsTests(unittest.TestCase):
     def test_prunes_organizations_with_daily_limit(self):
