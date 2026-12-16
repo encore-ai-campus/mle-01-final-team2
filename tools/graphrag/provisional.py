@@ -14,6 +14,9 @@
 - 확인한 조건 하한(2026-12-13 추가, 팀 검토 전): `PROVISIONAL_PASS_MIN_SATISFIED=N`이면 사용자 입력으로 '충족'이 확인된
   구조화 조건이 N개 이상일 때만 올린다. 기본 0은 예전과 같다. 1로 두면 구조화 조건이 하나도 없는 공고(아무것도 확인하지 않은
   공고)는 '확인 필요'로 남는다. 영향 측정: tools/measure_provisional_impact.py
+- 표시 방식(2026-12-16 추가, 사용자 결정·팀 검토 전, 동료 47건 평가 뒤 B안): `PROVISIONAL_PASS_MODE=label`이면 판정을 올리지 않는다.
+  같은 대상에 `verdict=NEEDS_CHECK` 그대로 `structure_ok=true`와 사유 `STRUCTURE_OK`만 붙인다
+  (화면: "구조 조건은 맞음, 본문 확인 필요"). 틀린 '신청 가능'을 만들지 않는다. 기본 `pass`는 예전과 같다
 """
 from __future__ import annotations
 
@@ -24,6 +27,8 @@ from .evaluator import ELIGIBLE, NEEDS_CHECK, SAT
 ENV = "PROVISIONAL_PASS_UNREVIEWED"
 MIN_ENV = "PROVISIONAL_PASS_MIN_SATISFIED"
 REASON = "PROVISIONAL_PASS"
+MODE_ENV = "PROVISIONAL_PASS_MODE"
+LABEL_REASON = "STRUCTURE_OK"
 _TRUE = ("1", "true", "yes", "on")
 
 
@@ -34,6 +39,12 @@ def enabled(env: dict | None = None) -> bool:
 def min_satisfied(env: dict | None = None) -> int:
     raw = (env if env is not None else os.environ).get(MIN_ENV, "").strip()
     return int(raw) if raw.isdigit() else 0
+
+
+def mode(env: dict | None = None) -> str:
+    """pass(기본: 조건 충족으로 올림) 또는 label(확인 필요 그대로 두고 표시만)."""
+    raw = (env if env is not None else os.environ).get(MODE_ENV, "").strip().lower()
+    return "label" if raw == "label" else "pass"
 
 
 def satisfied_count(r: dict) -> int:
@@ -51,6 +62,8 @@ def apply(r: dict, env: dict | None = None) -> dict:
     """평가 결과 하나에 임시 통과를 적용한다. 꺼져 있거나 대상이 아니면 그대로 돌려준다(원본은 바꾸지 않는다)."""
     if not enabled(env) or not eligible_for(r, min_satisfied(env)):
         return r
+    if mode(env) == "label":
+        return {**r, "structure_ok": True, "reasons": [*r["reasons"], LABEL_REASON]}
     return {**r, "verdict": ELIGIBLE, "provisional": True, "verdict_before": NEEDS_CHECK,
             "reasons": [*r["reasons"], REASON]}
 

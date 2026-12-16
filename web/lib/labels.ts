@@ -20,6 +20,7 @@ export const ATTR: Record<string, string> = {
 export const REASON: Record<string, string> = {
   REQ_UNPARSED: "본문·첨부 자격 요건을 아직 검수하지 않음",
   PROVISIONAL_PASS: "요건 검수 전이라 임시로 통과 처리함(자격 요건은 원문에서 확인)",
+  STRUCTURE_OK: "구조 조건은 맞음, 본문 확인 필요",
   UNKNOWN_CONDITION: "입력하지 않았거나 확인할 수 없는 조건이 있음",
   SOFT_CONDITION_UNSATISFIED: "권장 조건 일부를 충족하지 않음",
   SCOPE_VARIES: "세부 사업마다 조건이 달라 원문 확인이 필요함",
