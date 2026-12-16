@@ -2,7 +2,7 @@
 # 일일 데이터 파이프라인을 서버에서 돌리고, 데이터가 바뀌면 API를 다시 띄워 새 데이터를 싣는다(2026-11-30 사용자 결정·팀 검토 전).
 #
 #   bash deploy/aws/pipeline.sh                  # 지금 한 번 돌린다
-#   bash deploy/aws/pipeline.sh --install-cron   # 매일 05:30(KST)에 돌게 ubuntu crontab에 넣는다(이미 있으면 그대로)
+#   bash deploy/aws/pipeline.sh --install-cron   # 매일 05:30(KST) 전체 실행 + 30분마다 변경 확인 실행을 ubuntu crontab에 넣는다(이미 있으면 그대로)
 #   bash deploy/aws/pipeline.sh -- --no-load     # 뒤 인자는 python -m tools.pipeline.daily로 넘긴다
 #
 # 흐름: 파이프라인 컨테이너(API와 같은 이미지, compose 서비스 pipeline) → 성공이면 API 재시작 → /health와
@@ -21,13 +21,18 @@ ROOT="$(pwd)"
 
 if [ "${1:-}" = "--install-cron" ]; then
   LINE="30 20 * * * cd $ROOT && bash deploy/aws/pipeline.sh >> $ROOT/data/pipeline/cron.log 2>&1  # jiwongak-daily (UTC 20:30 = KST 05:30)"
+  # 30분 수집(2026-12-16 멘토링, 사용자 결정·팀 검토 전): 원본이 바뀌었을 때만 정리·적재·API 재시작. 05:30 전체 실행과 겹치면 잠금으로 건너뛴다
+  LINE30="15,45 * * * * cd $ROOT && bash deploy/aws/pipeline.sh -- --if-changed >> $ROOT/data/pipeline/cron.log 2>&1  # jiwongak-30min"
   mkdir -p data/pipeline
-  if crontab -l 2>/dev/null | grep -q "jiwongak-daily"; then
-    echo "== 이미 있음:"; crontab -l | grep "jiwongak-daily"
-  else
-    (crontab -l 2>/dev/null; echo "$LINE") | crontab -
-    echo "== 넣음:"; crontab -l | grep "jiwongak-daily"
-  fi
+  for TAG in jiwongak-daily jiwongak-30min; do
+    if crontab -l 2>/dev/null | grep -q "$TAG"; then
+      echo "== 이미 있음:"; crontab -l | grep "$TAG"
+    else
+      L="$LINE"; [ "$TAG" = "jiwongak-30min" ] && L="$LINE30"
+      (crontab -l 2>/dev/null; echo "$L") | crontab -
+      echo "== 넣음:"; crontab -l | grep "$TAG"
+    fi
+  done
   exit 0
 fi
 [ "${1:-}" = "--" ] && shift
@@ -82,6 +87,10 @@ if [ "$RC" -eq 2 ]; then
   echo "!!!!!!!!!! data/pipeline/runs/의 마지막 report.json(degraded_steps)을 보고 해당 단계를 손으로 다시 돌린다"
 fi
 
+if [ "$RC" -eq 0 ] && [ "$NOW" = "$PREV" ]; then  # --if-changed로 변경 없이 끝났다. API는 그대로
+  echo "== $(date -Is) 변경 없음: ${NOW} 그대로, API 재시작 안 함"
+  exit 0
+fi
 echo "== API 다시 띄움: ${PREV} → ${NOW}"
 API_IMAGE="$IMAGE" "${COMPOSE[@]}" restart api
 if api_check "$NOW"; then
