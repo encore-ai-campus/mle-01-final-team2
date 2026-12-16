@@ -116,14 +116,80 @@ def backfill(old_snapshot: Path, current: Path, today: str, archive: Path = ARCH
             "ids": sorted(add)}
 
 
+ATT_LABELS = ("ELIGIBILITY", "EXCLUSION", "CRITERION", "BENEFIT", "PERIOD", "METHOD")
+
+
+def backfill_attachments(extracted_root: Path, archive: Path = ARCHIVE, apply: bool = False, today: str | None = None) -> dict:
+    """보관 공고 중 첨부 추출본은 있는데 첨부 청크가 하나도 없는 기업마당 공고에 첨부 청크를 만들어 넣는다(한 번 쓰는 복구).
+
+    2026-12-16: 추출 폴더 고르기 버그(12-08~12-16, PR #344로 고침) 동안 정리 단계가 첨부 청크를 만들지 못했다. 그 사이 마감된 공고는
+    `carry_closed`·`split`이 첨부 없는 청크를 그대로 보관소로 옮겨, 추출본이 생긴 뒤에도 첨부 청크가 없었다(보관 공고 156개).
+    청크는 정리 단계(`preprocess_notices.clean_bizinfo`)와 같은 함수·같은 구간 라벨로 만든다. 첨부 청크가 이미 있는 공고는 건드리지 않아
+    다시 돌려도 결과가 같다. apply=False면 세기만 한다.
+    """
+    from tools import preprocess_notices as PN
+
+    edir, supp = PN.extraction_dirs(extracted_root)
+    att: dict[str, list[dict]] = {}
+    for d, manual in ([(edir, False)] if edir else []) + [(x, True) for x in supp]:
+        rp = d / "extraction_report.json"
+        if not rp.exists():
+            continue
+        for it in json.loads(rp.read_text(encoding="utf-8"))["items"]:
+            if it.get("status") in ("OK", "OK_OCR") and it.get("notice_id"):
+                att.setdefault(it["notice_id"], []).append({**it, "_dir": str(d)})
+    notices = {r["notice_id"]: r for r in _jsonl(archive / "notices.jsonl")}
+    chunks = _jsonl(archive / "chunks.jsonl")
+    has_att = {c["notice_id"] for c in chunks if str(c.get("origin") or "").upper().startswith("ATTACHMENT")}
+    new: list[dict] = []
+    filled: dict[str, int] = {}
+    unreadable = 0
+    for nid, items in sorted(att.items()):
+        n = notices.get(nid)
+        if not n or n.get("source_system") != "BIZINFO" or nid in has_att:
+            continue
+        meta = {"is_open": False, "region_concept_ids": n.get("region_concept_ids") or []}
+        got: list[dict] = []
+        for fi, it in enumerate(items):
+            try:
+                t = (Path(it["_dir"]) / it["text_file"]).read_text(encoding="utf-8", errors="ignore")
+            except (OSError, TypeError, KeyError):
+                unreadable += 1
+                continue
+            for sec in it.get("sections") or []:
+                if sec["label"] in ATT_LABELS:
+                    got += PN.chunk(nid, "BIZINFO", f"att_{sec['label'].lower()}@f{fi}-{sec['start']}",
+                                    "ATTACHMENT_OCR" if it["status"] == "OK_OCR" else "ATTACHMENT",
+                                    PN.clean_text(t[sec["start"]:sec["end"]]), meta, {"file": it.get("file"), "start": sec["start"], "end": sec["end"]})
+        if got:
+            new += got
+            filled[nid] = len(got)
+            att_meta = dict(n.get("attachments") or {})
+            att_meta["text_extracted"] = len(items)
+            notices[nid] = {**n, "attachments": att_meta, "attachment_chunks_backfilled_at": today or datetime.now().date().isoformat()}
+    if apply and new:
+        _write(archive / "chunks.jsonl", chunks + new)
+        _write(archive / "notices.jsonl", sorted(notices.values(), key=lambda r: r["notice_id"]))
+    return {"extraction_dir": edir.name if edir else None, "archive_notices": len(notices), "notices_filled": len(filled),
+            "chunks_added": len(new), "unreadable_files": unreadable, "applied": bool(apply and new), "ids": sorted(filled)}
+
+
 if __name__ == "__main__":
     import argparse
 
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("snapshot", type=Path, help="data/cleaned/<날짜> 폴더")
+    ap.add_argument("snapshot", type=Path, nargs="?", help="data/cleaned/<날짜> 폴더")
+    ap.add_argument("--backfill-attachments", action="store_true",
+                    help="보관 공고 중 첨부 청크가 없는 기업마당 공고에 첨부 청크를 넣는다(기본은 세기만, --apply로 쓴다)")
+    ap.add_argument("--apply", action="store_true")
     ap.add_argument("--today", help="기준일 YYYY-MM-DD(기본: 폴더 이름 날짜)")
     ap.add_argument("--backfill-from", type=Path, help="예전 스냅숏 폴더. 거기만 있는 공고를 보관소에 넣는다(split은 하지 않는다)")
     a = ap.parse_args()
+    if a.backfill_attachments:
+        print(json.dumps(backfill_attachments(REPO / "data" / "bizinfo" / "extracted", apply=a.apply), ensure_ascii=False, indent=1))
+        raise SystemExit(0)
+    if a.snapshot is None:
+        ap.error("snapshot 폴더가 필요하다")
     t = a.today or f"{a.snapshot.name[:4]}-{a.snapshot.name[4:6]}-{a.snapshot.name[6:8]}"
     if a.backfill_from:
         print(json.dumps(backfill(a.backfill_from, a.snapshot, t), ensure_ascii=False, indent=1))
