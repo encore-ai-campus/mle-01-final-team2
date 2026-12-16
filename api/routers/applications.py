@@ -3,6 +3,8 @@
   GET  /api/notices/{notice_id}/forms   N-04 공고가 요구하는 서류와 초안을 쓸 수 있는 양식
   POST /api/applications/draft          양식 하나의 초안을 만든다(규칙 → 모델 교정 → 코드 검증, 저장하지 않음)
   POST /api/applications/draft/polish   서술 칸 하나를 모델이 다듬는다(사용자가 누를 때만, 명세 D-03)
+  POST /api/applications/draft/example  칸 하나에 공고에 맞춘 작성 예시를 쓴다(사용자가 그 칸의 버튼을 누를 때만, 2026-12-16)
+  POST /api/applications/draft/fill-preview  칸마다 원본 양식(HWPX)에 들어가는지 미리 본다. 본문 형식은 export와 같다(values 없이)
   POST /api/applications/draft/export   화면에서 확인한 값을 공고 원문 양식 파일에 채워 HWPX로 내려준다(PDF·DOCX는 표로 다시 만든 HWPX)
           본문 = JSON(x-json-length 바이트) + 올린 양식이면 그 파일 바이트(x-file-name). 채우지 못한 칸은 x-fill-report 헤더로 알린다
   POST /api/applications/forms/parse    사용자가 올린 양식 파일에서 항목을 뽑는다(명세 D-04, 파일은 저장하지 않음)
@@ -31,16 +33,18 @@ from ..core.errors import api_error
 from ..dependencies import cleaned_raw, get_form_store, get_llm_router
 from ..dependencies.auth import CurrentUser, get_current_user
 from ..schemas.eligibility import ApplicantProfile
-from ..services.application_draft import DRAFT_TYPES, FormStore, generate_draft, polish_field
+from ..services.application_draft import DRAFT_TYPES, FormStore, example_field, generate_draft, polish_field
 
 router = APIRouter(tags=["applications"])
 
 NOTICE_ID = re.compile(r"^[A-Z0-9_]+:[A-Za-z0-9_\-]{1,60}$")
 MAX_FACTS = 30
 MAX_FACT_CHARS = 2000
+MAX_TABLE_CHARS = 8000
 UPLOAD_PATH = "/api/applications/forms/parse"
 UPLOAD_MAX_BYTES = 4 * 1024 * 1024
 EXPORT_PATH = "/api/applications/draft/export"
+PREVIEW_PATH = "/api/applications/draft/fill-preview"
 EXPORT_MAX_JSON = 256 * 1024
 EXPORT_MAX_BYTES = UPLOAD_MAX_BYTES + EXPORT_MAX_JSON
 
@@ -76,6 +80,9 @@ class DraftRequest(BaseModel):
                                           "예: {'주요 제품': '...', '사업 아이템': '...'}. 서술 항목은 이 내용만 근거로 쓴다")
 
     examples: bool = Field(True, description="조건·회사 정보로 못 채운 빈칸에 공고에 맞춘 작성 예시(EXAMPLE)를 넣는다")
+    extra_fields: list[UploadedField] = Field(default_factory=list, max_length=60,
+                                              description="fill-preview가 양식에서 더 찾은 칸(항목 목록이 놓친 칸, 2026-12-16)")
+    review: bool = Field(True, description="검토 모델로 규칙 결과를 고친다. 양식 화면을 처음 띄울 때는 끈다(속도)")
 
     @field_validator("company_facts")
     @classmethod
@@ -86,6 +93,10 @@ class DraftRequest(BaseModel):
             if len(k) > 60 or len(t) > MAX_FACT_CHARS:
                 raise ValueError(f"company_facts 키는 60자, 값은 {MAX_FACT_CHARS}자까지입니다")
         return v
+
+
+class ExampleRequest(DraftRequest):
+    field_id: str = Field(..., max_length=20)
 
 
 class PolishRequest(DraftRequest):
@@ -130,7 +141,7 @@ async def draft(req: DraftRequest, user: CurrentUser = Depends(get_current_user)
     form = _prepare(req, user, store, [])
     profile = req.profile.model_dump(mode="json", exclude_none=True)
     return await generate_draft(notice=notice_context(req.notice_id), form=form, profile=profile, facts=req.company_facts, llm=llm,
-                                examples=req.examples)
+                                examples=req.examples, review=req.review)
 
 
 @router.post("/api/applications/draft/polish")
@@ -142,6 +153,18 @@ async def polish(req: PolishRequest, user: CurrentUser = Depends(get_current_use
     try:
         return await polish_field(notice=notice, form=form, field_id=req.field_id, profile=profile, facts=req.company_facts,
                                   current_text=req.current_text, instruction=req.instruction, llm=llm)
+    except KeyError:
+        raise api_error(404, "FIELD_NOT_FOUND", "양식에 이 항목이 없습니다.") from None
+
+
+@router.post("/api/applications/draft/example")
+async def example(req: ExampleRequest, user: CurrentUser = Depends(get_current_user), store: FormStore = Depends(get_form_store),
+                  llm=Depends(get_llm_router), notice_context: Callable[[str], dict] = Depends(get_notice_context)) -> dict:
+    form = _prepare(req, user, store, [])
+    profile = req.profile.model_dump(mode="json", exclude_none=True)
+    try:
+        return await example_field(notice=notice_context(req.notice_id), form=form, field_id=req.field_id, profile=profile,
+                                   facts=req.company_facts, llm=llm)
     except KeyError:
         raise api_error(404, "FIELD_NOT_FOUND", "양식에 이 항목이 없습니다.") from None
 
@@ -166,6 +189,11 @@ def _prepare(req: DraftRequest, user: CurrentUser, store: FormStore, extra_texts
             raise api_error(404, "FORM_NOT_FOUND", "이 공고의 양식을 찾지 못했습니다.")
         if form["document_type"] not in DRAFT_TYPES:
             raise api_error(409, "NOT_DRAFTABLE", "신청서·사업계획서 양식만 초안을 만들 수 있습니다.")
+
+    if req.extra_fields:  # 저장된 양식 dict를 바꾸지 않게 복사해서 더한다
+        extras = [{**f.model_dump(exclude_none=True), "extra": True} for f in req.extra_fields]
+        form = {**form, "fields": [*form["fields"], *[e for e in extras if e["id"] not in {f["id"] for f in form["fields"]}]]}
+        form_texts = [*form_texts, *[f.label for f in req.extra_fields]]
 
     limiter = get_limiter()
     limiter.check(user.user_id)
@@ -202,26 +230,32 @@ async def parse_form(request: Request, notice_id: str = Query(..., max_length=80
         raise api_error(503 if e.code == "READER_UNAVAILABLE" else 422, e.code, e.message) from None
 
 
+EXTRA_FACT = re.compile(r"(?:일|일자|년월일|기간)$|주소|소재지|공장|사업장|홈페이지|Fax|팩스|연락처|번호", re.I)
+
+
 class ExportRequest(BaseModel):
     notice_id: str = Field(..., max_length=80)
     form_id: str = Field("", max_length=200)
     form: UploadedForm | None = None
     values: dict[str, str] = Field(default_factory=dict, description="field_id → 화면에서 확인·수정한 글(예시 칸 포함)")
+    extra_fields: list[UploadedField] = Field(default_factory=list, max_length=120, description="fill-preview가 더 찾은 칸")
+    # 같은 파일 안의 다른 서식도 한 번에 채운다(2026-12-16): 공고 첨부는 form_id들, 올린 양식은 서식들
+    more_form_ids: list[str] = Field(default_factory=list, max_length=10)
+    more_forms: list[UploadedForm] = Field(default_factory=list, max_length=10)
 
     @field_validator("values")
     @classmethod
     def _limit(cls, v: dict[str, str]) -> dict[str, str]:
-        if len(v) > 300 or any(len(k) > 20 or len(t) > MAX_FACT_CHARS for k, t in v.items()):
-            raise ValueError("values는 300칸, 칸마다 2000자까지입니다")
+        # 표 칸은 행·열 값을 JSON 하나로 보낸다(2026-12-16) — 그래서 칸 하나는 8000자까지
+        if len(v) > 300 or any(len(k) > 20 or len(t) > MAX_TABLE_CHARS for k, t in v.items()):
+            raise ValueError("values는 300칸, 칸마다 8000자까지입니다")
         return v
 
 
-@router.post(EXPORT_PATH)
-async def export_draft(request: Request, user: CurrentUser = Depends(get_current_user), store: FormStore = Depends(get_form_store)) -> Response:
-    from pathlib import Path as _P
-
-    from ..core.ratelimit import get_chat_limiter, get_limiter
-    from ..services.form_export import export_form, form_files_dir
+async def _read_form_body(request: Request, user: CurrentUser, store: FormStore) -> tuple[ExportRequest, bytes, str, list, list, str]:
+    """export·fill-preview 공통 본문: JSON(x-json-length 바이트) + 올린 양식이면 그 파일. → (요청, 파일, 확장자, 칸, 같은 파일 칸, 파일 이름)"""
+    from ..core.ratelimit import get_limiter
+    from ..services.form_export import form_files_dir
     from ..services.form_upload import UploadError, check_file
 
     body = await request.body()
@@ -247,21 +281,68 @@ async def export_draft(request: Request, user: CurrentUser = Depends(get_current
             ext = check_file(name, data)
         except UploadError as e:
             raise api_error(422, e.code, e.message) from None
-        fields = [f.model_dump(exclude_none=True) for f in req.form.fields]
-        file_fields, file_name = fields, name
-    else:
-        form = store.by_id.get(req.form_id)
-        if not form or form["notice_id"] != req.notice_id:
-            raise api_error(404, "FORM_NOT_FOUND", "이 공고의 양식을 찾지 못했습니다.")
-        if form["document_type"] not in DRAFT_TYPES:
-            raise api_error(409, "NOT_DRAFTABLE", "신청서·사업계획서 양식만 채울 수 있습니다.")
-        root = form_files_dir().resolve()
-        src = (root / (form.get("saved_as") or "")).resolve()
-        if not form.get("saved_as") or root not in src.parents or not src.is_file():
-            raise api_error(404, "FORM_FILE_MISSING", "서버에 이 양식의 원본 파일이 없습니다. 공고 원문에서 양식을 받아 '양식 넣기'로 올려 주세요.")
-        data, ext = src.read_bytes(), src.suffix.lower().lstrip(".")
-        fields, file_fields, file_name = form["fields"], store.file_fields.get(form["saved_as"], form["fields"]), form["file_name"]
+        fields = [f.model_dump(exclude_none=True) for uf in [req.form, *req.more_forms] for f in uf.fields]
+        if len({f["id"] for f in fields}) != len(fields):
+            raise api_error(422, "INVALID_BODY", "서식 항목 id가 겹칩니다.")
+        return req, data, ext, [*fields, *_extras(req, fields)], [*fields, *_extras(req, fields)], name
+    form = store.by_id.get(req.form_id)
+    if not form or form["notice_id"] != req.notice_id:
+        raise api_error(404, "FORM_NOT_FOUND", "이 공고의 양식을 찾지 못했습니다.")
+    if form["document_type"] not in DRAFT_TYPES:
+        raise api_error(409, "NOT_DRAFTABLE", "신청서·사업계획서 양식만 채울 수 있습니다.")
+    root = form_files_dir().resolve()
+    src = (root / (form.get("saved_as") or "")).resolve()
+    if not form.get("saved_as") or root not in src.parents or not src.is_file():
+        raise api_error(404, "FORM_FILE_MISSING", "서버에 이 양식의 원본 파일이 없습니다. 공고 원문에서 양식을 받아 '양식 넣기'로 올려 주세요.")
+    file_fields = store.file_fields.get(form["saved_as"], form["fields"])
+    fields = list(form["fields"])
+    for fid in dict.fromkeys(req.more_form_ids):  # 같은 원본 파일의 다른 신청서·계획서만
+        more = store.by_id.get(fid)
+        if fid == req.form_id:
+            continue
+        if not more or more.get("saved_as") != form["saved_as"] or more["document_type"] not in DRAFT_TYPES:
+            raise api_error(404, "FORM_NOT_FOUND", "같은 파일의 양식이 아닙니다.")
+        fields += more["fields"]
+    return (req, src.read_bytes(), src.suffix.lower().lstrip("."), [*fields, *_extras(req, file_fields)],
+            [*file_fields, *_extras(req, file_fields)], form["file_name"])
 
+
+def _extras(req: ExportRequest, known: list) -> list[dict]:
+    """화면에서 더한 칸. 이미 있는 항목 id와 겹치면 뺀다."""
+    ids = {f["id"] for f in known}
+    return [{**f.model_dump(exclude_none=True), "extra": True} for f in req.extra_fields if f.id not in ids]
+
+
+@router.post(PREVIEW_PATH)
+async def fill_preview(request: Request, user: CurrentUser = Depends(get_current_user), store: FormStore = Depends(get_form_store)) -> dict:
+    """칸마다 원본 양식에 들어가는지(fillable)와 못 들어가는 이유(skipped). 값은 받지 않는다."""
+    from ..core.ratelimit import get_chat_limiter
+    from ..services.form_export import preview_fill
+    from ..services.form_upload import UploadError
+
+    _, data, ext, fields, file_fields, _ = await _read_form_body(request, user, store)
+    get_chat_limiter().hit(user.user_id)  # 파일 변환도 서버 자원을 쓴다
+    from ..services.application_draft import _example_target
+
+    try:
+        out = await run_in_threadpool(preview_fill, data, ext, fields, file_fields)
+    except UploadError as e:
+        raise api_error(503 if e.code == "READER_UNAVAILABLE" else 422, e.code, e.message) from None
+    for e in out.get("extra_fields", []):  # 개인정보 칸(대표자 등)·날짜·주소 칸은 AI 예시를 쓰지 않는다(회사마다 사실만 들어간다)
+        e["can_example"] = (_example_target({**e, "field_id": e["id"], "status": "BLANK"})
+                            and not EXTRA_FACT.search(re.sub(r"\s+", "", e["label"])))
+    return out
+
+
+@router.post(EXPORT_PATH)
+async def export_draft(request: Request, user: CurrentUser = Depends(get_current_user), store: FormStore = Depends(get_form_store)) -> Response:
+    from pathlib import Path as _P
+
+    from ..core.ratelimit import get_chat_limiter
+    from ..services.form_export import export_form
+    from ..services.form_upload import UploadError
+
+    req, data, ext, fields, file_fields, file_name = await _read_form_body(request, user, store)
     get_chat_limiter().hit(user.user_id)  # 파일 변환도 서버 자원을 쓴다
     try:
         out, report = await run_in_threadpool(export_form, data, ext, fields, file_fields, req.values)

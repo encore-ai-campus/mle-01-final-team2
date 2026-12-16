@@ -238,6 +238,229 @@ class ExampleTests(unittest.TestCase):
         self.assertEqual((d["example"]["status"], d["counts"]["EXAMPLE"]), ("UNAVAILABLE", 0))
 
 
+class ExampleOneTests(unittest.TestCase):
+    """칸 하나 AI 예시(사용자가 칸의 버튼을 누를 때, 2026-12-16)."""
+
+    def setUp(self):
+        self.form = ad.FormStore(ROWS).by_id["ATT:abc:p1"]
+        self.notice = {"title": "수출멘토링", "text": "기업당 최대 500만원"}
+
+    def one(self, field_id, llm, profile=None):
+        return run(ad.example_field(notice=self.notice, form=self.form, field_id=field_id, profile=profile or {}, facts={}, llm=llm))
+
+    def test_ok_and_only_that_field_sent(self):
+        llm = FakeLLM(examples={"p1-f07": "○○ 분야 부품"})
+        d = self.one("p1-f07", llm)
+        self.assertEqual((d["example"], d["status"], d["text"]), ("OK", "EXAMPLE", "○○ 분야 부품"))
+        prompt = llm.calls[-1][1][1]["content"]
+        self.assertIn("p1-f07", prompt)
+        self.assertNotIn("p1-f03", prompt)  # 다른 칸은 보내지 않는다
+
+    def test_wrong_field_id_from_model_still_used(self):
+        d = self.one("p1-f07", FakeLLM(examples={"f7": "○○ 부품"}))  # 작은 모델이 field_id를 틀려도 칸 하나면 그 칸 답으로 본다
+        self.assertEqual((d["example"], d["text"]), ("OK", "○○ 부품"))
+
+    def test_auto_field_can_be_replaced(self):
+        d = self.one("p1-f03", FakeLLM(examples={"p1-f03": "○○명"}), profile=PROFILE)
+        self.assertEqual((d["example"], d["status"]), ("OK", "EXAMPLE"))
+
+    def test_not_allowed_empty_unavailable(self):
+        llm = FakeLLM(examples={"p1-f01": "가짜 회사"})
+        self.assertEqual(self.one("p1-f01", llm)["example"], "NOT_ALLOWED")  # 기업명(직접 입력)
+        self.assertEqual(self.one("p1-f06", llm)["example"], "NOT_ALLOWED")  # 보기 칸
+        self.assertEqual(len(llm.calls), 0)
+        self.assertEqual(self.one("p1-f07", FakeLLM(examples={}))["example"], "EMPTY")
+        self.assertEqual(self.one("p1-f07", FakeLLM(fail=True))["example"], "UNAVAILABLE")
+        self.assertEqual(self.one("p1-f07", None)["example"], "UNAVAILABLE")
+        with self.assertRaises(KeyError):
+            self.one("nope", llm)
+
+
+class EchoAndSlotTests(unittest.TestCase):
+    """AI 예시 되돌림 거르기, 같은 이름 칸 고르기, 띄어 쓴 영어 항목 이름(2026-12-16)."""
+
+    def test_is_echo(self):
+        f = {"label": "제 품 경쟁력", "hint": "※ 경쟁제품 대비 품질 및 가격경쟁력"}
+        self.assertTrue(ad.is_echo("제품 경쟁력", f))
+        self.assertTrue(ad.is_echo("경쟁제품 대비 품질 및 가격경쟁력", f))
+        self.assertTrue(ad.is_echo("○○", f))
+        self.assertFalse(ad.is_echo("○○ 소재로 경쟁 제품보다 가볍고 가격이 낮습니다.", f))
+
+    def test_echo_retried_then_empty(self):
+        form = ad.FormStore(ROWS).by_id["ATT:abc:p2"]
+        llm = FakeLLM(examples={"p2-f01": "제품특성"})
+        d = run(ad.example_field(notice={}, form=form, field_id="p2-f01", profile={}, facts={}, llm=llm))
+        self.assertEqual((d["example"], len(llm.calls)), ("EMPTY", 2))  # 되돌림이면 한 번 더 묻고, 그래도면 비운다
+
+    def test_polish_label_only_is_no_input(self):
+        form = ad.FormStore(ROWS).by_id["ATT:abc:p2"]
+        llm = FakeLLM(polish="x")
+        d = run(ad.polish_field(notice={}, form=form, field_id="p2-f01", profile={}, facts={}, current_text="제품 특성", llm=llm))
+        self.assertEqual((d["polish"], llm.calls), ("NO_INPUT", []))
+
+    def test_pin_slots(self):
+        from api.services.form_export import pin_slots, plan_fill
+        F = [{"id": "a", "label": "부서/직위", "group": "담당자"}, {"id": "b", "label": "전화", "group": "담당자"}]
+        T = [{"key": "전화", "index": 0, "label": "전화", "target": {"table": 0, "row": 5, "col": 12}},
+             {"key": "전화", "index": 1, "label": "전화", "target": {"table": 0, "row": 7, "col": 12}},
+             {"key": "부서/직위", "index": 0, "label": "부서/직위", "target": {"table": 0, "row": 14, "col": 8}},
+             {"key": "전화", "index": 2, "label": "전  화", "target": {"table": 0, "row": 15, "col": 3}}]
+        self.assertEqual(pin_slots(F, F, T, {"전화": ["", "", ""]}), {"b": 2})
+        self.assertEqual(pin_slots(F, F, T, {"전화": ["(국번)", "", ""]}), {})  # 앞 칸에 글자가 있으면 지우지 않게 고르지 않는다
+        fill, skipped = plan_fill(F, F, {"b": "031-1"}, {"전화": 3, "부서/직위": 1}, {"b": 2})
+        self.assertEqual((fill, skipped), ({"전화": ["", "", "031-1"]}, []))
+
+    def test_fix_spaced_labels(self):
+        import tempfile
+        import zipfile
+
+        from api.services.form_export import fix_spaced_labels
+        tmp = Path(tempfile.mkdtemp())
+        src = tmp / "a.hwpx"
+        with zipfile.ZipFile(src, "w") as z:
+            z.writestr("mimetype", "application/hwp+zip")
+            z.writestr("Contents/section0.xml", "<hp:t>E - mail</hp:t><hp:t>메일 E - mail 안내</hp:t>")
+        out = fix_spaced_labels(src, ["E - mail", "성명"], tmp)
+        xml = zipfile.ZipFile(out).read("Contents/section0.xml").decode()
+        self.assertEqual(xml, "<hp:t>E-mail</hp:t><hp:t>메일 E - mail 안내</hp:t>")  # 칸 글자 전체가 그 이름일 때만
+        self.assertEqual(fix_spaced_labels(src, ["성명"], tmp), src)
+
+
+class ExampleRoleTests(unittest.TestCase):
+    def test_example_role(self):
+        self.assertEqual(ad.example_role(SimpleNamespace(roles={"draft_example": ["openai_default"]})), "draft_example")
+        self.assertEqual(ad.example_role(SimpleNamespace(roles={"draft": ["vllm_primary"]})), "draft")  # 평가 설정 등
+        self.assertEqual(ad.example_role(object()), "draft")
+
+
+class NoReviewTests(unittest.TestCase):
+    def test_review_off_skips_model(self):
+        form = ad.FormStore(ROWS).by_id["ATT:abc:p1"]
+        llm = FakeLLM()
+        d = run(ad.generate_draft(notice={}, form=form, profile={}, facts={}, llm=llm, review=False))
+        self.assertEqual((d["review"]["status"], llm.calls), ("NOT_RUN", []))  # 화면을 처음 띄울 때는 모델을 부르지 않는다
+
+
+class ExtraCellTests(unittest.TestCase):
+    """양식 항목 목록이 놓친 칸·묶음 제목·서식마다 같은 값(2026-12-16)."""
+
+    CELLS = [{"label": "업 체 명", "value": "", "row": 0, "col": 1}, {"label": "대 표 자", "value": "", "row": 0, "col": 3},
+             {"label": "소\n재\n지", "value": "", "row": 1, "col": 0}, {"label": "본 사", "value": "(우 : )", "row": 1, "col": 1},
+             {"label": "공 장", "value": "", "row": 2, "col": 1}, {"label": "백만원", "value": "", "row": 3, "col": 4},
+             {"label": "업 체 명", "value": "", "row": 0, "col": 0}, {"label": "대 표 자", "value": "", "row": 0, "col": 1}]
+
+    def test_display(self):
+        from api.services.form_export import _display
+        self.assertEqual((_display("대 표 자"), _display("소\n재\n지"), _display("송파구  사업자등록일")),
+                         ("대표자", "소재지", "송파구 사업자등록일"))
+
+    def test_group_headers(self):
+        from api.services.form_export import group_headers
+        F = [{"id": "s", "label": "소재지"}, {"id": "h", "label": "본사"}, {"id": "f", "label": "공장"}]
+        self.assertEqual(group_headers(F, {"소재지": 0, "본사": 1, "공장": 1}, self.CELLS), {"s": ["h", "f"]})
+
+    def test_side_targets(self):
+        from api.services.form_export import _segments, side_targets
+        rows = _segments(self.CELLS)
+        T = [{"key": "업체명", "index": 0, "label": "업 체 명", "target": {"row": 0, "col": 2}},
+             {"key": "업체명", "index": 1, "label": "업 체 명", "target": None},  # 쓸 칸이 없는 라벨은 판단에서 뺀다
+             {"key": "대표자", "index": 0, "label": "대 표 자", "target": {"row": 0, "col": 4}},
+             {"key": "대표자", "index": 1, "label": "대 표 자", "target": {"row": 1, "col": 1}}]  # 표 머리글: 아래 칸
+        self.assertEqual(side_targets(T, rows), {"업체명": [True, None], "대표자": [True, False]})
+
+    def test_same_value_everywhere(self):
+        from api.services.form_export import plan_fill
+        F = [{"id": "a", "label": "기업명"}]
+        fill, _ = plan_fill(F, F, {"a": "가나"}, {"기업명": 3}, {}, {"기업명"})
+        self.assertEqual(fill, {"기업명": "가나"})  # 한 값: kordoc이 첫 칸과 빈 칸에 쓴다
+        fill, skipped = plan_fill(F, F, {"a": "가나"}, {"기업명": 3}, {}, set())  # 표 머리글이 섞이면 한 값으로 넘기지 않는다
+        self.assertEqual((fill, len(skipped)), ({}, 1))
+
+
+class TickTests(unittest.TestCase):
+    """보기 칸 □→■(2026-12-16)."""
+
+    def _hwpx(self, body: str) -> Path:
+        import tempfile
+        import zipfile
+        src = Path(tempfile.mkdtemp()) / "a.hwpx"
+        with zipfile.ZipFile(src, "w") as z:
+            z.writestr("mimetype", "application/hwp+zip")
+            z.writestr("Contents/section0.xml", body)
+        return src
+
+    def test_tick(self):
+        import zipfile
+
+        from api.services.form_export import tick_choices, tickable_choices
+        src = self._hwpx("<hp:t> 운전□ / 시설□ </hp:t><hp:t>□ 대기업</hp:t><hp:t>여□</hp:t><hp:t>여□</hp:t>")
+        F = [{"id": "a", "label": "자금", "options": ["운전", "시설"]}, {"id": "b", "label": "규모", "options": ["대기업"]},
+             {"id": "c", "label": "x", "options": ["여"]}]
+        self.assertEqual(tickable_choices(src, F, src.parent), {"a", "b"})  # 두 곳에 있는 '여□'는 고르지 않는다
+        self.assertEqual(tick_choices(src, {"a": ["시설"], "c": ["여"]}), {"a"})
+        xml = zipfile.ZipFile(src).read("Contents/section0.xml").decode()
+        self.assertIn("운전□ / 시설■", xml)
+        self.assertEqual(xml.count("여□"), 2)
+
+
+def _tc(r: int, c: int, text: str = "", cs: int = 1) -> str:
+    run = f'<hp:run charPrIDRef="5"><hp:t>{text}</hp:t></hp:run>' if text else '<hp:run charPrIDRef="5"/>'
+    return (f'<hp:tc><hp:subList><hp:p>{run}<hp:linesegarray><hp:lineseg/></hp:linesegarray></hp:p></hp:subList>'
+            f'<hp:cellAddr colAddr="{c}" rowAddr="{r}"/><hp:cellSpan colSpan="{cs}" rowSpan="1"/></hp:tc>')
+
+
+def _tbl(rows: list[list[str]]) -> str:
+    return "<hp:tbl>" + "".join("<hp:tr>" + "".join(_tc(r, c, x) for c, x in enumerate(row)) + "</hp:tr>" for r, row in enumerate(rows)) + "</hp:tbl>"
+
+
+SEC = '<hs:sec xmlns:hs="urn:s" xmlns:hp="urn:p">{}</hs:sec>'
+
+
+class TableTests(unittest.TestCase):
+    """표 칸: 머리글이 한 곳인 표의 빈 행·이름 행에 쓴다(2026-12-16)."""
+
+    def _hwpx(self, body: str) -> Path:
+        return TickTests._hwpx(self, SEC.format(body))
+
+    def test_free_rows_and_serial(self):
+        import json
+        import zipfile
+
+        from api.services.form_export import fill_tables, table_shapes
+        src = self._hwpx(_tbl([["연번", "수여기관명", "포 상 명"], ["1", "", ""], ["2", "예) 중기부", ""], ["3", "", "( )"], ["합계", "", ""]]))
+        F = [{"id": "t", "label": "포상", "kind": "table", "columns": ["연번", "수여기관명", "포상명"]}]
+        shape = table_shapes(src, F)["t"]
+        self.assertEqual((shape["capacity"], shape["skip"], shape["rows"]), (2, [0], None))  # 예시가 든 2행·합계 행은 빼고 1·3행
+        n = fill_tables(src, F, {"t": json.dumps([["", "중기부", "우수상"], ["", "구청", "모범"]], ensure_ascii=False)})
+        self.assertEqual(n, {"t": 4})
+        xml = zipfile.ZipFile(src).read("Contents/section0.xml").decode()
+        self.assertIn("중기부</hp:t>", xml.split("예) 중기부")[0])  # 1행에 쓰고
+        self.assertIn("구청", xml)
+        cell = xml.split("구청")[1].split("</hp:tc>")[0]
+        self.assertNotIn("lineseg", cell)  # 쓴 칸은 줄 배치 정보를 지운다(한글이 다시 만든다)
+        self.assertIn("예) 중기부", xml)  # 글자가 있는 칸은 그대로
+
+    def test_named_rows_and_unit(self):
+        import json
+        import zipfile
+
+        from api.services.form_export import fill_tables, table_shapes
+        src = self._hwpx(_tbl([["구 분", "2024년", "2025년"], ["매출액", "백만원", "백만원"], ["직원", "", ""]]))
+        F = [{"id": "t", "label": "현황", "kind": "table", "columns": ["구분", "2024년", "2025년"], "rows": ["매출액", "직원", "수출액"]}]
+        self.assertEqual(table_shapes(src, F)["t"]["rows"], ["매출액", "직원"])  # 양식에 없는 행 이름은 뺀다
+        fill_tables(src, F, {"t": json.dumps([["직원", "5", "7"], ["매출액", "120", ""]], ensure_ascii=False)})
+        xml = zipfile.ZipFile(src).read("Contents/section0.xml").decode()
+        self.assertIn(">120백만원<", xml)  # 단위만 있던 칸은 숫자 뒤에 단위를 붙인다
+        self.assertIn(">5<", xml)
+        self.assertEqual(xml.count("백만원"), 2)
+
+    def test_duplicate_header_not_filled(self):
+        from api.services.form_export import table_shapes
+        t = _tbl([["업체명", "거래품목"], ["", ""]])
+        src = self._hwpx(t + t)
+        self.assertEqual(table_shapes(src, [{"id": "t", "label": "x", "kind": "table", "columns": ["업체명", "거래품목"]}]), {})
+
+
 class ExportPlanTests(unittest.TestCase):
     """원본 양식에 채울 값 고르기(kordoc 없이). 같은 이름 칸이 여러 곳이면 위치가 분명할 때만 채운다."""
 
@@ -300,6 +523,14 @@ class ApiTests(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()["text"]), (200, "산업용 센서입니다."))
         r = self.c.post("/api/applications/draft/polish", json={"notice_id": NID, "form_id": "ATT:abc:p2", "field_id": "p9-f99", "company_facts": FACTS})
         self.assertEqual((r.status_code, r.json()["detail"]["error"]["code"]), (404, "FIELD_NOT_FOUND"))
+
+    def test_example_one(self):
+        self.llm.examples = {"p2-f01": "○○ 제품의 특성입니다."}
+        r = self.c.post("/api/applications/draft/example", json={"notice_id": NID, "form_id": "ATT:abc:p2", "field_id": "p2-f01"})
+        self.assertEqual((r.status_code, r.json()["example"], r.json()["text"]), (200, "OK", "○○ 제품의 특성입니다."))
+        self.assertIn("기업당 500만원", self.llm.calls[-1][1][1]["content"])  # 공고 원문을 근거로 넘긴다
+        r = self.c.post("/api/applications/draft/example", json={"notice_id": NID, "form_id": "ATT:abc:p2", "field_id": "zz"})
+        self.assertEqual(r.status_code, 404)
 
     def test_draft_errors(self):
         r = self.c.post("/api/applications/draft", json={"notice_id": NID, "form_id": "ATT:abc:p3"})
@@ -446,6 +677,36 @@ class ExportApiTests(unittest.TestCase):
         from urllib.parse import unquote
         self.assertEqual(self.json.loads(unquote(r.headers["x-fill-report"]))["skipped"], ["p1-f02"])
         self.assertEqual(self.calls[0][:3], ("hwp", 9, 12))  # 같은 파일의 모든 서식 항목으로 칸 순서를 맞춘다
+
+    def test_fill_preview(self):
+        from unittest import mock
+
+        from api.services import form_export
+        seen = []
+
+        def fake_preview(data, ext, fields, file_fields):
+            seen.append((ext, len(fields), len(file_fields)))
+            return {"fillable": ["p1-f03"], "skipped": [{"field_id": "p1-f02", "label": "대표자", "reason": "x"}], "rebuilt": False}
+
+        with mock.patch.object(form_export, "preview_fill", fake_preview):
+            j = self.json.dumps({"notice_id": NID, "form_id": "ATT:abc:p1"}).encode()
+            r = self.c.post("/api/applications/draft/fill-preview", content=j,
+                            headers={"content-type": "application/octet-stream", "x-json-length": str(len(j))})
+        self.assertEqual((r.status_code, r.json()["fillable"]), (200, ["p1-f03"]), r.text)
+        self.assertEqual(seen, [("hwp", 9, 12)])
+
+    def test_extra_fields_sent_back(self):
+        r = self.post({"notice_id": NID, "form_id": "ATT:abc:p1", "values": {"k-01": "홍길동"},
+                       "extra_fields": [{"id": "k-01", "label": "대 표 자"}, {"id": "p1-f01", "label": "중복"}]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.calls[-1][:3], ("hwp", 10, 13))  # 더한 칸은 항목 목록 양쪽에 붙고, 이미 있는 id는 빠진다
+
+    def test_more_forms_same_file(self):
+        r = self.post({"notice_id": NID, "form_id": "ATT:abc:p1", "more_form_ids": ["ATT:abc:p2"], "values": {"p1-f01": "가"}})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertGreater(self.calls[-1][1], 9)  # 서식 2의 칸도 같이 채운다
+        r = self.post({"notice_id": NID, "form_id": "ATT:abc:p1", "more_form_ids": ["ATT:abc:p3"], "values": {}})
+        self.assertEqual(r.status_code, 404)  # 동의서는 함께 채우지 않는다
 
     def test_uploaded_form_and_errors(self):
         form = {"form_id": "UPLOAD:0123456789ab:p1", "name": "신청서", "document_type": "APPLICATION", "fields": [{"id": "p1-f01", "label": "주요상품"}]}
