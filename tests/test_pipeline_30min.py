@@ -55,6 +55,14 @@ class EngineDateTests(unittest.TestCase):
 
 
 class ScriptTests(unittest.TestCase):
+    def test_pipeline_sh_alerts_on_index_lag(self):
+        """2026-12-16: 색인 단계만 실패하면 서비스는 계속 돈다. API를 새 데이터로 띄운 뒤 /health/index로 밀림을 알린다."""
+        sh = (ROOT / "deploy/aws/pipeline.sh").read_text(encoding="utf-8")
+        self.assertIn("/health/index", sh)
+        ok = sh.index("새 데이터 ${NOW}로 서비스 중")
+        self.assertLess(ok, sh.index('IDX="$(index_check)"'))
+        self.assertIn("벡터 색인 밀림", sh)
+
     def test_pipeline_sh_installs_30min_and_skips_restart(self):
         sh = (ROOT / "deploy/aws/pipeline.sh").read_text(encoding="utf-8")
         self.assertIn("jiwongak-30min", sh)
