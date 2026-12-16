@@ -68,6 +68,12 @@ roles:
   draft:              # 신청 문서 초안의 서술 항목(사용자가 준 회사 정보만 근거). 2026-12-08 추가, 외부 모델 사용 여부는 팀 검토 전
     primary: vllm_primary
     fallbacks: [vllm_alt, openai_default]
+  draft_example:      # 신청서 칸 하나의 AI 작성 예시(사용자가 누를 때만). 9B가 칸 이름 되풀이·'○○'만 쓰는 일이 잦아 OpenAI 먼저(2026-12-16 사용자 결정, 팀 공유 필요).
+    primary: openai_default   # 보내는 것: 공고 원문·내 기업 조건 요약·칸 이름과 안내. 기업명·대표자·연락처 칸은 보내지 않는다
+    fallbacks: [vllm_primary, vllm_alt]
+  form_fields:        # 양식 칸 정리(api/services/form_fields_llm.py, tools/build_form_fields_llm.py). 2026-12-16 사용자 결정, 팀 검토 전.
+    primary: openai_default   # 공고 첨부 양식(공개 자료)만 보낸다. 팀장님 LoRA 어댑터가 나오면 vLLM provider(어댑터 모델 이름)로 바꿔 같은 평가로 비교
+    fallbacks: []             # 실패한 파일은 규칙 추출 결과를 그대로 쓴다
   route:              # 오케스트레이터의 의도 분류 보조·질의 재작성(질문 문장만 보낸다). 실패하면 규칙 라우팅으로 내린다
     primary: vllm_primary
     fallbacks: [vllm_alt, openai_default]

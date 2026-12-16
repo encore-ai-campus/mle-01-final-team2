@@ -997,3 +997,36 @@ label.file-pick.disabled { opacity: 0.6; cursor: default; }
 .not-found { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 72px 16px; gap: 6px; }
 .not-found h1 { margin: 12px 0 0; }
 .not-found .row { justify-content: center; margin-top: 14px; }
+
+/* 신청서 작성(SCR-04, 2026-12-16): 양식처럼 '항목 | 내용' 두 칸 표로 보여 준다 */
+.form-sheet { margin-top: 16px; border: 1px solid var(--line-strong); border-radius: var(--r-md); overflow: hidden; }
+.form-sheet .fs-form { background: var(--bg-soft); color: var(--text); font-weight: 800; padding: 10px 14px; font-size: 16px; border-top: 2px solid var(--navy); }
+.form-sheet > div:first-child > .fs-form { border-top: 0; }
+.form-sheet.manual { border-style: dashed; }
+.form-sheet.manual .fs-label { background: transparent; }
+.form-sheet .fs-section { background: var(--navy); color: var(--on-accent); font-weight: 700; padding: 8px 14px; font-size: 15px; }
+.form-sheet .fs-row { display: grid; grid-template-columns: 200px 1fr; border-top: 1px solid var(--line); }
+.form-sheet > div:first-child > .fs-row { border-top: 0; }
+.form-sheet .fs-label { background: var(--bg-soft); border-right: 1px solid var(--line); padding: 10px 12px; font-weight: 600; font-size: 14px; word-break: keep-all; }
+.form-sheet .fs-group { display: block; font-size: var(--fs-xs, 12px); color: var(--muted); font-weight: 500; }
+.form-sheet .fs-req { color: var(--bad); margin-left: 3px; }
+.form-sheet .fs-value { padding: 8px 12px; min-width: 0; }
+.form-sheet .fs-value input, .form-sheet .fs-value textarea { width: 100%; margin-top: 0; }
+.form-sheet .fs-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.form-sheet .fs-tools .btn.small { padding: 3px 10px; font-size: 13px; min-height: 0; }
+/* 표 칸(2026-12-16): 양식의 표 머리글 그대로, 칸마다 입력 */
+.form-sheet .fs-row.table { grid-template-columns: 200px 1fr; }
+.form-sheet .fs-table-wrap { overflow-x: auto; }
+.form-sheet .fs-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.form-sheet .fs-table th, .form-sheet .fs-table td { border: 1px solid var(--line); padding: 4px; text-align: left; vertical-align: middle; }
+.form-sheet .fs-table thead th { background: var(--bg-soft); font-weight: 600; white-space: nowrap; }
+.form-sheet .fs-table tbody th { font-weight: 500; white-space: nowrap; }
+.form-sheet .fs-table td input { width: 100%; min-width: 80px; margin: 0; padding: 4px 6px; }
+.form-sheet .fs-table td.muted { text-align: center; width: 40px; }
+.form-sheet .fs-table .fs-table-del { width: 56px; text-align: center; border-color: transparent; }
+.form-sheet .fs-file { font-size: 12px; color: var(--warn); }
+.form-sheet .fs-file.ok { color: var(--ok); }
+@media (max-width: 640px) {
+  .form-sheet .fs-row { grid-template-columns: 1fr; }
+  .form-sheet .fs-label { border-right: 0; border-bottom: 1px solid var(--line); }
+}

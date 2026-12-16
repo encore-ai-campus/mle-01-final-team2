@@ -80,11 +80,12 @@ def create_app() -> FastAPI:
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"])
     from .core.security import BodyLimitMiddleware
 
-    from .routers.applications import EXPORT_MAX_BYTES, EXPORT_PATH, UPLOAD_MAX_BYTES, UPLOAD_PATH
+    from .routers.applications import EXPORT_MAX_BYTES, EXPORT_PATH, PREVIEW_PATH, UPLOAD_MAX_BYTES, UPLOAD_PATH
 
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes,
                        path_limits={UPLOAD_PATH: max(UPLOAD_MAX_BYTES, settings.max_body_bytes),
-                                    EXPORT_PATH: max(EXPORT_MAX_BYTES, settings.max_body_bytes)})  # 본문 상한(로그인 확인 전에 큰 본문을 읽지 않게)
+                                    EXPORT_PATH: max(EXPORT_MAX_BYTES, settings.max_body_bytes),
+                                    PREVIEW_PATH: max(EXPORT_MAX_BYTES, settings.max_body_bytes)})  # 본문 상한(로그인 확인 전에 큰 본문을 읽지 않게)
 
     from .core.memory import maybe_trim
 

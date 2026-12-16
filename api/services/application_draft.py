@@ -203,7 +203,7 @@ def plan_field(field: dict, profile: Mapping[str, Any], facts: Mapping[str, str]
     out = {"field_id": field["id"], "label": label, "kind": field.get("kind"), "group": field.get("group"),
            "section": field.get("section"), "options": field.get("options"), "unit": field.get("unit"),
            "columns": field.get("columns"), "rows": field.get("rows"), "hint": field.get("hint"),
-           "required": bool(field.get("required"))}
+           "required": bool(field.get("required")), "display": field.get("display")}  # display: 모델 칸 정리의 화면 이름(form_fields_llm)
     out = {k: v for k, v in out.items() if v not in (None, [], "")} | {"field_id": field["id"], "label": label}
     for attr, pat in PROFILE_RULES:
         if pat.search(lk) and not PROFILE_EXCLUDE.search(lk):
@@ -373,34 +373,40 @@ def _checks(fields: list[dict]) -> list[dict]:
 
 
 async def generate_draft(*, notice: Mapping[str, Any], form: Mapping[str, Any], profile: Mapping[str, Any],
-                         facts: Mapping[str, str], llm=None, role: str = "draft", examples: bool = False) -> dict:
+                         facts: Mapping[str, str], llm=None, role: str = "draft", examples: bool = False,
+                         review: bool = True) -> dict:
     """① 규칙으로 채운다 → ② 모델이 틀린 곳만 고침을 낸다 → ③ 코드가 허용된 고침만 반영한다.
     모델은 새 문장·숫자를 만들 수 없다(fill_from_input은 입력과 글자 그대로 같아야 통과). llm이 없거나 실패하면 ①만 돌려준다."""
     fields = [plan_field(f, profile, facts) for f in form.get("fields") or []]
-    review = {"status": "NOT_RUN", "applied": [], "rejected": []}
-    if llm is not None and fields:
+    # 칸마다 [AI 예시로 채우기]를 보일지. 검토 모델의 mark_manual과 상관없이 규칙(개인정보·보기·표 제외)으로 정한다(2026-12-16)
+    for f in fields:
+        f["can_example"] = _example_target({**f, "status": "BLANK"})
+    review_out = {"status": "NOT_RUN", "applied": [], "rejected": []}
+    # review=False: 규칙 결과만 바로 돌려준다(양식 화면을 처음 띄울 때. 검토 모델이 서식마다 10초 넘게 걸린다, 2026-12-16)
+    if review and llm is not None and fields:
         try:
             comp = await llm.generate(role, review_messages(notice, form, fields, profile, facts), schema=ReviewOut)
             fixes = comp.parsed.fixes if comp.parsed else []
-            review["status"] = "OK" if comp.parsed else "UNAVAILABLE"
+            review_out["status"] = "OK" if comp.parsed else "UNAVAILABLE"
             by_id = {f["field_id"]: f for f in fields}
             for fx in fixes[:60]:
                 f = by_id.get(fx.field_id)
                 if f is None:
-                    review["rejected"].append({"field_id": fx.field_id, "action": fx.action, "why": "없는 항목"})
+                    review_out["rejected"].append({"field_id": fx.field_id, "action": fx.action, "why": "없는 항목"})
                     continue
                 ok, why = verify_fix(fx, f, facts, profile)
                 if ok:
                     apply_fix(fx, f)
-                    review["applied"].append({"field_id": fx.field_id, "action": fx.action, "reason": fx.reason})
+                    review_out["applied"].append({"field_id": fx.field_id, "action": fx.action, "reason": fx.reason})
                 else:
-                    review["rejected"].append({"field_id": fx.field_id, "action": fx.action, "why": why})
+                    review_out["rejected"].append({"field_id": fx.field_id, "action": fx.action, "why": why})
         except Exception as e:  # noqa: BLE001 — 모델 장애면 규칙 결과만 돌려준다
             log.warning("draft review failed: %s", type(e).__name__)
-            review["status"] = "UNAVAILABLE"
+            review_out["status"] = "UNAVAILABLE"
     example = {"status": "NOT_RUN", "filled": 0}
     if examples and llm is not None:
-        example = await fill_examples(notice=notice, form=form, fields=fields, profile=profile, facts=facts, llm=llm, role=role)
+        example = await fill_examples(notice=notice, form=form, fields=fields, profile=profile, facts=facts, llm=llm,
+                                      role=example_role(llm) if role == "draft" else role)
     counts = {s: sum(p["status"] == s for p in fields) for s in ("AUTO", "EXAMPLE", "BLANK", "MANUAL")}
     return {
         "notice_id": form.get("notice_id"),
@@ -408,7 +414,7 @@ async def generate_draft(*, notice: Mapping[str, Any], form: Mapping[str, Any], 
         "form_name": form.get("name"),
         "document_type": form.get("document_type"),
         "status": "DRAFT",
-        "review": review,
+        "review": review_out,
         "example": example,
         "counts": counts,
         "fields": fields,
@@ -462,6 +468,8 @@ async def polish_field(*, notice: Mapping[str, Any], form: Mapping[str, Any], fi
     planned = plan_field(field, profile, facts)
     if planned["status"] == "MANUAL":
         return {**planned, "polish": "NOT_ALLOWED"}
+    if _bare(current_text) == _bare(field.get("label", "")):  # 칸 이름만 들어 있으면 다듬을 내용이 없다
+        current_text = ""
     if llm is None or not (current_text.strip() or any(str(v).strip() for v in facts.values())):
         return {**planned, "polish": "NO_INPUT" if llm is not None else "UNAVAILABLE"}
     summ = profile_summary(profile)
@@ -507,7 +515,8 @@ class ExampleOut(BaseModel):
 EXAMPLE_SYSTEM = (
     "너는 지원사업 신청서 작성 예시를 쓰는 도우미다. [빈 칸] 각각에 이 공고에 지원하는 가상의 기업이 쓸 법한 '작성 예시'를 쓴다.\n"
     "1. 공고의 목적·지원 내용·대상에 맞춘다. 칸의 이름·구역(section)·작성 안내(hint)·단위(unit)를 따른다.\n"
-    "2. 회사명·제품명·고객사·지역명·인명처럼 특정한 이름과 금액·인원·기간·비율 같은 숫자는 쓰지 말고 '○○'로 둔다(예: '○○ 분야 ○○년 업력').\n"
+    "2. 회사명·브랜드명·고객사·인명처럼 특정한 이름과 금액·인원·기간·비율 같은 숫자는 쓰지 말고 '○○'로 둔다(예: '○○ 분야 ○○년 업력').\n"
+    "   다만 국가명과 일반 품목·분야 이름은 공고의 지원 분야·대상에 맞춰 골라 예시로 쓴다(이 지시문의 낱말을 그대로 쓰지 않는다). 짧은 칸에 '○○'만 쓰지 않는다.\n"
     "3. [프로필]·[회사 정보]가 있으면 그 사실과 어긋나지 않게 쓴다. 거기 없는 실적·특허·인증을 있는 것처럼 쓰지 않는다.\n"
     "4. 선정·성과를 장담하지 않는다. 짧은 칸은 한 줄, 서술 칸은 3~6문장(400자 이내) 한국어로 쓴다.\n"
     "5. 회사명·대표자·연락처·주소 같은 칸은 [빈 칸]에 없다. 있더라도 빈 문자열로 둔다.\n"
@@ -524,6 +533,20 @@ def notice_brief(notice: Mapping[str, Any]) -> str:
 
 def _example_target(f: dict) -> bool:
     return f["status"] == "BLANK" and (f.get("kind") or "short") in EXAMPLE_KINDS and not f.get("options") and not MANUAL.search(_k(f.get("label", "")))
+
+
+def _bare(s: str) -> str:
+    """비교용: 띄어쓰기·기호·○ 표시를 뺀 글자."""
+    return re.sub(r"[\s※*·,./:：()\[\]○\-]", "", s or "")
+
+
+def is_echo(text: str, field: Mapping[str, Any]) -> bool:
+    """모델이 예시 대신 칸 이름·작성 안내를 되돌려 준 답(또는 '○○'뿐인 답)인가(2026-12-16, 9B에서 자주 나옴)."""
+    t = _bare(text)
+    if not t:
+        return True
+    label, hint = _bare(field.get("label", "")), _bare(field.get("hint") or "")
+    return t == label or (bool(hint) and (t in hint or hint in t and len(t) <= len(hint) + 4))
 
 
 def _mark_numbers(text: str, allowed: set[str]) -> tuple[str, list[str]]:
@@ -561,11 +584,14 @@ async def fill_examples(*, notice: Mapping[str, Any], form: Mapping[str, Any], f
         return {"status": "UNAVAILABLE", "filled": 0}
     allowed = (_numbers(notice_brief(notice)) | _numbers(summ) | _numbers(json.dumps(dict(facts), ensure_ascii=False)))
     by_id = {f["field_id"]: f for f in targets}
+    items = list(comp.parsed.items)
+    if len(targets) == 1 and len(items) == 1:  # 칸 하나만 물었으면 모델이 field_id를 잘못 적어도 그 칸의 답으로 본다
+        items[0].field_id = targets[0]["field_id"]
     filled = 0
-    for it in comp.parsed.items:
+    for it in items:
         f = by_id.pop(it.field_id, None)  # 대상이 아닌 칸·같은 칸 두 번은 받지 않는다
         text = (it.text or "").strip()[:MAX_TEXT]
-        if f is None or not text:
+        if f is None or not text or is_echo(text, f):
             continue
         text, bad = _mark_numbers(text, allowed)
         f.update(status="EXAMPLE", text=text, sources=[{"type": "example"}],
@@ -574,3 +600,35 @@ async def fill_examples(*, notice: Mapping[str, Any], form: Mapping[str, Any], f
             f["example_numbers"] = len(bad)
         filled += 1
     return {"status": "OK", "filled": filled}
+
+
+def example_role(llm) -> str:
+    """AI 예시 역할. 설정에 draft_example(OpenAI 먼저, 2026-12-16)이 있으면 그것, 없으면 draft(평가용 설정 등)."""
+    roles = getattr(llm, "roles", None)
+    return "draft_example" if isinstance(roles, dict) and roles.get("draft_example") else "draft"
+
+
+async def example_field(*, notice: Mapping[str, Any], form: Mapping[str, Any], field_id: str, profile: Mapping[str, Any],
+                        facts: Mapping[str, str], llm, role: str | None = None) -> dict:
+    """칸 하나에 작성 예시를 쓴다(사용자가 그 칸의 [AI 예시로 채우기]를 누를 때, 2026-12-16 사용자 결정).
+
+    조건으로 채운 칸도 사용자가 누르면 예시로 바꿀 수 있다. 직접 입력 칸(개인정보)·보기·표 칸은 모델에 보내지 않는다.
+    결과의 example: OK / NOT_ALLOWED / EMPTY(모델이 이 칸을 비워 돌려줌) / UNAVAILABLE(모델 장애·없음).
+    """
+    field = next((f for f in form.get("fields") or [] if f.get("id") == field_id), None)
+    if field is None:
+        raise KeyError(field_id)
+    planned = plan_field(field, profile, facts)
+    target = {**planned, "status": "BLANK", "text": ""}
+    if not _example_target(target):
+        return {**planned, "example": "NOT_ALLOWED"}
+    if llm is None:
+        return {**planned, "example": "UNAVAILABLE"}
+    role = role or example_role(llm)
+    for _ in range(2):  # 모델이 실패하거나 칸 이름만 되돌려 주면 한 번 더 묻는다
+        res = await fill_examples(notice=notice, form=form, fields=[target], profile=profile, facts=facts, llm=llm, role=role)
+        if target["status"] == "EXAMPLE":
+            break
+    if target["status"] == "EXAMPLE":
+        return {**target, "example": "OK", "checks": _checks([target])}
+    return {**planned, "example": "EMPTY" if res["status"] == "OK" else "UNAVAILABLE"}
