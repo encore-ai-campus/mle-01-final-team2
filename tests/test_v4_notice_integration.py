@@ -1,13 +1,21 @@
-from datetime import date
+import hashlib
 import json
+from datetime import date
 from pathlib import Path
+
 import pytest
-from tools.graphrag.evaluator import Profile, SAT, UNSAT, UNK
-from tools.graphrag.v4_notice_runner import evaluate_v4_notice, binding_inventory
-from tools.graphrag.v4_track_runner import index_atoms, load_evidence_index
-from tools.graphrag.remaining_attribute_evaluator import evaluate_candidate, BINDINGS
+
+from api.schemas.eligibility import ProfileFact, resolve_profile_fact_record
+from tools.graphrag.evaluator import INVERT, SAT, UNK, UNSAT, Profile
 from tools.graphrag.object_fact_evaluator import compare_fact
-from api.schemas.eligibility import resolve_profile_fact_record, ProfileFact
+from tools.graphrag.remaining_attribute_evaluator import BINDINGS, evaluate_candidate
+from tools.graphrag.v4_notice_runner import (
+    _logic_version,
+    binding_inventory,
+    evaluate_v4_notice,
+    preflight,
+)
+from tools.graphrag.v4_track_runner import index_atoms, load_evidence_index
 
 ROOT=Path(__file__).resolve().parents[1]
 TODAY=date(2026,12,8)
@@ -46,6 +54,13 @@ def test_specific_unresolved_shadows_general(extra):
                                        object_type='ENTERPRISE',object_id='E',as_of=TODAY) is None
 
 
+def test_specific_stale_fact_does_not_fall_back_to_general_fact():
+    common=fact()
+    scoped={**common,'notice_id':'N','value':'INDIVIDUAL_BUSINESS','as_of':'2026-12-07'}
+    assert resolve_profile_fact_record([common,scoped],fact_id=common['fact_id'],notice_id='N',track_id=None,
+        object_type='ENTERPRISE',object_id='E',as_of=TODAY) is None
+
+
 @pytest.mark.parametrize('validity',[{'valid_until':'2026-12-07'},{'valid_from':'2026-12-09'},
                                   {'valid_until':'invalid'},{'valid_from':'2026-12-09','valid_until':'2026-12-08'}])
 def test_general_fact_validity_fails_unknown(validity):
@@ -66,6 +81,17 @@ def test_cross_notice_context_conflict_blocks_before_evaluation():
     r=evaluate_v4_notice(n,ATOMS,EVIDENCE,Profile(),today=TODAY)
     assert cid in r['preflight']['conflicting_ids']
     assert next(c for c in r['conditions'] if c['condition_id']==cid)['raw_predicate_status']==UNK
+
+
+def test_parent_ast_negation_conflicting_with_section_polarity_is_blocked():
+    n=dict(NOTICES[0])
+    cid=n['application_root']['children'][0]['children'][0]['condition_id']
+    n['application_root']={'node_type':'LOGICAL_GROUP','operator':'NOT','children':[{'node_type':'CONDITION_REF','condition_id':cid}]}
+    n['sections']={'COMMON_REQUIRED':[dict(section_id='section',semantic_relation_status='REVIEW_SPECIFIED',
+        root={'node_type':'CONDITION_REF','condition_id':cid})]}
+    r=evaluate_v4_notice(n,ATOMS,EVIDENCE,Profile(),today=TODAY)
+    assert cid in r['preflight']['conflicting_ids']
+    assert r['gates']['ast_valid'] is False
 
 
 def test_n02_group_and_leaf_link_without_double_counting():
@@ -106,6 +132,11 @@ def test_tax_raw_or_then_composite_exclusion(national,local):
     for c in tax.values():
         value=national if BINDINGS[c['condition_id']]['fact_id'].endswith('national') else local
         assert c['raw_predicate_status']==(UNK if value is None else SAT if value else UNSAT)
+    tax_section=next(s for s in r['sections'] if s['domain']=='COMMON_EXCLUSION'
+                     and set(tax).issubset(set(s['condition_ids'])))
+    assert tax_section['section_inverted'] is True
+    assert tax_section['status']==INVERT[tax_section['raw_predicate_status']]
+    assert all(parity==[0] for parity in tax_section['ancestor_not_parity'].values())
     assert r['verdict']=='NEEDS_CHECK'
 
 
@@ -128,15 +159,19 @@ def test_completeness_flag_alone_does_not_bypass_gate():
 
 
 def test_explicit_hard_and_failure_is_allowed_but_soft_failure_is_not():
-    import copy
     original=ATOMS['V4A:D973FA531F0DA64E8DCA42BD']
     for strength,expected in [('hard','NOT_ELIGIBLE'),('soft','NEEDS_CHECK')]:
-        atom=dict(original,track=None,strength=strength,strength_basis='REVIEWED_EXPLICIT')
+        atom=dict(original,track=None,domain='COMMON_REQUIRED',object_scope='ENTERPRISE',
+                  strength=strength,strength_basis='REVIEWED_EXPLICIT')
         leaf=dict(node_type='CONDITION_REF',condition_id=atom['condition_id'])
+        proof={'status':'INDEPENDENTLY_VERIFIED','review_id':'IR-1','reviewer_id':'reviewer-1',
+               'scope':atom['applicability_scope'],'evidence':[{'source_id':original['evidence'][0]['chunk_id'],
+                    'quote':original['evidence'][0]['evidence_quote']}]}
         n=dict(notice_id=atom['notice_id'],notice_label='SYN',application_root=leaf,track_roots={},
                root_relation_status='REVIEW_SPECIFIED_AND',sections={'COMMON_REQUIRED':[dict(section_id='s',root=leaf,
-               semantic_relation_status='REVIEW_SPECIFIED',independently_required=True)]})
-        r=evaluate_v4_notice(n,{atom['condition_id']:atom},EVIDENCE,Profile(business_types=['OTHER']),today=TODAY)
+               scope=atom['applicability_scope'],object_scope=atom['object_scope'],semantic_relation_status='REVIEW_SPECIFIED',independently_required=True,
+               independent_requirement_review=proof)]})
+        r=evaluate_v4_notice(n,{atom['condition_id']:atom},EVIDENCE,Profile(business_types=['OTHER']),today=TODAY,enterprise_id='E')
         assert r['verdict']==expected
 
 
@@ -157,11 +192,179 @@ def test_invalid_entry_date_is_unknown(bad_date):
 
 
 def test_complete_synthetic_gate_requires_all_checks():
-    atom=dict(ATOMS['V4A:D973FA531F0DA64E8DCA42BD'],track=None)
+    atom=dict(ATOMS['V4A:D973FA531F0DA64E8DCA42BD'],track=None,domain='COMMON_REQUIRED')
     leaf=dict(node_type='CONDITION_REF',condition_id=atom['condition_id'])
-    n=dict(notice_id=atom['notice_id'],notice_label='SYN',application_root=leaf,root_relation_status='REVIEW_SPECIFIED_AND',
-           whole_notice_completeness_confirmed=True,sections={'COMMON_REQUIRED':[dict(root=leaf,semantic_relation_status='REVIEW_SPECIFIED')]})
+    n=dict(version='synthetic-v1',notice_id=atom['notice_id'],notice_label='SYN',application_root=leaf,
+           root_relation_status='REVIEW_SPECIFIED_AND',whole_notice_completeness_confirmed=True,
+           sections={'COMMON_REQUIRED':[dict(section_id='required',root=leaf,semantic_relation_status='REVIEW_SPECIFIED')]})
+    n['completeness_review']={'status':'INDEPENDENTLY_VERIFIED','review_id':'CR-1','reviewer_id':'reviewer-1',
+        'notice_id':n['notice_id'],'scope':'whole_notice_application','condition_ids':[atom['condition_id']],
+        'source_version':n['version'],'logic_version':_logic_version(n),
+        'evidence':[{'source_id':atom['evidence'][0]['chunk_id'],'quote':atom['evidence'][0]['evidence_quote']}]}
     r=evaluate_v4_notice(n,{atom['condition_id']:atom},EVIDENCE,Profile(business_types=[atom['value']]),today=TODAY)
-    assert r['verdict']=='ELIGIBLE'
+    assert r['verdict']=='ELIGIBLE', (r['gates'],r['reasons'])
     r=evaluate_v4_notice(n,{atom['condition_id']:atom},EVIDENCE,Profile(),today=TODAY)
     assert r['verdict']=='NEEDS_CHECK'
+    for field,value in [('condition_ids',[]),('source_version','stale'),('logic_version','0'*64)]:
+        bad=dict(n,completeness_review={**n['completeness_review'],field:value})
+        assert evaluate_v4_notice(bad,{atom['condition_id']:atom},EVIDENCE,
+            Profile(business_types=[atom['value']]),today=TODAY)['verdict']=='NEEDS_CHECK'
+
+
+def test_exception_section_is_not_conjoined_as_an_ordinary_required_condition():
+    atom=dict(ATOMS['V4A:D973FA531F0DA64E8DCA42BD'],track=None)
+    leaf={'node_type':'CONDITION_REF','condition_id':atom['condition_id']}
+    n=dict(notice_id=atom['notice_id'],notice_label='SYN',track_roots={},application_root=leaf,
+           root_relation_status='REVIEW_SPECIFIED_AND',section_combination_status='REVIEW_SPECIFIED',
+           section_combination_operator='AND',whole_notice_completeness_confirmed=True,
+           completeness_review={'status':'INDEPENDENTLY_VERIFIED','review_id':'CR-1','reviewer_id':'reviewer-1',
+                                'scope':'whole_notice_application','evidence':[{'source_id':'source-1','quote':'reviewed'}]},
+           sections={'COMMON_REQUIRED':[dict(section_id='required',root=leaf,semantic_relation_status='REVIEW_SPECIFIED')],
+                     'EXCEPTIONS':[dict(section_id='exception',root=leaf,semantic_relation_status='REVIEW_SPECIFIED')]})
+    r=evaluate_v4_notice(n,{atom['condition_id']:atom},EVIDENCE,Profile(business_types=[atom['value']]),today=TODAY)
+    assert r['section_eligibility_status']==SAT
+    assert r['verdict']=='NEEDS_CHECK' and not r['gates']['exceptions_resolved']
+
+
+def test_explicitly_linked_exception_overrides_only_its_reviewed_exclusion():
+    notice_id='SYN:EXCEPTION-1'
+    source='Applicant must be CORPORATION.'
+    quote='CORPORATION'
+    digest=hashlib.sha256(source.encode()).hexdigest()
+    evidence={'source:1':{'notice_id':notice_id,'text':source,'content_hash':digest}}
+    def atom(cid,domain,role):
+        return {'condition_id':cid,'notice_id':notice_id,'field':'BUSINESS_TYPE','operator':'EQ','value':'CORPORATION',
+            'domain':domain,'condition_role':role,'strength':'soft','strength_basis':'REVIEWED_EXPLICIT',
+            'applicability_scope':'기업','evaluation_phase':'APPLICATION','fulfillment_phase':'APPLICATION',
+            'requirement_kind':'CURRENT_STATE','provenance':[{'namespace':'FINAL_REVIEW'}],
+            'engine_scalar_supported':True,'execution_blockers':[],
+            'evidence':[{'chunk_id':'source:1','start_char':source.index(quote),'end_char':source.index(quote)+len(quote),
+                'evidence_quote':quote,'text_sha256':digest,'coordinate_basis':'SECTION_UNICODE_CODE_POINT_END_EXCLUSIVE'}]}
+    exclusion=atom('SYN:EXCLUDED','COMMON_EXCLUSION','EXCLUSION')
+    required=atom('SYN:REQ','COMMON_REQUIRED','REQUIRED')
+    exception=atom('SYN:EXCEPTION','EXCEPTIONS','EXCEPTION')
+    def leaf(cid): return {'node_type':'CONDITION_REF','condition_id':cid}
+    proof={'status':'INDEPENDENTLY_VERIFIED','review_id':'CR-1','reviewer_id':'reviewer-1',
+           'scope':'whole_notice_application','evidence':[{'source_id':'source:1','quote':source},
+               {'source_id':'source:1','quote':quote}]}
+    app_root={'node_type':'LOGICAL_GROUP','operator':'AND','children':[leaf('SYN:REQ'),leaf('SYN:EXCLUDED')]}
+    n=dict(version='synthetic-v1',notice_id=notice_id,notice_label='SYN',track_roots={},application_root=app_root,
+           root_relation_status='REVIEW_SPECIFIED_AND',
+           section_combination_status='REVIEW_SPECIFIED',section_combination_operator='AND',
+           whole_notice_completeness_confirmed=True,completeness_review=proof,
+           sections={'COMMON_REQUIRED':[dict(section_id='required',root=leaf('SYN:REQ'),semantic_relation_status='REVIEW_SPECIFIED')],
+                     'COMMON_EXCLUSION':[dict(section_id='excluded',root=leaf(exclusion['condition_id']),semantic_relation_status='REVIEW_SPECIFIED')],
+                     'EXCEPTIONS':[dict(section_id='exception',root=leaf('SYN:EXCEPTION'),semantic_relation_status='REVIEW_SPECIFIED',
+                         exception_relation_status='REVIEW_SPECIFIED',exception_effect='OVERRIDE_EXCLUSION',
+                         applies_to_section_id='excluded')]})
+    atoms={a['condition_id']:a for a in (exclusion,required,exception)}
+    proof.update(notice_id=notice_id,condition_ids=['SYN:REQ','SYN:EXCLUDED','SYN:EXCEPTION'],
+        source_version=n['version'],logic_version=_logic_version(n))
+    n['completeness_review']=proof
+    r=evaluate_v4_notice(n,atoms,evidence,Profile(business_types=['CORPORATION']),today=TODAY)
+    assert next(s for s in r['sections'] if s['section_id']=='excluded')['exception_applied']=='exception'
+    assert r['section_eligibility_status']==SAT and r['verdict']=='ELIGIBLE', (r['gates'],r['reasons'])
+
+
+def test_track_union_replacement_requires_exact_scope_and_reviewed_relation():
+    from tools.graphrag.v4_notice_runner import _track_union_is_valid
+    a={'node_type':'CONDITION_REF','condition_id':'A'}
+    b={'node_type':'CONDITION_REF','condition_id':'B'}
+    notice={'track_roots':{'A':a,'B':b},'integrated_track_union_root':{
+        'node_type':'LOGICAL_GROUP','operator':'OR','children':[a,b]},
+        'track_union_relation_status':'REVIEW_SPECIFIED','track_union_operator':'OR',
+        'track_union_track_ids':['A','B']}
+    assert _track_union_is_valid(notice)
+    notice['track_union_operator']='AND'
+    assert not _track_union_is_valid(notice)
+    notice['track_union_operator']='OR'
+    notice['track_union_track_ids']=['A']
+    assert not _track_union_is_valid(notice)
+
+
+def test_duplicate_sections_and_cross_domain_references_fail_preflight():
+    n=dict(NOTICES[0])
+    existing=n['sections']['COMMON_REQUIRED'][0]
+    n['sections']['COMMON_EXCLUSION']=[dict(existing)]
+    result=preflight(n,ATOMS)
+    assert result['duplicate_section_ids']==[existing['section_id']]
+    assert any('domain differs' in p['reason'] for p in result['problems'])
+
+
+def test_unreviewed_section_and_root_omission_fail_closed():
+    atom={**ATOMS['V4A:D973FA531F0DA64E8DCA42BD'],'track':None,'domain':'COMMON_REQUIRED'}
+    leaf={'node_type':'CONDITION_REF','condition_id':atom['condition_id']}
+    notice={'version':'synthetic-v1','notice_id':atom['notice_id'],'application_root':leaf,
+        'root_relation_status':'REVIEW_SPECIFIED_AND','whole_notice_completeness_confirmed':True,
+        'sections':{'COMMON_REQUIRED':[{'section_id':'required','root':leaf,'semantic_relation_status':'REVIEW_SPECIFIED'}]}}
+    notice['completeness_review']={'status':'INDEPENDENTLY_VERIFIED','review_id':'CR-1','reviewer_id':'reviewer-1',
+        'notice_id':notice['notice_id'],'scope':'whole_notice_application','condition_ids':[atom['condition_id']],
+        'source_version':notice['version'],'logic_version':_logic_version(notice),
+        'evidence':[{'source_id':atom['evidence'][0]['chunk_id'],'quote':atom['evidence'][0]['evidence_quote']}]}
+    atoms={atom['condition_id']:atom}
+    notice['sections']['COMMON_REQUIRED'].append({'section_id':'unreviewed','root':leaf,
+        'semantic_relation_status':'UNREVIEWED'})
+    notice['completeness_review']['logic_version']=_logic_version(notice)
+    r=evaluate_v4_notice(notice,atoms,EVIDENCE,Profile(business_types=[atom['value']]),today=TODAY)
+    assert not r['gates']['required_sections_reviewed']
+    notice['sections']['COMMON_REQUIRED'].append({'section_id':'omitted-from-root',
+        'root':{'node_type':'CONDITION_REF','condition_id':'MISSING:REQUIRED'},'semantic_relation_status':'REVIEW_SPECIFIED'})
+    notice['completeness_review']['condition_ids'].append('MISSING:REQUIRED')
+    notice['completeness_review']['logic_version']=_logic_version(notice)
+    r=evaluate_v4_notice(notice,atoms,EVIDENCE,Profile(business_types=[atom['value']]),today=TODAY)
+    assert not r['gates']['application_root_covers_sections']
+
+
+@pytest.mark.parametrize(('valid_from','valid_until','fact_valid_until','reason'),[
+    ('2026-01-01','2026-12-07','2026-12-31','certificate expired or not yet valid'),
+    ('2026-01-01','2026-12-31','2026-12-07','fact validity does not cover reference date'),
+])
+def test_certificate_expiry_is_distinct_from_fact_trust_window(valid_from,valid_until,fact_valid_until,reason):
+    profile=Profile(fact_contract={'facts':[dict(fact_id='certification.koita',value=True,state='PROVIDED',
+        object_id='A',object_type='RESEARCH_ORG',as_of=TODAY.isoformat(),source_kind='APPLICANT_DECLARATION',
+        issuer='KOITA',valid_from=valid_from,valid_until=valid_until,
+        fact_valid_from='2026-01-01',fact_valid_until=fact_valid_until)]})
+    status,message=compare_fact(profile,'certification.koita',True,notice_id='N',track_id=None,
+        object_type='RESEARCH_ORG',object_id='A',today=TODAY,certificate=True,issuer='KOITA')
+    assert status==UNK and reason in message
+
+
+def test_c_reviewed_non_application_conditions_are_outside_application_roots():
+    notices = {notice['notice_label']: notice for notice in NOTICES}
+
+    def references(node):
+        if node.get('node_type') == 'CONDITION_REF':
+            return {node['condition_id']}
+        return set().union(*(references(child) for child in node.get('children', [])))
+
+    n01 = notices['N01']
+    post_selection_ids = {f'V4A:{value}' for value in (
+        'B5338F9DD5BE00567126D128', '478E8B449399B7F083B889D6',
+        '3DA2ED161F771A1D2D30093B', 'EA6821E86EAAA82E85AB610F',
+        'E519D7A88E12D0F5D78CC935',
+    )}
+    assert not any(references(entry['root']) & post_selection_ids
+                   for entry in n01['sections'].get('EXCEPTIONS', []))
+    assert any(references(entry['root']) == post_selection_ids
+               for entry in n01['sections']['POST_SELECTION'])
+
+    n09 = notices['N09']
+    n09_post_ids = {f'V4A:{value}' for value in (
+        '8FF844E169215E86E9F84060', 'BCC50C400039B3D7F3D127FC',
+        '0E5F15830AA68B1064E9B969', 'E660452643110231A8B620ED',
+    )}
+    assert not (references(n09['application_root']) & n09_post_ids)
+    assert any(references(entry['root']) == n09_post_ids
+               for entry in n09['sections']['POST_SELECTION'])
+
+    n07 = notices['N07']
+    insurance_ids = {f'V4A:{value}' for value in (
+        'F6C747B13F94C36BF7E9620E', 'BDD0B570ADB3868C80EB7DC0',
+        '84A8548BD3BCF6474BB6AE8C', '00DC0F74485330C6A122255B',
+        '177D74D4962A0645333F114B', 'D5292365A3524AEA706BF13F',
+        '201FE2D8A7938968226C8B56',
+    )}
+    assert not (references(n07['application_root']) & insurance_ids)
+    assert all(not (references(root) & insurance_ids) for root in n07['track_roots'].values())
+    assert any(references(entry['root']) == insurance_ids
+               for entry in n07['sections']['INSURANCE_SCOPE'])

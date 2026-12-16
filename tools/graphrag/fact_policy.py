@@ -1,7 +1,7 @@
 """Shared fact validity and source policy; server attestations are out of band."""
-from datetime import date
 import hashlib
 import json
+from datetime import date
 
 ENUMS = {
     'enterprise.operating_status': {'ACTIVE', 'SUSPENDED', 'CLOSED'},
@@ -32,8 +32,11 @@ def validate_fact(fact, today, *, accepted_sources, verified_hashes=frozenset())
         return 'invalid enum fact value'
     if fact.get('fact_id') in ('enterprise.tax_arrears.national', 'enterprise.tax_arrears.local') and type(fact.get('value')) is not bool:
         return 'invalid tax boolean value'
+    # Certificate dates describe whether the credential itself is current.
+    # Fact-validity dates describe how long this recorded assertion is trusted.
+    keys = ('fact_valid_from', 'fact_valid_until') if fact.get('fact_id', '').startswith('certification.') else ('valid_from', 'valid_until')
     bounds = []
-    for key in ('valid_from', 'valid_until'):
+    for key in keys:
         value = fact.get(key)
         try:
             bounds.append(date.fromisoformat(str(value)) if value is not None else None)

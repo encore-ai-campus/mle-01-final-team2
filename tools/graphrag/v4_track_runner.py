@@ -11,7 +11,8 @@ from pathlib import Path
 import hashlib
 import json
 
-from .evaluator import Profile, UNK, UNSAT, INVERT, combine, evaluate_gold_condition, evaluate_tree
+from .evaluator import (Profile, UNK, UNSAT, INVERT, combine, evaluate_condition,
+                        evaluate_gold_condition, evaluate_tree)
 from .gold_bridge import _refs
 from .profile_fact_bindings import condition_from_v4_candidate
 
@@ -154,15 +155,17 @@ def _adapt_reviewed_scalar(atom: dict, *, selected_track: str, negate: bool,
         return _unknown_condition(atom, selected_track=selected_track, negate=negate), "; ".join(atom["execution_blockers"])
     if atom.get("engine_scalar_supported") is not True:
         return _unknown_condition(atom, selected_track=selected_track, negate=negate), "v4 does not mark scalar evaluator support"
-    if atom.get("applicability_scope") != "기업":
-        return _unknown_condition(atom, selected_track=selected_track, negate=negate), "application scope is not covered by the enterprise-scope adapter"
     field, op, value = atom.get("field"), atom.get("operator"), atom.get("value")
+    scope = atom.get("applicability_scope")
+    supported_scope = scope == "기업" or (field == "APPLICANT_TYPE" and scope == "개인")
+    if not supported_scope:
+        return _unknown_condition(atom, selected_track=selected_track, negate=negate), "application scope is not covered by the field adapter"
     base = {
         "cond_id": cid, "notice_id": atom.get("notice_id"), "gold": False,
         "track_id": None, "v4_track_id": selected_track, "negate": negate,
         "condition_type": atom.get("condition_role"), "condition_role": atom.get("condition_role"),
         "strength": atom.get("strength"), "strength_basis": atom.get("strength_basis"),
-        "domain": atom.get("domain"), "v4_reviewed_scope": atom.get("applicability_scope"),
+        "domain": atom.get("domain"), "v4_reviewed_scope": scope,
         "evaluation_phase": atom.get("evaluation_phase"), "fulfillment_phase": atom.get("fulfillment_phase"),
         "requirement_kind": atom.get("requirement_kind"), "evidence": atom.get("evidence"),
     }
@@ -261,6 +264,8 @@ def _evaluate_section_root(entry, atoms_by_id, profile, rg, selected_track, toda
 
 def _evaluate_with_source_trust(condition, profile, rg, today):
     """The evaluator uses the shared server-source and validity policy."""
+    if condition.get("attribute") == "applicant_type" and condition.get("v4_reviewed_scope") == "개인":
+        return evaluate_condition(condition, profile, rg, refs=[today])
     return evaluate_gold_condition(condition, profile, rg, profile_date=today)
 
 

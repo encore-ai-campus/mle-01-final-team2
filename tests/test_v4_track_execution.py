@@ -51,6 +51,26 @@ def test_n06_selected_track_only_runs_its_reviewed_root(v4_data):
     assert result["whole_notice_verdict"] is None
 
 
+def test_n10_individual_award_scope_uses_applicant_type_binding(v4_data):
+    result = run(v4_data, "N10", "개인포상", applicant_type=["개인"])
+    condition = next(x for x in result["condition_results"]
+                     if x["condition_id"] == "V4A:93BF197862E93F744E2EF1BD")
+    assert condition["status"] == SAT
+    assert condition["reason"] == "개인 허용"
+
+
+def test_n20_pre_founder_scope_uses_applicant_type_binding(v4_data):
+    notices, atoms, evidence = v4_data
+    notice = notices["N20"]
+    result = evaluate_v4_common(notice, atoms, Profile(applicant_type=["예비창업자"]),
+                                RegionGraph(), "미선택", today=TODAY, evidence_index=evidence)
+    entry = next(x for x in result["COMMON_REQUIRED"]["entries"]
+                 if x["section_id"] == "N20-AUDIT-002:1")
+    condition = next(x for x in entry["condition_results"]
+                     if x["condition_id"] == "V4A:3E894FA7FEE36ED22C450399")
+    assert condition["status"] == SAT
+
+
 def test_api_profile_contract_reaches_limited_v4_track_runner(v4_data):
     notices, atoms, evidence = v4_data
     notice = notices["N06"]
