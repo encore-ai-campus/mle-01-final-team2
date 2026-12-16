@@ -46,6 +46,7 @@ type Result = {
   checklist?: CheckItem[] | null;
   maybe_other_region?: string | null;
   provisional?: boolean; // 임시 통과(본문 요건 검수 전, 2026-12-09)
+  structure_ok?: boolean; // 구조 조건은 맞음, 본문 확인 필요(2026-12-16, 판정은 확인 필요 그대로)
 };
 type Hint = { field: string; label: string; candidates: number };
 type Resp = {
@@ -649,7 +650,7 @@ export default function FindPage() {
             <section className={`panel notice-card v-${r.verdict}`} key={r.notice_id}>
               <div className="card-verdict">
                 <span className={`badge stamp ${r.verdict}`}>{VERDICT_MARK[r.verdict] ?? r.verdict}</span>
-                <ProvisionalTag on={r.provisional} />
+                <ProvisionalTag on={r.provisional} structureOk={r.structure_ok} />
                 {r.deadline ? <DdayBadge deadline={r.deadline} dDay={r.d_day} /> : <span className="dday later">상시·미정</span>}
               </div>
               <div className="card-head">

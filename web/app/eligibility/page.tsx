@@ -292,7 +292,7 @@ export default function EligibilityPoc() {
           <div className="card-head">
             <h2>{n.title || n.notice_id}</h2>
             <span className={`badge ${n.verdict}`}>{VERDICT[n.verdict] ?? n.verdict}</span>
-            <ProvisionalTag on={(n as { provisional?: boolean }).provisional} />
+            <ProvisionalTag on={(n as { provisional?: boolean }).provisional} structureOk={(n as { structure_ok?: boolean }).structure_ok} />
           </div>
           <div className="meta">
             {n.notice_id}
