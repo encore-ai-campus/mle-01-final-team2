@@ -236,6 +236,35 @@ STRIP_MAX = 6          # 지식 정제 뒤 청크당 남기는 문장 수
 # 근거 판정 반복 수(실험용, 기본 1 = 지금 서비스와 같음). 2 이상이면 같은 판정을 동시에 여러 번 받아 점수 평균으로 합친다.
 # 추론 모델(gpt-6-luna)은 temperature를 받지 않아 같은 질문에도 판정이 흔들린다(48문항 4번 실행에서 4문항의 거절 여부가 바뀜)
 GRADE_VOTES = max(1, int(os.environ.get("NOTICE_QA_GRADE_VOTES") or 1))
+# 답변 입력 길이 상한(2026-12-17). 운영 9B(vLLM --max-model-len 4096)에서 시스템 지시(약 1,200토큰)와 근거 6개(각 1,200자)가
+# 4,096토큰을 넘으면 HTTP 400으로 답이 통째로 실패했다(운영 도구 호출 측정 llm.answer 실패 6/73, "뭘 준비해야 돼?").
+# 한국어 원문은 실측 1.77~1.93자/토큰(Qwen3.5 토크나이저)이다. 상한을 넘으면 순위가 낮은 근거부터 빼고, 하나만 남아도 넘으면 그 원문을 줄인다.
+# 기본 3,200토큰 = 4,096 - 답변 몫(약 800). 0이면 끈다.
+ANSWER_INPUT_TOKENS = int(os.environ.get("NOTICE_QA_ANSWER_INPUT_TOKENS") or 3200)
+_CHARS_PER_TOKEN = 1.9  # Pod 토크나이저 실측: 긴 근거 6개 20묶음에서 줄인 뒤 최대 3,323토큰(답변 몫 약 770 남음)
+
+
+def _est_tokens(text: str) -> int:
+    return int(len(text) / _CHARS_PER_TOKEN) + 1
+
+
+def fit_sources(system: str, question: str, sources: list[dict], budget: int = ANSWER_INPUT_TOKENS) -> list[dict]:
+    """답변 입력(시스템 + 근거 + 질문)이 budget 토큰 추정치를 넘지 않게 근거를 줄인다. 앞쪽(순위 높은) 근거를 남긴다."""
+    if budget <= 0 or not sources:
+        return sources
+
+    def size(src: list[dict]) -> int:
+        return _est_tokens(system) + _est_tokens(json.dumps(src, ensure_ascii=False)) + _est_tokens(question) + 20
+
+    out = list(sources)
+    while len(out) > 1 and size(out) > budget:
+        out.pop()
+    if size(out) > budget:
+        over = int((size(out) - budget) * _CHARS_PER_TOKEN) + 1
+        text = str(out[0].get("원문") or "")
+        out[0] = {**out[0], "원문": text[: max(200, len(text) - over)]}
+    return out
+
 LABEL_SCORE = {"relevant": 2, "ambiguous": 1, "irrelevant": 0}
 GRADE_SYSTEM = """정부지원사업 공고 질의응답의 근거 판정자다. 질문과 후보 원문 구역들을 보고 각 구역이 질문의 답이 되는지 판정한다.
 - relevant: 이 구역만으로 질문에 답하거나 답의 핵심을 담고 있다(질문이 찾는 바로 그 지원·내용)
@@ -1360,6 +1389,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         system = QA_SYSTEM + (SINGLE_RULE if single else "") + (SINGLE_FIX_RULE if single_fix else "") + ("\n" + graph_facts.GRAPH_RULE if any(h.get("graph") for h in rel) else "")
         if use_graph and graph_facts.wanted_attrs(detect_intents(s.get("question", ""))):
             system += "\n" + graph_facts.OTHER_CONDITIONS_RULE  # 자격 질문: 그 밖의 자격 조건도 한 문장 덧붙임
+        sources = fit_sources(system, s.get("question", ""), sources)
         messages = [{"role": "system", "content": system},
                     {"role": "user", "content": f"<sources>{json.dumps(sources, ensure_ascii=False)}</sources>\n질문: {s.get('question', '')}"}]
         try:
