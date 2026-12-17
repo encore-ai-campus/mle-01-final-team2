@@ -150,3 +150,14 @@ class TestDenseFellBack(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestParenthesisInSource(unittest.TestCase):
+    def test_bracketed_syllable_matches(self):
+        # 원문 '대학(원)생'을 답이 '대학원생'으로 쓴 경우는 근거 있는 문장이다(12-17 실제 답 Q021)
+        src = ["제조·설계·메이커 분야에 관심 있는 (예비)창업자, 대학(원)생, 일반인"]
+        self.assertFalse(weak_citation("네, 대학원생도 신청 대상에 포함됩니다[KSTARTUP:1#eligibility_api:0].", src))
+
+    def test_list_intro_sentence_is_not_a_claim(self):
+        # 목록 머리 문장은 내용 주장이 아니다(12-17 4차 실제 답 Q043·Q099)
+        self.assertFalse(unsupported_uncited("네, 선정 절차는 다음과 같습니다.", ["서면평가 후 면접평가"]))

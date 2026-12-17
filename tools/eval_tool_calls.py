@@ -195,7 +195,12 @@ def inprocess_client():
     from api.main import app
 
     app.dependency_overrides[get_current_user] = lambda: CurrentUser(user_id="eval-tool-calls", role="user")
-    return TestClient(app)
+    # with 블록으로 연 것처럼 한 이벤트 루프를 끝까지 쓴다(운영 uvicorn과 같게). 그냥 TestClient(app)는 요청마다 새 루프를 열어
+    # 모델 클라이언트(AsyncOpenAI)의 연결 묶음이 지난 루프에 묶인 채 다시 쓰이고, 연결 오류 → 차단기 열림으로
+    # 운영에 없는 장애가 측정에 섞였다(2026-12-17 운영 컨테이너 측정: 입력 점검 실패 62/91).
+    client = TestClient(app)
+    client.__enter__()
+    return client
 
 
 def http_client(base_url: str):
