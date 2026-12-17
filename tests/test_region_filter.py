@@ -62,6 +62,22 @@ class TestRegionFilter(unittest.TestCase):
         self.assertEqual(title_sidos("[한양대학교] 창업 강좌", RG), set())
         self.assertEqual(title_sidos("[대구ㆍ경북] 공동", RG), {DAEGU, GYEONGBUK})
 
+    def test_venue_notice_is_maybe_not_other(self):
+        from tools.graphrag.region_filter import is_maybe_other_region, is_other_region, is_venue_notice
+
+        seoul = {SEOUL}
+        tour = notice("B:9", "[전북] 2026년 군산시 단체관광객 유치 여행사 인센티브 지원사업 공고", [JEONBUK], "SPECIFIC_SIDO_TAGGED", ["전북"])
+        move_in = notice("K:9", "2026년 청주미래누리터 입주기업 모집공고", ["REGION:4300000000"], source="KSTARTUP")
+        local = notice("B:10", "[제주] 2026년 하반기 도내 여행사 대상 단체 관광객 유치 지원 공고", ["REGION:5000000000"], "SPECIFIC_SIDO_TAGGED", ["제주"])
+        tenant = notice("B:11", "[울산] 울산테크노파크 입주기업 경영 멘토링 지원 기업 모집", ["REGION:3100000000"], "SPECIFIC_SIDO_TAGGED", ["울산"])
+        for n in (tour, move_in):
+            self.assertTrue(is_venue_notice(n))
+            self.assertFalse(is_other_region(n, seoul, RG))
+            self.assertTrue(is_maybe_other_region(n, seoul, RG))  # 빼지 않고 '⚠ 지역 확인'
+        for n in (local, tenant):  # 그 지역 업체·이미 입주한 기업 대상은 그대로 다른 지역
+            self.assertFalse(is_venue_notice(n))
+            self.assertTrue(is_other_region(n, seoul, RG))
+
     def test_is_other_region(self):
         from tools.graphrag.region_filter import is_other_region
 
@@ -101,6 +117,19 @@ class TestEngineQuery(unittest.TestCase):
         self.assertEqual((rf["applied"], rf["user_sido_label"], rf["excluded_other_region"]), (True, "서울", 4))
         self.assertEqual(res["evaluated"], 4)
 
+    def test_full_list_keeps_not_eligible_last_and_still_excludes_other_sido(self):
+        base = self.e.evaluate_all
+        # B:2(서울)를 조건 미충족으로 만든다: full_list면 목록 맨 뒤에 남고, 아니면 빠진다
+        self.e.evaluate_all = lambda prof, closed=False: [{**x, "verdict": "NOT_ELIGIBLE"} if x["notice_id"] == "B:2" else x
+                                                           for x in base(prof, closed)]
+        res = self.e.query(self.P(region=GANGNAM), "", top=50, full_list=True)
+        ids = [r["notice_id"] for r in res["results"]]
+        self.assertEqual(sorted(ids), ["B:2", "B:3", "B:5", "K:8"])  # 다른 시도 공고는 예전처럼 뺀다(C-6)
+        self.assertEqual(ids[-1], "B:2")  # 조건 미충족은 맨 뒤
+        self.assertEqual(res["region_filter"]["excluded_other_region"], 4)
+        self.assertEqual(res["candidates"], 3)  # 후보 수에 조건 미충족은 세지 않는다
+        self.assertNotIn("B:2", [r["notice_id"] for r in self.e.query(self.P(region=GANGNAM), "", top=50)["results"]])
+
     def test_include_other_regions_ranks_last_and_marks(self):
         res = self.e.query(self.P(region=SEOUL), "창업", top=50, include_other_regions=True)
         flags = [r["other_region"] for r in res["results"]]
@@ -132,6 +161,28 @@ class TestEligibilityService(unittest.TestCase):
         e.bm25 = BM25(e.chunks)
         s._engine, s.retriever, s._chunks_by = e, None, None
         return s
+
+    def test_full_list_api_compact_rows(self):
+        from api.schemas.eligibility import ApplicantProfile, EligibilityRequest
+
+        s = self.service({"B:1", "B:2", "K:8"})
+        out = s.judge(EligibilityRequest(profile=ApplicantProfile(region=SEOUL), top=2000, full_list=True))
+        self.assertEqual({r.notice_id for r in out.results}, {"B:2", "K:8"})  # 전북 공고는 뺀다
+        self.assertEqual(out.excluded_other_region, 1)
+        for r in out.results:  # 목록용으로 줄인다
+            self.assertEqual((r.requirements, r.unparsed_text), ([], []))
+            self.assertTrue(all(c.evidence == "" and c.path is None for c in r.conditions))
+
+    def test_full_list_only_not_eligible_still_gets_relax_hints(self):
+        from api.schemas.eligibility import ApplicantProfile, EligibilityRequest
+
+        s = self.service({"B:2"})
+        base = s._engine.evaluate_all
+        s._engine.evaluate_all = lambda prof, closed=False: [{**x, "verdict": "NOT_ELIGIBLE"} for x in base(prof, closed)]
+        out = s.judge(EligibilityRequest(profile=ApplicantProfile(region=SEOUL), top=2000, full_list=True))
+        self.assertEqual([r.verdict for r in out.results], ["NOT_ELIGIBLE"])  # 목록엔 미충족 1건, 검토할 공고는 0건
+        self.assertEqual(out.candidates, 0)
+        self.assertIn("NO_MATCH", out.reason_codes)
 
     def test_relax_hint_include_other_regions(self):
         from api.schemas.eligibility import ApplicantProfile, EligibilityRequest

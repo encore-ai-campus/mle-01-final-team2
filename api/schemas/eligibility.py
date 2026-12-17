@@ -247,11 +247,14 @@ class ApplicantProfile(BaseModel):
 class EligibilityRequest(BaseModel):
     profile: ApplicantProfile
     question: str = Field(default="", max_length=500, description="검색어(선택). 비우면 판정만 한다")
-    top: int = Field(default=10, ge=1, le=50)
+    top: int = Field(default=10, ge=1, le=2000)  # 화면은 판정한 공고 전부를 받아 쪽 번호로 나눠 본다(2026-12-17)
     include_closed: bool = False
     source: Literal["BIZINFO", "KSTARTUP"] | None = None
     include_other_regions: bool = Field(default=False, description="지역 검색 필터(결정 C-6 ②)를 끄고 다른 시도 공고도 결과 맨 뒤에 넣는다. "
                                         "기본은 프로필 지역과 다른 특정 시도 공고를 뺀다(판정은 그대로)")
+    full_list: bool = Field(default=False, description="공고 찾기 화면용(2026-12-17): 조건 미충족 공고도 결과 맨 뒤에 넣는다(다른 시도 공고는 "
+                            "include_other_regions를 따른다). 결과는 목록용으로 줄인다"
+                            "(unparsed_text·requirements·조건 evidence/path/flags 비움, 조건 미충족 공고는 checklist 없음)")
     individual_filter: Literal["strict", "loose"] | None = Field(
         default=None, description="개인(예비창업자) 신청자 거르기(2026-12-03 사용자 결정, 팀 검토 전). strict: 신청 대상·예비창업자 조건이 "
         "충족인 공고만, loose: 미충족인 공고만 뺀다(확인 필요 포함). 판정은 그대로, 결과를 top으로 자르기 전에 거른다")
@@ -301,6 +304,9 @@ class NoticeVerdict(BaseModel):
     verdict_before: Verdict | None = None
     # 구조 조건은 맞음, 본문 확인 필요(2026-12-16 사용자 결정·팀 검토 전, PROVISIONAL_PASS_MODE=label): 판정은 확인 필요 그대로
     structure_ok: bool = False
+    # 확인 필요 세분(2026-12-17 사용자 결정·팀 검토 전, evaluator.basic_conditions_met): 판정은 그대로, 표시만 나눈다
+    basic_met: bool = Field(default=False, description="확인 필요 중 기본 조건은 모두 충족하고 공고별 개별 조건만 남은 공고")
+    individual_conditions: list[str] = Field(default=[], description="사용자가 직접 확인할 공고별 개별 조건 원문(판정 규칙이 없는 조건)")
     # 출처·수집 시각(근거 표시 의무, N-05). 엔진 공고 정보에서 채운다
     title: str | None = None
     source: str | None = None
@@ -326,6 +332,9 @@ class EligibilityResponse(BaseModel):
     evaluated: int
     candidates: int
     counts: dict[str, int]
+    basic_met_count: int = Field(default=0, description="counts.NEEDS_CHECK 중 '기본 조건 충족 · 개별 조건 확인' 공고 수")
+    missing_inputs: list[dict] = Field(default=[], description="'기본 조건 확인 필요' 공고에서 비어 있는 내 조건: {field, notices}(많은 순). "
+                                       "field는 프로필 입력 이름(region_detail = 시·군·구)")
     results: list[NoticeVerdict]
     input_layer: str = Field(description="판정에 쓴 데이터 층(cleaned / parsed)")
     meta: ResponseMeta | None = Field(default=None, description="명세 §2.1 공통 meta(수집 시각·버전·면책 문구)")
