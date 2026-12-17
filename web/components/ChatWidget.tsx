@@ -32,6 +32,22 @@ export default function ChatWidget() {
     };
   }, []);
 
+  // 휴대폰에서 버튼이 폼의 선택 버튼·바닥글 링크를 가리지 않게, 아래로 스크롤하면 숨기고 위로 올리거나 맨 위에 닿으면 다시 보인다
+  // (2026-12-17 디자인 피드백). 숨기는 모양은 chat.css의 .chat-fab.tucked(600px 이하만)
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => {
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y < 80 || y < lastY - 4) setTucked(false);
+      else if (y > lastY + 4) setTucked(true);
+      lastY = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  useEffect(() => setTucked(false), [pathname]);
+
   useEffect(() => {
     const onOpen = (e: Event) => {
       const d = (e as CustomEvent<OpenChatDetail>).detail ?? {};
@@ -56,6 +72,8 @@ export default function ChatWidget() {
   }, [open, expanded]);
 
   if (pathname.startsWith("/chat") || pathname.startsWith("/login")) return null;
+  // 입력 칸이 많은 화면은 휴대폰에서 떠 있는 버튼을 숨긴다(위 메뉴 'AI 상담'·본문 '각이에게 묻기'로 연다, 2026-12-17)
+  const quiet = ["/find", "/my", "/apply"].some((p) => pathname.startsWith(p));
 
   return (
     <>
@@ -71,14 +89,14 @@ export default function ChatWidget() {
           />
         </div>
       )}
-      {hello && !open && (
+      {hello && !open && !tucked && !quiet && (
         <button type="button" className="chat-hello" onClick={() => setHello(false)} aria-label="인사 닫기">
           궁금한 건 각이에게 물어보세요!
         </button>
       )}
       <button
         type="button"
-        className={`chat-fab${open ? " open" : ""}${open && expanded ? " hidden" : ""}`}
+        className={`chat-fab${open ? " open" : ""}${open && expanded ? " hidden" : ""}${tucked && !open ? " tucked" : ""}${quiet ? " quiet" : ""}`}
         aria-expanded={open}
         aria-label={open ? "챗봇 닫기" : "챗봇 열기(각이에게 묻기)"}
         onClick={() => {
