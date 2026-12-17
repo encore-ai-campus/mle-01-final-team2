@@ -55,6 +55,16 @@ class TestNoticeSearch(unittest.TestCase):
         app.dependency_overrides[get_notice_service] = lambda: svc
         self.c = TestClient(app)
 
+    def test_public_notice_counts(self):
+        """홈 공고 숫자는 로그인 없이 열리고, 같은 거르기의 목록 건수와 맞는다."""
+        from api.core.config import Settings, get_settings
+
+        self.c.app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None, APP_ENV="prod")
+        r = self.c.get("/api/meta/notice-counts", params={"soon_days": 7})
+        self.assertEqual(r.status_code, 200, r.text)
+        # 모집 중 5건(BIZINFO:5 마감) 중 7일 안 마감은 BIZINFO:2(12-02)·BIZINFO:1(12-05)
+        self.assertEqual(r.json()["counts"], {"open": 5, "soon": 2, "bizinfo": 4, "kstartup": 1, "all": 6})
+
     def get(self, **params):
         r = self.c.get("/api/notices", params=params)
         self.assertEqual(r.status_code, 200, r.text)

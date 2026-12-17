@@ -75,9 +75,14 @@ details.timeline.debug[open] > summary { margin-bottom: 6px; }
   .chat-panel.widget .composer-hint { display: none; }
 }
 
-/* 휴대폰: 챗봇 버튼은 둥근 아이콘으로 찾기 버튼 줄 위에, 창 머리글은 한 줄(2026-12-03 사용자 결정, 팀 검토 전) */
+/* 휴대폰: 챗봇 버튼은 둥근 아이콘으로 오른쪽 아래 끝에(찾기 버튼 줄이 없어져 2026-12-17 내림), 창 머리글은 한 줄(2026-12-03 사용자 결정) */
 @media (max-width: 600px) {
-  .chat-fab { width: 56px; height: 56px; padding: 0; bottom: 84px; font-size: 24px; display: inline-flex; align-items: center; justify-content: center; }
+  .chat-fab { width: 48px; height: 48px; padding: 0; right: 12px; bottom: 16px; font-size: 22px; display: inline-flex; align-items: center; justify-content: center;
+    transition: transform 0.2s ease, opacity 0.2s ease, background 0.15s; }
+  /* 아래로 스크롤하는 동안 숨긴다(ChatWidget의 tucked, 2026-12-17) */
+  .chat-fab.tucked { transform: translateY(24px) scale(0.6); opacity: 0; pointer-events: none; }
+  /* 입력 칸이 많은 화면(ChatWidget의 quiet): 휴대폰에서는 버튼을 숨긴다 */
+  .chat-fab.quiet { display: none; }
   .chat-fab .fab-label { display: none; }
   .chat-panel.widget .chat-head { flex-direction: row !important; align-items: center !important; padding: 8px 12px; }
   .chat-panel.widget .chat-close { min-width: 44px; min-height: 44px; font-size: 28px; }
@@ -233,8 +238,12 @@ details.timeline.debug[open] > summary { margin-bottom: 6px; }
 }
 @media (max-width: 600px) {
   .chat-fab { padding: 0; }
-  .chat-fab .fab-gaki { width: 40px; height: 40px; }
-  .chat-hello { right: 14px; bottom: 148px; }
+  .chat-fab .fab-gaki { width: 36px; height: 36px; }
+  .chat-hello { right: 12px; bottom: 74px; }
+}
+@media (max-width: 600px) and (prefers-reduced-motion: reduce) {
+  .chat-fab { transition: none; }
+  .chat-fab.tucked { transform: none; }
 }
 .progress-line { display: flex; align-items: center; gap: 8px; }
 /* 머리글은 한 줄로(이름·상태는 줄이고 단추는 오른쪽에 고정) */

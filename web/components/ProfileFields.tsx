@@ -31,6 +31,62 @@ function Segmented({ name, label, value, options, onPick }: { name: string; labe
   );
 }
 
+// 질문 앞 작은 아이콘(2026-12-17 디자인 피드백 '설문지 같다'). 선 아이콘을 직접 그린다(외부 라이브러리 없음). 꾸밈이라 화면 읽기에서는 숨긴다
+const ICONS: Record<string, React.ReactNode> = {
+  region: (
+    <>
+      <path d="M12 21s-6-5.3-6-10.5a6 6 0 0 1 12 0C18 15.7 12 21 12 21z" />
+      <circle cx="12" cy="10.5" r="2.2" />
+    </>
+  ),
+  stage: (
+    <>
+      <path d="M12 20v-7" />
+      <path d="M12 13c0-3.5 2.5-6 6-6 0 3.5-2.5 6-6 6z" />
+      <path d="M12 15c0-2.8-2-4.8-5-4.8 0 2.8 2 4.8 5 4.8z" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="4" y="5.5" width="16" height="14" rx="2.5" />
+      <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+    </>
+  ),
+  person: (
+    <>
+      <circle cx="12" cy="8.5" r="3.5" />
+      <path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" />
+    </>
+  ),
+  building: (
+    <>
+      <path d="M5 20V6.5L12 4v16M12 9h7v11" />
+      <path d="M3.5 20h17M8 9v.01M8 12.5v.01M8 16v.01M15.5 12.5v.01M15.5 16v.01" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 3.5 5 6v5.5c0 4.3 3 7.6 7 9 4-1.4 7-4.7 7-9V6l-7-2.5z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  chart: <path d="M5 20V12M10 20V8M15 20v-5M20 20V5" />,
+  sort: <path d="M7 5v14M4 16l3 3 3-3M17 19V5M14 8l3-3 3 3" />,
+};
+
+function QTitle({ icon, children }: { icon: keyof typeof ICONS; children: React.ReactNode }) {
+  return (
+    <span className="q-title">
+      <span className="q-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          {ICONS[icon]}
+        </svg>
+      </span>
+      {children}
+    </span>
+  );
+}
+
 export default function ProfileFields({ form, onChange, compact = false }: { form: ProfileForm; onChange: (f: ProfileForm) => void; compact?: boolean }) {
   const uid = useId();
   const cid = (group: string, i: number) => `${uid}-${group}-${i}`;
@@ -74,14 +130,18 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
     <div className="profile-fields">
       <div className="q-list">
         <div className="q-row">
-          <div className="q-label">어디에서 사업하나요</div>
+          <div className="q-label">
+            <QTitle icon="region">어디에서 사업하나요</QTitle>
+          </div>
           <div className="q-input">
             <RegionSelect value={form.region} onChange={set("region")} label="사업장 소재지" emptyLabel="시·도 선택" />
           </div>
         </div>
 
         <div className="q-row">
-          <div className="q-label">창업 단계</div>
+          <div className="q-label">
+            <QTitle icon="stage">창업 단계</QTitle>
+          </div>
           <div className="q-input">
             <Segmented
               name={cid("stage", 0)}
@@ -99,7 +159,7 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
 
         <div className="q-row">
           <div className="q-label">
-            업력
+            <QTitle icon="calendar">업력</QTitle>
             {switchLink(ageByDate, () => setAgeByDate(!ageByDate), "개시일로 넣기")}
           </div>
           <div className="q-input">
@@ -117,7 +177,7 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
 
         <div className="q-row">
           <div className="q-label">
-            대표 나이
+            <QTitle icon="person">대표 나이</QTitle>
             {switchLink(founderByDate, () => setFounderByDate(!founderByDate), "생년월일로 넣기")}
           </div>
           <div className="q-input">
@@ -134,7 +194,9 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
         </div>
 
         <fieldset className="plain q-row">
-          <legend className="q-label">신청 대상</legend>
+          <legend className="q-label">
+            <QTitle icon="building">신청 대상</QTitle>
+          </legend>
           <div className="q-input">
             <div className="choice-chips">
               {companyTypes.map((t, i) => chip("applicant", i, t, form.applicant_type.includes(t), () => toggle(t), `신청 대상: ${t}`))}
@@ -153,7 +215,9 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
         </summary>
         <div className="q-list">
           <div className="q-row">
-            <div className="q-label">중소기업 여부</div>
+            <div className="q-label">
+              <QTitle icon="shield">중소기업 여부</QTitle>
+            </div>
             <div className="q-input">
               <Segmented
                 name={cid("sme", 0)}
@@ -176,7 +240,9 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
             </div>
           </div>
           <div className="q-row">
-            <div className="q-label">규모</div>
+            <div className="q-label">
+              <QTitle icon="chart">규모</QTitle>
+            </div>
             <div className="q-input q-pair">
               <span className="input-unit q-num">
                 <input type="number" aria-label="상시 근로자 수(명)" min={0} step="1" value={form.employees} onChange={set("employees")} placeholder="근로자 예: 5" />
@@ -194,7 +260,9 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
             <span className="q-hint">안 고르면 모름 · 하나도 없으면 &lsquo;해당 없음&rsquo;</span>
           </div>
           <div className="q-row">
-            <div className="q-label">보는 순서</div>
+            <div className="q-label">
+              <QTitle icon="sort">보는 순서</QTitle>
+            </div>
             <div className="q-input">
               <select aria-label="결과·알림 정렬 선호" value={form.sort_pref ?? ""} onChange={set("sort_pref")}>
                 {SORT_PREFS.map((o) => (
