@@ -275,6 +275,26 @@ class TestAgent(unittest.TestCase):
         p = self.judge.calls[0]["profile"]
         self.assertEqual((p["founder_age"], p["pre_founder"], p["region"]), (34, True, None))
 
+    def test_profile_from_text_business_age_phrasings(self):
+        """12-17 Planner 평가에서 놓친 업력 말투와 예비창업자 부정."""
+        from agent.graph import profile_from_text as f
+
+        cases = {"업력 3년 대구": 3.0, "창업 2년차 카페": 2.0, "창업 3년째": 3.0, "창업한 지 6개월 된 대구 쇼핑몰": 0.5,
+                 "창업한지 2년": 2.0, "제주에서 3년 된 게스트하우스": 3.0, "경남 창원 제조업 5년차인데": 5.0,
+                 "업력 1.5년": 1.5, "업력 18개월": 1.5}
+        for q, want in cases.items():
+            self.assertEqual(f(q).get("business_age_years"), want, q)
+        for q in ("창업 7년 이내 기업 대상 공고", "2025년 공고", "12월 마감"):  # 공고 조건·날짜는 업력이 아니다
+            self.assertNotIn("business_age_years", f(q), q)
+        self.assertIs(f("서울 업력 1년, 예비창업자는 아니고 만 30세")["pre_founder"], False)
+        self.assertIs(f("예비 창업자가 아닌데")["pre_founder"], False)
+        self.assertIs(f("만 29세 예비창업자인데")["pre_founder"], True)
+
+    def test_negated_pre_founder_reaches_judge(self):
+        run(self.graph([notice()]), question="서울 5년차, 예비창업자는 아니고 받을 공고 있어?")
+        p = self.judge.calls[0]["profile"]
+        self.assertEqual((p["business_age_years"], p["pre_founder"]), (5.0, False))
+
     def test_forbidden_sentence_is_regenerated_once(self):
         ev = run(self.graph([notice()]), question="[[mock:forbidden]] 알려줘", profile={"founder_age": 30})
         text = "".join(e["text"] for e in ev if e["type"] == "token")

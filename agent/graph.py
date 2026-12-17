@@ -168,8 +168,14 @@ def _emit(kind: str, **data) -> None:
 
 # ---------- 조건 추출(규칙 먼저, §6.4) ----------
 _AGE = re.compile(r"만\s?(\d{1,3})\s?세|(\d{1,3})\s?살")
-_BIZ_AGE = re.compile(r"업력\s?(\d+(?:\.\d+)?)\s?년|창업\s?(\d+(?:\.\d+)?)\s?년\s?(?:차|째|됐|되었)")
+# 업력: "업력 3년", "창업 2년차", "창업한 지 6개월", "5년차", "3년 된"(12-17 Planner 평가에서 놓친 말투 추가).
+# "창업 7년 이내"처럼 뒤에 차·째·된이 없는 창업 N년은 공고 조건일 수 있어 읽지 않는다.
+# 숫자 앞이 숫자면(연도 "2025년") 잡지 않는다. 개월은 년으로 바꾼다.
+_BIZ_AGE = re.compile(
+    r"(?:업력|창업\s?한\s?지)\s?(?P<a>\d+(?:\.\d+)?)\s?(?P<au>년|개월)"
+    r"|(?<!\d)(?P<b>\d{1,2})\s?(?P<bu>년|개월)\s?(?:차|째|된|됐|되었)")
 _PRE = re.compile(r"예비\s?창업")
+_PRE_NOT = re.compile(r"예비\s?창업(?:자|가)?\s?(?:은|는|이|가|도)?\s?(?:아니|아님|아닌|않)")
 _DEFINE = re.compile(r"(뜻|정의|의미)(가|는|이)?\s*(뭐|무엇)|(이|가)?란\s*(무엇|뭐)")
 _GAP = re.compile(r"왜|부족|안\s?되|안\s?돼|빠진|못\s?하")
 
@@ -180,8 +186,11 @@ def profile_from_text(text: str) -> dict:
     if m := _AGE.search(text):
         out["founder_age"] = int(m.group(1) or m.group(2))
     if m := _BIZ_AGE.search(text):
-        out["business_age_years"] = float(m.group(1) or m.group(2))
-    if _PRE.search(text):
+        n, unit = (m["a"], m["au"]) if m["a"] else (m["b"], m["bu"])
+        out["business_age_years"] = float(n) if unit == "년" else round(float(n) / 12, 2)
+    if _PRE_NOT.search(text):
+        out["pre_founder"] = False
+    elif _PRE.search(text):
         out["pre_founder"] = True
     return out
 

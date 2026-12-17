@@ -77,7 +77,7 @@ class TestEvalPlanner(unittest.TestCase):
         self.assertFalse(hits[("industry", "제조업")]["structured_carried"])  # 업종 칸 없음
         self.assertFalse(hits[("industry", "제조업")]["has_extractor"])
         self.assertTrue(hits[("founder_age", "만 31세")]["structured_carried"])
-        self.assertFalse(hits[("business_age_years", "3년 된")]["structured_carried"])  # 추출 규칙 밖 말투
+        self.assertTrue(hits[("business_age_years", "3년 된")]["structured_carried"])  # 12-17 추출 규칙에 추가한 말투
         self.assertTrue(all(c["text_carried"] for r in res["rows"] for c in r["condition_hits"]))
         m = res["metrics"]
         self.assertEqual(m["plan_accuracy"], 1.0)
@@ -112,8 +112,10 @@ class TestEvalPlanner(unittest.TestCase):
                 "notice": True, "profile": False, "expected": ["graph_query", "notice_qa"], "scope": "graph", "conditions": []}
         res = asyncio.run(eval_planner.plan_one(case, lambda q: False, None))
         self.assertEqual(res["plan"], ["graph_query", "notice_qa"])
-        # 지금 슈퍼바이저는 공고 상세의 공고를 그래프 결과보다 앞세운다: 범위 전달 실패로 센다
-        self.assertFalse(eval_planner.scope_ok(case, res))
+        # 그래프 결과가 화면 공고보다 우선한다(12-17 P027 수정)
+        qa = next(r for r in res["requests"] if r["agent"] == "notice_qa")
+        self.assertEqual(qa["notice_ids"], ["EVAL:G1", "EVAL:G2"])
+        self.assertTrue(eval_planner.scope_ok(case, res))
 
     def test_score_counts_misses(self):
         from tools.eval_planner import score
