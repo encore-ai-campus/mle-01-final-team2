@@ -85,6 +85,13 @@ class TestQueryExpansion(unittest.TestCase):
         self.assertEqual(calls[0][0], q)
         self.assertTrue(all("접수처" not in query for query, _, _ in calls))
 
+    def test_dense_vague_prep_query_gets_document_words(self):
+        q = "뭘 준비해야 돼?"
+        for enabled in (True, False):
+            with self.subTest(enabled=enabled):
+                _, calls = self.run_graph(q, ["제출 서류 사업계획서"], enabled=enabled, dense=True)
+                self.assertEqual(calls[0][0], f"{q} 제출 구비서류 증빙서류")
+
     def test_rewrite_does_not_accumulate_expansion(self):
         from agent.llm.providers import Completion
 

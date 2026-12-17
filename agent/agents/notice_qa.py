@@ -439,6 +439,24 @@ def expand_search_query(query: str) -> str:
     return query + (" " + " ".join(extra) if extra else "")
 
 
+# "뭘 준비해야 돼?"처럼 서류라는 말 없이 준비물을 묻는 질문(2026-12-18, 팀 검토 전).
+# 공고 범위 검색에서 이 질문은 상위 3개에 서류 청크가 든 공고가 80개 중 20개뿐이었고, 아래 서류 검색어를 붙이면 65개였다
+# ("제출 서류 알려줘" 66개). 위 E1 규칙(BM25 대체 때만)과 달리 dense 검색에서도 붙인다. 검색어만 늘리고 질문·답 요구는 바꾸지 않는다.
+VAGUE_PREP = re.compile(r"(?:뭘|뭐|무엇을?|어떤\s*것을?|뭐가)\s*(?:더\s*|미리\s*|또\s*)?(?:준비|챙기|챙겨|갖춰|가져가)"
+                        r"|준비물|준비할\s*(?:것|거|게)|(?:준비|챙겨)해야\s*(?:할|하는|돼|되|하나|해)")
+_NOT_PREP = re.compile(r"창업\s*(?:을\s*)?준비\s*(?:중|하고|하는)|준비\s*(?:중|단계|기간)")  # 창업 준비 상태·기간을 묻는 말
+
+
+def prep_search_query(query: str) -> str:
+    """막연한 준비 질문이면 서류 검색어를 붙인다. 아니면 그대로."""
+    q = query or ""
+    if not VAGUE_PREP.search(q) or _NOT_PREP.search(q):
+        return q
+    seen = set(q.split())
+    extra = [w for w in SEARCH_EXPANSIONS["documents"].split() if w not in seen]
+    return q + (" " + " ".join(extra) if extra else "")
+
+
 REQUIREMENT_LABELS = {
     "apply_method": "접수 방법", "online": "온라인 접수 가능 여부", "documents": "제출 서류",
     "benefit": "지급 기준", "amount_limit": "최대 지급액", "cost": "참여 비용",
@@ -980,7 +998,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         noted = _note(s)
         query = s.get("query") or s.get("question", "")
         search_query = (expand_search_query(query)
-                        if intent_expansion and getattr(retriever, "dense_ready", None) is False else query)
+                        if intent_expansion and getattr(retriever, "dense_ready", None) is False else prep_search_query(query))
         scope = s.get("notice_ids")
         allowed = set(scope) if scope else (None if s.get("include_closed") else open_ids())
         search_started = time.perf_counter()
