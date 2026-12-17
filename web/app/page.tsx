@@ -1,10 +1,12 @@
 "use client";
 // 홈(/): 서비스 소개와 공고 숫자 요약(2026-12-08 사용자 요청). 숫자를 누르면 공고 찾기의 '전체 공고 둘러보기'로 가서
-// 그 필터(출처·마감 임박)로 마감 가까운 순 정렬해 보인다. 숫자는 공개 API GET /api/meta/notice-counts에서 한 번에 읽는다
-// (2026-12-17: 비회원에게도 공고 수를 보인다. 공고 목록과 같은 거르기로 센다). 수집 시각은 공개 API(/api/meta)에서 읽는다.
+// 그 필터(출처·마감 임박)로 마감 가까운 순 정렬해 보인다. 숫자는 GET /api/notices의 total(size=1)로 센다.
+// 이 API는 로그인이 필요해 로그인 전에는 숫자 대신 안내를 보인다. 수집 시각은 공개 API(/api/meta)에서 읽는다.
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+
+import { apiFetch, useAuth } from "@/lib/auth";
 
 const SOON_DAYS = 7;
 // 관계 그래프는 canvas·window를 써서 서버에서 그리지 않는다. 라이브러리(react-force-graph-2d)도 이때 따로 받는다
@@ -14,14 +16,14 @@ const HomeGraph = dynamic(() => import("@/components/HomeGraph"), {
 });
 
 type StatKey = "all" | "open" | "soon" | "bizinfo" | "kstartup";
-type Stat = { key: StatKey; label: string; sub: string; href: string; tone?: "main" | "urgent" | "src" };
+type Stat = { key: StatKey; label: string; sub: string; query: Record<string, string>; href: string; tone?: "main" | "urgent" | "src" };
 
 const STATS: Stat[] = [
-  { key: "open", label: "모집 중 공고", sub: "지금 신청을 받는 공고", href: "/find?view=all&sort=deadline", tone: "main" },
-  { key: "soon", label: "마감 임박", sub: `${SOON_DAYS}일 안에 마감`, href: "/find?view=all&soon=1&sort=deadline", tone: "urgent" },
-  { key: "bizinfo", label: "기업마당", sub: "모집 중", href: "/find?view=all&source=BIZINFO&sort=deadline", tone: "src" },
-  { key: "kstartup", label: "K-Startup", sub: "모집 중", href: "/find?view=all&source=KSTARTUP&sort=deadline", tone: "src" },
-  { key: "all", label: "전체 수집 공고", sub: "마감 공고 포함", href: "/find?view=all&closed=1&sort=deadline" },
+  { key: "open", label: "모집 중 공고", sub: "지금 신청을 받는 공고", query: {}, href: "/find?view=all&sort=deadline", tone: "main" },
+  { key: "soon", label: "마감 임박", sub: `${SOON_DAYS}일 안에 마감`, query: { deadline_within_days: String(SOON_DAYS) }, href: "/find?view=all&soon=1&sort=deadline", tone: "urgent" },
+  { key: "bizinfo", label: "기업마당", sub: "모집 중", query: { source: "BIZINFO" }, href: "/find?view=all&source=BIZINFO&sort=deadline", tone: "src" },
+  { key: "kstartup", label: "K-Startup", sub: "모집 중", query: { source: "KSTARTUP" }, href: "/find?view=all&source=KSTARTUP&sort=deadline", tone: "src" },
+  { key: "all", label: "전체 수집 공고", sub: "마감 공고 포함", query: { include_closed: "true" }, href: "/find?view=all&closed=1&sort=deadline" },
 ];
 
 // 히어로 판정 예시(실제 공고·판정이 아님)
@@ -35,8 +37,9 @@ type Counts = Partial<Record<StatKey, number>>;
 type Meta = { data_as_of?: Record<string, string> };
 
 export default function HomePage() {
+  const { ready, session, enabled } = useAuth();
   const [counts, setCounts] = useState<Counts>({});
-  const [state, setState] = useState<"loading" | "error" | "done">("loading");
+  const [state, setState] = useState<"idle" | "loading" | "login" | "error" | "done">("idle");
   const [asOf, setAsOf] = useState("");
 
   useEffect(() => {
@@ -52,25 +55,35 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
     let alive = true;
-    fetch(`/api/meta/notice-counts?soon_days=${SOON_DAYS}`, { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<{ counts?: Counts }>) : Promise.reject(new Error("fail"))))
-      .then((d) => {
+    setState("loading");
+    Promise.all(
+      STATS.map(async (st) => {
+        const qs = new URLSearchParams({ page: "1", size: "1", ...st.query });
+        const r = await apiFetch(`/api/notices?${qs}`, { cache: "no-store" });
+        if (r.status === 401) throw new Error("login");
+        if (!r.ok) throw new Error("fail");
+        const d = (await r.json()) as { total?: number };
+        return [st.key, typeof d.total === "number" ? d.total : undefined] as const;
+      }),
+    )
+      .then((rows) => {
         if (!alive) return;
-        setCounts(d.counts ?? {});
+        setCounts(Object.fromEntries(rows) as Counts);
         setState("done");
       })
-      .catch(() => {
-        if (alive) setState("error");
+      .catch((e: Error) => {
+        if (alive) setState(e.message === "login" ? "login" : "error");
       });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [ready, session]);
 
   const num = (k: StatKey) => {
     if (state === "done" && counts[k] != null) return counts[k]!.toLocaleString();
-    if (state === "loading") return "…";
+    if (state === "loading" || state === "idle") return "…";
     return "—";
   };
 
@@ -135,13 +148,19 @@ export default function HomePage() {
           <h2 id="home-stats-title">지금 모집 중인 지원사업</h2>
           <span className="muted">{asOf ? `수집 기준 ${asOf}` : ""}</span>
         </div>
+        {state === "login" && (
+          <div className="banner info">
+            공고 수는 로그인하면 보여요. <Link href="/login">로그인</Link>
+            {!enabled ? " (로그인 설정이 없는 개발 환경입니다)" : ""}
+          </div>
+        )}
         {state === "error" && <div className="banner">공고 수를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>}
         <div className="stat-cards">
           {STATS.map((st) => (
             <Link key={st.key} href={st.href} className={`stat-card${st.tone ? ` ${st.tone}` : ""}`} aria-label={`${st.label}${state === "done" ? ` ${num(st.key)}건` : ""}, 마감 가까운 순으로 보기`}>
               <span className="stat-card-label">{st.label}</span>
-              {state === "error" ? (
-                <span className="stat-card-num is-empty">불러오지 못함</span>
+              {state === "login" || state === "error" ? (
+                <span className="stat-card-num is-empty">{state === "login" ? "로그인 후 표시" : "불러오지 못함"}</span>
               ) : (
                 <span className="stat-card-num">
                   {num(st.key)}

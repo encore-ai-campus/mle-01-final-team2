@@ -145,19 +145,6 @@ class NoticeService:
             score += 3
         return score
 
-    def counts(self, soon_days: int = 7) -> dict[str, int]:
-        """홈 공고 숫자(로그인 없이 공개, 2026-12-17). 목록(list)과 같은 거르기로 세서 숫자를 누르면 나오는 목록 건수와 맞는다."""
-        def total(**kw) -> int:
-            return self.list(None, kw.pop("source", None), kw.pop("include_closed", False), 1, 1, **kw).total
-
-        return {
-            "open": total(),
-            "soon": total(deadline_within_days=soon_days),
-            "bizinfo": total(source="BIZINFO"),
-            "kstartup": total(source="KSTARTUP"),
-            "all": total(include_closed=True),
-        }
-
     def list(self, q: str | None, source: str | None, include_closed: bool, page: int, size: int, region: str | None = None,
              deadline_within_days: int | None = None, sort: str = "deadline", include_text: bool = False) -> NoticeListResponse:
         rows = self._engine.notices
