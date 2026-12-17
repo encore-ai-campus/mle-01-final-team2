@@ -60,6 +60,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from .. import templates
+from ..grounding import unsupported_uncited, verdict_conflict, weak_citation
 from ..guard_check import (
     chunk_check,
     chunk_check_enabled,
@@ -822,6 +823,13 @@ def expand_hits(hits: list[dict], smap: dict[tuple[str, str], list[dict]], cap: 
     return out
 
 
+def dense_fell_back(retriever, res: dict, query: str, allowed: set[str] | None) -> bool:
+    """밀집 검색이 준비된 검색기인데 이번 검색이 BM25만으로 끝났다 = 질의 임베딩·벡터 색인 장애로 내려간 것.
+    빈 질의·빈 범위(검색기가 처음부터 BM25로 끝내는 경우)와 밀집 색인이 없는 검색기는 장애로 치지 않는다."""
+    return (res.get("mode") == "bm25" and getattr(retriever, "dense_ready", False) is True
+            and bool((query or "").strip()) and (allowed is None or bool(allowed)))
+
+
 def _railed(c: dict) -> dict:
     clean, f = retrieval_rail(c["text"])
     return {**c, "text": clean} if f else c
@@ -878,6 +886,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
     single_fix = single and (os.environ.get("NOTICE_QA_SINGLE_FIX") or "1").strip().lower() not in ("0", "false", "off", "no")
     # 3차(2026-12-15): 답의 숫자를 인용 원문과 대조. 0이면 끈다(2차 재현용)
     number_check = (os.environ.get("NOTICE_QA_NUMBER_CHECK") or "1").strip().lower() not in ("0", "false", "off", "no")
+    # Reflection 보강(2026-12-17): 인용 원문과 낱말이 거의 안 겹치는 문장·원문에 없는 내용의 근거 없는 문장을 뺀다. 0이면 끈다
+    grounding_check = (os.environ.get("NOTICE_QA_GROUNDING_CHECK") or "1").strip().lower() not in ("0", "false", "off", "no")
     expand = expand_enabled(expand)
     use_graph = graph is not None and graph_facts.enabled(graph_context)
     if reranker is _NO_RERANKER:
@@ -979,6 +989,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 failures["chunk_check"] = "unavailable"
         hits = [{**h, "chunk": screened.get(h["chunk"]["chunk_id"], h["chunk"])}
                 for h in hits if screened.get(h["chunk"]["chunk_id"], h["chunk"]) is not None]
+        if dense_fell_back(retriever, res, search_query, allowed):
+            # 밀집 검색(질의 임베딩·벡터 색인) 장애로 BM25만 썼다: 답은 그대로 내되 장애로 남긴다(2026-12-17)
+            failures["retrieval"] = "dense_unavailable_bm25"
+            used.append("dense_search:failed")
         _emit("retrieval", agent="notice_qa", query=search_query, rewritten=s.get("rewrites", 0) > 0, mode=res["mode"],
               scope=len(scope) if scope else None, elapsed_ms=round((time.perf_counter() - search_started) * 1000, 2),
               chunks=[_chunk_view(h) for h in hits])
@@ -1365,6 +1379,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             pending: list[str] = []   # 아직 내보내지 않은 근거 없는 문장
             dropped: list[str] = []   # 금지 표현으로 뺀 문장
             unsupported: list[str] = []  # single 3차: 인용 원문에 없는 숫자를 쓴 문장
+            grounded_out: dict[str, int] = {}  # 2026-12-17 규칙 대조로 뺀 문장 수(유형별): failures["answer_grounding"]
+            verdict_dropped: list[str] = []  # 판정 결과와 반대로 말한 문장(grounding.verdict_conflict)
             cited_shown = False
 
             def _cites(sent: str) -> list[str]:
@@ -1383,6 +1399,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     unsupported.append(sent)
                     return None
                 why = qa_output_guard(sent, known, s.get("question", ""), s.get("eligibility_verdicts"))
+                if why is None and verdict_conflict(sent, s.get("eligibility_verdicts")):
+                    why = "contradiction"  # 판정 ELIGIBLE인데 '대상이 아닙니다' 등(기존 출력 가드가 못 보던 방향): 모순과 같게 다룬다
+                    verdict_dropped.append(sent)
                 if why is None and model_block:  # 출력 2층(모델)이 결과 약속으로 본 문장: 금지 표현처럼 그 문장만 뺀다
                     why = "forbidden"
                     model_dropped.append(sent)
@@ -1396,6 +1415,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     return why
                 if single_fix and number_check and (cited := _cites(sent)) and _unsupported_numbers(sent, cited):
                     unsupported.append(sent)  # 원문에 없는 숫자: 내지 않고, 근거 있는 문장으로도 세지 않는다(모두 이러면 거절)
+                    return None
+                if single_fix and (kind := _ungrounded(sent)):
+                    unsupported.append(sent)  # 숫자 대조와 같게: 내지 않고 근거 있는 문장으로 세지 않는다(모두 이러면 거절)
+                    grounded_out[kind] = grounded_out.get(kind, 0) + 1
                     return None
                 if _cites(sent):
                     _flush()
@@ -1442,15 +1465,31 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 t = re.sub(r"(\d)\s*천", r"\g<1>000", t)               # 5천만 → 5000만
                 return re.sub(r"(\d)\s*백(?!만)", r"\g<1>00", t)        # 3백 → 300 (백만 단위는 그대로)
 
-            def _unsupported_numbers(sent: str, cited: list[str]) -> list[str]:
+            def _unsupported_numbers(sent: str, cited: list[str], extra: list[str] | None = None) -> list[str]:
                 """single 3차: 문장의 숫자(두 자리 이상이거나 소수)가 원문에 없으면 그 숫자들. 원문에 없는 금액·비율을 지어낸 문장을 거른다.
                 4차: 인용한 조각만이 아니라 이 질문에 넘긴 원문 전체와 대조한다(근거를 다른 조각으로 단 맞는 문장까지 빼던 부작용)."""
                 body = _norm_num_text(CITATION.sub(" ", normalize_citations(sent)))
                 nums = [x for x in re.findall(r"\d+(?:\.\d+)?", body) if len(x.replace(".", "")) >= 2 or "." in x]
                 if not nums:
                     return []
-                src = _norm_num_text(" ".join(src_text.values()))
+                src = _norm_num_text(" ".join([*src_text.values(), *(extra or [])]))
                 return [x for x in nums if x not in src]
+
+            titles = [t for t in {(meta(c["notice_id"]) or {}).get("title") for h_ in rel for c in context_chunks(h_)} if t]
+
+            def _ungrounded(sent: str) -> str | None:
+                """2026-12-17 규칙 대조. 근거 표시 문장: 인용 원문과 내용 낱말이 거의 안 겹침(weak_citation).
+                근거 표시 없는 문장: 원문·공고명에 없는 숫자(uncited_number) 또는 원문에 없는 내용 낱말이 여럿(uncited_claim)."""
+                cited = _cites(sent)
+                if cited:
+                    if grounding_check and weak_citation(sent, [src_text.get(c, "") for c in cited]):
+                        return "weak_citation"
+                    return None
+                if number_check and _unsupported_numbers(sent, [], extra=titles):
+                    return "uncited_number"
+                if grounding_check and unsupported_uncited(sent, [*src_text.values(), *titles]):
+                    return "uncited_claim"
+                return None
 
             first = [True]
             wh_only = single_fix and _wh_only(s.get("question", ""))
@@ -1530,7 +1569,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 # 근거 없는 문장은 근거 있는 문장이 나올 때까지 잡아 두므로 아직 화면에 나간 것이 없다.
                 out = await n_abstain_v2(s)
                 return {**out, "provider": h.provider, "fallback_depth": h.fallback_depth,
-                        "failures": {**s.get("failures", {}), "answer": "uncited_as_abstain"},
+                        "failures": {**s.get("failures", {}), "answer": "uncited_as_abstain",
+                                     **({"answer_grounding": ",".join(f"{k}:{v}" for k, v in sorted(grounded_out.items()))}
+                                        if grounded_out else {})},
                         "tools_used": ["answer", *out.get("tools_used", [])]}
             quoted: list[str] = []
             if not blocked and dropped and not cited_shown:
@@ -1554,6 +1595,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 update["tools_used"] = ["answer", "output_check" if not check_failed[0] else "output_check:failed"]
                 if check_failed[0]:
                     update["failures"] = {**s.get("failures", {}), **update.get("failures", {}), "output_check": f"unavailable:{check_failed[0]}"}
+            if (grounded_out or verdict_dropped) and not blocked:
+                # 2026-12-17 규칙 대조로 뺀 문장: 답은 남은 문장으로 내고, 몇 문장을 왜 뺐는지 failures에 남긴다(관측용)
+                parts = [f"{k}:{v}" for k, v in sorted(grounded_out.items())] + ([f"verdict_conflict:{len(verdict_dropped)}"] if verdict_dropped else [])
+                update["failures"] = {**s.get("failures", {}), **update.get("failures", {}), "answer_grounding": ",".join(parts)}
             if dropped and not blocked:
                 _emit("banner", code="OUTPUT_BLOCKED",
                       text="단정으로 보일 수 있는 문장을 빼고 보여 드립니다." + (" 해당 내용은 공고 원문 그대로 옮겼습니다." if quoted else ""))

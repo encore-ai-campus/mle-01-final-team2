@@ -109,6 +109,10 @@ class TestFaultMatrix(unittest.TestCase):
         run = self.runs["T01/QA"]
         self.assertEqual([e["mode"] for e in run.kinds("retrieval")], ["bm25"])
         self.assertEqual(run.done["outcome"], "answered")
+        # 2026-12-17: BM25로 내려간 사실이 하위 failures·tools_used에 남는다
+        self.assertEqual(run.sub_failures().get("retrieval"), "dense_unavailable_bm25")
+        self.assertIn("dense_search:failed", [t for _, d in run.sub_done for t in d.get("tools_used") or []])
+        self.assertNotIn("retrieval", self.runs["S00/QA"].sub_failures())  # 장애 없는 기준 실행에는 남지 않는다
 
     def test_cypher_failure_replans_to_notice_qa(self):
         for sid in ("X02", "X04", "G04"):
@@ -130,7 +134,11 @@ class TestFaultMatrix(unittest.TestCase):
     def test_baseline_has_empty_failure_log(self):
         for r in self.rows:
             if r["scenario"] == "S00":
-                self.assertEqual(self.runs[f"S00/{r['question']}"].done.get("failure_log"), [], r["question"])
+                log = self.runs[f"S00/{r['question']}"].done.get("failure_log")
+                # 가짜 임베더는 주제어가 없는 질문에 영벡터를 내서 실제 검색기도 BM25로 내려간다(ZERO_QUERY_EMBEDDING).
+                # 그 기록(retrieval=dense_unavailable_bm25)은 장애 주입이 아니라 가짜의 성질이라 기준선에서도 허용한다.
+                log = [e for e in (log or []) if e.get("reason") != "dense_unavailable_bm25"]
+                self.assertEqual(log, [], r["question"])
 
     def test_sub_agent_failures_reach_final_done(self):
         """하위 에이전트가 done에 남긴 장애·오케스트레이터 failures가 최종 done의 failure_log에 빠짐없이 있다."""

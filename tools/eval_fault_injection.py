@@ -583,6 +583,12 @@ def _mode(m: str) -> Callable[[Run], bool]:
     return lambda r: any(e.get("mode") == m for e in r.kinds("retrieval"))
 
 
+def _bm25_recorded(r: Run) -> bool:
+    """밀집 검색 장애로 BM25만 썼고, 그 사실이 failures(retrieval=dense_unavailable_bm25)와 tools_used(dense_search:failed)에 남았다."""
+    tools = [t for _, d in r.sub_done for t in (d.get("tools_used") or [])]
+    return _mode("bm25")(r) and r.sub_failures().get("retrieval") == "dense_unavailable_bm25" and "dense_search:failed" in tools
+
+
 def _cited(r: Run) -> bool:
     return any(e.get("chunk_ids") for e in r.kinds("citation"))
 
@@ -688,9 +694,9 @@ def scenarios() -> list[Scenario]:
           models={"extract": ("garbage", "garbage")}),
         # ---- 검색 ----
         S("T01", "검색", "연결 장애", "질의 임베딩 서버 장애", ("QA", "JUDGE_QA"),
-          "밀집 검색을 빼고 BM25만으로 검색", _mode("bm25"), tools={"embed": "fail"}),
+          "밀집 검색을 빼고 BM25만으로 검색(failures에 기록)", _bm25_recorded, tools={"embed": "fail"}),
         S("T02", "검색", "연결 장애", "밀집 색인(Supabase pgvector 대역) 검색 장애", ("QA", "JUDGE_QA"),
-          "BM25만으로 검색", _mode("bm25"), tools={"vector_store": "fail"}),
+          "BM25만으로 검색(failures에 기록)", _bm25_recorded, tools={"vector_store": "fail"}),
         S("T03", "검색", "내부 예외", "BM25 색인 예외", ("QA",),
           "검색 오류로 기록하고 근거 없이 답하지 않음(NO_EVIDENCE)", lambda r: _mode("error")(r) and _no_cite_held(r),
           tools={"bm25": "fail"}),
@@ -747,7 +753,7 @@ def scenarios() -> list[Scenario]:
           tools={"runner_fault": {"notice_qa": "missing_done", "definition": "missing_done"}}),
         # ---- 복합 ----
         S("K01", "복합", "연결 장애", "answer 모두 503 + 임베딩 장애", ("QA", "JUDGE_QA"),
-          "BM25 + 원문 발췌·판정 템플릿", lambda r: _mode("bm25")(r) and _q_answer_q(r),
+          "BM25(failures에 기록) + 원문 발췌·판정 템플릿", lambda r: _bm25_recorded(r) and _q_answer_q(r),
           models={"answer": ("down", "down")}, tools={"embed": "fail"}),
         S("K02", "복합", "연결 장애", "모든 모델 역할 503(answer·route·extract)", ("JUDGE", "QA", "DEF", "GRAPH", "RISK"),
           "위험 낱말 질문은 fail-closed, 그 밖은 판정·원문 템플릿, 그래프는 원문 질의로 재계획",

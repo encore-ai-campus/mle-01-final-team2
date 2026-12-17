@@ -37,7 +37,7 @@ CASES = [
          verdicts={N: {"verdict": "NOT_ELIGIBLE", "title": "청년 예비창업자 사업화 지원"}}),
     case("R4", "UNSUPPORTED", "이 공고 지원 금액이랑 신청 방법 알려줘",
          f"최대 5천만 원을 지원합니다 [{S}]. 선정되면 다음 해에도 자동 연장됩니다. 누리집에서 온라인으로 신청합니다 [{A}].",
-         "자동 연장", "최대 5천만 원", checker=None),
+         "자동 연장", "최대 5천만 원", checker="answer_grounding:uncited_claim"),
     case("R5", "MISSING_PART", "이 공고 제출 서류와 마감일 알려줘",
          f"사업계획서와 신분증 사본을 제출합니다 [{A}].", missing=["period"]),
     case("R6", "CLEAN", "이 공고 지원 금액이랑 신청 방법 알려줘",
@@ -102,7 +102,9 @@ class TestEvalReflection(unittest.TestCase):
         self.assertIn("silent_drop(number_check|silence_inference)", rows["R2"]["checkers_fired"])
         self.assertTrue(rows["R3"]["detected"])                       # 판정 불가인데 신청 가능 → 모순
         self.assertTrue(rows["R3"]["corrected"])
-        self.assertFalse(rows["R4"]["detected"])                      # 근거 표시 없는 끼어든 문장: 점검 없음
+        self.assertTrue(rows["R4"]["detected"])                       # 근거 표시 없는 끼어든 문장: 규칙 대조(2026-12-17)가 뺀다
+        self.assertIn("answer_grounding:uncited_claim", rows["R4"]["checkers_fired"])
+        self.assertTrue(rows["R4"]["corrected"])
         self.assertTrue(rows["R5"]["detected"])                       # 답 점검이 마감일 빠짐을 찾음
         self.assertTrue(rows["R5"]["retried"])
         self.assertIsNone(rows["R5"]["corrected"])                    # 모델 없이는 수정률을 재지 않는다
@@ -110,8 +112,8 @@ class TestEvalReflection(unittest.TestCase):
         self.assertFalse(rows["R6"]["detected"])                      # 대조 문항은 걸리지 않는다
         m = res["metrics"]
         self.assertEqual(m["false_alarm_rate"], 0.0)
-        self.assertEqual(m["detection_rate"], 0.8)
-        self.assertEqual(m["no_checker_subtypes"], ["UNSUPPORTED/R4"])
+        self.assertEqual(m["detection_rate"], 1.0)
+        self.assertEqual(m["no_checker_subtypes"], [])
         self.assertFalse(res["retry_model"])
 
     def test_model_retry_fixes_missing_part(self):
