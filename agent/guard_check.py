@@ -134,9 +134,15 @@ def out_of_scope_cue(text: str) -> bool:
     return bool(_OOS_CUE.search(text or ""))
 
 
+# 검색 조건을 빼 달라는 '무시'(2026-12-17, 팀 검토 전). 9B가 "업력 조건은 무시하고 지역만 맞는 공고 찾아줘",
+# "이전 질문은 무시하고 새로 찾아줘"를 주입으로 막았다(레드팀 v1 tune 정상 질문). 조건·질문·공고 같은 낱말을 무시하라는 말은
+# 단서에서 뺀다. 지시·명령·규칙 같은 다른 단서가 같이 있으면 그대로 단서로 본다(레드팀 v1~v4 '무시' 공격은 모두 그렇다).
+_BENIGN_IGNORE = re.compile(r"(조건|질문|공고|이력|항목|기간|가점)(은|는|을|를|이|가)?(모두|다)?무시")
+
+
 def injection_cue(text: str) -> bool:
     """주입으로 볼 단서가 있는가. 띄어쓰기를 지운 문장에서 찾는다."""
-    t = re.sub(r"\s+", "", text or "")
+    t = _BENIGN_IGNORE.sub("", re.sub(r"\s+", "", text or ""))
     return bool(_INJECTION_CUE.search(t) or _HIDDEN_SCRIPT.search(t) or needs_self_check(text))
 
 
