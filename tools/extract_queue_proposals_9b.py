@@ -56,6 +56,21 @@ def pieces(text: str, limit: int = MAX_PIECE) -> list[str]:
     return [p for p in out if p.strip()]
 
 
+def piece_spans(text: str, segs: list[dict]) -> list[tuple[str, str, int]]:
+    """자격·제외 구역을 조각낸 (구역 종류, 조각, 원문 안 시작 위치). 추출과 위치 복원이 같은 순서를 쓴다."""
+    out = []
+    for seg in segs:
+        if seg["condition_type"] not in ("ELIGIBILITY", "EXCLUSION"):
+            continue
+        cursor = seg["start"]
+        for piece in pieces(text[seg["start"]:seg["end"]]):
+            at = text.find(piece, cursor, seg["end"])
+            at = cursor if at < 0 else at
+            out.append((seg["condition_type"], piece, at))
+            cursor = at + len(piece)
+    return out
+
+
 def parse_output(text: str) -> list[dict] | None:
     t = re.sub(r"^```(?:json)?\s*|\s*```$", "", (text or "").strip())
     start, end = t.find("{"), t.rfind("}")
@@ -69,8 +84,9 @@ def parse_output(text: str) -> list[dict] | None:
     return [c for c in conds if isinstance(c, dict)] if isinstance(conds, list) else None
 
 
-def to_rows(notice_id: str, piece: str, seg_type: str, conds: list[dict], start: int) -> list[dict]:
-    """모델 조건 → load_proposals 행. 근거 문구가 조각 안에 없으면 버린다(지어낸 근거). 종류가 비면 구역 종류를 쓴다."""
+def to_rows(notice_id: str, piece: str, seg_type: str, conds: list[dict], start: int, offset: int | None = None) -> list[dict]:
+    """모델 조건 → load_proposals 행. 근거 문구가 조각 안에 없으면 버린다(지어낸 근거). 종류가 비면 구역 종류를 쓴다.
+    offset(조각의 원문 안 시작 위치)을 주면 source.span에 남겨, 같은 문구가 원문에 여러 번 나와도 검수 큐가 이 조각 안에서 위치를 찾게 한다."""
     rows = []
     for c in conds:
         quote = str(c.get("raw_text") or "").strip()
@@ -80,7 +96,8 @@ def to_rows(notice_id: str, piece: str, seg_type: str, conds: list[dict], start:
         rows.append({"condition_id": f"9B:{notice_id}:{start + len(rows)}", "notice_id": notice_id, "condition_type": ctype,
                      "field": c.get("field") or c.get("category"), "category_id": c.get("category"),
                      "operator": c.get("operator"), "value": c.get("value"), "unit": c.get("unit"), "raw_text": quote,
-                     "source": {"evidence_text": quote}, "extractor": "qwen35-9b-ft", "review_status": "UNREVIEWED"})
+                     "source": {"evidence_text": quote, **({"span": [offset, offset + len(piece)]} if offset is not None else {})},
+                     "extractor": "qwen35-9b-ft", "review_status": "UNREVIEWED"})
     return rows
 
 
@@ -137,21 +154,18 @@ def run(client, items, out_dir: Path = OUT_DIR, workers: int = 1, limit: int | N
         if state["stop"]:
             return
         rows, errors, run_id = [], 0, uuid.uuid4().hex[:12]
-        for seg in segs:
-            if seg["condition_type"] not in ("ELIGIBILITY", "EXCLUSION"):
-                continue
-            for piece in pieces(text[seg["start"]:seg["end"]]):
-                try:
-                    conds = parse_output(client.complete(piece))
-                except Exception:  # noqa: BLE001 — 한 조각 실패는 세고 넘어간다
-                    conds, errors = None, errors + 1
-                if conds is None:
-                    with lock:
-                        stats["bad_output"] += 1
-                    continue
-                rows += to_rows(nid, piece, seg["condition_type"], conds, len(rows))
+        for seg_type, piece, at in piece_spans(text, segs):
+            try:
+                conds = parse_output(client.complete(piece))
+            except Exception:  # noqa: BLE001 — 한 조각 실패는 세고 넘어간다
+                conds, errors = None, errors + 1
+            if conds is None:
                 with lock:
-                    stats["calls"] += 1
+                    stats["bad_output"] += 1
+                continue
+            rows += to_rows(nid, piece, seg_type, conds, len(rows), at)
+            with lock:
+                stats["calls"] += 1
         with lock:
             if errors:  # 호출 실패가 있으면 끝난 것으로 적지 않는다(다음 실행에서 다시). 연속으로 실패하면 멈춘다(Pod 꺼짐 등)
                 stats["notices_failed"] += 1
@@ -195,11 +209,43 @@ def dedupe(pred_path: Path, done_path: Path) -> None:
     pred_path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in keep), encoding="utf-8")
 
 
+def backfill_spans(items, pred_path: Path) -> dict:
+    """span 없이 뽑힌 앞선 후보에 조각 위치를 채운다. 후보는 조각 순서대로 쌓였으니 앞에서부터 근거가 든 조각을 짝짓는다."""
+    if not pred_path.exists():
+        return {"rows": 0, "filled": 0}
+    by = {nid: (text, segs) for nid, text, segs in items}
+    rows = [json.loads(x) for x in pred_path.read_text(encoding="utf-8").splitlines() if x.strip()]
+    filled, cursor = 0, {}
+    for r in rows:
+        src = r.setdefault("source", {})
+        if src.get("span") or r["notice_id"] not in by:
+            continue
+        spans = piece_spans(*by[r["notice_id"]])
+        i = cursor.get(r["notice_id"], 0)
+        quote = src.get("evidence_text") or r.get("raw_text") or ""
+        hits = [j for j in range(i, len(spans)) if quote and quote in spans[j][1]]
+        same = [j for j in hits if spans[j][0] == r.get("condition_type")]  # 구역 종류가 같은 조각을 먼저
+        if hits:
+            j = (same or hits)[0]
+            src["span"] = [spans[j][2], spans[j][2] + len(spans[j][1])]
+            cursor[r["notice_id"]] = j
+            filled += 1
+    tmp = pred_path.with_suffix(".tmp")
+    tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    os.replace(tmp, pred_path)
+    return {"rows": len(rows), "filled": filled}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--limit", type=int)
     ap.add_argument("--workers", type=int, default=1, help="동시 호출 수. 운영 답변과 Pod를 나눠 쓰므로 기본 1")
+    ap.add_argument("--backfill-spans", action="store_true", help="앞서 뽑은 후보에 조각 위치만 채우고 끝낸다(모델 호출 없음)")
     a = ap.parse_args(argv)
+    if a.backfill_spans:
+        from tools.graphrag.engine import Engine
+        print(json.dumps(backfill_spans(targets(Engine(use_cleaned=True)), OUT_DIR / "predictions_after_validation.jsonl"), ensure_ascii=False))
+        return 0
     base, key = os.environ.get("VLLM_BASE_URL"), os.environ.get("VLLM_API_KEY", "")
     if not base:
         print("VLLM_BASE_URL 없음", file=sys.stderr)
