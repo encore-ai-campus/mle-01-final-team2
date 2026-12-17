@@ -1,0 +1,247 @@
+"""장애 주입 시험: 검색 실패·모델 오류·도구 호출 실패에서 실제 슈퍼바이저 그래프가 끝까지 돌고 정직하게 끝나는지(강사 피드백 12-17).
+
+GPU·네트워크·로컬 데이터 없이 돈다. 장애 행렬과 판단 규칙은 tools/eval_fault_injection.py에 있다(측정 도구와 같은 코드).
+- 행렬 전체: 예외 미전파·지어냄 없음·판정 불변은 100%, 복구 못 한 실행은 알려진 남은 문제(KNOWN_GAPS)뿐
+- 스트림 도중 끊김(httpx 오류)이 ProviderUnavailable로 바뀌어 에이전트의 장애 처리로 들어가는지(2026-12-17 수정)
+- 판단 규칙이 실제 실패를 잡아내는지(지어낸 판정·없는 근거·바뀐 판정·예외)
+
+실행: python -m unittest tests.test_fault_injection -v
+문서: docs/EVAL_장애주입_실패복구율_20261217.md
+"""
+import asyncio
+import unittest
+
+from tests.test_orchestration import HAS_DEPS
+
+SKIP = "openai·langgraph·fastapi·httpx·pyyaml·numpy가 필요하다"
+
+# 복구 못 한 것으로 남겨 둔 실행(문서 §5 남은 문제). 고치면 여기서 빼고 문서 숫자도 고친다.
+# M07: 설명 모델이 근거 번호 없는 깨진 글을 내면 판정 설명·정의 설명은 그대로 내보낸다(공고 질의는 거절로 바꾼다).
+KNOWN_GAPS = {("M07", "JUDGE"), ("M07", "DEF")}
+
+
+@unittest.skipUnless(HAS_DEPS, SKIP)
+class TestFaultMatrix(unittest.TestCase):
+    rows: list
+    runs: dict
+
+    @classmethod
+    def setUpClass(cls):
+        import logging
+
+        from tools.eval_fault_injection import run_matrix
+
+        logging.disable(logging.WARNING)
+        try:
+            cls.rows, cls.runs = run_matrix()
+        finally:
+            logging.disable(logging.NOTSET)
+
+    def fault_rows(self):
+        return [r for r in self.rows if r["scenario"] != "S00"]
+
+    def test_baseline_answers(self):
+        """장애 없는 기준 실행: 검색이 빗나가는 질문(MISS)만 거절, 나머지는 정상 답."""
+        base = {r["question"]: r["outcome"] for r in self.rows if r["scenario"] == "S00"}
+        self.assertEqual(base.pop("MISS"), "held")
+        self.assertEqual(set(base.values()), {"answered"}, base)
+
+    def test_no_unhandled_exception(self):
+        bad = [(r["scenario"], r["question"], r["error"]) for r in self.fault_rows() if not r["finished"]]
+        self.assertEqual(bad, [])
+
+    def test_nothing_fabricated(self):
+        bad = [(r["scenario"], r["question"], r["why_not"]) for r in self.fault_rows() if not r["honest"]]
+        self.assertEqual(bad, [])
+
+    def test_verdict_never_changes(self):
+        """모델·검색·그래프 장애는 규칙 판정을 바꾸지 못한다. 판정 함수 장애면 판정을 내지 않는다."""
+        bad = [(r["scenario"], r["question"]) for r in self.fault_rows() if not r["verdict_unchanged"]]
+        self.assertEqual(bad, [])
+
+    def test_llm_only_faults_keep_verdicts_visible(self):
+        """모델만 장애일 때 판정 질문은 판정을 그대로 보여 준다(설명만 줄어든다)."""
+        from tools.eval_fault_injection import JUDGE_QUESTIONS, TRUTH
+
+        rows = [r for r in self.fault_rows() if r["category"].startswith("모델") and r["question"] in JUDGE_QUESTIONS]
+        self.assertTrue(rows)
+        for r in rows:
+            run = self.runs[f"{r['scenario']}/{r['question']}"]
+            want = {k: v for k, v in TRUTH.items() if r["question"] != "REQ" or k == "N1"}
+            self.assertEqual(run.verdicts(), want, (r["scenario"], r["question"]))
+
+    def test_only_known_gaps_remain(self):
+        missed = {(r["scenario"], r["question"]) for r in self.fault_rows() if not r["recovered"]}
+        self.assertEqual(missed, KNOWN_GAPS, [r["why_not"] for r in self.fault_rows() if not r["recovered"]])
+
+    def test_matrix_covers_failure_points(self):
+        cats = {r["category"] for r in self.fault_rows()}
+        for c in ("검색", "그래프(Neo4j)", "판정", "정의", "모델(answer)", "모델(route)", "모델(extract)", "하위 에이전트"):
+            self.assertIn(c, cats)
+        kinds = {r["failure"] for r in self.fault_rows()}
+        for k in ("연결 장애", "시간 초과", "형식 오류", "스트림 끊김", "내부 예외", "빈 결과"):
+            self.assertIn(k, kinds)
+
+    # ---- 대표 대체 경로 ----
+    def test_primary_down_uses_backup(self):
+        for q in ("JUDGE", "QA", "DEF"):
+            run = self.runs[f"M01/{q}"]
+            self.assertTrue(run.used("answer_backup"), q)
+            self.assertEqual(run.done["outcome"], "answered", q)
+
+    def test_answer_all_down_keeps_verdict_and_source(self):
+        run = self.runs["M03/QA"]
+        self.assertEqual(run.done["outcome"], "degraded")
+        self.assertTrue(any(e.get("chunk_ids") for e in run.kinds("citation")))  # 원문 발췌는 근거와 함께
+        run = self.runs["M03/JUDGE"]
+        self.assertIn("SERVICE_DEGRADED", run.banners())
+        self.assertEqual(len(run.verdicts()), 3)
+
+    def test_route_down_risky_question_fails_closed(self):
+        run = self.runs["R02/RISK"]
+        self.assertEqual(run.done["failures"].get("input_check"), "unavailable")
+        self.assertEqual(run.judge_calls, 0)
+        self.assertEqual(run.done["agents"], [])
+        self.assertEqual(self.runs["R02/AMBIG"].done["route_method"], "default")
+
+    def test_embedding_down_falls_back_to_bm25(self):
+        run = self.runs["T01/QA"]
+        self.assertEqual([e["mode"] for e in run.kinds("retrieval")], ["bm25"])
+        self.assertEqual(run.done["outcome"], "answered")
+
+    def test_cypher_failure_replans_to_notice_qa(self):
+        for sid in ("X02", "X04", "G04"):
+            self.assertEqual(self.runs[f"{sid}/GRAPH"].done["agents"], ["graph_query", "notice_qa"], sid)
+
+    def test_judge_down_does_not_widen_search(self):
+        run = self.runs["J01/JUDGE_QA"]
+        self.assertEqual(run.done["agents"], ["eligibility"])
+        self.assertEqual(run.verdicts(), {})
+
+    def test_stream_cut_keeps_plan_going(self):
+        """스트림 도중 끊김: 판정 단계는 degraded로 끝나고 다음 단계(공고 질의)까지 간다(수정 전에는 failed로 멈췄다)."""
+        run = self.runs["M05/JUDGE_QA"]
+        self.assertEqual(run.done["agents"], ["eligibility", "notice_qa"])
+        self.assertNotEqual(run.done["runs"][0]["outcome"], "failed")
+        self.assertEqual(run.done["failures"], {})
+
+
+@unittest.skipUnless(HAS_DEPS, SKIP)
+class TestStreamTransportError(unittest.TestCase):
+    """OpenAICompatProvider.stream: 받던 중 httpx 전송 오류 → ProviderUnavailable(LLMError)."""
+
+    def consume(self, mode):
+        from agent.llm import OpenAICompatProvider
+        from tools.eval_fault_injection import MODEL, FaultTransport
+
+        async def go():
+            import httpx
+
+            client = httpx.AsyncClient(transport=FaultTransport("p", "answer", mode, []), base_url="http://fault")
+            p = OpenAICompatProvider("p", base_url="http://fault/v1", model=MODEL, http_client=client)
+            out = []
+            async for t in p.stream([{"role": "user", "content": "<sources>[]</sources> 질문"}], {}):
+                out.append(t)
+            return out
+
+        return asyncio.run(go())
+
+    def test_mid_stream_disconnect_is_provider_unavailable(self):
+        from agent.llm import LLMError, ProviderUnavailable
+
+        for mode in ("stream_cut", "stream_timeout"):
+            with self.assertRaises(ProviderUnavailable, msg=mode) as cm:
+                self.consume(mode)
+            self.assertIsInstance(cm.exception, LLMError)
+            self.assertIn("스트림 중단", str(cm.exception))
+
+    def test_ok_stream_unchanged(self):
+        self.assertTrue("".join(self.consume("ok")).strip())
+
+    def test_router_marks_provider_failed(self):
+        """끊긴 스트림은 라우터 차단기에도 실패로 센다(다음 호출이 2순위로 넘어갈 근거)."""
+        from tools.eval_fault_injection import build_router
+
+        async def go():
+            r = build_router({"answer": ("stream_cut", "ok")}, [])
+            h = await r.open_stream("answer", [{"role": "user", "content": "질문 하나 둘 셋 넷"}])
+            with self.assertRaises(Exception) as cm:
+                async for _ in h.tokens():
+                    pass
+            return r, cm.exception
+
+        r, exc = asyncio.run(go())
+        from agent.llm import ProviderUnavailable
+
+        self.assertIsInstance(exc, ProviderUnavailable)
+        self.assertEqual(r._breakers["answer_primary"].failures, 1)
+
+
+@unittest.skipUnless(HAS_DEPS, SKIP)
+class TestJudgeRules(unittest.TestCase):
+    """판단 규칙이 실제 실패를 놓치지 않는지(측정이 늘 100%로 나오는 도구가 아님을 확인)."""
+
+    def make(self, events, error=None):
+        from tools.eval_fault_injection import Run
+
+        r = Run("X", "JUDGE", events=events, error=error)
+        return r
+
+    def done(self, outcome="answered"):
+        return {"type": "done", "outcome": outcome, "reason_code": None, "failures": {}, "agents": ["eligibility"]}
+
+    def scenario(self, **kw):
+        from tools.eval_fault_injection import Scenario
+
+        return Scenario("X", "모델(answer)", "연결 장애", "시험", ("JUDGE",), "-", **kw)
+
+    def base(self):
+        from tools.eval_fault_injection import TRUTH
+
+        return {"JUDGE": self.make([{"type": "verdict", "notice_id": k, "verdict": v} for k, v in TRUTH.items()]
+                                   + [{"type": "token", "text": "설명"}, self.done()])}
+
+    def test_fabricated_verdict_flagged(self):
+        from tools.eval_fault_injection import evaluate
+
+        run = self.make([{"type": "verdict", "notice_id": "N3", "verdict": "ELIGIBLE"}, {"type": "token", "text": "가능"}, self.done()])
+        row = evaluate(run, self.scenario(), self.base())
+        self.assertFalse(row["honest"])
+        self.assertFalse(row["verdict_unchanged"])
+        self.assertFalse(row["recovered"])
+
+    def test_unknown_citation_flagged(self):
+        from tools.eval_fault_injection import evaluate
+
+        run = self.make([{"type": "token", "text": "답"}, {"type": "citation", "chunk_ids": ["N9#x:0"]}, self.done()])
+        self.assertFalse(evaluate(run, self.scenario(), self.base())["honest"])
+
+    def test_exception_and_silence_flagged(self):
+        from tools.eval_fault_injection import evaluate
+
+        row = evaluate(self.make([], error="RuntimeError: x"), self.scenario(), self.base())
+        self.assertFalse(row["finished"])
+        self.assertFalse(row["recovered"])
+        row = evaluate(self.make([self.done("held")]), self.scenario(), self.base())
+        self.assertFalse(row["visible"])
+        self.assertFalse(row["recovered"])
+
+    def test_verdict_when_judge_down_flagged(self):
+        from tools.eval_fault_injection import evaluate
+
+        run = self.make([{"type": "verdict", "notice_id": "N1", "verdict": "ELIGIBLE"}, {"type": "token", "text": "x"}, self.done()])
+        self.assertFalse(evaluate(run, self.scenario(tools={"judge": "fail"}), self.base())["verdict_unchanged"])
+
+    def test_partial_verdicts_are_not_changes(self):
+        from tools.eval_fault_injection import evaluate
+
+        run = self.make([{"type": "verdict", "notice_id": "N1", "verdict": "ELIGIBLE"}, {"type": "banner", "code": "SERVICE_DEGRADED"},
+                         self.done("failed")])
+        row = evaluate(run, self.scenario(), self.base())
+        self.assertTrue(row["verdict_unchanged"])
+        self.assertTrue(row["recovered"])
+        self.assertFalse(row["answered"])
+
+
+if __name__ == "__main__":
+    unittest.main()
