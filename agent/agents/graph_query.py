@@ -203,6 +203,8 @@ async def run_graph_query(
 
     tools_used = list(r["tools_used"] or [])
     failures: dict[str, Any] = {}
+    if outcome == "degraded" and reason:  # 사이퍼 생성 모델 장애(SERVICE_DEGRADED)·실행 실패(CYPHER_FAILED)
+        failures["text2cypher"] = reason
     if outcome == "answered":
         checked = await _model_check_rows(router, rows)
         rels = relations(r.get("cypher"))
