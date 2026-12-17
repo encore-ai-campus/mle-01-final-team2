@@ -7,6 +7,9 @@ from tools.graphrag.remaining_attribute_evaluator import BINDINGS, evaluate_cand
 from tools.graphrag.v4_track_runner import index_atoms, load_evidence_index
 
 ROOT=Path(__file__).resolve().parents[1]
+from tests.local_data import V4_ATOMS, V4_EVIDENCE, skip_module_unless
+
+skip_module_unless(V4_ATOMS, V4_EVIDENCE)
 ATOMS=index_atoms(map(json.loads,(ROOT/'outputs/v4_condition_integration_20261208/v4_atomic_conditions.jsonl').read_text(encoding='utf8').splitlines()))
 EVIDENCE=load_evidence_index(ROOT/'outputs/baseline_recovery_20261208/restored/data/eval/new_three_value_review_v2_20261207/input_chunks.jsonl')
 TODAY=date(2026,12,8)
