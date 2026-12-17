@@ -19,7 +19,8 @@ def ref(cid: str) -> dict:
 
 
 def group(op: str, *children: dict) -> dict:
-    return {"node_type": "LOGICAL_GROUP", "group_id": f"SYN:{op}", "operator": op, "children": list(children)}
+    return {"node_type": "LOGICAL_GROUP", "group_id": f"SYN:{op}", "operator": op,
+            "review_status": "VERIFIED", "children": list(children)}
 
 
 def condition(cid: str = "c", **updates) -> dict:

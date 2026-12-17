@@ -101,7 +101,8 @@ class GapReportTest(unittest.TestCase):
         self.assertEqual(r["notices"], 30)
         self.assertEqual(r["notices_by_source"], {"KSTARTUP": 15, "BIZINFO": 15})
         self.assertEqual(r["conditions"], 116)
-        self.assertEqual(r["conditions_unsupported"], 53)
+        # APPLICANT_TYPE now routes through the existing applicant_type evaluator.
+        self.assertEqual(r["conditions_unsupported"], 51)
         self.assertEqual(r["unsupported_by_field"]["INDUSTRY"], 7)
         self.assertEqual(r["conditions_not_used"], 3)
         self.assertEqual(len(r["notices_single_human_reviewer"]), 30)

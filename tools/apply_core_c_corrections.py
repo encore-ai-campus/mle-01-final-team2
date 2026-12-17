@@ -240,8 +240,25 @@ def main():
     for cid in refs(n16["application_root"]):
         row = atoms[cid]
         if row["field"] == "INDUSTRY":
+            # Opt into the generic profile sector adapter. The adapter only
+            # evaluates explicit recognized sector input and keeps missing or
+            # ambiguous values UNKNOWN.
+            if row.get("assessment") != "MANUAL_ASSESSMENT":
+                row["profile_mapping"] = "profile-mapping-v1"
             row.update(operational_condition=None, schema_representable=False, engine_scalar_supported=False)
             row["execution_blockers"] = sorted(set(row["execution_blockers"]) | {"INDUSTRY_MATCH_UNCONFIRMED"})
+
+    # Preserve N18's reviewed applicant-type OR startup-age structure while
+    # declaring which existing scalar profile fields can evaluate its leaves.
+    for cid in refs(notices["N18"]["application_root"]):
+        row = atoms[cid]
+        if row.get("assessment") == "MANUAL_ASSESSMENT":
+            continue
+        if row.get("field") == "APPLICANT_TYPE" and row.get("operator") in {"EQ", "IN"}:
+            row["profile_mapping"] = "profile-mapping-v1"
+        elif (row.get("field") == "BUSINESS_AGE" and row.get("operator") in {"LT", "LTE", "GT", "GTE", "EQ"}
+              and isinstance(row.get("value"), (int, float)) and not isinstance(row.get("value"), bool)):
+            row["profile_mapping"] = "profile-mapping-v1"
 
     foreign = atom("N18-SRC-003:1")
     descriptive(foreign, "한국 시장 진출을 희망하는 외국 스타트업. 외국 스타트업 정의와 예비창업자 적용 범위 확인 필요")

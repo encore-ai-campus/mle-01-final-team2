@@ -72,7 +72,10 @@ class TestApi(unittest.TestCase):
                    'sme_status': 'certified', 'sme_cert_valid_until': '2027-03-31',
                    'sme_facts': {'ksic': 'C', 'independence_ok': True},
                    'applicant_type': ['일반기업'], 'business_types': [], 'certifications': [],
-                   'employees': 0, 'revenue_krw': 0}
+                   'applicant_origin': None, 'market_entry_intent': None,
+                   'industry_sectors': None, 'employees': 0, 'revenue_krw': 0,
+                   'individual_career_years': None, 'support_history_complete': None,
+                   'support_history': None}
         response = self.client.post('/api/eligibility', json={'profile': profile})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(self.fake.last.profile.model_dump(mode='json'), {**profile, 'fact_contract': None})

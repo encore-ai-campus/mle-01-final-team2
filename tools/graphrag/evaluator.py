@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import re
+from calendar import monthrange
 from dataclasses import dataclass, field, replace
 from datetime import date
 
@@ -81,6 +82,8 @@ class Profile:
     pre_founder: bool | None = None       # 사업자등록 전 예비창업자
     founder_age: int | None = None
     applicant_type: str | list[str] | None = None  # K-Startup 신청 대상 값. A-5 ②: 여러 개를 받고 하나라도 맞으면 충족
+    applicant_origin: str | None = None  # DOMESTIC | FOREIGN, when explicitly supplied
+    market_entry_intent: bool | None = None
     sme_facts: dict | None = None         # 중소기업 상세 입력(definition_rules.evaluate_sme의 facts). E-5 ②: 선택 입력
     sme_status: str | None = None         # E-5 ②: certified(중소기업확인서 보유) | expected(중소기업 예정, 확인서 없음)
     # 중소기업확인서 유효기간 끝나는 날(선택). 기준이 해마다 바뀌어 확인서는 보통 다음 해 3월 31일까지다(사용자 결정 2026-12-03, 팀 검토 전)
@@ -89,10 +92,14 @@ class Profile:
     birth_date: date | str | None = None  # A-4·D-5: 대표자 생년월일을 넣으면 만 나이를 기준일로 계산한다
     # G-2(사용자 결정 2026-12-01, 팀 검토 전): 판정 가능한 속성 확대. None은 '모름', 빈 목록은 '해당 없음'
     business_types: list[str] | None = None  # 사업 형태(협동조합·소셜벤처기업 등). 하나라도 맞으면 충족
+    industry_sectors: list[str] | None = None  # 명시된 산업 분야. 모호한 값은 UNKNOWN
     # 보유 인증·확인(벤처기업·이노비즈·기업부설연구소, 사회적기업·마을기업·자활기업과 그 예비 등). 사회적경제 기업은 결정 시트 1-2 ①
     certifications: list[str] | None = None
     employees: int | None = None              # 상시 근로자 수
     revenue_krw: float | None = None          # 최근 결산연도 매출액(원)
+    individual_career_years: float | None = None
+    support_history_complete: bool | None = None
+    support_history: list[dict] | None = None
     selected_track: str | None = None         # v4 분리 검증용. 미선택은 트랙 조건 UNKNOWN
     scope_context: dict | None = None         # 대상 객체·적용 범위가 명시된 조건을 맞출 때만 제공
     verified_fact_hashes: frozenset[str] = frozenset()  # server-only, never API fact payload
@@ -269,6 +276,14 @@ def evaluate_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: RuleOpt
             return CondResult(**base, status=UNK, reason=f"옵션을 모두 나열했지만 최대 {mx}년미만이라 업력 {age:g}년의 해석이 모호함(전체 나열=제한 없음 규칙은 미검증)",
                               flags=["all_options_ambiguous"])
         return CondResult(**base, status=UNSAT, reason=f"업력 {age:g}년 ≥ {mx}년미만")
+    if a == "business_registration":
+        if v.get("registered") is not True:
+            return CondResult(**base, status=UNK, reason="사업자등록 조건값을 확인할 수 없음")
+        if prof.pre_founder is True:
+            return CondResult(**base, status=UNSAT, reason="사업자등록 전 예비창업자로 기존 기업 요건 미충족")
+        if prof.pre_founder is False and _as_date(prof.business_start_date) is not None:
+            return CondResult(**base, status=SAT, reason="기존 사업 개시일이 확인되어 사업자등록 완료로 판정")
+        return CondResult(**base, status=UNK, reason="사업자등록 사실 또는 사업 개시일 미입력")
     if a == "founder_age":
         birth = _as_date(prof.birth_date)
         if prof.founder_age is None and birth is None:
@@ -405,7 +420,8 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
             base["flags"] += ["track_scope_unresolved"]
         else:
             status, reason = UNK, "선택 트랙은 일치하지만 기존 평가 엔진에 트랙별 조건 매핑이 없음"
-    elif cond.get("object_scope") or cond.get("applicability_scope"):
+    elif ((cond.get("object_scope") or cond.get("applicability_scope"))
+          and cond.get("attribute") != "business_registration"):
         scope = cond.get("applicability_scope")
         expected = {"object_scope": cond.get("object_scope"), "applicability_scope": scope}
         supplied = prof.scope_context or {}
@@ -437,9 +453,81 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
             reason = "예비창업자의 업력 조건 해석은 신규창업 확장 기능에서 정함(D-4 보류)"
         else:
             status, reason = _gold_years(a, v, prof, [fixed] if fixed is not None else refs)
+    elif a == "business_registration":
+        if v.get("registered") is True:
+            if prof.pre_founder is True:
+                status, reason = UNSAT, "사업자등록 전 예비창업자로 기존 기업 요건 미충족"
+            elif prof.pre_founder is False and _as_date(prof.business_start_date) is not None:
+                status, reason = SAT, "기존 사업 개시일이 확인되어 사업자등록 완료로 판정"
+            else:
+                reason = "사업자등록 사실 또는 사업 개시일 미입력"
+    elif a == "individual_career_years" and v.get("op") in {"LT", "LTE", "GT", "GTE", "EQ"}:
+        years = prof.individual_career_years
+        if years is None:
+            reason = "개인 경력 연수 미입력"
+        else:
+            ok = _cmp(v["op"], float(years), v)
+            status, reason = (SAT if ok else UNSAT), f"개인 경력 {years:g}년 " + ("충족" if ok else "불충족")
+    elif a == "prior_support_history" and isinstance(v, dict):
+        if prof.support_history_complete is not True or prof.support_history is None:
+            reason = "지원 이력 조회 범위 미확인"
+        elif type(profile_date) is not date:
+            reason = "지원 이력 기준일 미확인"
+        else:
+            try:
+                reference = profile_date
+                lookback = int(v["lookback_years"])
+                if lookback < 0 or type(v.get("lookback_years")) is bool:
+                    raise ValueError
+                start = date(reference.year - lookback, reference.month,
+                              min(reference.day, monthrange(reference.year - lookback, reference.month)[1]))
+                types = set(v["program_types"])
+                events = set(v["event_types"])
+                scope = v["recipient_scope"]
+                normalized_rows = []
+                for row in prof.support_history:
+                    if (not isinstance(row, dict) or not isinstance(row.get("program_type"), str)
+                            or row.get("recipient_scope") not in {"ENTERPRISE", "PERSON"}
+                            or row.get("event_type") not in {"APPLIED", "AWARDED", "RECEIVED", "DECLINED", "WITHDRAWN"}
+                            or _as_date(row.get("event_date")) is None):
+                        raise ValueError
+                    normalized_rows.append({**row, "event_date": _as_date(row["event_date"])})
+                matched = any(
+                    row.get("program_type") in types
+                    and row.get("recipient_scope") == scope
+                    and row.get("event_type") in events
+                    and start <= row["event_date"] <= reference
+                    for row in normalized_rows
+                )
+                status, reason = (SAT if matched else UNSAT), "기간·사업종류·수혜대상에 맞는 지원 이력 " + ("확인" if matched else "없음")
+            except (KeyError, TypeError, ValueError):
+                reason = "지원 이력 조건이 불완전함"
     elif a == "business_type" and v.get("labels"):
         status, reason, extra = _business_type(v["labels"], prof, opts, refs)
         base["flags"] = base["flags"] + extra
+    elif a == "industry" and v.get("labels"):
+        status, reason = _industry(v["labels"], prof)
+    elif a == "applicant_origin" and v.get("options"):
+        if prof.applicant_origin is None:
+            reason = "신청 주체의 국내·외 구분 미입력"
+        else:
+            status = SAT if prof.applicant_origin in v["options"] else UNSAT
+            reason = "신청 주체 구분 일치" if status == SAT else "신청 주체 구분 불일치"
+    elif a == "market_entry_intent" and type(v.get("expected")) is bool:
+        if prof.market_entry_intent is None:
+            reason = "한국 내 창업·시장 진출 의향 미입력"
+        else:
+            status = SAT if prof.market_entry_intent is v["expected"] else UNSAT
+            reason = "시장 진출 의향 일치" if status == SAT else "시장 진출 의향 불일치"
+    elif a == "applicant_type" and v.get("options"):
+        type_profile = prof
+        # For a reviewed Gold applicant-type rule only, connect the existing
+        # explicit pre-founder boolean to its equivalent applicant type. Keep
+        # ordinary notice/search filtering on `Profile.types()` unchanged.
+        if prof.pre_founder is True and "예비창업자" in v["options"] and "예비창업자" not in prof.types():
+            type_profile = replace(prof, applicant_type=sorted(prof.types() | {"예비창업자"}))
+        result = evaluate_condition({**cond, "negate": False}, type_profile, rg, opts, refs)
+        status, reason = result.status, result.reason
     elif a == "certification" and v.get("labels"):
         status, reason = _certification(v["labels"], prof)
     elif a in NUMERIC_ATTRS:
@@ -618,6 +706,32 @@ def _certificate(prof: Profile, refs: list[date] | None) -> tuple[str, str, list
 
 def _cert_expired(prof: Profile) -> bool:
     return prof.sme_status == "certified" and _as_date(prof.sme_cert_valid_until) is not None
+
+
+_INDUSTRY_ALIASES = {
+    "IT": {"it", "정보통신", "정보통신업", "정보통신 it"},
+    "BT": {"bt", "생명공학", "생명공학 bt"},
+    "KNOWLEDGE_BASED": {"지식기반", "지식기반산업", "knowledge-based"},
+    "OTHER": {"other", "기타", "그 외"},
+}
+
+
+def _industry(labels: list[str], prof: Profile) -> tuple[str, str]:
+    """Compare only explicit, recognized sector labels; never infer from company type."""
+    if prof.industry_sectors is None:
+        return UNK, "산업 분야 미입력"
+
+    def canonical(value: str) -> str | None:
+        normalized = " ".join(value.casefold().split())
+        return next((key for key, aliases in _INDUSTRY_ALIASES.items() if normalized in aliases), None)
+
+    expected = {canonical(value) for value in labels}
+    supplied = {canonical(value) for value in prof.industry_sectors}
+    if None in expected or None in supplied:
+        return UNK, "산업 분야가 지원 어휘로 확인되지 않음"
+    hit = expected & supplied
+    return (SAT, f"산업 분야 일치: {', '.join(sorted(hit))}") if hit else (
+        UNSAT, f"입력 산업 분야({', '.join(sorted(supplied)) or '해당 없음'})가 요구 분야에 없음")
 
 
 def _business_type(labels: list[str], prof: Profile, opts: RuleOptions = DEFAULT_OPTIONS,
