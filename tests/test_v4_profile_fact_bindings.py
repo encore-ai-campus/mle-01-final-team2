@@ -10,6 +10,7 @@ from api.services.eligibility import _profile_for_engine
 from tools.graphrag.evaluator import SAT, UNK, UNSAT, evaluate_gold_condition
 from tools.graphrag.profile_fact_bindings import condition_from_v4_candidate
 from tools.graphrag.regions import RegionGraph
+from tests.local_data import skip_unless
 
 ROOT = Path(__file__).resolve().parents[1]
 V4 = ROOT / "outputs/v4_condition_integration_20261208/v4_atomic_conditions.jsonl"
@@ -18,6 +19,7 @@ SUPPORTED_IDS = {"V4A:37C485EF55D1BEE83408A37B", "V4A:F7815EA90C7BCAC0735FEF2C"}
 
 
 def supported_candidates():
+    skip_unless(V4)
     rows = [json.loads(line) for line in V4.read_text(encoding="utf-8").splitlines() if line.strip()]
     return {row["condition_id"]: row for row in rows if row["condition_id"] in SUPPORTED_IDS}
 

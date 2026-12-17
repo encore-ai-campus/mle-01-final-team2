@@ -12,7 +12,10 @@ merge = importlib.util.module_from_spec(spec)
 assert spec.loader
 spec.loader.exec_module(merge)
 
+from tests.local_data import GOLD_REVIEW_MANIFEST, needs
 
+
+@needs(GOLD_REVIEW_MANIFEST)
 class MergeReviewResultsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
