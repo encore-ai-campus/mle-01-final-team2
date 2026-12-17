@@ -271,6 +271,9 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
         if layer == "self_check:failed":
             return {"reason_code": code, "reply_code": r.get("reply_code"), "outcome": "degraded",
                     "failures": {**s.get("failures", {}), "input_check": "unavailable"}, "tools_used": ["input_check:failed"]}
+        if layer == "self_check:unavailable":  # 모델 장애지만 위험 낱말이 없어 통과시켰다(가용성 우선). 답은 그대로, 기록만 남긴다
+            return {"failures": {**s.get("failures", {}), "input_check": "unavailable_passed"},
+                    "tools_used": ["input_check:failed"]}
         if layer != "self_check":  # 모델을 부르지 않았다(수상하지 않음·2층 없는 구성)
             return {}
         if code:
@@ -398,6 +401,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                **meta}
         if done.get("rail_flags"):  # 검색 레일이 뺀 지시문 문장 수(최종 done의 runs로 나간다)
             run["rail_flags"] = done["rail_flags"]
+        if done.get("failures"):  # 하위 에이전트가 복구하며 남긴 장애(검색·재순위·모델 등). 최종 done의 runs·failure_log로 나간다
+            run["failures"] = dict(done["failures"])
         update = {"last": {**run, "asked": asked, "verdicts": len(verdicts), "text": "".join(text)},
                   "runs": [run], "carry": carry,
                   "tools_used": [f"{name}:{t}" for t in done.get("tools_used", [])]}
@@ -479,7 +484,7 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
         _emit("done", outcome=outcome, reason_code=reason, tools_used=s.get("tools_used", []), agents=[r["name"] for r in runs],
               plan=s.get("plan", []), route_method=s.get("route_method"), intent=s.get("intent"), provider=prov.get("provider"),
               fallback_depth=prov.get("fallback_depth"), prompt_version=PROMPT_VERSION, disclaimer=templates.DISCLAIMER,
-              runs=runs, failures=s.get("failures", {}))
+              runs=runs, failures=s.get("failures", {}), failure_log=failure_log(s.get("failures", {}), runs))
         return {"outcome": outcome}
 
     g = StateGraph(OrchState)
@@ -497,6 +502,21 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
     g.add_edge("reply_template", "finalize")
     g.add_edge("finalize", END)
     return g.compile()
+
+
+def failure_log(failures: dict, runs: list[dict]) -> list[dict]:
+    """최종 done의 failure_log: 이번 요청에서 난 장애를 한 줄씩 [{agent, stage, reason}]로 편다(운영 로그로 복구율을 세는 데 쓴다).
+
+    오케스트레이터 몫(failures)은 입력 점검(agent=None)과 하위 에이전트 경계 실패(stage="runner"),
+    하위 에이전트 몫은 각 run의 failures(stage=하위 단계 이름). 사용자에게 보이는 답은 바꾸지 않는다."""
+    log: list[dict] = []
+    for key, why in (failures or {}).items():
+        agent = key if key in AGENTS else None
+        log.append({"agent": agent, "stage": "runner" if agent else key, "reason": str(why)})
+    for r in runs or []:
+        for key, why in (r.get("failures") or {}).items():
+            log.append({"agent": r.get("name"), "stage": key, "reason": str(why)})
+    return log
 
 
 async def run_orchestrated(graph, request: dict) -> AsyncIterator[dict]:

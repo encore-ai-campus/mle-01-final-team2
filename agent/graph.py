@@ -503,7 +503,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         outcome = s.get("outcome") or ("answered" if s.get("results") else "held")
         _emit("done", outcome=outcome, reason_code=s.get("reason_code"), tools_used=s.get("tools_used", []),
               provider=s.get("provider"), fallback_depth=s.get("fallback_depth"), prompt_version=PROMPT_VERSION,
-              disclaimer=templates.DISCLAIMER, rail_flags=s.get("rail_flags", 0))
+              disclaimer=templates.DISCLAIMER, rail_flags=s.get("rail_flags", 0), failures=s.get("failures", {}))
         return {"outcome": outcome}
 
     # ---------- 연결 ----------

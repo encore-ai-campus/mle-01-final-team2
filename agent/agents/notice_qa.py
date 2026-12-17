@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import operator
 import os
 import re
@@ -80,6 +81,7 @@ from ..llm import AllProvidersFailed, LLMError, LLMRouter
 from ..rag import graph_facts
 from ..rag.rerank import RERANK_POOL, rerank_hits
 
+log = logging.getLogger(__name__)
 PROMPT_VERSION = "notice-qa-v0.4"  # v0.2(2026-11-30): 예·아니요 결론 먼저, 묻는 것만, 거절은 링크 안내형(사람 검수 피드백)
 # v0.3a(2026-12-01, 오현탁): 결론 문장을 포함해 공고 내용을 말한 모든 문장에 [id]를 붙이게 함(근거 표시 문장 비율 개선)
 # v0.3b(2026-12-01, 송진명): 목록은 빠짐없이, 1~4문장 제한 해제, 화면에서 막히는 표현 대신 쓸 말
@@ -953,11 +955,13 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         failures = dict(s.get("failures", {}))
         if reranker and hits:
             try:
-                hits = await asyncio.to_thread(rerank_hits, reranker, query, hits, TOP_K)
+                hits = await asyncio.to_thread(rerank_hits, reranker, query, hits, TOP_K, raise_errors=True)
                 used.append("rerank")
-            except Exception as e:  # noqa: BLE001 - 보조 검색기 장애 시 기존 검색 결과 유지
+            except Exception as e:  # noqa: BLE001 - 보조 검색기 장애 시 기존 검색 결과(RRF 순서) 유지, 장애는 기록
+                log.warning("rerank failed (%s); RRF order only", type(e).__name__)
                 hits = hits[:TOP_K]
                 failures["rerank"] = type(e).__name__
+                used.append("rerank:failed")
         hits = [{**h, "chunk": screened.get(h["chunk"]["chunk_id"], h["chunk"])}
                 for h in hits if screened.get(h["chunk"]["chunk_id"], h["chunk"]) is not None]
         if hits and not single and chunk_check_enabled() and has_route_model(router):
