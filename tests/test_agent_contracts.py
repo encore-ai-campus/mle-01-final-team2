@@ -30,7 +30,7 @@ NODE_WRITES = {
     "input_guard": ({"reason_code", "outcome", "tools_used"}, set()),
     "input_check": (set(), {"reason_code", "reply_code", "outcome", "failures", "tools_used"}),
     "plan": ({"plan", "route_method", "intent", "step", "ref_ids", "tools_used"}, {"ref_how"}),
-    "run_agent": ({"last", "runs", "tools_used"}, {"carry", "eligibility_verdicts", "failures"}),
+    "run_agent": ({"last", "runs", "tools_used"}, {"carry", "graph_scope", "eligibility_verdicts", "failures"}),
     "reflect": ({"plan", "step", "tools_used"}, {"outcome", "focus", "reflected"}),
     "profile": ({"last", "runs", "tools_used"}, set()),
     "reply_template": ({"outcome", "tools_used"}, set()),

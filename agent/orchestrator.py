@@ -176,6 +176,7 @@ class OrchState(TypedDict, total=False):
     intent: str
     step: int
     carry: list[str]
+    graph_scope: bool           # carry가 그래프 결과다(공고 상세 화면이어도 공고 질의 범위로 쓴다, P027)
     eligibility_verdicts: dict[str, dict]
     last: dict
     runs: Annotated[list[dict], operator.add]
@@ -320,7 +321,11 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                     "ask_count": s.get("ask_count", 0),
                     "defer_content": "notice_qa" in s.get("plan", [])[s.get("step", 0) + 1:]}  # 내용 질문은 뒤 단계가 답한다
         if name == "notice_qa":
-            scope = [s["notice_id"]] if s.get("notice_id") else (ref or s.get("carry") or None)
+            if s.get("graph_scope") and s.get("carry"):
+                # 그래프가 찾은 공고가 질문 대상이다("이 공고 기관의 다른 공고"): 화면 공고보다 우선(12-17 Planner 평가 P027)
+                scope = s["carry"]
+            else:
+                scope = [s["notice_id"]] if s.get("notice_id") else (ref or s.get("carry") or None)
             req = {**base, "notice_ids": scope,
                    "eligibility_verdicts": s.get("eligibility_verdicts", {})}
             if s.get("focus"):  # 답 점검(G7)이 다시 부른 경우: 빠진 항목 이름을 검색어에 덧붙인다
@@ -383,13 +388,17 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
         if not done or not done.get("outcome"):
             return _runner_failed(s, name, step, asked, "MissingDone", meta)
         carry = s.get("carry") or []
+        graph_scope = s.get("graph_scope", False)
         if name == "eligibility":  # 불가가 아닌 상위 공고를 다음 단계(공고 질의)의 범위로 넘긴다
             carry = list(dict.fromkeys(
                 v["notice_id"] for v in verdicts if v.get("verdict") and v["verdict"] != "NOT_ELIGIBLE"
             ))[:CARRY_TOP]
+            graph_scope = False
         elif name == "graph_query" and done.get("notice_ids"):
-            # 그래프가 찾은 공고를 다음 단계(공고 질의)의 범위로 넘긴다(명세 G3(a), 2026-12-13). 화면이 지목한 공고가 있으면 그쪽이 우선
+            # 그래프가 찾은 공고를 다음 단계(공고 질의)의 범위로 넘긴다(명세 G3(a), 2026-12-13). 화면이 지목한 공고가 있어도
+            # 그래프 결과가 우선이다: 그래프를 먼저 부른 것은 질문이 다른 공고를 묻기 때문이다(12-17 P027)
             carry = list(dict.fromkeys(done["notice_ids"]))[:CARRY_TOP]
+            graph_scope = True
         outcome = done.get("outcome") or "held"
         _emit("agent", name=name, status="end", step=step + 1, outcome=outcome,
               reason_code=done.get("reason_code"), **meta)
@@ -399,7 +408,7 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
         if done.get("rail_flags"):  # 검색 레일이 뺀 지시문 문장 수(최종 done의 runs로 나간다)
             run["rail_flags"] = done["rail_flags"]
         update = {"last": {**run, "asked": asked, "verdicts": len(verdicts), "text": "".join(text)},
-                  "runs": [run], "carry": carry,
+                  "runs": [run], "carry": carry, "graph_scope": graph_scope,
                   "tools_used": [f"{name}:{t}" for t in done.get("tools_used", [])]}
         if name == "eligibility":
             update["eligibility_verdicts"] = {

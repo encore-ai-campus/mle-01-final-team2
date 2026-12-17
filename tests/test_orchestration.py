@@ -305,6 +305,14 @@ class TestGraphQueryWorker(unittest.TestCase):
         self.assertEqual(ev[-1]["agents"], ["graph_query", "notice_qa"])
         self.assertEqual(self.calls[-1][1]["notice_ids"], ["G1", "G2", "G3"])
 
+        # 공고 상세 화면이어도 그래프를 먼저 불렀으면 그래프가 찾은 공고가 범위다(12-17 Planner 평가 P027)
+        self.calls.clear()  # 러너들이 같은 목록을 쥐고 있다
+        ev = collect(run_orchestrated(build_orchestrator(runners, PlanRouter()), {
+            "question": "이 공고랑 같은 기관에서 낸 다른 모집 공고의 지원 금액도 알려줘", "notice_id": "N1"}))
+        self.assertEqual(ev[-1]["agents"], ["graph_query", "notice_qa"])
+        self.assertEqual(self.calls[0][1]["notice_id"], "N1")  # 그래프 질의는 화면 공고에서 출발
+        self.assertEqual(self.calls[-1][1]["notice_ids"], ["G1", "G2", "G3"])
+
     def test_make_runners_falls_back_to_notice_qa_without_cypher_app(self):
         from agent.orchestrator import AGENTS, RoutePlan, make_runners
 
