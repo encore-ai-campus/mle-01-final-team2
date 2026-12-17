@@ -250,7 +250,10 @@ def proposal_prefill(notice_id: str, source_text: str, proposals: list[dict]) ->
     out, unanchored = [], 0
     for p in proposals:
         quote = (p.get("source") or {}).get("evidence_text") or p.get("raw_text") or ""
-        span = _unique_span(source_text, quote)
+        hint = (p.get("source") or {}).get("span")  # 모델이 읽은 조각 범위. 같은 문구가 원문에 여러 번 나와도 그 안에서 찾는다
+        span = _unique_span(source_text, quote, int(hint[0]), int(hint[1])) if isinstance(hint, list) and len(hint) == 2 else None
+        if span is None:
+            span = _unique_span(source_text, quote)
         if span is None:
             unanchored += 1
         value, unit = normalize_unit(p.get("value"), p.get("unit"))
