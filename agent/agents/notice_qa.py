@@ -222,6 +222,13 @@ SINGLE_FIX_RULE = f"""
 # 뒤의 것은 프롬프트로만 줄인다(관계없음을 정규식으로 가릴 수 없다). 무엇·얼마를 묻는데 "네,"로 시작하는 버릇(Q076·Q152)은 첫머리에서 뗀다.
 SILENCE_INFERENCE = re.compile(r"(?:명시|언급|기재|규정|적혀|나와)[^.!?。\n]{0,12}?않(?:았|았기|기)?\s*(?:으므로|므로|때문에|으니까|으니)")
 WH_QUESTION = re.compile(r"어떤|어떻게|어디|언제|얼마|몇|무엇|뭐|뭘|누가|누구")
+# 빠진 항목 원문 보충(2026-12-17 Reflection 보강, 팀 검토 전, NOTICE_QA_FILL_MISSING=0이면 끔).
+# 질문이 물은 항목(answer_check.unanswered)이 답에 없거나 "확인되지 않습니다"로만 나오면, 모델이 본 원문 구역 중
+# 그 항목 구역이면서 그 항목 낱말이 든 청크(pick_for_intent 3단계)만 골라 원문을 그대로 옮겨 덧붙인다. 모델을 다시 부르지 않는다.
+# 답 문장은 빼지 않는다. 예외로 그 항목을 "확인되지 않는다"고 한 근거 없는 문장만, 원문을 옮겨 붙일 때 함께 뺀다(원문과 모순).
+FILL_INTENT = {"period": "period", "apply_method": "apply_method", "contact": "contact", "documents": "documents",
+               "evaluation": "evaluation", "benefit": "benefit", "amount_limit": "benefit", "cost_share": "benefit"}
+FILL_KEYWORD = {"cost_share": re.compile(r"자부담|본인\s*부담|자기\s*부담")}  # 지원 내용 구역 중 자부담이 적힌 청크만
 
 
 def _wh_only(question: str) -> bool:
@@ -458,6 +465,9 @@ def answer_requirements(question: str) -> list[str]:
     if re.search(r"언제|기간|마감|일정", q) and not re.search(r"상환|거치", q):
         if re.search(r"심사|선정|평가", q):
             names.append("evaluation_period")
+            # "선정 절차랑 접수 기간"처럼 접수·신청·모집 기간을 따로 물었으면 모집 기간도 물은 것이다(2026-12-17)
+            if re.search(r"(?:접수|신청|모집)\s*(?:기간|일정|마감)|마감", q):
+                names.append("period")
         else:
             names.append("operating_period" if re.search(r"운영|행사|교육|입주|사업\s*기간", q) else "period")
     if re.search(r"컨설턴트|전문가", q) and re.search(r"고르|골라|선택|배정|지정", q):
@@ -888,6 +898,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
     number_check = (os.environ.get("NOTICE_QA_NUMBER_CHECK") or "1").strip().lower() not in ("0", "false", "off", "no")
     # Reflection 보강(2026-12-17): 인용 원문과 낱말이 거의 안 겹치는 문장·원문에 없는 내용의 근거 없는 문장을 뺀다. 0이면 끈다
     grounding_check = (os.environ.get("NOTICE_QA_GROUNDING_CHECK") or "1").strip().lower() not in ("0", "false", "off", "no")
+    fill_missing = single_fix and (os.environ.get("NOTICE_QA_FILL_MISSING") or "1").strip().lower() not in ("0", "false", "off", "no")
     expand = expand_enabled(expand)
     use_graph = graph is not None and graph_facts.enabled(graph_context)
     if reranker is _NO_RERANKER:
@@ -1333,6 +1344,41 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 "relevant": rel + [{"chunk": c, "score": 0.0} for c in picked if c["chunk_id"] not in known],
                 "failures": {**s.get("failures", {}), "answer": why}, "tools_used": ["answer"]}
 
+    def _fill_missing(question: str, shown: list[str], pending: list[str], rel: list[dict], known: set[str]) -> list[str]:
+        """빠진 항목 원문 보충(FILL_INTENT 설명). 덧붙인 항목 이름 목록. pending(아직 안 낸 근거 없는 문장)에서
+        보충한 항목을 '확인되지 않는다'고 한 문장은 뺀다. 덧붙인 줄은 shown 뒤에 나간다."""
+        from ..answer_check import COVER, NOT_FOUND, unanswered
+
+        missing = [m for m in unanswered(question, " ".join([*shown, *pending])) if m in FILL_INTENT]
+        if not missing:
+            return []
+        pool = [c for h_ in rel for c in context_chunks(h_) if c["chunk_id"] in known]
+        lines, done = [], []
+        for req in missing:
+            intent = FILL_INTENT[req]
+            spec = next(x for x in QA_INTENTS if x[0] == intent)
+            secs, kw = spec[3], FILL_KEYWORD.get(req, spec[4])
+            # 그 항목 구역이면서 낱말이 든 청크만(구역만·낱말만 맞는 청크는 엉뚱한 원문일 수 있어 쓰지 않는다)
+            cands = [c for c in pool if c["section"].split("@")[0] in secs and kw.search(c.get("text") or "")]
+            if not cands:
+                continue
+            c = min(cands, key=lambda c: secs.index(c["section"].split("@")[0]))
+            line = f"· {REQUIREMENT_LABELS.get(req, req)} 원문: {snippet(c['text'], kw)} [{c['chunk_id']}]"
+            if qa_output_guard(line, known, question, None):
+                continue
+            lines.append(line)
+            done.append(req)
+        if not done:
+            return []
+        # 그 항목을 가리키는 말: 답 점검 표지(COVER)나 질문 의도 낱말("신청 방법", "마감" …)
+        topic = [f"(?:{COVER[r]})" for r in done] + [next(x for x in QA_INTENTS if x[0] == FILL_INTENT[r])[2].pattern for r in done]
+        cover = re.compile("|".join(topic), re.IGNORECASE)
+        pending[:] = [p for p in pending if not (NOT_FOUND.search(p) and cover.search(p))]
+        text = "\n".join(lines)
+        _emit("token", agent="notice_qa", source="template", text="\n" + text + "\n")
+        shown.append(text)
+        return done
+
     async def n_answer(s: QAState) -> dict:
         rel = s.get("relevant", [])
         if evidence_validation:
@@ -1441,6 +1487,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             def _renumber(sent: str) -> str:
                 """single: 작은 모델의 근거 표시 형식을 [id]로 맞춘다. [id: X]·[id: "X"]·[{"id": "X"}](괄호 안 빈칸 포함) → [X],
                 [2]처럼 <sources> 순번으로 단 것 → 그 순번의 id. 처음 나온 순번이 [0]이면 그 답은 0부터 센 것으로 본다(3차)."""
+                sent = normalize_citations(sent)  # [{"id": A}, {"id": B}]처럼 여러 id를 JSON 꼴로 단 것 → [A][B](2026-12-17)
                 sent = re.sub(r'\[\s*\{?\s*"?id"?\s*:\s*"?([^"\[\]{}]+?)"?\s*\}?\s*\]', lambda m: f"[{m.group(1).strip()}]", sent)
 
                 def num(m: re.Match) -> str:
@@ -1587,10 +1634,15 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     shown.append(text)
                 else:
                     blocked = "forbidden"  # 옮길 원문이 없다: 예전처럼 안전 문구
+            filled: list[str] = []
+            if fill_missing and not blocked and cited_shown:
+                filled = _fill_missing(s.get("question", ""), shown, pending, rel, known)
             if not blocked:
                 _flush()
             update: dict = {"answer_text": " ".join(shown), "provider": h.provider, "fallback_depth": h.fallback_depth,
                             "outcome": "answered", "tools_used": ["answer"]}
+            if filled:  # 장애가 아니라 failures에 넣지 않는다(failure_log 오염 방지). 무엇을 보충했는지는 도구 이름에 남긴다
+                update["tools_used"] = [*update["tools_used"], "fill_missing:" + ",".join(filled)]
             if checking:
                 update["tools_used"] = ["answer", "output_check" if not check_failed[0] else "output_check:failed"]
                 if check_failed[0]:

@@ -65,7 +65,19 @@ _TRAILING_NUMERIC_CITATION = re.compile(r"\[\d+\](?:[.!?。])?\s*$")
 _LOOSE_CITATION = re.compile(r"\[\s+([^\[\]\s]+#[^\[\]\s]+)\s*\]|\[([^\[\]\s]+#[^\[\]\s]+)\s+\]")
 
 
+# 작은 모델이 근거를 JSON 꼴로 다는 경우(2026-12-17 실제 9B 답 Q061): [{"id": "A#x:0"}, {"id": "B#y:1"}], ["A#x:0", "B#y:1"].
+# 인용으로 못 읽으면 맞는 문장이 '근거 없는 문장'으로 빠진다. [A#x:0][B#y:1]로 바꾼다. id에 #이 있을 때만 바꾼다(공고명 대괄호는 그대로).
+_JSON_ID = r"""\s*(?:\{\s*["']?id["']?\s*:\s*["']([^"'\[\]{}\s]+#[^"'\[\]{}\s]+)["']\s*\}|["']([^"'\[\]{}\s]+#[^"'\[\]{}\s]+)["'])\s*"""
+_JSON_CITATION = re.compile(r"\[" + _JSON_ID + r"(?:," + _JSON_ID + r")*\]")
+_JSON_ID_ONE = re.compile(_JSON_ID)
+
+
+def _json_citation(m: re.Match) -> str:
+    return "".join(f"[{a or b}]" for a, b in _JSON_ID_ONE.findall(m.group(0)[1:-1]))
+
+
 def normalize_citations(text: str) -> str:
+    text = _JSON_CITATION.sub(_json_citation, text)
     return _LOOSE_CITATION.sub(lambda m: f"[{m.group(1) or m.group(2)}]", text)
 
 

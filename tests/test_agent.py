@@ -290,6 +290,24 @@ class TestAgent(unittest.TestCase):
         self.assertIs(f("예비 창업자가 아닌데")["pre_founder"], False)
         self.assertIs(f("만 29세 예비창업자인데")["pre_founder"], True)
 
+    def test_profile_from_text_company_type_employees_revenue(self):
+        """12-17 Planner 조건 전달 보강: 기업 형태 → 신청 대상 유형, 직원 수·매출액. 공고 조건·부정은 읽지 않는다."""
+        from agent.graph import profile_from_text as f
+
+        self.assertEqual(f("경기도 업력 5년 소프트웨어 법인인데")["applicant_type"], "일반기업")
+        self.assertEqual(f("울산 창업 3년차 개인사업자, 지원 가능한 사업")["applicant_type"], "일반기업")
+        self.assertEqual(f("대전에서 1인 창조기업 하는데")["applicant_type"], "1인 창조기업")
+        for q in ("법인세 감면 공고", "법인 대상 공고 찾아줘", "법인 아니고 개인으로", "예비창업자인데 법인 설립 예정",
+                  "예비창업자, 개인사업자 등록 전"):
+            self.assertNotIn("applicant_type", f(q), q)
+        p = f("직원 5명, 연매출 3억 원 정도인 제조 법인인데")
+        self.assertEqual((p["employees"], p["revenue_krw"]), (5, 300_000_000.0))
+        self.assertEqual(f("상시 근로자 수 12명")["employees"], 12)
+        self.assertEqual(f("매출액 2억 5천만 원")["revenue_krw"], 250_000_000.0)
+        for q in ("매출 3억 이하 기업 대상", "직원 50명 이상 기업", "매출 10억원 미만", "매출 알려줘"):
+            self.assertNotIn("revenue_krw", f(q), q)
+            self.assertNotIn("employees", f(q), q)
+
     def test_negated_pre_founder_reaches_judge(self):
         run(self.graph([notice()]), question="서울 5년차, 예비창업자는 아니고 받을 공고 있어?")
         p = self.judge.calls[0]["profile"]

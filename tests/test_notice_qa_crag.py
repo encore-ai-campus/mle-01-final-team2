@@ -275,6 +275,20 @@ class TestEvalCragScore(unittest.TestCase):
         done, rest = split_sentences("대상입니다. [ A#x:1 ] 다음 문장")
         self.assertEqual(done, ["대상입니다. [ A#x:1 ]"])
 
+    def test_json_citation_is_normalized(self):
+        """9B가 근거를 JSON 꼴로 달면(2026-12-17 Q061) [id][id]로 바꾼다. #이 없는 값·공고명 대괄호는 그대로."""
+        from agent.guards import CITATION, normalize_citations
+
+        text = '지원합니다 [{"id": "BIZINFO:P1#att_benefit@f0-744:0"}, {"id": "BIZINFO:P1#support_details:0"}].'
+        fixed = normalize_citations(text)
+        self.assertEqual(fixed, "지원합니다 [BIZINFO:P1#att_benefit@f0-744:0][BIZINFO:P1#support_details:0].")
+        self.assertEqual(CITATION.findall(fixed), ["BIZINFO:P1#att_benefit@f0-744:0", "BIZINFO:P1#support_details:0"])
+        self.assertEqual(normalize_citations('대상 [{"id": "A#x:0"}]'), "대상 [A#x:0]")
+        self.assertEqual(normalize_citations("대상 [{'id': 'A#x:0'},{'id':'B#y:1'}]"), "대상 [A#x:0][B#y:1]")
+        self.assertEqual(normalize_citations('대상 ["A#x:0", "B#y:1"]'), "대상 [A#x:0][B#y:1]")
+        for t in ('[{"id": "noid"}]', '서류 ["사업계획서", "등록증"]', "「[부산] 공고」"):
+            self.assertEqual(normalize_citations(t), t)
+
     def test_split_is_stratified_and_stable(self):
         from tools.eval_crag import make_split
 
