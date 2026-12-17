@@ -234,6 +234,7 @@ class OpenAICompatProvider:
 
         정상 종료·예외·중도 종료 시 스트림 연결을 정리한다.
         """
+        import httpx
         import openai
 
         if self._slots is not None:
@@ -286,6 +287,14 @@ class OpenAICompatProvider:
         except openai.APIError as e:
             raise LLMError(
                 f"{self.name}: 스트림 오류 {type(e).__name__}"
+            ) from e
+
+        except httpx.TransportError as e:
+            # 받던 중 끊김·읽기 시간 초과(httpx.RemoteProtocolError·ReadTimeout 등)는 openai SDK가 감싸지 않고 그대로 올라온다.
+            # LLMError로 바꾸지 않으면 에이전트의 장애 처리(except LLMError)를 지나 하위 에이전트 전체가 실패로 끝난다
+            # (장애 주입 시험 M05·M06, 2026-12-17).
+            raise ProviderUnavailable(
+                f"{self.name}: 스트림 중단 {type(e).__name__}"
             ) from e
 
         finally:
