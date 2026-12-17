@@ -41,6 +41,8 @@ import { amountLabel } from "@/lib/noticeQuery";
 import { dedupeRelated } from "@/lib/related";
 import { staleText } from "@/lib/stale";
 import type { AgentEvent } from "@/lib/sse";
+import { highlightPhrases } from "@/lib/evidence";
+import EvidenceCell from "@/components/EvidenceCell";
 
 export type DetailTab = "source" | "verify" | "reasoning";
 type Section = { chunk_id: string; section: string; origin: string; text: string };
@@ -295,7 +297,8 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   const allMissing = check?.result.verdict === "NEEDS_CHECK" && rows.some((c) => c.result === "UNKNOWN" && c.my_value.source === "MISSING");
   const judgedRegion = judgedForm?.region ?? "";
   const profileChanged = judgedForm !== null && JSON.stringify(toApiProfile(form)) !== JSON.stringify(toApiProfile(judgedForm));
-  const evidence = rows.map((c) => c.evidence.text);
+  // 형광펜은 원문 문장 근거만. 공고 등록 정보(supt_regin=전국 같은 필드 값)는 원문에 없는 글자라 칠하지 않는다(2026-12-17)
+  const evidence = highlightPhrases(rows.map((c) => c.evidence.text));
   const unparsed = detail?.requirements_status === "unparsed" || check?.result.reasons.includes("REQ_UNPARSED");
   // EX-03 버튼: 공고 원문(원본 사이트, 없으면 원문 탭), 오류 제보(임시 저장 R-1: 서버 로컬 파일. 받을 곳은 팀 결정 뒤 바꾼다)
   const unparsedActions = (
@@ -546,7 +549,9 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
                           {ATTR[c.attribute] ?? c.attribute}
                           {c.strength === "soft" && <span className="muted"> (참고)</span>}
                         </td>
-                        <td>{c.required.label || "—"}</td>
+                        <td>
+                          <EvidenceCell text={c.evidence.text || c.required.label} />
+                        </td>
                         <td>{shown(c.my_value.value, c.my_value.field, regions)}</td>
                         <td>
                           <span className={`src ${c.my_value.source}`}>{VALUE_SOURCE[c.my_value.source]}</span>

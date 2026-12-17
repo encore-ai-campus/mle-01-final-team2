@@ -10,6 +10,7 @@ import { answerTokens, buildTurn, lawArticleLabel, UNPARSED, type Chunk, type No
 import { OUTCOME, reasonText, sectionLabel } from "@/lib/chatLabels";
 import { DdayBadge, MaybeRegionNote } from "@/components/NoticeBits";
 import { AGENT, ATTR, day, reasonLabel, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, VERDICT } from "@/lib/labels";
+import EvidenceCell from "@/components/EvidenceCell";
 
 type Props = {
   events: AgentEvent[];
@@ -432,7 +433,9 @@ export function RequirementTable({ rows }: { rows: AgentEvent[] }) {
               <span className={`badge ${s(r.status)}`}>{STATUS[s(r.status)] ?? s(r.status)}</span>
             </td>
             <td>{s(r.reason)}</td>
-            <td className="muted">{s(r.evidence) || "원문 근거 없음"}</td>
+            <td className="muted">
+              <EvidenceCell text={s(r.evidence)} empty="원문 근거 없음" />
+            </td>
           </tr>
         ))}
       </tbody>

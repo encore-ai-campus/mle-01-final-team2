@@ -1172,3 +1172,8 @@ a.btn.soft:hover, button.btn.soft:hover:not(:disabled) { background: var(--accen
 .app-next-pair button { padding: 4px 10px; font-size: 13px; font-weight: 600; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); color: var(--text-2); cursor: pointer; }
 .app-next-pair button:first-child { border-color: var(--ok-line); color: var(--ok); }
 .app-next-pair button:hover { background: var(--bg-soft); }
+
+/* 판정 근거 출처 꼬리표(2026-12-17): 공고 등록 정보 값과 원문 문장을 구분한다 */
+.ev-src { display: inline-block; margin-left: 2px; padding: 0 6px; border-radius: 3px; font-size: 11px; font-weight: 700; line-height: 18px; white-space: nowrap; vertical-align: 1px; }
+.ev-src.FIELD { background: var(--bg-soft); color: var(--muted); }
+.ev-src.QUOTE { background: var(--mark); color: var(--text); }
