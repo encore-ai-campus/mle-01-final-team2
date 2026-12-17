@@ -24,6 +24,8 @@ type Candidate = {
   condition_text?: string | null;
   unit?: string | null;
   anchored?: boolean;
+  /** order: 같은 문구가 여러 번 나와 순서로 고른 추정 위치 */
+  anchor_method?: string;
 };
 type Gold = {
   gold_condition_id: string;
@@ -327,7 +329,7 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
                   <span className="badge">{c.extraction_method === "llm" ? "모델" : "규칙"}</span> {TYPE[c.condition_type] ?? c.condition_type} ·{" "}
                   <span title={`${c.attribute} ${c.operator} ${JSON.stringify(c.value)}${c.unit ? ` ${c.unit}` : ""}`}>{candidateText(c)}</span>
                   {c.condition_text && <div>조건 문구: <mark>{c.condition_text}</mark></div>}
-                  <div className="muted">“{c.raw_text.slice(0, 80)}”</div>
+                  <div className="muted">“{c.raw_text.slice(0, 80)}”{c.anchor_method === "order" && " · 위치 추정(같은 문구가 여러 번 나와 순서로 고름, 원문에서 확인)"}</div>
                   {!locked && (
                     <button type="button" className="link" disabled={!c.evidence_reference} onClick={() => adopt(c)}>
                       {c.evidence_reference ? "채택" : "위치 없음"}
