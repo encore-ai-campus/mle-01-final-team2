@@ -101,3 +101,24 @@ class ProposalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ParseSalvageTest(unittest.TestCase):
+    def test_truncated_output_keeps_complete_conditions(self):
+        out = ('{"conditions": [{"condition_type": "EXCLUSION", "value": "무도장 운영업", "raw_text": "무도장 운영업"}, '
+               '{"condition_type": "EXCLUSION", "value": "도박장", "raw_text": "도박장"}, {"condition_type": "EXCLU')
+        got = x.parse_output(out)
+        self.assertEqual([c["raw_text"] for c in got], ["무도장 운영업", "도박장"])
+
+    def test_one_broken_object_is_skipped(self):
+        out = ('{"conditions": [{"raw_text": "가"}, {"raw_text": "안에 "따옴표" 있음"}, {"raw_text": "다"}]}')
+        self.assertEqual([c["raw_text"] for c in x.parse_output(out)], ["가", "다"])
+
+    def test_runaway_list_value_dropped(self):
+        codes = [str(47000 + i) for i in range(200)]
+        out = json.dumps({"conditions": [{"raw_text": "도소매업", "value": codes}, {"raw_text": "서울", "value": "서울"}]})
+        self.assertEqual([c["raw_text"] for c in x.parse_output(out)], ["서울"])
+
+    def test_no_conditions_still_none(self):
+        self.assertIsNone(x.parse_output("모르겠다"))
+        self.assertIsNone(x.parse_output('{"answer": 1}'))
