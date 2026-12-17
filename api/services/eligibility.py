@@ -93,21 +93,34 @@ class EngineEligibilityService:
             self._chunks_by = by
         return self._chunks_by.get(notice_id, [])
 
-    def _row(self, r: dict, profile: dict | None = None) -> dict:
+    def _row(self, r: dict, profile: dict | None = None, compact: bool = False) -> dict:
+        """compact(공고 찾기 목록, 2026-12-17): 목록 카드에 쓰지 않는 것을 뺀다 — 원문 발췌·요건 논리·조건 근거 문장,
+        조건 미충족 공고의 확인할 항목. 상세 화면은 judge_notice로 전부 받는다."""
         from tools.graphrag.region_filter import region_label
+
+        from tools.graphrag.evaluator import basic_conditions_met, individual_conditions
 
         from .checklist import checklist
 
         n = self._engine.by_id.get(r["notice_id"], {})
         unparsed, items = [], []
-        if "REQ_UNPARSED" in r.get("reasons", []):  # 판정은 그대로. 원문 발췌와 직접 확인할 항목만 붙인다
+        if "REQ_UNPARSED" in r.get("reasons", []) and not (compact and r.get("verdict") == "NOT_ELIGIBLE"):
+            # 판정은 그대로. 원문 발췌와 직접 확인할 항목만 붙인다
             chunks = self._notice_chunks(r["notice_id"])
-            unparsed = unparsed_excerpts(chunks)
+            unparsed = [] if compact else unparsed_excerpts(chunks)
             items = checklist(chunks, profile, self._engine.rg.name)
         label = region_label(n, self._engine.rg)[1] if n else None
-        return {**{k: v for k, v in r.items() if k not in ("conditions", "chunks")},
-                **{k: n.get(k) for k in META}, "organization": n.get("org"), **{k: n.get(k) for k in SORT_META}, "conditions": [asdict(c) for c in r["conditions"]], "unparsed_text": unparsed,
-                "checklist": items, "region_label": label}
+        basic = basic_conditions_met(r)
+        conds = [asdict(c) for c in r["conditions"]]
+        if compact:
+            # 카드는 사유 글을 미충족과 꼭 필요한(hard) 모름 조건에만 쓴다. 나머지는 개수만 센다
+            conds = [{**c, "evidence": "", "path": None, "flags": [],
+                      "reason": c["reason"] if c["status"] == "UNSATISFIED" or (c["status"] == "UNKNOWN" and c["strength"] == "hard") else ""}
+                     for c in conds]
+        return {**{k: v for k, v in r.items() if k not in ("conditions", "chunks", *(("requirements",) if compact else ()))},
+                **{k: n.get(k) for k in META}, "organization": n.get("org"), **{k: n.get(k) for k in SORT_META}, "conditions": conds, "unparsed_text": unparsed,
+                "checklist": items, "region_label": label, "basic_met": basic,
+                "individual_conditions": individual_conditions(r) if r.get("verdict") == "NEEDS_CHECK" else []}
 
     def judge(self, req: EligibilityRequest) -> EligibilityResponse:
         from tools.graphrag import no_match
@@ -118,18 +131,21 @@ class EngineEligibilityService:
             check = self.retriever.match_signals if self.retriever is not None else no_match.bm25_signals(self._engine.bm25)
         res = self._engine.query(_profile_for_engine(req.profile), req.question, req.top, req.include_closed, req.source,
                                  search=search, match_check=check, include_other_regions=req.include_other_regions,
-                                 individual=req.individual_filter)
+                                 individual=req.individual_filter, full_list=req.full_list)
         prof = req.profile.model_dump(mode="json")
         rf = res.get("region_filter") or {}
         out = EligibilityResponse(evaluated=res["evaluated"], candidates=res["candidates"], counts=res["counts"],
-                                  results=[self._row(r, prof) for r in res["results"]], input_layer=self._engine.input_layer,
+                                  basic_met_count=res.get("basic_met", 0),
+                                  missing_inputs=[{"field": f, "notices": n} for f, n in res.get("missing_inputs", [])],
+                                  results=[self._row(r, prof, compact=req.full_list) for r in res["results"]], input_layer=self._engine.input_layer,
                                   searched={"notices": res["evaluated"], "source": req.source or "ALL",
                                             "include_closed": req.include_closed, "with_question": bool(req.question.strip()),
                                             "include_other_regions": req.include_other_regions,
                                             "excluded_other_region": rf.get("excluded_other_region", 0)},
                                   region_filter=rf or None, excluded_other_region=rf.get("excluded_other_region", 0),
                                   individual_filter=res.get("individual_filter"))
-        if not res["results"]:
+        # 검토할 공고(조건 미충족 아님)가 없으면 조건을 풀어 볼 안내를 붙인다. full_list면 미충족만 있어도 결과가 비지 않는다
+        if not any(r["verdict"] != "NOT_ELIGIBLE" for r in res["results"]):
             codes = ["NO_MATCH", "NO_TOPIC_MATCH"] if (res.get("no_match") or {}).get("no_match") else ["NO_MATCH"]
             out = out.model_copy(update={"reason_codes": codes, "relax_hints": self.relax_hints(req, search, check)})
         return out
@@ -180,8 +196,9 @@ class EngineEligibilityService:
             raise NoticeNotFound(notice_id)
         r = provisional.apply(evaluate_notice(n, _profile_for_engine(profile), self._engine.rg,
                                               today=getattr(self._engine, "reference_date", None) or today_kst()))
+        row = self._row(r, profile.model_dump(mode="json"))
         return EligibilityResponse(evaluated=1, candidates=int(r["verdict"] != "NOT_ELIGIBLE"), counts={r["verdict"]: 1},
-                                   results=[self._row(r, profile.model_dump(mode="json"))], input_layer=self._engine.input_layer)
+                                   basic_met_count=int(row["basic_met"]), results=[row], input_layer=self._engine.input_layer)
 
 
 @lru_cache(maxsize=1)

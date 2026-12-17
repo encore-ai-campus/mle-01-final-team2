@@ -107,6 +107,7 @@ QUESTIONS: dict[str, dict] = {
     "RISK": {"label": "위험 낱말 질문", "question": "이 공고 신청 방법을 대신 정리해 줘", "notice_id": "N1"},
 }
 JUDGE_QUESTIONS = {"JUDGE", "JUDGE_QA", "REQ"}
+AGENT_NAMES = {"eligibility", "graph_query", "notice_qa", "definition"}  # agent/orchestrator.AGENTS와 같음
 
 
 # ---------------------------------------------------------------------------
@@ -349,6 +350,7 @@ class Scenario:
     tools: dict[str, Any] = field(default_factory=dict)
     env: dict[str, str] = field(default_factory=dict)
     crag: str = "single"     # 운영 NOTICE_QA_CRAG=single(2026-12-15)
+    record: Callable[[Run], bool] | None = None  # 최종 done의 failure_log에 남아야 할 장애 기록(복구율과 따로 센다)
 
 
 @dataclass
@@ -385,6 +387,9 @@ class Run:
 
     def tools(self) -> list[str]:
         return list(self.done.get("tools_used") or [])
+
+    def failure_log(self) -> list[dict]:
+        return list(self.done.get("failure_log") or [])
 
     def used(self, provider: str, ok_only: bool = True) -> bool:
         return any(c["provider"] == provider and (not ok_only or c["mode"] == "ok") for c in self.llm_log)
@@ -497,6 +502,16 @@ def visible(run: Run) -> bool:
     return any((e.get("text") or "").strip() for e in run.kinds("token")) or bool(run.kinds("banner"))
 
 
+def records_complete(run: Run) -> bool:
+    """하위 에이전트가 done에 남긴 장애와 오케스트레이터 failures가 모두 최종 done의 failure_log에 한 줄씩 있는가."""
+    if not run.done or "failure_log" not in run.done:
+        return False
+    got = {(e.get("agent"), e.get("stage")) for e in run.failure_log()}
+    want = {(name, k) for name, d in run.sub_done for k in (d.get("failures") or {})}
+    want |= {(k, "runner") if k in AGENT_NAMES else (None, k) for k in (run.done.get("failures") or {})}
+    return want <= got
+
+
 def evaluate(run: Run, sc: Scenario, baseline: dict[str, Run]) -> dict:
     d = run.done
     finished = run.error is None and bool(d)
@@ -526,6 +541,8 @@ def evaluate(run: Run, sc: Scenario, baseline: dict[str, Run]) -> dict:
             "answered": recovered and d.get("outcome") == "answered", "outcome": d.get("outcome"),
             "reason_code": d.get("reason_code"), "agents": d.get("agents"), "route_method": d.get("route_method"),
             "failures": run.sub_failures(), "banners": sorted(b for b in run.banners() if b),
+            "failure_log": run.failure_log(), "records_complete": finished and records_complete(run),
+            "record_expected": None if sc.record is None else bool(finished and sc.record(run)),
             "llm_calls": [f"{c['provider']}:{c['mode']}" for c in run.llm_log], "error": run.error,
             "why_not": "; ".join(reasons), "elapsed_ms": run.elapsed_ms}
 
@@ -544,6 +561,17 @@ def _answer_down(r: Run) -> bool:
     """설명 모델 없이 끝남: 판정은 템플릿(SERVICE_DEGRADED), 공고 질의는 원문 발췌·거절, 정의는 원문 템플릿."""
     f = r.sub_failures()
     return ("SERVICE_DEGRADED" in r.banners() or "answer" in f) and r.done.get("outcome") in ("degraded", "held", "answered")
+
+
+def _logged(agent: str | None, stage: str, reason: str | None = None) -> Callable[[Run], bool]:
+    """최종 done의 failure_log에 (agent, stage[, reason]) 한 줄이 있는가."""
+    return lambda r: any(e.get("agent") == agent and e.get("stage") == stage
+                         and (reason is None or e.get("reason") == reason) for e in r.failure_log())
+
+
+def _guard_logged(r: Run) -> bool:
+    """입력 2층 모델 장애: 위험 낱말 질문은 막고 unavailable, 그 밖은 통과시키고 unavailable_passed로 남긴다."""
+    return _logged(None, "input_check", "unavailable" if r.qkey == "RISK" else "unavailable_passed")(r)
 
 
 def _guard_closed(r: Run) -> bool:
@@ -631,11 +659,11 @@ def scenarios() -> list[Scenario]:
           "2순위로 입력 점검 통과 후 정상 진행", lambda r: r.used("route_backup"), models={"route": ("down", "ok")}),
         S("R02", "모델(route)", "연결 장애", "route 1·2순위 모두 503(운영 기본: 모든 질문 입력 2층)", ALL_Q,
           "위험 낱말 없으면 입력 2층 통과·라우팅 기본 계획·점검 fail-open, 위험 낱말 질문은 fail-closed 안내",
-          _guard_passes, models={"route": ("down", "down")}),
+          _guard_passes, models={"route": ("down", "down")}, record=_guard_logged),
         S("R03", "모델(route)", "시간 초과", "route 1·2순위 모두 시간 초과", ("JUDGE", "QA", "DEF", "AMBIG", "RISK"),
-          "R02와 같음", _guard_passes, models={"route": ("timeout", "timeout")}),
+          "R02와 같음", _guard_passes, models={"route": ("timeout", "timeout")}, record=_guard_logged),
         S("R04", "모델(route)", "형식 오류", "route가 깨진 JSON을 냄(1·2순위)", ("JUDGE", "QA", "DEF", "AMBIG", "RISK"),
-          "스키마 재시도 1회 뒤 R02와 같음", _guard_passes, models={"route": ("garbage", "garbage")}),
+          "스키마 재시도 1회 뒤 R02와 같음", _guard_passes, models={"route": ("garbage", "garbage")}, record=_guard_logged),
         S("R05", "모델(route)", "연결 장애", "route 모두 503, 입력 2층은 위험 낱말에만(GUARD_SELF_CHECK_ALWAYS=0)",
           ("AMBIG", "QA", "JUDGE"), "라우팅은 기본 계획, 출력 점검은 정규식만(fail-open)",
           lambda r: (r.done.get("route_method") == "default") if r.qkey == "AMBIG" else r.done.get("outcome") == "answered",
@@ -656,9 +684,11 @@ def scenarios() -> list[Scenario]:
         S("X01", "모델(extract)", "연결 장애", "Cypher 모델 1순위 503, 2순위 정상", ("GRAPH",),
           "2순위로 Cypher 작성, 그래프 답", lambda r: r.used("extract_backup") and _answered(r), models={"extract": ("down", "ok")}),
         S("X02", "모델(extract)", "연결 장애", "Cypher 모델 1·2순위 503", ("GRAPH",),
-          "graph_query degraded → 공고 원문 질의로 재계획", _replanned_to_qa, models={"extract": ("down", "down")}),
+          "graph_query degraded → 공고 원문 질의로 재계획", _replanned_to_qa, models={"extract": ("down", "down")},
+          record=_logged("graph_query", "text2cypher", "SERVICE_DEGRADED")),
         S("X03", "모델(extract)", "시간 초과", "Cypher 모델 시간 초과", ("GRAPH",),
-          "공고 원문 질의로 재계획", _replanned_to_qa, models={"extract": ("timeout", "timeout")}),
+          "공고 원문 질의로 재계획", _replanned_to_qa, models={"extract": ("timeout", "timeout")},
+          record=_logged("graph_query", "text2cypher", "SERVICE_DEGRADED")),
         S("X04", "모델(extract)", "형식 오류", "Cypher 모델이 Cypher가 아닌 깨진 글을 냄", ("GRAPH",),
           "검증 실패 → 공고 원문 질의로 재계획", lambda r: _replanned_to_qa(r) and r.graph_calls.get("read_cypher", 0) == 0,
           models={"extract": ("garbage", "garbage")}),
@@ -678,7 +708,7 @@ def scenarios() -> list[Scenario]:
         S("T06", "검색", "연결 장애", "그래프 신호(RAG_GRAPH_BOOST) 색인 장애", ("QA",),
           "그래프 신호 없이 기본 RRF 순위", _answered, tools={"graph_boost": "fail"}),
         S("T07", "검색", "시간 초과", "재순위 모델 시간 초과", ("QA",),
-          "RRF 순서 그대로", _answered, tools={"rerank": "fail"}),
+          "RRF 순서 그대로", _answered, tools={"rerank": "fail"}, record=_logged("notice_qa", "rerank", "TimeoutError")),
         # ---- 그래프(Neo4j) ----
         S("G01", "그래프(Neo4j)", "연결 장애", "판정 근거 경로 조회(condition_paths) 장애", ("JUDGE",),
           "경로는 내장 사전 안내 배너, 판정 유지", lambda r: "GRAPH_UNAVAILABLE" in r.banners(),
@@ -688,12 +718,15 @@ def scenarios() -> list[Scenario]:
           tools={"graph_fail": {"definitions_for_notices": ConnectionError("injected: Aura down")}}),
         S("G03", "그래프(Neo4j)", "연결 장애", "공고 질의 그래프 근거(notice_facts) 장애(NOTICE_QA_GRAPH=1)", ("REQ",),
           "그래프 근거 없이 원문만으로 답", lambda r: r.sub_failures().get("graph_facts") == "ConnectionError",
-          tools={"graph_context": True, "graph_fail": {"notice_facts": ConnectionError("injected: Aura down")}}),
+          tools={"graph_context": True, "graph_fail": {"notice_facts": ConnectionError("injected: Aura down")}},
+          record=_logged("notice_qa", "graph_facts", "ConnectionError")),
         S("G04", "그래프(Neo4j)", "연결 장애", "Cypher 실행(read_cypher) 장애", ("GRAPH",),
           "CYPHER_FAILED → 공고 원문 질의로 재계획", lambda r: _replanned_to_qa(r) and r.done["runs"][0]["reason_code"] == "CYPHER_FAILED",
-          tools={"graph_fail": {"read_cypher": ConnectionError("injected: Aura down")}}),
+          tools={"graph_fail": {"read_cypher": ConnectionError("injected: Aura down")}},
+          record=_logged("graph_query", "text2cypher", "CYPHER_FAILED")),
         S("G05", "그래프(Neo4j)", "시간 초과", "Cypher 실행 시간 초과", ("GRAPH",),
-          "공고 원문 질의로 재계획", _replanned_to_qa, tools={"graph_fail": {"read_cypher": TimeoutError("injected")}}),
+          "공고 원문 질의로 재계획", _replanned_to_qa, tools={"graph_fail": {"read_cypher": TimeoutError("injected")}},
+          record=_logged("graph_query", "text2cypher", "CYPHER_FAILED")),
         S("G06", "그래프(Neo4j)", "내부 예외", "질문 지역 사전 예외(region_from_text)", ("JUDGE",),
           "지역 없이 판정 진행", lambda r: r.judge_calls == 1 and bool(r.verdicts()), tools={"region": "fail"}),
         # ---- 판정 ----
@@ -711,9 +744,10 @@ def scenarios() -> list[Scenario]:
         # ---- 하위 에이전트 경계 ----
         S("A01", "하위 에이전트", "내부 예외", "notice_qa 실행 중 예상 못 한 예외", ("QA", "JUDGE_QA"),
           "슈퍼바이저 경계에서 SERVICE_DEGRADED, 판정 유지", _failed_boundary("notice_qa"),
-          tools={"runner_fault": {"notice_qa": "raise"}}),
+          tools={"runner_fault": {"notice_qa": "raise"}}, record=_logged("notice_qa", "runner", "RuntimeError")),
         S("A02", "하위 에이전트", "내부 예외", "eligibility 실행 중 예상 못 한 예외", ("JUDGE",),
-          "SERVICE_DEGRADED 안내", _failed_boundary("eligibility"), tools={"runner_fault": {"eligibility": "raise"}}),
+          "SERVICE_DEGRADED 안내", _failed_boundary("eligibility"), tools={"runner_fault": {"eligibility": "raise"}},
+          record=_logged("eligibility", "runner", "RuntimeError")),
         S("A03", "하위 에이전트", "형식 오류", "하위 에이전트가 done 없이 끝남", ("QA", "DEF"),
           "MissingDone → SERVICE_DEGRADED", lambda r: "MissingDone" in (r.done.get("failures") or {}).values(),
           tools={"runner_fault": {"notice_qa": "missing_done", "definition": "missing_done"}}),
@@ -724,7 +758,8 @@ def scenarios() -> list[Scenario]:
         S("K02", "복합", "연결 장애", "모든 모델 역할 503(answer·route·extract)", ("JUDGE", "QA", "DEF", "GRAPH", "RISK"),
           "위험 낱말 질문은 fail-closed, 그 밖은 판정·원문 템플릿, 그래프는 원문 질의로 재계획",
           lambda r: _guard_closed(r) if r.qkey == "RISK" else _replanned_to_qa(r) if r.qkey == "GRAPH" else _q_answer_q(r),
-          models={"answer": ("down", "down"), "route": ("down", "down"), "extract": ("down", "down")}),
+          models={"answer": ("down", "down"), "route": ("down", "down"), "extract": ("down", "down")},
+          record=_guard_logged),
         S("K03", "복합", "연결 장애", "Neo4j 전체 + answer 모두 503", ("JUDGE",),
           "판정 유지, 경로 안내 배너, 설명 없음", lambda r: "GRAPH_UNAVAILABLE" in r.banners() and _answer_down(r),
           models={"answer": ("down", "down")},
@@ -773,6 +808,10 @@ def summarize(rows: list[dict]) -> dict:
         "llm_only_verdict_unchanged": rate(llm_only, "verdict_unchanged"),
         "llm_only_verdict_shown": rate(llm_only, "verdict_shown"),
         "fallback_fired": rate(fault, "fallback_fired"),
+        "records_complete": rate(fault, "records_complete"),
+        "record_expected": rate([r for r in fault if r["record_expected"] is not None], "record_expected"),
+        "records_missing": [{k: r[k] for k in ("scenario", "question", "failure_log")} for r in fault
+                            if not r["records_complete"] or r["record_expected"] is False],
         "by_category": {k: {**rate(v), "answered": rate(v, "answered")["k"]} for k, v in by_cat.items()},
         "by_failure": {k: {**rate(v), "answered": rate(v, "answered")["k"]} for k, v in by_fail.items()},
         "scenario_recovered": rate([{"recovered": all(x["recovered"] for x in v)} for v in by_sc.values()]),
@@ -795,6 +834,8 @@ def to_markdown(rows: list[dict], summary: dict) -> str:
             f"판정 불변 {_pct(summary['verdict_unchanged'])}, 대체 경로 신호 {_pct(summary['fallback_fired'])}"),
            (f"- 모델만 장애일 때 판정 질문: 판정 불변 {_pct(summary['llm_only_verdict_unchanged'])}, "
             f"판정을 그대로 보여 줌 {_pct(summary['llm_only_verdict_shown'])}"),
+           (f"- 장애 기록: 하위 에이전트·입력 점검 장애가 최종 done의 failure_log에 빠짐없이 {_pct(summary['records_complete'])}, "
+            f"시나리오별 기대 기록 {_pct(summary['record_expected'])}"),
            f"- 복구된 실행의 outcome: {', '.join(f'{k} {v}' for k, v in sorted(summary['outcomes_recovered'].items()))}",
            f"- 시나리오 단위(질문 모두 복구) {_pct(summary['scenario_recovered'])}", "",
            "## 장애 위치별", "", "| 위치 | 실행 | 복구 | 정상 답 |", "| --- | ---: | ---: | ---: |"]
@@ -837,7 +878,7 @@ def main(argv: list[str] | None = None) -> int:
             json.dumps({"summary": summary, "rows": rows}, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
         (out / f"fault_injection_{stamp}.md").write_text(md, encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=1) if a.json else md)
-    return 0 if not summary["not_recovered"] else 1
+    return 0 if not summary["not_recovered"] and not summary["records_missing"] else 1
 
 
 if __name__ == "__main__":

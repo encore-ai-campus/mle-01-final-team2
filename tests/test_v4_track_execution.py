@@ -11,6 +11,7 @@ from tools.graphrag.v4_track_runner import (evaluate_v4_track, evaluate_v4_commo
                                             index_atoms, _evidence_is_verified)
 from api.schemas.eligibility import ApplicantProfile
 from api.services.eligibility import _profile_for_engine
+from tests.local_data import skip_unless
 
 ROOT = Path(__file__).resolve().parents[1]
 V4_DIR = ROOT / "outputs/v4_condition_integration_20261208"
@@ -20,6 +21,7 @@ TODAY = date(2026, 12, 8)
 
 @pytest.fixture(scope="module")
 def v4_data():
+    skip_unless(V4_DIR / "v4_notice_logic.jsonl", V4_DIR / "v4_atomic_conditions.jsonl", CHUNKS)
     notices = [json.loads(x) for x in (V4_DIR / "v4_notice_logic.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
     atoms = {x["condition_id"]: x for x in
              (json.loads(line) for line in (V4_DIR / "v4_atomic_conditions.jsonl").read_text(encoding="utf-8").splitlines())}

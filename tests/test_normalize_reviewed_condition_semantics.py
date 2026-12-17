@@ -9,6 +9,7 @@ from tools.normalize_reviewed_condition_semantics import (
     equivalent_local,scoped_duration,read,validators,run,
 )
 from tools.new_evalset_schema_adapter import adapt_atom
+from tests.local_data import NORM_FOLLOWUP, NORM_REVIEW, needs
 
 def record(reason,cid='SYNTHETIC-PARENT',decision='수정'):
     a=dict(atomic_condition_id=cid,source_condition_id='SRC',notice_id='TEST:1',condition_type='ELIGIBILITY',attribute='QUALITATIVE_QUALIFICATION',field='QUALITATIVE_QUALIFICATION',operator=None,value=None,applicability_scope=None,reference_date=None,reference_date_text=None,fulfillment_phase='APPLICATION',requirement_kind='CURRENT_STATE',source_quote='공고 원문',evidence=[dict(chunk_id='TEST:1#S',start_char=0,end_char=5)])
@@ -65,6 +66,7 @@ class ReviewedNormalizationTests(unittest.TestCase):
         r=record('(A OR B) AND C로 구조화하고 트랙 예외는 미확정.');before=copy.deepcopy(r)
         normalize_record(r);self.assertEqual(r,before)
 
+    @needs(*NORM_REVIEW, *NORM_FOLLOWUP)
     def test_all_thirteen_and_eight_regressions(self):
         old=read(SOURCE/'normalization_review_candidates.jsonl');byid={r['original_atomic_condition_id']:r for r in old}
         with (SOURCE/'followup_diagnosis/normalization_blocker_analysis.csv').open(encoding='utf-8-sig') as f:ids13={r['original_atomic_condition_id'] for r in csv.DictReader(f)}
@@ -82,6 +84,7 @@ class ReviewedNormalizationTests(unittest.TestCase):
                 self.assertTrue(all('review_instruction' not in g['value'] for g in gs))
                 self.assertTrue(all(not g['decision_possible'] for g in gs))
 
+    @needs(*NORM_REVIEW)
     def test_future_obligation_not_current_completion(self):
         for r in read(SOURCE/'normalization_review_candidates.jsonl'):
             if any(c['gold_candidate'] and c['gold_candidate']['requirement_kind']=='FULFILLMENT_OBLIGATION' for c in r['candidates']):

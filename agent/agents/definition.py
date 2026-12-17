@@ -363,6 +363,7 @@ def build_definition(
             prompt_version=PROMPT_VERSION,
             disclaimer=templates.DISCLAIMER,
             term=s.get("term"),
+            failures=s.get("failures", {}),
         )
 
         return {"outcome": outcome}

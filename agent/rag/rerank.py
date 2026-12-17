@@ -131,11 +131,14 @@ def rerank_hits(
     query: str,
     hits: list[dict],
     top: int,
+    *,
+    raise_errors: bool = False,
 ) -> list[dict]:
     """검색 후보를 재정렬하고 상위 top개를 반환한다.
 
     동일 점수는 기존 RRF 순서를 유지한다.
     모델 장애 또는 비정상 응답은 RRF 순서로 복귀한다.
+    raise_errors=True면 복귀하지 않고 예외를 올린다(부르는 쪽이 RRF로 돌아가며 failures에 남긴다).
     원본 hits는 변경하지 않는다.
     """
 
@@ -172,6 +175,8 @@ def rerank_hits(
         ]
 
     except Exception as e:  # noqa: BLE001
+        if raise_errors:
+            raise
         # 예외 원문 대신 클래스명만 기록한다.
         log.warning(
             "rerank failed (%s); RRF order only",

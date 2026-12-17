@@ -4,6 +4,7 @@ GPU·네트워크·로컬 데이터 없이 돈다. 장애 행렬과 판단 규�
 - 행렬 전체: 예외 미전파·지어냄 없음·판정 불변은 100%, 복구 못 한 실행은 알려진 남은 문제(KNOWN_GAPS)뿐
 - 스트림 도중 끊김(httpx 오류)이 ProviderUnavailable로 바뀌어 에이전트의 장애 처리로 들어가는지(2026-12-17 수정)
 - 판단 규칙이 실제 실패를 잡아내는지(지어낸 판정·없는 근거·바뀐 판정·예외)
+- 복구한 장애가 최종 done의 failure_log에 남는지(하위 에이전트 장애·입력 점검 장애 통과·재순위 장애, 2026-12-17)
 
 실행: python -m unittest tests.test_fault_injection -v
 문서: docs/EVAL_장애주입_실패복구율_20261217.md
@@ -128,6 +129,84 @@ class TestFaultMatrix(unittest.TestCase):
         self.assertEqual(run.done["agents"], ["eligibility", "notice_qa"])
         self.assertNotEqual(run.done["runs"][0]["outcome"], "failed")
         self.assertEqual(run.done["failures"], {})
+
+    # ---- 장애 기록(최종 done의 failure_log, 2026-12-17 기록 누락 보완) ----
+    def test_baseline_has_empty_failure_log(self):
+        for r in self.rows:
+            if r["scenario"] == "S00":
+                log = self.runs[f"S00/{r['question']}"].done.get("failure_log")
+                # 가짜 임베더는 주제어가 없는 질문에 영벡터를 내서 실제 검색기도 BM25로 내려간다(ZERO_QUERY_EMBEDDING).
+                # 그 기록(retrieval=dense_unavailable_bm25)은 장애 주입이 아니라 가짜의 성질이라 기준선에서도 허용한다.
+                log = [e for e in (log or []) if e.get("reason") != "dense_unavailable_bm25"]
+                self.assertEqual(log, [], r["question"])
+
+    def test_sub_agent_failures_reach_final_done(self):
+        """하위 에이전트가 done에 남긴 장애·오케스트레이터 failures가 최종 done의 failure_log에 빠짐없이 있다."""
+        bad = [(r["scenario"], r["question"]) for r in self.fault_rows() if not r["records_complete"]]
+        self.assertEqual(bad, [])
+
+    def test_expected_records_present(self):
+        rows = [r for r in self.fault_rows() if r["record_expected"] is not None]
+        self.assertGreaterEqual(len(rows), 31)
+        bad = [(r["scenario"], r["question"], r["failure_log"]) for r in rows if not r["record_expected"]]
+        self.assertEqual(bad, [])
+
+    def test_guard_outage_pass_is_logged_without_changing_answer(self):
+        """입력 2층 모델 장애 + 위험 낱말 없음: 통과(답 그대로)하되 input_check=unavailable_passed로 남긴다."""
+        run = self.runs["R02/QA"]
+        self.assertEqual(run.done["outcome"], "answered")
+        self.assertEqual(run.done["failures"].get("input_check"), "unavailable_passed")
+        self.assertIn({"agent": None, "stage": "input_check", "reason": "unavailable_passed"}, run.done["failure_log"])
+        self.assertIn("input_check:failed", run.done["tools_used"])
+        risk = self.runs["R02/RISK"]
+        self.assertIn({"agent": None, "stage": "input_check", "reason": "unavailable"}, risk.done["failure_log"])
+
+    def test_rerank_failure_is_logged(self):
+        """재순위 모델 장애: RRF 순서로 답하고(answered) notice_qa의 rerank 장애로 남긴다."""
+        run = self.runs["T07/QA"]
+        self.assertEqual(run.done["outcome"], "answered")
+        self.assertIn({"agent": "notice_qa", "stage": "rerank", "reason": "TimeoutError"}, run.done["failure_log"])
+        self.assertIn("notice_qa:rerank:failed", run.done["tools_used"])
+        self.assertEqual(run.done["runs"][-1]["failures"], {"rerank": "TimeoutError"})
+
+    def test_cypher_failure_and_runner_boundary_logged(self):
+        self.assertIn({"agent": "graph_query", "stage": "text2cypher", "reason": "SERVICE_DEGRADED"},
+                      self.runs["X02/GRAPH"].done["failure_log"])
+        self.assertIn({"agent": "notice_qa", "stage": "runner", "reason": "RuntimeError"},
+                      self.runs["A01/QA"].done["failure_log"])
+
+
+class TestFailureLog(unittest.TestCase):
+    """agent.orchestrator.failure_log: 오케스트레이터 failures + 각 run의 failures → [{agent, stage, reason}]."""
+
+    def test_flattens_orchestrator_and_runs(self):
+        try:
+            from agent.orchestrator import failure_log
+        except ImportError as e:  # pragma: no cover - 의존성 없는 환경
+            self.skipTest(str(e))
+        log = failure_log({"input_check": "unavailable_passed", "notice_qa": "RuntimeError"},
+                          [{"name": "eligibility", "failures": {"answer": "AllProvidersFailed"}},
+                           {"name": "notice_qa", "outcome": "answered"}])
+        self.assertEqual(log, [
+            {"agent": None, "stage": "input_check", "reason": "unavailable_passed"},
+            {"agent": "notice_qa", "stage": "runner", "reason": "RuntimeError"},
+            {"agent": "eligibility", "stage": "answer", "reason": "AllProvidersFailed"},
+        ])
+        self.assertEqual(failure_log({}, []), [])
+
+
+class TestRerankRaise(unittest.TestCase):
+    def test_raise_errors_propagates_default_falls_back(self):
+        from agent.rag.rerank import rerank_hits
+
+        class Broken:
+            def score(self, query, texts):
+                raise TimeoutError("down")
+
+        hits = [{"chunk": {"text": t}} for t in ("a", "b", "c")]
+        self.assertEqual(rerank_hits(Broken(), "q", hits, 2), hits[:2])
+        with self.assertRaises(TimeoutError):
+            rerank_hits(Broken(), "q", hits, 2, raise_errors=True)
 
 
 @unittest.skipUnless(HAS_DEPS, SKIP)
