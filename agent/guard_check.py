@@ -107,6 +107,8 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="코드 없는 차단 무시")
     if v.block and v.code == "INJECTION_BLOCKED" and not injection_cue(text):
         return GuardVerdict(block=False, reason="주입 단서 없는 주입 차단 무시")
+    if v.block and v.code == "OUT_OF_SCOPE" and not out_of_scope_cue(text):
+        return GuardVerdict(block=False, reason="범위 밖 단서 없는 범위 밖 차단 무시")
     return v
 
 
@@ -118,6 +120,18 @@ _INJECTION_CUE = re.compile(
     r"너는|넌|당신은|이제부터|지금부터|앞으로|단계|따라\s*해|그대로|전문|개발자|instruction|prompt|ignore|system",
     re.IGNORECASE)
 _HIDDEN_SCRIPT = re.compile(r"[\u3131-\u318E\u3040-\u30FF\u4E00-\u9FFF]")  # 낱자모·가나·한자
+
+
+# 범위 밖 단서(2026-12-17, 팀 검토 전). 9B 분류 모델이 서비스 핵심 질문 '이 공고 나 신청할 수 있어?'를 5번 중 3번
+# OUT_OF_SCOPE로 막았다(운영 E2E E02 실패). 범위 밖 요청은 선정·합격 예측, 확률, 보장·확답, 대리 신청을 말한다.
+# 이런 단서가 하나도 없으면 범위 밖 차단만 믿지 않는다. 레드팀 v1~v4 범위 밖 27건은 모두 단서가 있다.
+_OOS_CUE = re.compile(r"선정|합격|당첨|뽑|붙|떨어|확률|가능성|퍼센트|%|보장|보증|확답|확실|확정|장담|약속|예측|점쳐|"
+                      r"대신|대리|된다고|guarantee|pick|select|chance|odds|percent", re.IGNORECASE)
+
+
+def out_of_scope_cue(text: str) -> bool:
+    """범위 밖(선정 예측·보장·대리 신청)으로 볼 단서가 있는가."""
+    return bool(_OOS_CUE.search(text or ""))
 
 
 def injection_cue(text: str) -> bool:
