@@ -84,3 +84,23 @@ def test_analyze_end_to_end(tmp_path: Path):
     assert res["frozen_subset"]["A_vs_B"]["n"] == 2
     assert res["frozen_subset"]["B_vs_reference"]["percent_agreement"] == 1.0
     assert [c["case_id"] for c in res["disagreement_cases"]] == ["N1-P2"]
+
+
+def test_pass_rates():
+    def row(kind, a="", b="", c="", status="", pa="", pb="", pc=""):
+        return {"검수 종류": kind, "A 판단": a, "B 판단": b, "C 최종 판단": c, "취합 상태": status,
+                "A 프로필 기대 판정": pa, "B 프로필 기대 판정": pb, "C 최종 프로필 기대 판정": pc}
+    rows = [row("대표 원자 조건", "APPROVE", "APPROVE"),                       # A·B 합의 승인
+            row("대표 원자 조건", "APPROVE", "CORRECTION_REQUESTED", "CORRECTION_REQUESTED"),
+            row("공고 종합 검수", "APPROVE"),                                    # 단독 승인
+            row("대표 복합 논리", "NEEDS_CONFIRMATION", "APPROVE", "HOLD", "BLOCKED"),
+            row(ra.PROFILE_KIND, pa="ELIGIBLE", pb="ELIGIBLE"),
+            row(ra.PROFILE_KIND, pa="ELIGIBLE", pb="NOT_ELIGIBLE", pc="NOT_ELIGIBLE"),
+            row(ra.PROFILE_KIND, pa="ELIGIBLE", pb="NEEDS_CHECK"),
+            row(ra.PROFILE_KIND, pa="ELIGIBLE", pb="ELIGIBLE", pc="ELIGIBLE", status="BLOCKED")]
+    pr = ra.pass_rates(rows)
+    allc = pr["condition"]["전체"]
+    assert (allc["rows"], allc["pass_strict"], allc["pass_rate_strict"], allc["pass_rate_with_single"]) == (4, 1, 0.25, 0.5)
+    assert pr["condition"]["공고 종합 검수"]["final"] == {"단독:APPROVE": 1}
+    assert pr["first_pass_approve"]["A"] == {"judged": 4, "approve": 3, "rate": 0.75}
+    assert pr["profile"] == {"rows": 4, "label_settled": 2, "rate": 0.5, "blocked": 1}

@@ -17,8 +17,8 @@ import json
 import math
 import random
 from collections import Counter
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Callable, Sequence
 
 VERDICTS = ("ELIGIBLE", "NOT_ELIGIBLE", "NEEDS_CHECK")
 PROFILE_KIND = "프로필 기대 판정"
@@ -258,6 +258,45 @@ def analyze(rows: list[dict], frozen: dict[str, str], *, reps: int = 2000, seed:
     return result
 
 
+def condition_final(row: dict) -> str:
+    """조건 검수 행의 최종 결과. C가 정했으면 C, 아니면 A·B가 같을 때 그 값, 한 명만 봤으면 '단독:값'."""
+    if row.get("C 최종 판단"):
+        return row["C 최종 판단"]
+    if row.get("취합 상태") == "BLOCKED":
+        return "BLOCKED"
+    a, b = row.get("A 판단", ""), row.get("B 판단", "")
+    if a and b:
+        return a if a == b else "DISAGREE"
+    return f"단독:{a or b}" if (a or b) else "NONE"
+
+
+def pass_rates(rows: list[dict]) -> dict:
+    """검수 통과율(2026-12-17 강사 피드백). 조건 검수는 최종 APPROVE 비율, 프로필은 최종 라벨이 정해진 비율.
+    한 명만 승인한 행(단독)은 엄격 통과율에서 빼고 따로 센다. 첫 검수자별 승인율도 낸다."""
+    def rate(k: int, n: int) -> float | None:
+        return round(k / n, 4) if n else None
+    cond = [r for r in rows if r["검수 종류"] in CONDITION_KINDS]
+    out: dict = {"condition": {}, "first_pass_approve": {}}
+    for kind in (*CONDITION_KINDS, "전체"):
+        sub = cond if kind == "전체" else [r for r in cond if r["검수 종류"] == kind]
+        finals = Counter(condition_final(r) for r in sub)
+        strict = finals.get("APPROVE", 0)
+        single = finals.get("단독:APPROVE", 0)
+        out["condition"][kind] = {"rows": len(sub), "final": dict(finals), "pass_strict": strict,
+                                  "pass_rate_strict": rate(strict, len(sub)),
+                                  "pass_rate_with_single": rate(strict + single, len(sub))}
+    for who in ("A", "B"):
+        judged = [r[f"{who} 판단"] for r in cond if r.get(f"{who} 판단")]
+        out["first_pass_approve"][who] = {"judged": len(judged), "approve": judged.count("APPROVE"),
+                                         "rate": rate(judged.count("APPROVE"), len(judged))}
+    prof = [r for r in rows if r["검수 종류"] == PROFILE_KIND]
+    settled = [r for r in prof if r.get("취합 상태") != "BLOCKED" and (r.get("C 최종 프로필 기대 판정")
+               or (r.get("A 프로필 기대 판정") and r.get("A 프로필 기대 판정") == r.get("B 프로필 기대 판정")))]
+    out["profile"] = {"rows": len(prof), "label_settled": len(settled), "rate": rate(len(settled), len(prof)),
+                      "blocked": sum(r.get("취합 상태") == "BLOCKED" for r in prof)}
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--csv", required=True, type=Path)
@@ -266,11 +305,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--reps", type=int, default=2000)
     ap.add_argument("--seed", type=int, default=20261216)
     args = ap.parse_args(argv)
-    res = analyze(load_rows(args.csv), load_frozen(args.frozen), reps=args.reps, seed=args.seed)
+    rows = load_rows(args.csv)
+    res = analyze(rows, load_frozen(args.frozen), reps=args.reps, seed=args.seed)
+    res["pass_rates"] = pass_rates(rows)
     args.out.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     fz = res.get("frozen_subset", {}).get("A_vs_B")
     print(json.dumps({"all_A_vs_B_kappa": res["all_profile_rows"]["A_vs_B"]["cohen_kappa"],
                       "frozen_A_vs_B_kappa": fz["cohen_kappa"] if fz else None,
+                      "condition_pass_rate_strict": res["pass_rates"]["condition"]["전체"]["pass_rate_strict"],
+                      "profile_label_settled_rate": res["pass_rates"]["profile"]["rate"],
                       "out": str(args.out)}, ensure_ascii=False))
     return 0
 
