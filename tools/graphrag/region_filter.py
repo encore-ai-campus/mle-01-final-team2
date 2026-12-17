@@ -136,12 +136,25 @@ def sidos_in_text(text: str | None, rg: RegionGraph) -> set[str]:
     return out
 
 
+# 지역이 '누가 신청하나'가 아니라 '어디서 하는 사업이냐'인 공고(2026-12-17 사용자 결정·팀 검토 전, 384건 대조에서 틀린 유형):
+# 그 지역으로 손님을 데려오는 전국 여행사 지원, 다른 지역 기업도 들어올 수 있는 시설 입주 모집. 빼거나 미충족으로 두지 않고 '⚠ 지역 확인'.
+# 제목에 도내·관내 등이 있으면(예: "도내 여행사 대상") 그 지역 업체 한정이라 예외가 아니다
+VENUE_TITLE_RE = re.compile(r"관광객\s?유치|단체\s?관광|숙박\s?관광|여행사|입주\s?(기업|자|업체)\s?(모집|선정)")
+LOCAL_TITLE_RE = re.compile(r"도내|관내|시내|군내|구내")
+
+
+def is_venue_notice(n: dict) -> bool:
+    title = n.get("title") or ""
+    return bool(VENUE_TITLE_RE.search(title)) and not LOCAL_TITLE_RE.search(title)
+
+
 def is_other_region(n: dict, user_sidos: set[str], rg: RegionGraph) -> bool:
-    """사용자 시도와 겹치지 않는 특정 시도 공고면 True. 사용자 시도를 모르면 늘 False(거르지 않음)."""
+    """사용자 시도와 겹치지 않는 특정 시도 공고면 True. 사용자 시도를 모르면 늘 False(거르지 않음).
+    사업 장소만 그 지역인 공고(is_venue_notice)는 False이고 is_maybe_other_region으로 표시한다."""
     if not user_sidos:
         return False
     scope, sidos = notice_region(n, rg)
-    return scope == SIDO and not (sidos & user_sidos)
+    return scope == SIDO and not (sidos & user_sidos) and not is_venue_notice(n)
 
 
 def maybe_regional_sidos(n: dict, rg: RegionGraph) -> set[str]:
@@ -154,7 +167,9 @@ def maybe_regional_sidos(n: dict, rg: RegionGraph) -> set[str]:
 
     K-Startup은 지원 지역이 "전국"인 공고(전국으로 보는 것)에서 제목 시도만 본다(예: "대전 팁스타운 …", 2026-12-02 넓힘).
     주관 기관 이름은 보지 않는다(서울과학기술대학교·서울올림픽기념국민체육진흥공단처럼 전국 대상 기관이 많다)."""
-    scope, _ = notice_region(n, rg)
+    scope, sidos = notice_region(n, rg)
+    if scope == SIDO and is_venue_notice(n):  # 사업 장소만 그 지역(관광 유치·시설 입주 모집)
+        return sidos
     if scope != NATIONAL:
         return set()
     ids = list(n.get("region_concept_ids") or [])

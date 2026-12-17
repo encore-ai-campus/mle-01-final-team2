@@ -15,6 +15,8 @@ from . import provisional
 from .data import load_all
 from .evaluator import (
     DEFAULT_OPTIONS,
+    basic_conditions_met,
+    missing_inputs,
     NOT_ELIGIBLE,
     Profile,
     RuleOptions,
@@ -169,7 +171,8 @@ class Engine:
         return out
 
     def query(self, prof: Profile, question: str = "", top: int = 10, include_closed: bool = False, source: str | None = None,
-              search=None, match_check=None, include_other_regions: bool = False, individual: str | None = None) -> dict:
+              search=None, match_check=None, include_other_regions: bool = False, individual: str | None = None,
+              full_list: bool = False) -> dict:
         """search: (질문, 허용 공고 id 집합, top) -> [(점수, 청크)]. 비우면 BM25. 하이브리드(BM25+벡터 RRF)는 agent.rag가 준다.
 
         match_check: (질문, 허용 공고 id 집합) -> {..., "no_match": bool}. 주면 질문 주제에 맞는 공고가 없을 때 결과를 비우고
@@ -182,7 +185,10 @@ class Engine:
 
         individual: 개인(예비창업자) 신청자 거르기(2026-12-03 사용자 결정, 팀 검토 전). 판정은 그대로 두고 top으로 자르기 전에 거른다.
         "strict"는 신청 대상·예비창업자 조건이 충족(SATISFIED)인 공고만, "loose"는 미충족(UNSATISFIED)인 공고만 뺀다(확인 필요도 남김).
-        None이면 거르지 않는다. 뺀 수는 `individual_filter`에 남긴다."""
+        None이면 거르지 않는다. 뺀 수는 `individual_filter`에 남긴다.
+
+        full_list: 공고 찾기 화면용(2026-12-17 사용자 결정, 팀 검토 전). 조건 미충족 공고도 결과 맨 뒤에 넣는다(판정 사유와 함께).
+        다른 시도 공고는 위 지역 검색 필터를 그대로 따른다(C-6)."""
         ev = self.evaluate_all(prof, include_closed)
         if source:
             ev = [e for e in ev if self.by_id[e["notice_id"]]["source"] == source]
@@ -207,11 +213,17 @@ class Engine:
         local = {e["notice_id"] for e in ev if user_sidos and e["notice_id"] not in other
                  and (lambda r: r[0] == SIDO and bool(r[1] & user_sidos))(notice_region(self.by_id[e["notice_id"]], self.rg))}
         counts = Counter(e["verdict"] for e in ev)
-        cand = {e["notice_id"]: e for e in ev if e["verdict"] != NOT_ELIGIBLE}
+        basic_met = sum(1 for e in ev if basic_conditions_met(e))  # 확인 필요 중 '기본 조건 충족 · 개별 조건 확인'(표시용)
+        # '기본 조건 확인 필요' 공고에서 비어 있는 내 조건(많은 순). 넣으면 판정할 수 있는 공고 수
+        missing = Counter(f for e in ev if not basic_conditions_met(e) for f in missing_inputs(e))
+        cand = {e["notice_id"]: e for e in ev if full_list or e["verdict"] != NOT_ELIGIBLE}
+        n_cand = sum(1 for e in cand.values() if e["verdict"] != NOT_ELIGIBLE)  # 후보 수는 full_list여도 조건 미충족을 세지 않는다
+        # 맨 뒤로 보낼 공고: 다른 지역(포함할 때), full_list면 조건 미충족 전부
+        tail = other | ({nid for nid, e in cand.items() if e["verdict"] == NOT_ELIGIBLE} if full_list else set())
         ranked: list[dict] = []
         signals = match_check(question, set(cand)) if (match_check and question.strip() and cand) else None
         if signals and signals.get("no_match"):
-            return {"counts": dict(counts), "evaluated": len(ev), "candidates": len(cand), "results": [], "no_match": signals,
+            return {"counts": dict(counts), "basic_met": basic_met, "missing_inputs": missing.most_common(), "evaluated": len(ev), "candidates": n_cand, "results": [], "no_match": signals,
                     "region_filter": region_filter, "individual_filter": individual_filter}
         if question.strip():
             # 검색은 질문의 내용 낱말로(지역명·부탁 낱말 제외, no_match.core_query). "서울에서 … 지원사업 알려줘"의 '서울'·'지원사업'이
@@ -232,17 +244,17 @@ class Engine:
                     if nid in local and top_score and s >= LOCAL_MIN_RATIO * top_score}
             near = set(sorted(near, key=lambda nid: -best[nid][0])[:max(1, (top + 1) // 2)])
             order = {"PASS": 0, "UNKNOWN": 1}
-            ordered = sorted(best.items(), key=lambda x: (x[0] in other, x[0] in maybe, x[0] not in near,
+            ordered = sorted(best.items(), key=lambda x: (x[0] in tail, x[0] in maybe, x[0] not in near,
                                                           order.get(cand[x[0]]["structured"], 2), -x[1][0]))[:top]
             for nid, (s, cs) in ordered:
                 ranked.append({"score": round(s, 2), "chunks": cs, **cand[nid], "other_region": nid in other,
                                "maybe_other_region": maybe.get(nid)})
         else:
-            for e in sorted(cand.values(), key=lambda e: (e["notice_id"] in other, e["notice_id"] in maybe,
+            for e in sorted(cand.values(), key=lambda e: (e["notice_id"] in tail, e["notice_id"] in maybe,
                                                           e["notice_id"] not in local))[:top]:  # 안정 정렬
                 ranked.append({"score": None, "chunks": [], **e, "other_region": e["notice_id"] in other,
                                "maybe_other_region": maybe.get(e["notice_id"])})
-        return {"counts": dict(counts), "evaluated": len(ev), "candidates": len(cand), "results": ranked, "no_match": signals,
+        return {"counts": dict(counts), "basic_met": basic_met, "missing_inputs": missing.most_common(), "evaluated": len(ev), "candidates": n_cand, "results": ranked, "no_match": signals,
                 "region_filter": region_filter, "individual_filter": individual_filter}
 
     def show(self, res: dict) -> str:

@@ -58,6 +58,9 @@ class RuleOptions:
                                                     #   중소기업 ⊃ 소기업·중기업(중소기업기본법 제2조②), 소기업 ⊃ 소상공인(소상공인기본법 제2조).
                                                     #   on: '중기업+소기업' 나열은 중소기업, 상세 입력 판정으로 중소기업 아님이면 하위 유형 조건도 불충족.
                                                     #   사용자가 고른 사업 형태(소상공인·중견기업)로 계층을 추론하지는 않는다(입력 신뢰 문제, 사용자 결정 2026-12-02)
+    h1_gold_region_location: str = "hard"           # H-1(사용자 결정 2026-12-17, 팀 검토 전) 검수 지역 조건이 신청자 위치를 말할 때(소재·관내·사업장·주소 등) 강도:
+                                                    #   hard(지역이 다르면 미충족) | soft(D-2 그대로, 확인 필요). 지역 이름만 있는 조건은 그대로 soft
+                                                    #   모집 중 1,111건 경기 프로필에서 확인 필요 중 지역 soft 불충족 383건(2026-12-17 시뮬레이션)
 
 
 DEFAULT_OPTIONS = RuleOptions()
@@ -67,7 +70,7 @@ OPTION_CHOICES = {"c1_pre_founder_not_in_options": ("unsat", "unknown"), "c2_bus
                   "a3_pre_founder_missing_with_age": ("unsat", "unknown"), "a6_unreviewed_group": ("unknown", "flag"),
                   "body_priority": ("on", "off"), "d2_gold_strength": ("by_attribute", "soft"), "e2_sales_margin": ("unknown_5pct", "exact"),
                   "f1_scope_varies": ("needs_check", "off"), "g1_kstartup_age_unreviewed": ("conditional", "soft", "hard"),
-                  "g3_sme_hierarchy": ("off", "on")}
+                  "g3_sme_hierarchy": ("off", "on"), "h1_gold_region_location": ("hard", "soft")}
 STRUCTURED_HARD = {"business_age"}  # A-1: 구조화 필드 중 hard는 업력뿐이다. D-2 ③으로 검수 조건도 같은 규칙을 쓴다
 SME_STATUSES = {"certified", "expected"}  # E-5: 중소기업확인서 보유 / 중소기업 예정(확인서 미보유)
 ALL_AGE_RANGES = sorted(AGE_OPTION_RANGES.values())
@@ -328,6 +331,16 @@ def _declared(values: list[str] | None) -> set[str] | None:
 INVERT = {SAT: UNSAT, UNSAT: SAT, UNK: UNK}
 
 
+# H-1: 지역 조건 문구가 신청자(사업장·본사·주소)의 위치를 요구한다는 표지. 지역 이름만 있으면 지원 장소·행사지일 수 있어 쓰지 않는다
+REGION_LOCATION_RE = re.compile(r"소재|관내|사업장|본사|본점|주사무소|주된 사무소|사무소|주소|거주|주민등록|사업자등록|입주")
+
+
+def region_location_hard(cond: dict, opts: RuleOptions = DEFAULT_OPTIONS) -> bool:
+    """검수 지역 조건이 신청자 위치를 말하면 hard(H-1). 검수자가 강도를 명시했으면 그 값을 따른다."""
+    return (opts.h1_gold_region_location == "hard" and cond.get("attribute") == "region"
+            and cond.get("strength_basis") != "REVIEWED_EXPLICIT" and bool(REGION_LOCATION_RE.search(cond.get("evidence") or "")))
+
+
 def gold_strength(attribute: str, opts: RuleOptions = DEFAULT_OPTIONS) -> str:
     """명시 강도가 없는 검수 조건의 D-2 기본값(업력만 hard)."""
     return "hard" if opts.d2_gold_strength == "by_attribute" and attribute in STRUCTURED_HARD else "soft"
@@ -375,7 +388,7 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
     refs = refs or reference_dates(None)
     a, v = cond["attribute"], cond["value"]
     base = _base(cond, flags=["gold"])
-    base["strength"] = gold_strength(a, opts)
+    base["strength"] = "hard" if region_location_hard(cond, opts) else gold_strength(a, opts)
     if cond.get("strength_basis") == "REVIEWED_EXPLICIT" and cond.get("strength") in ("hard", "soft"):
         base["strength"] = cond["strength"]
     status, reason, path = UNK, f"평가 규칙 없는 속성 {a}", None
@@ -1006,3 +1019,105 @@ def evaluate_notice(notice: dict, prof: Profile, rg: RegionGraph, opts: RuleOpti
             "overridden_by_body": overridden, "condition_occurrences": result_occurrences,
             "post_selection_guidance": post_selection_info,
             "reference_dates": [r.isoformat() for r in refs]}
+
+
+# 확인 필요 세분(사용자 결정 2026-12-17, 팀 검토 전): '기본 조건 충족 · 개별 조건 확인' / '기본 조건 확인 필요'.
+# 판정(verdict)은 바꾸지 않고 표시만 나눈다. 기본 조건 충족 = 미충족 조건이 없고, 모르는 조건은 모두 판정 규칙이 없는
+# 공고별 개별 조건이며, 충족한 조건이 하나 이상이다. 본문 미검수·사용자 정보 없음·지역 애매 등은 '기본 조건 확인 필요'로 남는다.
+UNSUPPORTED_REASON_PREFIX = "평가 규칙 없는 속성"
+BASIC_MET_REASONS = {"UNKNOWN_CONDITION"}
+
+
+def _is_individual(c: CondResult) -> bool:
+    return c.status == UNK and c.reason.startswith(UNSUPPORTED_REASON_PREFIX)
+
+
+def basic_conditions_met(result: dict) -> bool:
+    if result.get("verdict") != NEEDS_CHECK or not set(result.get("reasons") or []) <= BASIC_MET_REASONS:
+        return False
+    # 확인할 기본 조건이 하나도 없고 개별 조건만 있는 공고도 '기본 조건 충족'(누구나 통과, 2026-12-17 사용자 결정·팀 검토 전)
+    by_id = {c.cond_id: c for c in result.get("conditions") or []}
+    satisfied = False
+    for req in result.get("requirements") or []:
+        if req["status"] == SAT:
+            satisfied = True
+            continue
+        for cid in req["cond_ids"]:
+            c = by_id.get(cid)
+            if c is None:
+                continue
+            if c.status == UNSAT or (c.status == UNK and not _is_individual(c)):
+                return False
+            satisfied = satisfied or c.status == SAT or _is_individual(c)
+    return satisfied
+
+
+# 개별 조건 목록에서 뺄 줄: 표 행·제목·안내 머리, 지원금 집행·절차 규정(신청 자격이 아니다). 판정에는 영향 없다
+_NOT_CONDITION_RE = re.compile(r"환수|교부|집행|정산|부가가치세|VAT|소모품|제출|서류|접수|문의|평가표|배점|가점|감점|선정\s?(절차|방법)")
+_HEADER_RE = re.compile(r"(대상|제외|제한|요건|자격|기준|내용|비고|구분|기업|같음|아래|다음)[^가-힣]*$")
+
+
+def _checklist_line(text: str) -> str:
+    """화면 목록에 쓸 문장. 조건이 아닌 줄이면 빈 문자열."""
+    t = re.sub(r"^[\s\-–·•*#○❍ㅇ□■◦▶▷※>☞]+", "", text).strip()
+    t = re.sub(r"^(\d{1,2}[.)]|[①-⑳]|[가-하][.)])\s*", "", t)  # 번호 떼기(2. ① 가.)
+    t = re.sub(r"^(지원\s?대상|신청\s?대상|신청\s?자격|참여\s?대상|모집\s?대상|자격\s?요건|대상)\s*[:：]\s*", "", t)  # 머리말 떼기
+    if not t or t.startswith("|") or _NOT_CONDITION_RE.search(t) or re.search(r"(아래|다음).{0,20}(어느 하나|각 호|사항|경우)", t):
+        return ""
+    core = re.sub(r"[^가-힣A-Za-z0-9]", "", t)
+    if len(core) < 6 or (len(core) <= 30 and _HEADER_RE.search(t) and ("다음" in t or "아래" in t or len(core) <= 14)):
+        return ""
+    return t[:200]
+
+
+def individual_conditions(result: dict, limit: int = 8) -> list[str]:
+    """충족되지 않은 요건 안의 개별 조건 원문(중복 없이, 앞 순서). 사용자가 직접 확인할 목록."""
+    by_id = {c.cond_id: c for c in result.get("conditions") or []}
+    out: list[str] = []
+    keys: list[str] = []
+    for req in result.get("requirements") or []:
+        if req["status"] == SAT:
+            continue
+        for cid in req["cond_ids"]:
+            c = by_id.get(cid)
+            text = _checklist_line(" ".join((c.evidence or "").split())) if c is not None and _is_individual(c) else ""
+            key = re.sub(r"[^가-힣A-Za-z0-9]", "", text)
+            # 본문·첨부에서 같은 조건을 따로 뽑은 경우: 글자만 견줘 같거나 한쪽이 다른 쪽을 담으면 하나만(긴 쪽)
+            same = next((i for i, k in enumerate(keys) if key and (key in k or k in key)), None)
+            if not key:
+                continue
+            if same is None:
+                out.append(text)
+                keys.append(key)
+            elif len(key) > len(keys[same]):
+                out[same], keys[same] = text, key
+    return out[:limit]
+
+
+# '기본 조건 확인 필요' 공고에서 사용자가 더 넣으면 판정할 수 있는 입력(사용자 결정 2026-12-17, 팀 검토 전). 표시용
+_MISSING_BY_TEXT = (("보유 인증", "certification"), ("기업 유형", "business_type"), ("예비창업자 여부", "pre_founder"),
+                    ("신청자 유형", "applicant_type"), ("대표자 연령", "founder_age"), ("업력", "business_age"),
+                    ("소재지", "region"), ("상시 근로자", "employee_count"), ("매출", "revenue"), ("중소기업", "sme_status"))
+
+
+def missing_inputs(result: dict) -> set[str]:
+    """충족되지 않은 요건의 '모름' 조건 중 사용자 입력이 없어서 생긴 것의 입력 이름(region_detail = 시·군·구)."""
+    if result.get("verdict") != NEEDS_CHECK:
+        return set()
+    by_id = {c.cond_id: c for c in result.get("conditions") or []}
+    out: set[str] = set()
+    for req in result.get("requirements") or []:
+        if req["status"] == SAT:
+            continue
+        for cid in req["cond_ids"]:
+            c = by_id.get(cid)
+            if c is None or c.status != UNK:
+                continue
+            r = c.reason
+            if r.startswith(H3_REASON[:12]) or (c.attribute == "region" and "상위 지역" in r):
+                out.add("region_detail")
+            elif "다른 기준일" in r:
+                out.add("business_start_date" if c.attribute == "business_age" else "birth_date")
+            elif "미입력" in r or "입력 없음" in r:
+                out.add(next((f for key, f in _MISSING_BY_TEXT if key in r), c.attribute))
+    return out

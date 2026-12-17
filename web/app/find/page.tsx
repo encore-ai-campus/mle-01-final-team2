@@ -20,6 +20,7 @@ import { hintText, isGarbled, reasonParts } from "@/lib/reason";
 import { staleText } from "@/lib/stale";
 import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
 import { clampPage, pageCount, withPage } from "@/lib/paging";
+import ScrollTopButton from "@/components/ScrollTopButton";
 import { EMPTY_PROFILE, hasPII, isIndividual, loadProfile, saveProfile, toApiProfile, type ProfileForm } from "@/lib/profile";
 
 type Cond = { cond_id: string; attribute: string; status: string; strength: string; reason: string };
@@ -47,12 +48,16 @@ type Result = {
   maybe_other_region?: string | null;
   provisional?: boolean; // 임시 통과(본문 요건 검수 전, 2026-12-09)
   structure_ok?: boolean; // 구조 조건은 맞음, 본문 확인 필요(2026-12-16, 판정은 확인 필요 그대로)
+  basic_met?: boolean; // 확인 필요 중 기본 조건 충족 · 개별 조건만 남음(2026-12-17, 판정은 확인 필요 그대로)
+  individual_conditions?: string[] | null; // 직접 확인할 공고별 개별 조건 원문
 };
 type Hint = { field: string; label: string; candidates: number };
 type Resp = {
   evaluated: number;
   candidates: number;
   counts: Record<string, number>;
+  basic_met_count?: number; // counts.NEEDS_CHECK 중 기본 조건 충족
+  missing_inputs?: { field: string; notices: number }[]; // '기본 조건 확인 필요' 공고에서 비어 있는 내 조건(많은 순)
   results: Result[];
   meta?: { stale?: boolean; data_as_of?: Record<string, string> };
   searched?: { notices: number; source: string; include_closed: boolean; with_question: boolean };
@@ -71,16 +76,18 @@ const IND_MODES: { key: IndMode; label: string }[] = [
   { key: "loose", label: "확인 필요 공고도 보기" },
   { key: "off", label: "전체 보기" },
 ];
-type Tab = "ALL" | "ELIGIBLE" | "NEEDS_CHECK" | "NOT_ELIGIBLE";
+// 확인 필요는 둘로 나눠 보인다(2026-12-17 사용자 결정·팀 검토 전): 기본 조건 충족 · 개별 조건 확인 / 기본 조건 확인 필요
+type Tab = "ALL" | "ELIGIBLE" | "BASIC_MET" | "NEEDS_CHECK" | "NOT_ELIGIBLE";
 
 // short: 휴대폰에서 탭이 잘리지 않게 줄인 이름(화면 표시만)
 const TABS: { key: Tab; label: string; short: string }[] = [
   { key: "ALL", label: "전체", short: "전체" },
   { key: "ELIGIBLE", label: "✓ 조건 충족", short: "✓ 충족" },
-  { key: "NEEDS_CHECK", label: "? 확인 필요", short: "? 확인" },
+  { key: "BASIC_MET", label: "◐ 기본 조건 충족 · 개별 조건 확인", short: "◐ 개별 확인" },
+  { key: "NEEDS_CHECK", label: "? 기본 조건 확인 필요", short: "? 확인" },
   { key: "NOT_ELIGIBLE", label: "✕ 조건 미충족", short: "✕ 미충족" },
 ];
-const TOP = 50;
+const TOP = 2000; // 판정한 공고 전부(쪽 번호로 나눠 보기). 서버 상한과 같다
 const PAGE_SIZE = 10; // 판정 결과 한 쪽에 보일 공고 수(2026-12-14 페이지 번호 방식)
 // 빠른 검색어(벤치마킹: 지원금AI·고지원의 분야 버튼). 누르면 검색어로 넣고 바로 찾는다
 const QUICK = ["창업", "자금", "R&D", "수출", "마케팅", "시제품", "인력", "교육"];
@@ -107,6 +114,28 @@ function profileSummary(f: ProfileForm, sido: string | null | undefined): string
 }
 
 /** '직접 확인할 항목' 한 줄: [종류] 원문 문장, 그 아래 내 입력값(비교용, 충족 판정 아님), 근거 원문 링크 */
+// '기본 조건 확인 필요' 공고에서 비어 있는 내 조건 → 입력 칸 이름(2026-12-17)
+const MISSING_LABEL: Record<string, string> = {
+  region: "사업장 지역", region_detail: "시·군·구", business_age: "업력", business_start_date: "사업 개시일", founder_age: "대표 나이",
+  birth_date: "대표 생년월일", applicant_type: "신청 대상", pre_founder: "창업 단계", sme_status: "중소기업 여부",
+  business_type: "기업 형태", certification: "보유 인증", employee_count: "상시 근로자 수", revenue: "매출액",
+};
+/** 목적격 조사(받침 있으면 '을', 없으면 '를') */
+const objParticle = (word: string) => {
+  const ch = word.charCodeAt(word.length - 1);
+  return ch >= 0xac00 && ch <= 0xd7a3 && (ch - 0xac00) % 28 !== 0 ? "을" : "를";
+};
+const BASIC_MET_MARK = "◐ 기본 조건 충족 · 개별 조건 확인";
+const NEEDS_CHECK_MARK = "? 기본 조건 확인 필요";
+/** 결과가 탭에 들어가는지. 확인 필요는 기본 조건 충족 여부로 둘로 나눈다(판정은 그대로) */
+function inTab(r: Result, tab: Tab): boolean {
+  if (tab === "ALL") return true;
+  if (tab === "BASIC_MET") return r.verdict === "NEEDS_CHECK" && !!r.basic_met;
+  if (tab === "NEEDS_CHECK") return r.verdict === "NEEDS_CHECK" && !r.basic_met;
+  return r.verdict === tab;
+}
+const verdictMark = (r: Result) => (r.verdict === "NEEDS_CHECK" ? (r.basic_met ? BASIC_MET_MARK : NEEDS_CHECK_MARK) : VERDICT_MARK[r.verdict] ?? r.verdict);
+
 function CheckLine({ x, noticeId }: { x: CheckItem; noticeId: string }) {
   return (
     <li>
@@ -266,6 +295,7 @@ export default function FindPage() {
           include_closed: includeClosed,
           source: source || null,
           include_other_regions: withOther,
+          full_list: true, // 조건 미충족 공고도 목록 맨 뒤에(2026-12-17). 다른 지역은 예전처럼 빼고 '포함해서 보기'로 본다
           individual_filter: isIndividual(form) && mode !== "off" ? mode : null,
         }),
       });
@@ -295,7 +325,7 @@ export default function FindPage() {
     void find(undefined, lastQuery, includeOther, m);
   };
   const shown = useMemo(() => {
-    const rows = (resp?.results ?? []).filter((r) => tab === "ALL" || r.verdict === tab);
+    const rows = (resp?.results ?? []).filter((r) => inTab(r, tab));
     return sortResults(rows, sort);
   }, [resp, tab, sort]);
   const pages = pageCount(shown.length, PAGE_SIZE);
@@ -305,7 +335,7 @@ export default function FindPage() {
     setPage(Math.min(Math.max(1, p), pages));
     document.getElementById("result-summary")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
-  const listed = (v: Tab) => (resp?.results ?? []).filter((r) => v === "ALL" || r.verdict === v).length;
+  const listed = (v: Tab) => (resp?.results ?? []).filter((r) => inTab(r, v)).length;
 
   const viewSwitch = (
     <div className="row view-switch" role="tablist" aria-label="공고 찾기 방식">
@@ -336,7 +366,7 @@ export default function FindPage() {
       <header className="page-hero">
         <h1>내 조건으로 공고 찾기</h1>
         <p className="lead">
-          기업 조건을 넣으면 모집 중 공고마다 <strong>조건 충족 · 확인 필요 · 조건 미충족</strong>으로 나누고, 판단 근거가 된 공고 원문을 보여 드립니다.
+          기업 조건을 넣으면 모집 중 공고마다 <strong>조건 충족 · 기본 조건 충족 · 기본 조건 확인 필요 · 조건 미충족</strong>으로 나누고, 판단 근거가 된 공고 원문을 보여 드립니다.
         </p>
       </header>
       {viewSwitch}
@@ -480,9 +510,15 @@ export default function FindPage() {
               <span className="stat-num ok">{(resp.counts.ELIGIBLE ?? 0).toLocaleString()}</span>
               <span className="stat-label">✓ 조건 충족</span>
             </div>
+            {(resp.basic_met_count ?? 0) > 0 && (
+              <div className="stat">
+                <span className="stat-num ok">{resp.basic_met_count?.toLocaleString()}</span>
+                <span className="stat-label">◐ 기본 조건 충족</span>
+              </div>
+            )}
             <div className="stat">
-              <span className="stat-num warn">{(resp.counts.NEEDS_CHECK ?? 0).toLocaleString()}</span>
-              <span className="stat-label">? 확인 필요</span>
+              <span className="stat-num warn">{Math.max((resp.counts.NEEDS_CHECK ?? 0) - (resp.basic_met_count ?? 0), 0).toLocaleString()}</span>
+              <span className="stat-label">? 기본 조건 확인 필요</span>
             </div>
             <div className="stat">
               <span className="stat-num">
@@ -493,11 +529,14 @@ export default function FindPage() {
           </div>
           <div className="muted">
             모집 중 공고 {resp.evaluated.toLocaleString()}건을 판정했습니다{resp.individual_filter ? "(개인 신청 기준)" : ""}
-            {(resp.counts.NOT_ELIGIBLE ?? 0) > 0 ? ` · ${VERDICT_MARK.NOT_ELIGIBLE} ${(resp.counts.NOT_ELIGIBLE ?? 0).toLocaleString()}건은 판정 사유만 보입니다` : ""}.{" "}
+            {(resp.counts.NOT_ELIGIBLE ?? 0) > 0
+              ? ` · ${VERDICT_MARK.NOT_ELIGIBLE} ${(resp.counts.NOT_ELIGIBLE ?? 0).toLocaleString()}건`
+              : ""}
+            .{" "}
             {resp.results.length
               ? resp.results.length >= TOP
                 ? `관련도가 높은 ${TOP}건만 보입니다. 검색어를 넣으면 좁혀집니다.`
-                : `관련도순으로 ${resp.results.length}건을 보입니다.`
+                : `관련도순으로 ${resp.results.length.toLocaleString()}건을 보입니다(조건 미충족은 맨 뒤).`
               : "보여 드릴 공고가 없습니다. 아래 안내를 보세요."}
           </div>
           {(() => {
@@ -570,7 +609,8 @@ export default function FindPage() {
           )}
           <div className="row result-bar">
             <div className="row result-tabs" role="tablist" aria-label="판정 결과">
-              {TABS.map((t) => (
+              {/* ◐ 탭은 해당 공고가 없으면 숨긴다(사람 검수 공고가 적을 때 늘 0건, 2026-12-17) */}
+              {TABS.filter((t) => t.key !== "BASIC_MET" || listed("BASIC_MET") > 0).map((t) => (
                 <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`tab ${tab === t.key ? "on" : ""}`} onClick={() => { setTab(t.key); setPage(1, false); }}>
                   <span className="tab-long">{t.label}</span>
                   <span className="tab-short" aria-hidden="true">
@@ -591,10 +631,37 @@ export default function FindPage() {
               </select>
             </label>
           </div>
+          {tab === "NEEDS_CHECK" && (resp.missing_inputs ?? []).some((m) => MISSING_LABEL[m.field]) && (
+            <div className="missing-inputs">
+              <strong>내 조건이 비어 있어서 확인하지 못한 공고가 많아요</strong>
+              <ul>
+                {(resp.missing_inputs ?? [])
+                  .filter((m) => MISSING_LABEL[m.field])
+                  .slice(0, 4)
+                  .map((m) => (
+                    <li key={m.field}>
+                      <b>{MISSING_LABEL[m.field]}</b>
+                      {objParticle(MISSING_LABEL[m.field])} 넣으면 공고 {m.notices.toLocaleString()}건의 조건을 더 확인할 수 있어요
+                    </li>
+                  ))}
+              </ul>
+              <button
+                type="button"
+                className="btn soft"
+                onClick={() => {
+                  setFormOpen(true);
+                  setTimeout(() => document.getElementById("profile-form-full")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+                }}
+              >
+                조건 더 넣기
+              </button>
+            </div>
+          )}
         </section>
       )}
 
-      {resp && resp.results.length === 0 && (
+      {/* 검토할 공고가 없을 때(조건 미충족만 있어도) 조건을 풀어 볼 안내 */}
+      {resp && !resp.results.some((r) => r.verdict !== "NOT_ELIGIBLE") && (
         <StatusScreen
           code={resp.reason_codes?.includes("NO_TOPIC_MATCH") ? "NO_TOPIC_MATCH" : "NO_MATCH"}
           detail={`찾아본 범위: 공고 ${resp.searched?.notices.toLocaleString() ?? resp.evaluated.toLocaleString()}건 · 출처 ${resp.searched?.source === "ALL" ? "전체" : (SOURCE[resp.searched?.source ?? ""] ?? "전체")} · 마감 공고 ${resp.searched?.include_closed ? "포함" : "제외"}`}
@@ -647,10 +714,12 @@ export default function FindPage() {
           const href = (t: string) => `/notices/${encodeURIComponent(r.notice_id)}?tab=${t}`;
           const title = r.title || "제목 없는 공고";
           const checklist = (r.checklist ?? []).filter((x) => x && x.text);
+          const basicMet = r.verdict === "NEEDS_CHECK" && !!r.basic_met;
+          const individual = basicMet ? (r.individual_conditions ?? []).filter(Boolean) : [];
           return (
             <section className={`panel notice-card v-${r.verdict}`} key={r.notice_id}>
               <div className="card-verdict">
-                <span className={`badge stamp ${r.verdict}`}>{VERDICT_MARK[r.verdict] ?? r.verdict}</span>
+                <span className={`badge stamp ${r.verdict === "NEEDS_CHECK" && r.basic_met ? "BASIC_MET" : r.verdict}`}>{verdictMark(r)}</span>
                 <ProvisionalTag on={r.provisional} structureOk={r.structure_ok} />
                 {r.deadline ? <DdayBadge deadline={r.deadline} dDay={r.d_day} /> : <span className="dday later">상시·미정</span>}
               </div>
@@ -684,6 +753,22 @@ export default function FindPage() {
                 )}
               </div>
               {r.maybe_other_region && <MaybeRegionNote sido={r.maybe_other_region} />}
+              {basicMet && (
+                <div className="checklist individual">
+                  <strong>
+                    {individual.length > 0
+                      ? `기본 조건은 모두 충족해요. 아래 개별 조건 ${individual.length}개를 직접 확인하세요`
+                      : "기본 조건은 모두 충족해요. 남은 개별 조건은 공고 원문에서 확인하세요"}
+                  </strong>
+                  {individual.length > 0 && (
+                    <ul>
+                      {individual.map((t, i) => (
+                        <li key={i}>{t}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
               {(() => {
                 // 내 지역으로 거른 결과에서는 '○○ 대상'이 모든 카드에 똑같이 붙어 뺀다(2026-12-15)
                 const parts = reasonParts(r, { userSido: resp?.region_filter?.user_sido_label, query: lastQuery }).filter((x) => includeOther || !x.endsWith("대상(구·군 범위는 원문 확인)"));
@@ -748,6 +833,7 @@ export default function FindPage() {
           <Pager page={curPage} pages={pages} onChange={goPage} label="판정 결과 쪽 이동" />
         </>
       )}
+      <ScrollTopButton />
     </main>
   );
 }
