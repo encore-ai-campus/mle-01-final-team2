@@ -246,22 +246,35 @@ def load_proposals(path: Path | None) -> dict[str, list[dict]]:
 
 
 def proposal_prefill(notice_id: str, source_text: str, proposals: list[dict]) -> tuple[list[dict], int]:
-    """모델 후보를 이 원문에서 다시 찾는다(원문 층이 다를 수 있다). 정확히 한 번 나오면 위치를 붙이고, 아니면 위치 없이 둔다."""
+    """모델 후보를 이 원문에서 다시 찾는다(원문 층이 다를 수 있다). 정확히 한 번 나오면 위치를 붙인다.
+    모델이 읽은 조각(source.span) 안에서도 여러 번 나오면, 모델이 원문 순서대로 답한다는 점을 써서 같은 조각 바로 앞 후보 뒤의
+    첫 자리를 고르고 anchor_method="order"(추정)로 표시한다(사용자 결정·팀 검토 전, 2026-12-17). 그래도 못 찾으면 위치 없이 둔다."""
     out, unanchored = [], 0
+    prev: tuple[tuple[int, int], int] | None = None  # (조각 범위, 바로 앞 후보 위치의 끝)
     for p in proposals:
         quote = (p.get("source") or {}).get("evidence_text") or p.get("raw_text") or ""
         hint = (p.get("source") or {}).get("span")  # 모델이 읽은 조각 범위. 같은 문구가 원문에 여러 번 나와도 그 안에서 찾는다
-        span = _unique_span(source_text, quote, int(hint[0]), int(hint[1])) if isinstance(hint, list) and len(hint) == 2 else None
+        piece = (int(hint[0]), int(hint[1])) if isinstance(hint, list) and len(hint) == 2 else None
+        method = "unique"
+        span = _unique_span(source_text, quote, *piece) if piece else None
         if span is None:
             span = _unique_span(source_text, quote)
+        if span is None and piece and quote:
+            lo = prev[1] if prev and prev[0] == piece else piece[0]
+            at = source_text.find(quote, lo, piece[1])
+            if at >= 0:
+                span, method = (at, at + len(quote)), "order"
         if span is None:
             unanchored += 1
+        elif piece:
+            prev = (piece, span[1])
         value, unit = normalize_unit(p.get("value"), p.get("unit"))
         out.append({"candidate_id": f"LLM:{p.get('condition_id') or source_hash(quote)}", "extraction_method": "llm",
                     "condition_type": p.get("condition_type"), "attribute": p.get("field") or p.get("category_id"),
                     "operator": p.get("operator"), "value": value, "unit": unit, "unit_raw": p.get("unit"), "raw_text": quote,
                     "evidence_reference": {"start_char": span[0], "end_char": span[1]} if span else None,
-                    "anchored": span is not None, "review_status": "UNREVIEWED", "decision_possible": False})
+                    "anchored": span is not None, **({"anchor_method": method} if span else {}),
+                    "review_status": "UNREVIEWED", "decision_possible": False})
     return out, unanchored
 
 

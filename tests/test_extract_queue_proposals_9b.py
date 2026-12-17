@@ -78,6 +78,20 @@ class ProposalTests(unittest.TestCase):
             got = [json.loads(line)["source"]["span"] for line in pred.read_text(encoding="utf-8").splitlines()]
             self.assertEqual(got, [[0, 12], [12, len(text)]])
 
+    def test_order_rule_for_repeated_quote(self):
+        from tools import requirement_review_queue as Q
+        text = "청년농업인: 50세 미만 / 청년농업인 법인: 대표 50세 미만"
+        piece = [0, len(text)]
+        rows = [{"condition_id": f"C{i}", "raw_text": q, "source": {"evidence_text": q, "span": piece}}
+                for i, q in enumerate(["청년농업인", "50세 미만", "청년농업인", "50세 미만"])]
+        out, unanchored = Q.proposal_prefill("N1", text, rows)
+        self.assertEqual(unanchored, 0)
+        starts = [c["evidence_reference"]["start_char"] for c in out]
+        self.assertEqual(starts, [0, 7, text.index("청년농업인", 1), text.rindex("50세 미만")])
+        self.assertEqual({c["anchor_method"] for c in out}, {"order"})
+        out, unanchored = Q.proposal_prefill("N1", text, [{"raw_text": "청년농업인"}])  # 조각 범위가 없으면 고르지 않는다
+        self.assertEqual((unanchored, out[0]["evidence_reference"]), (1, None))
+
     def test_bad_output_counted(self):
         text = "창업 7년 미만 기업"
         items = [("N1", text, [{"condition_type": "ELIGIBILITY", "start": 0, "end": len(text)}])]
