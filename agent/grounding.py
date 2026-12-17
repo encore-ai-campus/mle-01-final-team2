@@ -21,7 +21,8 @@ AFFIRM_PLUS = re.compile(r"(?:신청|지원)\s*대상에\s*해당(?:합니다|�
 VERDICT_TALK = re.compile(r"판정")
 GUIDE = re.compile(r"확인해\s*(?:주|보)|문의해\s*(?:주|보)|참고해|원문을?\s*(?:직접|꼭|반드시)?\s*(?:확인|참고)|"
                    r"주관\s*기관|담당\s*기관|판단합니다|달라질\s*수|아래\s*원문|도움이\s*되|원문|공고문|"
-                   r"(?:명시|제시|나와|적혀|안내)\S{0,4}\s*있지(?:는|도)?\s*않|확인되지\s*않|알\s*수\s*없")
+                   r"(?:명시|제시|나와|적혀|안내)\S{0,4}\s*있지(?:는|도)?\s*않|확인되지\s*않|알\s*수\s*없|"
+                   r"다음과\s*같|아래와\s*같")  # '선정 절차는 다음과 같습니다' 같은 목록 머리 문장(12-17 실제 답 대조)
 
 _TITLE = re.compile(r"「[^」]*」|『[^』]*』")
 _TOKEN = re.compile(r"[가-힣]+|[A-Za-z][A-Za-z0-9\-+]*|\d+(?:\.\d+)?")
@@ -60,7 +61,8 @@ def content_terms(sentence: str) -> list[str]:
 
 
 def _flat(text: str) -> str:
-    return re.sub(r"\s+", "", text or "").lower()
+    # 괄호도 뗀다: 원문 '대학(원)생'·'(예비)창업자'가 답의 '대학원생'·'예비창업자'와 맞도록(2026-12-17 실제 9B 답 대조에서 찾은 오탐)
+    return re.sub(r"[\s()（）]+", "", text or "").lower()
 
 
 def support(sentence: str, text: str) -> tuple[int, int]:
