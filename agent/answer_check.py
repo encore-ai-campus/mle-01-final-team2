@@ -26,7 +26,8 @@ COVER: dict[str, str] = {
     "benefit": _MONEY + r"|지원\s*(?:금|액|내용|규모)|한도",
     "amount_limit": _MONEY + r"|한도|최대",
     "cost": _MONEY + r"|부담|비용", "rent_cost": _MONEY + r"|임대료", "management_cost": _MONEY + r"|관리비",
-    "cost_share": _MONEY + r"|자부담|부담",
+    # 자부담: 지원 금액(원)만 말한 답은 자부담을 답한 것이 아니다(2026-12-17, 팀 검토 전). 비율·부담 낱말이 있어야 한다
+    "cost_share": r"%|비율|자부담|부담",
     "interest": r"%|금리|이자", "repayment": r"\d+\s*(?:년|개월)|상환|거치",
     "age": r"\d+\s*세|나이|연령|청년|만\s*\d+", "business_age": r"\d+\s*(?:년|개월)|업력|창업\s*(?:후|이내|전)|예비",
     "region": r"서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주|전국|소재|지역|도내|시내|관내",

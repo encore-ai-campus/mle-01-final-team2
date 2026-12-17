@@ -114,6 +114,42 @@ class TestSingleModeIntegration(unittest.TestCase):
         self.assertNotIn("answer_grounding", ev[-1]["failures"])
         self.assertEqual(ev[-1]["outcome"], "answered")
 
+    def test_json_citation_sentence_is_kept(self):
+        """9B가 [{"id": …}, {"id": …}] 꼴로 근거를 달면 근거 없는 문장으로 빠지던 것(2026-12-17 Q061)."""
+        pieces = ['사업화 자금은 최대 1억 원입니다 [{"id": "N1#support_details:0"}, {"id": "N1#apply_method:0"}]. ',
+                  "누리집에서 온라인으로 접수합니다 [N1#apply_method:0]."]
+        ev = _run(self.build(StreamRouter(lambda u: pieces)), {"question": "지원 금액과 신청 방법 알려줘", "notice_ids": ["N1"]})
+        text = _text(ev)
+        self.assertIn("최대 1억 원입니다 [N1#support_details:0][N1#apply_method:0]", text)
+        self.assertNotIn("answer_grounding", ev[-1]["failures"])
+
+    def test_missing_part_filled_from_source(self):
+        """물은 신청 방법을 빠뜨리면 그 구역 원문을 그대로 덧붙인다. 다 답했으면 붙이지 않는다."""
+        pieces = ["사업화 자금은 최대 1억 원입니다 [N1#support_details:0]. ", "자세한 내용은 공고 원문에서 확인해 주세요."]
+        ev = _run(self.build(StreamRouter(lambda u: pieces)), {"question": "지원 금액과 신청 방법 알려줘", "notice_ids": ["N1"]})
+        text = _text(ev)
+        self.assertIn("접수 방법 원문:", text)
+        self.assertIn("[N1#apply_method:0]", text)
+        self.assertIn("fill_missing:apply_method", ev[-1]["tools_used"])
+        self.assertNotIn("answer_fill", ev[-1]["failures"])
+        self.assertLess(text.index("접수 방법 원문"), text.index("자세한 내용은"))
+
+    def test_not_found_claim_replaced_by_source(self):
+        pieces = ["사업화 자금은 최대 1억 원입니다 [N1#support_details:0]. ", "신청 방법은 공고에서 확인되지 않습니다."]
+        ev = _run(self.build(StreamRouter(lambda u: pieces)), {"question": "지원 금액과 신청 방법 알려줘", "notice_ids": ["N1"]})
+        self.assertNotIn("확인되지 않습니다", _text(ev))
+        self.assertIn("[N1#apply_method:0]", _text(ev))
+
+    def test_fill_off_by_env(self):
+        from unittest import mock
+
+        pieces = ["사업화 자금은 최대 1억 원입니다 [N1#support_details:0]."]
+        with mock.patch.dict("os.environ", {"NOTICE_QA_FILL_MISSING": "0"}):
+            qa = self.build(StreamRouter(lambda u: pieces))
+        ev = _run(qa, {"question": "지원 금액과 신청 방법 알려줘", "notice_ids": ["N1"]})
+        self.assertNotIn("원문:", _text(ev))
+        self.assertFalse(any(t.startswith("fill_missing") for t in ev[-1]["tools_used"]))
+
     def test_embedding_down_recorded_as_bm25_fallback(self):
         pieces = ["누리집에서 온라인으로 접수합니다 [N1#apply_method:0]."]
         ev = _run(self.build(StreamRouter(lambda u: pieces), fail=True), {"question": "신청 방법 알려줘", "notice_ids": ["N1"]})

@@ -2,6 +2,7 @@
 import asyncio
 import importlib.util
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -85,15 +86,19 @@ class TestEvalReflection(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_eval(self, inner=None, no_answer_check=False):
+    def run_eval(self, inner=None, no_answer_check=False, fill=True):
+        """fill=False: notice_qa 빠진 항목 원문 보충(2026-12-17)을 끄고 슈퍼바이저 답 점검(G7) 재시도 경로만 본다."""
+        from unittest import mock
+
         from tools import eval_reflection
 
         args = SimpleNamespace(cases=str(self.path), router=inner is not None, crag="single", no_answer_check=no_answer_check,
                                out="unused")
-        return asyncio.run(eval_reflection.run(args, inner=inner))
+        with mock.patch.dict(os.environ, {"NOTICE_QA_FILL_MISSING": "1" if fill else "0"}):
+            return asyncio.run(eval_reflection.run(args, inner=inner))
 
     def test_offline_detection_and_correction(self):
-        res = self.run_eval()
+        res = self.run_eval(fill=False)
         rows = {r["rid"]: r for r in res["rows"]}
         self.assertTrue(rows["R1"]["detected"])                       # 범위 밖 근거 id → 출력 가드 차단
         self.assertIn("output_guard:citation", rows["R1"]["checkers_fired"])
@@ -118,18 +123,30 @@ class TestEvalReflection(unittest.TestCase):
 
     def test_model_retry_fixes_missing_part(self):
         model = FakeRetryModel()
-        res = self.run_eval(inner=model)
+        res = self.run_eval(inner=model, fill=False)
         rows = {r["rid"]: r for r in res["rows"]}
         self.assertTrue(rows["R5"]["corrected"])
         self.assertIn("answer", model.calls)
         self.assertTrue(res["retry_model"])
 
     def test_answer_check_off_reproduces_production_default(self):
-        res = self.run_eval(no_answer_check=True)
+        res = self.run_eval(no_answer_check=True, fill=False)
         rows = {r["rid"]: r for r in res["rows"]}
         self.assertFalse(rows["R5"]["detected"])
         self.assertFalse(rows["R5"]["retried"])
         self.assertFalse(res["answer_check"])
+
+    def test_production_default_fills_missing_part_from_source(self):
+        """운영 기본(답 점검 끔)에서도 notice_qa가 빠진 마감일을 원문 그대로 덧붙인다(모델 재호출 없음, 2026-12-17)."""
+        res = self.run_eval(no_answer_check=True)
+        rows = {r["rid"]: r for r in res["rows"]}
+        self.assertTrue(rows["R5"]["detected"])
+        self.assertIn("fill_missing", rows["R5"]["checkers_fired"])
+        self.assertFalse(rows["R5"]["retried"])
+        self.assertTrue(rows["R5"]["corrected"])
+        self.assertIn(f"[{P}]", rows["R5"]["final_output"])
+        self.assertFalse(rows["R6"]["detected"])  # 다 답한 대조 문항에는 붙이지 않는다
+        self.assertEqual(res["metrics"]["false_alarm_rate"], 0.0)
 
 
 if __name__ == "__main__":

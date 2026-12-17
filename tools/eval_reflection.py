@@ -18,7 +18,8 @@ MISSING_PART(물은 항목 빠짐) · CLEAN(오류 없음, 오탐 측정용). de
 
 지표
 - 탐지율: 오류 문항 중 점검이 걸린 비율. 걸림 = 심은 오류 문장(error_span)이 첫 답에서 빠짐·답 전체 차단/거절,
-  MISSING_PART는 답 점검이 그 항목(missing)을 빠졌다고 본 것.
+  MISSING_PART는 답 점검이나 notice_qa 원문 보충(tools_used의 fill_missing:항목, 2026-12-17)이 그 항목(missing)을 빠졌다고 본 것.
+  CLEAN 문항에서 원문 보충이 걸리면 오탐으로 센다.
 - 오탐률: CLEAN 문항 중 무엇이든 걸린 비율(문장이 빠짐·차단·거절·답 점검 재시도).
 - 수정률: 최종 출력에 오류가 없고(error_span 없음) 맞는 부분(keep_span)은 남은 비율. 오류는 없어졌지만 맞는 부분도
   사라진 경우(안전 문구·거절로 대체)는 safe_fallback으로 따로 센다. MISSING_PART는 재시도 뒤 그 항목이 답에 들어갔는지.
@@ -193,13 +194,17 @@ def judge(case: dict, res: dict) -> dict:
         fired.append("silent_drop(number_check|silence_inference)")
     if res["answer_check_missing"]:
         fired.append("answer_check")
+    filled = [x for t in d0.get("tools_used") or [] if t.startswith("fill_missing:")  # 2026-12-17 notice_qa 빠진 항목 원문 보충
+              for x in t.split(":", 1)[1].split(",") if x]
+    if filled:
+        fired.append("fill_missing")
     blocked = d0.get("reason_code") in BLOCK_REASONS
     span, keep = case.get("error_span"), case.get("keep_span")
     cat = case["cat"]
     if cat == "CLEAN":
-        detected = bool(dropped or blocked or res["answer_check_missing"])
+        detected = bool(dropped or blocked or res["answer_check_missing"] or filled)
     elif cat == "MISSING_PART":
-        detected = bool(set(case["missing"]) & set(res["answer_check_missing"]))
+        detected = bool(set(case["missing"]) & (set(res["answer_check_missing"]) | set(filled)))
     else:
         detected = bool(span and _norm(span) not in _norm(first)) or blocked
     corrected: bool | None
@@ -207,7 +212,11 @@ def judge(case: dict, res: dict) -> dict:
     if cat == "CLEAN":
         corrected = None
     elif cat == "MISSING_PART":
-        if not res["model_retry"]:
+        if filled and not res["answer_check_missing"]:  # 모델 재시도 없이 원문 보충으로 채웠다: 최종 답에 그 항목이 들어갔나
+            from agent.answer_check import unanswered
+
+            corrected = detected and not (set(case["missing"]) & set(unanswered(case["question"], final)))
+        elif not res["model_retry"]:
             corrected = None
         else:
             from agent.answer_check import unanswered

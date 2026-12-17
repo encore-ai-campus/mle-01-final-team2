@@ -176,6 +176,32 @@ _BIZ_AGE = re.compile(
     r"|(?<!\d)(?P<b>\d{1,2})\s?(?P<bu>년|개월)\s?(?:차|째|된|됐|되었)")
 _PRE = re.compile(r"예비\s?창업")
 _PRE_NOT = re.compile(r"예비\s?창업(?:자|가)?\s?(?:은|는|이|가|도)?\s?(?:아니|아님|아닌|않)")
+# 신청 대상 유형(applicant_type, 판정기 APPLICANT_OPTIONS 값). 12-17 Planner 평가에서 기업 형태가 판정에 안 실린 것 보강.
+# 1인 창조기업은 옵션 이름 그대로, 법인·개인사업자는 사업자를 낸 기업이라 "일반기업"으로 본다(팀 검토 전).
+# 사용자가 자기를 말하는 꼴("법인인데", "개인사업자, ", "개인사업자 대표")만 읽는다. "법인 대상 공고", "법인세",
+# 부정·예정("법인 아니고", "법인 설립 전")은 공고 조건이거나 사실이 아니라 읽지 않는다. 예비창업자 문장에서도 읽지 않는다.
+_ONE_PERSON = re.compile(r"1\s?인\s?창조\s?기업")
+_BIZ_ENTITY = re.compile(r"(?:법인|개인\s?사업자)(?:인데|이고|이며|이라|이에요|이야|입니다|이구요|,|\s?대표|\s?운영)")
+# 상시 근로자 수·매출액(판정기 employees·revenue_krw). "직원 5명", "상시 근로자 12명", "연매출 3억", "매출액 5천만 원".
+# 뒤에 이하·이상·미만·초과·이내·까지가 붙으면 공고 조건("매출 3억 이하 기업")이라 읽지 않는다.
+_LIMIT_AFTER = re.compile(r"\s?(?:이하|이상|미만|초과|이내|까지|넘|안\s?되)")
+_EMPLOYEES = re.compile(r"(?:직원|상시\s?근로자|근로자|종업원|임직원)\s?(?:수\s?)?(?:가\s?|는\s?|이\s?)?(?P<n>\d{1,5})\s?명")
+_REVENUE = re.compile(r"(?:연\s?)?매출(?:액)?\s?(?:이\s?|은\s?|는\s?|가\s?)?(?:약\s?)?"
+                      r"(?P<eok>\d+(?:\.\d+)?\s?억)?\s?(?P<man>\d+(?:\.\d+)?\s?(?:천만|백만|만))?\s?원?")
+_MONEY_UNIT = {"억": 100_000_000, "천만": 10_000_000, "백만": 1_000_000, "만": 10_000}
+
+
+def _won(m: re.Match) -> float | None:
+    total = 0.0
+    for part in (m["eok"], m["man"]):
+        if not part:
+            continue
+        num = re.match(r"\d+(?:\.\d+)?", part)
+        unit = next(u for u in ("억", "천만", "백만", "만") if part.rstrip().endswith(u))
+        total += float(num.group(0)) * _MONEY_UNIT[unit]
+    return total or None
+
+
 _DEFINE = re.compile(r"(뜻|정의|의미)(가|는|이)?\s*(뭐|무엇)|(이|가)?란\s*(무엇|뭐)")
 _GAP = re.compile(r"왜|부족|안\s?되|안\s?돼|빠진|못\s?하")
 
@@ -192,6 +218,16 @@ def profile_from_text(text: str) -> dict:
         out["pre_founder"] = False
     elif _PRE.search(text):
         out["pre_founder"] = True
+    if _ONE_PERSON.search(text):
+        out["applicant_type"] = "1인 창조기업"
+    elif out.get("pre_founder") is not True and _BIZ_ENTITY.search(text):
+        out["applicant_type"] = "일반기업"
+    if (m := _EMPLOYEES.search(text)) and not _LIMIT_AFTER.match(text, m.end()):
+        out["employees"] = int(m["n"])
+    for m in _REVENUE.finditer(text):
+        if (won := _won(m)) and not _LIMIT_AFTER.match(text, m.end()):
+            out["revenue_krw"] = won
+            break
     return out
 
 

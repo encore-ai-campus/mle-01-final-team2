@@ -46,8 +46,11 @@ PROFILE = {"region": "서울", "biz_years": 2, "company_type": "개인사업자"
 JUDGED = [("EVAL:A", "ELIGIBLE"), ("EVAL:B", "NOT_ELIGIBLE"), ("EVAL:C", "NEEDS_CHECK")]
 CARRY_EXPECTED = ["EVAL:A", "EVAL:C"]  # 불가가 아닌 판정 공고(CARRY_TOP 안)
 GRAPH_IDS = ["EVAL:G1", "EVAL:G2"]
-STRUCTURED = {"region", "business_age_years", "founder_age", "pre_founder"}  # 판정 프로필 칸이 있는 조건
-FIELD_KO = {"region": "지역", "business_age_years": "업력", "founder_age": "대표자 나이", "pre_founder": "예비창업자",
+STRUCTURED = {"region", "business_age_years", "founder_age", "pre_founder", "employees", "revenue_krw"}  # 판정 프로필 칸이 있는 조건
+# 기업 형태 중 판정 프로필 신청 대상 유형(applicant_type) 값으로 옮길 수 있는 것(12-17 추가, 팀 검토 전).
+# 소상공인·중소기업·업종은 프로필 칸이 없어 계속 "추출기 없음"으로 센다.
+COMPANY_TYPE_TO_APPLICANT = {"1인 창조기업": "1인 창조기업", "법인": "일반기업", "개인사업자": "일반기업"}
+FIELD_KO = {"employees": "상시 근로자 수", "revenue_krw": "매출액", "region": "지역", "business_age_years": "업력", "founder_age": "대표자 나이", "pre_founder": "예비창업자",
             "industry": "업종", "company_type": "기업 형태", "other": "기타"}
 CAT_KO = {"JUDGE_QA": "판정+내용(조건 여러 개)", "JUDGE": "판정만(조건 여러 개)", "NOTICE_JUDGE_QA": "공고 상세 판정+내용",
           "NOTICE_JUDGE": "공고 상세 판정", "GRAPH_QA": "관계 조회+내용", "JUDGE_DEF": "판정+용어 뜻", "PROFILE_QA": "조건 폼+판정+내용"}
@@ -142,18 +145,21 @@ def condition_hits(case: dict, res: dict, region_fn) -> list[dict]:
     for c in case.get("conditions", []):
         text_ok = bool(req and c["text"] in (req.get("question") or ""))
         f, v = c["field"], c["value"]
-        if f not in STRUCTURED or target != "eligibility" or not res.get("judge_profile"):
+        extractable = (f in STRUCTURED or (f == "company_type" and v in COMPANY_TYPE_TO_APPLICANT)) and target == "eligibility"
+        if not extractable or not res.get("judge_profile"):
             struct_ok = False
+        elif f == "company_type":
+            got = prof.get("applicant_type")
+            struct_ok = COMPANY_TYPE_TO_APPLICANT[v] in ([got] if isinstance(got, str) else (got or []))
         elif f == "region":
             want = region_fn(v) if region_fn else None
             struct_ok = want is not None and prof.get("region") == want
-        elif f in ("business_age_years", "founder_age"):
+        elif f in ("business_age_years", "founder_age", "employees", "revenue_krw"):
             struct_ok = prof.get(f) is not None and float(prof[f]) == float(v)
         else:
             struct_ok = prof.get(f) is (bool(v))
         # 구조화 전달은 판정 단계에서만 센다(그래프 조회는 문장으로만 받는다)
-        out.append({**c, "text_carried": text_ok, "structured_carried": struct_ok,
-                    "has_extractor": f in STRUCTURED and target == "eligibility"})
+        out.append({**c, "text_carried": text_ok, "structured_carried": struct_ok, "has_extractor": extractable})
     return out
 
 
@@ -194,7 +200,7 @@ def score(rows: list[dict]) -> dict:
         "conditions": len(conds),
         "conditions_by_field": {k: {"n": len(v), "text": _rate([c["text_carried"] for c in v]),
                                     "structured": _rate([c["structured_carried"] for c in v]),
-                                    "extractor": k in STRUCTURED,
+                                    "extractor": k in STRUCTURED or k == "company_type",
                                     "structured_extractable": _rate([c["structured_carried"] for c in v if c["has_extractor"]])}
                                 for k, v in sorted(by_field.items())},
         "scope_accuracy": _rate([r["scope_ok"] for r in scoped]),
