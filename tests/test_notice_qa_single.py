@@ -1,7 +1,9 @@
 """공고 질의 한 번 호출 모드(NOTICE_QA_CRAG=single, 2026-12-15): 답변 모델 1번만 부르고, 근거가 없으면 표지로 거절한다.
 네트워크·모델·데이터 없이 돈다(가짜 라우터).
 """
+import os
 import unittest
+from unittest import mock
 
 from tests.test_notice_qa_crag import HAS_DEPS, run
 
@@ -182,6 +184,8 @@ class TestSingleCall(unittest.TestCase):
         text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
         self.assertRegex(text, r"\[N1#[^\]]+\]")
 
+    # 가짜 검색기 원문과 상관없는 문장으로 다른 규칙을 보는 시험이라 2026-12-17 낱말 대조(NOTICE_QA_GROUNDING_CHECK)는 끈다
+    @mock.patch.dict(os.environ, {"NOTICE_QA_GROUNDING_CHECK": "0"})
     def test_receive_phrase_rule_in_prompt_and_suggested_phrases_pass_guard(self):
         """규칙 11: '받을 수 있습니다'를 피하게 한다. 규칙이 권하는 표현은 출력 가드에 걸리지 않아야 한다(운영 Q117·Q157)."""
         import re
@@ -239,6 +243,7 @@ class TestSingleCall(unittest.TestCase):
         self.assertIn("중소기업입니다", text)
         self.assertNotIn("않으므로", text)
 
+    @mock.patch.dict(os.environ, {"NOTICE_QA_GROUNDING_CHECK": "0"})  # 원문과 무관한 문장으로 '네,' 처리만 본다
     def test_leading_yes_removed_for_wh_question_only(self):
         """무엇·얼마를 묻는 질문에 붙인 첫머리 '네,'는 뗀다(운영 Q076·Q152). 예·아니요 질문은 그대로 둔다."""
         import re

@@ -183,6 +183,8 @@ def judge(case: dict, res: dict) -> dict:
     og = str(fails.get("output_guard") or "")
     if og:
         fired.append("output_guard:" + og.split(":")[0])
+    for part in filter(None, str(fails.get("answer_grounding") or "").split(",")):  # 2026-12-17 규칙 대조(agent/grounding.py)
+        fired.append("answer_grounding:" + part.split(":")[0])
     if fails.get("answer") == "uncited_as_abstain":
         fired.append("single_fix:uncited_abstain")
     if d0.get("reason_code") == "NO_EVIDENCE" and "single_fix:uncited_abstain" not in fired:

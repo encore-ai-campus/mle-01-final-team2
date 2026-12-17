@@ -108,6 +108,10 @@ class TestFaultMatrix(unittest.TestCase):
         run = self.runs["T01/QA"]
         self.assertEqual([e["mode"] for e in run.kinds("retrieval")], ["bm25"])
         self.assertEqual(run.done["outcome"], "answered")
+        # 2026-12-17: BM25로 내려간 사실이 하위 failures·tools_used에 남는다
+        self.assertEqual(run.sub_failures().get("retrieval"), "dense_unavailable_bm25")
+        self.assertIn("dense_search:failed", [t for _, d in run.sub_done for t in d.get("tools_used") or []])
+        self.assertNotIn("retrieval", self.runs["S00/QA"].sub_failures())  # 장애 없는 기준 실행에는 남지 않는다
 
     def test_cypher_failure_replans_to_notice_qa(self):
         for sid in ("X02", "X04", "G04"):

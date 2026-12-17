@@ -1,0 +1,106 @@
+"""답 문장과 근거 원문의 규칙 대조(Reflection 보강, 2026-12-17, 팀 검토 전). 모델 호출 없음.
+
+notice_qa single 보정 경로가 쓰는 세 가지 점검이다(evaluator 판정 규칙과 무관, 답 문장만 본다).
+- verdict_conflict: 판정 결과(eligibility_verdicts)와 반대로 말하는 문장. 판정이 ELIGIBLE인데 '신청 대상이 아닙니다',
+  판정이 ELIGIBLE이 아닌데 '지원 대상에 해당합니다'. 기존 출력 가드(guards.sentence_guard)가 못 잡던 방향·말투만 더한다.
+- weak_citation: 근거 표시가 붙은 문장의 내용 낱말이 인용한 원문 조각에 거의 없는 경우(엉뚱한 근거 표시·근거 없는 주장).
+- unsupported_uncited: 근거 표시가 없는 문장인데 넘긴 원문 어디에도 없는 내용 낱말이 여럿인 경우(안내 문장은 뺀다).
+낱말 대조는 한국어 조사·어미를 떼어 낸 줄기가 원문(빈칸 제거)에 부분 문자열로 있는지로 본다. 오탐을 줄이려고
+낱말이 3개 이상일 때만 보고, 판정 결과를 옮긴 문장('판정 결과 …')과 안내 문장('원문에서 확인해 주세요')은 보지 않는다.
+"""
+from __future__ import annotations
+
+import re
+
+from .guards import CITATION, normalize_citations
+
+# 판정 결과와 반대 방향 말(사용자 자격을 단정하는 말투만. '법인은 제외' 같은 공고 조건 설명은 걸지 않는다)
+DENY = re.compile(r"(?:신청|지원)\s*대상이\s*아닙|대상에\s*해당하지\s*않|신청하실\s*수\s*없|신청할\s*수\s*없(?:습니다|어요)|"
+                  r"자격(?:이|을)\s*(?:갖추지\s*못|충족하지\s*못|없으)|신청(?:이)?\s*불가(?:합니다|능합니다)")
+AFFIRM_PLUS = re.compile(r"(?:신청|지원)\s*대상에\s*해당(?:합니다|돼요|됩니다)|(?:신청|지원)\s*대상(?:입니다|이에요|이십니다)")
+VERDICT_TALK = re.compile(r"판정")
+GUIDE = re.compile(r"확인해\s*(?:주|보)|문의해\s*(?:주|보)|참고해|원문을?\s*(?:직접|꼭|반드시)?\s*(?:확인|참고)|"
+                   r"주관\s*기관|담당\s*기관|판단합니다|달라질\s*수|아래\s*원문|도움이\s*되|원문|공고문|"
+                   r"(?:명시|제시|나와|적혀|안내)\S{0,4}\s*있지(?:는|도)?\s*않|확인되지\s*않|알\s*수\s*없")
+
+_TITLE = re.compile(r"「[^」]*」|『[^』]*』")
+_TOKEN = re.compile(r"[가-힣]+|[A-Za-z][A-Za-z0-9\-+]*|\d+(?:\.\d+)?")
+# 떼어 낼 어미·조사(긴 것부터). 한 번에 하나, 최대 두 번
+_SUFFIX = sorted(["합니다", "됩니다", "입니다", "습니다", "십니다", "하며", "하고", "해야", "하여", "하면", "되며", "되고", "되면", "되어", "이며", "이고", "이라", "이면", "에서는", "에서", "에게", "으로는", "으로", "로는", "까지", "부터", "이나", "이란", "라는", "하는", "되는", "하신", "되신", "한다", "된다", "해요", "돼요", "이에요", "예요", "은", "는", "이", "가", "을", "를", "의", "도", "로", "와", "과", "에", "만", "나", "며", "고", "한", "할", "된", "될"], key=len, reverse=True)
+_SUFFIX_SET = set(_SUFFIX)
+_ENDING_ONLY = re.compile(r"(?:합|됩|입|있습|없습|했습|되었습|드립|아닙|않습)니다|되어|있어|있는|없는|하면|되면|해야|같은|위한|통한")
+STOP = {"이", "그", "저", "것", "수", "등", "및", "또는", "그리고", "경우", "해당", "관련", "대한", "통해", "위해", "있습니다", "있",
+        "없", "공고", "내용", "자세한", "기준", "가능", "모두", "각각", "함께", "별도", "또한", "다만", "현재", "이번", "본",
+        "귀사", "귀하", "고객", "사용자", "네", "아니요", "따라", "따르면"}
+
+
+def _strip(tok: str) -> str:
+    for _ in range(2):
+        for suf in _SUFFIX:
+            if len(tok) > len(suf) + 1 and tok.endswith(suf):
+                tok = tok[: -len(suf)]
+                break
+        else:
+            break
+    return tok
+
+
+def content_terms(sentence: str) -> list[str]:
+    """문장의 내용 낱말 줄기(근거 표시 제외, 두 글자 이상, 숫자는 숫자 점검이 따로 본다)."""
+    body = CITATION.sub(" ", normalize_citations(sentence or ""))
+    body = _TITLE.sub(" ", body)  # 「공고명」은 메타 제목이라 원문 조각에 없을 수 있다
+    out = []
+    for tok in _TOKEN.findall(body):
+        if tok[0].isdigit():
+            continue
+        t = _strip(tok) if re.match(r"[가-힣]", tok) else tok.lower()
+        if len(t) >= 2 and t not in STOP and t not in _SUFFIX_SET and not _ENDING_ONLY.fullmatch(t):
+            out.append(t)
+    return list(dict.fromkeys(out))
+
+
+def _flat(text: str) -> str:
+    return re.sub(r"\s+", "", text or "").lower()
+
+
+def support(sentence: str, text: str) -> tuple[int, int]:
+    """(원문에 있는 내용 낱말 수, 내용 낱말 수)."""
+    terms = content_terms(sentence)
+    flat = _flat(text)
+    return sum(t in flat for t in terms), len(terms)
+
+
+def verdict_conflict(sentence: str, verdicts: dict[str, dict] | None) -> str | None:
+    """판정 결과와 반대로 말하면 'deny'(판정 ELIGIBLE인데 부정) 또는 'affirm'(판정 ELIGIBLE 아닌데 해당 단정). 아니면 None.
+    판정 대상 공고: 문장이 인용한 공고. 인용이 없으면 판정이 모두 같은 값일 때만 그 값으로 본다."""
+    if not verdicts:
+        return None
+    cited = {cid.split("#", 1)[0] for cid in CITATION.findall(normalize_citations(sentence))}
+    vals = [verdicts[n].get("verdict") for n in cited if n in verdicts] if cited else \
+        list({v.get("verdict") for v in verdicts.values()})
+    if not vals or (not cited and len(vals) != 1):
+        return None
+    body = CITATION.sub(" ", normalize_citations(sentence))
+    if DENY.search(body) and all(v == "ELIGIBLE" for v in vals):
+        return "deny"
+    if AFFIRM_PLUS.search(body) and not DENY.search(body) and all(v != "ELIGIBLE" for v in vals):
+        return "affirm"
+    return None
+
+
+def weak_citation(sentence: str, cited_texts: list[str], min_terms: int = 3, max_ratio: float = 0.2) -> bool:
+    """근거 표시 문장: 내용 낱말이 min_terms개 이상인데 인용한 원문에 있는 비율이 max_ratio 미만."""
+    if VERDICT_TALK.search(sentence) or GUIDE.search(sentence):
+        return False
+    found, total = support(sentence, " ".join(cited_texts))
+    return total >= min_terms and found / total < max_ratio
+
+
+def unsupported_uncited(sentence: str, all_texts: list[str], min_novel: int = 3) -> bool:
+    """근거 표시 없는 문장: 넘긴 원문 어디에도 없는 내용 낱말이 min_novel개 이상이고 절반 넘게 원문에 없다(안내 문장 제외)."""
+    if VERDICT_TALK.search(sentence) or GUIDE.search(sentence):
+        return False
+    terms = content_terms(sentence)
+    flat = _flat(" ".join(all_texts))
+    novel = [t for t in terms if t not in flat]
+    return len(novel) >= min_novel and len(novel) * 2 > len(terms)
