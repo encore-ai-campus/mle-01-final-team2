@@ -7,6 +7,7 @@ import { ProvisionalTag } from "@/components/ProvisionalTag";
 import { apiFetch } from "@/lib/auth";
 import { safeUrl } from "@/lib/labels";
 import RegionSelect from "@/components/RegionSelect";
+import EvidenceCell from "@/components/EvidenceCell";
 
 type Cond = { cond_id: string; attribute: string; status: string; strength: string; reason: string; evidence: string; flags: string[] };
 type Result = {
@@ -339,7 +340,9 @@ export default function EligibilityPoc() {
                       <span className={`badge ${c.status}`}>{STATUS[c.status] ?? c.status}</span>
                     </td>
                     <td>{c.reason}</td>
-                    <td className="muted">{c.evidence}</td>
+                    <td className="muted">
+                      <EvidenceCell text={c.evidence} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
