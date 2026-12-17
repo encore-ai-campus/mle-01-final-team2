@@ -1,0 +1,94 @@
+import hashlib
+import json
+
+import pytest
+
+from tools.graphrag.source_provenance import validate_official_source_review
+
+
+def _sample_review(tmp_path):
+    detail_url = "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000999999"
+    attachment_url = "https://www.bizinfo.go.kr/cmm/fms/fileDown.do?file=1"
+    raw = b"official attachment bytes"
+    extraction = [{"page": 1, "text": "Approved source sentence."}]
+    text = extraction[0]["text"]
+    (tmp_path / "official.hwp").write_bytes(raw)
+    extracted_bytes = json.dumps(extraction, ensure_ascii=False).encode("utf-8")
+    (tmp_path / "official.json").write_bytes(extracted_bytes)
+    manifest = [
+        {"notice": "N99", "kind": "DETAIL", "document_id": "DETAIL-99", "url": detail_url},
+        {"notice": "N99", "kind": "ATTACHMENT", "document_id": "ATT-99", "url": attachment_url,
+         "file": "official.hwp", "sha256": hashlib.sha256(raw).hexdigest(), "text_file": "official.json"},
+    ]
+    manifest_bytes = json.dumps(manifest).encode("utf-8")
+    (tmp_path / "manifest.json").write_bytes(manifest_bytes)
+    return {
+        "notice_id": "BIZINFO:PBLN_000000000999999", "source_system": "BIZINFO", "title": "Sample",
+        "detail_url": detail_url,
+        "source_manifest": {"path": "manifest.json", "sha256": hashlib.sha256(manifest_bytes).hexdigest()},
+        "source_artifacts": [{
+            "document_id": "ATT-99", "notice_id": "BIZINFO:PBLN_000000000999999", "notice_label": "N99",
+            "official_detail_url": detail_url, "url": attachment_url, "path": "official.hwp",
+            "sha256": hashlib.sha256(raw).hexdigest(), "manifest_file": "official.hwp",
+            "text_path": "official.json", "manifest_text_file": "official.json",
+            "text_file_sha256": hashlib.sha256(extracted_bytes).hexdigest(),
+            "text_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        }],
+        "gold_conditions": [{
+            "review_status": "VERIFIED", "raw_text": text,
+            "source_artifact_ref": {"document_id": "ATT-99", "start_char": 0, "end_char": len(text),
+                                    "text_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()},
+        }],
+        "missed_condition_candidates": [],
+    }
+
+
+def test_valid_attachment_is_verified_separately_from_summary(tmp_path):
+    row = _sample_review(tmp_path)
+    result = validate_official_source_review(row, root=tmp_path)
+    assert result["valid"] is True
+    assert result["citation_count"] == 1
+
+
+@pytest.mark.parametrize("mutation", ["artifact", "extraction", "manifest", "notice", "url", "host", "citation"])
+def test_attachment_mutation_or_source_or_citation_mismatch_is_blocked(tmp_path, mutation):
+    row = _sample_review(tmp_path)
+    if mutation == "artifact":
+        (tmp_path / "official.hwp").write_bytes(b"modified official attachment")
+    elif mutation == "extraction":
+        (tmp_path / "official.json").write_text('[{"text":"changed extraction"}]', encoding="utf-8")
+    elif mutation == "manifest":
+        row["source_manifest"]["sha256"] = "0" * 64
+    elif mutation == "notice":
+        row["notice_id"] = "BIZINFO:PBLN_000000000999998"
+    elif mutation == "url":
+        row["source_artifacts"][0]["official_detail_url"] = "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000000001"
+    elif mutation == "host":
+        row["source_artifacts"][0]["url"] = "https://untrusted.example/attachment.hwp"
+    elif mutation == "citation":
+        row["gold_conditions"][0]["source_artifact_ref"]["start_char"] = 1
+    result = validate_official_source_review(row, root=tmp_path)
+    assert result["valid"] is False
+
+
+def test_verified_attachment_review_is_not_rejected_for_a_different_summary_fingerprint(tmp_path):
+    from tools.graphrag.gold_bridge import attach
+
+    row = _sample_review(tmp_path)
+    provenance = validate_official_source_review(row, root=tmp_path)
+    notice_id = row["notice_id"]
+    gold = {notice_id: {"requirements": [], "review": {
+        "source_sha256": "reviewed-summary-fingerprint",
+        "reviewed_at": "2026-12-17T17:25:00+09:00",
+        "source_validation_mode": "OFFICIAL_ATTACHMENT",
+        "source_provenance": provenance,
+        "whole_notice_complete": False,
+    }}}
+    notice = {"notice_id": notice_id, "eligibility_sha256": "current-summary-fingerprint",
+              "text_requirements": "unparsed"}
+
+    assert attach([notice], gold) == 1
+    assert "review_stale" not in notice
+    assert notice["text_requirements"] == "partially_reviewed"
+    assert gold[notice_id]["review"]["summary_matches_review_text"] is False
+    assert gold[notice_id]["review"]["summary_sha256_at_load"] == "current-summary-fingerprint"

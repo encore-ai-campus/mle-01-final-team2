@@ -45,10 +45,18 @@ def row():
 
 
 def verify(r, conds, whole=True, logic=None):
+    def mark_reviewed(node):
+        if node.get("node_type") == "LOGICAL_GROUP":
+            node["review_status"] = "VERIFIED"
+            for child in node.get("children", []):
+                mark_reviewed(child)
+        return node
+
     """검수자가 하는 일: 조건을 적고 VERIFIED로 바꾼다."""
     r = json.loads(json.dumps(r))
     r.update(gold_conditions=conds, review_status="VERIFIED", adjudication_status="REVIEWED_COMPLETE", reviewer="검수자A",
-             reviewed_at="2026-11-28T10:00:00+09:00", whole_notice_conditions_complete=whole, gold_logic_roots=logic or [])
+             reviewed_at="2026-11-28T10:00:00+09:00", whole_notice_conditions_complete=whole,
+             gold_logic_roots=[mark_reviewed(json.loads(json.dumps(root))) for root in (logic or [])])
     return r
 
 
@@ -290,9 +298,52 @@ class TestIngest(unittest.TestCase):
         no_reviewer = {**verify({**r, "notice_id": "BIZINFO:F"}, []), "reviewer": None}
         rep, applied = self.ingest([good, bad_span, bad_id, unverified, stale, no_reviewer, r])
         self.assertEqual([a["notice_id"] for a in applied], [NID])
+        self.assertEqual(applied[0]["source_text"], r["source_text"])
         self.assertEqual(rep["applied"], 1)
         self.assertEqual(rep["verified"], 6)  # UNREVIEWED 행은 세지 않는다
         self.assertEqual({x["notice_id"] for x in rep["rejected"]}, {"BIZINFO:B", "BIZINFO:C", "BIZINFO:D", "BIZINFO:E", "BIZINFO:F"})
+
+    def test_unreviewed_logic_is_omitted_but_verified_conditions_are_ingested(self):
+        r = row()
+        c = cond(r, ELIG, "ELIGIBILITY", "BUSINESS_AGE", "LTE", 3, "YEAR")
+        unreviewed = {"node_type": "LOGICAL_GROUP", "group_id": "g", "operator": "OR", "review_status": "UNREVIEWED",
+                      "children": [{"node_type": "CONDITION_REF", "condition_id": c["gold_condition_id"]},
+                                   {"node_type": "CONDITION_REF", "condition_id": c["gold_condition_id"]}]}
+        approved = verify(r, [c], logic=[unreviewed])
+        approved["gold_logic_roots"][0]["review_status"] = "UNREVIEWED"
+        with tempfile.TemporaryDirectory() as d:
+            report = Q.ingest(rows=[approved], out_dir=Path(d))
+            logic_rows = Q.read_jsonl(Path(d) / "reviewed_logic_gold.jsonl")
+            condition_rows = Q.read_jsonl(Path(d) / "reviewed_condition_gold.jsonl")
+        self.assertEqual(report["applied"], 1)
+        self.assertEqual(report["with_logic"], 0)
+        self.assertEqual(report["unreviewed_logic_omitted"], [NID])
+        self.assertEqual(logic_rows, [])
+        self.assertEqual(len(condition_rows), 1)
+
+    def test_item_approval_ingests_verified_atoms_only_and_keeps_unreviewed_logic(self):
+        r = row()
+        approved = cond(r, ELIG, "ELIGIBILITY", "BUSINESS_AGE", "LTE", 3, "YEAR")
+        pending = {**cond(r, EXCL, "EXCLUSION", "APPLICANT_TYPE", "IN", ["개인사업자"]),
+                   "review_status": "UNREVIEWED"}
+        logic = {"node_type": "LOGICAL_GROUP", "group_id": "partial-review", "operator": "AND",
+                 "review_status": "UNREVIEWED", "children": [
+                     {"node_type": "CONDITION_REF", "condition_id": approved["gold_condition_id"]},
+                     {"node_type": "CONDITION_REF", "condition_id": pending["gold_condition_id"]}]}
+        reviewed = verify(r, [approved, pending], whole=False, logic=[logic])
+        reviewed["gold_logic_roots"][0]["review_status"] = "UNREVIEWED"
+
+        with tempfile.TemporaryDirectory() as d:
+            report = Q.ingest(rows=[reviewed], out_dir=Path(d))
+            conditions = Q.read_jsonl(Path(d) / "reviewed_condition_gold.jsonl")
+            logic_rows = Q.read_jsonl(Path(d) / "reviewed_logic_gold.jsonl")
+
+        self.assertEqual(report["applied"], 1)
+        self.assertEqual(report["whole_notice_complete"], 0)
+        self.assertEqual(report["unreviewed_logic_omitted"], [NID])
+        self.assertEqual([c["gold_condition_id"] for c in conditions[0]["gold_conditions"]],
+                         [approved["gold_condition_id"]])
+        self.assertEqual(logic_rows, [])
 
     def test_logic_must_reference_known_conditions(self):
         r = row()
@@ -445,7 +496,7 @@ class ReviewedStrengthTest(unittest.TestCase):
         g = cond(r, "참고: 이노비즈 인증이 있으면 우선 검토합니다.", "ELIGIBILITY", "CERTIFICATION", "EQ", "이노비즈")
         g.update(strength="soft", strength_evidence="이노비즈 인증")
         r["gold_conditions"].append(g)
-        logic = [{"node_type": "LOGICAL_GROUP", "group_id": "AND", "operator": "AND", "children": [
+        logic = [{"node_type": "LOGICAL_GROUP", "group_id": "AND", "operator": "AND", "review_status": "VERIFIED", "children": [
             {"node_type": "CONDITION_REF", "condition_id": c["gold_condition_id"]} for c in r["gold_conditions"]]}]
         self.assertEqual(self.evaluate(r, ["이노비즈"], logic)["verdict"], "NOT_ELIGIBLE")
 
@@ -459,7 +510,7 @@ class ReviewedStrengthTest(unittest.TestCase):
         # Synthetic reviewer explicitly chooses the role; production candidates do not do this.
         g.update(strength="hard", strength_evidence="이노비즈 인증")
         r["gold_conditions"].append(g)
-        logic = [{"node_type": "LOGICAL_GROUP", "group_id": "OR", "operator": "OR", "children": [
+        logic = [{"node_type": "LOGICAL_GROUP", "group_id": "OR", "operator": "OR", "review_status": "VERIFIED", "children": [
             {"node_type": "CONDITION_REF", "condition_id": x["gold_condition_id"]} for x in r["gold_conditions"]]}]
         result = self.evaluate(r, ["이노비즈"], logic)
         self.assertEqual(result["verdict"], "ELIGIBLE")
