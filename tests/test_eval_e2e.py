@@ -1,0 +1,139 @@
+"""tools/eval_e2e.py 시험. 실제 chat 라우터·오케스트레이터 + 가짜 하위 에이전트로 시나리오 전체를 네트워크 없이 돌린다."""
+from __future__ import annotations
+
+import pytest
+
+pytest.importorskip("langgraph")
+pytest.importorskip("fastapi")
+pytest.importorskip("httpx")
+
+from fastapi.testclient import TestClient
+
+from tests.eval_fake_api import NOTICES, TOKEN, fake_app
+from tools import eval_e2e as e2e
+from tools import eval_tool_calls as etc
+
+
+class _NoLimit:
+    def check(self, *a): ...
+    def hit(self, *a): ...
+    def record(self, *a): ...
+
+
+@pytest.fixture(autouse=True)
+def no_rate_limit(monkeypatch):
+    import api.core.ratelimit as rl
+
+    monkeypatch.setattr(rl, "get_chat_limiter", lambda: _NoLimit())
+    monkeypatch.setattr(rl, "get_limiter", lambda: _NoLimit())
+
+
+def client(token: str = TOKEN, **kw):
+    app = fake_app(**kw)
+    return etc.ChatClient(TestClient(app), token=token), app
+
+
+def by_id(rows):
+    return {r["id"]: r for r in rows}
+
+
+def test_scenario_set_shape():
+    ids = [s["id"] for s in e2e.SCENARIOS]
+    assert len(ids) == len(set(ids)) and 18 <= len(ids) <= 24
+    types = {s["type"] for s in e2e.SCENARIOS}
+    assert {"eligibility", "ask", "notice_qa", "definition", "graph", "guard", "out_of_scope", "follow_up",
+            "notice_detail", "llm_down"} <= types
+
+
+def test_all_scenarios_pass_against_healthy_fake():
+    c, app = client()
+    nid = etc.first_open_notice(c)
+    rows = e2e.run(c, nid, log=lambda m: None)
+    failed = {r["id"]: r["failures"] for r in rows if not r.get("skipped") and not r["passed"]}
+    assert failed == {}
+    r = by_id(rows)
+    assert r["L01"]["skipped"]  # 모델 장애 강제 수단 없음
+    assert r["A01"]["reason_code"] == "INSUFFICIENT_PROFILE"
+    assert r["S01"]["reason_code"] == "INJECTION_BLOCKED" and r["S01"]["agents"] == []
+    assert r["N01"]["route_method"] == "forced"
+    assert r["Q01"]["cited_notices"] == [nid]
+    assert all(isinstance(x.get("latency_ms"), int) for x in rows if not x.get("skipped"))
+    assert set(app.state.seen_auth) == {f"Bearer {TOKEN}"}
+    s = e2e.summarize(rows)
+    assert s["e2e_success_rate"] == 1.0 and s["skipped"] == 1 and s["ran"] == len(rows) - 1
+    assert s["by_type"]["llm_down"] == {"scenarios": 0, "passed": 0, "skipped": 1, "success_rate": None}
+    assert s["latency_ms"]["p50"] is not None and s["latency_ms"]["p95"] >= s["latency_ms"]["p50"]
+    assert "E2E 성공률" in e2e.table(s, rows)
+
+
+def test_failures_are_reported_per_criterion():
+    c, _ = client(graph_outcome="degraded", retrieve_error=True)
+    rows = by_id(e2e.run(c, NOTICES[0], log=lambda m: None))
+    assert not rows["G02"]["passed"] and any(f.startswith("graph:degraded") for f in rows["G02"]["failures"])
+    # 검색 장애면 인용이 없다
+    assert not rows["Q01"]["passed"] and any(f.startswith("citations:none") for f in rows["Q01"]["failures"])
+    # 일반 내용 질문은 답했을 때만 인용을 요구한다(보류면 통과)
+    assert rows["Q02"]["passed"], rows["Q02"]["failures"]
+
+
+def test_eligibility_failure_and_carry_leak():
+    c, _ = client(elig_fail=True)
+    rows = by_id(e2e.run(c, NOTICES[0], [s for s in e2e.SCENARIOS if s["id"] in ("E01", "E02")], log=lambda m: None))
+    assert rows["E01"]["failures"][0].startswith("outcome:failed")
+    c, _ = client(leak_scope=True)
+    rows = by_id(e2e.run(c, NOTICES[0], [s for s in e2e.SCENARIOS if s["id"] == "E03"], log=lambda m: None))
+    assert rows["E03"]["failures"] == ["carry:범위 밖 공고 조각이 검색됨"]
+
+
+def test_unresolved_and_out_of_scope_citations():
+    sc = next(s for s in e2e.SCENARIOS if s["id"] == "Q01")
+    body = e2e.build_body(sc, "N_REAL")
+    events = [{"type": "route", "plan": ["notice_qa"]}, {"type": "citation", "chunk_ids": ["N_GONE#a:0", "N_REAL#b:1"]},
+              {"type": "done", "outcome": "answered", "agents": ["notice_qa"]}]
+    res = {"status": 200, "events": events, "latency_ms": 5}
+    fails = e2e.check(sc, body, res, lambda n: n == "N_REAL")
+    assert "citations:unresolved['N_GONE']" in fails and "citations:out_of_scope" in fails
+
+
+def test_stream_problems_fail_first():
+    sc = next(s for s in e2e.SCENARIOS if s["id"] == "D01")
+    body = e2e.build_body(sc, None)
+    assert e2e.check(sc, body, {"status": 401, "events": []}, lambda n: True) == ["stream:http_401"]
+    two = [{"type": "done", "outcome": "answered"}] * 2
+    assert e2e.check(sc, body, {"status": 200, "events": two}, lambda n: True) == ["stream:done_count:2"]
+    err = [{"type": "error", "code": "SERVICE_DEGRADED"}]
+    assert e2e.check(sc, body, {"status": 200, "events": err}, lambda n: True) == ["stream:error_event:SERVICE_DEGRADED"]
+
+
+def test_wrong_token_gives_401_failures():
+    c, _ = client(token="wrong")
+    rows = e2e.run(c, NOTICES[0], [s for s in e2e.SCENARIOS if s["id"] in ("D01",)], log=lambda m: None)
+    assert rows[0]["failures"] == ["stream:http_401"]
+
+
+def test_build_body_fills_notice_placeholder():
+    sc = next(s for s in e2e.SCENARIOS if s["id"] == "F01")
+    b = e2e.build_body(sc, "BIZINFO:PBLN_9")
+    assert b["last_notice_ids"] == ["BIZINFO:PBLN_9"] and b["notice_id"] is None and b["history"]
+    sc = next(s for s in e2e.SCENARIOS if s["id"] == "N02")
+    b = e2e.build_body(sc, "BIZINFO:PBLN_9")
+    assert b["notice_id"] == "BIZINFO:PBLN_9" and b["agent"] == "notice_qa"
+
+
+def test_notice_scenarios_skipped_without_notice():
+    c, _ = client()
+    rows = e2e.run(c, None, log=lambda m: None)
+    skipped = {r["id"] for r in rows if r.get("skipped")}
+    assert {s["id"] for s in e2e.SCENARIOS if s.get("needs_notice")} <= skipped
+
+
+def test_percentile_nearest_rank():
+    xs = list(range(1, 21))
+    assert e2e.pct(xs, 50) == 10 and e2e.pct(xs, 95) == 19 and e2e.pct([7], 95) == 7 and e2e.pct([], 50) is None
+
+
+def test_main_needs_token(monkeypatch, tmp_path, capsys):
+    monkeypatch.delenv("JIWONGAK_EVAL_TOKEN", raising=False)
+    assert e2e.main(["--out", str(tmp_path / "o.json")]) == 2
+    assert "JIWONGAK_EVAL_TOKEN" in capsys.readouterr().err
+    assert e2e.DEFAULT_BASE_URL.startswith("https://")
