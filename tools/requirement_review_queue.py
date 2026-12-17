@@ -38,6 +38,9 @@ if str(ROOT) not in sys.path:
 QUEUE_DIR = ROOT / "data" / "reviews" / "requirements"
 QUEUE = QUEUE_DIR / "queue.jsonl"
 SERVICE_SPLIT = "service"  # gold_bridge.load(QUEUE_DIR, ("service",))가 읽는 폴더
+# 모델 추출 후보(tools/extract_queue_proposals_9b.py 결과). --proposals를 안 주면 이 폴더가 있을 때 읽는다.
+# 30분 수집이 미검수 행을 다시 만들어도 모델 후보가 사라지지 않게 한다(2026-12-17)
+PROPOSALS_DIR = QUEUE_DIR / "proposals"
 SCHEMA_VERSION = "requirement-service-review-1.0"
 SOURCE_FIELD = "service.eligibility_sections"
 
@@ -400,6 +403,8 @@ def build(engine=None, *, open_only: bool = False, limit: int | None = None, pro
     by: dict[str, list[dict]] = {}
     for c in engine.chunks:
         by.setdefault(c["notice_id"], []).append(c)
+    if proposals_path is None and queue == QUEUE and PROPOSALS_DIR.is_dir():
+        proposals_path = PROPOSALS_DIR
     proposals = load_proposals(proposals_path)
     focus = pilot_ids()
     rows, skipped = [], Counter()
