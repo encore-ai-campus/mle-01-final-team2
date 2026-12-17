@@ -71,17 +71,50 @@ def piece_spans(text: str, segs: list[dict]) -> list[tuple[str, str, int]]:
     return out
 
 
+MAX_LIST_VALUES = 60  # 값 목록이 이보다 길면 모델이 같은 패턴을 되풀이한 것으로 보고 버린다(예: 업종 코드를 끝없이 세기)
+
+
+def _salvage(t: str) -> list[dict] | None:
+    """잘리거나 한 항목이 깨진 출력에서 온전한 조건 객체만 건진다. "conditions" 배열 안의 객체를 하나씩 읽는다."""
+    m = re.search(r'"conditions"\s*:\s*\[', t)
+    if not m:
+        return None
+    dec, i, out = json.JSONDecoder(), m.end(), []
+    while i < len(t):
+        j = t.find("{", i)
+        if j < 0:
+            break
+        try:
+            obj, end = dec.raw_decode(t, j)
+        except json.JSONDecodeError:
+            k = t.find("}, {", j)  # 깨진 객체는 건너뛰고 다음 객체부터
+            if k < 0:
+                break
+            i = k + 2
+            continue
+        if isinstance(obj, dict):
+            out.append(obj)
+        i = end
+    return out or None
+
+
 def parse_output(text: str) -> list[dict] | None:
+    """모델 출력 → 조건 목록. 전체 JSON이 깨졌으면(최대 길이에서 잘림, 따옴표 누락 등) 온전한 조건만 건진다."""
     t = re.sub(r"^```(?:json)?\s*|\s*```$", "", (text or "").strip())
+    conds = None
     start, end = t.find("{"), t.rfind("}")
-    if start < 0 or end <= start:
+    if 0 <= start < end:
+        try:
+            obj = json.loads(t[start:end + 1])
+            conds = obj.get("conditions") if isinstance(obj, dict) else None
+        except json.JSONDecodeError:
+            conds = None
+    if not isinstance(conds, list):
+        conds = _salvage(t)
+    if conds is None:
         return None
-    try:
-        obj = json.loads(t[start:end + 1])
-    except json.JSONDecodeError:
-        return None
-    conds = obj.get("conditions") if isinstance(obj, dict) else None
-    return [c for c in conds if isinstance(c, dict)] if isinstance(conds, list) else None
+    return [c for c in conds if isinstance(c, dict)
+            and not (isinstance(c.get("value"), list) and len(c["value"]) > MAX_LIST_VALUES)]
 
 
 def to_rows(notice_id: str, piece: str, seg_type: str, conds: list[dict], start: int, offset: int | None = None) -> list[dict]:
@@ -106,7 +139,7 @@ class Client:
         self.url, self.model, self.key, self.timeout = base.rstrip("/") + "/chat/completions", model, key, timeout
 
     def complete(self, text: str) -> str:
-        body = {"model": self.model, "temperature": 0, "max_tokens": 900,
+        body = {"model": self.model, "temperature": 0, "max_tokens": 2048,
                 "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
                 "chat_template_kwargs": {"enable_thinking": False}}
         req = urllib.request.Request(self.url, json.dumps(body, ensure_ascii=False).encode("utf-8"),
