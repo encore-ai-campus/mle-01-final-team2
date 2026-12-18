@@ -1,0 +1,12 @@
+{
+  "ingested_at": "2026-12-17T17:38:42",
+  "queue_rows": 12,
+  "verified": 7,
+  "applied": 7,
+  "rejected": [],
+  "whole_notice_complete": 0,
+  "with_logic": 1,
+  "unreviewed_logic_omitted": [
+    "KSTARTUP:179850"
+  ]
+}
