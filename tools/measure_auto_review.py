@@ -120,10 +120,20 @@ def gold_span(g: dict) -> tuple[int, int] | None:
     return (s, e) if isinstance(s, int) and isinstance(e, int) and s < e else None
 
 
-def correct(c: dict, gold: list[dict]) -> bool:
+def correct(c: dict, gold: list[dict], must: set[str] | None = None) -> bool:
+    """정답에 같은 조건이 있다. 묶음 후보(IN)는 정답이 값마다 조건을 나눠 적었어도(같은 근거, 값의 합이 같음) 맞다.
+    다만 나눈 조건이 모두 필수(AND)면 '둘 다'라서 IN(둘 중 하나)은 틀리다."""
     sp = ar.span(c)
-    return any(ar.same_condition(c, g) and ar.overlaps(sp, gold_span(g)) and g.get("condition_type") == c.get("condition_type")
-               for g in gold)
+    if any(ar.same_condition(c, g) and ar.overlaps(sp, gold_span(g)) and g.get("condition_type") == c.get("condition_type")
+           for g in gold):
+        return True
+    if ar.canon_op(c) != "IN":
+        return False
+    parts = [g for g in gold if ar.group(g) == ar.group(c) and g.get("condition_type") == c.get("condition_type")
+             and ar.overlaps(sp, gold_span(g)) and ar.canon_values(g)]
+    if len(parts) < 2 or set().union(*(set(ar.canon_values(g)) for g in parts)) != set(ar.canon_values(c)):
+        return False
+    return not (must and all(g.get("gold_condition_id") in must for g in parts))
 
 
 def mandatory_ids(roots: list[dict] | None, gold: list[dict]) -> set[str]:
@@ -164,7 +174,7 @@ def decisive_check(r: dict, row: dict) -> dict | None:
 
 
 def measure(rows: list[dict], llm: dict[str, list[dict]], policy: dict | None = None) -> dict:
-    all_on = {"version": "measure-all-on", "green_groups": {f"{g}|agree": {} for g in ar.EVALUABLE}}
+    all_on = {"version": "measure-all-on", "green_groups": {f"{g}|{k}": {} for g in ar.EVALUABLE for k in ("agree", "agree_in")}}
     per = defaultdict(lambda: Counter())
     tiers = Counter()
     examples = defaultdict(list)
@@ -192,7 +202,7 @@ def measure(rows: list[dict], llm: dict[str, list[dict]], policy: dict | None = 
             res = c["auto_review"]
             if res["tier"] == ar.INFO:
                 continue
-            ok = correct(c, r["gold"])
+            ok = correct(c, r["gold"], mandatory_ids(r.get("roots"), r["gold"]))
             tiers[(r["split"], res["tier"], ok)] += 1
             key = res.get("class") or f"{ar.group(c)}|unparsed"
             per[(key, r["split"])]["n"] += 1
