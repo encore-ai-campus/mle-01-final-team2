@@ -24,7 +24,7 @@ COLUMNS = ("notice_id", "schema_version", "source_system", "source_field", "sour
            "review_status", "adjudication_status", "reviewed_at", "review_comment", "stale_source")
 META = ("title", "detail_url", "is_open", "deadline", "record_type", "dataset_split")
 SUMMARY = ("notice_id,source_system,notice_meta,priority_rank,priority_reasons,review_status,adjudication_status,reviewer,"
-           "reviewed_at,stale_source,gold_conditions,payload->reviewer_label")
+           "reviewed_at,stale_source,gold_conditions,payload->reviewer_label,payload->auto_review")
 
 
 def to_db(row: dict) -> dict:
@@ -62,6 +62,8 @@ def from_db(rec: dict) -> dict:
         if k in rec:
             row[k] = rec[k]
     row["reviewer"] = rec.get("reviewer") or label
+    if rec.get("auto_review") is not None:  # 요약 조회(payload->auto_review)
+        row["auto_review"] = rec["auto_review"]
     if "updated_at" in rec:
         row["updated_at"] = rec["updated_at"]
     return row

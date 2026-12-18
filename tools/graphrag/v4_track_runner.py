@@ -151,13 +151,37 @@ def _adapt_reviewed_scalar(atom: dict, *, selected_track: str, negate: bool,
 
     if atom.get("assessment") == "MANUAL_ASSESSMENT":
         return _unknown_condition(atom, selected_track=selected_track, negate=negate), "manual assessment required"
-    if atom.get("execution_blockers"):
-        return _unknown_condition(atom, selected_track=selected_track, negate=negate), "; ".join(atom["execution_blockers"])
-    if atom.get("engine_scalar_supported") is not True:
-        return _unknown_condition(atom, selected_track=selected_track, negate=negate), "v4 does not mark scalar evaluator support"
     field, op, value = atom.get("field"), atom.get("operator"), atom.get("value")
+    mapping_enabled = atom.get("profile_mapping") == "profile-mapping-v1"
+    blockers = set(atom.get("execution_blockers") or [])
+    # These flags mean that a former scalar adapter was missing. The generic
+    # profile mappings below now handle these precise field/operator pairs.
+    supported_mapping_blockers = {
+        "APPLICANT_TYPE": {"ENGINE_FIELD_OPERATOR_UNIT_UNSUPPORTED",
+                            "ROLE_OR_UNIT_SCOPE_NOT_REPRESENTABLE_WITHOUT_MAPPING"},
+        "BUSINESS_AGE": {"ROLE_OR_UNIT_SCOPE_NOT_REPRESENTABLE_WITHOUT_MAPPING"},
+        "INDUSTRY": {"ENGINE_FIELD_OPERATOR_UNIT_UNSUPPORTED", "INDUSTRY_MATCH_UNCONFIRMED",
+                      "PROFILE_INDUSTRY_CODE_AND_EXCEPTION_MAPPING_UNCONFIRMED"},
+        "APPLICANT_ORIGIN": {"ENGINE_FIELD_OPERATOR_UNIT_UNSUPPORTED",
+                             "ROLE_OR_UNIT_SCOPE_NOT_REPRESENTABLE_WITHOUT_MAPPING"},
+        "MARKET_ENTRY_INTENT": {"PROFILE_FACT_CONTRACT_MISSING"},
+        "PERSON_CAREER_YEARS": {"ENGINE_FIELD_OPERATOR_UNIT_UNSUPPORTED"},
+        "PRIOR_SUPPORT_HISTORY": {"ENGINE_FIELD_OPERATOR_UNIT_UNSUPPORTED", "PROFILE_HISTORY_CONTRACT_MISSING"},
+    }
+    remappable = mapping_enabled and bool(blockers) and blockers <= supported_mapping_blockers.get(field, set())
+    if blockers and not remappable:
+        return _unknown_condition(atom, selected_track=selected_track, negate=negate), "; ".join(sorted(blockers))
+    if atom.get("engine_scalar_supported") is not True and not remappable:
+        return _unknown_condition(atom, selected_track=selected_track, negate=negate), "v4 does not mark scalar evaluator support"
     scope = atom.get("applicability_scope")
-    supported_scope = scope == "기업" or (field == "APPLICANT_TYPE" and scope == "개인")
+    supported_scope = (scope == "기업" or (mapping_enabled and field == "BUSINESS_TYPE" and isinstance(scope, str)
+                                            and any(token in scope.casefold() for token in ("기업", "company", "enterprise")))
+                       or (field == "APPLICANT_TYPE" and scope == "개인")
+                       or (mapping_enabled and field in {"APPLICANT_TYPE", "BUSINESS_AGE", "APPLICANT_ORIGIN",
+                                                        "MARKET_ENTRY_INTENT", "PERSON_CAREER_YEARS", "PRIOR_SUPPORT_HISTORY"}
+                           and isinstance(scope, str) and bool(scope.strip()))
+                       or (mapping_enabled and field == "INDUSTRY" and isinstance(scope, str)
+                           and any(token in scope.casefold() for token in ("기업", "company", "enterprise"))))
     if not supported_scope:
         return _unknown_condition(atom, selected_track=selected_track, negate=negate), "application scope is not covered by the field adapter"
     base = {
@@ -166,6 +190,7 @@ def _adapt_reviewed_scalar(atom: dict, *, selected_track: str, negate: bool,
         "condition_type": atom.get("condition_role"), "condition_role": atom.get("condition_role"),
         "strength": atom.get("strength"), "strength_basis": atom.get("strength_basis"),
         "domain": atom.get("domain"), "v4_reviewed_scope": scope,
+        "v4_profile_mapping": mapping_enabled,
         "evaluation_phase": atom.get("evaluation_phase"), "fulfillment_phase": atom.get("fulfillment_phase"),
         "requirement_kind": atom.get("requirement_kind"), "evidence": atom.get("evidence"),
     }
@@ -183,6 +208,47 @@ def _adapt_reviewed_scalar(atom: dict, *, selected_track: str, negate: bool,
         if not labels or not all(isinstance(x, str) and x.strip() for x in labels):
             return _unknown_condition(atom, selected_track=selected_track, negate=negate), "invalid reviewed applicant type values"
         return {**base, "attribute": "applicant_type", "value": {"options": labels}}, None
+    if field == "INDUSTRY" and isinstance(op, str) and op in {"EQ", "IN"}:
+        if op == "EQ" and not isinstance(value, str) or op == "IN" and not isinstance(value, list):
+            return _unknown_condition(atom, selected_track=selected_track, negate=negate), "invalid EQ/IN industry value shape"
+        labels = value if isinstance(value, list) else [value]
+        if not labels or not all(isinstance(x, str) and x.strip() for x in labels):
+            return _unknown_condition(atom, selected_track=selected_track, negate=negate), "invalid reviewed industry values"
+        return {**base, "attribute": "industry", "value": {"labels": labels}}, None
+    if field == "BUSINESS_AGE" and op in {"LT", "LTE", "GT", "GTE", "EQ"}:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+            return _unknown_condition(atom, selected_track=selected_track, negate=negate), "invalid business age threshold"
+        return {**base, "attribute": "business_age", "value": {"op": op, "value": value}}, None
+    if field == "APPLICANT_ORIGIN" and op in {"EQ", "IN"}:
+        if op == "EQ" and not isinstance(value, str) or op == "IN" and not isinstance(value, list):
+            return _unknown_condition(atom, selected_track=selected_track, negate=negate), "invalid applicant origin value shape"
+        options = value if isinstance(value, list) else [value]
+        if not options or not all(x in {"DOMESTIC", "FOREIGN"} for x in options):
+            return _unknown_condition(atom, selected_track=selected_track, negate=negate), "unsupported applicant origin values"
+        return {**base, "attribute": "applicant_origin", "value": {"options": options}}, None
+    if field == "MARKET_ENTRY_INTENT" and op == "EQ" and type(value) is bool:
+        return {**base, "attribute": "market_entry_intent", "value": {"expected": value}}, None
+    if field == "PERSON_CAREER_YEARS" and op in {"LT", "LTE", "GT", "GTE", "EQ"}:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+            return _unknown_condition(atom, selected_track=selected_track, negate=negate), "invalid personal-career threshold"
+        if not any(token in str(scope).casefold() for token in ("person", "individual", "개인")):
+            return _unknown_condition(atom, selected_track=selected_track, negate=negate), "personal-career condition lacks individual scope"
+        return {**base, "attribute": "individual_career_years", "value": {"op": op, "value": value}}, None
+    if field == "PRIOR_SUPPORT_HISTORY" and op == "MATCHES_WITHIN_YEARS":
+        spec = atom.get("history_mapping")
+        if not isinstance(spec, dict):
+            return _unknown_condition(atom, selected_track=selected_track, negate=negate), "support-history dimensions are not explicit"
+        program_types, event_types = spec.get("program_types"), spec.get("event_types")
+        years, recipient_scope = spec.get("lookback_years"), spec.get("recipient_scope")
+        if (not isinstance(program_types, list) or not program_types or not all(isinstance(x, str) and x.strip() for x in program_types)
+                or not isinstance(event_types, list) or not event_types or not all(x in {"APPLIED", "AWARDED", "RECEIVED", "DECLINED", "WITHDRAWN"} for x in event_types)
+                or isinstance(years, bool) or not isinstance(years, int) or years < 0
+                or recipient_scope not in {"ENTERPRISE", "PERSON"}):
+            return _unknown_condition(atom, selected_track=selected_track, negate=negate), "support-history dimensions are invalid"
+        return {**base, "attribute": "prior_support_history", "value": {
+            "program_types": program_types, "event_types": event_types,
+            "lookback_years": years, "recipient_scope": recipient_scope,
+        }}, None
     return _unknown_condition(atom, selected_track=selected_track, negate=negate), "field/operator is not in the limited v4 adapter"
 
 
@@ -264,7 +330,8 @@ def _evaluate_section_root(entry, atoms_by_id, profile, rg, selected_track, toda
 
 def _evaluate_with_source_trust(condition, profile, rg, today):
     """The evaluator uses the shared server-source and validity policy."""
-    if condition.get("attribute") == "applicant_type" and condition.get("v4_reviewed_scope") == "개인":
+    if (condition.get("attribute") == "applicant_type"
+            and (condition.get("v4_track_id") is not None or condition.get("v4_reviewed_scope") == "개인")):
         return evaluate_condition(condition, profile, rg, refs=[today])
     return evaluate_gold_condition(condition, profile, rg, profile_date=today)
 

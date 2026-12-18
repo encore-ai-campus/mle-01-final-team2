@@ -144,7 +144,10 @@ def preflight(notice, atoms):
             visit(root, track)
     conflicts = sorted(cid for cid, cs in contexts.items() if len(cs) > 1)
     problems += [dict(condition_id=cid, reason='same ID context conflict across notice') for cid in conflicts]
-    required = {cid for cid,a in atoms.items() if a.get('notice_id') == notice['notice_id'] and a.get('domain') in APPLICATION_DOMAINS}
+    # Inactive atoms remain in the source inventory for provenance, but are no
+    # longer outstanding application requirements.
+    required = {cid for cid,a in atoms.items() if a.get('notice_id') == notice['notice_id']
+                and a.get('domain') in APPLICATION_DOMAINS and a.get('active') is not False}
     return dict(problems=problems, conflicting_ids=conflicts,duplicate_section_ids=duplicates,referenced_ids=sorted(references),
                 unreferenced_required_ids=sorted(required - references))
 

@@ -548,6 +548,12 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
                         <td>
                           {ATTR[c.attribute] ?? c.attribute}
                           {c.strength === "soft" && <span className="muted"> (참고)</span>}
+                          {c.flags?.includes("auto") && (
+                            <span className="muted" title="사람 검수 전, 9B 모델과 규칙이 같은 조건을 찾아 자동으로 확인했습니다">
+                              {" "}
+                              (자동 확인)
+                            </span>
+                          )}
                         </td>
                         <td>
                           <EvidenceCell text={c.evidence.text || c.required.label} />

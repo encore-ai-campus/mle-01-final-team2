@@ -26,14 +26,21 @@ type Item = {
   d_day?: number | null;
   fetched_at?: string | null;
   view_count?: number | null;
+  auto_tier?: string | null;
 };
 type Sort = "priority" | "rank";
-type ListRes = { total: number; counts: Record<string, number>; stale: number; sort?: Sort; items: Item[] };
+type ListRes = { total: number; counts: Record<string, number>; stale: number; sort?: Sort; items: Item[]; auto_tiers?: Record<string, number> };
 
 const STATUS: Record<string, string> = { UNREVIEWED: "검수 전", NEEDS_REVIEW: "작업 중", VERIFIED: "검수 완료" };
 const SOURCE_NAME: Record<string, string> = { BIZINFO: "기업마당", KSTARTUP: "K-Startup" };
 const STATUS_CLASS: Record<string, string> = { UNREVIEWED: "", NEEDS_REVIEW: "NEEDS_CHECK", VERIFIED: "ELIGIBLE" };
 const PAGE = 30;
+// 자동 분류(tools/auto_review.py). GREEN은 9B·규칙이 일치해 '자동 확인'으로 판정에 반영되며 사람이 보지 않아도 된다
+const TIER: Record<string, { label: string; cls: string; title: string }> = {
+  RED: { label: "사람 검수", cls: "NOT_ELIGIBLE", title: "해석이 갈리는 표현·충돌·위치 불확실 등. 사람이 봐야 합니다" },
+  YELLOW: { label: "빠른 확인", cls: "NEEDS_CHECK", title: "한쪽(9B·규칙)만 찾은 조건이 있습니다" },
+  GREEN: { label: "자동 확인", cls: "ELIGIBLE", title: "9B·규칙 일치 조건만 있어 자동 확인으로 판정에 반영됩니다(신청 가능은 내지 않음)" },
+};
 
 /** D-day 글자와 색 구분(마감 7일 이내는 주의 배지). */
 function dday(it: Item): { text: string; cls: string } {
@@ -49,6 +56,7 @@ export default function ReviewListPage() {
   const [openOnly, setOpenOnly] = useState(true);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("priority");
+  const [tier, setTier] = useState("");
   const [offset, setOffset] = useState(0);
   const [data, setData] = useState<ListRes | null>(null);
   const [error, setError] = useState("");
@@ -59,6 +67,7 @@ export default function ReviewListPage() {
     if (status) p.set("status", status);
     if (source) p.set("source", source);
     if (openOnly) p.set("open_only", "true");
+    if (tier) p.set("tier", tier);
     if (q.trim()) p.set("q", q.trim());
     setError("");
     apiFetch(`/api/admin/reviews?${p}`)
@@ -71,7 +80,7 @@ export default function ReviewListPage() {
         setData(null);
         setError(e.message);
       });
-  }, [status, source, openOnly, q, offset, sort]);
+  }, [status, source, openOnly, q, offset, sort, tier]);
 
   useEffect(() => load(), [load]);
 
@@ -89,7 +98,8 @@ export default function ReviewListPage() {
       <h1>운영 · 요건 검수 큐</h1>
       <AdminNav />
       <div className="muted">
-        자동으로 해석하지 못한 자격 요건(REQ_UNPARSED)을 사람이 조건으로 옮깁니다. 사전 채움 후보는 규칙이 찾은 것이라 판정에 쓰지 않습니다.
+        자동으로 해석하지 못한 자격 요건(REQ_UNPARSED)을 사람이 조건으로 옮깁니다. 9B·규칙이 일치한 조건만 있는 공고는 '자동 확인'으로 판정에
+        반영되고(신청 불가·확인 필요만 좁힘, 신청 가능은 내지 않음), 사람이 검수하면 사람 검수가 우선합니다.
       </div>
       <section className="panel">
         <div className="row" style={{ marginTop: 0 }}>
@@ -99,6 +109,12 @@ export default function ReviewListPage() {
             </button>
           ))}
           {data && data.stale > 0 && <span className="badge NEEDS_CHECK">원문 바뀜 {data.stale}건</span>}
+          {data?.auto_tiers && (
+            <span className="muted">
+              검수 전 자동 분류: 사람 검수 {(data.auto_tiers.RED ?? 0).toLocaleString()} · 빠른 확인 {(data.auto_tiers.YELLOW ?? 0).toLocaleString()} ·
+              자동 확인 {(data.auto_tiers.GREEN ?? 0).toLocaleString()}
+            </span>
+          )}
         </div>
         <div className="row">
           <select value={source} onChange={(e) => (setSource(e.target.value), setOffset(0))} aria-label="출처">
@@ -109,6 +125,13 @@ export default function ReviewListPage() {
           <label style={{ flexDirection: "row", alignItems: "center" }}>
             <input type="checkbox" checked={openOnly} onChange={(e) => (setOpenOnly(e.target.checked), setOffset(0))} /> 모집 중만
           </label>
+          <select value={tier} onChange={(e) => (setTier(e.target.value), setOffset(0))} aria-label="자동 분류">
+            <option value="">자동 분류 전체</option>
+            <option value="human">사람이 볼 것(사람 검수·빠른 확인)</option>
+            <option value="RED">사람 검수</option>
+            <option value="YELLOW">빠른 확인</option>
+            <option value="GREEN">자동 확인</option>
+          </select>
           <select value={sort} onChange={(e) => (setSort(e.target.value as Sort), setOffset(0))} aria-label="정렬">
             <option value="priority">검수 우선순위(마감 임박 순)</option>
             <option value="rank">큐 순위(만들 때 정한 순서)</option>
@@ -168,6 +191,11 @@ export default function ReviewListPage() {
                         <span className={`badge ${STATUS_CLASS[it.review_status] ?? ""}`}>{STATUS[it.review_status] ?? it.review_status}</span>
                         {it.stale_source && <div className="badge NEEDS_CHECK">원문 바뀜</div>}
                         {it.reviewer && <div className="muted">{it.reviewer}</div>}
+                        {it.review_status === "UNREVIEWED" && it.auto_tier && TIER[it.auto_tier] && (
+                          <div className={`badge ${TIER[it.auto_tier].cls}`} title={TIER[it.auto_tier].title}>
+                            {TIER[it.auto_tier].label}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}

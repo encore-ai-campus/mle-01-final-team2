@@ -412,6 +412,18 @@ class GoldBridgeTests(unittest.TestCase):
         self.assertEqual(r2["verdict"], NEEDS_CHECK)
         self.assertIn("UNKNOWN_CONDITION", r2["reasons"])
 
+    def test_applicant_type_exclusion_uses_existing_profile_field_and_negates_once(self):
+        n = self.notice([gold("GOLD:X", "EXCLUSION", "APPLICANT_TYPE", "IN",
+                              ["예비창업자", "개인사업자", "법인설립 예정 기업"],
+                              "예비창업자, 개인사업자 및 법인설립 예정 기업은 신청 불가")])
+
+        def status(applicant_type):
+            return evaluate_notice(n, Profile(applicant_type=applicant_type), RG)["conditions"][0].status
+
+        self.assertEqual(status("개인사업자"), UNSAT)
+        self.assertEqual(status("법인기업"), SAT)
+        self.assertEqual(status(None), UNK)
+
     def test_skips_unverified_preference_and_keeps_unsupported_unknown(self):
         n = self.notice([gold("GOLD:P", "PREFERENCE", "BUSINESS_TYPE", "EQ", "여성기업", "여성기업 우대"),
                          gold("GOLD:U", "ELIGIBILITY", "BUSINESS_AGE", "LT", 5, "5년 미만", "YEAR", status="NEEDS_REVIEW"),
@@ -426,7 +438,7 @@ class GoldBridgeTests(unittest.TestCase):
         conds = [gold("GOLD:S", "ELIGIBILITY", "BUSINESS_TYPE", "EQ", "사회적기업", "사회적기업"),
                  gold("GOLD:F", "ELIGIBILITY", "FOR_PROFIT_STATUS", "EQ", "영리기업", "영리기업"),
                  gold("GOLD:N", "ELIGIBILITY", "FOR_PROFIT_STATUS", "EQ", "비영리사업자", "비영리사업자")]
-        grp = lambda op, *kids: {"node_type": "LOGICAL_GROUP", "group_id": op, "operator": op, "children": list(kids)}  # noqa: E731
+        grp = lambda op, *kids: {"node_type": "LOGICAL_GROUP", "group_id": op, "operator": op, "review_status": "VERIFIED", "children": list(kids)}  # noqa: E731
         n = self.notice(conds, [grp("OR", grp("AND", ref("GOLD:F"), ref("GOLD:S")), grp("AND", ref("GOLD:N"), ref("GOLD:S")))])
         self.assertEqual([c["cond_id"] for c in n["gold_requirements"][0]["conditions"]], ["GOLD:F", "GOLD:S", "GOLD:N"])
 

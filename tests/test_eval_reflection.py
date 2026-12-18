@@ -126,7 +126,7 @@ class TestEvalReflection(unittest.TestCase):
         res = self.run_eval(inner=model, fill=False)
         rows = {r["rid"]: r for r in res["rows"]}
         self.assertTrue(rows["R5"]["corrected"])
-        self.assertIn("answer", model.calls)
+        self.assertIn("answer_notice", model.calls)  # 공고 질의 재시도 답도 answer_notice(2026-12-18)
         self.assertTrue(res["retry_model"])
 
     def test_answer_check_off_reproduces_production_default(self):

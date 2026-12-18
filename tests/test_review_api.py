@@ -19,7 +19,8 @@ from api.dependencies import get_eligibility_service, get_review_store  # noqa: 
 from api.dependencies.auth import CurrentUser, get_current_user  # noqa: E402
 from api.main import create_app  # noqa: E402
 from api.repositories.review_queue import ReviewQueueStore  # noqa: E402
-from tests.test_requirement_review_queue import NID, row  # noqa: E402
+from tests.test_requirement_review_queue import CHUNKS, NID, NOTICE, fake_extract, row  # noqa: E402
+from tools.auto_review import load_policy  # noqa: E402
 from tools import requirement_review_queue as Q  # noqa: E402
 
 URL = f"/api/admin/reviews/{NID}"
@@ -89,6 +90,24 @@ class ReviewApiTest(unittest.TestCase):
         self.assertNotIn("_sort", d["review"])
         self.assertIn("BUSINESS_AGE", {f["field"] for f in d["fields"]})
         self.assertEqual(self.c.get("/api/admin/reviews/NOPE:1").status_code, 404)
+
+    def test_detail_candidates_carry_auto_review_for_quick_accept(self):
+        """빠른 확인(web/lib/reviewCandidates.ts): 화면은 후보의 auto_review로 단계를 보이고, 후보를 조건 한 줄로 옮겨 기존 저장으로 보낸다."""
+        prop = {"condition_id": "P1", "condition_type": "ELIGIBILITY", "field": "BUSINESS_AGE", "operator": "LTE", "value": 3,
+                "unit": "YEAR", "raw_text": "창업 3년 이내"}
+        r = Q.queue_row(NOTICE, CHUNKS, True, "2026-11-24", proposals=[prop], extract=fake_extract, policy=load_policy())
+        Q.write_jsonl(self.queue, [{**r, "priority_rank": 1}])
+        cands = self.c.get(URL).json()["review"]["prefill_candidates"]
+        llm = next(c for c in cands if c["extraction_method"] == "llm")
+        self.assertEqual(llm["auto_review"]["tier"], "GREEN")
+        ref = llm["evidence_reference"]
+        # 화면이 만드는 조건: 속성·연산자·값·근거 위치만 보내고 근거 문장·id는 서버가 만든다
+        cond = {"condition_type": "ELIGIBILITY", "field": "BUSINESS_AGE", "operator": "LTE", "value": 3,
+                "start_char": ref["start_char"], "end_char": ref["end_char"]}
+        res = self.put("verify", [cond], logic="AND")
+        self.assertEqual(res.status_code, 200, res.text)
+        g = res.json()["review"]["gold_conditions"][0]
+        self.assertEqual((g["raw_text"], g["value"], g["unit"]), ("창업 3년 이내", 3, "YEAR"))
 
     def test_non_admin_is_denied(self):
         self.role = "user"

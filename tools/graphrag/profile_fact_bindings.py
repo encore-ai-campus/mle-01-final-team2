@@ -6,6 +6,60 @@ identity, source wording, polarity, scope, and reference-date semantics.
 """
 
 PROFILE_FACT_BINDINGS = {
+    # N09's approved Hoengseong rule is evaluated only from an explicit
+    # registered headquarters/principal-worksite fact. The generic `region`
+    # profile field must never satisfy it.
+    "GOLD:EMYJWO5TQBC5OZTHFP3QXBFM": {
+        "notice_id": "BIZINFO:PBLN_000000000117630",
+        "source_evidence_quote": "기업 본사 또는 주사업장이 소재하여야 함",
+        "source_chunk_id": "BIZINFO:PBLN_000000000117630#att_benefit@f0-547:1",
+        "source_start_char": 318,
+        "source_end_char": 340,
+        "predicate_text": "기업 본사 또는 주사업장이 소재하여야 함",
+        "domain": "COMMON_REQUIRED",
+        "condition_type": "ELIGIBILITY",
+        "condition_role": "REQUIRED",
+        "polarity_contract": "GOLD_POSITIVE",
+        "negate": False,
+        "track_id": None,
+        "object_scope": "OTHER",
+        "applicability_scope": "사업자등록증명 또는 법인등기사항전부증명서 기준 본사 또는 주사업장",
+        "evaluation_phase": "APPLICATION",
+        "fulfillment_phase": "APPLICATION",
+        "requirement_kind": "CURRENT_STATE",
+        "fact_id": "business_site.registered_address",
+        "operator": "EQ",
+        "expected_value": "REGISTERED|REGION:5173000000",
+        "reference_date_basis": "PROFILE_DATE",
+        "accepted_source_kinds": ["APPLICANT_DECLARATION", "GOVERNMENT_VERIFICATION"],
+    },
+    # Service review for N02 treats the applicant's *registered business site*
+    # as a single provenance-aware fact. The legacy `region` field describes a
+    # general business location and must not satisfy this condition by itself.
+    "GOLD:HXW6HYKQAZ7PP3RDTYZVVJVO": {
+        "notice_id": "BIZINFO:PBLN_000000000120964",
+        "source_evidence_quote": "경주지역에 사업자등록된 사업장",
+        "source_chunk_id": "BIZINFO:PBLN_000000000120964#eligibility_api:0",
+        "source_start_char": 63,
+        "source_end_char": 79,
+        "predicate_text": "경주지역에 사업자등록된 사업장",
+        "domain": "COMMON_REQUIRED",
+        "condition_type": "ELIGIBILITY",
+        "condition_role": "REQUIRED",
+        "polarity_contract": "GOLD_POSITIVE",
+        "negate": False,
+        "track_id": None,
+        "object_scope": "OTHER",
+        "applicability_scope": "사업자등록된 대상 사업장",
+        "evaluation_phase": "APPLICATION",
+        "fulfillment_phase": "APPLICATION",
+        "requirement_kind": "CURRENT_STATE",
+        "fact_id": "business_site.registered_address",
+        "operator": "EQ",
+        "expected_value": "REGISTERED|REGION:4713000000",
+        "reference_date_basis": "PROFILE_DATE",
+        "accepted_source_kinds": ["APPLICANT_DECLARATION", "GOVERNMENT_VERIFICATION"],
+    },
     "V4A:37C485EF55D1BEE83408A37B": {
         "notice_id": "BIZINFO:PBLN_000000000126184",
         "source_evidence_quote": "- 신청일 현재 휴업 또는 폐업 중인 업체",

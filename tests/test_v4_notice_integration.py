@@ -74,7 +74,7 @@ def test_general_fact_validity_fails_unknown(validity):
 
 
 def test_binding_registry_is_disjoint():
-    assert len(binding_inventory())==19
+    assert len(binding_inventory())==21
 
 
 def test_cross_notice_context_conflict_blocks_before_evaluation():
@@ -292,6 +292,23 @@ def test_duplicate_sections_and_cross_domain_references_fail_preflight():
     result=preflight(n,ATOMS)
     assert result['duplicate_section_ids']==[existing['section_id']]
     assert any('domain differs' in p['reason'] for p in result['problems'])
+
+
+def test_preflight_does_not_require_explicitly_inactive_atoms():
+    notice = NOTICES[0]
+    inactive = {
+        "condition_id": "SYN:RETIRED-ATOM",
+        "notice_id": notice["notice_id"],
+        "domain": "COMMON_REQUIRED",
+        "active": False,
+    }
+    atoms = {**ATOMS, inactive["condition_id"]: inactive}
+    result = preflight(notice, atoms)
+    assert inactive["condition_id"] not in result["unreferenced_required_ids"]
+
+    atoms[inactive["condition_id"]]["active"] = True
+    result = preflight(notice, atoms)
+    assert inactive["condition_id"] in result["unreferenced_required_ids"]
 
 
 def test_unreviewed_section_and_root_omission_fail_closed():

@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import json
+import os
 import math
 from pathlib import Path
 
@@ -27,14 +28,32 @@ GOLD_ROOT = Path(__file__).resolve().parents[2] / "data" / "goldsets" / "conditi
 SERVICE_ROOT = Path(__file__).resolve().parents[2] / "data" / "reviews" / "requirements"
 NUMERIC = {"LT", "LTE", "GT", "GTE", "EQ"}
 FIELD_ATTR = {"BUSINESS_AGE": "business_age", "REPRESENTATIVE_AGE": "founder_age", "BUSINESS_LOCATION": "region",
+              "BUSINESS_REGISTRATION": "business_registration",
               # G-2(사용자 결정 2026-12-01, 팀 검토 전): 신청자 나이는 대표자 나이로 본다(팀원 나이는 입력이 없다)
-              "APPLICANT_AGE": "founder_age", "EMPLOYEE_COUNT": "employee_count", "REVENUE": "revenue"}
+              "APPLICANT_AGE": "founder_age", "APPLICANT_TYPE": "applicant_type", "EMPLOYEE_COUNT": "employee_count", "REVENUE": "revenue"}
 
 
 def _read(path: Path) -> list[dict]:
     if not path.exists():
         return []
     return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+AUTO_FILE = "auto_condition_gold.jsonl"  # tools/auto_review.py·requirement_review_queue.build가 쓴다(사람 검수 없는 자동 확인)
+
+
+def auto_enabled() -> bool:
+    """자동 확인 반영 스위치. 끄려면 AUTO_REVIEW=off(서버 .env)."""
+    return os.environ.get("AUTO_REVIEW", "on").strip().lower() not in ("off", "0", "false", "no")
+
+
+def _rows(root: Path, split: str) -> list[dict]:
+    """검수 반영 행. 서비스 폴더면 자동 확인 행도 붙인다. 사람이 검수한 공고가 있으면 그 공고의 자동 확인 행은 쓰지 않는다."""
+    rows = _read(root / split / "reviewed_condition_gold.jsonl")
+    if split != "service" or not auto_enabled():
+        return rows
+    human = {r["notice_id"] for r in rows}
+    return rows + [r for r in _read(root / split / AUTO_FILE) if r["notice_id"] not in human]
 
 
 def to_condition(g: dict, notice_id: str, resolve_region) -> dict | None:
@@ -52,7 +71,7 @@ def to_condition(g: dict, notice_id: str, resolve_region) -> dict | None:
             "polarity_contract": "GOLD_NEGATE" if g["condition_type"] == "EXCLUSION" else "GOLD_POSITIVE",
             "negate": g["condition_type"] == "EXCLUSION", "operator": op, "unit": g.get("unit"), "raw_value": val,
             "source_field": g["source_field"], "evidence": g["raw_text"], "reference_date_type": g.get("reference_date_type"),
-            "reference_date": g.get("reference_date"),
+            "reference_date": g.get("reference_date"), "verification_method": g.get("verification_method"),
             "evaluation_phase": g.get("evaluation_phase"), "fulfillment_phase": g.get("fulfillment_phase"),
             "requirement_kind": g.get("requirement_kind"), "applicability_scope": g.get("applicability_scope"),
             "track_id": g.get("track_id") or g.get("track"), "object_scope": g.get("object_scope"),
@@ -72,6 +91,11 @@ def to_condition(g: dict, notice_id: str, resolve_region) -> dict | None:
     elif attr == "business_type" and op in ("EQ", "IN") and val:
         labels = val if isinstance(val, list) else [val]
         cond["value"] = {"labels": [str(x).strip() for x in labels]}  # 판정 기준이 있는 유형(중소기업)만 평가기가 본다
+    elif attr == "applicant_type" and op in ("EQ", "IN") and val:
+        labels = val if isinstance(val, list) else [val]
+        cond["value"] = {"options": [str(x).strip() for x in labels]}
+    elif attr == "business_registration" and op == "EQ" and val is True:
+        cond["value"] = {"registered": True}
     elif attr == "region" and op in ("EQ", "IN", "NOT_IN") and val:
         labels = val if isinstance(val, list) else [val]
         ids = [resolve_region(str(x))[0] for x in labels]
@@ -100,6 +124,29 @@ def to_condition(g: dict, notice_id: str, resolve_region) -> dict | None:
         cond.update(value={"unsupported": True}, strength_basis="INVALID_REVIEW", strength_error=error)
     elif "strength" in g:
         cond.update(strength=g["strength"], strength_basis="REVIEWED_EXPLICIT", strength_evidence=g["strength_evidence"])
+    # A service condition may use an already-defined, server-owned profile-fact
+    # binding. Copy its reviewed evidence coordinates onto the evaluator row so
+    # the binding validator can fail closed if any source, scope, or polarity
+    # metadata differs. In particular, N02's registered address is not the
+    # legacy generic `region` fact.
+    from .profile_fact_bindings import PROFILE_FACT_BINDINGS
+    if g.get("gold_condition_id") in PROFILE_FACT_BINDINGS:
+        cond.update({
+            "attribute": "profile_fact",
+            "profile_fact_binding": True,
+            "condition_id": g.get("gold_condition_id"),
+            "source_evidence_quote": g.get("raw_text"),
+            "source_chunk_id": g.get("source_chunk_id"),
+            "source_start_char": g.get("source_start_char"),
+            "source_end_char": g.get("source_end_char"),
+            "predicate_text": g.get("predicate_text") or g.get("raw_text"),
+            "domain": g.get("domain"),
+            "condition_role": g.get("condition_role"),
+            "polarity_contract": g.get("polarity_contract") or cond["polarity_contract"],
+            "negate": cond["negate"],
+            "track_id": g.get("track_id") or g.get("track"),
+            "object_scope": g.get("object_scope"),
+        })
     return cond
 
 
@@ -163,6 +210,33 @@ def logic_tree_problems(node: dict, path: str = "root") -> list[str]:
     return out
 
 
+def _logic_tree_reviewed(node: dict, inherited_review: bool = False) -> bool:
+    """Only accept a relation whose full logical group path was explicitly reviewed.
+
+    Condition references inherit authorization from their enclosing reviewed group. A
+    group marked UNREVIEWED always blocks its subtree, even if a legacy record claims
+    the whole logic row was verified.
+    """
+    if node.get("node_type") == "CONDITION_REF":
+        return bool(node.get("condition_id"))
+    if node.get("node_type") != "LOGICAL_GROUP":
+        return False
+    status = node.get("review_status")
+    if status == "UNREVIEWED":
+        return False
+    reviewed = status == "VERIFIED" or inherited_review
+    children = node.get("children") or []
+    if not reviewed or not children:
+        return False
+    if node.get("operator") == "NOT" and len(children) != 1:
+        return False
+    if node.get("operator") in {"AND", "OR"} and len(children) < 2:
+        return False
+    if node.get("operator") not in LOGIC_OPERATORS:
+        return False
+    return all(_logic_tree_reviewed(child, reviewed) for child in children)
+
+
 def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), resolve_region=None,
          strict: bool = False) -> dict[str, dict]:
     """공고별 {"requirements": [{req_id, logic_tree, logic_basis, conditions}], "review": {...}}.
@@ -174,7 +248,7 @@ def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), res
     out: dict[str, dict] = {}
     for split in splits:
         logic = {r["notice_id"]: r for r in _read(root / split / "reviewed_logic_gold.jsonl")}
-        for row in _read(root / split / "reviewed_condition_gold.jsonl"):
+        for row in _rows(root, split):
             nid = row["notice_id"]
             source_conds = row["gold_conditions"] + row["missed_condition_candidates"]
             conds = [c for c in (to_condition(g, nid, resolve_region) for g in source_conds) if c]
@@ -183,7 +257,8 @@ def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), res
             # Unverified required candidates are retained as unknown facts instead of disappearing.
             for source in source_conds:
                 cid = source.get("gold_condition_id")
-                if (cid and cid not in by_id and source.get("condition_type") in ("ELIGIBILITY", "EXCLUSION")):
+                if (cid and cid not in by_id
+                        and source.get("condition_type") in ("ELIGIBILITY", "EXCLUSION", "UNCLASSIFIED")):
                     by_id[cid] = {"cond_id": cid, "notice_id": nid, "attribute": "unclassified", "strength": "soft",
                                   "gold": True, "negate": False, "polarity_contract": "UNKNOWN", "operator": None,
                                   "value": {"unsupported": True}, "raw_value": source.get("value"),
@@ -194,12 +269,18 @@ def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), res
                                   "conversion_status": "UNCONVERTED_UNKNOWN"}
             reqs = []
             lg = logic.get(nid)
+            logic_record_reviewed = bool(lg and lg.get("review_status") == "VERIFIED")
+            source_roots = (lg or {}).get("gold_logic_roots", [])
+            reviewed_roots = [tree for tree in source_roots
+                              if _logic_tree_reviewed(tree, logic_record_reviewed)]
+            unreviewed_logic_present = bool(source_roots) and len(reviewed_roots) != len(source_roots)
+            usable_roots = [] if unreviewed_logic_present else reviewed_roots
             problems = [p for i, x in enumerate((lg or {}).get("gold_logic_roots", []), 1) for p in logic_tree_problems(x, f"{nid}#R{i}")]
             if problems and strict:
                 raise ValueError("정답 논리 트리 모양 오류: " + "; ".join(problems))
-            if lg:
+            if usable_roots:
                 excluded_ids = {g["gold_condition_id"] for g in source_conds if g.get("condition_type") == "PREFERENCE"}
-                roots = [r for r in (_prune(x, set(by_id), excluded_ids) for x in lg["gold_logic_roots"]) if r is not None]
+                roots = [r for r in (_prune(x, set(by_id), excluded_ids) for x in usable_roots) if r is not None]
                 polarity_conflicts = set()
                 for tree in roots:
                     odd_not, even_not = _not_refs(tree)
@@ -253,15 +334,27 @@ def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), res
             # 조건 사이 관계를 정할 것이 없으면(검수 조건이 하나뿐이면) 논리 검수가 따로 필요 없다.
             # 검수 화면은 자격 조건이 2개 이상일 때만 AND/OR를 저장하므로(api/routers/reviews.py logic_roots),
             # 이 경우까지 명시 논리를 요구하면 조건 1개 공고는 검수해도 충족이 나올 수 없었다.
-            logic_reviewed = (bool(lg and lg.get("gold_logic_roots"))
-                              or (bool(reqs) and all(r["logic_basis"] == "single_condition" for r in reqs)))
+            logic_reviewed = (bool(usable_roots)
+                              or (not unreviewed_logic_present and not source_roots and bool(reqs)
+                                  and all(r["logic_basis"] == "single_condition" for r in reqs)))
             out[nid] = {"requirements": reqs, "review": {"split": split.upper(), "reviewer": row["reviewer"], "reviewed_at": row["reviewed_at"],
+                                                         "verification_method": row.get("verification_method") or "HUMAN",
                                                          "adjudication_status": row["adjudication_status"], "source_field": row["source_field"],
                                                          "logic_reviewed": logic_reviewed, "whole_notice_complete": row["whole_notice_conditions_complete"] is True,
+                                                         "unreviewed_logic_present": unreviewed_logic_present,
                                                          "eligibility_gate": row["whole_notice_conditions_complete"] is True and logic_reviewed and not problems
                                                             and not any(c.get("conversion_status") == "UNCONVERTED_UNKNOWN" for c in by_id.values()),
                                                          "unconverted_condition_ids": sorted(c["cond_id"] for c in by_id.values() if c.get("conversion_status") == "UNCONVERTED_UNKNOWN"),
                                                          "source_sha256": fingerprint(row.get("source_text"))}}
+            has_attachment_citation = any(c.get("source_artifact_ref") for c in source_conds)
+            if row.get("source_artifacts") or has_attachment_citation:
+                from .source_provenance import validate_official_source_review
+                out[nid]["review"].update({
+                    "source_validation_mode": "OFFICIAL_ATTACHMENT",
+                    "source_manifest": row.get("source_manifest"),
+                    "source_artifacts": row.get("source_artifacts"),
+                    "source_provenance": validate_official_source_review(row),
+                })
             if problems:  # 문제가 없으면 키를 만들지 않는다(지금 정답 v1.1은 0건이라 결과가 그대로다)
                 out[nid]["review"]["logic_problems"] = problems
     return out
@@ -308,7 +401,19 @@ def attach(notices: list[dict], gold: dict[str, dict]) -> int:
         if not g:
             continue
         reviewed, current = g["review"].get("source_sha256"), notice.get("eligibility_sha256")
-        if reviewed and current and reviewed != current:
+        if g["review"].get("source_validation_mode") == "OFFICIAL_ATTACHMENT":
+            provenance = g["review"].get("source_provenance") or {}
+            if not provenance.get("valid"):
+                notice["review_stale"] = {"reviewed_sha256": reviewed, "current_sha256": current,
+                                           "reviewed_at": g["review"].get("reviewed_at"),
+                                           "reason": provenance.get("reason", "official attachment verification failed")}
+                continue
+            # A reviewed official attachment is a separate source object from
+            # the operation summary. Keep both hashes visible; never overwrite
+            # either fingerprint, and require the attachment citations to pass.
+            g["review"]["summary_sha256_at_load"] = current
+            g["review"]["summary_matches_review_text"] = not (reviewed and current and reviewed != current)
+        elif reviewed and current and reviewed != current:
             notice["review_stale"] = {"reviewed_sha256": reviewed, "current_sha256": current, "reviewed_at": g["review"].get("reviewed_at")}
             continue
         notice.setdefault("_text_requirements_base", notice.get("text_requirements", "unparsed"))  # detach()가 되돌릴 값

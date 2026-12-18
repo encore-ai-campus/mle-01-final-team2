@@ -87,7 +87,7 @@ class SeededRouter:
         self.answer, self.inner, self.answer_calls = answer, inner, 0
 
     async def open_stream(self, role, messages):
-        if role == "answer":
+        if role in ("answer", "answer_notice"):  # 공고 질의 답변은 answer_notice(2026-12-18)
             self.answer_calls += 1
             if self.answer_calls == 1:
                 return _Handle(self.answer)
