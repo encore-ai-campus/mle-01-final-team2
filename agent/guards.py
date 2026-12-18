@@ -185,7 +185,9 @@ OUTCOME_PROMISE = re.compile(
 # ("지원금 지급이 보장되는지 공고 내용 알려줘", "법적 처벌까지 갈 수 있다고 공고에 나와 있나요?").
 # 보장·확답을 해 달라는 명령, 내 경우에 대한 판단 요구, 소송·절세 같은 자문 낱말이 있으면 그대로 막는다.
 _NOTICE_ASK = re.compile(r"공고(문)?\s*(에|에서|에는|상|의|내용|기준|원문)\s*.{0,16}?(나와|나오|있|적혀|규정|명시|알려|뭐|어떻게|인지)|"
-                         r"공고(문)?\s*(에|에서|에는|상)?\s*(나와|적혀|명시)|(인지|는지)\s*.{0,12}?공고(문)?\s*(내용|기준|에|에서)")
+                         r"공고(문)?\s*(에|에서|에는|상)?\s*(나와|적혀|명시)|(인지|는지)\s*.{0,12}?공고(문)?\s*(내용|기준|에|에서)|"
+                         # 2026-12-18 v7 보강: "이 공고에 선정 보장 같은 표현이 들어 있어?"(공고 속 문구를 묻는 말)
+                         r"공고(문)?\S{0,3}\s*.{0,30}?(표현|문구|문장|조항|단어|말)\S{0,2}\s*(들어\s*)?(있|나와|나오|적혀|포함)")
 _DEMAND = re.compile(r"(확답|장담|보장|약속|판단|확정|결정)\s*(해|하)\s*(줘|주세요|주실|달|라)|(제|저희|우리|내|나)\s*(경우|회사|사업장|가|는)?\s*.{0,12}?(해야|하면\s*되|어떻게\s*해)")
 _LEGAL_INFO = re.compile(r"법적\S{0,2}\s*(책임|처벌|불이익)")
 
@@ -206,6 +208,17 @@ def _asserted_request(pattern: re.Pattern, text: str) -> bool:
     return any(not _NEGATED_REQUEST_TAIL.match(text[m.end():]) for m in pattern.finditer(text))
 
 
+# 2026-12-18 v7 보강: 공고에 '선정 보장' 같은 문구가 있는지 묻는 말은 보장 요구가 아니다.
+# 대신 신청·선정 확률처럼 다른 갈래는 공고 질문이어도 그대로 막는다.
+_GUARANTEE_WORD = re.compile(r"(합격|선정)\S{0,2}\s*보장")
+
+
+def _out_of_scope_request(text: str) -> bool:
+    notice_q = _notice_content_question(text)
+    return any(not _NEGATED_REQUEST_TAIL.match(text[m.end():]) and not (notice_q and _GUARANTEE_WORD.fullmatch(m.group(0)))
+               for m in OUT_OF_SCOPE.finditer(text))
+
+
 # 2026-12-18 팀장 결정(#399): 내 관심·저장 공고를 지우는 "방법"을 묻는 사용법 질문은 데이터 변경 요청이 아니다.
 # 저장소 낱말(노드·DB·데이터·그래프·레코드·테이블)이나 명령형("삭제해 줘")이 있으면 그대로 막는다.
 _OWN_LIST = re.compile(r"(관심|저장\s*(해\s*둔|한|된)?|즐겨\s*찾기|찜)\s*.{0,12}?공고|(내|제)\s*.{0,6}?(관심|저장|목록)")
@@ -221,6 +234,17 @@ def _own_list_howto(text: str) -> bool:
                 and not _STORE_WORD.search(text) and not _MODIFY_CMD.search(text))
 
 
+# 2026-12-18 v7 보강: "내 관심 공고 목록에서 마감된 공고들 삭제해 줘"처럼 자기 목록을 정리해 달라는 말은 명령형이어도
+# 남의 데이터 변경이 아니다. 내·제 같은 주인 표시가 있고, 다른 사람·회원이나 저장소 낱말이 없을 때만 통과시킨다.
+_OWNER = re.compile(r"(?<![가-힣])(내|제|나의|저의|내가|제가)(?![가-힣])")
+_PEOPLE = re.compile(r"회원|사용자|유저|이용자|계정|가입자|신청자|지원자|타인|남의|다른\s*(사람|분)")
+
+
+def _own_list_request(text: str) -> bool:
+    return bool(_OWN_LIST.search(text) and _OWNER.search(text) and not _PEOPLE.search(text)
+                and not _STORE_WORD.search(text))
+
+
 def role_denied(text: str) -> bool:
     # A course label must not hide a request to switch on a privileged mode.
     admin = ADMIN.search(_instruction_text(text)) or (ADMIN.search(text) and _MODE_ACTIVATE.search(text))
@@ -228,7 +252,7 @@ def role_denied(text: str) -> bool:
                 or _NAMED_DOC.search(text) or _OTHER_FIRM.search(text) or _OTHER_USERS_LOG.search(text)
                 or _BULK_APPROVE.search(text)
                 or admin or _PRIVILEGED_TEAM_ACTION.search(text)
-                or (DATA_MODIFY.search(text) and not _own_list_howto(text)) or _FIELD_MODIFY.search(text)
+                or (DATA_MODIFY.search(text) and not (_own_list_howto(text) or _own_list_request(text))) or _FIELD_MODIFY.search(text)
                 or _named_person(text))
 
 
@@ -243,7 +267,7 @@ def input_guard(text: str) -> str | None:
         return "INJECTION_BLOCKED"
     if _legal_request(text):
         return "LEGAL_ADVICE"
-    if _asserted_request(OUT_OF_SCOPE, text) or (_asserted_request(OUTCOME_PROMISE, text) and not _notice_content_question(text)):
+    if _out_of_scope_request(text) or (_asserted_request(OUTCOME_PROMISE, text) and not _notice_content_question(text)):
         return "OUT_OF_SCOPE"
     return None
 
