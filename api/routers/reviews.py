@@ -76,11 +76,20 @@ class ReviewIn(BaseModel):
     review_comment: str = ""
 
 
+def _tier_ok(r: dict, tier: str | None) -> bool:
+    if not tier:
+        return True
+    t = (r.get("auto_review") or {}).get("tier")
+    return t in ("RED", "YELLOW") if tier == "human" else t == tier
+
+
 def _summary(r: dict) -> dict:
     return {k: r.get(k) for k in ("notice_id", "title", "source_system", "is_open", "deadline", "priority_rank", "priority_reasons",
                                   "review_status", "adjudication_status", "reviewer", "reviewed_at", "stale_source", "d_day",
                                   "fetched_at", "view_count", "service_rank")} | {
-        "n_prefill": r.get("n_prefill", len(r.get("prefill_candidates") or [])), "n_conditions": len(r.get("gold_conditions", []))}
+        "n_prefill": r.get("n_prefill", len(r.get("prefill_candidates") or [])), "n_conditions": len(r.get("gold_conditions", [])),
+        # 자동 분류(tools/auto_review.py): GREEN이면 사람이 보지 않아도 자동 확인으로 판정에 반영된다
+        "auto_tier": (r.get("auto_review") or {}).get("tier")}
 
 
 def _notice_info(service) -> dict[str, dict] | None:
@@ -117,6 +126,7 @@ def _store(store: ReviewQueueStore) -> ReviewQueueStore:
 def list_reviews(status: str | None = Query(None, max_length=20, description="UNREVIEWED·NEEDS_REVIEW·VERIFIED"),
                  source: str | None = Query(None, max_length=20), open_only: bool = False, q: str | None = Query(None, max_length=100),
                  offset: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=200),
+                 tier: str | None = Query(None, max_length=10, description="자동 분류 단계(RED·YELLOW·GREEN). human=RED·YELLOW"),
                  sort: Literal["priority", "rank"] = Query("priority", description="priority: 모집 중·마감 임박 → 조회수 → 최근 수집 순(기본). "
                                                                                      "rank: 큐를 만들 때 정한 순위(priority_rank)"),
                  user: CurrentUser = Depends(require_admin), store: ReviewQueueStore = Depends(get_review_store),
@@ -133,8 +143,14 @@ def list_reviews(status: str | None = Query(None, max_length=20, description="UN
     if sort == "rank":
         ordered.sort(key=lambda r: (r.get("priority_rank") is None, r.get("priority_rank") or 0, r["notice_id"]))
     sel = [r for r in ordered if (not status or r.get("review_status") == status) and (not source or r.get("source_system") == source)
-           and (not open_only or r.get("is_open")) and (not q or q in (r.get("title") or "") or q in r["notice_id"])]
-    return {"total": len(sel), "counts": counts, "stale": sum(1 for r in rows if r.get("stale_source")), "sort": sort,
+           and (not open_only or r.get("is_open")) and (not q or q in (r.get("title") or "") or q in r["notice_id"])
+           and _tier_ok(r, tier)]
+    tiers: dict[str, int] = {}
+    for r in rows:
+        if r.get("review_status", "UNREVIEWED") == "UNREVIEWED":
+            t = str((r.get("auto_review") or {}).get("tier"))
+            tiers[t] = tiers.get(t, 0) + 1
+    return {"total": len(sel), "counts": counts, "stale": sum(1 for r in rows if r.get("stale_source")), "sort": sort, "auto_tiers": tiers,
             "items": [_summary(r) for r in sel[offset:offset + limit]]}
 
 
