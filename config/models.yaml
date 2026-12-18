@@ -54,6 +54,23 @@ providers:
     reasoning_effort_env: OPENAI_REASONING_EFFORT
     capabilities:
       json_schema: false              # 프롬프트 JSON + Pydantic 검증 + 1회 재시도(vLLM과 같은 경로)
+  vllm_notice:
+    # 공고 질의 답변 전용(2026-12-18 팀장 결정, 선택지 A). 같은 vLLM 서버의 기본 모델 이름으로 부른다.
+    # 파인튜닝 LoRA(qwen35-v3-r16)는 조건 추출 예시로만 학습해 답 없는 질문 거절이 약하다(기본 0.958 vs 파인튜닝 0.833).
+    # 되돌리기: 서버 .env에 VLLM_NOTICE_MODEL=<VLLM_MODEL과 같은 값>을 넣고 배포 재실행
+    type: openai_compat
+    base_url_env: VLLM_BASE_URL
+    model: Qwen/Qwen3.5-9B
+    model_env: VLLM_NOTICE_MODEL
+    api_key_env: VLLM_API_KEY
+    timeout_s_env: VLLM_TIMEOUT_S
+    data_policy: self_hosted
+    data_policy_env: VLLM_DATA_POLICY
+    chat_template_kwargs:
+      enable_thinking: false
+    capabilities:
+      json_schema: false
+    structured_output_env: VLLM_STRUCTURED_OUTPUT
   rule_template:
     type: template                    # 모델 없이 판정·요건 목록만(설명 없음, outcome=degraded)
     data_policy: self_hosted
@@ -62,6 +79,9 @@ roles:
   answer:
     primary: vllm_primary
     fallbacks: [vllm_alt, openai_default, rule_template]
+  answer_notice:      # 공고 질의 답변(agent/agents/notice_qa.py). 기본 9B 먼저, 안 되면 운영 답변 경로와 같은 순서
+    primary: vllm_notice
+    fallbacks: [vllm_primary, vllm_alt, openai_default, rule_template]
   extract:
     primary: vllm_primary
     fallbacks: [vllm_alt, openai_default]

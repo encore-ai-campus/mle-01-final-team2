@@ -1457,7 +1457,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         messages = [{"role": "system", "content": system},
                     {"role": "user", "content": f"<sources>{json.dumps(sources, ensure_ascii=False)}</sources>\n질문: {s.get('question', '')}"}]
         try:
-            h = await router.open_stream("answer", messages)
+            # 공고 질의 답변은 기본 9B로(2026-12-18 팀장 결정, 선택지 A: 파인튜닝 LoRA의 거절 약화). config/models.yaml answer_notice
+            h = await router.open_stream("answer_notice", messages)
         except (AllProvidersFailed, LLMError) as e:
             return _extractive(s, type(e).__name__)
         queue: deque[tuple[str, asyncio.Task | None]] = deque()

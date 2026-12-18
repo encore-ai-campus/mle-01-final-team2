@@ -228,6 +228,8 @@ def build_router(models: dict[str, tuple[str, str]], log: list[dict]):
                                                    timeout_s=5.0)
             names.append(name)
         roles[role] = names + (["rule_template"] if role == "answer" else [])
+    # 공고 질의 답변(answer_notice, 2026-12-18 선택지 A)은 운영에서 기본 9B → 답변 체인 순서다. 장애 주입에서는 answer와 같은 provider를 쓴다
+    roles["answer_notice"] = list(roles["answer"])
     return LLMRouter(providers, roles, fail_threshold=3, cooldown_s=30.0)
 
 
