@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import json
+import os
 import math
 from pathlib import Path
 
@@ -38,6 +39,23 @@ def _read(path: Path) -> list[dict]:
     return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
+AUTO_FILE = "auto_condition_gold.jsonl"  # tools/auto_review.py·requirement_review_queue.build가 쓴다(사람 검수 없는 자동 확인)
+
+
+def auto_enabled() -> bool:
+    """자동 확인 반영 스위치. 끄려면 AUTO_REVIEW=off(서버 .env)."""
+    return os.environ.get("AUTO_REVIEW", "on").strip().lower() not in ("off", "0", "false", "no")
+
+
+def _rows(root: Path, split: str) -> list[dict]:
+    """검수 반영 행. 서비스 폴더면 자동 확인 행도 붙인다. 사람이 검수한 공고가 있으면 그 공고의 자동 확인 행은 쓰지 않는다."""
+    rows = _read(root / split / "reviewed_condition_gold.jsonl")
+    if split != "service" or not auto_enabled():
+        return rows
+    human = {r["notice_id"] for r in rows}
+    return rows + [r for r in _read(root / split / AUTO_FILE) if r["notice_id"] not in human]
+
+
 def to_condition(g: dict, notice_id: str, resolve_region) -> dict | None:
     """정답 조건 하나 -> 평가기 조건. 옮기지 않는 조건은 None."""
     if g.get("review_status") != "VERIFIED" or g["condition_type"] not in ("ELIGIBILITY", "EXCLUSION"):
@@ -53,7 +71,7 @@ def to_condition(g: dict, notice_id: str, resolve_region) -> dict | None:
             "polarity_contract": "GOLD_NEGATE" if g["condition_type"] == "EXCLUSION" else "GOLD_POSITIVE",
             "negate": g["condition_type"] == "EXCLUSION", "operator": op, "unit": g.get("unit"), "raw_value": val,
             "source_field": g["source_field"], "evidence": g["raw_text"], "reference_date_type": g.get("reference_date_type"),
-            "reference_date": g.get("reference_date"),
+            "reference_date": g.get("reference_date"), "verification_method": g.get("verification_method"),
             "evaluation_phase": g.get("evaluation_phase"), "fulfillment_phase": g.get("fulfillment_phase"),
             "requirement_kind": g.get("requirement_kind"), "applicability_scope": g.get("applicability_scope"),
             "track_id": g.get("track_id") or g.get("track"), "object_scope": g.get("object_scope"),
@@ -230,7 +248,7 @@ def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), res
     out: dict[str, dict] = {}
     for split in splits:
         logic = {r["notice_id"]: r for r in _read(root / split / "reviewed_logic_gold.jsonl")}
-        for row in _read(root / split / "reviewed_condition_gold.jsonl"):
+        for row in _rows(root, split):
             nid = row["notice_id"]
             source_conds = row["gold_conditions"] + row["missed_condition_candidates"]
             conds = [c for c in (to_condition(g, nid, resolve_region) for g in source_conds) if c]
@@ -320,6 +338,7 @@ def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), res
                               or (not unreviewed_logic_present and not source_roots and bool(reqs)
                                   and all(r["logic_basis"] == "single_condition" for r in reqs)))
             out[nid] = {"requirements": reqs, "review": {"split": split.upper(), "reviewer": row["reviewer"], "reviewed_at": row["reviewed_at"],
+                                                         "verification_method": row.get("verification_method") or "HUMAN",
                                                          "adjudication_status": row["adjudication_status"], "source_field": row["source_field"],
                                                          "logic_reviewed": logic_reviewed, "whole_notice_complete": row["whole_notice_conditions_complete"] is True,
                                                          "unreviewed_logic_present": unreviewed_logic_present,

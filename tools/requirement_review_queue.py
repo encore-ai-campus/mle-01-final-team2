@@ -354,7 +354,7 @@ def service_order(rows: list[dict], info: dict[str, dict] | None, today: str) ->
 
 # ---------- 큐 만들기 ----------
 def queue_row(notice: dict, chunks: list[dict], is_open: bool, today: str, proposals: list[dict] | None = None,
-              extract=None, focus: bool = False) -> dict | None:
+              extract=None, focus: bool = False, policy: dict | None = None) -> dict | None:
     source_text, segments = compose_source(chunks)
     if not source_text:
         return None
@@ -362,7 +362,7 @@ def queue_row(notice: dict, chunks: list[dict], is_open: bool, today: str, propo
     cands = rule_prefill(nid, notice.get("source", ""), source_text, segments, extract)
     llm, unanchored = proposal_prefill(nid, source_text, proposals or [])
     key, reasons = priority(notice, is_open, today, focus)
-    return {"schema_version": SCHEMA_VERSION, "record_type": "requirement_service_review", "dataset_split": "SERVICE",
+    row = {"schema_version": SCHEMA_VERSION, "record_type": "requirement_service_review", "dataset_split": "SERVICE",
             "notice_id": nid, "title": notice.get("title"), "source_system": notice.get("source"),
             "detail_url": notice.get("detail_url"), "is_open": is_open, "deadline": notice.get("deadline"),
             "priority_reasons": reasons, "_sort": list(key),
@@ -371,6 +371,10 @@ def queue_row(notice: dict, chunks: list[dict], is_open: bool, today: str, propo
             "gold_conditions": [], "missed_condition_candidates": [], "gold_logic_roots": [],
             "whole_notice_conditions_complete": False, "review_status": "UNREVIEWED", "adjudication_status": "PENDING",
             "reviewer": None, "reviewed_at": None, "review_comment": "", "stale_source": False}
+    if policy is not None:  # 자동 분류(tools/auto_review.py): 후보·행에 단계(GREEN·YELLOW·RED)를 붙인다
+        from tools.auto_review import triage_row
+        triage_row(row, policy)
+    return row
 
 
 def touched(row: dict) -> bool:
@@ -423,6 +427,8 @@ def build(engine=None, *, open_only: bool = False, limit: int | None = None, pro
         proposals_path = PROPOSALS_DIR
     proposals = load_proposals(proposals_path)
     focus = pilot_ids()
+    from tools.auto_review import load_policy, write_auto
+    policy = load_policy()
     rows, skipped = [], Counter()
     for n in engine.notices:
         if n.get("text_requirements", "unparsed") == "reviewed":
@@ -432,7 +438,8 @@ def build(engine=None, *, open_only: bool = False, limit: int | None = None, pro
         if open_only and not is_open and n["notice_id"] not in focus:
             skipped["closed"] += 1
             continue
-        row = queue_row(n, by.get(n["notice_id"], []), is_open, today, proposals.get(n["notice_id"]), focus=n["notice_id"] in focus)
+        row = queue_row(n, by.get(n["notice_id"], []), is_open, today, proposals.get(n["notice_id"]), focus=n["notice_id"] in focus,
+                        policy=policy)
         if row is None:
             skipped["no_source_text"] += 1
             continue
@@ -442,12 +449,20 @@ def build(engine=None, *, open_only: bool = False, limit: int | None = None, pro
         rows = rows[:limit]
     merged, stats = merge(rows, read_jsonl(queue))
     write_jsonl(queue, merged)
+    try:
+        (queue.parent / SERVICE_SPLIT).mkdir(parents=True, exist_ok=True)
+        auto = write_auto(merged, queue.parent / SERVICE_SPLIT, policy)
+    except OSError as e:  # 자동 확인 파일을 못 써도 검수 큐는 그대로 낸다(엔진은 옛 파일·사람 검수만 읽는다)
+        auto = {"policy": policy.get("version"), "enabled": False, "untouched_rows": None, "row_tiers": {}, "auto_rows": 0,
+                "auto_conditions": 0, "human_needed": None, "rejected_count": 0, "error": type(e).__name__}
     report = {"built_at": datetime.now().isoformat(timespec="seconds"), "queue": str(queue.relative_to(ROOT)) if queue.is_relative_to(ROOT) else str(queue),
               "rows": len(merged), "candidates_this_run": len(rows), "skipped": dict(skipped), "merge": dict(stats),
               "prefill": dict(Counter(c["extraction_method"] for r in rows for c in r["prefill_candidates"])),
               "prefill_unanchored_llm": sum(r["prefill_unanchored"] for r in rows),
               "by_source": dict(Counter(r["source_system"] for r in rows)), "open": sum(r["is_open"] for r in rows),
-              "pilot_first": sum(1 for r in rows if r["notice_id"] in focus)}
+              "pilot_first": sum(1 for r in rows if r["notice_id"] in focus),
+              "auto_review": {k: auto[k] for k in ("policy", "enabled", "untouched_rows", "row_tiers", "auto_rows", "auto_conditions",
+                                                   "human_needed", "rejected_count", "error") if k in auto}}
     (queue.parent / "queue_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return report
 

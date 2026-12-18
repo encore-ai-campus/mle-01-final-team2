@@ -402,7 +402,8 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
     """검수 정답에서 온 조건(`gold_bridge.to_condition`). 제외 조건(negate)은 '해당함'을 요건 불충족으로 뒤집는다."""
     refs = refs or reference_dates(None)
     a, v = cond["attribute"], cond["value"]
-    base = _base(cond, flags=["gold"])
+    # 자동 확인 조건(tools/auto_review.py, verification_method=AUTO)은 화면에 '자동 확인'으로 따로 보인다
+    base = _base(cond, flags=["gold", "auto"] if cond.get("verification_method") == "AUTO" else ["gold"])
     base["strength"] = "hard" if region_location_hard(cond, opts) else gold_strength(a, opts)
     if cond.get("strength_basis") == "REVIEWED_EXPLICIT" and cond.get("strength") in ("hard", "soft"):
         base["strength"] = cond["strength"]
