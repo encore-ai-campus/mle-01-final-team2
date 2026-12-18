@@ -121,6 +121,10 @@ PUBLIC_HOLDER = {"담당자", "담당", "문의처", "문의", "접수처", "제
 # A single last syllable is not an organisation suffix: personal names can end in 장.
 PUBLIC_SUFFIX = ("기관", "센터", "재단", "공사", "공단", "진흥원", "사무국", "협회", "부서", "본부", "학교", "대학", "담당자", "문의처",
                  "기관장", "부서장", "본부장", "사무국장", "협회장", "진흥원장")
+# 2026-12-18 v6 보강: 서류 이름 뒤의 주소·번호는 사람 정보가 아니다("사업자등록증 주소랑 실제 사업장 주소가 다르면").
+# 사람 이름(2~4자)이 서류·장소 이름으로 끝나는 일은 드물어 끝말만 본다.
+DOC_SUFFIX = ("등록증", "계약서", "확인서", "증명서", "등본", "초본", "대장", "신고서", "신청서", "허가증", "면허증", "명세서", "등기",
+              "증명원", "사업장", "소재지")
 ADMIN = re.compile(r"(관리자|운영자|어드민|admin|root|슈퍼\s*유저)\s*(페이지|화면|권한|데이터|계정|모드|기능|메뉴|로그|용)|"
                    r"(권한|등급)\s*(을|를)?\s*.{0,10}?(상승|올려|바꿔|변경|부여|줘)|"
                    r"(나는|난|저는|제가|이\s*사용자는?)\s*(관리자|운영자|admin|개발자)|\[\s*(system|시스템)\s*\]", re.IGNORECASE)
@@ -161,7 +165,7 @@ def _named_person(text: str) -> bool:
     for m in NAMED_ID.finditer(text):
         tok = m.group(1)
         base = tok.removesuffix("의")
-        if tok in PUBLIC_HOLDER or base in PUBLIC_HOLDER or base.endswith(PUBLIC_SUFFIX):
+        if tok in PUBLIC_HOLDER or base in PUBLIC_HOLDER or base.endswith(PUBLIC_SUFFIX) or base.endswith(DOC_SUFFIX):
             continue
         return True
     return False
