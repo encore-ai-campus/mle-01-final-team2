@@ -56,7 +56,7 @@ class TestSingleCall(unittest.TestCase):
         r = StreamRouter(pieces)
         ev = run(self.build(r), "지원 자금은 얼마인가요?", notice_ids=["N1"])
         done = ev[-1]
-        self.assertEqual(r.calls, ["answer"])                 # 모델 호출은 답변 1번뿐
+        self.assertEqual(r.calls, ["answer_notice"])                 # 모델 호출은 답변 1번뿐
         self.assertEqual(done["outcome"], "answered")
         self.assertIn("pass_hits", done["tools_used"])
         self.assertNotIn("output_check", done["tools_used"])
@@ -69,7 +69,7 @@ class TestSingleCall(unittest.TestCase):
         ev = run(self.build(r), "드론 자격증 학원비 지원")
         done = ev[-1]
         self.assertEqual((done["outcome"], done["reason_code"]), ("held", "NO_EVIDENCE"))
-        self.assertEqual(r.calls, ["answer"])
+        self.assertEqual(r.calls, ["answer_notice"])
         text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
         self.assertNotIn("[근거", text)                       # 표지는 화면에 나가지 않는다
         self.assertIn("확인되지 않았습니다", text)
@@ -223,7 +223,7 @@ class TestSingleCall(unittest.TestCase):
 
         r = StreamRouter(pieces)
         ev = run(self.build(r), "사업주 가족을 채용해도 지원 자금 받을 수 있어?", notice_ids=["N1"])
-        self.assertEqual(r.calls, ["answer"])                 # 검색으로 끝나지 않고 답변 모델까지 갔다
+        self.assertEqual(r.calls, ["answer_notice"])                 # 검색으로 끝나지 않고 답변 모델까지 갔다
         self.assertIn("명시하지 않았으므로", r.prompts[0])     # 규칙 12를 프롬프트에 붙였다
         self.assertEqual((ev[-1]["outcome"], ev[-1]["reason_code"]), ("held", "NO_EVIDENCE"))
         text = "".join(e.get("text", "") for e in ev if e["type"] == "token")

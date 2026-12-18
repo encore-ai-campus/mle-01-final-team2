@@ -38,7 +38,8 @@ from .providers import (
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = REPO / "config" / "models.yaml"
-EXTERNAL_FORBIDDEN_ROLES = {"answer"}
+# answer_notice: 공고 질의 답변(2026-12-18 팀장 결정, 선택지 A). 외부 모델 허용 범위는 answer와 같다
+EXTERNAL_FORBIDDEN_ROLES = {"answer", "answer_notice"}
 
 _LLM_METRICS: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("jiwongak_llm_metrics", default=None)
 
@@ -421,6 +422,10 @@ def external_answer_roles(cfg: Mapping[str, Any], env: Mapping[str, str]) -> set
         allow.add("answer")
     if env.get("LLM_DENY_EXTERNAL_ANSWER", "").strip().lower() in _TRUE:
         allow.discard("answer")
+    if "answer" in allow:  # 공고 질의 답변(answer_notice)은 답변(answer)과 같은 허용 범위
+        allow.add("answer_notice")
+    else:
+        allow.discard("answer_notice")
     return allow
 
 
