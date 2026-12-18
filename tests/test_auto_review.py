@@ -88,11 +88,68 @@ def test_type_list_is_red():
     assert _llm(row)[0]["auto_review"]["tier"] == ar.RED
 
 
-def test_unanchored_llm_is_red():
-    row = _row("○ 지원대상 : 시흥시 소재 중소기업", [("BUSINESS_LOCATION", "EQ", "시흥시", "시흥시")])
+def test_unanchored_llm_is_quick_check_not_auto():
+    row = _row("○ 지원대상 : 시흥시 소재 중소기업", BOTH)
     _llm(row)[0]["anchored"] = False
     ar.triage_row(row, POLICY)
+    assert _llm(row)[0]["auto_review"]["tier"] == ar.YELLOW  # v2: 원문이 애매한 게 아니라 빠른 확인
+    assert ar.auto_row(row) is None
+
+
+IN_POLICY = {"version": "test", "green_groups": {**POLICY["green_groups"], "LOCATION|agree_in": {}, "TYPE|agree_in": {}}}
+
+
+def test_or_inside_in_candidate_is_captured():
+    """'서울 또는 경기 소재'는 9B가 IN[서울, 경기]로 잡았고 규칙이 둘을 따로 찾았다 → 일치(정책이 켠 경우만 GREEN)."""
+    row = _row("○ 지원대상 : 서울 또는 경기 소재 중소기업",
+               [("BUSINESS_LOCATION", "IN", ["서울특별시", "경기도"], "서울 또는 경기"), ("BUSINESS_TYPE", "EQ", "중소기업", "중소기업")])
+    assert ar.triage_row(row, IN_POLICY)["tier"] == ar.GREEN
+    loc = [c for c in _llm(row) if c["attribute"] == "BUSINESS_LOCATION"][0]["auto_review"]
+    assert loc["class"] == "LOCATION|agree_in"
+    auto = ar.auto_row(row)  # 근거 안의 '또는'은 묶음 논리 검사에서도 뺀다
+    assert auto is not None and check_row(auto) == []
+    row2 = _row("○ 지원대상 : 서울 또는 경기 소재 중소기업",
+                [("BUSINESS_LOCATION", "IN", ["서울특별시", "경기도"], "서울 또는 경기"), ("BUSINESS_TYPE", "EQ", "중소기업", "중소기업")])
+    assert ar.triage_row(row2, POLICY)["tier"] == ar.YELLOW  # 운영 정책은 아직 IN을 켜지 않았다
+
+
+def test_or_outside_in_candidate_still_red():
+    row = _row("○ 지원대상 : 서울 또는 경기 소재 중소기업 또는 예비창업자",
+               [("BUSINESS_LOCATION", "IN", ["서울특별시", "경기도"], "서울 또는 경기")])
+    ar.triage_row(row, IN_POLICY)
     assert _llm(row)[0]["auto_review"]["tier"] == ar.RED
+
+
+def test_single_value_when_line_has_or_is_red():
+    row = _row("○ 지원대상 : 서울 또는 경기 소재 중소기업", [("BUSINESS_LOCATION", "EQ", "서울특별시", "서울")])
+    ar.triage_row(row, IN_POLICY)
+    assert _llm(row)[0]["auto_review"]["tier"] == ar.RED
+
+
+def test_priority_support_term_is_not_preference():
+    row = _row("○ 지원대상 : 시흥시 소재 우선지원대상기업 중 중소기업", BOTH)
+    assert ar.triage_row(row, POLICY)["tier"] == ar.GREEN
+    row2 = _row("○ 지원대상 : 시흥시 소재 중소기업(100인 미만 우선 선정)", BOTH)
+    assert ar.triage_row(row2, POLICY)["tier"] == ar.RED
+
+
+def test_hope_is_risky_only_for_location():
+    row = _row("○ 지원대상 : 시흥시 내 창업을 희망하는 자", [("BUSINESS_LOCATION", "EQ", "시흥시", "시흥시")])
+    ar.triage_row(row, POLICY)
+    assert _llm(row)[0]["auto_review"]["tier"] == ar.RED
+    row2 = _row("○ 지원대상 : 스마트공장 구축을 희망하는 중소기업", [("BUSINESS_TYPE", "EQ", "중소기업", "중소기업")])
+    ar.triage_row(row2, POLICY)
+    assert _llm(row2)[0]["auto_review"]["tier"] == ar.GREEN
+
+
+def test_footnote_follows_note_line():
+    ok = _row("○ 지원대상 : 시흥시 소재 중소기업\\*\n\\* 중소기업기본법 제2조에 따른 기업", BOTH)
+    assert ar.triage_row(ok, POLICY)["tier"] == ar.GREEN
+    bad = _row("○ 지원대상 : 시흥시 소재 중소기업\\*\n\\* 단, 중견기업도 신청 가능", BOTH)
+    assert ar.triage_row(bad, POLICY)["tier"] == ar.RED
+    note = _row("○ 지원대상 : 소상공인\n\\* 시흥시 소재 중소기업도 지원", BOTH)
+    ar.triage_row(note, POLICY)
+    assert any(c["auto_review"]["tier"] == ar.RED for c in _llm(note))  # 각주 줄 자체의 조건
 
 
 def test_write_auto_skips_touched_rows(tmp_path):

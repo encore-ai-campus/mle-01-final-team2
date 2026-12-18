@@ -4,7 +4,8 @@
 - GREEN  자동 확인. 9B 후보가 원문 위치가 확실하고, 규칙 후보와 속성·연산자·값이 같고, 근처에 '또는·예외·우대' 같은
          해석이 갈리는 표현이 없고, 정책(`config/auto_review_policy.json`)이 측정으로 켠 종류다. 사람이 보지 않는다
 - YELLOW 빠른 확인. 판정에 쓰는 조건인데 GREEN 조건을 다 채우지 못했다(한쪽만 찾음, 정책이 아직 안 켠 종류)
-- RED    사람 검수 필수. 위치가 불확실하거나, 값을 해석할 수 없거나, 해석이 갈리는 표현이 붙었거나, 두 후보가 충돌한다
+- RED    사람 검수 필수. 원문 위치가 맞지 않거나, 해석이 갈리는 표현이 붙었거나, 두 후보가 충돌한다
+         (v2: 위치를 하나로 못 정함·값 해석 불가는 원문이 애매한 게 아니라 YELLOW)
 판정에 쓰지 않는 후보(정성 자격·서류·법령 인용 등)는 INFO로 두고 단계 계산에서 뺀다.
 
 안전장치
@@ -55,8 +56,18 @@ OPS = {"LT", "LTE", "GT", "GTE", "EQ", "IN"}
 RISK = re.compile(r"또는|이거나|혹은|중\s*하나|어느\s*하나|하나\s*이상|\bor\b|및/또는|"
                   r"단[,\s]|다만|예외|제외하고|제외한|불구하고|"
                   r"우대|가점|우선|권장|선호|"
-                  r"예정|준비\s*중|희망|가능|이전할|이전\s*예정|"
+                  r"예정|준비\s*중|가능|이전할|이전\s*예정|"
                   r"등\s*[)\]]|외\s*\d|\*", re.IGNORECASE)
+# v2(2026-12-18 오후, 운영 큐 RED 사유 점검): 오탐을 줄인다
+# - '우선지원대상기업'은 고용보험 용어라 우선 선정(우대)이 아니다
+# - '희망'은 지역 조건에서만 위험하다('도내 창업을 희망하는' = 아직 그 지역에 없음). 유형·나이·업력에는 목적 표현이다
+# - 각주 표시(*)는 각주 줄을 따라가 그 내용으로 판단한다. 후보 줄이 각주 자체면 지금처럼 RED
+RISK_TERMS = re.compile(r"우선\s*지원\s*대상")
+LOCATION_RISK = re.compile(r"희망")
+FOOT_MARK = re.compile(r"\^?\(\\?\*[^)]*\)|\\?\*+")
+FOOT_LINE = re.compile(r"^\s*[-#>|\s]*\\?\*")
+# 묶음 후보(IN) 근거 안의 '또는'은 값 목록으로 이미 잡혔다(예: '서울 또는 경기 소재' → IN[서울, 경기])
+OR_IN_SPAN = re.compile(r"및/또는|또는|이거나|혹은|\bor\b", re.IGNORECASE)
 # 지역 조건인데 시·도보다 좁은 구역(밀집지역·산업단지·특구 등)을 가리키면 시·도 이름만으로 판정하면 안 된다(측정 2026-12-18, 울산 밀집지역)
 NARROW_AREA = re.compile(r"밀집|단지|특구|지구|구역|권역|클러스터|입주|센터\s*내|캠퍼스")
 # 묶음 논리 표현. 자격 구역 어디에든 있으면 자동 확인 조건 하나로 '신청 불가'를 내지 않는다(다른 줄이 대안일 수 있다)
@@ -159,6 +170,16 @@ def overlaps(a: tuple[int, int] | None, b: tuple[int, int] | None) -> bool:
     return bool(a and b and a[0] < b[1] and b[0] < a[1])
 
 
+def part_of(small: dict, big: dict) -> bool:
+    """small의 값이 9B 묶음 후보 big(IN)의 값 안에 다 들어간다(예: 규칙 '서울' ⊂ 9B IN[서울, 경기])."""
+    if big.get("extraction_method") != "llm" or canon_op(big) != "IN" or small is big:
+        return False
+    if group(small) != group(big) or small.get("condition_type") != big.get("condition_type"):
+        return False
+    vs, vb = canon_values(small), canon_values(big)
+    return bool(vs and vb) and set(vs) <= set(vb) and canon_op(small) in ("EQ", "IN")
+
+
 def same_condition(a: dict, b: dict) -> bool:
     """속성 묶음·연산자·값이 같다(근거 위치는 따로 본다)."""
     ga, gb = group(a), group(b)
@@ -166,6 +187,44 @@ def same_condition(a: dict, b: dict) -> bool:
         return False
     va, vb = canon_values(a), canon_values(b)
     return va is not None and va == vb and canon_op(a) == canon_op(b)
+
+
+def footnotes_after(text: str, hi: int, max_lines: int = 8) -> list[str]:
+    """후보 줄 아래 가까운 각주 줄(별표로 시작)."""
+    out, pos = [], hi
+    for _ in range(max_lines):
+        if pos < 0 or pos >= len(text):
+            break
+        nxt = text.find("\n", pos + 1)
+        line = text[pos + 1: len(text) if nxt < 0 else nxt]
+        if FOOT_LINE.match(line):
+            out.append(line)
+        pos = nxt
+    return out
+
+
+def mask_or_in_span(line: str, lo: int, sp: tuple[int, int]) -> str:
+    """줄에서 후보 근거 안의 '또는' 류만 지운다(위치는 그대로)."""
+    a, b = max(sp[0] - lo, 0), min(sp[1] - lo, len(line))
+    if a >= b:
+        return line
+    return line[:a] + OR_IN_SPAN.sub(lambda m: " " * len(m.group(0)), line[a:b]) + line[b:]
+
+
+def risk_text(c: dict, text: str, line: str, lo: int, sp: tuple[int, int], cands: list[dict] = ()) -> str:
+    """위험 표현을 찾을 글: 후보 줄(+각주). 용어와, 같은 줄 9B 묶음 후보(IN) 근거 안의 '또는'은 뺀다."""
+    for o in [c, *cands]:
+        osp = span(o)
+        if (o is c or o.get("extraction_method") == "llm") and osp and canon_op(o) == "IN" and lo <= osp[0] < lo + len(line):
+            line = mask_or_in_span(line, lo, osp)
+    if FOOT_LINE.match(line):  # 후보가 각주 줄에 있으면 별표가 위험 표현으로 남는다
+        body = line
+    elif FOOT_MARK.search(line):
+        notes = [FOOT_MARK.sub(" ", x) for x in footnotes_after(text, lo + len(line))]
+        body = FOOT_MARK.sub(" ", line) + "\n" + "\n".join(notes)
+    else:
+        body = line
+    return RISK_TERMS.sub(" ", body)
 
 
 def header_of(text: str, s: int, max_lines: int = 8) -> str:
@@ -209,14 +268,18 @@ def classify(c: dict, text: str, cands: list[dict], policy: dict) -> dict:
         return {"tier": INFO, "reasons": ["판정에 쓰지 않는 조건"]}
     sp = span(c)
     if c.get("extraction_method") == "llm" and not c.get("anchored"):
-        return {"tier": RED, "reasons": ["근거 위치가 원문에서 하나로 정해지지 않음"]}
+        # v2: 원문이 애매한 게 아니라 기계가 못 맞춘 것이라 빠른 확인(사람이 위치를 찍는다)
+        return {"tier": YELLOW, "reasons": ["근거 위치가 원문에서 하나로 정해지지 않음"]}
     if sp is None or (c.get("extraction_method") == "llm" and text[sp[0]:sp[1]] != c.get("raw_text")):
         return {"tier": RED, "reasons": ["근거 위치가 원문과 맞지 않음"]}
     if canon_values(c) is None or canon_op(c) is None:
-        return {"tier": RED, "reasons": ["값·연산자를 해석할 수 없음"]}
+        return {"tier": YELLOW, "reasons": ["값·연산자를 해석할 수 없음(사람이 값을 넣는다)"]}
     others = [o for o in cands if o is not c and group(o) == g and overlaps(span(o), sp)]
-    if any(not same_condition(c, o) and canon_values(o) is not None and o.get("condition_type") == c.get("condition_type")
-           for o in others):
+    if c.get("extraction_method") != "llm" and any(part_of(c, o) for o in others):
+        # 9B 묶음 후보(IN)의 일부. 판단은 9B 후보가 한다(행 단계에 세지 않는다)
+        return {"tier": YELLOW, "reasons": ["9B 묶음 후보의 일부"], "class": f"{g}|part", "agree": True, "carrier": False}
+    if any(not same_condition(c, o) and not part_of(o, c) and canon_values(o) is not None
+           and o.get("condition_type") == c.get("condition_type") for o in others):
         return {"tier": RED, "reasons": ["같은 근거의 다른 후보와 값이 다름"]}
     line = line_of(text, *sp)
     lo = text.rfind("\n", 0, sp[0]) + 1
@@ -224,20 +287,30 @@ def classify(c: dict, text: str, cands: list[dict], policy: dict) -> dict:
     # 같은 줄에 같은 종류·다른 값의 조건이 또 있으면(예: '창업 7년 이내, 신산업 분야는 10년 이내') 조건이 갈린다
     # (측정 2026-12-18, 동료 검수 PR #403의 KSTARTUP:179850)
     same_line = [o for o in cands if o is not c and group(o) == g and span(o) and lo <= span(o)[0] < hi
-                 and o.get("condition_type") == c.get("condition_type") and canon_values(o) is not None and not same_condition(c, o)]
+                 and o.get("condition_type") == c.get("condition_type") and canon_values(o) is not None and not same_condition(c, o)
+                 and not part_of(o, c)]
     if same_line:
         return {"tier": RED, "reasons": ["같은 줄에 기준이 다른 같은 종류 조건(분야별 기준 등)"]}
-    if RISK.search(line):
+    if RISK.search(risk_text(c, text, line, lo, sp, cands)):
         return {"tier": RED, "reasons": ["또는·예외·우대 등 해석이 갈리는 표현"]}
     if PREF_HEADER.search(header_of(text, sp[0])):
         return {"tier": RED, "reasons": ["우대·가점 항목 아래의 조건(필수인지 불확실)"]}
-    if g == "TYPE" and TYPE_LIST.search(_PAREN.sub("", line)):
+    if g in ("LOCATION", "ADDRESS") and LOCATION_RISK.search(line):
+        return {"tier": RED, "reasons": ["또는·예외·우대 등 해석이 갈리는 표현(지역 '희망')"]}
+    # 묶음 후보(IN)는 자기 근거 안의 나열을 값으로 잡았다. 근거 밖에 또 나열이 있으면 RED
+    list_line = line if canon_op(c) != "IN" else line[:max(sp[0] - lo, 0)] + line[min(sp[1] - lo, len(line)):]
+    if g == "TYPE" and TYPE_LIST.search(_PAREN.sub("", list_line)):
         return {"tier": RED, "reasons": ["유형이 여러 개 나열됨(및·쉼표, 대안일 수 있음)"]}
     if g in ("LOCATION", "ADDRESS") and NARROW_AREA.search(line):
         return {"tier": RED, "reasons": ["시·도보다 좁은 구역(밀집지역·단지 등)"]}
     method = c.get("extraction_method")
     agree = any(o.get("extraction_method") not in (None, method) and same_condition(c, o) for o in others)
-    key = class_key(c, agree)
+    multi = canon_op(c) == "IN"
+    if method == "llm" and multi and not agree:
+        # 규칙이 값을 하나씩 따로 찾은 경우: 겹치는 규칙 후보 값의 합이 9B 값 목록과 같으면 일치로 본다
+        parts = [o for o in others if o.get("extraction_method") != "llm" and part_of(o, c)]
+        agree = len(parts) >= 2 and set().union(*(set(canon_values(o)) for o in parts)) == set(canon_values(c))
+    key = class_key(c, agree) + ("_in" if multi and agree else "")
     if method != "llm":  # 규칙 후보는 9B 후보와 짝일 때 9B 쪽으로 판정에 들어간다
         return {"tier": YELLOW if not agree else GREEN, "reasons": ["규칙 후보"], "class": key, "agree": agree,
                 "carrier": False}
@@ -303,8 +376,18 @@ def auto_conditions(row: dict) -> list[dict]:
     return out
 
 
-def eligibility_text(row: dict) -> str:
+def masked_source(row: dict) -> str:
+    """GREEN 묶음 후보(IN) 근거 안의 '또는'을 지운 원문(위치 그대로). 그 '또는'은 값 목록으로 잡혔다."""
     text = row.get("source_text") or ""
+    for c in row.get("prefill_candidates") or []:
+        if c.get("extraction_method") == "llm" and (c.get("auto_review") or {}).get("tier") == GREEN and canon_op(c) == "IN":
+            s, e = span(c)
+            text = text[:s] + OR_IN_SPAN.sub(lambda m: " " * len(m.group(0)), text[s:e]) + text[e:]
+    return text
+
+
+def eligibility_text(row: dict, text: str | None = None) -> str:
+    text = (row.get("source_text") or "") if text is None else text
     segs = [s for s in row.get("segments") or [] if s.get("condition_type") == "ELIGIBILITY"]
     return "\n".join(text[s["start"]:s["end"]] for s in segs) if segs else text
 
@@ -317,7 +400,7 @@ def auto_row(row: dict) -> dict | None:
     공고 전체 확인은 켜지 않는다(판정 엔진이 '신청 가능'을 내지 않게). 조건 사이 논리는 정하지 않는다(2개 이상이면 엔진이
     UNRESOLVED로 두어 판정하지 않고, 1개일 때만 그 조건이 '신청 불가' 사유가 될 수 있다)."""
     summary = row.get("auto_review") or {}
-    if summary.get("tier") != GREEN or OR_WORDS.search(eligibility_text(row)):
+    if summary.get("tier") != GREEN or OR_WORDS.search(eligibility_text(row, masked_source(row))):
         return None
     conds = auto_conditions(row)
     if not conds:
