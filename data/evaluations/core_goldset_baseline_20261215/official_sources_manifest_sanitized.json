@@ -1,0 +1,108 @@
+{
+  "schema": "official-source-provenance-manifest-sanitized-v1",
+  "derived_from_sha256": "962aec6edf3a29871a96be942617b7dc8b6020bdc1525ef4720497ff57127e24",
+  "raw_source_files_bundled": false,
+  "tokenized_attachment_urls_bundled": false,
+  "note": "Use the public notice page to locate the source document. Attachment bytes and temporary download tokens are intentionally omitted.",
+  "sources": [
+    {
+      "notice": "N01",
+      "kind": "DETAIL",
+      "title": "[부산] 2026년 디지털커머스 전문기관 구축ㆍ운영라이브커머스 운영 지원 모집 공고",
+      "source_name": null,
+      "document_id": "N01_78dfb5509a15214b",
+      "format": null,
+      "sha256": "6ad79e3cd3cfb8e54e7a258c1c425a5c32b30ec0ddb2ed4dddc6c37fe109de38",
+      "official_notice_page": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000121288",
+      "attachment_download_url_removed": false
+    },
+    {
+      "notice": "N08",
+      "kind": "DETAIL",
+      "title": "[경기] 용인시 2026년 중소기업 특례보증 지원계획 공고",
+      "source_name": null,
+      "document_id": "N08_63c855ee49aaa308",
+      "format": null,
+      "sha256": "7360f5bdce8d8f1c04b7f89b31f84651fcf4ad76f6d157abaa578bfc519c8108",
+      "official_notice_page": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000117995",
+      "attachment_download_url_removed": false
+    },
+    {
+      "notice": "N09",
+      "kind": "DETAIL",
+      "title": "[강원] 횡성군 2026년 인구감소지역 중소기업 특례보증 기업지원 공고",
+      "source_name": null,
+      "document_id": "N09_c3dc5fe94c07115b",
+      "format": null,
+      "sha256": "83a20716628385b7ea3ff1db52c4204755cb1e823e2bd3a6cee7b6e0865ab421",
+      "official_notice_page": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000117630",
+      "attachment_download_url_removed": false
+    },
+    {
+      "notice": "N01",
+      "kind": "ATTACHMENT",
+      "title": null,
+      "source_name": "바로보기 다운로드",
+      "document_id": "N01_75e80f4148f95b21",
+      "format": "png",
+      "sha256": "67ae5a06f3f0147979e17b18a7ffe0908888810a7f0281796d5c4157c82abc8a",
+      "official_notice_page": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000121288",
+      "attachment_download_url_removed": true
+    },
+    {
+      "notice": "N01",
+      "kind": "ATTACHMENT",
+      "title": null,
+      "source_name": "바로보기 다운로드",
+      "document_id": "N01_dbc226b3d3257dd6",
+      "format": "hwp",
+      "sha256": "bfabddaa71e27ecd91eed79fb6fa97814803d348ef25194ae6817fc6c1478829",
+      "official_notice_page": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000121288",
+      "attachment_download_url_removed": true
+    },
+    {
+      "notice": "N01",
+      "kind": "ATTACHMENT",
+      "title": null,
+      "source_name": "바로보기 다운로드",
+      "document_id": "N01_849b8727c40b5679",
+      "format": "pdf",
+      "sha256": "4588c11ada74580de392de8bb0f66d399ccaa9d5ade0c59f503342da4710222a",
+      "official_notice_page": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000121288",
+      "attachment_download_url_removed": true
+    },
+    {
+      "notice": "N08",
+      "kind": "ATTACHMENT",
+      "title": null,
+      "source_name": "바로보기 다운로드",
+      "document_id": "N08_aa00c712c6fa98d3",
+      "format": "hwp",
+      "sha256": "6cb1ce7d90cfa08295144bb2401b92eabce18172574d68a3e214ccb32897821a",
+      "official_notice_page": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000117995",
+      "attachment_download_url_removed": true
+    },
+    {
+      "notice": "N08",
+      "kind": "ATTACHMENT",
+      "title": null,
+      "source_name": "바로보기 다운로드",
+      "document_id": "N08_6ac3e1a159ef98c4",
+      "format": "hwp",
+      "sha256": "141fbb1fee6259946bc210722b7c4ed4b92bc889709a6898275183e0cb56f8fa",
+      "official_notice_page": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000117995",
+      "attachment_download_url_removed": true
+    },
+    {
+      "notice": "N09",
+      "kind": "ATTACHMENT",
+      "title": null,
+      "source_name": "바로보기 다운로드",
+      "document_id": "N09_2889c17f8ae061e5",
+      "format": "hwp",
+      "sha256": "0d307793ea8276fc3b07731582c2384a46601ddd220942a77dfd5319f6751b7d",
+      "official_notice_page": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000117630",
+      "attachment_download_url_removed": true
+    }
+  ]
+}

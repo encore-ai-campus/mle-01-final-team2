@@ -1,0 +1,197 @@
+{
+  "schema": "fixed-profile-operational-evaluation-reproduction-v1",
+  "evaluation_id": "service-eval-v2-47-operational-review-20261217",
+  "scope": "Fixed evaluation profiles and operational review data; not an officially approved final Gold Set.",
+  "review_status": "PENDING_FINAL_APPROVAL",
+  "review_complete": false,
+  "official_gold_approved": false,
+  "official_evaluation": false,
+  "reference_date": "2026-12-04",
+  "case_count": 47,
+  "fixed_profile_labels": {
+    "path": "data/evaluations/core_goldset_baseline_20261215/frozen_profile_labels_47_fixed.jsonl",
+    "sha256": "2f516402e682701a15aaa7a217c92b6d3ffad5735c6682158b527431a29253b7",
+    "line_endings": "LF"
+  },
+  "legacy_manifest": {
+    "path": "data/evaluations/core_goldset_baseline_20261215/manifest.json",
+    "sha256": "c5a9366d2e86a0fe1829c860d550df052bc7fac7f511c18d14ef1b29ce248438",
+    "status_fields_unchanged": true
+  },
+  "baseline_input": {
+    "path": "outputs/service_eval_v2_47_20261217_history.json",
+    "sha256": "321b350c25d2fc1ee5c2b0150a74d3c3a267522f02c75384b4d951a9f2c87abc"
+  },
+  "operational_review_inputs": {
+    "reviewed_condition_gold.jsonl": "6adf93546b5c1f229175608ac168a6f2168c6b2ce09b266d5332aa7bdc3e43ac",
+    "reviewed_logic_gold.jsonl": "12b0f8228b90e617318e7b6a4673c13b9ca976194ece02595359f99ebfdf29f1",
+    "ingest_report.json": "683fd5726e5de3b083a0f18e1a6a6d202c8cd44e3fceecc284dd0ee2a7cf6137"
+  },
+  "source_provenance_manifest": {
+    "path": "data/evaluations/core_goldset_baseline_20261215/official_sources_manifest_sanitized.json",
+    "sha256": "a0d5ebe164b0707c4238ad64f115fb2247103920727b774875d6196f659d06fb",
+    "original_token_urls_removed": true,
+    "raw_source_files_bundled": false
+  },
+  "recorded_2026_12_17_result": {
+    "path": "data/evaluations/core_goldset_baseline_20261215/recorded_results/service_eval_v2_47_with_operational_review_20261217.json",
+    "sha256": "676263769ceacd7917f43102d074620bf124116e8f6dc6192203ad050d4d377d",
+    "accuracy": 0.5531914893617021,
+    "macro_f1": 0.4032780636554221,
+    "correct": 26,
+    "case_count": 47,
+    "wrong_definitive_count": 0,
+    "operational_review_file_hashes_as_recorded": {
+      "reviewed_condition_gold.jsonl": "6adf93546b5c1f229175608ac168a6f2168c6b2ce09b266d5332aa7bdc3e43ac",
+      "reviewed_logic_gold.jsonl": "12b0f8228b90e617318e7b6a4673c13b9ca976194ece02595359f99ebfdf29f1",
+      "ingest_report.json": "683fd5726e5de3b083a0f18e1a6a6d202c8cd44e3fceecc284dd0ee2a7cf6137"
+    }
+  },
+  "current_reproduction_check": {
+    "code_commit": "92b546a4b1d399ae8c67f54c00b13af20ea9e82f",
+    "accuracy": 0.5106382978723404,
+    "macro_f1": 0.3659824046920821,
+    "correct": 24,
+    "case_count": 47,
+    "wrong_definitive_count": 0,
+    "matches_recorded_result": false,
+    "engine_source_mismatch_count_vs_legacy_manifest": 10,
+    "latest_main_commit_checked": "e2150885925f621e22a2831c54a26953e5d01377",
+    "latest_main_result_matches": true
+  },
+  "legacy_engine_source_hash_mismatches": [
+    {
+      "path": "data/goldsets/core_review_ABC_merged.csv",
+      "expected_sha256": "51ca9ce4e711db95133ea320114c3e36fb2e603c030a63f3b8707e15246583f6",
+      "current_sha256": null,
+      "missing": true
+    },
+    {
+      "path": "outputs/gold_core_evaluation_20261211/core_gold_candidates.json",
+      "expected_sha256": "5e3b4c844bc70744b9c48c8c43cf3b621cd9204fa29b24ebb636dce523daaa81",
+      "current_sha256": null,
+      "missing": true
+    },
+    {
+      "path": "tools/graphrag/engine.py",
+      "expected_sha256": "2603925a9ec8026bf00f13b2d9162be6950d068aaad2758a838f44f39afcda00",
+      "current_sha256": "db7ed0cc943b49c9abc6672adff5054461cd1c2581747f824d973ca57e03eb79",
+      "missing": false
+    },
+    {
+      "path": "tools/graphrag/evaluator.py",
+      "expected_sha256": "ae5e7d91cb5714a594a8dbf6f2275f7dfaca6ae799329502386a6d6d89a72ffd",
+      "current_sha256": "560d8901ccc6344c4877be2493ff97de556d4f4604d89e2c9f87dad552c38b57",
+      "missing": false
+    },
+    {
+      "path": "tools/graphrag/extract_req.py",
+      "expected_sha256": "fd36cf54ac4d62ff4fa16ee6367fe304e2618368404c7b4b5caf998274da36a3",
+      "current_sha256": "4efc38ff2a46340ae2e8ba95314c436a9ad2acc0acaee0949fb2476e6b2b0538",
+      "missing": false
+    },
+    {
+      "path": "tools/graphrag/gold_bridge.py",
+      "expected_sha256": "8534c4f898bf919e41ed1301409dafa53e89dc08421be962b177dc42f35dd6ca",
+      "current_sha256": "1357878083b305a3cf1f3c2111897c184dccd29d87a0656876590c2bb6f1e973",
+      "missing": false
+    },
+    {
+      "path": "tools/graphrag/profile_fact_bindings.py",
+      "expected_sha256": "81ee5992ee51bea9398d8f7a5d008c5d9f5bf76592471aa9c6d050e453f58372",
+      "current_sha256": "1552e0d4a22bc1db853e522d225764a0eb215bc52e214ffd59427a99cd0e0935",
+      "missing": false
+    },
+    {
+      "path": "tools/graphrag/provisional.py",
+      "expected_sha256": "e660ecc6562eef9599bab85e66d2323f3786d71e9cce37d1e060ae6b499e00eb",
+      "current_sha256": "877c2ddb74bc824893c681c75dfa1ea40bda7030979d663fc7c911c58f1ddf38",
+      "missing": false
+    },
+    {
+      "path": "tools/graphrag/v4_notice_runner.py",
+      "expected_sha256": "bb8e66e5ef6e78c8b2f0fa7e7c7071ce2a386675fabb7515b3b3bca1a698e73d",
+      "current_sha256": "4063cdd15d640079fb83d208e36dbb467dac4241b8dbe9bde095c276b535f393",
+      "missing": false
+    },
+    {
+      "path": "tools/graphrag/v4_track_runner.py",
+      "expected_sha256": "648d4a5863f2c784a388253b87c67b1867696873ee375f25a6cf46f621da4eba",
+      "current_sha256": "3e725f40e198b9ec1c701b1f04bb2d611442bd6489b778aac195c34d060a8c6b",
+      "missing": false
+    }
+  ],
+  "limitations": [
+    "The archived 2026-12-17 result does not record the combined evaluation engine code fingerprint.",
+    "Running the existing evaluator with the available engine and verified inputs currently yields 51.06% / 0.3660, not the archived 55.32% / 0.4033. Do not treat the archived metric as reproduced until the missing code fingerprint is recovered."
+  ],
+  "operational_review_inputs_published": {
+    "reviewed_condition_gold.jsonl": "9c1879390da6151cbc841cd134dab378405502f826697893976673317c4b888d",
+    "reviewed_logic_gold.jsonl": "12b0f8228b90e617318e7b6a4673c13b9ca976194ece02595359f99ebfdf29f1",
+    "ingest_report.json": "751e129c03c677b0a46da45d0f4f2de42f75d42187c5d29e0c9630a144c02007"
+  },
+  "operational_review_source_redactions": {
+    "file": "data/reviews/requirements/service/reviewed_condition_gold.jsonl",
+    "fields_modified": [
+      "source_artifacts[].url",
+      "source_text"
+    ],
+    "download_token_urls_replaced_with_public_notice_page_urls": 3,
+    "email_occurrences_redacted_from_source_text": 2,
+    "phone_occurrences_redacted_from_source_text": 4,
+    "conditions_verdicts_approval_status_and_source_file_sha256_values_changed": false,
+    "original_unredacted_condition_file_sha256": "6adf93546b5c1f229175608ac168a6f2168c6b2ce09b266d5332aa7bdc3e43ac",
+    "published_condition_file_sha256": "9c1879390da6151cbc841cd134dab378405502f826697893976673317c4b888d",
+    "current_rerun_metrics_unchanged_after_redaction": true
+  },
+  "legacy_manifest_discrepancy_causes": {
+    "frozen_eval_cases.jsonl": {
+      "expected_sha256": "ce5c371dcdaf0604e556141c43db182a609e1d6f3a01b04119c91eab82d2d712",
+      "actual_raw_sha256": "6ee0ab258e47b652acaa310c9260e6fc2620c9036dbbc683573119eb3c9b2d4a",
+      "lf_normalized_sha256_matches": true,
+      "publication": "omitted; file contains contact data and is not read by the reviewed-queue evaluator"
+    },
+    "core_review_ABC_merged.csv": {
+      "manifest_path": "data/goldsets/core_review_ABC_merged.csv",
+      "expected_sha256": "51ca9ce4e711db95133ea320114c3e36fb2e603c030a63f3b8707e15246583f6",
+      "expected_path_present": false,
+      "workspace_root_file_sha256": "27f88f3931d8b573873cd17ef7aef1c07498af0647377ad90c51ec489a773c15",
+      "publication": "omitted; path/hash mismatch and contains merged review candidates"
+    },
+    "core_gold_candidates.json": {
+      "expected_sha256": "5e3b4c844bc70744b9c48c8c43cf3b621cd9204fa29b24ebb636dce523daaa81",
+      "local_hash_matches": true,
+      "publication": "omitted; unreviewed candidate material"
+    },
+    "engine_source_sha256": {
+      "current_main_mismatch_count": 11,
+      "mismatch_paths": [
+        "tools/graphrag/engine.py",
+        "tools/graphrag/evaluator.py",
+        "tools/graphrag/extract_req.py",
+        "tools/graphrag/gold_bridge.py",
+        "tools/graphrag/profile_fact_bindings.py",
+        "tools/graphrag/provisional.py",
+        "tools/graphrag/region_filter.py",
+        "tools/graphrag/v4_notice_runner.py",
+        "tools/graphrag/v4_track_runner.py"
+      ],
+      "explanation": "Historical candidate manifest records an older source fingerprint; files in the current checkout differ. Exact 12/17 combined-result code fingerprint is absent.",
+      "current_pr_branch_mismatch_count": 10,
+      "current_pr_branch_mismatch_paths": [
+        "data/goldsets/core_review_ABC_merged.csv",
+        "outputs/gold_core_evaluation_20261211/core_gold_candidates.json",
+        "tools/graphrag/engine.py",
+        "tools/graphrag/evaluator.py",
+        "tools/graphrag/extract_req.py",
+        "tools/graphrag/gold_bridge.py",
+        "tools/graphrag/profile_fact_bindings.py",
+        "tools/graphrag/provisional.py",
+        "tools/graphrag/v4_notice_runner.py",
+        "tools/graphrag/v4_track_runner.py"
+      ],
+      "latest_main_mismatch_count": 11
+    }
+  },
+  "file_line_ending_policy": "LF in the Git blob and on checkout; semantic JSON/JSONL data preserved."
+}

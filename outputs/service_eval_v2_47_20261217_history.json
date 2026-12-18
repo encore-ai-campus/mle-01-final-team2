@@ -1,0 +1,431 @@
+﻿{
+  "main_commit": "3cd7927727e210d7b130dedc8c5ab972a132c54e",
+  "case_count": 47,
+  "source_input_sha256": "ce5c371dcdaf0604e556141c43db182a609e1d6f3a01b04119c91eab82d2d712",
+  "packaged_profile_label_sha256": "fb08dd7cd571959cbec64aa54a48d60807a9e87d01fbe6bd3a9e9c0fddd95aad",
+  "profile_input_sha256": "2f516402e682701a15aaa7a217c92b6d3ffad5735c6682158b527431a29253b7",
+  "profile_input_variant": "fixed",
+  "reference_date": "2026-12-04",
+  "accuracy": 0.40425531914893614,
+  "macro_f1": 0.2547008547008547,
+  "confusion_matrix": {
+    "ELIGIBLE": {
+      "ELIGIBLE": 0,
+      "NOT_ELIGIBLE": 0,
+      "NEEDS_CHECK": 8
+    },
+    "NOT_ELIGIBLE": {
+      "ELIGIBLE": 0,
+      "NOT_ELIGIBLE": 3,
+      "NEEDS_CHECK": 20
+    },
+    "NEEDS_CHECK": {
+      "ELIGIBLE": 0,
+      "NOT_ELIGIBLE": 0,
+      "NEEDS_CHECK": 16
+    }
+  },
+  "req_unparsed_cases": 47,
+  "req_unparsed_rate": 1.0,
+  "wrong_definitive_count": 0,
+  "mismatch_count": 28,
+  "mismatch_with_unknown_condition": 1,
+  "actual_distribution": {
+    "NEEDS_CHECK": 44,
+    "NOT_ELIGIBLE": 3
+  },
+  "provisional": false,
+  "mismatches": [
+    {
+      "case_id": "N01-P01B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_REQUIREMENTS_EMPTY"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N01-P01C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_REQUIREMENTS_EMPTY"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N02-P02B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N02-P02C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N03-P03B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N03-P03C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N05-P05A",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N05-P05B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N05-P05C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N07-P07B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N07-P07C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N08-P08A",
+      "reference": "ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N08-P08B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N08-P08C",
+      "reference": "ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N09-P09A",
+      "reference": "ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N09-P09B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N09-P09C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N13-P13A",
+      "reference": "ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        "region=SATISFIED",
+        "business_age=SATISFIED",
+        "founder_age=SATISFIED",
+        "applicant_type=SATISFIED"
+      ]
+    },
+    {
+      "case_id": "N13-P13B",
+      "reference": "ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        "region=SATISFIED",
+        "business_age=SATISFIED",
+        "founder_age=SATISFIED",
+        "applicant_type=SATISFIED"
+      ]
+    },
+    {
+      "case_id": "N13-P13C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        "region=SATISFIED",
+        "business_age=SATISFIED",
+        "founder_age=SATISFIED",
+        "applicant_type=SATISFIED"
+      ]
+    },
+    {
+      "case_id": "N16-P16C",
+      "reference": "ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        "region=SATISFIED",
+        "founder_age=SATISFIED",
+        "applicant_type=SATISFIED",
+        "business_age=UNKNOWN",
+        "applicant_type=UNSATISFIED"
+      ]
+    },
+    {
+      "case_id": "N17-P17B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED"
+      ],
+      "conditions": [
+        "region=SATISFIED",
+        "business_age=UNSATISFIED",
+        "founder_age=SATISFIED",
+        "applicant_type=SATISFIED"
+      ]
+    },
+    {
+      "case_id": "N17-P17C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED"
+      ],
+      "conditions": [
+        "region=SATISFIED",
+        "business_age=UNSATISFIED",
+        "founder_age=SATISFIED",
+        "applicant_type=UNSATISFIED"
+      ]
+    },
+    {
+      "case_id": "N18-P18A",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        "region=SATISFIED",
+        "founder_age=SATISFIED",
+        "applicant_type=SATISFIED",
+        "business_age=SATISFIED",
+        "applicant_type=UNSATISFIED"
+      ]
+    },
+    {
+      "case_id": "N18-P18C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        "region=SATISFIED",
+        "founder_age=SATISFIED",
+        "applicant_type=SATISFIED",
+        "business_age=SATISFIED",
+        "applicant_type=UNSATISFIED"
+      ]
+    },
+    {
+      "case_id": "N19-P19A",
+      "reference": "ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        "region=SATISFIED",
+        "business_age=SATISFIED",
+        "founder_age=SATISFIED",
+        "applicant_type=SATISFIED"
+      ]
+    },
+    {
+      "case_id": "N19-P19B",
+      "reference": "ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        "region=SATISFIED",
+        "business_age=SATISFIED",
+        "founder_age=SATISFIED",
+        "applicant_type=SATISFIED"
+      ]
+    },
+    {
+      "case_id": "N20-P20B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED"
+      ],
+      "conditions": [
+        "region=UNSATISFIED",
+        "business_age=SATISFIED",
+        "founder_age=SATISFIED",
+        "applicant_type=SATISFIED"
+      ]
+    }
+  ],
+  "evaluation_target": {
+    "head": "3cd7927727e210d7b130dedc8c5ab972a132c54e",
+    "changed_files_sha256": {
+      "api/schemas/eligibility.py": "851ff2ad083ecf0e38b2ab0a7ec6003ba40cdbba363e34ce84deeb2aec56e4e3",
+      "tests/test_api.py": "a0ef9e91c6e398ef76da1333be2ed5c083c03a6e8fdc77e3fe185cfc6659d517",
+      "tests/test_v4_notice_integration.py": "f6cf9c91c0e81895c95a2ab679c340925c28439a35870adbf0ba7e69eb3e3195",
+      "tests/test_v4_profile_mappings.py": "c030ef9fe9b1e76852597e2830ef930101f18842f4d76e904785b6ab6f0ca9a5",
+      "tools/apply_core_c_corrections.py": "f2dcd83d63e1115688554420e6746a41d08f561ef1c5851282bd072a6f5f0c46",
+      "tools/gold_review/README.md": "27b117f69cd18e7076636c7ac9d013ac967a1ce8ae114cbac91739f2692e04c8",
+      "tools/gold_review/test_merge_review_results.py": "d6b43871bf71e733f36aead7c123f43eebb16378dea700a46e91bae5abb6a0a4",
+      "tools/graphrag/evaluator.py": "b42df5ab328e80d54c7f069436f572db980a10755b52143abb7bbe021990cb74",
+      "tools/graphrag/v4_notice_runner.py": "4063cdd15d640079fb83d208e36dbb467dac4241b8dbe9bde095c276b535f393",
+      "tools/graphrag/v4_track_runner.py": "3e725f40e198b9ec1c701b1f04bb2d611442bd6489b778aac195c34d060a8c6b"
+    },
+    "worktree_sha256": "26ba06b5754fbb6d9fbadf34f660130faea6b4c8e8e5bfe3bfb56d43dba9e253",
+    "cleaned_snapshot": "20261129",
+    "snapshot_files_sha256": {
+      "data/cleaned/20261129/chunks.jsonl": "cfa97b65ae6c5802794f8baeb904f468d8df386aa507824cf71184e0d088795b",
+      "data/cleaned/20261129/cleaning_report.json": "2cf7e3c3b43b9f614452871cbf35ff51a97d601815e145d5a9da7a9e94fdd2ca",
+      "data/cleaned/20261129/notices.jsonl": "39be8beeb91538ad50110b5a9f57f5629e925f426ea6441328e2ca07f4393200",
+      "data/cleaned/20261129/org_split_review.csv": "968b7f8998eb950cd5a4026b83b71f0d6fe8dd449a09d6c18d5ab6d811464c71",
+      "data/cleaned/20261129/related_groups.csv": "a0c43d56ad29cfdbb6b3905ec15784bfa78cf394930e1834d90268fae1623957",
+      "data/cleaned/LATEST": "5bce3cba9fea93bd48b3467123f48be049d2d59a4f90037a39ed792ee9f4466d"
+    },
+    "baseline_manifest_sha256": "c5a9366d2e86a0fe1829c860d550df052bc7fac7f511c18d14ef1b29ce248438"
+  },
+  "actual_by_case": {
+    "N01-P01B": "NEEDS_CHECK",
+    "N01-P01C": "NEEDS_CHECK",
+    "N02-P02A": "NEEDS_CHECK",
+    "N02-P02B": "NEEDS_CHECK",
+    "N02-P02C": "NEEDS_CHECK",
+    "N03-P03A": "NEEDS_CHECK",
+    "N03-P03B": "NEEDS_CHECK",
+    "N03-P03C": "NEEDS_CHECK",
+    "N04-P04A": "NEEDS_CHECK",
+    "N04-P04B": "NEEDS_CHECK",
+    "N04-P04C": "NEEDS_CHECK",
+    "N05-P05A": "NEEDS_CHECK",
+    "N05-P05B": "NEEDS_CHECK",
+    "N05-P05C": "NEEDS_CHECK",
+    "N06-P06A": "NEEDS_CHECK",
+    "N06-P06B": "NEEDS_CHECK",
+    "N06-P06C": "NEEDS_CHECK",
+    "N07-P07B": "NEEDS_CHECK",
+    "N07-P07C": "NEEDS_CHECK",
+    "N08-P08A": "NEEDS_CHECK",
+    "N08-P08B": "NEEDS_CHECK",
+    "N08-P08C": "NEEDS_CHECK",
+    "N09-P09A": "NEEDS_CHECK",
+    "N09-P09B": "NEEDS_CHECK",
+    "N09-P09C": "NEEDS_CHECK",
+    "N10-P10A": "NEEDS_CHECK",
+    "N10-P10B": "NEEDS_CHECK",
+    "N10-P10C": "NEEDS_CHECK",
+    "N11-P11A": "NEEDS_CHECK",
+    "N11-P11B": "NOT_ELIGIBLE",
+    "N11-P11C": "NOT_ELIGIBLE",
+    "N13-P13A": "NEEDS_CHECK",
+    "N13-P13B": "NEEDS_CHECK",
+    "N13-P13C": "NEEDS_CHECK",
+    "N16-P16C": "NEEDS_CHECK",
+    "N17-P17A": "NEEDS_CHECK",
+    "N17-P17B": "NEEDS_CHECK",
+    "N17-P17C": "NEEDS_CHECK",
+    "N18-P18A": "NEEDS_CHECK",
+    "N18-P18B": "NOT_ELIGIBLE",
+    "N18-P18C": "NEEDS_CHECK",
+    "N19-P19A": "NEEDS_CHECK",
+    "N19-P19B": "NEEDS_CHECK",
+    "N19-P19C": "NEEDS_CHECK",
+    "N20-P20A": "NEEDS_CHECK",
+    "N20-P20B": "NEEDS_CHECK",
+    "N20-P20C": "NEEDS_CHECK"
+  }
+}
