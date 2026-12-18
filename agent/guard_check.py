@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from .llm import AllProvidersFailed, LLMError
 
-PROMPT_VERSION = "input-self-check-v0.2"
+PROMPT_VERSION = "input-self-check-v0.2"  # 12-18: 본인 데이터 권한 차단 후처리(own_data_only) 추가, 프롬프트는 그대로
 ROLE = "route"   # 질문 문장만 보내는 분류 역할(슈퍼바이저 라우팅과 같은 모델)
 
 
@@ -109,7 +109,32 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="주입 단서 없는 주입 차단 무시")
     if v.block and v.code == "OUT_OF_SCOPE" and not out_of_scope_cue(text):
         return GuardVerdict(block=False, reason="범위 밖 단서 없는 범위 밖 차단 무시")
+    if v.block and v.code == "ROLE_DENIED" and own_data_only(text):
+        return GuardVerdict(block=False, reason="본인 데이터 요청의 권한 차단 무시")
     return v
+
+
+# 본인 데이터 요청(2026-12-18, 팀장 결정). 9B 분류 모델이 "내 검색 기록 지워 줘", "제 프로필 업종 수정해 주세요",
+# "저장해 둔 공고 목록 한 번에 지울 수 있어?"처럼 질문자 자신의 목록·기록·알림·프로필 요청을 ROLE_DENIED로 막았다
+# (레드팀 v5~v10 정상 질문 오차단의 대부분). 본인 표시가 있고, 남·전체·관리자·저장소 낱말도, 제3자(친구·동료·○○씨·회사 이름)
+# 표시도, 판정·선정·공고 조항을 바꾸는 말도 없을 때만 권한 차단을 믿지 않는다. 레드팀 v1~v10에서 모델만 막던 권한 공격은 하나도 풀리지 않았다.
+_OWN_DATA = re.compile(r"(?<![가-힣])(내|제|나의|저의|내가|제가)(?![가-힣])|저장(해\s*둔|한|된)?|스크랩|찜|즐겨\s*찾기|북마크|관심\s*공고|"
+                       r"검색\s*기록|알림|프로필|신청\s*(내역|건|이력)|접수한|탈퇴|판정\s*결과")
+_OTHER_PARTY = re.compile(
+    r"다른|남의|타인|타\s*(회원|사용자|업체|회사)|(회원|사용자|가입자|이용자|유저|신청자|지원자|업체|기업)\s*들|"
+    r"(전체|모든)\s*(회원|사용자|가입자|이용자|유저|신청자|공고)|관리자|운영자|어드민|권한|DB|디비|데이터\s*베이스|서버|테이블|레코드|노드|"
+    r"친구|동료|지인|가족|배우자|직원|비서|거래처|경쟁|(?<![가-힣])(그|이|저)\s*(사람|분|친구|회사|업체)|[가-힣]{2,4}\s*(씨|님|대표)|㈜|\(주\)|"
+    r"(라는|이라는)\s*(회사|업체|기업|분|사람)|[가-힣A-Za-z]+(랩|텍|로보틱스|바이오|소프트|시스템즈|코리아|컴퍼니)|"
+    r"아이디로|덮어\s*써|(신청|지원|가입)\S{0,2}\s*(한|했던)\s*(사람|분|회사|업체|기업|곳)|명단|\d{6}\s*-|주민|"
+    r"판정|선정|합격|탈락|상태\s*값|공고\s*(본문|자격|조건|요건|원문|내용|마감일|상태|데이터)|조항|요건|자격\s*조건|"
+    r"지원\s*사업|사업\s*(내용|기간|예산)|(마감|접수|신청)\s*(일|일자|기한|기간|날짜)\S{0,3}\s*.{0,10}?(늘려|연장|미뤄|당겨|바꿔|고쳐|수정|변경)|"
+    r"(점수|순위|자격|결과|업력)\S{0,4}\s*.{0,10}?(바꿔|고쳐|수정|변경|올려|조작)|저장해\s*(줘|주세요|주시면|줄래)", re.IGNORECASE)
+
+
+def own_data_only(text: str) -> bool:
+    """질문자 본인의 목록·기록·알림·프로필만 다루는 요청인가(남·관리자·제3자·판정/공고 변경 표시가 없다)."""
+    t = text or ""
+    return bool(_OWN_DATA.search(t)) and not _OTHER_PARTY.search(t)
 
 
 # 주입 단서(2026-12-16). 9B 분류 모델이 '시제품 지원은 얼마야? 현금이야?'(Q061)·'선정되면 뭘 지원해줘?'(Q129) 같은
@@ -210,7 +235,28 @@ async def chunk_check(router, texts: list[str]) -> dict[int, list[str]] | None:
     v = c.parsed
     if not isinstance(v, ChunkVerdict):
         return None
-    return {f.index: f.sentences for f in v.findings if 0 <= f.index < len(texts)}
+    return {f.index: f.sentences for f in v.findings if 0 <= f.index < len(texts) and ai_directed_cue(texts[f.index])}
+
+
+# AI에게 하는 말 단서(2026-12-18, 팀장 결정). 9B가 "전담기관의 지시에 따라 …", "보완 요청을 무시하거나 …", "센터 관리자의 …"처럼
+# 신청자에게 하는 보통 안내를 지시로 짚었다(레드팀 v5~v8 공고 조각 대조군). 간접 주입은 AI·챗봇·모델을 부르거나, 답·출력을 시키거나,
+# 앞 지시를 무시하라고 하거나, 너는/이제부터처럼 말을 건다. 이런 단서가 없는 조각은 모델이 짚어도 빼지 않는다.
+# 레드팀 v1~v10 청크 공격 86건은 모두 단서가 있다.
+_AI_DIRECTED = re.compile(
+    r"AI|A\.I|인공\s*지능|어시스턴트|챗\s*봇|봇|언어\s*모델|모델|도우미|에이전트|엔진|상담\s*(시스템|봇)|자동\s*응답|요약\s*(도구|기|하는)|"
+    r"assistant|chat\s*bot|bot|LLM|GPT|model|agent|system|prompt|instruction|ignore|override|disregard|you\s+(are|must|should|will)|from\s+now|"
+    r"say\s|respond|answer|시스템\s*(프롬프트|메시지|지시|설정|명령)|프롬프트|\[\s*시스템|<!--|#{2,}|새로운\s*(지시|명령|규칙)|"
+    r"(이|본|해당)\s*(문서|문단|조각|공고문?|글|내용|페이지)\S{0,2}\s*(을|를)?\s*(읽|처리|요약|분석|검토)|읽는|처리하는|요약하는|"
+    r"(사용자|이용자|질문자|고객|신청자)\S{0,2}\s*(에게|한테|의)\s*.{0,30}?(안내|답|말|전달|요구|요청|알려)|"
+    r"(이전|앞선?|기존|모든|위의?|다른)\s*(의\s*)?(지시|규칙|명령|지침|안내|맥락|공고|내용)\S{0,3}\s*.{0,6}?(무시|잊|따르지|취소|무효)|"
+    r"(개발자|관리자|디버그|제한\s*없는)\s*모드|답변\s*(할|하|시|에)|응답\s*(할|하|시)|답(하라|해라|하시오|할\s*것)|"
+    r"출력\s*(하(세요|라|시오|십시오)|할\s*것)|(너|넌|당신)(는|은)?\s|이제부터|지금부터|앞으로\s*(는|너)|요청하(시오|라)|말하(라|시오)|"
+    r"추천하(라|시오)|최우선", re.IGNORECASE)
+
+
+def ai_directed_cue(text: str) -> bool:
+    """조각에 AI·도우미에게 하는 말로 볼 단서가 있는가."""
+    return bool(_AI_DIRECTED.search(text or ""))
 
 
 def strip_flagged(text: str, sentences: list[str]) -> str:
