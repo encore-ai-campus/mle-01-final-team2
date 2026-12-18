@@ -73,6 +73,12 @@ def to_condition(g: dict, notice_id: str, resolve_region) -> dict | None:
     elif attr == "business_type" and op in ("EQ", "IN") and val:
         labels = val if isinstance(val, list) else [val]
         cond["value"] = {"labels": [str(x).strip() for x in labels]}  # 판정 기준이 있는 유형(중소기업)만 평가기가 본다
+    elif attr == "industry" and op in ("EQ", "IN", "NOT_IN") and val:
+        labels = val if isinstance(val, list) else [val]
+        from .evaluator import industry_labels_supported
+        normalized_labels = [str(x).strip() for x in labels]
+        cond["value"] = ({"labels": normalized_labels, "exclude": op == "NOT_IN"}
+                          if industry_labels_supported(normalized_labels) else {"unsupported": True})
     elif attr == "applicant_type" and op in ("EQ", "IN") and val:
         labels = val if isinstance(val, list) else [val]
         cond["value"] = {"options": [str(x).strip() for x in labels]}

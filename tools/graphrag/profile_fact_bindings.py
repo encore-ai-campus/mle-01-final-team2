@@ -108,6 +108,56 @@ PROFILE_FACT_BINDINGS = {
         "reference_date_basis": "PROFILE_DATE",
         "accepted_source_kinds": ["GOVERNMENT_VERIFICATION"],
     },
+    # N08 was approved item-by-item on 2026-12-17. Its overall completeness
+    # gate remains closed in reviewed_logic_gold.jsonl; these bindings only
+    # evaluate the approved atoms and do not waive that gate.
+    "GOLD:O6U26VAK3ZOX77LV642OA2YK": {
+        "notice_id": "BIZINFO:PBLN_000000000117995",
+        "source_evidence_quote": "\uc8fc\ub41c \uc0ac\ubb34\uc18c(\ubcf8\uc0ac)",
+        "source_chunk_id": "BIZINFO:PBLN_000000000117995#att_notice",
+        "source_start_char": 452, "source_end_char": 462,
+        "predicate_text": "\uc8fc\ub41c \uc0ac\ubb34\uc18c(\ubcf8\uc0ac)",
+        "domain": "COMMON_REQUIRED", "condition_type": "ELIGIBILITY", "condition_role": "REQUIRED",
+        "polarity_contract": "GOLD_POSITIVE", "negate": False, "track_id": None,
+        "object_scope": "ENTERPRISE", "applicability_scope": "\ubcf8\uc0ac",
+        "evaluation_phase": "APPLICATION", "fulfillment_phase": "APPLICATION",
+        "requirement_kind": "CURRENT_STATE", "fact_id": "business_site.registered_address",
+        "fact_object_types": ["HEADQUARTERS"], "operator": "EQ",
+        "expected_value": "REGISTERED|REGION:4146000000", "reference_date_basis": "PROFILE_DATE",
+        "accepted_source_kinds": ["APPLICANT_DECLARATION", "GOVERNMENT_VERIFICATION"],
+    },
+    "GOLD:WGR3ADSM74UKPQUKFD4Y7P7M": {
+        "notice_id": "BIZINFO:PBLN_000000000117995",
+        "source_evidence_quote": "\ub610\ub294 \uc0ac\uc5c5\uc7a5\uc744 \ub454 \uae30\uc5c5",
+        "source_chunk_id": "BIZINFO:PBLN_000000000117995#att_notice",
+        "source_start_char": 463, "source_end_char": 475,
+        "predicate_text": "\ub610\ub294 \uc0ac\uc5c5\uc7a5\uc744 \ub454 \uae30\uc5c5",
+        "domain": "COMMON_REQUIRED", "condition_type": "ELIGIBILITY", "condition_role": "REQUIRED",
+        "polarity_contract": "GOLD_POSITIVE", "negate": False, "track_id": None,
+        "object_scope": "ENTERPRISE", "applicability_scope": "\uc0ac\uc5c5\uc7a5",
+        "evaluation_phase": "APPLICATION", "fulfillment_phase": "APPLICATION",
+        "requirement_kind": "CURRENT_STATE", "fact_id": "business_site.registered_address",
+        "fact_object_types": ["BRANCH", "FACTORY", "OTHER"], "operator": "EQ",
+        "expected_value": "REGISTERED|REGION:4146000000", "reference_date_basis": "PROFILE_DATE",
+        "accepted_source_kinds": ["APPLICANT_DECLARATION", "GOVERNMENT_VERIFICATION"],
+        "positive_any_site_only": True,
+    },
+    "GOLD:KBIDA2HHOYVOUOMGQCXGEEVO": {
+        "notice_id": "BIZINFO:PBLN_000000000117995",
+        "source_evidence_sha256": "8459c834bd1f244e29004a98875970f225d21de1bf8e753dc00394f4baec558f",
+        "source_chunk_id": "BIZINFO:PBLN_000000000117995#att_notice",
+        "source_start_char": 2640, "source_end_char": 4202,
+        "predicate_text_sha256": "8459c834bd1f244e29004a98875970f225d21de1bf8e753dc00394f4baec558f",
+        "domain": "COMMON_EXCLUSION", "condition_type": "EXCLUSION", "condition_role": "EXCLUSION",
+        "polarity_contract": "GOLD_NEGATE_ONCE", "negate": True, "track_id": None,
+        "object_scope": "ENTERPRISE", "applicability_scope": "\ubd99\uc7842 \ucf54\ub4dc\uc640 \uc138\ubd80 \uc5c5\uc885; \uba85\uc2dc \uc608\uc678 \uc6d0\ubb38 \uadf8\ub300\ub85c",
+        "evaluation_phase": "APPLICATION", "fulfillment_phase": "APPLICATION",
+        "requirement_kind": "CURRENT_STATE", "fact_id": "enterprise.industry_code",
+        "operator": "INDUSTRY_IN", "expected_value": [], "reference_date_basis": "PROFILE_DATE",
+        "accepted_source_kinds": ["APPLICANT_DECLARATION", "GOVERNMENT_VERIFICATION"],
+        "industry_exception_codes": ["41224", "41225", "41226", "66201", "66202"],
+        "industry_conditional_codes": ["68112", "682"],
+    },
 }
 
 
@@ -117,11 +167,24 @@ def reviewed_binding_for_condition(condition: dict) -> dict | None:
     approved = PROFILE_FACT_BINDINGS.get(condition_id)
     if approved is None:
         return None
+    evidence = condition.get("source_evidence_quote", condition.get("evidence"))
+    if approved.get("source_evidence_sha256"):
+        import hashlib
+        if not isinstance(evidence, str) or hashlib.sha256(evidence.encode("utf-8")).hexdigest() != approved["source_evidence_sha256"]:
+            return None
+    if approved.get("predicate_text_sha256"):
+        import hashlib
+        if not isinstance(condition.get("predicate_text"), str) or hashlib.sha256(condition["predicate_text"].encode("utf-8")).hexdigest() != approved["predicate_text_sha256"]:
+            return None
     for key in (
         "notice_id", "source_evidence_quote", "domain", "condition_type", "condition_role",
         "predicate_text", "polarity_contract", "negate", "track_id", "object_scope", "evaluation_phase",
         "applicability_scope", "fulfillment_phase", "requirement_kind", "source_chunk_id", "source_start_char", "source_end_char",
     ):
+        if key == "source_evidence_quote" and approved.get("source_evidence_sha256"):
+            continue
+        if key == "predicate_text" and approved.get("predicate_text_sha256"):
+            continue
         actual = condition.get(key)
         if key == "source_evidence_quote":
             actual = condition.get("source_evidence_quote", condition.get("evidence"))
