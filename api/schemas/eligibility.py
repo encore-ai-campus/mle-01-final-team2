@@ -200,6 +200,17 @@ def resolve_profile_fact_record(facts: list[dict], *, fact_id: str, notice_id: s
     return candidates[0]
 
 
+class SupportHistoryRecord(BaseModel):
+    """One explicitly classified support event; its recipient and event date are mandatory."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    program_type: str = Field(min_length=1, max_length=120)
+    recipient_scope: Literal["ENTERPRISE", "PERSON"]
+    event_type: Literal["APPLIED", "AWARDED", "RECEIVED", "DECLINED", "WITHDRAWN"]
+    event_date: date
+
+
 class ApplicantProfile(BaseModel):
     """신청자 조건. 비워 둔 값(None)은 '모름'이며 '제한 없음'으로 보지 않는다."""
 
@@ -211,6 +222,8 @@ class ApplicantProfile(BaseModel):
     pre_founder: bool | None = Field(default=None, description="사업자등록 전 예비창업자")
     founder_age: int | None = Field(default=None, ge=0, le=120, description="대표자 만 나이")
     applicant_type: str | list[str] | None = Field(default=None, description="신청 대상 유형. 여러 개면 하나라도 맞으면 충족(A-5)")
+    applicant_origin: Literal["DOMESTIC", "FOREIGN"] | None = Field(default=None, description="신청 주체의 국내·외 구분")
+    market_entry_intent: bool | None = Field(default=None, description="한국 내 창업 또는 한국 시장 진출 의향")
     business_start_date: date | None = Field(default=None, description="사업 개시일. 넣으면 업력을 기준일로 정확히 계산(A-2)")
     birth_date: date | None = Field(default=None, description="대표자 생년월일. 넣으면 만 나이를 기준일로 계산(A-4)")
     sme_status: Literal["certified", "expected"] | None = Field(
@@ -220,15 +233,20 @@ class ApplicantProfile(BaseModel):
     sme_facts: dict | None = Field(default=None, description="중소기업 상세 입력(선택): 업종 코드·평균매출액·자산총액·독립성 등")
     business_types: list[str] | None = Field(default=None, max_length=20,
                                              description="사업 형태(협동조합·소셜벤처기업 등). 하나라도 맞으면 충족, 빈 목록은 '해당 없음'(G-2)")
+    industry_sectors: list[str] | None = Field(default=None, max_length=20,
+                                                description="신청 기업의 명시된 산업 분야")
     certifications: list[str] | None = Field(default=None, max_length=20,
                                              description="보유 인증·확인(벤처기업·이노비즈·기업부설연구소, 사회적기업·마을기업·자활기업과 그 예비 등). 빈 목록은 '해당 없음'(G-2)")
     employees: int | None = Field(default=None, ge=0, description="상시 근로자 수(G-2)")
     revenue_krw: float | None = Field(default=None, ge=0, description="최근 결산연도 매출액(원)(G-2)")
+    individual_career_years: float | None = Field(default=None, ge=0, description="개인 신청자의 확인된 관련 경력 연수. 기업 업력과 별도 입력")
+    support_history_complete: bool | None = Field(default=None, description="전체 사업·수혜 대상·기간에 걸쳐 지원 이력을 완전하게 확인했는지 여부")
+    support_history: list[SupportHistoryRecord] | None = Field(default=None, max_length=500, description="신청·선정·수혜 지원 이력. 미입력은 이력 없음으로 간주하지 않음")
 
 
     fact_contract: ProfileFactContract | None = None
 
-    @field_validator("business_age_years", "founder_age", "employees", "revenue_krw", mode="before")
+    @field_validator("business_age_years", "founder_age", "employees", "revenue_krw", "individual_career_years", mode="before")
     @classmethod
     def reject_boolean_and_nonfinite_numbers(cls, value, info: ValidationInfo):
         invalid = isinstance(value, bool)

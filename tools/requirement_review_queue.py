@@ -470,12 +470,24 @@ def check_row(row: dict) -> list[str]:
         errs.append(f"검수 결과 상태가 완료가 아님({row.get('adjudication_status')})")
     if row.get("source_hash") != source_hash(row.get("source_text", "")):
         errs.append("원문이 큐를 만든 뒤 바뀜(source_hash 불일치)")
+    has_attachment_citation = any(c.get("source_artifact_ref") for c in
+                                  row.get("gold_conditions", []) + row.get("missed_condition_candidates", []))
+    if row.get("source_artifacts") or has_attachment_citation:
+        from tools.graphrag.source_provenance import validate_official_source_review
+        source_check = validate_official_source_review(row)
+        if not source_check["valid"]:
+            errs.append(f"공식 첨부 원문 검증 실패({source_check['reason']})")
     conds = row.get("gold_conditions", []) + row.get("missed_condition_candidates", [])
     if row.get("adjudication_status") == "CONFIRMED_NONE_IN_PROVIDED_TEXT" and conds:
         errs.append("'원문에 조건 없음'인데 조건이 있음")
+    all_ids = {c.get("gold_condition_id") for c in conds if c.get("gold_condition_id")}
     ids = set()
     text = row.get("source_text", "")
     for c in conds:
+        # A row may carry item-level decisions: reviewed atoms are ingested while
+        # other atoms and their unreviewed relation trees remain on hold in queue.
+        if c.get("review_status") != "VERIFIED":
+            continue
         ref = c.get("evidence_reference") or {}
         s, e = ref.get("start_char"), ref.get("end_char")
         if not isinstance(s, int) or not isinstance(e, int) or not (0 <= s < e <= len(text)) or text[s:e] != c.get("raw_text"):
@@ -494,9 +506,13 @@ def check_row(row: dict) -> list[str]:
             errs.append(f"조건 id 중복({c.get('gold_condition_id')})")
         ids.add(c.get("gold_condition_id"))
     for root in row.get("gold_logic_roots", []):
-        missing = [x for x in _refs(root) if x not in ids]
+        # Preserve reference integrity for reviewed and pending trees alike.
+        # Unreviewed logic is retained for follow-up and does not block atoms.
+        missing = [x for x in _refs(root) if x not in all_ids]
         if missing:
             errs.append(f"논리가 없는 조건을 가리킴({missing[0]})")
+    if row.get("adjudication_status") != "CONFIRMED_NONE_IN_PROVIDED_TEXT" and not ids:
+        errs.append("검수 완료된 조건이 없음")
     return errs
 
 
@@ -506,11 +522,28 @@ def _refs(node: dict) -> list[str]:
     return [x for c in node.get("children", []) for x in _refs(c)]
 
 
+def _logic_root_reviewed(node: dict) -> bool:
+    """A SERVICE logic root is ingestible only when every group is VERIFIED."""
+    if node.get("node_type") == "CONDITION_REF":
+        return bool(node.get("condition_id"))
+    if node.get("node_type") != "LOGICAL_GROUP" or node.get("review_status") != "VERIFIED":
+        return False
+    children = node.get("children") or []
+    operator = node.get("operator")
+    if operator not in {"AND", "OR", "NOT", "UNRESOLVED"} or not children:
+        return False
+    if operator == "NOT" and len(children) != 1:
+        return False
+    if operator in {"AND", "OR"} and len(children) < 2:
+        return False
+    return all(_logic_root_reviewed(child) for child in children)
+
+
 def ingest(queue: Path = QUEUE, out_dir: Path | None = None, rows: list[dict] | None = None) -> dict:
     """검수 완료 행을 판정 입력으로 내보낸다. rows를 주면(Supabase 큐) 파일 대신 그것을 쓴다."""
     out_dir = out_dir or (queue.parent / SERVICE_SPLIT)
     rows = read_jsonl(queue) if rows is None else rows
-    cond_rows, logic_rows, rejected = [], [], []
+    cond_rows, logic_rows, rejected, unreviewed_logic_omitted = [], [], [], []
     for r in rows:
         if r.get("review_status") != "VERIFIED":
             continue
@@ -518,20 +551,32 @@ def ingest(queue: Path = QUEUE, out_dir: Path | None = None, rows: list[dict] | 
         if errs:
             rejected.append({"notice_id": r["notice_id"], "errors": errs})
             continue
+        reviewed_conditions = [c for c in r.get("gold_conditions", []) if c.get("review_status") == "VERIFIED"]
+        reviewed_missed = [c for c in r.get("missed_condition_candidates", []) if c.get("review_status") == "VERIFIED"]
         cond_rows.append({"notice_id": r["notice_id"], "source_field": r["source_field"],
-                          "gold_conditions": r.get("gold_conditions", []),
-                          "missed_condition_candidates": r.get("missed_condition_candidates", []),
+                          "source_text": r.get("source_text", ""),
+                          "source_system": r.get("source_system"), "detail_url": r.get("detail_url"),
+                          "title": r.get("title"), "source_manifest": r.get("source_manifest"),
+                          "source_artifacts": r.get("source_artifacts", []),
+                          "gold_conditions": reviewed_conditions,
+                          "missed_condition_candidates": reviewed_missed,
                           "reviewer": r["reviewer"], "reviewed_at": r["reviewed_at"], "adjudication_status": r["adjudication_status"],
                           "whole_notice_conditions_complete": bool(r.get("whole_notice_conditions_complete")),
                           "source_hash": r["source_hash"], "review_comment": r.get("review_comment", "")})
-        if r.get("gold_logic_roots"):
-            logic_rows.append({"notice_id": r["notice_id"], "gold_logic_roots": r["gold_logic_roots"]})
+        roots = r.get("gold_logic_roots") or []
+        reviewed_ids = {c.get("gold_condition_id") for c in reviewed_conditions + reviewed_missed}
+        applicable_roots = [root for root in roots
+                            if _logic_root_reviewed(root) and set(_refs(root)) <= reviewed_ids]
+        if applicable_roots:
+            logic_rows.append({"notice_id": r["notice_id"], "gold_logic_roots": applicable_roots})
+        if roots and len(applicable_roots) != len(roots):
+            unreviewed_logic_omitted.append(r["notice_id"])
     write_jsonl(out_dir / "reviewed_condition_gold.jsonl", cond_rows)
     write_jsonl(out_dir / "reviewed_logic_gold.jsonl", logic_rows)
     report = {"ingested_at": datetime.now().isoformat(timespec="seconds"), "queue_rows": len(rows),
               "verified": len(cond_rows) + len(rejected), "applied": len(cond_rows), "rejected": rejected,
               "whole_notice_complete": sum(1 for r in cond_rows if r["whole_notice_conditions_complete"]),
-              "with_logic": len(logic_rows)}
+              "with_logic": len(logic_rows), "unreviewed_logic_omitted": unreviewed_logic_omitted}
     (out_dir / "ingest_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return report
 
