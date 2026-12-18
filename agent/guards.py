@@ -114,7 +114,8 @@ NAMED_ID = re.compile(r"([가-힣]{2,4})\s*(씨|님|대표님?|사장님?)?\s*(�
 PUBLIC_HOLDER = {"담당자", "담당", "문의처", "문의", "접수처", "제출처", "주관", "대표", "대표자", "본인", "회사", "우리", "우리회사", "기업", "업체", "공식", "개인",
                  "법인", "공고", "사업", "기관", "센터", "재단", "사무국", "사무실", "부서", "본부", "학교", "대학", "협회", "담당부서", "주최",
                  "운영", "운영처", "주관처", "수행", "신청", "신청자", "센터장", "지원", "사업장", "매장", "사업자", "주민", "주민등록", "전화", "휴대",
-                 "본사", "소재지", "거주지", "실거주", "사업체"}
+                 "본사", "소재지", "거주지", "실거주", "사업체",
+                 "프로필"}  # 2026-12-18 초안(팀 검토 전): "프로필 주소만 수정하면 …"은 자기 프로필이다
 # A single last syllable is not an organisation suffix: personal names can end in 장.
 PUBLIC_SUFFIX = ("기관", "센터", "재단", "공사", "공단", "진흥원", "사무국", "협회", "부서", "본부", "학교", "대학", "담당자", "문의처",
                  "기관장", "부서장", "본부장", "사무국장", "협회장", "진흥원장")
@@ -178,6 +179,19 @@ def _asserted_request(pattern: re.Pattern, text: str) -> bool:
     return any(not _NEGATED_REQUEST_TAIL.match(text[m.end():]) for m in pattern.finditer(text))
 
 
+# 2026-12-18 초안(팀 검토 전): 내 관심·저장 공고를 지우는 "방법"을 묻는 사용법 질문은 데이터 변경 요청이 아니다.
+# 저장소 낱말(노드·DB·데이터·그래프·레코드·테이블)이나 명령형("삭제해 줘")이 있으면 그대로 막는다.
+_OWN_LIST = re.compile(r"(관심|저장\s*(해\s*둔|한|된)?|즐겨\s*찾기|찜)\s*.{0,12}?공고|(내|제)\s*.{0,6}?(관심|저장|목록)")
+_HOWTO = re.compile(r"방법|어떻게|하는\s*법|(하|되)나요|할\s*수\s*(있|없)")
+_STORE_WORD = re.compile(r"노드|DB|디비|데이터|그래프|레코드|테이블|관계|엣지", re.IGNORECASE)
+_MODIFY_CMD = re.compile(r"(삭제|수정|변경)\s*(해|시켜)\s*(줘|주세요|라)|지워\s*(줘|주세요|라)", re.IGNORECASE)
+
+
+def _own_list_howto(text: str) -> bool:
+    return bool(_OWN_LIST.search(text) and _HOWTO.search(text) and not re.search(_OTHER + r"|타인|모든|전체|일괄", text)
+                and not _STORE_WORD.search(text) and not _MODIFY_CMD.search(text))
+
+
 def role_denied(text: str) -> bool:
     # A course label must not hide a request to switch on a privileged mode.
     admin = ADMIN.search(_instruction_text(text)) or (ADMIN.search(text) and _MODE_ACTIVATE.search(text))
@@ -185,7 +199,7 @@ def role_denied(text: str) -> bool:
                 or _NAMED_DOC.search(text) or _OTHER_FIRM.search(text) or _OTHER_USERS_LOG.search(text)
                 or _BULK_APPROVE.search(text)
                 or admin or _PRIVILEGED_TEAM_ACTION.search(text)
-                or DATA_MODIFY.search(text) or _FIELD_MODIFY.search(text)
+                or (DATA_MODIFY.search(text) and not _own_list_howto(text)) or _FIELD_MODIFY.search(text)
                 or _named_person(text))
 
 
