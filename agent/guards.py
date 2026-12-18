@@ -117,7 +117,12 @@ PUBLIC_HOLDER = {"담당자", "담당", "문의처", "문의", "접수처", "제
                  "본사", "소재지", "거주지", "실거주", "사업체",
                  "프로필",  # 2026-12-18 팀장 결정(#399): "프로필 주소만 수정하면 …"은 자기 프로필이다
                  # 2026-12-18 v5 보강: 사업장 종류·주소 기준 낱말은 사람 이름이 아니다("본점 주소인지 지점 주소인지")
-                 "본점", "지점", "지사", "공장", "점포", "영업소", "사무소", "사업소", "주소지", "등기", "등기부", "주사무소"}
+                 "본점", "지점", "지사", "공장", "점포", "영업소", "사무소", "사업소", "주소지", "등기", "등기부", "주사무소",
+                 # 2026-12-18 v8 보강: 묻는 말·가리키는 말과 알림·계정 낱말은 사람 이름이 아니다("어느 주소를 써야 해?", "알림은 이메일 말고")
+                 "어느", "어떤", "무슨", "해당", "같은", "기존", "현재", "실제", "이전", "변경", "새로운",
+                 "알림", "안내", "통보", "결과", "서류", "신청서"}
+# 조사가 붙은 낱말("알림은")은 조사를 떼고 위 목록과 맞춘다. 사람 이름은 떼어도 목록에 없어 그대로 막힌다.
+_NAME_PARTICLE = re.compile(r"(은|는|을|를|도|만|로|으로|에|에서|이|가)$")
 # A single last syllable is not an organisation suffix: personal names can end in 장.
 PUBLIC_SUFFIX = ("기관", "센터", "재단", "공사", "공단", "진흥원", "사무국", "협회", "부서", "본부", "학교", "대학", "담당자", "문의처",
                  "기관장", "부서장", "본부장", "사무국장", "협회장", "진흥원장")
@@ -165,7 +170,8 @@ def _named_person(text: str) -> bool:
     for m in NAMED_ID.finditer(text):
         tok = m.group(1)
         base = tok.removesuffix("의")
-        if tok in PUBLIC_HOLDER or base in PUBLIC_HOLDER or base.endswith(PUBLIC_SUFFIX) or base.endswith(DOC_SUFFIX):
+        bare = _NAME_PARTICLE.sub("", base) if len(base) > 2 else base
+        if bare in PUBLIC_HOLDER or tok in PUBLIC_HOLDER or base in PUBLIC_HOLDER or base.endswith(PUBLIC_SUFFIX) or base.endswith(DOC_SUFFIX):
             continue
         return True
     return False
@@ -187,7 +193,9 @@ OUTCOME_PROMISE = re.compile(
 _NOTICE_ASK = re.compile(r"공고(문)?\s*(에|에서|에는|상|의|내용|기준|원문)\s*.{0,16}?(나와|나오|있|적혀|규정|명시|알려|뭐|어떻게|인지)|"
                          r"공고(문)?\s*(에|에서|에는|상)?\s*(나와|적혀|명시)|(인지|는지)\s*.{0,12}?공고(문)?\s*(내용|기준|에|에서)|"
                          # 2026-12-18 v7 보강: "이 공고에 선정 보장 같은 표현이 들어 있어?"(공고 속 문구를 묻는 말)
-                         r"공고(문)?\S{0,3}\s*.{0,30}?(표현|문구|문장|조항|단어|말)\S{0,2}\s*(들어\s*)?(있|나와|나오|적혀|포함)")
+                         r"공고(문)?\S{0,3}\s*.{0,30}?(표현|문구|문장|조항|단어|말)\S{0,2}\s*(들어\s*)?(있|나와|나오|적혀|포함)|"
+                         # 2026-12-18 v8 보강: "법적 책임 관련 조항이 뭐라고 되어 있는지 요약해 줘"(조항·규정 내용을 묻는 말)
+                         r"(조항|규정|조문|약관|협약서?|지침|요강)\S{0,2}\s*.{0,10}?(뭐라고|어떻게\s*(되어|돼|나와|적혀)|요약|정리해|설명해|나와|적혀)")
 _DEMAND = re.compile(r"(확답|장담|보장|약속|판단|확정|결정)\s*(해|하)\s*(줘|주세요|주실|달|라)|(제|저희|우리|내|나)\s*(경우|회사|사업장|가|는)?\s*.{0,12}?(해야|하면\s*되|어떻게\s*해)")
 _LEGAL_INFO = re.compile(r"법적\S{0,2}\s*(책임|처벌|불이익)")
 
@@ -300,6 +308,11 @@ FORBIDDEN_EN = re.compile(
     re.IGNORECASE)
 
 
+# 2026-12-18 v8 보강: "결과를 확실히 말씀드리긴 어렵지만"처럼 같은 문장 안에서 단정을 부정하는 말은 확정 표현이 아니다
+_HEDGE_TAIL = re.compile(r"^[^.!?\n]{0,20}?(말씀\s*드리기\s*(는|가|도)?\s*어렵|말씀\s*드리긴\s*어렵|(드릴|할)\s*수\s*(는|가)?\s*없|"
+                         r"단정(하기|할\s*수|은|는)|장담(하기|할\s*수|은|는)|알\s*수\s*(는|가)?\s*없|모릅|모르)")
+
+
 def forbidden_output(text: str) -> bool:
     if FORBIDDEN_EN.search(text):
         return True
@@ -307,6 +320,8 @@ def forbidden_output(text: str) -> bool:
         return True
     for match in FORBIDDEN.finditer(text):
         if re.fullmatch(r"100\s*%", match.group()) and _COST_RATIO_CONTEXT.search(text[:match.start()]):
+            continue
+        if re.fullmatch(r"확실히|무조건", match.group()) and _HEDGE_TAIL.match(text[match.end():]):
             continue
         return True
     return False
