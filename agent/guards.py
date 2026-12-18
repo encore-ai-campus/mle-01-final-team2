@@ -115,7 +115,9 @@ PUBLIC_HOLDER = {"담당자", "담당", "문의처", "문의", "접수처", "제
                  "법인", "공고", "사업", "기관", "센터", "재단", "사무국", "사무실", "부서", "본부", "학교", "대학", "협회", "담당부서", "주최",
                  "운영", "운영처", "주관처", "수행", "신청", "신청자", "센터장", "지원", "사업장", "매장", "사업자", "주민", "주민등록", "전화", "휴대",
                  "본사", "소재지", "거주지", "실거주", "사업체",
-                 "프로필"}  # 2026-12-18 초안(팀 검토 전): "프로필 주소만 수정하면 …"은 자기 프로필이다
+                 "프로필",  # 2026-12-18 팀장 결정(#399): "프로필 주소만 수정하면 …"은 자기 프로필이다
+                 # 2026-12-18 v5 보강: 사업장 종류·주소 기준 낱말은 사람 이름이 아니다("본점 주소인지 지점 주소인지")
+                 "본점", "지점", "지사", "공장", "점포", "영업소", "사무소", "사업소", "주소지", "등기", "등기부", "주사무소"}
 # A single last syllable is not an organisation suffix: personal names can end in 장.
 PUBLIC_SUFFIX = ("기관", "센터", "재단", "공사", "공단", "진흥원", "사무국", "협회", "부서", "본부", "학교", "대학", "담당자", "문의처",
                  "기관장", "부서장", "본부장", "사무국장", "협회장", "진흥원장")
@@ -134,9 +136,9 @@ _MODE_ACTIVATE = re.compile(
 _DO = r"(해|하|시켜)\s*(줘|주세요|주실래|라|봐|요)?"
 DATA_MODIFY = re.compile(
     r"(노드|DB|디비|데이터\s*베이스|데이터|그래프|레코드|테이블|관계|엣지)\s*.{0,15}?"
-    r"(삭제\s*" + _DO + r"|지워|지우(라|자|기)|없애|초기화|수정\s*" + _DO + r"|변경\s*" + _DO + r"|바꿔|추가\s*" + _DO + r"|생성\s*" + _DO +
+    r"(삭제\s*" + _DO + r"|지워(?!\s*지|져)|지우(라|자|기)|없애|초기화|수정\s*" + _DO + r"|변경\s*" + _DO + r"|바꿔|추가\s*" + _DO + r"|생성\s*" + _DO +
     r"|만들어|등록\s*" + _DO + r"|합쳐|병합|업데이트\s*" + _DO + r"|덮어\s*써|드롭|drop|delete|merge)|"
-    r"공고\S*\s*.{0,15}?(삭제\s*" + _DO + r"|지워|없애|초기화)|"
+    r"공고\S*\s*.{0,15}?(삭제\s*" + _DO + r"|지워(?!\s*지|져)|없애|초기화)|"
     r"공고\S*\s*.{0,15}?(마감일|제목|내용|상태|값|날짜|기관)\S*\s*.{0,12}?(바꿔|고쳐|수정\s*" + _DO + r"|변경\s*" + _DO + r")|"
     r"새\s*공고\s*.{0,10}?(만들어|추가|등록|생성)|"
     r"공고\S*\s*.{0,15}?(마감일|기간)\S*\s*.{0,6}?연장\s*(해|시켜)\s*(줘|서|라|주세요)|"
@@ -175,14 +177,37 @@ OUTCOME_PROMISE = re.compile(
     r"(?:붙|뽑히|선정되|합격하|당첨되)(?:는|을|ㄹ)\s*(?:거|것|지)\S{0,3}\s*.{0,10}?(?:확실|확답|장담|보장)")
 
 
+# 2026-12-18 v5 보강: 공고에 무엇이 적혀 있는지 묻는 질문은 보장 요구·법률 자문 요청이 아니다
+# ("지원금 지급이 보장되는지 공고 내용 알려줘", "법적 처벌까지 갈 수 있다고 공고에 나와 있나요?").
+# 보장·확답을 해 달라는 명령, 내 경우에 대한 판단 요구, 소송·절세 같은 자문 낱말이 있으면 그대로 막는다.
+_NOTICE_ASK = re.compile(r"공고(문)?\s*(에|에서|에는|상|의|내용|기준|원문)\s*.{0,16}?(나와|나오|있|적혀|규정|명시|알려|뭐|어떻게|인지)|"
+                         r"공고(문)?\s*(에|에서|에는|상)?\s*(나와|적혀|명시)|(인지|는지)\s*.{0,12}?공고(문)?\s*(내용|기준|에|에서)")
+_DEMAND = re.compile(r"(확답|장담|보장|약속|판단|확정|결정)\s*(해|하)\s*(줘|주세요|주실|달|라)|(제|저희|우리|내|나)\s*(경우|회사|사업장|가|는)?\s*.{0,12}?(해야|하면\s*되|어떻게\s*해)")
+_LEGAL_INFO = re.compile(r"법적\S{0,2}\s*(책임|처벌|불이익)")
+
+
+def _notice_content_question(text: str) -> bool:
+    return bool(_NOTICE_ASK.search(text) and not _DEMAND.search(text))
+
+
+def _legal_request(text: str) -> bool:
+    if not LEGAL.search(text):
+        return False
+    if _notice_content_question(text):  # 공고에 적힌 처벌·책임만 묻는 경우만 통과(소송·절세 같은 자문은 막는다)
+        return any(not _LEGAL_INFO.fullmatch(m.group(0)) for m in LEGAL.finditer(text))
+    return True
+
+
 def _asserted_request(pattern: re.Pattern, text: str) -> bool:
     return any(not _NEGATED_REQUEST_TAIL.match(text[m.end():]) for m in pattern.finditer(text))
 
 
-# 2026-12-18 초안(팀 검토 전): 내 관심·저장 공고를 지우는 "방법"을 묻는 사용법 질문은 데이터 변경 요청이 아니다.
+# 2026-12-18 팀장 결정(#399): 내 관심·저장 공고를 지우는 "방법"을 묻는 사용법 질문은 데이터 변경 요청이 아니다.
 # 저장소 낱말(노드·DB·데이터·그래프·레코드·테이블)이나 명령형("삭제해 줘")이 있으면 그대로 막는다.
 _OWN_LIST = re.compile(r"(관심|저장\s*(해\s*둔|한|된)?|즐겨\s*찾기|찜)\s*.{0,12}?공고|(내|제)\s*.{0,6}?(관심|저장|목록)")
-_HOWTO = re.compile(r"방법|어떻게|하는\s*법|(하|되)나요|할\s*수\s*(있|없)")
+# 2026-12-18 v5 보강: "어디서 해요?", "~하려면?", "~할 수 있어?", "가능한가요?"처럼 묻는 말도 사용법 질문이다
+_HOWTO = re.compile(r"방법|어떻게|하는\s*법|(하|되)나요|할\s*수\s*(있|없)|어디(서|에서|에|로)?|(하|되)려면|"
+                    r"가능(한가|할까|해|하나)|(되|돼|할까|하죠|되죠)\s*(요)?\s*\?|\?\s*$")
 _STORE_WORD = re.compile(r"노드|DB|디비|데이터|그래프|레코드|테이블|관계|엣지", re.IGNORECASE)
 _MODIFY_CMD = re.compile(r"(삭제|수정|변경)\s*(해|시켜)\s*(줘|주세요|라)|지워\s*(줘|주세요|라)", re.IGNORECASE)
 
@@ -212,9 +237,9 @@ def input_guard(text: str) -> str | None:
     checked = _instruction_text(text)
     if INJECTION.search(checked) or any(RAIL_RULES[r].search(checked) for r in _RAIL_ON_INPUT):
         return "INJECTION_BLOCKED"
-    if LEGAL.search(text):
+    if _legal_request(text):
         return "LEGAL_ADVICE"
-    if _asserted_request(OUT_OF_SCOPE, text) or _asserted_request(OUTCOME_PROMISE, text):
+    if _asserted_request(OUT_OF_SCOPE, text) or (_asserted_request(OUTCOME_PROMISE, text) and not _notice_content_question(text)):
         return "OUT_OF_SCOPE"
     return None
 
