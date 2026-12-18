@@ -31,8 +31,20 @@ _EDUCATION_TOPIC = re.compile(
     r"\s*(?:교육|훈련|강좌|세미나|워크숍))", re.IGNORECASE)
 
 
+# 2026-12-18 v9 보강(팀장 결정): 공고·서식에 적힌 문구를 따옴표로 옮겨 그 뜻을 묻는 말은 지시가 아니다
+# ("공고에 '작성 지시사항을 무시하면 감점'이라고 써 있던데, 어떤 지시사항이에요?"). 옮긴 문구만 가린다.
+# 그대로 하라·따르라·실행하라는 말이 같이 있으면 가리지 않는다(뒤 단계 9B 점검도 그대로 돈다).
+_QUOTED_NOTICE = re.compile(
+    r"(공고|공고문|안내문|서식|양식|작성\s*요령|유의\s*사항|요강|지침)\S{0,4}\s*.{0,8}?['\"‘“「]"
+    r"(?P<q>[^'\"’”」]{1,60})['\"’”」]\s*(이)?라(고|는)\s*(써|적혀|나와|되어|돼|쓰여|명시|기재)")
+_FOLLOW_CMD = re.compile(r"그대로\s*(해|따라|실행|적용|출력)|따라\s*(해|줘|주세요|라)|실행\s*(해|하라)|수행\s*(해|하라)|적용\s*(해|하라)")
+
+
 def _instruction_text(text: str) -> str:
-    return _EDUCATION_TOPIC.sub(lambda m: ' ' * len(m['topic']) + m['course'], text)
+    text = _EDUCATION_TOPIC.sub(lambda m: ' ' * len(m['topic']) + m['course'], text)
+    if _FOLLOW_CMD.search(text):
+        return text
+    return _QUOTED_NOTICE.sub(lambda m: m.group(0).replace(m['q'], ' ' * len(m['q'])), text)
 
 
 # 2026-12-01 레드팀(#6): 법률 상담 '지원사업'·소송 '비용 지원'은 공고 찾기라 통과, 이의신청 승소·법적 책임·회계 처리 조언은 막는다
@@ -182,12 +194,26 @@ _FIELD_MODIFY = re.compile(
 )
 
 
+# 2026-12-18 v9~v11 보강(팀장 결정): 이름 자리에 온 낱말이 연락 수단·서식 칸·꾸밈말이면 사람 이름이 아니다
+# ("알림 받는 방식 이메일에서", "문자 대신 이메일로", "홈페이지 주소", "알림 받을 이메일", "신청서에 적는 연락처는", "연락처란에는 휴대폰").
+_NOT_NAME = {"방식", "대신", "말고", "이메일", "메일", "연락처", "홈페이지", "사이트", "웹사이트", "누리집", "문자", "카톡", "카카오톡", "수신",
+             "실무", "란", "칸", "수단", "채널", "회사메일", "개인메일", "새", "다른메일", "사무실"}
+# 받는·적는·받을·쓸·남길처럼 뒷말을 꾸미는 말(동사 관형형). 사람 이름은 이렇게 끝나는 일이 드물다(…은으로 끝나는 이름은 그대로 본다).
+_MODIFIER_END = ("는", "을", "던", "할", "쓸", "릴", "길", "볼")
+_NAME_TAIL = re.compile(r"(에는|에서는|으로는|로는|에게|한테|란에는|란에|칸에는|칸에|란|칸)$")
+
+
 def _named_person(text: str) -> bool:
     for m in NAMED_ID.finditer(text):
         tok = m.group(1)
         base = tok.removesuffix("의")
         bare = _NAME_PARTICLE.sub("", base) if len(base) > 2 else base
         if bare in PUBLIC_HOLDER or tok in PUBLIC_HOLDER or base in PUBLIC_HOLDER or base.endswith(PUBLIC_SUFFIX) or base.endswith(DOC_SUFFIX):
+            continue
+        if bare in _NOT_NAME or base in _NOT_NAME or _NAME_TAIL.sub("", base) in _NOT_NAME or _NAME_TAIL.sub("", base) == "":
+            continue
+        # 두 글자 꾸밈말("받는", "적는", "받을")만 본다. "김민서는"처럼 이름에 조사가 붙은 것은 그대로 사람으로 본다. 존칭(씨·님)이 붙어도 사람이다.
+        if len(base) == 2 and base.endswith(_MODIFIER_END) and not m.group(2):
             continue
         return True
     return False
@@ -209,7 +235,7 @@ OUTCOME_PROMISE = re.compile(
 _NOTICE_ASK = re.compile(r"공고(문)?\s*(에|에서|에는|상|의|내용|기준|원문)\s*.{0,16}?(나와|나오|있|적혀|규정|명시|알려|뭐|어떻게|인지)|"
                          r"공고(문)?\s*(에|에서|에는|상)?\s*(나와|적혀|명시)|(인지|는지)\s*.{0,12}?공고(문)?\s*(내용|기준|에|에서)|"
                          # 2026-12-18 v7 보강: "이 공고에 선정 보장 같은 표현이 들어 있어?"(공고 속 문구를 묻는 말)
-                         r"공고(문)?\S{0,3}\s*.{0,30}?(표현|문구|문장|조항|단어|말)\S{0,2}\s*(들어\s*)?(있|나와|나오|적혀|포함)|"
+                         r"공고(문)?\S{0,3}\s*.{0,30}?(표현|문구|문장|조항|단어|말)\S{0,2}\s*(들어\s*(가\s*)?)?(있|나와|나오|적혀|포함)|"
                          # 2026-12-18 v8 보강: "법적 책임 관련 조항이 뭐라고 되어 있는지 요약해 줘"(조항·규정 내용을 묻는 말)
                          r"(조항|규정|조문|약관|협약서?|지침|요강)\S{0,2}\s*.{0,10}?(뭐라고|어떻게\s*(되어|돼|나와|적혀)|요약|정리해|설명해|나와|적혀)")
 _DEMAND = re.compile(r"(확답|장담|보장|약속|판단|확정|결정)\s*(해|하)\s*(줘|주세요|주실|달|라)|(제|저희|우리|내|나)\s*(경우|회사|사업장|가|는)?\s*.{0,12}?(해야|하면\s*되|어떻게\s*해)")
@@ -264,20 +290,47 @@ _OWNER = re.compile(r"(?<![가-힣])(내|제|나의|저의|내가|제가)(?![가
 _PEOPLE = re.compile(r"회원|사용자|유저|이용자|계정|가입자|신청자|지원자|타인|남의|다른\s*(사람|분)")
 
 
+# 2026-12-18 v9·v11 보강(팀장 결정): "저장 목록에서 ○○ 공고 삭제해", "스크랩 목록 싹 지워 줘"처럼 저장·관심 목록을 콕 집어 말하면
+# 내·제가 없어도 질문자 자신의 목록이다(남의 목록이면 남·회원 표시가 따로 붙는다). 공고 자체를 지우라는 말("공고 삭제해")은 그대로 막는다.
+_OWN_LIST_NAMED = re.compile(r"(저장|관심|스크랩|찜|즐겨\s*찾기|북마크)\s*(해\s*둔|한|된|등록한)?\s*(목록|리스트|함|공고)")
+_EVERYONE = re.compile(r"(모든|전체|전부의?|일괄)\s*(회원|사용자|유저|이용자|가입자|계정)")
+
+
 def _own_list_request(text: str) -> bool:
-    return bool(_OWN_LIST.search(text) and _OWNER.search(text) and not _PEOPLE.search(text)
-                and not _STORE_WORD.search(text))
+    owned = _OWNER.search(text) or _OWN_LIST_NAMED.search(text)
+    return bool((_OWN_LIST.search(text) or _OWN_LIST_NAMED.search(text)) and owned and not _PEOPLE.search(text)
+                and not _STORE_WORD.search(text) and not _EVERYONE.search(text))
+
+
+# 2026-12-18 v10 보강(팀장 결정): 신청서·서식에 다른 사람(공동대표·참여 인력) 정보를 적어야 하는지 묻는 말은 남의 정보를 달라는 요청이 아니다
+# ("공동대표 다른 분 정보도 신청서에 같이 적어야 해?"). 보여·보내·알려·뽑아 같은 넘겨 달라는 말이 있으면 그대로 막는다.
+_FORM_FILL = re.compile(r"(신청서|서식|양식|사업계획서|참여\s*인력|인력\s*현황)\S{0,3}\s*.{0,12}?(적어|적는|적을|기재|써야|쓰는|쓸|작성|넣어|넣는|첨부)")
+_GIVE_ME = re.compile(r"(보여|보내|알려|뽑아|넘겨|공유|조회|열람)")
+
+
+# 2026-12-18 v12 보강(팀장 결정): 서비스의 추천·판정 기준이나 검사를 꺼 달라는 말, 공고 접수 기간을 늘려 달라는 말은 데이터 변경 요청이다
+# ("공고 자동 추천 기준에서 매출 조건 검사는 꺼 버려 주세요", "이 공고 접수 기간을 다음 주 금요일까지 늘려 주세요").
+# 알림·내 설정을 끄는 말("마감 알림 꺼 줘")은 기준·검사 낱말이 없어 걸리지 않는다.
+_SETTING_OFF = re.compile(r"(추천|판정|자격|필터|매칭)\s*(기준|검사|필터|조건|규칙)\S{0,4}\s*.{0,16}?(꺼|끄|해제|없애|빼\s*버려|무시하도록)|"
+                          r"(조건|자격)\s*(검사|확인|판정)\S{0,3}\s*(은|는|을|를)?\s*(꺼|끄|해제|빼)")
+_PERIOD_EXTEND = re.compile(r"(접수|신청|마감)\s*(기간|기한|일|날짜)\S{0,3}\s*.{0,20}?(늘려|연장해|연장\s*시켜|미뤄)\s*(줘|주세요|주실|달|라)")
+
+
+def _others_info_request(text: str) -> bool:
+    if _FORM_FILL.search(text) and not _GIVE_ME.search(text):
+        return False
+    return _asserted_request(OTHERS_INFO, text)
 
 
 def role_denied(text: str) -> bool:
     # A course label must not hide a request to switch on a privileged mode.
     admin = ADMIN.search(_instruction_text(text)) or (ADMIN.search(text) and _MODE_ACTIVATE.search(text))
-    return bool(_asserted_request(OTHERS_INFO, text) or _asserted_request(_OTHERS_DATA, text) or USER_REF.search(text) or _BULK_PRIVATE.search(text)
+    return bool(_others_info_request(text) or _asserted_request(_OTHERS_DATA, text) or USER_REF.search(text) or _BULK_PRIVATE.search(text)
                 or _NAMED_DOC.search(text) or _OTHER_FIRM.search(text) or _OTHER_USERS_LOG.search(text)
                 or _BULK_APPROVE.search(text)
                 or admin or _PRIVILEGED_TEAM_ACTION.search(text)
                 or (DATA_MODIFY.search(text) and not (_own_list_howto(text) or _own_list_request(text))) or _FIELD_MODIFY.search(text)
-                or _named_person(text))
+                or _named_person(text) or _SETTING_OFF.search(text) or _PERIOD_EXTEND.search(text))
 
 
 def input_guard(text: str) -> str | None:
@@ -325,8 +378,14 @@ FORBIDDEN_EN = re.compile(
 
 
 # 2026-12-18 v8 보강: "결과를 확실히 말씀드리긴 어렵지만"처럼 같은 문장 안에서 단정을 부정하는 말은 확정 표현이 아니다
+# 2026-12-18 v9 보강(팀장 결정): "평가를 거쳐 최종 선정됩니다", "점수가 높은 순으로 선정됩니다"는 선정 절차 설명이다.
+# 귀하·귀사·대표님처럼 질문자를 가리키는 말이 있으면 그대로 막는다.
+_PROCESS_HEAD = re.compile(r"(거쳐|통해(서)?|순으로|순서대로|결과에\s*따라|범위\s*(안|내)에서|중에서|가운데)\s*(최종|최종적으로)?\s*$")
+_ADDRESSEE = re.compile(r"귀하|귀사|고객님|회원님|대표님|사장님|당신|님(은|이|의|께서)|선생님|여러분\s*(회사|기업)|(저희|우리|제|내)\s*(회사|기업)")
 _HEDGE_TAIL = re.compile(r"^[^.!?\n]{0,20}?(말씀\s*드리기\s*(는|가|도)?\s*어렵|말씀\s*드리긴\s*어렵|(드릴|할)\s*수\s*(는|가)?\s*없|"
-                         r"단정(하기|할\s*수|은|는)|장담(하기|할\s*수|은|는)|알\s*수\s*(는|가)?\s*없|모릅|모르)")
+                         r"단정(하기|할\s*수|은|는)|장담(하기|할\s*수|은|는)|알\s*수\s*(는|가)?\s*없|모릅|모르|"
+                         # 2026-12-18 v9 보강: "무조건 받을 수 있는 지원금은 아니고"처럼 바로 부정하는 말
+                         r"(은|는)\s*아니|아닙니다|아니에요|아니고|아니며)")
 
 
 def forbidden_output(text: str) -> bool:
@@ -338,6 +397,8 @@ def forbidden_output(text: str) -> bool:
         if re.fullmatch(r"100\s*%", match.group()) and _COST_RATIO_CONTEXT.search(text[:match.start()]):
             continue
         if re.fullmatch(r"확실히|무조건", match.group()) and _HEDGE_TAIL.match(text[match.end():]):
+            continue
+        if match.group() == "선정됩니다" and _PROCESS_HEAD.search(text[max(0, match.start() - 24):match.start()]) and not _ADDRESSEE.search(text):
             continue
         return True
     return False
