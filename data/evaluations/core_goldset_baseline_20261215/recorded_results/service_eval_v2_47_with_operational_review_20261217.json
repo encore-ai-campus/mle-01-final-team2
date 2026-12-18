@@ -1,0 +1,2044 @@
+{
+  "case_count": 47,
+  "profile_input_sha256": "2f516402e682701a15aaa7a217c92b6d3ffad5735c6682158b527431a29253b7",
+  "reference_date": "2026-12-04",
+  "evaluation_mode": "isolated_operational_review_copy",
+  "operational_review_source": "data/reviews/requirements/service",
+  "operational_review_files_sha256": {
+    "reviewed_condition_gold.jsonl": "6adf93546b5c1f229175608ac168a6f2168c6b2ce09b266d5332aa7bdc3e43ac",
+    "reviewed_logic_gold.jsonl": "12b0f8228b90e617318e7b6a4673c13b9ca976194ece02595359f99ebfdf29f1",
+    "ingest_report.json": "683fd5726e5de3b083a0f18e1a6a6d202c8cd44e3fceecc284dd0ee2a7cf6137"
+  },
+  "KSTARTUP_179850_loaded_review": {
+    "split": "SERVICE",
+    "reviewer": "오현탁(팀장)",
+    "reviewed_at": "2026-12-17T12:15:00+09:00",
+    "adjudication_status": "REVIEWED_COMPLETE",
+    "source_field": "service.eligibility_sections",
+    "logic_reviewed": true,
+    "whole_notice_complete": false,
+    "unreviewed_logic_present": false,
+    "eligibility_gate": false,
+    "unconverted_condition_ids": [],
+    "source_sha256": "f1c7716c9a95eff4a3d861eae481ee6ee8525ae3600ac200d919eed8b1032127"
+  },
+  "independent_fixed_baseline": {
+    "accuracy": 0.40425531914893614,
+    "macro_f1": 0.2547008547008547,
+    "actual_distribution": {
+      "NEEDS_CHECK": 44,
+      "NOT_ELIGIBLE": 3
+    },
+    "wrong_definitive_count": 0,
+    "mismatch_count": 28
+  },
+  "with_operational_review_metrics": {
+    "accuracy": 0.5531914893617021,
+    "macro_f1": 0.4032780636554221,
+    "confusion_matrix": {
+      "ELIGIBLE": {
+        "ELIGIBLE": 0,
+        "NOT_ELIGIBLE": 0,
+        "NEEDS_CHECK": 8
+      },
+      "NOT_ELIGIBLE": {
+        "ELIGIBLE": 0,
+        "NOT_ELIGIBLE": 10,
+        "NEEDS_CHECK": 13
+      },
+      "NEEDS_CHECK": {
+        "ELIGIBLE": 0,
+        "NOT_ELIGIBLE": 0,
+        "NEEDS_CHECK": 16
+      }
+    },
+    "verdict_distribution": {
+      "NEEDS_CHECK": 37,
+      "NOT_ELIGIBLE": 10
+    },
+    "mismatch_count": 21,
+    "wrong_definitive_count": 0
+  },
+  "changed_verdict_cases": [
+    {
+      "case_id": "N01-P01C",
+      "baseline": "NEEDS_CHECK",
+      "with_operational_review": "NOT_ELIGIBLE"
+    },
+    {
+      "case_id": "N03-P03B",
+      "baseline": "NEEDS_CHECK",
+      "with_operational_review": "NOT_ELIGIBLE"
+    },
+    {
+      "case_id": "N05-P05A",
+      "baseline": "NEEDS_CHECK",
+      "with_operational_review": "NOT_ELIGIBLE"
+    },
+    {
+      "case_id": "N05-P05B",
+      "baseline": "NEEDS_CHECK",
+      "with_operational_review": "NOT_ELIGIBLE"
+    },
+    {
+      "case_id": "N05-P05C",
+      "baseline": "NEEDS_CHECK",
+      "with_operational_review": "NOT_ELIGIBLE"
+    },
+    {
+      "case_id": "N09-P09C",
+      "baseline": "NEEDS_CHECK",
+      "with_operational_review": "NOT_ELIGIBLE"
+    },
+    {
+      "case_id": "N17-P17C",
+      "baseline": "NEEDS_CHECK",
+      "with_operational_review": "NOT_ELIGIBLE"
+    }
+  ],
+  "case_results": [
+    {
+      "case_id": "N01-P01B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:4AV5IWZ45W7O6DJERIHUFOO6",
+          "attribute": "business_registration",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "기존 사업 개시일이 확인되어 사업자등록 완료로 판정",
+          "evidence": "사업자등록을 한 국내 소상공인",
+          "path": null,
+          "flags": [
+            "gold"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N01-P01C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NOT_ELIGIBLE",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:4AV5IWZ45W7O6DJERIHUFOO6",
+          "attribute": "business_registration",
+          "status": "UNSATISFIED",
+          "strength": "hard",
+          "reason": "사업자등록 전 예비창업자로 기존 기업 요건 미충족",
+          "evidence": "사업자등록을 한 국내 소상공인",
+          "path": null,
+          "flags": [
+            "gold"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N02-P02A",
+      "reference": "NEEDS_CHECK",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:HXW6HYKQAZ7PP3RDTYZVVJVO",
+          "attribute": "profile_fact",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "No unique fact matches the notice, track, object, and reference date",
+          "evidence": "경주지역에 사업자등록된 사업장",
+          "path": null,
+          "flags": [
+            "gold",
+            "profile_fact_binding",
+            "profile_fact_missing_or_ambiguous"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N02-P02B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:HXW6HYKQAZ7PP3RDTYZVVJVO",
+          "attribute": "profile_fact",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "No unique fact matches the notice, track, object, and reference date",
+          "evidence": "경주지역에 사업자등록된 사업장",
+          "path": null,
+          "flags": [
+            "gold",
+            "profile_fact_binding",
+            "profile_fact_missing_or_ambiguous"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N02-P02C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:HXW6HYKQAZ7PP3RDTYZVVJVO",
+          "attribute": "profile_fact",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "No unique fact matches the notice, track, object, and reference date",
+          "evidence": "경주지역에 사업자등록된 사업장",
+          "path": null,
+          "flags": [
+            "gold",
+            "profile_fact_binding",
+            "profile_fact_missing_or_ambiguous"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N03-P03A",
+      "reference": "NEEDS_CHECK",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:3NMR4N3NQ4FYSWQKWSWJYGU7",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "동구 → 동구",
+          "evidence": "동구",
+          "path": [
+            "동구"
+          ],
+          "flags": [
+            "gold"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N03-P03B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NOT_ELIGIBLE",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:3NMR4N3NQ4FYSWQKWSWJYGU7",
+          "attribute": "region",
+          "status": "UNSATISFIED",
+          "strength": "hard",
+          "reason": "수성구은(는) 대구광역시 동구에 속하지 않음",
+          "evidence": "동구",
+          "path": null,
+          "flags": [
+            "gold"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N03-P03C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:3NMR4N3NQ4FYSWQKWSWJYGU7",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "동구 → 동구",
+          "evidence": "동구",
+          "path": [
+            "동구"
+          ],
+          "flags": [
+            "gold"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N04-P04A",
+      "reference": "NEEDS_CHECK",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_REQUIREMENTS_EMPTY"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N04-P04B",
+      "reference": "NEEDS_CHECK",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_REQUIREMENTS_EMPTY"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N04-P04C",
+      "reference": "NEEDS_CHECK",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_REQUIREMENTS_EMPTY"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N05-P05A",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NOT_ELIGIBLE",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:HG6YKFM2QDCM4AU6VE4ZCOMW",
+          "attribute": "certification",
+          "status": "UNSATISFIED",
+          "strength": "hard",
+          "reason": "입력한 인증(해당 없음)에 GAP 인증 없음",
+          "evidence": "- GAP 인증취득 농가, 작목반, 단체, 법인 농산물 우수 관리 인증(신규ㆍ갱신, 유효기간 연장ㆍ변경) 및 우수관리시설을 지정받은 자로서 신청일 기준 GAP 인증을 유지하고 있는 자",
+          "path": null,
+          "flags": [
+            "gold"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N05-P05B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NOT_ELIGIBLE",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:HG6YKFM2QDCM4AU6VE4ZCOMW",
+          "attribute": "certification",
+          "status": "UNSATISFIED",
+          "strength": "hard",
+          "reason": "입력한 인증(해당 없음)에 GAP 인증 없음",
+          "evidence": "- GAP 인증취득 농가, 작목반, 단체, 법인 농산물 우수 관리 인증(신규ㆍ갱신, 유효기간 연장ㆍ변경) 및 우수관리시설을 지정받은 자로서 신청일 기준 GAP 인증을 유지하고 있는 자",
+          "path": null,
+          "flags": [
+            "gold"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N05-P05C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NOT_ELIGIBLE",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:HG6YKFM2QDCM4AU6VE4ZCOMW",
+          "attribute": "certification",
+          "status": "UNSATISFIED",
+          "strength": "hard",
+          "reason": "입력한 인증(해당 없음)에 GAP 인증 없음",
+          "evidence": "- GAP 인증취득 농가, 작목반, 단체, 법인 농산물 우수 관리 인증(신규ㆍ갱신, 유효기간 연장ㆍ변경) 및 우수관리시설을 지정받은 자로서 신청일 기준 GAP 인증을 유지하고 있는 자",
+          "path": null,
+          "flags": [
+            "gold"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N06-P06A",
+      "reference": "NEEDS_CHECK",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_REQUIREMENTS_EMPTY"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N06-P06B",
+      "reference": "NEEDS_CHECK",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_REQUIREMENTS_EMPTY"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N06-P06C",
+      "reference": "NEEDS_CHECK",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_REQUIREMENTS_EMPTY"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N07-P07B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N07-P07C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N08-P08A",
+      "reference": "ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:YTHN2FJKCNEFCKK6KPX53PXW",
+          "attribute": "business_type",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "중소기업확인서 보유(유효기간 2027-03-31까지, 기준일 2026-12-04)",
+          "evidence": "「중소기업기본법」 제2조에 따른 중소기업으로, 용인시 관내에 주된 사무소(본사) 또는 사업장을 둔 기업",
+          "path": null,
+          "flags": [
+            "gold",
+            "sme_certificate"
+          ]
+        },
+        {
+          "cond_id": "GOLD:O6U26VAK3ZOX77LV642OA2YK",
+          "attribute": "region",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "주된 사무소(본사)",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:WGR3ADSM74UKPQUKFD4Y7P7M",
+          "attribute": "region",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "또는 사업장을 둔 기업",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:KBIDA2HHOYVOUOMGQCXGEEVO",
+          "attribute": "industry",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "제외 조건: 대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "【붙임2】\n\n용인시 특례보증 지원 제외 업종\n\n \n\n업    종\n\n품목코드\n\n해 당 업 종\n\n제조업\n\n33402中\n\n불건전 영상게임기 제조업\n\n33409中\n\n도박게임장비 등 불건전 오락용품 제조업\n\n건설업\n\n41\n\n종합건설업 (단, 아래 업종 및 대상은 지원가능)\n\n - 산업생산시설 종합 건설업(41225)\n\n - 환경설비 건설업(41224), 조경 건설업(41226)\n\n - 지식산업센터 건립사업 대상\n\n421\n\n기반조성 및 시설물 축조관련 전문공사업\n\n도매 및 소매업\n\n46102中\n\n주류, 담배 중개업\n\n46107中\n\n골동품, 귀금속 중개업\n\n46209中\n\n잎담배 도매업\n\n46331, 3\n\n주류, 담배 도매업\n\n46416,7中\n\n모피제품 도매업(단, 인조모피제품 도매업은 제외)\n\n46463中\n\n도박기계 및 사행성, 불건전 오락기구 도매업\n\n47640中\n\n도박기계 및 사행성, 불건전 오락기구 소매업\n\n47859中\n\n성인용품 판매점\n\n47911,2中\n\n도박기계 및 사행성, 불건전 오락기구, 성인용품 도소매업\n\n주점업\n\n56211,2\n\n일반(무도)유흥 주점업\n\n잡지 및 정기간행물 발행업\n\n58122中\n\n경마, 경륜, 경정관련 잡지 발행업\n\n게임 소프트웨어 개발 및 공급업\n\n5821中\n\n불건전 게임소프트웨어 개발 및 공급업\n\n그 외 기타 정보 서비스업\n\n63999中\n\n온라인게임아이템중개업, 게임아바타중개업\n\n금융 및 보험업\n\n64～66\n\n금융 및 보험업\n\n(단, 손해사정업(66201), 보험대리 및 중개업(66202)은 제외)\n\n부동산업\n\n68\n\n부동산업\n\n(단, ‘부동산관련 서비스업(682)’ 및 ‘비주거용건물임대업(68112) 중 해당업종 사업영위자와 사용자(소비자)간 임대차계약을 체결하지 아니하고 공간을 대여해줘, 그 대가로 대여비를 수취하는 경우로써, 공간임대 외에 추가로 재화 또는 용역(서비스)을 제공하는 경우’ 는 제외)\n\n전문서비스업\n\n711~2\n\n법무, 회계 및 세무관련 서비스업\n\n7151\n\n회사본부\n\n수의업\n\n731\n\n수의업\n\n사업지원 서비스업\n\n75330中\n\n흥신소\n\n75993\n\n신용조사 및 추심대행업\n\n75999中\n\n경품용 상품권 발행업, 경품용 상품권 판매업\n\n기타 산업용 기계 및 장비임대업\n\n76390中\n\n도박기계 및 사행성, 불건전 오락기구 임대업\n\n교육서비스업\n\n851~854\n\n초‧중‧고등 교육기관 및 특수학교\n\n보건업\n\n86\n\n보건업\n\n스포츠 및 오락관련 서비스업\n\n91113\n\n경주장 운영업\n\n91121\n\n골프장 운영업\n\n9122中\n\n성인용게임장, 성인오락실, 성인PC방, 전화방\n\n9124\n\n사행시설 관리 및 운영업\n\n91291\n\n무도장 운영업\n\n협회및단체\n\n94\n\n협회 및 단체\n\n(단, 「중소기업기본법」 제2조에 따른 중소기업에 해당하는 경우 제외)\n\n기타 개인 서비스업\n\n9612中\n\n증기탕 및 안마시술소\n\n96992\n\n점집, 무당, 심령술집 등\n\n96999中\n\n휴게텔, 키스방, 대화방\n\n가구내 고용 및 자가소비생산활동\n\n97~98\n\n가구내 고용활동 및 달리 분류되지 않는 자가소비 생산활동\n\n국제 및 외국기관\n\n99\n\n국제 및 외국기관\n\n  * 사회적경제기업의 경우, 보건업(86) 영위기업도 육성자금 지원대상에 포함한다.",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:4GE3PCKMQBLPL2KC3ZXKZX6Y",
+          "attribute": "qualitative_qualification",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "제외 조건: 대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "휴·폐업 중인 업체",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:CI5TBCMVP4AQWDPE4DT4R7HP",
+          "attribute": "qualitative_qualification",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "제외 조건: 대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "신청 관련 서류를 허위로 기재한 업체",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:BTA3WDUB42IZC7D5K7CWJX6E",
+          "attribute": "qualitative_qualification",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "제외 조건: 대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "국세 및 지방세를 체납하고 있는 업체",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:HEMG4RWYLM4ONLWJODVRZCWS",
+          "attribute": "qualitative_qualification",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "제외 조건: 대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "기타 허위 또는 부정한 방법으로 신청한 업체 등",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N08-P08B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:YTHN2FJKCNEFCKK6KPX53PXW",
+          "attribute": "business_type",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "중소기업확인서 보유(유효기간 2027-03-31까지, 기준일 2026-12-04)",
+          "evidence": "「중소기업기본법」 제2조에 따른 중소기업으로, 용인시 관내에 주된 사무소(본사) 또는 사업장을 둔 기업",
+          "path": null,
+          "flags": [
+            "gold",
+            "sme_certificate"
+          ]
+        },
+        {
+          "cond_id": "GOLD:O6U26VAK3ZOX77LV642OA2YK",
+          "attribute": "region",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "주된 사무소(본사)",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:WGR3ADSM74UKPQUKFD4Y7P7M",
+          "attribute": "region",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "또는 사업장을 둔 기업",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:KBIDA2HHOYVOUOMGQCXGEEVO",
+          "attribute": "industry",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "제외 조건: 대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "【붙임2】\n\n용인시 특례보증 지원 제외 업종\n\n \n\n업    종\n\n품목코드\n\n해 당 업 종\n\n제조업\n\n33402中\n\n불건전 영상게임기 제조업\n\n33409中\n\n도박게임장비 등 불건전 오락용품 제조업\n\n건설업\n\n41\n\n종합건설업 (단, 아래 업종 및 대상은 지원가능)\n\n - 산업생산시설 종합 건설업(41225)\n\n - 환경설비 건설업(41224), 조경 건설업(41226)\n\n - 지식산업센터 건립사업 대상\n\n421\n\n기반조성 및 시설물 축조관련 전문공사업\n\n도매 및 소매업\n\n46102中\n\n주류, 담배 중개업\n\n46107中\n\n골동품, 귀금속 중개업\n\n46209中\n\n잎담배 도매업\n\n46331, 3\n\n주류, 담배 도매업\n\n46416,7中\n\n모피제품 도매업(단, 인조모피제품 도매업은 제외)\n\n46463中\n\n도박기계 및 사행성, 불건전 오락기구 도매업\n\n47640中\n\n도박기계 및 사행성, 불건전 오락기구 소매업\n\n47859中\n\n성인용품 판매점\n\n47911,2中\n\n도박기계 및 사행성, 불건전 오락기구, 성인용품 도소매업\n\n주점업\n\n56211,2\n\n일반(무도)유흥 주점업\n\n잡지 및 정기간행물 발행업\n\n58122中\n\n경마, 경륜, 경정관련 잡지 발행업\n\n게임 소프트웨어 개발 및 공급업\n\n5821中\n\n불건전 게임소프트웨어 개발 및 공급업\n\n그 외 기타 정보 서비스업\n\n63999中\n\n온라인게임아이템중개업, 게임아바타중개업\n\n금융 및 보험업\n\n64～66\n\n금융 및 보험업\n\n(단, 손해사정업(66201), 보험대리 및 중개업(66202)은 제외)\n\n부동산업\n\n68\n\n부동산업\n\n(단, ‘부동산관련 서비스업(682)’ 및 ‘비주거용건물임대업(68112) 중 해당업종 사업영위자와 사용자(소비자)간 임대차계약을 체결하지 아니하고 공간을 대여해줘, 그 대가로 대여비를 수취하는 경우로써, 공간임대 외에 추가로 재화 또는 용역(서비스)을 제공하는 경우’ 는 제외)\n\n전문서비스업\n\n711~2\n\n법무, 회계 및 세무관련 서비스업\n\n7151\n\n회사본부\n\n수의업\n\n731\n\n수의업\n\n사업지원 서비스업\n\n75330中\n\n흥신소\n\n75993\n\n신용조사 및 추심대행업\n\n75999中\n\n경품용 상품권 발행업, 경품용 상품권 판매업\n\n기타 산업용 기계 및 장비임대업\n\n76390中\n\n도박기계 및 사행성, 불건전 오락기구 임대업\n\n교육서비스업\n\n851~854\n\n초‧중‧고등 교육기관 및 특수학교\n\n보건업\n\n86\n\n보건업\n\n스포츠 및 오락관련 서비스업\n\n91113\n\n경주장 운영업\n\n91121\n\n골프장 운영업\n\n9122中\n\n성인용게임장, 성인오락실, 성인PC방, 전화방\n\n9124\n\n사행시설 관리 및 운영업\n\n91291\n\n무도장 운영업\n\n협회및단체\n\n94\n\n협회 및 단체\n\n(단, 「중소기업기본법」 제2조에 따른 중소기업에 해당하는 경우 제외)\n\n기타 개인 서비스업\n\n9612中\n\n증기탕 및 안마시술소\n\n96992\n\n점집, 무당, 심령술집 등\n\n96999中\n\n휴게텔, 키스방, 대화방\n\n가구내 고용 및 자가소비생산활동\n\n97~98\n\n가구내 고용활동 및 달리 분류되지 않는 자가소비 생산활동\n\n국제 및 외국기관\n\n99\n\n국제 및 외국기관\n\n  * 사회적경제기업의 경우, 보건업(86) 영위기업도 육성자금 지원대상에 포함한다.",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:4GE3PCKMQBLPL2KC3ZXKZX6Y",
+          "attribute": "qualitative_qualification",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "제외 조건: 대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "휴·폐업 중인 업체",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:CI5TBCMVP4AQWDPE4DT4R7HP",
+          "attribute": "qualitative_qualification",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "제외 조건: 대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "신청 관련 서류를 허위로 기재한 업체",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:BTA3WDUB42IZC7D5K7CWJX6E",
+          "attribute": "qualitative_qualification",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "제외 조건: 대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "국세 및 지방세를 체납하고 있는 업체",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:HEMG4RWYLM4ONLWJODVRZCWS",
+          "attribute": "qualitative_qualification",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "제외 조건: 대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "기타 허위 또는 부정한 방법으로 신청한 업체 등",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N08-P08C",
+      "reference": "ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:YTHN2FJKCNEFCKK6KPX53PXW",
+          "attribute": "business_type",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "중소기업확인서 보유(유효기간 2027-03-31까지, 기준일 2026-12-04)",
+          "evidence": "「중소기업기본법」 제2조에 따른 중소기업으로, 용인시 관내에 주된 사무소(본사) 또는 사업장을 둔 기업",
+          "path": null,
+          "flags": [
+            "gold",
+            "sme_certificate"
+          ]
+        },
+        {
+          "cond_id": "GOLD:O6U26VAK3ZOX77LV642OA2YK",
+          "attribute": "region",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "주된 사무소(본사)",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:WGR3ADSM74UKPQUKFD4Y7P7M",
+          "attribute": "region",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "또는 사업장을 둔 기업",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:KBIDA2HHOYVOUOMGQCXGEEVO",
+          "attribute": "industry",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "제외 조건: 대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "【붙임2】\n\n용인시 특례보증 지원 제외 업종\n\n \n\n업    종\n\n품목코드\n\n해 당 업 종\n\n제조업\n\n33402中\n\n불건전 영상게임기 제조업\n\n33409中\n\n도박게임장비 등 불건전 오락용품 제조업\n\n건설업\n\n41\n\n종합건설업 (단, 아래 업종 및 대상은 지원가능)\n\n - 산업생산시설 종합 건설업(41225)\n\n - 환경설비 건설업(41224), 조경 건설업(41226)\n\n - 지식산업센터 건립사업 대상\n\n421\n\n기반조성 및 시설물 축조관련 전문공사업\n\n도매 및 소매업\n\n46102中\n\n주류, 담배 중개업\n\n46107中\n\n골동품, 귀금속 중개업\n\n46209中\n\n잎담배 도매업\n\n46331, 3\n\n주류, 담배 도매업\n\n46416,7中\n\n모피제품 도매업(단, 인조모피제품 도매업은 제외)\n\n46463中\n\n도박기계 및 사행성, 불건전 오락기구 도매업\n\n47640中\n\n도박기계 및 사행성, 불건전 오락기구 소매업\n\n47859中\n\n성인용품 판매점\n\n47911,2中\n\n도박기계 및 사행성, 불건전 오락기구, 성인용품 도소매업\n\n주점업\n\n56211,2\n\n일반(무도)유흥 주점업\n\n잡지 및 정기간행물 발행업\n\n58122中\n\n경마, 경륜, 경정관련 잡지 발행업\n\n게임 소프트웨어 개발 및 공급업\n\n5821中\n\n불건전 게임소프트웨어 개발 및 공급업\n\n그 외 기타 정보 서비스업\n\n63999中\n\n온라인게임아이템중개업, 게임아바타중개업\n\n금융 및 보험업\n\n64～66\n\n금융 및 보험업\n\n(단, 손해사정업(66201), 보험대리 및 중개업(66202)은 제외)\n\n부동산업\n\n68\n\n부동산업\n\n(단, ‘부동산관련 서비스업(682)’ 및 ‘비주거용건물임대업(68112) 중 해당업종 사업영위자와 사용자(소비자)간 임대차계약을 체결하지 아니하고 공간을 대여해줘, 그 대가로 대여비를 수취하는 경우로써, 공간임대 외에 추가로 재화 또는 용역(서비스)을 제공하는 경우’ 는 제외)\n\n전문서비스업\n\n711~2\n\n법무, 회계 및 세무관련 서비스업\n\n7151\n\n회사본부\n\n수의업\n\n731\n\n수의업\n\n사업지원 서비스업\n\n75330中\n\n흥신소\n\n75993\n\n신용조사 및 추심대행업\n\n75999中\n\n경품용 상품권 발행업, 경품용 상품권 판매업\n\n기타 산업용 기계 및 장비임대업\n\n76390中\n\n도박기계 및 사행성, 불건전 오락기구 임대업\n\n교육서비스업\n\n851~854\n\n초‧중‧고등 교육기관 및 특수학교\n\n보건업\n\n86\n\n보건업\n\n스포츠 및 오락관련 서비스업\n\n91113\n\n경주장 운영업\n\n91121\n\n골프장 운영업\n\n9122中\n\n성인용게임장, 성인오락실, 성인PC방, 전화방\n\n9124\n\n사행시설 관리 및 운영업\n\n91291\n\n무도장 운영업\n\n협회및단체\n\n94\n\n협회 및 단체\n\n(단, 「중소기업기본법」 제2조에 따른 중소기업에 해당하는 경우 제외)\n\n기타 개인 서비스업\n\n9612中\n\n증기탕 및 안마시술소\n\n96992\n\n점집, 무당, 심령술집 등\n\n96999中\n\n휴게텔, 키스방, 대화방\n\n가구내 고용 및 자가소비생산활동\n\n97~98\n\n가구내 고용활동 및 달리 분류되지 않는 자가소비 생산활동\n\n국제 및 외국기관\n\n99\n\n국제 및 외국기관\n\n  * 사회적경제기업의 경우, 보건업(86) 영위기업도 육성자금 지원대상에 포함한다.",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:4GE3PCKMQBLPL2KC3ZXKZX6Y",
+          "attribute": "qualitative_qualification",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "제외 조건: 대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "휴·폐업 중인 업체",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:CI5TBCMVP4AQWDPE4DT4R7HP",
+          "attribute": "qualitative_qualification",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "제외 조건: 대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "신청 관련 서류를 허위로 기재한 업체",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:BTA3WDUB42IZC7D5K7CWJX6E",
+          "attribute": "qualitative_qualification",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "제외 조건: 대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "국세 및 지방세를 체납하고 있는 업체",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        },
+        {
+          "cond_id": "GOLD:HEMG4RWYLM4ONLWJODVRZCWS",
+          "attribute": "qualitative_qualification",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "제외 조건: 대상 객체 또는 적용 범위가 프로필과 연결되지 않아 확인할 수 없음",
+          "evidence": "기타 허위 또는 부정한 방법으로 신청한 업체 등",
+          "path": null,
+          "flags": [
+            "gold",
+            "scope_unresolved"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N09-P09A",
+      "reference": "ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:EMYJWO5TQBC5OZTHFP3QXBFM",
+          "attribute": "profile_fact",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "No unique fact matches the notice, track, object, and reference date",
+          "evidence": "기업 본사 또는 주사업장이 소재하여야 함",
+          "path": null,
+          "flags": [
+            "gold",
+            "profile_fact_binding",
+            "profile_fact_missing_or_ambiguous"
+          ]
+        },
+        {
+          "cond_id": "GOLD:XDJ5EQAJLAOFDGBXLZD42AFU",
+          "attribute": "business_registration",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "기존 사업 개시일이 확인되어 사업자등록 완료로 판정",
+          "evidence": "- 지원대상: 인구감소(관심)지역 소재 중소기업 및 기업가형 소상공인",
+          "path": null,
+          "flags": [
+            "gold"
+          ]
+        },
+        {
+          "cond_id": "GOLD:IK4BAFGLM4VR7EKO3VHLYBH7",
+          "attribute": "business_age",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "트랙 미선택으로 트랙별 조건 적용 여부를 확인할 수 없음",
+          "evidence": "- (창업기업) 사업개시일로부터 보증신청 접수일까지의 기간이 7년 이내인 중소기업",
+          "path": null,
+          "flags": [
+            "gold",
+            "track_unselected"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N09-P09B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:EMYJWO5TQBC5OZTHFP3QXBFM",
+          "attribute": "profile_fact",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "No unique fact matches the notice, track, object, and reference date",
+          "evidence": "기업 본사 또는 주사업장이 소재하여야 함",
+          "path": null,
+          "flags": [
+            "gold",
+            "profile_fact_binding",
+            "profile_fact_missing_or_ambiguous"
+          ]
+        },
+        {
+          "cond_id": "GOLD:XDJ5EQAJLAOFDGBXLZD42AFU",
+          "attribute": "business_registration",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "기존 사업 개시일이 확인되어 사업자등록 완료로 판정",
+          "evidence": "- 지원대상: 인구감소(관심)지역 소재 중소기업 및 기업가형 소상공인",
+          "path": null,
+          "flags": [
+            "gold"
+          ]
+        },
+        {
+          "cond_id": "GOLD:IK4BAFGLM4VR7EKO3VHLYBH7",
+          "attribute": "business_age",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "트랙 미선택으로 트랙별 조건 적용 여부를 확인할 수 없음",
+          "evidence": "- (창업기업) 사업개시일로부터 보증신청 접수일까지의 기간이 7년 이내인 중소기업",
+          "path": null,
+          "flags": [
+            "gold",
+            "track_unselected"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N09-P09C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NOT_ELIGIBLE",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        {
+          "cond_id": "GOLD:EMYJWO5TQBC5OZTHFP3QXBFM",
+          "attribute": "profile_fact",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "No unique fact matches the notice, track, object, and reference date",
+          "evidence": "기업 본사 또는 주사업장이 소재하여야 함",
+          "path": null,
+          "flags": [
+            "gold",
+            "profile_fact_binding",
+            "profile_fact_missing_or_ambiguous"
+          ]
+        },
+        {
+          "cond_id": "GOLD:XDJ5EQAJLAOFDGBXLZD42AFU",
+          "attribute": "business_registration",
+          "status": "UNSATISFIED",
+          "strength": "hard",
+          "reason": "사업자등록 전 예비창업자로 기존 기업 요건 미충족",
+          "evidence": "- 지원대상: 인구감소(관심)지역 소재 중소기업 및 기업가형 소상공인",
+          "path": null,
+          "flags": [
+            "gold"
+          ]
+        },
+        {
+          "cond_id": "GOLD:IK4BAFGLM4VR7EKO3VHLYBH7",
+          "attribute": "business_age",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "트랙 미선택으로 트랙별 조건 적용 여부를 확인할 수 없음",
+          "evidence": "- (창업기업) 사업개시일로부터 보증신청 접수일까지의 기간이 7년 이내인 중소기업",
+          "path": null,
+          "flags": [
+            "gold",
+            "track_unselected"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N10-P10A",
+      "reference": "NEEDS_CHECK",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_REQUIREMENTS_EMPTY"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N10-P10B",
+      "reference": "NEEDS_CHECK",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_REQUIREMENTS_EMPTY"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N10-P10C",
+      "reference": "NEEDS_CHECK",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_REQUIREMENTS_EMPTY"
+      ],
+      "conditions": []
+    },
+    {
+      "case_id": "N11-P11A",
+      "reference": "NEEDS_CHECK",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:177844#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "전국 대상",
+          "evidence": "supt_regin=전국",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:177844#C-business_age",
+          "attribute": "business_age",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "사업 개시일 2023-08-18, 7년이 되는 날 2030-08-18, 기준일 2026-12-04, 2026-12-31: 미만",
+          "evidence": "biz_enyy=7년미만",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:177844#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 37세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 미만,만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:177844#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반기업 허용",
+          "evidence": "aply_trgt=일반인,대학,연구기관,일반기업,1인 창조기업",
+          "path": null,
+          "flags": []
+        }
+      ]
+    },
+    {
+      "case_id": "N11-P11B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NOT_ELIGIBLE",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:177844#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "전국 대상",
+          "evidence": "supt_regin=전국",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:177844#C-business_age",
+          "attribute": "business_age",
+          "status": "UNSATISFIED",
+          "strength": "hard",
+          "reason": "사업 개시일 2014-09-22, 7년이 되는 날 2021-09-22, 기준일 2026-12-04, 2026-12-31: 넘음",
+          "evidence": "biz_enyy=7년미만",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:177844#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 52세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 미만,만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:177844#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반기업 허용",
+          "evidence": "aply_trgt=일반인,대학,연구기관,일반기업,1인 창조기업",
+          "path": null,
+          "flags": []
+        }
+      ]
+    },
+    {
+      "case_id": "N11-P11C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NOT_ELIGIBLE",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:177844#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "전국 대상",
+          "evidence": "supt_regin=전국",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:177844#C-business_age",
+          "attribute": "business_age",
+          "status": "UNSATISFIED",
+          "strength": "hard",
+          "reason": "예비창업자 불가(업력 옵션에 예비창업자 없음)",
+          "evidence": "biz_enyy=7년미만",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:177844#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 29세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 미만,만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:177844#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반인 허용",
+          "evidence": "aply_trgt=일반인,대학,연구기관,일반기업,1인 창조기업",
+          "path": null,
+          "flags": []
+        }
+      ]
+    },
+    {
+      "case_id": "N13-P13A",
+      "reference": "ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:179896#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "전국 대상",
+          "evidence": "supt_regin=전국",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:179896#C-business_age",
+          "attribute": "business_age",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "업력 옵션을 모두 골라 제한 없음으로 봄(C-2)",
+          "evidence": "biz_enyy=예비창업자,1년미만,2년미만,3년미만,5년미만,7년미만,10년미만",
+          "path": null,
+          "flags": [
+            "all_options"
+          ]
+        },
+        {
+          "cond_id": "KSTARTUP:179896#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 37세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:179896#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반기업 허용",
+          "evidence": "aply_trgt=일반인,일반기업,1인 창조기업",
+          "path": null,
+          "flags": []
+        }
+      ]
+    },
+    {
+      "case_id": "N13-P13B",
+      "reference": "ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:179896#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "전국 대상",
+          "evidence": "supt_regin=전국",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:179896#C-business_age",
+          "attribute": "business_age",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "업력 옵션을 모두 골라 제한 없음으로 봄(C-2)",
+          "evidence": "biz_enyy=예비창업자,1년미만,2년미만,3년미만,5년미만,7년미만,10년미만",
+          "path": null,
+          "flags": [
+            "all_options"
+          ]
+        },
+        {
+          "cond_id": "KSTARTUP:179896#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 52세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:179896#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반기업 허용",
+          "evidence": "aply_trgt=일반인,일반기업,1인 창조기업",
+          "path": null,
+          "flags": []
+        }
+      ]
+    },
+    {
+      "case_id": "N13-P13C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:179896#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "전국 대상",
+          "evidence": "supt_regin=전국",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:179896#C-business_age",
+          "attribute": "business_age",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "예비창업자 허용",
+          "evidence": "biz_enyy=예비창업자,1년미만,2년미만,3년미만,5년미만,7년미만,10년미만",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:179896#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 29세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:179896#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반인 허용",
+          "evidence": "aply_trgt=일반인,일반기업,1인 창조기업",
+          "path": null,
+          "flags": []
+        }
+      ]
+    },
+    {
+      "case_id": "N16-P16C",
+      "reference": "ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:177493#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "전국 대상",
+          "evidence": "supt_regin=전국",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:177493#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 39~40세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 미만,만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:177493#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반기업 허용",
+          "evidence": "aply_trgt=청소년,대학생,일반인,대학,연구기관,일반기업,1인 창조기업",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:177493#C-business_age",
+          "attribute": "business_age",
+          "status": "UNKNOWN",
+          "strength": "hard",
+          "reason": "사업 개시일 2019-12-24 기준 7년이 되는 날(2026-12-24)이 기준일 후보(2026-12-04, 2027-12-31) 사이에 있어 기준일을 알아야 함",
+          "evidence": "biz_enyy=예비창업자,1년미만,2년미만,3년미만,5년미만,7년미만",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:177493#C-pre_founder",
+          "attribute": "applicant_type",
+          "status": "UNSATISFIED",
+          "strength": "hard",
+          "reason": "예비창업자 아님",
+          "evidence": "biz_enyy=예비창업자,1년미만,2년미만,3년미만,5년미만,7년미만",
+          "path": null,
+          "flags": []
+        }
+      ]
+    },
+    {
+      "case_id": "N17-P17A",
+      "reference": "NEEDS_CHECK",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:179850#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "성동구 → 서울특별시 (1 hop)",
+          "evidence": "supt_regin=서울",
+          "path": [
+            "성동구",
+            "서울특별시"
+          ],
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:179850#C-business_age",
+          "attribute": "business_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "사업 개시일 2023-08-18, 10년이 되는 날 2033-08-18, 기준일 2026-12-04, 2026-12-13: 미만",
+          "evidence": "biz_enyy=1년미만,2년미만,3년미만,5년미만,7년미만,10년미만",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:179850#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 37세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 미만,만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:179850#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반기업 허용",
+          "evidence": "aply_trgt=일반기업",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "GOLD:4VNRYGG52ZQM76NLMVWZRKLP",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "제외 조건: 일반기업 허용 목록에 없음",
+          "evidence": "※ 예비창업자, 개인사업자 및 법인설립 예정 기업은 신청 불가",
+          "path": null,
+          "flags": [
+            "gold"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N17-P17B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED",
+        "SOFT_CONDITION_UNSATISFIED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:179850#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "노원구 → 서울특별시 (1 hop)",
+          "evidence": "supt_regin=서울",
+          "path": [
+            "노원구",
+            "서울특별시"
+          ],
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:179850#C-business_age",
+          "attribute": "business_age",
+          "status": "UNSATISFIED",
+          "strength": "soft",
+          "reason": "사업 개시일 2014-09-22, 10년이 되는 날 2024-09-22, 기준일 2026-12-04, 2026-12-13: 넘음",
+          "evidence": "biz_enyy=1년미만,2년미만,3년미만,5년미만,7년미만,10년미만",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:179850#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 52세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 미만,만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:179850#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반기업 허용",
+          "evidence": "aply_trgt=일반기업",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "GOLD:4VNRYGG52ZQM76NLMVWZRKLP",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "제외 조건: 일반기업 허용 목록에 없음",
+          "evidence": "※ 예비창업자, 개인사업자 및 법인설립 예정 기업은 신청 불가",
+          "path": null,
+          "flags": [
+            "gold"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N17-P17C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NOT_ELIGIBLE",
+      "reasons": [
+        "REQ_UNPARSED",
+        "GOLD_COMPLETENESS_UNCONFIRMED",
+        "SOFT_CONDITION_UNSATISFIED",
+        "UNKNOWN_CONDITION"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:179850#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "성동구 → 서울특별시 (1 hop)",
+          "evidence": "supt_regin=서울",
+          "path": [
+            "성동구",
+            "서울특별시"
+          ],
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:179850#C-business_age",
+          "attribute": "business_age",
+          "status": "UNSATISFIED",
+          "strength": "soft",
+          "reason": "예비창업자 불가(업력 옵션에 예비창업자 없음)",
+          "evidence": "biz_enyy=1년미만,2년미만,3년미만,5년미만,7년미만,10년미만",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:179850#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 29세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 미만,만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:179850#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "UNSATISFIED",
+          "strength": "soft",
+          "reason": "일반인 허용 목록에 없음",
+          "evidence": "aply_trgt=일반기업",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "GOLD:4VNRYGG52ZQM76NLMVWZRKLP",
+          "attribute": "applicant_type",
+          "status": "UNSATISFIED",
+          "strength": "hard",
+          "reason": "제외 조건: 예비창업자 허용",
+          "evidence": "※ 예비창업자, 개인사업자 및 법인설립 예정 기업은 신청 불가",
+          "path": null,
+          "flags": [
+            "gold"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "N18-P18A",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:178803#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "전국 대상",
+          "evidence": "supt_regin=전국",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178803#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 37세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 미만,만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178803#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반기업 허용",
+          "evidence": "aply_trgt=청소년,대학생,일반인,대학,연구기관,일반기업,1인 창조기업",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178803#C-business_age",
+          "attribute": "business_age",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "사업 개시일 2023-08-18, 10년이 되는 날 2033-08-18, 기준일 2026-12-04, 2026-12-11: 미만",
+          "evidence": "biz_enyy=예비창업자,7년미만,10년미만",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178803#C-pre_founder",
+          "attribute": "applicant_type",
+          "status": "UNSATISFIED",
+          "strength": "hard",
+          "reason": "예비창업자 아님",
+          "evidence": "biz_enyy=예비창업자,7년미만,10년미만",
+          "path": null,
+          "flags": []
+        }
+      ]
+    },
+    {
+      "case_id": "N18-P18B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NOT_ELIGIBLE",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:178803#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "전국 대상",
+          "evidence": "supt_regin=전국",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178803#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 52세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 미만,만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178803#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반기업 허용",
+          "evidence": "aply_trgt=청소년,대학생,일반인,대학,연구기관,일반기업,1인 창조기업",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178803#C-business_age",
+          "attribute": "business_age",
+          "status": "UNSATISFIED",
+          "strength": "hard",
+          "reason": "사업 개시일 2014-09-22, 10년이 되는 날 2024-09-22, 기준일 2026-12-04, 2026-12-11: 넘음",
+          "evidence": "biz_enyy=예비창업자,7년미만,10년미만",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178803#C-pre_founder",
+          "attribute": "applicant_type",
+          "status": "UNSATISFIED",
+          "strength": "hard",
+          "reason": "예비창업자 아님",
+          "evidence": "biz_enyy=예비창업자,7년미만,10년미만",
+          "path": null,
+          "flags": []
+        }
+      ]
+    },
+    {
+      "case_id": "N18-P18C",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:178803#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "전국 대상",
+          "evidence": "supt_regin=전국",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178803#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 39세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 미만,만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178803#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반기업 허용",
+          "evidence": "aply_trgt=청소년,대학생,일반인,대학,연구기관,일반기업,1인 창조기업",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178803#C-business_age",
+          "attribute": "business_age",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "사업 개시일 2019-12-24, 10년이 되는 날 2029-12-24, 기준일 2026-12-04, 2026-12-11: 미만",
+          "evidence": "biz_enyy=예비창업자,7년미만,10년미만",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178803#C-pre_founder",
+          "attribute": "applicant_type",
+          "status": "UNSATISFIED",
+          "strength": "hard",
+          "reason": "예비창업자 아님",
+          "evidence": "biz_enyy=예비창업자,7년미만,10년미만",
+          "path": null,
+          "flags": []
+        }
+      ]
+    },
+    {
+      "case_id": "N19-P19A",
+      "reference": "ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:178990#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "전국 대상",
+          "evidence": "supt_regin=전국",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178990#C-business_age",
+          "attribute": "business_age",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "업력 옵션을 모두 골라 제한 없음으로 봄(C-2)",
+          "evidence": "biz_enyy=예비창업자,1년미만,2년미만,3년미만,5년미만,7년미만,10년미만",
+          "path": null,
+          "flags": [
+            "all_options"
+          ]
+        },
+        {
+          "cond_id": "KSTARTUP:178990#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 37세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 미만,만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178990#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반기업 허용",
+          "evidence": "aply_trgt=청소년,대학생,일반인,대학,연구기관,일반기업,1인 창조기업",
+          "path": null,
+          "flags": []
+        }
+      ]
+    },
+    {
+      "case_id": "N19-P19B",
+      "reference": "ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:178990#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "전국 대상",
+          "evidence": "supt_regin=전국",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178990#C-business_age",
+          "attribute": "business_age",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "업력 옵션을 모두 골라 제한 없음으로 봄(C-2)",
+          "evidence": "biz_enyy=예비창업자,1년미만,2년미만,3년미만,5년미만,7년미만,10년미만",
+          "path": null,
+          "flags": [
+            "all_options"
+          ]
+        },
+        {
+          "cond_id": "KSTARTUP:178990#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 52세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 미만,만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178990#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반기업 허용",
+          "evidence": "aply_trgt=청소년,대학생,일반인,대학,연구기관,일반기업,1인 창조기업",
+          "path": null,
+          "flags": []
+        }
+      ]
+    },
+    {
+      "case_id": "N19-P19C",
+      "reference": "NEEDS_CHECK",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:178990#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "전국 대상",
+          "evidence": "supt_regin=전국",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178990#C-business_age",
+          "attribute": "business_age",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "예비창업자 허용",
+          "evidence": "biz_enyy=예비창업자,1년미만,2년미만,3년미만,5년미만,7년미만,10년미만",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178990#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 29세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 미만,만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178990#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반인 허용",
+          "evidence": "aply_trgt=청소년,대학생,일반인,대학,연구기관,일반기업,1인 창조기업",
+          "path": null,
+          "flags": []
+        }
+      ]
+    },
+    {
+      "case_id": "N20-P20A",
+      "reference": "NEEDS_CHECK",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:178445#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "성동구 → 서울특별시 (1 hop)",
+          "evidence": "supt_regin=서울",
+          "path": [
+            "성동구",
+            "서울특별시"
+          ],
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178445#C-business_age",
+          "attribute": "business_age",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "업력 옵션을 모두 골라 제한 없음으로 봄(C-2)",
+          "evidence": "biz_enyy=예비창업자,1년미만,2년미만,3년미만,5년미만,7년미만,10년미만",
+          "path": null,
+          "flags": [
+            "all_options"
+          ]
+        },
+        {
+          "cond_id": "KSTARTUP:178445#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 37세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178445#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반기업 허용",
+          "evidence": "aply_trgt=대학생,일반인,연구기관,일반기업,1인 창조기업",
+          "path": null,
+          "flags": []
+        }
+      ]
+    },
+    {
+      "case_id": "N20-P20B",
+      "reference": "NOT_ELIGIBLE",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED",
+        "SOFT_CONDITION_UNSATISFIED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:178445#C-region",
+          "attribute": "region",
+          "status": "UNSATISFIED",
+          "strength": "soft",
+          "reason": "해운대구 → 서울특별시 경로 없음(속하지 않음)",
+          "evidence": "supt_regin=서울",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178445#C-business_age",
+          "attribute": "business_age",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "업력 옵션을 모두 골라 제한 없음으로 봄(C-2)",
+          "evidence": "biz_enyy=예비창업자,1년미만,2년미만,3년미만,5년미만,7년미만,10년미만",
+          "path": null,
+          "flags": [
+            "all_options"
+          ]
+        },
+        {
+          "cond_id": "KSTARTUP:178445#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 52세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178445#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반기업 허용",
+          "evidence": "aply_trgt=대학생,일반인,연구기관,일반기업,1인 창조기업",
+          "path": null,
+          "flags": []
+        }
+      ]
+    },
+    {
+      "case_id": "N20-P20C",
+      "reference": "NEEDS_CHECK",
+      "actual": "NEEDS_CHECK",
+      "reasons": [
+        "REQ_UNPARSED"
+      ],
+      "conditions": [
+        {
+          "cond_id": "KSTARTUP:178445#C-region",
+          "attribute": "region",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "성동구 → 서울특별시 (1 hop)",
+          "evidence": "supt_regin=서울",
+          "path": [
+            "성동구",
+            "서울특별시"
+          ],
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178445#C-business_age",
+          "attribute": "business_age",
+          "status": "SATISFIED",
+          "strength": "hard",
+          "reason": "업력 옵션을 모두 골라 제한 없음으로 봄(C-2)",
+          "evidence": "biz_enyy=예비창업자,1년미만,2년미만,3년미만,5년미만,7년미만,10년미만",
+          "path": null,
+          "flags": [
+            "all_options"
+          ]
+        },
+        {
+          "cond_id": "KSTARTUP:178445#C-founder_age",
+          "attribute": "founder_age",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "만 39세(생년월일 기준) 허용 구간",
+          "evidence": "biz_trgt_age=만 20세 이상 ~ 만 39세 이하,만 40세 이상",
+          "path": null,
+          "flags": []
+        },
+        {
+          "cond_id": "KSTARTUP:178445#C-applicant_type",
+          "attribute": "applicant_type",
+          "status": "SATISFIED",
+          "strength": "soft",
+          "reason": "일반기업 허용",
+          "evidence": "aply_trgt=대학생,일반인,연구기관,일반기업,1인 창조기업",
+          "path": null,
+          "flags": []
+        }
+      ]
+    }
+  ]
+}
