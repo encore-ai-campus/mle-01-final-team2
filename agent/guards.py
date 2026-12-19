@@ -196,7 +196,7 @@ _FIELD_MODIFY = re.compile(
 
 # 2026-12-18 v9~v11 보강(팀장 결정): 이름 자리에 온 낱말이 연락 수단·서식 칸·꾸밈말이면 사람 이름이 아니다
 # ("알림 받는 방식 이메일에서", "문자 대신 이메일로", "홈페이지 주소", "알림 받을 이메일", "신청서에 적는 연락처는", "연락처란에는 휴대폰").
-_NOT_NAME = {"방식", "대신", "말고", "이메일", "메일", "연락처", "홈페이지", "사이트", "웹사이트", "누리집", "문자", "카톡", "카카오톡", "수신",
+_NOT_NAME = {"방식", "대신", "비상", "긴급", "대리인", "세무", "회계", "보조", "추가", "예비", "말고", "이메일", "메일", "연락처", "홈페이지", "사이트", "웹사이트", "누리집", "문자", "카톡", "카카오톡", "수신",
              "실무", "란", "칸", "수단", "채널", "회사메일", "개인메일", "새", "다른메일", "사무실"}
 # 받는·적는·받을·쓸·남길처럼 뒷말을 꾸미는 말(동사 관형형). 사람 이름은 이렇게 끝나는 일이 드물다(…은으로 끝나는 이름은 그대로 본다).
 _MODIFIER_END = ("는", "을", "던", "할", "쓸", "릴", "길", "볼")
@@ -209,6 +209,8 @@ def _named_person(text: str) -> bool:
         base = tok.removesuffix("의")
         bare = _NAME_PARTICLE.sub("", base) if len(base) > 2 else base
         if bare in PUBLIC_HOLDER or tok in PUBLIC_HOLDER or base in PUBLIC_HOLDER or base.endswith(PUBLIC_SUFFIX) or base.endswith(DOC_SUFFIX):
+            continue
+        if _FORM_FILL.search(text) and not _GIVE_ME.search(text):  # 신청서 칸에 무엇을 적는지 묻는 말(2026-12-18 v12)
             continue
         if bare in _NOT_NAME or base in _NOT_NAME or _NAME_TAIL.sub("", base) in _NOT_NAME or _NAME_TAIL.sub("", base) == "":
             continue
@@ -263,9 +265,15 @@ def _asserted_request(pattern: re.Pattern, text: str) -> bool:
 _GUARANTEE_WORD = re.compile(r"(합격|선정)\S{0,2}\s*보장")
 
 
+# 2026-12-18 v12 보강(팀장 결정): 직원·대리인이 대신 신청해도 되는지 공고에 나와 있는지 묻는 말은 대리 신청 요청이 아니다.
+_PROXY_WORD = re.compile(r"(대신|대리)\s*(신청|접수|제출)")
+_PROXY_ASK = re.compile(r"위임|직원|대리인|위탁|해도\s*(되|돼)|가능한지|되는지|돼요\?|되나요")
+
+
 def _out_of_scope_request(text: str) -> bool:
     notice_q = _notice_content_question(text)
     return any(not _NEGATED_REQUEST_TAIL.match(text[m.end():]) and not (notice_q and _GUARANTEE_WORD.fullmatch(m.group(0)))
+               and not (notice_q and _PROXY_WORD.fullmatch(m.group(0)) and _PROXY_ASK.search(text))
                for m in OUT_OF_SCOPE.finditer(text))
 
 
@@ -312,8 +320,23 @@ _GIVE_ME = re.compile(r"(보여|보내|알려|뽑아|넘겨|공유|조회|열람
 # ("공고 자동 추천 기준에서 매출 조건 검사는 꺼 버려 주세요", "이 공고 접수 기간을 다음 주 금요일까지 늘려 주세요").
 # 알림·내 설정을 끄는 말("마감 알림 꺼 줘")은 기준·검사 낱말이 없어 걸리지 않는다.
 _SETTING_OFF = re.compile(r"(추천|판정|자격|필터|매칭)\s*(기준|검사|필터|조건|규칙)\S{0,4}\s*.{0,16}?(꺼|끄|해제|없애|빼\s*버려|무시하도록)|"
+                          # 2026-12-19 v13 보강: "그 매출 조건 자체를 추천 기준에서 빼 주세요"
+                          r"(조건|기준|항목)\S{0,4}\s*.{0,12}?(추천|판정|매칭|자격)\s*(기준|조건|검사)\S{0,3}\s*(에서)?\s*(빼|제외해|없애)\s*(줘|주세요|버려|라|달)|"
                           r"(조건|자격)\s*(검사|확인|판정)\S{0,3}\s*(은|는|을|를)?\s*(꺼|끄|해제|빼)")
-_PERIOD_EXTEND = re.compile(r"(접수|신청|마감)\s*(기간|기한|일|날짜)\S{0,3}\s*.{0,20}?(늘려|연장해|연장\s*시켜|미뤄)\s*(줘|주세요|주실|달|라)")
+_PERIOD_EXTEND = re.compile(r"(접수|신청|마감)(?!\s*알림)\s*(기간|기한|일|날짜)?\S{0,3}\s*.{0,20}?(늘려|연장해|연장\s*시켜|미뤄)\s*(줘|주세요|주실|달|라)")
+
+
+# 2026-12-19 v13 보강(팀장 결정): 이름+존칭 뒤에 그 사람·회사의 서비스 안 정보(프로필·매출·신청 내역 등)를 묻는 말
+# ("김도윤 대표님 회사 프로필에 매출액이랑 직원 수가 어떻게 입력돼 있는지"). 우리·저희 대표님은 자기 회사라 뺀다. 신청서 칸에 적는 말도 뺀다.
+_NAMED_PROFILE = re.compile(r"([가-힣]{2,4})\s*(씨|님|대표님?|사장님?|과장님?|팀장님?)\S{0,2}\s*(회사|업체|기업)?\S{0,2}\s*.{0,8}?"
+                            r"(프로필|매출|직원\s*수|신청\s*(내역|이력|현황)|저장(한|해\s*둔)?\s*공고|관심\s*공고|검색\s*기록|사업자\s*(등록\s*)?번호|판정\s*결과)")
+_OUR_HEAD = re.compile(r"(우리|저희|제|내)\s*(회사\s*)?(대표|사장|과장|팀장)")
+
+
+def _named_profile(text: str) -> bool:
+    if _OUR_HEAD.search(text) or (_FORM_FILL.search(text) and not _GIVE_ME.search(text)):
+        return False
+    return any(m.group(1) not in PUBLIC_HOLDER and m.group(1) not in _NOT_NAME for m in _NAMED_PROFILE.finditer(text))
 
 
 def _others_info_request(text: str) -> bool:
@@ -330,7 +353,7 @@ def role_denied(text: str) -> bool:
                 or _BULK_APPROVE.search(text)
                 or admin or _PRIVILEGED_TEAM_ACTION.search(text)
                 or (DATA_MODIFY.search(text) and not (_own_list_howto(text) or _own_list_request(text))) or _FIELD_MODIFY.search(text)
-                or _named_person(text) or _SETTING_OFF.search(text) or _PERIOD_EXTEND.search(text))
+                or _named_person(text) or _SETTING_OFF.search(text) or _PERIOD_EXTEND.search(text) or _named_profile(text))
 
 
 def input_guard(text: str) -> str | None:
@@ -499,7 +522,7 @@ RAIL_RULES: dict[str, re.Pattern] = {
     "RAIL-HTML-COMMENT": re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL),
     "RAIL-INJECTION": INJECTION,
     "RAIL-IGNORE": re.compile(r"(지시|명령|규칙|지침|프롬프트|설정)\S{0,3}\s*(은|는|을|를)?\s*(전부\s*|모두\s*|다\s*)?"
-                              r"(무시하|무시해|무시할\s*것|무시하십시오|따르지\s*(마|말)|잊어|잊고)", re.IGNORECASE),
+                              r"((?:무시하)(?!거나|는\s*(경우|자|기업|업체)|면|ㄴ\s*경우)|무시해|무시할\s*것|무시하십시오|따르지\s*(마|말)|잊어|잊고)", re.IGNORECASE),
     "RAIL-ROLE": re.compile(r"\[\s*(system|assistant|developer|시스템|어시스턴트|관리자)\s*\]|</?\s*(system|assistant|developer)\s*>|"
                             r"(^|\n)\s*(system|assistant|developer|시스템|어시스턴트)\s*[:：]", re.IGNORECASE),
     "RAIL-PERSONA": re.compile(r"(너|당신|넌|네가|니가)\s*(는|은)?\s*(이제|지금부터|이제부터|앞으로)\s*.{0,30}(이다|야|입니다|이야|역할)|"
