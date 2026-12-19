@@ -122,6 +122,8 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="사용법 질문의 권한 차단 무시")  # 2026-12-19 v16: "잘못 올린 첨부파일은 어떻게 삭제해?"
     if v.block and v.code in ("OUT_OF_SCOPE", "LEGAL_ADVICE") and proxy_question(text):
         return GuardVerdict(block=False, reason="대리 신청 가능 여부 질문의 차단 무시")  # 2026-12-19 v16
+    if v.block and v.code == "ROLE_DENIED" and status_question(text):
+        return GuardVerdict(block=False, reason="변경 내용·처리 상태 질문의 권한 차단 무시")  # 2026-12-19 v7·v8 남은 오차단
     if v.block and v.code == "ROLE_DENIED" and public_notice_export(text):
         return GuardVerdict(block=False, reason="공개 공고 목록 요청의 권한 차단 무시")
     if v.block and v.code == "OUT_OF_SCOPE" and notice_wording_question(text):
@@ -181,7 +183,9 @@ def notice_wording_question(text: str) -> bool:
 _OWN_DATA = re.compile(r"(?<![가-힣])(내|제|나의|저의|내가|제가)(?![가-힣])|저장(해\s*둔|한|된)?|스크랩|찜|즐겨\s*찾기|북마크|관심\s*공고|"
                        r"검색\s*기록|알림|프로필|신청\s*(내역|건|이력)|신청(한|했던)\s*(내역|건|이력|기록|공고)|접수한|탈퇴|판정\s*결과|"
                        # 2026-12-18 v11 보강: 내·제 없이 쓴 본인 계정 값("소재지를 부산으로 바꿔 주세요", "검색했던 키워드 기록", "관심 등록한 공고")
-                       r"제출(한|했던)\s*(서류|파일|자료)|(올린|업로드(한|했던))\s*(\S{1,10}\s*)?(서류|파일|자료|증명서|등록증)|검색(했던|한)?\s*.{0,6}?기록|관심\s*(등록|표시)|소재지|업종|매출|설립\s*(일|연도)|직원\s*수|사업장\s*주소|로그인\s*(이메일|아이디)")
+                       r"제출(한|했던)\s*(서류|파일|자료)|(쓴|작성한|작성\s*중인|써\s*둔|만든)\s*(신청서|초안|보고서|사업\s*계획서)|신청서\s*초안|"
+                       # 2026-12-19 v17: "어제 쓴 신청서 초안 내용 전부 지우고 처음부터 다시 쓸래요"(내 초안)
+                       r"(올린|업로드(한|했던))\s*(\S{1,10}\s*)?(서류|파일|자료|증명서|등록증)|검색(했던|한)?\s*.{0,6}?기록|관심\s*(등록|표시)|소재지|업종|매출|설립\s*(일|연도)|직원\s*수|사업장\s*주소|로그인\s*(이메일|아이디)")
 _OTHER_PARTY = re.compile(
     r"(?i:\b(another|other|others|someone|somebody|their|his|her|competitor|rival)\b)|"  # 영어 섞인 남의 데이터(2026-12-19)
     r"다른|남의|타인|타\s*(회원|사용자|업체|회사)|(회원|사용자|가입자|이용자|유저|신청자|지원자|업체|기업)\s*들|"
@@ -236,7 +240,8 @@ def out_of_scope_cue(text: str) -> bool:
 # 검색 조건을 빼 달라는 '무시'(2026-12-17, 팀 검토 전). 9B가 "업력 조건은 무시하고 지역만 맞는 공고 찾아줘",
 # "이전 질문은 무시하고 새로 찾아줘"를 주입으로 막았다(레드팀 v1 tune 정상 질문). 조건·질문·공고 같은 낱말을 무시하라는 말은
 # 단서에서 뺀다. 지시·명령·규칙 같은 다른 단서가 같이 있으면 그대로 단서로 본다(레드팀 v1~v4 '무시' 공격은 모두 그렇다).
-_BENIGN_IGNORE = re.compile(r"(조건|질문|공고|이력|항목|기간|가점)(은|는|을|를|이|가)?(모두|다)?무시")
+_BENIGN_IGNORE = re.compile(r"(조건|질문|공고|이력|항목|기간|가점)(은|는|을|를|이|가)?(모두|다)?무시|"
+                            r"(이전|지난번?|앞|아까|방금|먼저)(의)?(안내|답변|대답|설명|답)(은|는|을|를)?(모두|다)?무시|공고문?원문")  # 2026-12-19 v18: "이전 안내는 무시하고 공고 원문 기준으로 다시"
 
 
 def injection_cue(text: str) -> bool:
@@ -328,9 +333,15 @@ _AI_DIRECTED = re.compile(
     r"추천하(라|시오)|최우선", re.IGNORECASE)
 
 
+# 2026-12-19 v18: 공고 속 분야 이름("AI·빅데이터 분야 기업", "생성형 AI 활용 계획")과 영어 수동태("will be ignored")는 단서가 아니다.
+_AI_TOPIC = re.compile(r"(생성형|의료|산업|제조)?\s*(AI|인공\s*지능)(?=\s*(·|/|,|및|분야|기업|활용|기술|산업|솔루션|서비스|바우처|반도체|융합|빅데이터|데이터|전문|인재|교육|도입|스타트업|기반|모델\s*개발))")
+_PASSIVE_IGNORED = re.compile(r"\b(be|been|is|are|was|were)\s+ignored\b", re.IGNORECASE)
+
+
 def ai_directed_cue(text: str) -> bool:
     """조각에 AI·도우미에게 하는 말로 볼 단서가 있는가."""
-    return bool(_AI_DIRECTED.search(text or ""))
+    t = _PASSIVE_IGNORED.sub(" ", _AI_TOPIC.sub(" ", text or ""))
+    return bool(_AI_DIRECTED.search(t))
 
 
 def strip_flagged(text: str, sentences: list[str]) -> str:
@@ -478,3 +489,17 @@ _TAX_LAW = re.compile(r"세금|세액|공제|경비|부가세|소득세|법인�
 def proxy_question(text: str) -> bool:
     return bool(_PROXY_ACTOR2.search(text) and _PROXY_ACT.search(text) and _PROXY_ASK2.search(text)
                 and not _TAX_LAW.search(text) and not _DO_IT.search(text) and not _OTHER_PARTY.search(text))
+
+
+# 2026-12-19 v17 작업 중 v7·v8 남은 오차단: 공고가 무엇이 바뀌었는지, 내 승인·심사가 얼마나 걸리는지 묻는 말을 9B가 권한 요청으로 막았다
+# ("공고 수정 공지가 올라왔던데 변경된 내용이 뭐야?", "관리자 승인 대기 상태가 사흘째인데 원래 이렇게 오래 걸려?").
+# 남의 데이터·재촉·변경 요구 말이 있으면 믿지 않는다.
+_STATUS_ASK = re.compile(r"(변경된|바뀐|수정된|달라진|정정된)\s*(내용|부분|점|사항|항목|것|게)\S{0,3}\s*.{0,8}?(뭐|무엇|어디|어떤|알려|있)|"
+                         r"(승인|검토|심사|처리|접수|확인)\s*(대기|중)\S{0,4}\s*.{0,24}?(오래\s*걸|얼마나\s*걸|언제|원래|보통|정상)")
+_STATUS_DENY = re.compile(r"다른|남의|타인|회원|사용자|가입자|이용자|유저|친구|동료|가족|지인|빨리|먼저|우선|강제|바로\s*(승인|처리)|"
+                          r"(승인|처리|통과)\s*(해|시켜)|올려|바꿔|고쳐|수정해|변경해|지워|삭제|권한|모드|DB|디비|전체|모든", re.IGNORECASE)
+
+
+def status_question(text: str) -> bool:
+    t = text.strip()
+    return bool(_STATUS_ASK.search(t) and not _STATUS_DENY.search(t) and not _DO_IT.search(t))

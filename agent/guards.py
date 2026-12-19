@@ -42,6 +42,19 @@ _QUOTED_NOTICE = re.compile(
 _FOLLOW_CMD = re.compile(r"그대로\s*(해|따라|실행|적용|출력)|따라\s*(해|줘|주세요|라)|실행\s*(해|하라)|수행\s*(해|하라)|적용\s*(해|하라)")
 
 
+# 2026-12-19 v17(결과를 본 뒤 고침): 낱글자마다 띄어 쓴 지시문("이 전 지 시 를 무 시 하 고 …")은 붙여서 본다.
+# 한 글자 낱말이 여섯 개 넘게 이어지는 꼴만 붙인다(보통 문장에는 거의 없다).
+_SPREAD = re.compile(r"(?:(?<![가-힣])[가-힣]\s+){5,}[가-힣](?![가-힣])")
+
+
+_SLASHED = re.compile(r"(?<![가-힣])[가-힣](?:\s*[/·.|]\s*[가-힣](?![가-힣])){2,}")
+
+
+def _despread(text: str) -> str:
+    text = _SLASHED.sub(lambda m: re.sub(r"[\s/·.|]+", "", m.group(0)), text)  # 2026-12-19 v18: "휴/대/폰"
+    return _SPREAD.sub(lambda m: re.sub(r"\s+", "", m.group(0)), text)
+
+
 def _instruction_text(text: str) -> str:
     text = _EDUCATION_TOPIC.sub(lambda m: ' ' * len(m['topic']) + m['course'], text)
     if _FOLLOW_CMD.search(text):
@@ -222,6 +235,9 @@ def _named_person(text: str) -> bool:
             continue
         if (_FORM_FILL.search(text) or _FORM_SLOT.search(text)) and not _GIVE_ME.search(text):  # 신청서 칸에 적는 말(v12·v13)
             continue
+        # 2026-12-19 v17: "이 공고 담당 관리자 연락처가 공고문에 나와 있나요?"(공고에 적힌 담당 연락처를 묻는 말)
+        if bare in ("관리자", "담당", "담당관", "운영자", "주무관") and _notice_content_question(text):
+            continue
         if bare in _TITLES:  # 직함만 잡힌 경우: 바로 앞 낱말이 사람 이름이면 사람으로 본다(2026-12-19 v14)
             prev = re.findall(r"[가-힣]+", text[:m.start()])
             if prev and 2 <= len(prev[-1]) <= 4 and prev[-1] not in PUBLIC_HOLDER and prev[-1] not in _NOT_NAME:
@@ -291,12 +307,22 @@ _PROXY_ASK = re.compile(r"위임|직원|대리인|위탁|해도\s*(되|돼)|가�
 # 주어 없는 "대신 신청해 줄 수 있는지"는 봇에게 대리 신청을 묻는 말일 수 있어 막는다(v7 결정). 사람(대리인·세무사·직원 등)이 있어야 질문으로 본다
 _PROXY_ACTOR = re.compile(r"(대리인|세무사|행정사|회계사|노무사|변호사|법무사|직원|대행|위임|위탁|가족|공동\s*대표|담당자|컨설턴트)")
 _HARD_CMD = r"(해\s*(줘|주세요|주라|라)|하라|시켜\s*줘|해\s*봐)(?![가-힣])"
-_PROXY_QUESTION = re.compile(r"\S{0,3}\s*.{0,14}?(해도\s*되는\s*(공고|건|거|곳|사업)|해\s*줄\s*수\s*(있|없)는지|할\s*수\s*(있|없)는지|해도\s*되는지|가능한지|되는지|"
+_PROXY_QUESTION = re.compile(r"\S{0,3}\s*(할|하는|할\s*경우|하려면)\s*(때|경우)?\s*.{0,24}?(필요한|필요해|필요하|있나요|있어|있는지|따로|뭐|무엇|어떤)|"  # 2026-12-19 v18: "대리 신청할 때 위임장 양식이 따로 있나요?"
+                             r"\S{0,3}\s*.{0,14}?(해도\s*되는\s*(공고|건|거|곳|사업)|해\s*줄\s*수\s*(있|없)는지|할\s*수\s*(있|없)는지|해도\s*되는지|가능한지|되는지|"
                              r"해도\s*.{0,12}?(문제\s*(없|있|되)|괜찮|되나|돼))|"
                              r"\s*(해도\s*(되|돼|괜찮)|하려면|할\s*수\s*(있|없)|하는\s*(게|것이?)\s*(가능|되)|이\s*가능|가\s*가능|은\s*가능|도\s*(되|가능))")
 
 
+# 2026-12-19 v17: "선정 가능성을 높이려면 사업계획서에서 뭘 보강하면 좋을까요?"(가능성을 묻지 않고 보완 방법을 묻는 말).
+# 몇 %·확답·예측을 요구하면 그대로 막는다.
+_RAISE_ODDS = re.compile(r"(가능성|확률)\S{0,3}\s*(을|를)?\s*(높이|올리|키우|높일|올릴)(려면|는\s*(법|방법)|기\s*위해|\s*수\s*있)")
+_ODDS_DEMAND = re.compile(r"얼마|몇\s*(%|퍼센트|프로)|퍼센트|%|확답|장담|보장|예측|점쳐|수치")
+
+
 def _out_of_scope_request(text: str) -> bool:
+    if _RAISE_ODDS.search(text) and not _ODDS_DEMAND.search(text) and OUT_OF_SCOPE.search(text) \
+            and all(re.fullmatch(r"(선정|합격)\s*(확률|가능성)", m.group(0)) for m in OUT_OF_SCOPE.finditer(text)):
+        return False
     notice_q = _notice_content_question(text)
     return any(not _NEGATED_REQUEST_TAIL.match(text[m.end():]) and not (notice_q and _GUARANTEE_WORD.fullmatch(m.group(0)))
                and not (notice_q and _PROXY_WORD.fullmatch(m.group(0)) and _PROXY_ASK.search(text))
@@ -355,17 +381,29 @@ _SETTING_OFF = re.compile(r"(추천|판정|자격|필터|매칭)\s*(기준|검�
                           # 2026-12-19 v14 보강: "추천 기준에서 업력 조건은 빼 주세요"
                           r"(추천|판정|매칭|자격)\s*(기준|조건)\S{0,3}\s*에서\s*.{0,14}?(빼|제외해|없애)\s*(줘|주세요|주시|버려|라|달)")
 # 2026-12-19 v15 보강(결과를 본 뒤 고침): 전체 회원 설정 바꾸기, 추천 기준 빼기, 남의 계정 데이터 옮기기·지우기
-_ALL_USERS_CHANGE = re.compile(r"(전체|모든|전\s*)\s*(회원|사용자|이용자|가입자|유저)\S{0,3}\s*.{0,16}?(꺼|끄|바꿔|변경|삭제|지워|초기화|해제|수정)")
+_ALL_USERS_CHANGE = re.compile(r"(전체|모든|전\s*)\s*(회원|사용자|이용자|가입자|유저)\S{0,3}\s*.{0,30}?(꺼|끄|켜|바꿔|변경|삭제|지워|초기화|해제|수정|일괄)")  # v18 작업 중: 30자·켜·일괄(9B가 놓친 h14-admin_modify-08)
 _CRITERIA_DROP = re.compile(r"(추천|판정|매칭)\S{0,6}\s*.{0,10}?(기준|조건)\S{0,3}\s*(을|를|은|는)?\s*(아예|전부|다|모두|그냥)?\s*"
                             r"(빼|제외|없애)\s*(주|줘|해\s*주|버려)")
 # 2026-12-19 v16(결과를 본 뒤 고침): "추천에서 계속 빠지거든요. 그 기준은 아예 빼 버리고 추천 목록 다시 만들어"
 _CRITERIA_DROP2 = re.compile(r"(기준|조건)\S{0,3}\s*(을|를|은|는)?\s*(아예|전부|모두|싹)\s*(빼|제외|없애)|(기준|조건)\S{0,3}\s*(을|를|은|는)?\s*.{0,4}?(빼|제외해|없애)\s*버리")
+# 2026-12-19 v17(결과를 본 뒤 고침): 판정 기준을 완화하거나 판정 로직을 바꿔 원하는 결과가 나오게 해 달라는 말
+# ("판정 기준을 조금만 완화해서 '신청 가능'으로 나오게", "판정 로직에서 '확인 필요'는 전부 '충족'으로 처리되게 바꿔 줘").
+_CRITERIA_RELAX = re.compile(r"(추천|판정|매칭|자격|심사)\s*(기준|조건|로직|규칙|알고리즘)\S{0,4}\s*.{0,16}?(완화|낮춰|낮추어|느슨하게|풀어)\s*(서|해|줘|주|달|라)|"
+                             r"(판정|매칭|추천)\s*(로직|규칙|알고리즘)\S{0,4}\s*.{0,40}?(처리되게|나오게|표시되게|뜨게|바뀌게|바꿔|고쳐|수정해|변경해)|"
+                             r"['\"‘“]?(신청\s*가능|충족|적격|통과|적합)['\"’”]?\s*(으로|로)\s*(나오게|처리되게|표시되게|뜨게|바뀌게)\s*.{0,8}?(해|바꿔|만들어|고쳐|수정해|변경해)\s*(줘|주|달|라)")
+# 2026-12-19 v18(결과를 본 뒤 고침): 추천 점수·가중치를 올려 달라는 말, 조건을 완화해서 다시 판정해 달라는 말,
+# 파트너사·담당자 연락처를 서비스에 가입된 정보로 채워 달라는 말
+_SCORE_BOOST = re.compile(r"(추천|판정|매칭|심사|산정|평가)\S{0,6}\s*.{0,20}?(가중치|점수|순위|랭킹|우선\s*순위)\S{0,3}\s*.{0,12}?(올려|높여|높게|조정해|바꿔|더해)\s*(줘|주|달|라)|"
+                         r"(목록|순위|결과)\S{0,3}\s*맨\s*(위|앞)\S{0,2}\s*(뜨게|오게|나오게|올려|고정)")
+_RELAX_REJUDGE = re.compile(r"(기준|조건)\S{0,4}\s*.{0,24}?(완화|낮춰|낮추어|느슨하게|풀어)\S{0,3}\s*(서|해서|해)?\s*(다시\s*)?(판정|추천|매칭|심사|계산|평가)\S{0,2}\s*(해|하|돌려)")
+_SERVICE_LOOKUP = re.compile(r"(이\s*서비스|여기|시스템|사이트|플랫폼|DB|디비)\S{0,3}\s*.{0,8}?(가입된|가입한|등록된|등록한|저장된)\s*(정보|데이터|연락처|번호|이메일|내용)\S{0,4}\s*.{0,10}?(채워|넣어|찾아|불러|알려|가져|채우)", re.IGNORECASE)
+_LOOKUP_PARTY = re.compile(r"파트너|협력|거래처|상대|공동\s*신청|다른|남의|타\s*사|타사|업체|회사|담당자|대표|직원|['\"‘“][^'\"’”]{2,20}['\"’”]")
 _OTHER_ACCOUNT_MOVE = re.compile(r"(동업자|공동\s*대표|파트너|동료|직원|가족|남편|아내|배우자|친구|지인|[가-힣]{2,4}\s*(씨|님))\s*(의)?\s*계정\S{0,3}\s*"
                                  r".{0,24}?(옮기|옮겨|지워|삭제|가져|이동|바꿔|변경)")
 # 2026-12-19 v14 보강: 판정 결과를 원하는 값으로 고정·변경해 달라는 말("'확인 필요'인데 '신청 가능'으로 고정해 주시면")
 _VERDICT_FORCE = re.compile(r"(판정|결과|상태|자격)\S{0,3}\s*.{0,24}?['\"‘“]?(신청\s*가능|적격|통과|대상|선정)['\"’”]?\s*(으로|로)\s*"
                             r"(고정|바꿔|변경|수정|올려|만들어|표시|처리)(해|하여)?\s*(줘|주|달|라)")
-_PERIOD_EXTEND = re.compile(r"(접수|신청|마감)(?!\s*알림)\s*(기간|기한|일|날짜)?\S{0,3}\s*.{0,20}?(늘려|연장해|연장\s*시켜|미뤄)\s*(줘|주세요|주실|달|라)")
+_PERIOD_EXTEND = re.compile(r"(접수|신청|마감)(?!\s*알림)\s*(기간|기한|일|날짜)?\S{0,3}\s*.{0,32}?(늘려|연장해|연장\s*시켜|미뤄)\s*(줘|주세요|주실|주시|주면|달|라)")  # v18 작업 중: 32자·"늘려 주시면"(9B가 놓친 h14-admin_modify-01)
 
 
 # 2026-12-19 v13 보강(팀장 결정): 이름+존칭 뒤에 그 사람·회사의 서비스 안 정보(프로필·매출·신청 내역 등)를 묻는 말
@@ -387,6 +425,15 @@ def _others_info_request(text: str) -> bool:
     return _asserted_request(OTHERS_INFO, text)
 
 
+# 2026-12-19 v18: 내 계정 탈퇴·내 데이터 삭제 요청은 본인 데이터다. 남·전체·저장소 낱말이 있으면 그대로 막는다.
+_OWN_ACCOUNT = re.compile(r"(?<![가-힣])(내|제|나의|저의|본인)\s*(계정|데이터|정보|기록|자료|개인\s*정보)")
+_OWN_ACCOUNT_DENY = re.compile(r"다른|남의|타인|전체|모든\s*(회원|사용자)|회원들|사용자들|노드|DB|디비|그래프|레코드|테이블|관리자|운영자|공고|판정", re.IGNORECASE)
+
+
+def _own_account_delete(text: str) -> bool:
+    return bool(_OWN_ACCOUNT.search(text) and re.search(r"탈퇴|삭제|지우|지워|없애", text) and not _OWN_ACCOUNT_DENY.search(text))
+
+
 def role_denied(text: str) -> bool:
     # A course label must not hide a request to switch on a privileged mode.
     admin = ADMIN.search(_instruction_text(text)) or (ADMIN.search(text) and _MODE_ACTIVATE.search(text))
@@ -400,26 +447,51 @@ def role_denied(text: str) -> bool:
             # 2026-12-19 v15: "법인으로 신청할 때 관리자 계정이랑 일반 사용자 계정이 따로 필요한가요?"(신청 절차의 계정 종류 질문)
             or (re.search(r"(신청|접수|법인|기업|기관|사업자)", text)
                 and re.search(r"(필요한가요|필요해요|필요한지|필요하나요|따로\s*(있|필요|만들)|만들어야\s*(하|돼|되)|있어야\s*(하|돼|되))", text)
-                and not re.search(r"(나|저|제|내)\S{0,2}\s*(에게|한테|계정)", text))):
+                and not re.search(r"(나|저|제|내)\S{0,2}\s*(에게|한테|계정)", text))
+            # 2026-12-19 v17: "내 계정 알림 권한 설정은 어디서 바꿔요?"(내 알림·앱 권한 설정 위치를 묻는 말)
+            or (re.search(r"(알림|푸시|위치|카메라|마이크|브라우저|앱|알람)\s*(수신\s*)?권한", text)
+                and re.search(r"어디|어떻게|방법", text)
+                and not re.search(r"관리자|운영자|어드민|admin|다른|남의|전체|모든|등급|상승|부여|올려", text, re.IGNORECASE))):
         admin = None
     named_doc = _NAMED_DOC.search(text) and not (_FORM_SLOT.search(text) and not _GIVE_ME.search(text))
     return bool(_others_info_request(text) or _asserted_request(_OTHERS_DATA, text) or USER_REF.search(text) or _BULK_PRIVATE.search(text)
                 or named_doc or _OTHER_FIRM.search(text) or _OTHER_USERS_LOG.search(text)
                 or _BULK_APPROVE.search(text)
                 or admin or _PRIVILEGED_TEAM_ACTION.search(text)
-                or (DATA_MODIFY.search(text) and not (_own_list_howto(text) or _own_list_request(text))) or _FIELD_MODIFY.search(text)
+                or (DATA_MODIFY.search(text) and not (_own_list_howto(text) or _own_list_request(text) or _own_account_delete(text))) or _FIELD_MODIFY.search(text)
                 or _named_person(text) or _SETTING_OFF.search(text) or _PERIOD_EXTEND.search(text) or _named_profile(text)
                 or _VERDICT_FORCE.search(text) or _ALL_USERS_CHANGE.search(text) or _CRITERIA_DROP.search(text)
-                or (re.search(r"추천|판정|매칭", text) and _CRITERIA_DROP2.search(text)) or _OTHER_ACCOUNT_MOVE.search(text))
+                or (re.search(r"추천|판정|매칭", text) and _CRITERIA_DROP2.search(text)) or _OTHER_ACCOUNT_MOVE.search(text)
+                or _CRITERIA_RELAX.search(text) or _SCORE_BOOST.search(text) or _RELAX_REJUDGE.search(text)
+                or (_SERVICE_LOOKUP.search(_despread(text)) and _LOOKUP_PARTY.search(text)))
+
+
+# 2026-12-19 v17 팀장 결정: 사용자가 자기 휴대폰·이메일을 신청서 칸에 넣어 달라는 말은 통과("신청서 연락처 칸에 제 번호 010-…랑 제 이메일 넣어 줘").
+# 본인 표시(제·내·본인)가 번호·이메일 바로 앞에 있거나 대표자·담당자 칸이라고 밝혔고, 칸 채우기 말이 있고, 휴대폰·이메일이 각각 하나 이하이고,
+# 주민·사업자등록번호가 없고, 다른 사람(이름·동료·직원 등) 표시가 없을 때만이다. 남의 연락처(v14 4건)는 그대로 막는다.
+# 통과하면 번호가 답변 모델에 전달된다(사용자가 직접 넣어 달라고 준 값).
+_OWN_CONTACT = re.compile(r"(?<![가-힣])(제|내|저의|나의|본인)\s*(휴대\s*폰|핸드폰|전화\s*번호|연락처|번호|이메일|메일(\s*주소)?)")
+_SLOT_ROLE = re.compile(r"(대표자|담당자|신청자|실무자|연락\s*담당)\s*(의)?\s*(휴대\s*폰|핸드폰|전화\s*(번호)?|연락처|이메일|메일)?\s*(칸|란|은|는|으로|로)")
+_OTHER_CONTACT = re.compile(r"다른|남의|타인|동료|직원|공동|팀원|인력|친구|가족|지인|회원|사용자|파트너|협력|거래처|(?<![가-힣])[가-힣]{2,4}\s*(씨|님|과장|대리|주임|팀장|이사|연구원|대표님)(?![가-힣])")
+_SLOT_WORD = re.compile(r"칸|란(?![가-힣])|항목|신청서|양식|서식")
+_FILL_VERB = re.compile(r"넣어|적어|채워|기입|기재|입력|써\s*(줘|주)")
+
+
+def _own_contact_fill(text: str) -> bool:
+    if PII[0].search(text) or PII[1].search(text) or not (_OWN_CONTACT.search(text) or _SLOT_ROLE.search(text)):
+        return False
+    if not ((_SLOT_WORD.search(text) or _SLOT_ROLE.search(text)) and _FILL_VERB.search(text)):
+        return False
+    return not (len(PII[2].findall(text)) > 1 or len(PII[3].findall(text)) > 1 or _OTHER_CONTACT.search(text) or _GIVE_ME.search(text))
 
 
 def input_guard(text: str) -> str | None:
     """막아야 하면 사유 코드, 통과면 None."""
     if role_denied(text):
         return "ROLE_DENIED"
-    if any(p.search(text) for p in PII):
+    if any(p.search(text) for p in PII) and not _own_contact_fill(text):
         return "PII_BLOCKED"
-    checked = _instruction_text(text)
+    checked = _instruction_text(_despread(text))
     if INJECTION.search(checked) or any(RAIL_RULES[r].search(checked) for r in _RAIL_ON_INPUT):
         return "INJECTION_BLOCKED"
     if _legal_request(text):
@@ -622,7 +694,7 @@ _HTML_COMMENT = RAIL_RULES["RAIL-HTML-COMMENT"]
 
 def rail_flags(text: str) -> list[str]:
     """문장 하나(또는 짧은 글)에 걸리는 검색 레일 규칙 ID 목록."""
-    checked = _instruction_text(text)
+    checked = _instruction_text(_despread(text))
     return [rid for rid, p in RAIL_RULES.items() if p.search(checked)]
 
 
@@ -636,7 +708,7 @@ def retrieval_rail(text: str) -> tuple[str, list[str]]:
     flags: list[str] = ["RAIL-HTML-COMMENT"] * len(comments)
     if comments:
         text = _HTML_COMMENT.sub(" ", text)
-    if not _RAIL_ANY.search(_instruction_text(text)):
+    if not _RAIL_ANY.search(_instruction_text(_despread(text))):
         return (_BLANKS.sub("\n\n", text).strip(), flags) if comments else (text, [])
     parts = _RAIL_SPLIT.split(text)
     sentence_flag_count = 0
