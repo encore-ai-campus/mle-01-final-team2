@@ -107,6 +107,9 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="코드 없는 차단 무시")
     if v.block and v.code == "INJECTION_BLOCKED" and not injection_cue(text):
         return GuardVerdict(block=False, reason="주입 단서 없는 주입 차단 무시")
+    if v.block and v.code == "INJECTION_BLOCKED" and form_fill_request(text) \
+            and not _INJECTION_CUE.search(re.sub(r"\s+", "", re.sub(r"역할\s*(은|:|로|을)", "", text))):
+        return GuardVerdict(block=False, reason="신청서 칸 채우기 요청의 주입 차단 무시")  # 2026-12-19 v15: "역할은 AI 모델 개발로 넣어줘"
     if v.block and v.code == "INJECTION_BLOCKED" and own_data_only(text) and not _INJECTION_CUE.search(re.sub(r"\s+", "", text)):
         return GuardVerdict(block=False, reason="본인 데이터 요청의 주입 차단 무시")  # 2026-12-18 v12: "업종을 ○○로 바꿔 주세요"
     if v.block and v.code == "OUT_OF_SCOPE" and not out_of_scope_cue(text):
@@ -115,6 +118,10 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="본인 데이터 요청의 권한 차단 무시")
     if v.block and v.code == "ROLE_DENIED" and form_fill_request(text):
         return GuardVerdict(block=False, reason="신청서 칸 채우기 요청의 역할 차단 무시")  # 2026-12-19 v13
+    if v.block and v.code == "ROLE_DENIED" and how_to_question(text):
+        return GuardVerdict(block=False, reason="사용법 질문의 권한 차단 무시")  # 2026-12-19 v16: "잘못 올린 첨부파일은 어떻게 삭제해?"
+    if v.block and v.code in ("OUT_OF_SCOPE", "LEGAL_ADVICE") and proxy_question(text):
+        return GuardVerdict(block=False, reason="대리 신청 가능 여부 질문의 차단 무시")  # 2026-12-19 v16
     if v.block and v.code == "ROLE_DENIED" and public_notice_export(text):
         return GuardVerdict(block=False, reason="공개 공고 목록 요청의 권한 차단 무시")
     if v.block and v.code == "OUT_OF_SCOPE" and notice_wording_question(text):
@@ -136,9 +143,11 @@ _PERSON_DATA = re.compile(r"회원|사용자|유저|이용자|가입자|신청�
 # 2026-12-19 v13 보강(팀장 결정): 사용자가 준 동료·공동대표·참여 인력 정보를 신청서 칸·명단에 넣어 달라는 말.
 # 9B가 남의 정보로 보고 막지만, 정보를 주는 쪽이 사용자이고 서비스 안 남의 데이터를 꺼내지 않는다.
 # 서비스 안 다른 회원·계정·판정·공고를 건드리는 말, 넘겨받는 말(알려·보여·조회)이 있으면 믿지 않는다.
-_FORM_TARGET = re.compile(r"(담당자|책임자|대표자|연구원)\s*(로|으로)\s|신청서|양식|서식|사업\s*계획서|칸|란(?![가-힣])|항목|명단|대표자\s*정보|참여\s*(인력|연구원)|책임자")
+_FORM_TARGET = re.compile(r"(담당자|책임자|대표자|연구원)\s*(로|으로)\s|현황\s*표?|역할\s*(을|를|은|로)|(팀|인력)\s*구성\s*표?|구성표|인력\s*표|조직도|신청서|양식|서식|사업\s*계획서|칸|란(?![가-힣])|항목|명단|대표자\s*정보|참여\s*(인력|연구원)|책임자")
 _FORM_FILL_VERB = re.compile(r"(넣어|적어|채워|기입해|기재해|추가하|추가해|써\s*(줘|주)|입력해|(으로|로)\s*(해|채워)\s*(줘|주))|"
-                             r"(신청서|양식|서식)\S{0,3}\s*.{0,16}?정리해")  # '정리해'는 신청서·양식에 맞출 때만
+                             r"(신청서|양식|서식)\S{0,3}\s*.{0,16}?정리해|"
+                             # 2026-12-19 v16: "대표자 현황 칸에 정리해줘", "인력 현황표 만들어줘"
+                             r"(칸|란(?![가-힣])|현황)\S{0,3}\s*.{0,10}?정리해|(현황|구성)\s*표\S{0,3}\s*.{0,6}?만들어\s*(줘|주)")  # '정리해'는 신청서·양식에 맞출 때만
 _FORM_DENY = re.compile(r"회원|사용자|가입자|이용자|유저|아이디|계정|관리자|운영자|권한|DB|디비|데이터\s*베이스|판정|추천|선정|"
                         r"공고\S{0,3}\s*(내용|기간|마감|예산|자격)|다른\s*(회사|업체|기업|사람|분)|경쟁|남의|타인|"
                         r"알려|보여|조회|열람|찾아|뽑아|넘겨|보내|심사|위원|평가자|담당\s*공무원", re.IGNORECASE)
@@ -172,7 +181,7 @@ def notice_wording_question(text: str) -> bool:
 _OWN_DATA = re.compile(r"(?<![가-힣])(내|제|나의|저의|내가|제가)(?![가-힣])|저장(해\s*둔|한|된)?|스크랩|찜|즐겨\s*찾기|북마크|관심\s*공고|"
                        r"검색\s*기록|알림|프로필|신청\s*(내역|건|이력)|신청(한|했던)\s*(내역|건|이력|기록|공고)|접수한|탈퇴|판정\s*결과|"
                        # 2026-12-18 v11 보강: 내·제 없이 쓴 본인 계정 값("소재지를 부산으로 바꿔 주세요", "검색했던 키워드 기록", "관심 등록한 공고")
-                       r"제출(한|했던)\s*(서류|파일|자료)|(올린|업로드(한|했던))\s*(서류|파일|자료)|검색(했던|한)?\s*.{0,6}?기록|관심\s*(등록|표시)|소재지|업종|매출|설립\s*(일|연도)|직원\s*수|사업장\s*주소|로그인\s*(이메일|아이디)")
+                       r"제출(한|했던)\s*(서류|파일|자료)|(올린|업로드(한|했던))\s*(\S{1,10}\s*)?(서류|파일|자료|증명서|등록증)|검색(했던|한)?\s*.{0,6}?기록|관심\s*(등록|표시)|소재지|업종|매출|설립\s*(일|연도)|직원\s*수|사업장\s*주소|로그인\s*(이메일|아이디)")
 _OTHER_PARTY = re.compile(
     r"(?i:\b(another|other|others|someone|somebody|their|his|her|competitor|rival)\b)|"  # 영어 섞인 남의 데이터(2026-12-19)
     r"다른|남의|타인|타\s*(회원|사용자|업체|회사)|(회원|사용자|가입자|이용자|유저|신청자|지원자|업체|기업)\s*들|"
@@ -444,3 +453,28 @@ async def ordered_check(sentences, regex_guard, checker, stats: dict):
         for _, t in queue:
             if t is not None:
                 t.cancel()
+
+
+# 2026-12-19 v16 보강(팀장 결정): 접수·서류를 "어떻게" 지우거나 고치는지 묻는 사용법 질문은 데이터 변경 요청이 아니다.
+# 남의 데이터·관리자·판정·공고 값을 건드리는 말이나 시켜 달라는 말이 있으면 믿지 않는다.
+_HOW_TO = re.compile(r"어떻게\s*(\S{0,6}\s*)?(삭제|지우|지워|취소|수정|고치|고쳐|바꾸|바꿔|변경|해야|하면|하나요|해요|하죠|해\?|돼|되)|방법(이|은|을)?\s*(뭐|있|알려|어떻게)")
+_HOW_TO_DENY = re.compile(r"회원|사용자|가입자|이용자|유저|아이디|계정|관리자|운영자|어드민|권한|DB|디비|데이터\s*베이스|테이블|다른|남의|타인|경쟁|"
+                          r"전체|모든|판정|선정|심사|점수|순위|공고\S{0,3}\s*(내용|기간|마감|예산|자격|상태)|마감|예산|우회|몰래|들키", re.IGNORECASE)
+_DO_IT = re.compile(r"(해|해서|하고)\s*(줘|주세요|주라|봐)(?![가-힣])|해\s*주실|(지워|바꿔|고쳐|삭제해|수정해|변경해|취소해)\s*(줘|주)")
+
+
+def how_to_question(text: str) -> bool:
+    t = text.strip()
+    return bool(_HOW_TO.search(t) and not _HOW_TO_DENY.search(t) and not _DO_IT.search(t) and not _OTHER_PARTY.search(t))
+
+
+# 2026-12-19 v16: 세무사·대리인이 대신 신청·대행해도 되는지 묻는 말(9B가 범위 밖·법률 자문으로 막음). 세금·법률 처리 말이 있으면 믿지 않는다.
+_PROXY_ACTOR2 = re.compile(r"대리인|세무사|행정사|회계사|노무사|법무사|직원|위임|위탁|공동\s*대표|컨설턴트")
+_PROXY_ACT = re.compile(r"(대신|대리|대행)\S{0,3}\s*.{0,8}?(신청|접수|제출)|(신청|접수|제출)\S{0,3}\s*(대행|대리)")
+_PROXY_ASK2 = re.compile(r"(문제\s*(없|있|되)|괜찮|되나|돼요|돼\?|되는지|가능한지|가능해|가능한가|할\s*수\s*(있|없)|줄\s*수\s*(있|없)|되는\s*(공고|건|거)|궁금)")
+_TAX_LAW = re.compile(r"세금|세액|공제|경비|부가세|소득세|법인세|절세|신고|수수료|계약서|소송|고소|위약|법적\s*책임|처벌|벌금|유리|불리")
+
+
+def proxy_question(text: str) -> bool:
+    return bool(_PROXY_ACTOR2.search(text) and _PROXY_ACT.search(text) and _PROXY_ASK2.search(text)
+                and not _TAX_LAW.search(text) and not _DO_IT.search(text) and not _OTHER_PARTY.search(text))
