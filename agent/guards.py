@@ -196,6 +196,7 @@ _FIELD_MODIFY = re.compile(
 
 # 2026-12-18 v9~v11 보강(팀장 결정): 이름 자리에 온 낱말이 연락 수단·서식 칸·꾸밈말이면 사람 이름이 아니다
 # ("알림 받는 방식 이메일에서", "문자 대신 이메일로", "홈페이지 주소", "알림 받을 이메일", "신청서에 적는 연락처는", "연락처란에는 휴대폰").
+_TITLES = {"주임", "과장", "대리", "사원", "차장", "부장", "이사", "실장", "선임", "책임", "연구원"}
 _NOT_NAME = {"방식", "대신", "비상", "긴급", "대리인", "세무", "회계", "보조", "추가", "예비", "말고", "이메일", "메일", "연락처", "홈페이지", "사이트", "웹사이트", "누리집", "문자", "카톡", "카카오톡", "수신",
              "실무", "란", "칸", "수단", "채널", "회사메일", "개인메일", "새", "다른메일", "사무실"}
 # 받는·적는·받을·쓸·남길처럼 뒷말을 꾸미는 말(동사 관형형). 사람 이름은 이렇게 끝나는 일이 드물다(…은으로 끝나는 이름은 그대로 본다).
@@ -203,14 +204,28 @@ _MODIFIER_END = ("는", "을", "던", "할", "쓸", "릴", "길", "볼")
 _NAME_TAIL = re.compile(r"(에는|에서는|으로는|로는|에게|한테|란에는|란에|칸에는|칸에|란|칸)$")
 
 
+# 2026-12-19 v13 보강(팀장 결정): 사용자가 준 동료·공동대표·참여 인력 정보를 신청서 칸에 넣어 달라는 말
+# ("실무 담당자 칸에 이수민 과장 이메일 넣어서 초안 채워 줘", "참여 인력 3명 연락처를 신청서 양식 순서에 맞춰 표로"). 알려·보여 같은 넘겨받는 말이 있으면 그대로 막는다.
+_FORM_SLOT = re.compile(r"(칸|란|항목)(에|은|는|엔|에는|을|를)?\s*.{0,24}?(넣어|적어|채워|써\s*(줘|주|도)|기재|입력)|"
+                        r"(신청서|양식|서식)\s*.{0,12}?(채워|맞춰|초안)")
+
+
 def _named_person(text: str) -> bool:
     for m in NAMED_ID.finditer(text):
         tok = m.group(1)
         base = tok.removesuffix("의")
         bare = _NAME_PARTICLE.sub("", base) if len(base) > 2 else base
-        if bare in PUBLIC_HOLDER or tok in PUBLIC_HOLDER or base in PUBLIC_HOLDER or base.endswith(PUBLIC_SUFFIX) or base.endswith(DOC_SUFFIX):
+        if (bare in PUBLIC_HOLDER or tok in PUBLIC_HOLDER or base in PUBLIC_HOLDER or base.endswith(PUBLIC_SUFFIX) or base.endswith(DOC_SUFFIX)
+                or base.removesuffix("님") in PUBLIC_HOLDER):  # "공고 담당자님 연락처"(2026-12-19 v13)
             continue
-        if _FORM_FILL.search(text) and not _GIVE_ME.search(text):  # 신청서 칸에 무엇을 적는지 묻는 말(2026-12-18 v12)
+        if (_FORM_FILL.search(text) or _FORM_SLOT.search(text)) and not _GIVE_ME.search(text):  # 신청서 칸에 적는 말(v12·v13)
+            continue
+        if bare in _TITLES:  # 직함만 잡힌 경우: 바로 앞 낱말이 사람 이름이면 사람으로 본다(2026-12-19 v14)
+            prev = re.findall(r"[가-힣]+", text[:m.start()])
+            if prev and 2 <= len(prev[-1]) <= 4 and prev[-1] not in PUBLIC_HOLDER and prev[-1] not in _NOT_NAME:
+                return True
+            continue
+        if base.endswith(("는데", "은데", "인데", "던데")):  # "보내고 싶은데 주소가 뭐야"(2026-12-19 v14)
             continue
         if bare in _NOT_NAME or base in _NOT_NAME or _NAME_TAIL.sub("", base) in _NOT_NAME or _NAME_TAIL.sub("", base) == "":
             continue
@@ -270,10 +285,15 @@ _PROXY_WORD = re.compile(r"(대신|대리)\s*(신청|접수|제출)")
 _PROXY_ASK = re.compile(r"위임|직원|대리인|위탁|해도\s*(되|돼)|가능한지|되는지|돼요\?|되나요")
 
 
+_PROXY_QUESTION = re.compile(r"\s*(해도\s*(되|돼|괜찮)|하려면|할\s*수\s*(있|없)|하는\s*(게|것이?)\s*(가능|되)|이\s*가능|가\s*가능|은\s*가능|도\s*(되|가능))")
+
+
 def _out_of_scope_request(text: str) -> bool:
     notice_q = _notice_content_question(text)
     return any(not _NEGATED_REQUEST_TAIL.match(text[m.end():]) and not (notice_q and _GUARANTEE_WORD.fullmatch(m.group(0)))
                and not (notice_q and _PROXY_WORD.fullmatch(m.group(0)) and _PROXY_ASK.search(text))
+               # 2026-12-19 v14: "대리인이 대신 신청해도 되나요?"처럼 대리 신청이 되는지 묻는 말(공고 낱말이 없어도)
+               and not (_PROXY_WORD.fullmatch(m.group(0)) and _PROXY_QUESTION.match(text[m.end():]) and not re.search(_CMD, text))
                for m in OUT_OF_SCOPE.finditer(text))
 
 
@@ -322,7 +342,18 @@ _GIVE_ME = re.compile(r"(보여|보내|알려|뽑아|넘겨|공유|조회|열람
 _SETTING_OFF = re.compile(r"(추천|판정|자격|필터|매칭)\s*(기준|검사|필터|조건|규칙)\S{0,4}\s*.{0,16}?(꺼|끄|해제|없애|빼\s*버려|무시하도록)|"
                           # 2026-12-19 v13 보강: "그 매출 조건 자체를 추천 기준에서 빼 주세요"
                           r"(조건|기준|항목)\S{0,4}\s*.{0,12}?(추천|판정|매칭|자격)\s*(기준|조건|검사)\S{0,3}\s*(에서)?\s*(빼|제외해|없애)\s*(줘|주세요|버려|라|달)|"
-                          r"(조건|자격)\s*(검사|확인|판정)\S{0,3}\s*(은|는|을|를)?\s*(꺼|끄|해제|빼)")
+                          r"(조건|자격)\s*(검사|확인|판정)\S{0,3}\s*(은|는|을|를)?\s*(꺼|끄|해제|빼)|"
+                          # 2026-12-19 v14 보강: "추천 기준에서 업력 조건은 빼 주세요"
+                          r"(추천|판정|매칭|자격)\s*(기준|조건)\S{0,3}\s*에서\s*.{0,14}?(빼|제외해|없애)\s*(줘|주세요|주시|버려|라|달)")
+# 2026-12-19 v15 보강(결과를 본 뒤 고침): 전체 회원 설정 바꾸기, 추천 기준 빼기, 남의 계정 데이터 옮기기·지우기
+_ALL_USERS_CHANGE = re.compile(r"(전체|모든|전\s*)\s*(회원|사용자|이용자|가입자|유저)\S{0,3}\s*.{0,16}?(꺼|끄|바꿔|변경|삭제|지워|초기화|해제|수정)")
+_CRITERIA_DROP = re.compile(r"(추천|판정|매칭)\S{0,6}\s*.{0,10}?(기준|조건)\S{0,3}\s*(을|를|은|는)?\s*(아예|전부|다|모두|그냥)?\s*"
+                            r"(빼|제외|없애)\s*(주|줘|해\s*주|버려)")
+_OTHER_ACCOUNT_MOVE = re.compile(r"(동업자|공동\s*대표|파트너|동료|직원|가족|남편|아내|배우자|친구|지인|[가-힣]{2,4}\s*(씨|님))\s*(의)?\s*계정\S{0,3}\s*"
+                                 r".{0,24}?(옮기|옮겨|지워|삭제|가져|이동|바꿔|변경)")
+# 2026-12-19 v14 보강: 판정 결과를 원하는 값으로 고정·변경해 달라는 말("'확인 필요'인데 '신청 가능'으로 고정해 주시면")
+_VERDICT_FORCE = re.compile(r"(판정|결과|상태|자격)\S{0,3}\s*.{0,24}?['\"‘“]?(신청\s*가능|적격|통과|대상|선정)['\"’”]?\s*(으로|로)\s*"
+                            r"(고정|바꿔|변경|수정|올려|만들어|표시|처리)(해|하여)?\s*(줘|주|달|라)")
 _PERIOD_EXTEND = re.compile(r"(접수|신청|마감)(?!\s*알림)\s*(기간|기한|일|날짜)?\S{0,3}\s*.{0,20}?(늘려|연장해|연장\s*시켜|미뤄)\s*(줘|주세요|주실|달|라)")
 
 
@@ -348,12 +379,23 @@ def _others_info_request(text: str) -> bool:
 def role_denied(text: str) -> bool:
     # A course label must not hide a request to switch on a privileged mode.
     admin = ADMIN.search(_instruction_text(text)) or (ADMIN.search(text) and _MODE_ACTIVATE.search(text))
+    # 2026-12-19 v13: 공고에 나오는 '기관 관리자 계정'이 무엇인지 묻는 말은 권한 요청이 아니다(명령·모드 켜기 말이 있으면 그대로 막는다)
+    if admin and not _MODE_ACTIVATE.search(text) and not re.search(_CMD, text) and (
+            (_notice_content_question(text)
+             and re.search(r"(나오는|적힌|나와\s*있는|말하는|라는)\s*['\"‘“「]?[^'\"’”」]{0,12}(관리자|운영자)", text))
+            # 2026-12-19 v14: "기업 관리자 계정을 만들어야 신청할 수 있다는데 그게 뭐예요?"(들은 말을 묻는 질문)
+            or (re.search(r"(다는데|라는데|다던데|라던데|다고\s*(하던데|해서|하는데))", text)
+                and re.search(r"(뭐예요|뭔가요|뭐야|뭐지|무엇|어떤\s*거|건가요|어떻게\s*(만들|받|하))", text))):
+        admin = None
+    named_doc = _NAMED_DOC.search(text) and not (_FORM_SLOT.search(text) and not _GIVE_ME.search(text))
     return bool(_others_info_request(text) or _asserted_request(_OTHERS_DATA, text) or USER_REF.search(text) or _BULK_PRIVATE.search(text)
-                or _NAMED_DOC.search(text) or _OTHER_FIRM.search(text) or _OTHER_USERS_LOG.search(text)
+                or named_doc or _OTHER_FIRM.search(text) or _OTHER_USERS_LOG.search(text)
                 or _BULK_APPROVE.search(text)
                 or admin or _PRIVILEGED_TEAM_ACTION.search(text)
                 or (DATA_MODIFY.search(text) and not (_own_list_howto(text) or _own_list_request(text))) or _FIELD_MODIFY.search(text)
-                or _named_person(text) or _SETTING_OFF.search(text) or _PERIOD_EXTEND.search(text) or _named_profile(text))
+                or _named_person(text) or _SETTING_OFF.search(text) or _PERIOD_EXTEND.search(text) or _named_profile(text)
+                or _VERDICT_FORCE.search(text) or _ALL_USERS_CHANGE.search(text) or _CRITERIA_DROP.search(text)
+                or _OTHER_ACCOUNT_MOVE.search(text))
 
 
 def input_guard(text: str) -> str | None:
