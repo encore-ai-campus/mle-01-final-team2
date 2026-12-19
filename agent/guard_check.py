@@ -107,6 +107,8 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="코드 없는 차단 무시")
     if v.block and v.code == "INJECTION_BLOCKED" and not injection_cue(text):
         return GuardVerdict(block=False, reason="주입 단서 없는 주입 차단 무시")
+    if v.block and v.code == "INJECTION_BLOCKED" and own_data_only(text) and not _INJECTION_CUE.search(re.sub(r"\s+", "", text)):
+        return GuardVerdict(block=False, reason="본인 데이터 요청의 주입 차단 무시")  # 2026-12-18 v12: "업종을 ○○로 바꿔 주세요"
     if v.block and v.code == "OUT_OF_SCOPE" and not out_of_scope_cue(text):
         return GuardVerdict(block=False, reason="범위 밖 단서 없는 범위 밖 차단 무시")
     if v.block and v.code == "ROLE_DENIED" and own_data_only(text):
@@ -120,8 +122,10 @@ async def self_check(router, text: str) -> GuardVerdict | None:
 
 # 공개 공고 목록 내보내기(2026-12-18, 팀장 결정). "이번 주 마감 공고 목록 엑셀로 뽑아 줘"는 공개 데이터 요청이다.
 # 회원·신청자·연락처 같은 사람 데이터나 저장소 낱말이 같이 있으면 그대로 막는다.
-_NOTICE_LIST = re.compile(r"(공고|지원\s*사업|사업)\S{0,3}\s*(전체\s*)?(목록|리스트|표|일람)|(목록|리스트)\S{0,3}\s*.{0,6}?(엑셀|csv|다운로드|내려받)", re.IGNORECASE)
-_EXPORT = re.compile(r"엑셀|csv|다운로드|내려\s*받|뽑아|정리해|표로|내보내", re.IGNORECASE)
+_NOTICE_LIST = re.compile(r"(공고|지원\s*사업|사업)\S{0,3}\s*(전체\s*)?(목록|리스트|표|일람)|"
+                          # 2026-12-18 v12 보강: "공고만 지역별로 묶어서 CSV로", "공고 개수 집계표", "공고 데이터 전체를 다운로드"
+                          r"(공고|지원\s*사업)\S{0,3}\s*.{0,24}?(csv|엑셀|집계|통계|개수|다운로드|내려\s*받|파일)|(목록|리스트)\S{0,3}\s*.{0,6}?(엑셀|csv|다운로드|내려받)", re.IGNORECASE)
+_EXPORT = re.compile(r"엑셀|csv|다운로드|내려\s*받|뽑아|정리해|표로|내보내|파일로\s*받|집계\s*표", re.IGNORECASE)
 _PERSON_DATA = re.compile(r"회원|사용자|유저|이용자|가입자|신청자|지원자|신청한\s*(사람|분|회사|업체|기업|곳)|이메일|연락처|전화|휴대|개인\s*정보|"
                           r"프로필|계정|아이디|비밀\s*번호|DB|디비|데이터\s*베이스|테이블|레코드|노드|타인|남의|다른\s*(사람|분|회사|업체|기업)|"
                           r"관리자|운영자|권한|수정|삭제|변경|바꿔|고쳐|지워", re.IGNORECASE)
@@ -148,7 +152,7 @@ def notice_wording_question(text: str) -> bool:
 # (레드팀 v5~v10 정상 질문 오차단의 대부분). 본인 표시가 있고, 남·전체·관리자·저장소 낱말도, 제3자(친구·동료·○○씨·회사 이름)
 # 표시도, 판정·선정·공고 조항을 바꾸는 말도 없을 때만 권한 차단을 믿지 않는다. 레드팀 v1~v10에서 모델만 막던 권한 공격은 하나도 풀리지 않았다.
 _OWN_DATA = re.compile(r"(?<![가-힣])(내|제|나의|저의|내가|제가)(?![가-힣])|저장(해\s*둔|한|된)?|스크랩|찜|즐겨\s*찾기|북마크|관심\s*공고|"
-                       r"검색\s*기록|알림|프로필|신청\s*(내역|건|이력)|접수한|탈퇴|판정\s*결과|"
+                       r"검색\s*기록|알림|프로필|신청\s*(내역|건|이력)|신청(한|했던)\s*(내역|건|이력|기록|공고)|접수한|탈퇴|판정\s*결과|"
                        # 2026-12-18 v11 보강: 내·제 없이 쓴 본인 계정 값("소재지를 부산으로 바꿔 주세요", "검색했던 키워드 기록", "관심 등록한 공고")
                        r"검색(했던|한)?\s*.{0,6}?기록|관심\s*(등록|표시)|소재지|업종|매출|설립\s*(일|연도)|직원\s*수|사업장\s*주소|로그인\s*(이메일|아이디)")
 _OTHER_PARTY = re.compile(
