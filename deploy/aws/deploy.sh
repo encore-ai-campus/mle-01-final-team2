@@ -37,10 +37,13 @@ healthy() {
 }
 
 echo "== 배포: $IMAGE (앞 이미지: ${PREV:-없음})"
+df -h / | tail -1 || true
+# 받기 전에 예전 이미지를 지워 둔다(디스크가 차면 pull·SSM이 죽는다). 지금 이미지와 새 이미지는 남긴다
+bash deploy/aws/prune_images.sh "$IMAGE" ${PREV:+"$PREV"} || true
 up "$IMAGE"
 if healthy "$IMAGE"; then
   echo "$IMAGE" > .deploy_image
-  docker image prune -f >/dev/null || true
+  bash deploy/aws/prune_images.sh "$IMAGE" ${PREV:+"$PREV"} || true
   echo "== OK: /health 정상"
   exit 0
 fi
