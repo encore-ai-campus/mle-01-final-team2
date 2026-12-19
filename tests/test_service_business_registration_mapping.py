@@ -22,10 +22,10 @@ def evaluate_registration(pre_founder, start_date):
 @pytest.mark.parametrize(("pre_founder", "start_date", "expected"), [
     (True, None, UNSAT),
     (True, date(2024, 1, 1), UNSAT),
-    (False, date(2024, 1, 1), SAT),
+    (False, date(2024, 1, 1), UNK),
     (False, None, UNK),
     (None, date(2024, 1, 1), UNK),
     (None, None, UNK),
 ])
-def test_business_registration_uses_existing_profile_facts(pre_founder, start_date, expected):
+def test_business_start_date_does_not_imply_registration(pre_founder, start_date, expected):
     assert evaluate_registration(pre_founder, start_date) == expected

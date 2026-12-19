@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qsl, parse_qs, urlparse
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -45,6 +45,51 @@ def _text_values(value) -> list[str]:
     return out
 
 
+def normalize_whitespace_with_offsets(text: str) -> tuple[str, list[tuple[int, int]]]:
+    """Collapse whitespace while retaining each normalized character's source span."""
+    normalized: list[str] = []
+    offsets: list[tuple[int, int]] = []
+    i = 0
+    while i < len(text):
+        if text[i].isspace():
+            j = i + 1
+            while j < len(text) and text[j].isspace():
+                j += 1
+            normalized.append(" ")
+            offsets.append((i, j))
+            i = j
+        else:
+            normalized.append(text[i])
+            offsets.append((i, i + 1))
+            i += 1
+    return "".join(normalized), offsets
+
+
+def locate_whitespace_equivalent(source: str, quote: str) -> tuple[int, int] | None:
+    """Map a uniquely matching whitespace-normalized quote back to source offsets.
+
+    Only whitespace may differ. Ambiguous or absent matches fail closed.
+    Returned offsets always address the unmodified source string.
+    """
+    normalized_source, offsets = normalize_whitespace_with_offsets(source)
+    normalized_quote, _ = normalize_whitespace_with_offsets(quote)
+    if not normalized_quote:
+        return None
+    first = normalized_source.find(normalized_quote)
+    if first < 0 or normalized_source.find(normalized_quote, first + 1) >= 0:
+        return None
+    last = first + len(normalized_quote) - 1
+    return offsets[first][0], offsets[last][1]
+
+
+def _span_matches_quote(source: str, start: int, end: int, quote: str) -> bool:
+    if source[start:end] == quote:
+        return True
+    normalized_source, _ = normalize_whitespace_with_offsets(source[start:end])
+    normalized_quote, _ = normalize_whitespace_with_offsets(quote)
+    return normalized_source == normalized_quote
+
+
 def _url_matches_notice(notice_id: str, url: str) -> bool:
     system, sep, source_id = notice_id.partition(":")
     if not sep:
@@ -57,6 +102,30 @@ def _url_matches_notice(notice_id: str, url: str) -> bool:
     # Do not attach an official-source assertion when this adapter cannot bind
     # the system ID to a source URL.
     return False
+
+
+def _attachment_locator(url: str) -> tuple | None:
+    """Return the stable HTTPS attachment locator, excluding only downloadToken.
+
+    BizInfo download tokens are short-lived credentials. The attachment ID and
+    file sequence remain part of the URL and bind the locator to one manifest
+    entry. No other query parameter is ignored.
+    """
+    try:
+        parsed = urlparse(url)
+        if (parsed.scheme.lower() != "https" or not parsed.hostname or parsed.username
+                or parsed.password or parsed.fragment):
+            return None
+        port = parsed.port
+    except ValueError:
+        return None
+    if port == 443:
+        port = None
+    stable_query = tuple(sorted(
+        (key, value) for key, value in parse_qsl(parsed.query, keep_blank_values=True)
+        if key.casefold() != "downloadtoken"
+    ))
+    return parsed.scheme.lower(), parsed.hostname.lower().rstrip("."), port, parsed.path, stable_query
 
 
 def validate_official_source_review(row: dict, root: Path | None = None) -> dict:
@@ -107,10 +176,14 @@ def validate_official_source_review(row: dict, root: Path | None = None) -> dict
         if len(entries) != 1:
             return {"valid": False, "reason": "attachment ID is not uniquely present in the manifest"}
         entry = entries[0]
-        for key in ("url", "file", "sha256", "text_file"):
+        for key in ("file", "sha256", "text_file"):
             expected = artifact.get({"file": "manifest_file", "text_file": "manifest_text_file"}.get(key, key))
             if entry.get(key) != expected:
                 return {"valid": False, "reason": f"manifest attachment {key} mismatch"}
+        if _attachment_locator(artifact.get("url") or "") is None:
+            return {"valid": False, "reason": "attachment URL is not a stable HTTPS locator"}
+        if _attachment_locator(artifact.get("url") or "") != _attachment_locator(entry.get("url") or ""):
+            return {"valid": False, "reason": "manifest attachment locator mismatch"}
         original_path = _safe_file(root, artifact.get("path"))
         if original_path is None or sha256_bytes(original_path.read_bytes()) != artifact.get("sha256"):
             return {"valid": False, "reason": "official attachment bytes changed or are unavailable"}
@@ -141,7 +214,7 @@ def validate_official_source_review(row: dict, root: Path | None = None) -> dict
         text = artifact["text"]
         quote = condition.get("raw_text")
         if (not isinstance(start, int) or not isinstance(end, int) or start < 0 or end <= start
-                or end > len(text) or text[start:end] != quote):
+                or end > len(text) or not _span_matches_quote(text, start, end, quote)):
             return {"valid": False, "reason": "attachment citation span does not match the reviewed quote"}
         cited += 1
     if cited == 0:

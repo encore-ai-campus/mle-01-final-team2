@@ -59,7 +59,7 @@ class GapReportTest(unittest.TestCase):
             self.assertEqual(r["notices"], 2)  # 예전 판(revision_history)의 999는 빠진다
             self.assertEqual(r["notices_by_source"], {"KSTARTUP": 1, "BIZINFO": 1})
             self.assertEqual(r["conditions"], 4)
-            self.assertEqual(r["unsupported_by_field"], {"INDUSTRY": 2})  # 업종은 판정 규칙이 없다
+            self.assertEqual(r["unsupported_by_field"], {"INDUSTRY": 1})  # 업종은 판정 규칙이 없다
             self.assertEqual(r["not_used_by_kind"], {"PREFERENCE:INDUSTRY": 1})
             self.assertEqual(r["notices_single_human_reviewer"], ["BIZINFO:2"])
             self.assertEqual(r["notices_partial_scope"], ["BIZINFO:2"])
@@ -102,8 +102,10 @@ class GapReportTest(unittest.TestCase):
         self.assertEqual(r["notices_by_source"], {"KSTARTUP": 15, "BIZINFO": 15})
         self.assertEqual(r["conditions"], 116)
         # APPLICANT_TYPE now routes through the existing applicant_type evaluator.
-        self.assertEqual(r["conditions_unsupported"], 51)
-        self.assertEqual(r["unsupported_by_field"]["INDUSTRY"], 7)
+        # Explicit industry aliases (manufacturing and knowledge-based industry)
+        # are now evaluable; ambiguous labels remain unsupported.
+        self.assertEqual(r["conditions_unsupported"], 49)
+        self.assertEqual(r["unsupported_by_field"]["INDUSTRY"], 5)
         self.assertEqual(r["conditions_not_used"], 3)
         self.assertEqual(len(r["notices_single_human_reviewer"]), 30)
 

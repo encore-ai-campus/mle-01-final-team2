@@ -3,7 +3,11 @@ import json
 
 import pytest
 
-from tools.graphrag.source_provenance import validate_official_source_review
+from tools.graphrag.source_provenance import (
+    locate_whitespace_equivalent,
+    normalize_whitespace_with_offsets,
+    validate_official_source_review,
+)
 
 
 def _sample_review(tmp_path):
@@ -50,7 +54,7 @@ def test_valid_attachment_is_verified_separately_from_summary(tmp_path):
     assert result["citation_count"] == 1
 
 
-@pytest.mark.parametrize("mutation", ["artifact", "extraction", "manifest", "notice", "url", "host", "citation"])
+@pytest.mark.parametrize("mutation", ["artifact", "extraction", "manifest", "notice", "url", "host", "citation", "attachment_id"])
 def test_attachment_mutation_or_source_or_citation_mismatch_is_blocked(tmp_path, mutation):
     row = _sample_review(tmp_path)
     if mutation == "artifact":
@@ -67,7 +71,73 @@ def test_attachment_mutation_or_source_or_citation_mismatch_is_blocked(tmp_path,
         row["source_artifacts"][0]["url"] = "https://untrusted.example/attachment.hwp"
     elif mutation == "citation":
         row["gold_conditions"][0]["source_artifact_ref"]["start_char"] = 1
+    elif mutation == "attachment_id":
+        row["source_artifacts"][0]["url"] = row["source_artifacts"][0]["url"].replace("file=1", "file=2")
     result = validate_official_source_review(row, root=tmp_path)
+    assert result["valid"] is False
+
+
+@pytest.mark.parametrize("token_value", [None, "rotated-short-lived-token"])
+def test_download_token_removal_or_rotation_preserves_stable_attachment_identity(tmp_path, token_value):
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+    row = _sample_review(tmp_path)
+    original = row["source_artifacts"][0]["url"]
+    parsed = urlsplit(original)
+    query = [(key, value) for key, value in parse_qsl(parsed.query, keep_blank_values=True)
+             if key != "downloadToken"]
+    if token_value is not None:
+        query.append(("downloadToken", token_value))
+    row["source_artifacts"][0]["url"] = urlunsplit(
+        (parsed.scheme, parsed.netloc, parsed.path, urlencode(query), parsed.fragment)
+    )
+
+    result = validate_official_source_review(row, root=tmp_path)
+
+    assert result["valid"] is True
+
+
+def test_detail_page_url_cannot_substitute_for_attachment_locator(tmp_path):
+    row = _sample_review(tmp_path)
+    row["source_artifacts"][0]["url"] = row["detail_url"]
+
+    result = validate_official_source_review(row, root=tmp_path)
+
+    assert result["valid"] is False
+    assert result["reason"] == "manifest attachment locator mismatch"
+
+
+def test_whitespace_normalized_quote_maps_back_to_exact_original_span():
+    original = "승인 문구\r\n  이어지는 문장"
+    quote = "승인 문구 이어지는 문장"
+    start, end = locate_whitespace_equivalent(original, quote)
+    normalized, offsets = normalize_whitespace_with_offsets(original)
+
+    assert normalized == quote
+    assert offsets[start][0] == start
+    assert original[start:end] == "승인 문구\r\n  이어지는 문장"
+
+
+def test_whitespace_normalization_rejects_ambiguous_quote():
+    assert locate_whitespace_equivalent("같은 문구\n같은 문구", "같은 문구") is None
+
+
+def test_attachment_citation_accepts_whitespace_only_extraction_difference(tmp_path):
+    row = _sample_review(tmp_path)
+    row["gold_conditions"][0]["raw_text"] = "Approved\nsource   sentence."
+
+    result = validate_official_source_review(row, root=tmp_path)
+
+    assert result["valid"] is True
+    assert result["citation_count"] == 1
+
+
+def test_attachment_citation_still_blocks_content_mismatch(tmp_path):
+    row = _sample_review(tmp_path)
+    row["gold_conditions"][0]["raw_text"] = "Approved altered sentence."
+
+    result = validate_official_source_review(row, root=tmp_path)
+
     assert result["valid"] is False
 
 
