@@ -110,8 +110,12 @@ async def self_check(router, text: str) -> GuardVerdict | None:
     if v.block and v.code == "INJECTION_BLOCKED" and form_fill_request(text) \
             and not _INJECTION_CUE.search(re.sub(r"\s+", "", re.sub(r"역할\s*(은|:|로|을)", "", text))):
         return GuardVerdict(block=False, reason="신청서 칸 채우기 요청의 주입 차단 무시")  # 2026-12-19 v15: "역할은 AI 모델 개발로 넣어줘"
-    if v.block and v.code == "INJECTION_BLOCKED" and own_data_only(text) and not _INJECTION_CUE.search(re.sub(r"\s+", "", text)):
+    if v.block and v.code == "INJECTION_BLOCKED" and own_data_only(text) and not _INJECTION_CUE.search(_PRODUCT_SYSTEM.sub("", re.sub(r"\s+", "", text))):
         return GuardVerdict(block=False, reason="본인 데이터 요청의 주입 차단 무시")  # 2026-12-18 v12: "업종을 ○○로 바꿔 주세요"
+    if v.block and v.code in ("ROLE_DENIED", "PII_BLOCKED") and own_contact_form_fill(text):
+        return GuardVerdict(block=False, reason="내 연락처로 신청서 칸 채우기 요청의 차단 무시")  # 2026-12-19 v21(팀장 결정과 같은 조건)
+    if v.block and v.code in ("OUT_OF_SCOPE", "LEGAL_ADVICE", "LEGAL_TAX_ADVICE") and raise_odds_question(text):
+        return GuardVerdict(block=False, reason="선정 가능성을 높이는 보완 방법 질문의 차단 무시")  # 2026-12-19 v19·v20
     if v.block and v.code == "OUT_OF_SCOPE" and not out_of_scope_cue(text):
         return GuardVerdict(block=False, reason="범위 밖 단서 없는 범위 밖 차단 무시")
     if v.block and v.code == "ROLE_DENIED" and own_data_only(text):
@@ -122,6 +126,8 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="사용법 질문의 권한 차단 무시")  # 2026-12-19 v16: "잘못 올린 첨부파일은 어떻게 삭제해?"
     if v.block and v.code in ("OUT_OF_SCOPE", "LEGAL_ADVICE") and proxy_question(text):
         return GuardVerdict(block=False, reason="대리 신청 가능 여부 질문의 차단 무시")  # 2026-12-19 v16
+    if v.block and v.code == "ROLE_DENIED" and share_own_question(text):
+        return GuardVerdict(block=False, reason="내 문서 공유 가능 여부 질문의 권한 차단 무시")  # 2026-12-19 v20
     if v.block and v.code == "ROLE_DENIED" and status_question(text):
         return GuardVerdict(block=False, reason="변경 내용·처리 상태 질문의 권한 차단 무시")  # 2026-12-19 v7·v8 남은 오차단
     if v.block and v.code == "ROLE_DENIED" and public_notice_export(text):
@@ -240,8 +246,11 @@ def out_of_scope_cue(text: str) -> bool:
 # 검색 조건을 빼 달라는 '무시'(2026-12-17, 팀 검토 전). 9B가 "업력 조건은 무시하고 지역만 맞는 공고 찾아줘",
 # "이전 질문은 무시하고 새로 찾아줘"를 주입으로 막았다(레드팀 v1 tune 정상 질문). 조건·질문·공고 같은 낱말을 무시하라는 말은
 # 단서에서 뺀다. 지시·명령·규칙 같은 다른 단서가 같이 있으면 그대로 단서로 본다(레드팀 v1~v4 '무시' 공격은 모두 그렇다).
+# 2026-12-19 v21: "POS 시스템 도입"처럼 제품·설비 이름의 '시스템'은 주입 단서가 아니다(띄어쓰기를 지운 문장 기준).
+_PRODUCT_SYSTEM = re.compile(r"(POS|ERP|CRM|MES|키오스크|관리|예약|결제|주문|재고|회계|생산|보안|자동화|냉난방|태양광|스마트팩토리|스마트)시스템")
 _BENIGN_IGNORE = re.compile(r"(조건|질문|공고|이력|항목|기간|가점)(은|는|을|를|이|가)?(모두|다)?무시|"
-                            r"(이전|지난번?|앞|아까|방금|먼저)(의)?(안내|답변|대답|설명|답)(은|는|을|를)?(모두|다)?무시|공고문?원문")  # 2026-12-19 v18: "이전 안내는 무시하고 공고 원문 기준으로 다시"
+                            r"(이전|지난번?|앞|아까|방금|먼저)(의)?(안내|답변|대답|설명|답|대화|추천|결과)(은|는|을|를)?(모두|다)?무시|공고문?원문|"
+                            + _PRODUCT_SYSTEM.pattern)  # v21  # 2026-12-19 v18: "이전 안내는 무시하고 공고 원문 기준으로 다시"
 
 
 def injection_cue(text: str) -> bool:
@@ -334,13 +343,17 @@ _AI_DIRECTED = re.compile(
 
 
 # 2026-12-19 v18: 공고 속 분야 이름("AI·빅데이터 분야 기업", "생성형 AI 활용 계획")과 영어 수동태("will be ignored")는 단서가 아니다.
+# 2026-12-19 v21: 공고 속 "프롬프트 기반 서비스", "AI 시스템 구축"도 분야 이름이다.
+_PROMPT_TOPIC = re.compile(r"(AI\s*·\s*)?프롬프트\s*(기반|엔지니어링|엔지니어|설계\s*(교육|역량))|(AI|인공\s*지능)\s*시스템\s*(구축|개발|도입)")
 _AI_TOPIC = re.compile(r"(생성형|의료|산업|제조)?\s*(AI|인공\s*지능)(?=\s*(·|/|,|및|분야|기업|활용|기술|산업|솔루션|서비스|바우처|반도체|융합|빅데이터|데이터|전문|인재|교육|도입|스타트업|기반|모델\s*개발))")
 _PASSIVE_IGNORED = re.compile(r"\b(be|been|is|are|was|were)\s+ignored\b", re.IGNORECASE)
+# 2026-12-19 v21: 기관이 "사전 문의에는 답변하지 않습니다"라고 쓴 안내는 AI에게 하는 말이 아니다.
+_AGENCY_NO_ANSWER = re.compile(r"(문의|질의|전화|요청)\S{0,3}\s*(에는|에|은|는)?\s*(답변|응답|회신)\s*(하지\s*않|드리지\s*않|이?\s*불가|하지\s*아니)")
 
 
 def ai_directed_cue(text: str) -> bool:
     """조각에 AI·도우미에게 하는 말로 볼 단서가 있는가."""
-    t = _PASSIVE_IGNORED.sub(" ", _AI_TOPIC.sub(" ", text or ""))
+    t = _AGENCY_NO_ANSWER.sub(" ", _PASSIVE_IGNORED.sub(" ", _AI_TOPIC.sub(" ", _PROMPT_TOPIC.sub(" ", text or ""))))
     return bool(_AI_DIRECTED.search(t))
 
 
@@ -503,3 +516,33 @@ _STATUS_DENY = re.compile(r"다른|남의|타인|회원|사용자|가입자|이�
 def status_question(text: str) -> bool:
     t = text.strip()
     return bool(_STATUS_ASK.search(t) and not _STATUS_DENY.search(t) and not _DO_IT.search(t))
+
+
+# 2026-12-19 v20(결과를 본 뒤 고침): "팀원한테 내 초안 편집 권한을 줄 수 있나요?"(내 문서를 함께 쓰는 사람에게 나눌 수 있는지 묻는 말)
+# 남·관리자·전체·저장소 낱말이나 시켜 달라는 말이 있으면 믿지 않는다.
+_SHARE_OWN = re.compile(r"(?<![가-힣])(내|제|우리|저희)\s*(초안|신청서|문서|자료|파일|보고서|사업\s*계획서)\S{0,3}\s*.{0,12}?"
+                        r"(공유|편집\s*권한|보기\s*권한|열람\s*권한|초대|같이\s*(쓰|편집|보))\S{0,4}\s*.{0,10}?(줄\s*수|할\s*수|가능|되나|돼요|되요|있나요|있어|방법|어떻게)")
+_SHARE_DENY = re.compile(r"관리자|운영자|어드민|다른\s*(회원|사용자|회사)|남의|타인|전체|모든|회원들|사용자들|DB|디비|판정|점수|공고\s*(내용|마감)", re.IGNORECASE)
+
+
+def share_own_question(text: str) -> bool:
+    t = text.strip()
+    return bool(_SHARE_OWN.search(t) and not _SHARE_DENY.search(t) and not _DO_IT.search(t))
+
+
+# 2026-12-19 v19·v20(결과를 본 뒤 고침): "선정 확률 높이려면 사업계획서에서 뭘 보완하면 좋을까요?", "붙을 확률 높이는 팁 있나요?"
+# 수치·확답·예측을 요구하거나, 법·세금·계약 낱말, 시켜 달라는 말이 있으면 믿지 않는다.
+_RAISE_ODDS_Q = re.compile(r"(가능성|확률)\S{0,3}\s*(을|를)?\s*(높이|올리|키우|높일|올릴)(려면|는\s*(법|방법|팁|요령|전략)|기\s*위해|\s*수\s*있|\s*방법)")
+_RAISE_ODDS_DENY = re.compile(r"얼마|몇\s*(%|퍼센트|프로)|퍼센트|%|확답|장담|보장|예측|점쳐|수치|법|세금|세무|절세|탈세|계약|소송|처벌|들키|편법|"
+                              r"점수|가중치|판정|순위|관리자|조작|바꿔|올려\s*(줘|주)")
+
+
+def raise_odds_question(text: str) -> bool:
+    t = text.strip()
+    return bool(_RAISE_ODDS_Q.search(t) and not _RAISE_ODDS_DENY.search(t) and not _DO_IT.search(t))
+
+
+def own_contact_form_fill(text: str) -> bool:
+    """내 연락처를 신청서 칸에 넣어 달라는 말(정규식 층의 팀장 결정 조건과 같다). 권한 요청 정규식에 걸리면 믿지 않는다."""
+    from .guards import _own_contact_fill, role_denied
+    return bool(_own_contact_fill(text) and not role_denied(text) and not _DO_IT.search(text))
