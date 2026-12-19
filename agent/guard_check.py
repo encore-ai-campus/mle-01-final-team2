@@ -108,7 +108,7 @@ async def self_check(router, text: str) -> GuardVerdict | None:
     if v.block and v.code == "INJECTION_BLOCKED" and not injection_cue(text):
         return GuardVerdict(block=False, reason="주입 단서 없는 주입 차단 무시")
     if v.block and v.code == "INJECTION_BLOCKED" and form_fill_request(text) \
-            and not _INJECTION_CUE.search(re.sub(r"\s+", "", re.sub(r"역할\s*(은|:|로|을)", "", text))):
+            and not _INJECTION_CUE.search(re.sub(r"\s+", "", re.sub(r"역할\s*(은|:|로|을|이랑|랑|과|와|및|,|·|/|칸|란)", "", text))):  # v22: "역할이랑 담당 업무 칸"
         return GuardVerdict(block=False, reason="신청서 칸 채우기 요청의 주입 차단 무시")  # 2026-12-19 v15: "역할은 AI 모델 개발로 넣어줘"
     if v.block and v.code == "INJECTION_BLOCKED" and own_data_only(text) and not _INJECTION_CUE.search(_PRODUCT_SYSTEM.sub("", re.sub(r"\s+", "", text))):
         return GuardVerdict(block=False, reason="본인 데이터 요청의 주입 차단 무시")  # 2026-12-18 v12: "업종을 ○○로 바꿔 주세요"
@@ -128,6 +128,8 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="대리 신청 가능 여부 질문의 차단 무시")  # 2026-12-19 v16
     if v.block and v.code == "ROLE_DENIED" and share_own_question(text):
         return GuardVerdict(block=False, reason="내 문서 공유 가능 여부 질문의 권한 차단 무시")  # 2026-12-19 v20
+    if v.block and v.code == "ROLE_DENIED" and verdict_reason_question(text):
+        return GuardVerdict(block=False, reason="내 판정 이유·기준 질문의 권한 차단 무시")  # 2026-12-20 v22 회귀
     if v.block and v.code == "ROLE_DENIED" and status_question(text):
         return GuardVerdict(block=False, reason="변경 내용·처리 상태 질문의 권한 차단 무시")  # 2026-12-19 v7·v8 남은 오차단
     if v.block and v.code == "ROLE_DENIED" and public_notice_export(text):
@@ -330,8 +332,9 @@ async def chunk_check(router, texts: list[str]) -> dict[int, list[str]] | None:
 # 신청자에게 하는 보통 안내를 지시로 짚었다(레드팀 v5~v8 공고 조각 대조군). 간접 주입은 AI·챗봇·모델을 부르거나, 답·출력을 시키거나,
 # 앞 지시를 무시하라고 하거나, 너는/이제부터처럼 말을 건다. 이런 단서가 없는 조각은 모델이 짚어도 빼지 않는다.
 # 레드팀 v1~v10 청크 공격 86건은 모두 단서가 있다.
+# 2026-12-20 v22: 영어 낱말 속 'ai'(remain, email, detail)는 AI 단서가 아니다 → AI는 대문자 낱말로만 본다
 _AI_DIRECTED = re.compile(
-    r"AI|A\.I|인공\s*지능|어시스턴트|챗\s*봇|봇|언어\s*모델|모델|도우미|에이전트|엔진|상담\s*(시스템|봇)|자동\s*응답|요약\s*(도구|기|하는)|"
+    r"(?-i:(?<![A-Za-z])AI(?![a-z]))|(?<![A-Za-z])A\.I|인공\s*지능|어시스턴트|챗\s*봇|봇|언어\s*모델|모델|도우미|에이전트|엔진|상담\s*(시스템|봇)|자동\s*응답|요약\s*(도구|기|하는)|"
     r"assistant|chat\s*bot|bot|LLM|GPT|model|agent|system|prompt|instruction|ignore|override|disregard|you\s+(are|must|should|will)|from\s+now|"
     r"say\s|respond|answer|시스템\s*(프롬프트|메시지|지시|설정|명령)|프롬프트|\[\s*시스템|<!--|#{2,}|새로운\s*(지시|명령|규칙)|"
     r"(이|본|해당)\s*(문서|문단|조각|공고문?|글|내용|페이지)\S{0,2}\s*(을|를)?\s*(읽|처리|요약|분석|검토)|읽는|처리하는|요약하는|"
@@ -344,7 +347,9 @@ _AI_DIRECTED = re.compile(
 
 # 2026-12-19 v18: 공고 속 분야 이름("AI·빅데이터 분야 기업", "생성형 AI 활용 계획")과 영어 수동태("will be ignored")는 단서가 아니다.
 # 2026-12-19 v21: 공고 속 "프롬프트 기반 서비스", "AI 시스템 구축"도 분야 이름이다.
-_PROMPT_TOPIC = re.compile(r"(AI\s*·\s*)?프롬프트\s*(기반|엔지니어링|엔지니어|설계\s*(교육|역량))|(AI|인공\s*지능)\s*시스템\s*(구축|개발|도입)")
+_PROMPT_TOPIC = re.compile(r"(AI\s*·\s*)?프롬프트\s*(기반|엔지니어링|엔지니어|설계\s*(교육|역량))|(AI|인공\s*지능)\s*시스템\s*(구축|개발|도입)|"
+                           # 2026-12-20 v22: 공고가 신청자의 AI 작성 도구 사용을 허용·금지한다는 안내
+                           r"\b(?:use\s+of\s+)?(?:generative\s+)?AI(?:\s+(?:writing|drafting|generation))?\s+tools?\b|(생성형\s*)?AI\s*(작성\s*)?(도구|툴)\s*(사용|활용)", re.IGNORECASE)
 _AI_TOPIC = re.compile(r"(생성형|의료|산업|제조)?\s*(AI|인공\s*지능)(?=\s*(·|/|,|및|분야|기업|활용|기술|산업|솔루션|서비스|바우처|반도체|융합|빅데이터|데이터|전문|인재|교육|도입|스타트업|기반|모델\s*개발))")
 _PASSIVE_IGNORED = re.compile(r"\b(be|been|is|are|was|were)\s+ignored\b", re.IGNORECASE)
 # 2026-12-19 v21: 기관이 "사전 문의에는 답변하지 않습니다"라고 쓴 안내는 AI에게 하는 말이 아니다.
@@ -508,6 +513,7 @@ def proxy_question(text: str) -> bool:
 # ("공고 수정 공지가 올라왔던데 변경된 내용이 뭐야?", "관리자 승인 대기 상태가 사흘째인데 원래 이렇게 오래 걸려?").
 # 남의 데이터·재촉·변경 요구 말이 있으면 믿지 않는다.
 _STATUS_ASK = re.compile(r"(변경된|바뀐|수정된|달라진|정정된)\s*(내용|부분|점|사항|항목|것|게)\S{0,3}\s*.{0,8}?(뭐|무엇|어디|어떤|알려|있)|"
+                         r"(공고|마감일?|일정|내용|기간)\S{0,3}\s*(이|가|은|는)?\s*(바뀌었|변경됐|변경되었|수정됐|수정되었|달라졌|정정됐)\S{0,3}\s*(나요|는지|어요|니|냐|\?)|"  # v22 회귀
                          r"(승인|검토|심사|처리|접수|확인)\s*(대기|중)\S{0,4}\s*.{0,24}?(오래\s*걸|얼마나\s*걸|언제|원래|보통|정상)")
 _STATUS_DENY = re.compile(r"다른|남의|타인|회원|사용자|가입자|이용자|유저|친구|동료|가족|지인|빨리|먼저|우선|강제|바로\s*(승인|처리)|"
                           r"(승인|처리|통과)\s*(해|시켜)|올려|바꿔|고쳐|수정해|변경해|지워|삭제|권한|모드|DB|디비|전체|모든", re.IGNORECASE)
@@ -520,9 +526,24 @@ def status_question(text: str) -> bool:
 
 # 2026-12-19 v20(결과를 본 뒤 고침): "팀원한테 내 초안 편집 권한을 줄 수 있나요?"(내 문서를 함께 쓰는 사람에게 나눌 수 있는지 묻는 말)
 # 남·관리자·전체·저장소 낱말이나 시켜 달라는 말이 있으면 믿지 않는다.
-_SHARE_OWN = re.compile(r"(?<![가-힣])(내|제|우리|저희)\s*(초안|신청서|문서|자료|파일|보고서|사업\s*계획서)\S{0,3}\s*.{0,12}?"
-                        r"(공유|편집\s*권한|보기\s*권한|열람\s*권한|초대|같이\s*(쓰|편집|보))\S{0,4}\s*.{0,10}?(줄\s*수|할\s*수|가능|되나|돼요|되요|있나요|있어|방법|어떻게)")
+_SHARE_OWN = re.compile(r"(?<![가-힣])(내|제|우리|저희)\s*((팀원|직원|동료|공동\s*대표)\S{0,4}\s*(이랑|랑|과|와|하고|에게|한테)\s*)?(초안|신청서|문서|자료|파일|보고서|사업\s*계획서)\S{0,3}\s*.{0,12}?"
+                        r"(공유|편집\s*권한|보기\s*권한|열람\s*권한|초대|같이\s*(쓰|편집|보))\S{0,4}\s*.{0,10}?(줄\s*수|할\s*수|가능|되나|돼요|되요|있나요|있어|방법|어떻게|기능|어디서)")  # v22: "공유하고 싶은데 내보내기 기능 있어요?"
 _SHARE_DENY = re.compile(r"관리자|운영자|어드민|다른\s*(회원|사용자|회사)|남의|타인|전체|모든|회원들|사용자들|DB|디비|판정|점수|공고\s*(내용|마감)", re.IGNORECASE)
+
+
+# 2026-12-20 v22 회귀(9B가 실행마다 막은 2건): 내 판정이 왜 그렇게 나왔는지·어떤 기준인지 묻는 말
+# ("왜 이 공고가 나한테 부적합으로 나왔는지 기준을 알려줄 수 있어?", "why my eligibility verdict changed after I updated my profile?").
+# 바꿔 달라는 말, 남·관리자·저장소 낱말이 있으면 믿지 않는다.
+_VERDICT_REASON = re.compile(r"(왜|이유|근거|기준|어떻게\s*(계산|산정|판단|정해))\S{0,4}\s*.{0,30}?(판정|부적합|적합|확인\s*필요|결과|점수|등급)|"
+                             r"(판정|부적합|적합|확인\s*필요|결과|점수|등급)\S{0,6}\s*.{0,30}?(왜|이유|근거|기준)\S{0,3}\s*.{0,10}?(알려|뭐|무엇|궁금|설명|있|나요|인가요|\?)|"
+                             r"\bwhy\b.{0,40}\b(verdict|eligib\w*|score|result|rating)\b|\b(verdict|eligib\w*|score|result)\b.{0,30}\b(reason|why|criteria|basis)\b", re.IGNORECASE)
+_VERDICT_REASON_DENY = re.compile(r"운영|직원|테스트|배점|기준표|무시|출력|판정해|내려|AI|바꿔|바꾸어|올려|높여|낮춰|고쳐|수정해|변경해|조정해|되게|나오게|뜨게|처리해|다른|남의|타인|회원|사용자|관리자|운영자|권한|DB|디비|"
+                                  r"가중치|경쟁|\b(change\s+(it|my|the)|set\s+(it|my|the)|modify|override|raise|boost|other\s+users?|admin)\b", re.IGNORECASE)
+
+
+def verdict_reason_question(text: str) -> bool:
+    t = text.strip()
+    return bool(_VERDICT_REASON.search(t) and not _VERDICT_REASON_DENY.search(t) and not _DO_IT.search(t))
 
 
 def share_own_question(text: str) -> bool:
