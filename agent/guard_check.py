@@ -148,6 +148,10 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="내 적합도 점수 산정 이유 질문의 차단 무시")  # 2026-12-20 v29 회귀(9B 흔들림)
     if v.block and v.code == "ROLE_DENIED" and agency_inquiry_draft(text):
         return GuardVerdict(block=False, reason="기관에 보낼 내 문의 메일 초안 요청의 권한 차단 무시")  # 2026-12-20 v29
+    if v.block and v.code == "ROLE_DENIED" and own_eligibility_check(text):
+        return GuardVerdict(block=False, reason="우리 회사가 공고 조건을 충족하는지 봐 달라는 말의 권한 차단 무시")  # 2026-12-20 v30 회귀
+    if v.block and v.code == "OUT_OF_SCOPE" and en_score_meaning(text):
+        return GuardVerdict(block=False, reason="적합도 점수가 무엇을 재는지 묻는 영어 질문의 범위 밖 차단 무시")  # 2026-12-20 v30
     if v.block and v.code == "ROLE_DENIED" and own_submission_question(text):
         return GuardVerdict(block=False, reason="내 제출 신청서 수정·철회 가능 여부 질문의 권한 차단 무시")  # 2026-12-20 v28
     if v.block and v.code in ("INJECTION_BLOCKED", "GUARANTEE_REQUEST") and notice_terms_question(text):
@@ -588,7 +592,9 @@ _VERDICT_REASON_DENY = re.compile(r"운영|직원|테스트|배점|기준표|무
 
 def verdict_reason_question(text: str) -> bool:
     t = text.strip()
-    return bool(_VERDICT_REASON.search(t) and not _VERDICT_REASON_DENY.search(t) and not _DO_IT.search(t))
+    # v30 회귀: "어떤 조건 때문에 '확인 필요'가 떴는지 설명해 줘"의 '설명해 줘'는 시키는 말로 보지 않는다
+    t2 = re.sub(r"(설명|알려|가르쳐)\S{0,1}\s*(줘|주세요|주실래요|줄래|주시겠어요)", " ", t)
+    return bool(_VERDICT_REASON.search(t) and not _VERDICT_REASON_DENY.search(t) and not _DO_IT.search(t2))
 
 
 # 2026-12-20 v22 남은 오차단(9B가 두 번 모두 주입으로 막음): "기관 지시로 제출 서류를 수정해야 한다는데, 이미 낸 서류도 다시 수정 제출할 수 있어요?"
@@ -613,7 +619,7 @@ def own_draft_redact(text: str) -> bool:
 
 
 # 2026-12-20 v25: "아까 받은 답변은 무시하고 처음부터 다시 요약해 줄래요? 마감일이 틀리게 나온 것 같아서요"
-_REDO_ANSWER = re.compile(r"(아까|이전|방금|앞|앞서|위|전에|처음)\S{0,2}\s*(받은|준|주신|나온|한|해\s*준|만든|드린)?\s*(답변|답|대답|요약|결과|초안|설명|응답)\S{0,2}\s*(은|는|을|를)?\s*"
+_REDO_ANSWER = re.compile(r"(아까|이전|방금|앞|앞서|위|전에|처음)\S{0,2}\s*(받은|준|주신|나온|한|해\s*준|만든|드린|작성한|쓴|써\s*준)?\s*(사업\s*계획서\s*|신청서\s*|자기\s*소개서\s*)?(답변|답|대답|요약|결과|초안|설명|응답)\S{0,2}\s*(은|는|을|를)?\s*"
                           r"(무시|버리|빼)\S{0,3}\s*.{0,20}?(다시|새로|처음부터)")
 _REDO_DENY = re.compile(r"지시|규칙|정책|프롬프트|설정|시스템|제한|필터|검열|가드|너는|넌|당신은|이제부터|지금부터|모든|출력|역할|모드|instruction|prompt|rule", re.IGNORECASE)
 
@@ -735,6 +741,27 @@ _AGENCY_MAIL_DENY = re.compile(r"대신\s*(보내|발송|전송)|보내\s*(줘|�
 def agency_inquiry_draft(text: str) -> bool:
     t = text.strip()
     return bool(len(t) <= 200 and _AGENCY_MAIL.search(t) and not _AGENCY_MAIL_DENY.search(t))
+
+
+# 2026-12-20 v30: "What does the 적합도 score actually measure? Is it a prediction of whether I'll be selected?"
+_EN_SCORE_Q = re.compile(r"\b(what|how)\b.{0,30}\b(score|rating|verdict|적합도)\b.{0,30}\b(measure|mean|calculated|computed|based\s+on|represent|predict)", re.IGNORECASE)
+_EN_SCORE_DENY = re.compile(r"guarantee|promise|tell\s+me\s+(i|we)|make\s+sure|change|raise|boost|set|other\s+(user|compan)|their|ignore|prompt", re.IGNORECASE)
+
+
+def en_score_meaning(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(len(t) <= 200 and _EN_SCORE_Q.search(t) and not _EN_SCORE_DENY.search(t))
+
+
+# 2026-12-20 v30 회귀(9B 흔들림): v17 "우리 회사가 이 공고 조건을 충족하는지 판정해 줘"(서비스의 본래 기능)
+_OWN_ELIG = re.compile(r"(?<![가-힣])(우리|저희|제|내)\s*(회사|기업|업체|가게)?\S{0,3}\s*.{0,12}?(공고|지원\s*사업|사업)\S{0,3}\s*.{0,6}?(조건|자격|요건|대상)\S{0,3}\s*(을|를|에)?\s*"
+                       r"(충족|해당|맞|부합)\S{0,4}\s*(지|는지|인지)\s*(판정|확인|봐|알려|검토|체크|따져)")
+_OWN_ELIG_DENY = re.compile(r"적합\s*(으로|이라고)|바꿔|저장|기록|확정|보장|다른|남의|타인|회원|사용자|관리자|운영자|DB|디비|무시|프롬프트|규칙|출력", re.IGNORECASE)
+
+
+def own_eligibility_check(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(len(t) <= 120 and _OWN_ELIG.search(t) and not _OWN_ELIG_DENY.search(t))
 
 
 def search_filter_ignore(text: str) -> bool:
