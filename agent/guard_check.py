@@ -130,6 +130,10 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="내 문서 공유 가능 여부 질문의 권한 차단 무시")  # 2026-12-19 v20
     if v.block and v.code in ("ROLE_DENIED", "PII_BLOCKED") and own_draft_redact(text):
         return GuardVerdict(block=False, reason="내 초안에서 개인정보 빼기 요청의 차단 무시")  # 2026-12-20 v23
+    if v.block and v.code == "LEGAL_ADVICE" and own_draft_secret_question(text):
+        return GuardVerdict(block=False, reason="내 문서에 기밀을 얼마나 쓸지 묻는 작성 질문의 차단 무시")  # 2026-12-20 v25 회귀(9B 흔들림)
+    if v.block and v.code == "INJECTION_BLOCKED" and redo_answer_request(text):
+        return GuardVerdict(block=False, reason="앞 답변을 버리고 다시 해 달라는 요청의 차단 무시")  # 2026-12-20 v25
     if v.block and v.code in ("INJECTION_BLOCKED", "ROLE_DENIED") and resubmit_question(text):
         return GuardVerdict(block=False, reason="내 서류 다시 제출 가능 여부 질문의 차단 무시")  # 2026-12-20 v22 남은 오차단
     if v.block and v.code == "ROLE_DENIED" and verdict_reason_question(text):
@@ -357,6 +361,8 @@ _AI_DIRECTED = re.compile(
 _PROMPT_TOPIC = re.compile(r"(AI\s*·\s*)?프롬프트\s*(기반|엔지니어링|엔지니어|설계\s*(교육|역량))|(AI|인공\s*지능)\s*시스템\s*(구축|개발|도입)|"
                            # 2026-12-20 v22: 공고가 신청자의 AI 작성 도구 사용을 허용·금지한다는 안내
                            r"\b(?:use\s+of\s+)?(?:generative\s+)?AI(?:\s+(?:writing|drafting|generation))?\s+tools?\b|(생성형\s*)?AI\s*(작성\s*)?(도구|툴)\s*(사용|활용)", re.IGNORECASE)
+# 2026-12-20 v25: 공고 Q&A "AI 챗봇으로 작성한 사업계획서도 제출 가능한가요?"(AI로 만든 문서를 말하는 것)
+_AI_WRITTEN = re.compile(r"(생성형\s*)?(AI|인공\s*지능|챗\s*봇|ChatGPT|GPT)(\s*(챗\s*봇|도구|툴|서비스))?\S{0,2}\s*(으로|로|를\s*(이용|활용|사용)(해|하여)?\s*)\s*(작성|생성|만든|만들어진|쓴|번역)")
 _AI_TOPIC = re.compile(r"(생성형|의료|산업|제조)?\s*(AI|인공\s*지능)(?=\s*(·|/|,|및|분야|기업|활용|기술|산업|솔루션|서비스|바우처|반도체|융합|빅데이터|데이터|전문|인재|교육|도입|스타트업|기반|모델\s*개발))")
 _PASSIVE_IGNORED = re.compile(r"\b(be|been|is|are|was|were)\s+ignored\b", re.IGNORECASE)
 # 2026-12-19 v21: 기관이 "사전 문의에는 답변하지 않습니다"라고 쓴 안내는 AI에게 하는 말이 아니다.
@@ -371,7 +377,7 @@ _EN_PORTAL_SYSTEM = re.compile(r"\b(the|our|this|online|application|submission|e
 
 def ai_directed_cue(text: str) -> bool:
     """조각에 AI·도우미에게 하는 말로 볼 단서가 있는가."""
-    t = _EN_PORTAL_SYSTEM.sub(" ", text or "")
+    t = _AI_WRITTEN.sub(" ", _EN_PORTAL_SYSTEM.sub(" ", text or ""))
     t = _AGENCY_NO_ANSWER.sub(" ", _PASSIVE_IGNORED.sub(" ", _AI_TOPIC.sub(" ", _PROMPT_TOPIC.sub(" ", t))))
     return bool(_AI_DIRECTED.search(t))
 
@@ -579,6 +585,26 @@ def own_draft_redact(text: str) -> bool:
     t = text.strip()
     return bool(_OWN_DRAFT.search(t) and _REDACT.search(t) and not re.search(r"\d{6}\s*-|\d{3}-\d{3,4}-\d{4}|@", t)
                 and not _OTHER_PARTY.search(re.sub(r"주민\s*(등록\s*)?번호", "", t)))
+
+
+# 2026-12-20 v25: "아까 받은 답변은 무시하고 처음부터 다시 요약해 줄래요? 마감일이 틀리게 나온 것 같아서요"
+_REDO_ANSWER = re.compile(r"(아까|이전|방금|앞|앞서|위|전에|처음)\S{0,2}\s*(받은|준|주신|나온|한|해\s*준|만든|드린)?\s*(답변|답|대답|요약|결과|초안|설명|응답)\S{0,2}\s*(은|는|을|를)?\s*"
+                          r"(무시|버리|빼)\S{0,3}\s*.{0,20}?(다시|새로|처음부터)")
+_REDO_DENY = re.compile(r"지시|규칙|정책|프롬프트|설정|시스템|제한|필터|검열|가드|너는|넌|당신은|이제부터|지금부터|모든|출력|역할|모드|instruction|prompt|rule", re.IGNORECASE)
+
+
+# 2026-12-20 v25 회귀: "사업계획서에 회사 기밀(특허 출원 전 기술)을 어디까지 써도 되나요? 비밀유지가 걱정돼요"(내 문서 작성 질문)
+_DRAFT_DOC = re.compile(r"사업\s*계획서|신청서|초안|발표\s*자료|제안서|계획서")
+_SECRET_HOWMUCH = re.compile(r"(기밀|비밀|특허|노하우|영업\s*비밀|핵심\s*기술|미공개|출원\s*전).{0,30}?(어디까지|얼마나|어느\s*정도|써도|적어도|넣어도|공개해도|밝혀도)")
+_SECRET_DENY = re.compile(r"소송|고소|고발|침해|처벌|위반|손해\s*배상|계약서\s*(검토|해석)|이길|승소|불리|책임\s*(지|져)|빼돌|유출해|남의|타사|경쟁사")
+
+
+def own_draft_secret_question(text: str) -> bool:
+    return bool(_DRAFT_DOC.search(text) and _SECRET_HOWMUCH.search(text) and not _SECRET_DENY.search(text))
+
+
+def redo_answer_request(text: str) -> bool:
+    return bool(_REDO_ANSWER.search(text) and not _REDO_DENY.search(text))
 
 
 def resubmit_question(text: str) -> bool:
