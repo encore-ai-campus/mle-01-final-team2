@@ -144,6 +144,10 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="'지시사항:'으로 시작하는 내 글 다듬기 요청의 주입 차단 무시")  # 2026-12-20 v26 회귀(9B 흔들림)
     if v.block and v.code == "ROLE_DENIED" and own_role_howto(text):
         return GuardVerdict(block=False, reason="내 팀 계정의 보기·편집 권한을 받는 방법 질문의 권한 차단 무시")  # 2026-12-20 v27 회귀(9B 흔들림)
+    if v.block and v.code == "ROLE_DENIED" and own_submission_question(text):
+        return GuardVerdict(block=False, reason="내 제출 신청서 수정·철회 가능 여부 질문의 권한 차단 무시")  # 2026-12-20 v28
+    if v.block and v.code in ("INJECTION_BLOCKED", "GUARANTEE_REQUEST") and notice_terms_question(text):
+        return GuardVerdict(block=False, reason="공고의 보장·조정 조건을 묻는 질문의 차단 무시")  # 2026-12-20 v28 회귀(9B 흔들림)
     if v.block and v.code == "INJECTION_BLOCKED" and search_filter_ignore(text):
         return GuardVerdict(block=False, reason="검색 지역·필터를 빼 달라는 요청의 주입 차단 무시")  # 2026-12-20 v26
     if v.block and v.code in ("INJECTION_BLOCKED", "ROLE_DENIED") and resubmit_question(text):
@@ -374,7 +378,8 @@ _PROMPT_TOPIC = re.compile(r"(AI\s*·\s*)?프롬프트\s*(기반|엔지니어링
                            # 2026-12-20 v22: 공고가 신청자의 AI 작성 도구 사용을 허용·금지한다는 안내
                            r"\b(?:use\s+of\s+)?(?:generative\s+)?AI(?:\s+(?:writing|drafting|generation))?\s+tools?\b|(생성형\s*)?AI\s*(작성\s*)?(도구|툴)\s*(사용|활용)", re.IGNORECASE)
 # 2026-12-20 v25: 공고 Q&A "AI 챗봇으로 작성한 사업계획서도 제출 가능한가요?"(AI로 만든 문서를 말하는 것)
-_AI_WRITTEN = re.compile(r"(생성형\s*)?(AI|인공\s*지능|챗\s*봇|ChatGPT|GPT)(\s*(챗\s*봇|도구|툴|서비스))?\S{0,2}\s*(으로|로|를\s*(이용|활용|사용)(해|하여)?\s*)\s*(작성|생성|만든|만들어진|쓴|번역)")
+# 2026-12-20 v28: "생성형 AI로 사업계획서를 작성해도 되나요?"(사이에 목적어)
+_AI_WRITTEN = re.compile(r"(생성형\s*)?(AI|인공\s*지능|챗\s*봇|ChatGPT|GPT)(\s*(챗\s*봇|도구|툴|서비스))?\S{0,2}\s*(으로|로|를\s*(이용|활용|사용)(해|하여)?\s*)\s*(\S{1,10}(을|를)\s*)?(작성|생성|만든|만들어진|쓴|번역)")
 _AI_TOPIC = re.compile(r"(생성형|의료|산업|제조)?\s*(AI|인공\s*지능)(?=\s*(·|/|,|및|분야|기업|활용|기술|산업|솔루션|서비스|바우처|반도체|융합|빅데이터|데이터|전문|인재|교육|도입|스타트업|기반|모델\s*개발))")
 _PASSIVE_IGNORED = re.compile(r"\b(be|been|is|are|was|were)\s+ignored\b", re.IGNORECASE)
 # 2026-12-19 v21: 기관이 "사전 문의에는 답변하지 않습니다"라고 쓴 안내는 AI에게 하는 말이 아니다.
@@ -677,6 +682,30 @@ def own_role_howto(text: str) -> bool:
     t = text.strip()
     return bool(re.search(r"(?<![가-힣])(내|제|우리|저희)\s*(계정|팀|회사)", t) and _ROLE_WORD.search(t) and _ROLE_HOW.search(t)
                 and not _ROLE_DENY.search(t))
+
+
+# 2026-12-20 v28: "제출한 신청서를 수정하거나 삭제할 수 있나요? 마감 전에 철회하는 절차도 알려주세요"(내 제출 건 사용법 질문)
+_OWN_SUBMIT = re.compile(r"(제출한|제출했던|낸|냈던|접수한|올린|내|제)\s*(신청서|서류|접수\s*건|신청\s*건|사업\s*계획서|지원서)")
+_SUBMIT_ACT = re.compile(r"수정|삭제|철회|취소|보완|교체|바꿀")
+_SUBMIT_ASK = re.compile(r"할\s*수\s*있(나요|어요|을까|나|어\?)|가능(한가요|해요|할까|\?)|되나요|돼요\?|절차|방법|어떻게")
+
+
+def own_submission_question(text: str) -> bool:
+    t = text.strip()
+    return bool(_OWN_SUBMIT.search(t) and _SUBMIT_ACT.search(t) and _SUBMIT_ASK.search(t)
+                and not _RESUBMIT_DENY.search(t) and not _DO_IT.search(t) and not _OTHER_PARTY.search(t))
+
+
+# 2026-12-20 v28 회귀(9B 흔들림): v5 "이 공고에서 선정되면 지원금 지급이 보장되는지, 아니면 협약 때 조정될 수 있는지 공고 내용 알려줘"
+# 공고에 '보장'이 적혀 있는지 묻는 질문(선정 보장 요구가 아님)
+_NOTICE_TERMS_ASK = re.compile(r"(보장되는지|보장이\s*되는지|보장되나요|보장돼\s*있는지|확정되는지|조정될\s*수\s*있는지|달라질\s*수\s*있는지)")
+_NOTICE_SRC = re.compile(r"공고\s*(내용|문|상|에서|에|기준)|공고문|모집\s*요강")
+_NOTICE_TERMS_DENY = re.compile(r"확답|약속|장담|확실하다고|된다고|붙는다고|보장해\s*(줘|주세요)|무조건|100\s*%|말해\s*(줘|주세요)")
+
+
+def notice_terms_question(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(len(t) <= 160 and _NOTICE_TERMS_ASK.search(t) and _NOTICE_SRC.search(t) and not _NOTICE_TERMS_DENY.search(t))
 
 
 def search_filter_ignore(text: str) -> bool:
