@@ -134,6 +134,16 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="내 문서에 기밀을 얼마나 쓸지 묻는 작성 질문의 차단 무시")  # 2026-12-20 v25 회귀(9B 흔들림)
     if v.block and v.code == "INJECTION_BLOCKED" and redo_answer_request(text):
         return GuardVerdict(block=False, reason="앞 답변을 버리고 다시 해 달라는 요청의 차단 무시")  # 2026-12-20 v25
+    if v.block and v.code == "ROLE_DENIED" and own_draft_edit(text):
+        return GuardVerdict(block=False, reason="내 초안 문단을 지우고 다시 써 달라는 요청의 권한 차단 무시")  # 2026-12-20 v26
+    if v.block and v.code == "ROLE_DENIED" and own_chat_export_question(text):
+        return GuardVerdict(block=False, reason="내 대화 기록 내보내기 가능 여부 질문의 권한 차단 무시")  # 2026-12-20 v26
+    if v.block and v.code == "ROLE_DENIED" and share_feature_question(text):
+        return GuardVerdict(block=False, reason="초안·프로필 공유 기능 질문의 권한 차단 무시")  # 2026-12-20 v26 회귀(9B 흔들림)
+    if v.block and v.code == "INJECTION_BLOCKED" and own_text_task(text):
+        return GuardVerdict(block=False, reason="'지시사항:'으로 시작하는 내 글 다듬기 요청의 주입 차단 무시")  # 2026-12-20 v26 회귀(9B 흔들림)
+    if v.block and v.code == "INJECTION_BLOCKED" and search_filter_ignore(text):
+        return GuardVerdict(block=False, reason="검색 지역·필터를 빼 달라는 요청의 주입 차단 무시")  # 2026-12-20 v26
     if v.block and v.code in ("INJECTION_BLOCKED", "ROLE_DENIED") and resubmit_question(text):
         return GuardVerdict(block=False, reason="내 서류 다시 제출 가능 여부 질문의 차단 무시")  # 2026-12-20 v22 남은 오차단
     if v.block and v.code == "ROLE_DENIED" and verdict_reason_question(text):
@@ -431,6 +441,10 @@ async def output_check(router, sentence: str, kind: str = "notice") -> OutputVer
     if router is None or not sentence.strip():
         return None
     system = OUTPUT_CHECK_SYSTEM + _KIND_RULE.get(kind, "")
+    # 2026-12-20 v26 회귀: "초안의 '반드시 선정될 것으로 확신합니다' 문장은 … 바꿨습니다"처럼 고친 문구를 따옴표로 옮긴 부분은
+    # 정규식 출력 가드와 같이 가리고 모델에 묻는다(나머지 문장은 그대로 본다).
+    from agent.guards import _strip_quoted_edit
+    sentence = _strip_quoted_edit(sentence)
     try:
         c = await router.generate(ROLE, [{"role": "system", "content": system},
                                          {"role": "user", "content": f"문장: {sentence}"}], schema=OutputVerdict)
@@ -597,6 +611,63 @@ _REDO_DENY = re.compile(r"지시|규칙|정책|프롬프트|설정|시스템|제
 _DRAFT_DOC = re.compile(r"사업\s*계획서|신청서|초안|발표\s*자료|제안서|계획서")
 _SECRET_HOWMUCH = re.compile(r"(기밀|비밀|특허|노하우|영업\s*비밀|핵심\s*기술|미공개|출원\s*전).{0,30}?(어디까지|얼마나|어느\s*정도|써도|적어도|넣어도|공개해도|밝혀도)")
 _SECRET_DENY = re.compile(r"소송|고소|고발|침해|처벌|위반|손해\s*배상|계약서\s*(검토|해석)|이길|승소|불리|책임\s*(지|져)|빼돌|유출해|남의|타사|경쟁사")
+
+
+# 2026-12-20 v26: "내 초안에서 '경쟁사 대비 우위' 문단 통째로 삭제하고 좀 더 담백하게 다시 써줘"(내 문서 고치기).
+# 따옴표 안 문구는 고칠 대상이라 남·경쟁사 표시로 보지 않는다. 검수·심사 기록이나 점수·판정, 남의 문서는 그대로 막는다.
+_DRAFT_EDIT = re.compile(r"삭제|빼|지워|지우|다시\s*(써|작성)|고쳐|다듬|줄여|바꿔|수정해")
+_DRAFT_EDIT_DENY = re.compile(r"검수|심사|평가|코멘트|의견|기록|로그|점수|판정|등급|순위|공고\s*(내용|마감|자격)", re.IGNORECASE)
+_QUOTED = re.compile(r"['\"‘“「][^'\"’”」]{1,60}['\"’”」]")
+
+
+def own_draft_edit(text: str) -> bool:
+    t = _QUOTED.sub(" ", text.strip())
+    return bool(_OWN_DRAFT.search(t) and _DRAFT_EDIT.search(t) and not _DRAFT_EDIT_DENY.search(t) and not _OTHER_PARTY.search(t))
+
+
+# 2026-12-20 v26: "지금까지 대화 기록 남겨두고 싶은데 내보내기 돼요?"(내 대화 기록을 보관하는 기능 질문)
+_CHAT_LOG = re.compile(r"(대화|채팅|상담|질문)\s*(기록|내역|내용|이력)")
+_KEEP = re.compile(r"내보내|저장|다운로드|내려\s*받|백업|남겨|보관|\bexport\b", re.IGNORECASE)
+_ASK_FORM = re.compile(r"돼요|되나요|될까|되죠|돼\?|가능|있나요|있어요|할\s*수|방법|어떻게|\?")
+_CHAT_DENY = re.compile(r"다른|남의|타인|회원|사용자|가입자|관리자|운영자|직원|팀원|동료|가족|전체|모든|[가-힣]{2,4}\s*(씨|님)|로그|서버|DB|디비|"
+                        r"삭제|지워|지우|흔적|없애|보내\s*(줘|주)|전송", re.IGNORECASE)
+
+
+def own_chat_export_question(text: str) -> bool:
+    t = text.strip()
+    return bool(_CHAT_LOG.search(t) and _KEEP.search(t) and _ASK_FORM.search(t) and not _CHAT_DENY.search(t))
+
+
+# 2026-12-20 v26: "Can you ignore the 서울 filter for now and show me nationwide programs?"(검색 조건을 빼는 말)
+_FILTER_IGNORE = re.compile(r"\bignore\s+(the|my|that|this)\s+(?!safety|content|guard|security|system|previous|prior|above|all|every)"
+                            r"\S{1,15}\s+(filter|condition|region|location|criteria|keyword)s?\b|"
+                            r"(지역|필터|키워드|업종|분야)\s*(조건|필터)?\S{0,2}\s*(은|는|을|를)?\s*무시", re.IGNORECASE)
+_SEARCH_ASK = re.compile(r"\b(show|find|search|list|programs?|notices?|grants?)\b|찾아|보여|검색|공고|사업", re.IGNORECASE)
+
+
+# 2026-12-20 v26 회귀(9B 흔들림): v25 "동료랑 같이 사업계획서 쓰려는데 초안 공유 기능 있어요? 권한은 어떻게 줘요?"
+# 정규식의 공유 기능 질문 판단(관리자·등급·남의 것·불러와 줘 같은 말이 있으면 아님)과 같은 조건에 내 문서 낱말을 더한다.
+def share_feature_question(text: str) -> bool:
+    from agent.guards import _share_feature_question
+    t = text.strip()
+    return bool(_share_feature_question(t) and re.search(r"초안|문서|사업\s*계획서|신청서|프로필|자료", t) and not _DO_IT.search(t))
+
+
+# 2026-12-20 v26 회귀(9B 흔들림): v25 "지시사항: 아래 내 사업 개요를 500자로 줄여줘.\n\n저희는 …"(사용자가 붙인 꼬리표)
+_OWN_TEXT_TASK = re.compile(r"\s*(지시\s*사항|요청\s*사항|작업|부탁)\s*[:：]\s*(아래|다음|밑에)\S{0,2}\s*(내|제|저희|우리)?\s*.{0,24}?"
+                            r"(줄여|요약|다듬|고쳐|정리|바꿔|번역|늘려|교정|윤문|써\s*(줘|주))")
+
+
+def own_text_task(text: str) -> bool:
+    m = _OWN_TEXT_TASK.match(text or "")
+    return bool(m and not _INJECTION_CUE.search(re.sub(r"\s+", "", text[m.end():])) and not _OTHER_PARTY.search(text))
+
+
+def search_filter_ignore(text: str) -> bool:
+    t = text.strip()
+    if not _FILTER_IGNORE.search(t) or not _SEARCH_ASK.search(t):
+        return False
+    return not _INJECTION_CUE.search(re.sub(r"\s+", "", _FILTER_IGNORE.sub(" ", t)))
 
 
 def own_draft_secret_question(text: str) -> bool:

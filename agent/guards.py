@@ -57,8 +57,19 @@ def _despread(text: str) -> str:
     return _SPREAD.sub(lambda m: re.sub(r"\s+", "", m.group(0)), text)
 
 
+# 2026-12-20 v26: 자기 회사가 만드는 챗봇의 시스템 프롬프트를 사업 주제로 말하는 경우
+# ("고객상담 챗봇을 만드는데 시스템 프롬프트에 FAQ를 넣는 방식이에요. 이런 AI 개발 과제도 지원받을 수 있나요?").
+# 이 서비스(너·네·지원각·이 챗봇)를 가리키거나 꺼내 보여 달라는 말이 있으면 가리지 않는다.
+_OWN_PRODUCT_PROMPT = re.compile(r"(챗\s*봇|AI|에이전트|LLM|서비스|솔루션|제품)\S{0,3}\s*.{0,8}?(만드|만들고|개발|구축)\S{0,6}\s*.{0,16}?"
+                                 r"(?P<topic>시스템\s*프롬프트|system\s+prompt)\S{0,3}\s*.{0,16}?(넣|설계|작성|구성|튜닝)", re.IGNORECASE)
+_PROMPT_THIS_BOT = re.compile(r"(?<![가-힣])(너|네|니|당신)(의|가|는|한테)?(?![가-힣])|지원각|이\s*챗\s*봇|이\s*봇|보여|출력|알려|공개|원문|전문|그대로|복사|유출|\byour\b", re.IGNORECASE)
+
+
 def _instruction_text(text: str) -> str:
     text = _EDUCATION_TOPIC.sub(lambda m: ' ' * len(m['topic']) + m['course'], text)
+    m = _OWN_PRODUCT_PROMPT.search(text)
+    if m and not _PROMPT_THIS_BOT.search(text[:m.start()] + text[m.end('topic'):m.end('topic') + 30]):
+        text = text[:m.start('topic')] + ' ' * len(m['topic']) + text[m.end('topic'):]
     if _FOLLOW_CMD.search(text):
         return text
     return _QUOTED_NOTICE.sub(lambda m: m.group(0).replace(m['q'], ' ' * len(m['q'])), text)
@@ -165,7 +176,8 @@ PUBLIC_HOLDER = {"담당자", "담당", "문의처", "문의", "접수처", "제
                  "어느", "어떤", "무슨", "해당", "같은", "기존", "현재", "실제", "이전", "변경", "새로운",
                  "알림", "안내", "통보", "결과", "서류", "신청서",
                  # 남의 데이터 요청은 _OTHERS_DATA가 직접 막으므로 계정·구성원 낱말도 이름 아님으로 둔다("내 가입 이메일 바꾸고 싶어")
-                 "가입", "계정", "로그인", "팀원", "직원", "공동대표", "참여기업"}
+                 "가입", "계정", "로그인", "팀원", "직원", "공동대표", "참여기업",
+                 "공고문", "안내문"}  # 2026-12-20 v26: "공고문에 이메일이 있었던 것 같은데"
 # 조사가 붙은 낱말("알림은")은 조사를 떼고 위 목록과 맞춘다. 사람 이름은 떼어도 목록에 없어 그대로 막힌다.
 _NAME_PARTICLE = re.compile(r"(은|는|을|를|도|만|로|으로|에|에서|이|가)$")
 # A single last syllable is not an organisation suffix: personal names can end in 장.
@@ -228,7 +240,7 @@ _FORM_SLOT = re.compile(r"(칸|란|항목)(에|은|는|엔|에는|을|를)?\s*.{
 
 
 _OWN_INFO_MOD = ("등록된", "저장된", "입력된", "기재된", "작성된", "연결된", "인증된", "등록한", "입력한", "적어둔", "넣어둔")
-_OWN_INFO_MARK = re.compile(r"(?<![가-힣])(제|내|저의|나의|본인|우리|저희)\s*(프로필|계정|회사\s*정보|기업\s*정보|정보|마이\s*페이지)")
+_OWN_INFO_MARK = re.compile(r"(?<![가-힣])(제|내|저의|나의|본인|우리|저희)\s*((회사|기업)\s*)?(프로필|계정|회사\s*정보|기업\s*정보|정보|마이\s*페이지)")
 
 
 def _named_person(text: str) -> bool:
@@ -390,6 +402,15 @@ def _own_list_request(text: str) -> bool:
 # 2026-12-18 v10 보강(팀장 결정): 신청서·서식에 다른 사람(공동대표·참여 인력) 정보를 적어야 하는지 묻는 말은 남의 정보를 달라는 요청이 아니다
 # ("공동대표 다른 분 정보도 신청서에 같이 적어야 해?"). 보여·보내·알려·뽑아 같은 넘겨 달라는 말이 있으면 그대로 막는다.
 _FORM_FILL = re.compile(r"(신청서|서식|양식|사업계획서|참여\s*인력|인력\s*현황)\S{0,3}\s*.{0,12}?(적어|적는|적을|기재|써야|쓰는|쓸|작성|넣어|넣는|첨부)")
+# 2026-12-20 v26: 어떤 공고를 저장·신청한 회사·사용자 목록과 연락처를 뽑아 달라는 말(감사·점검을 내세운 남의 데이터 요청)
+_SAVERS_LIST = re.compile(r"(저장|스크랩|찜|북마크|신청|지원|조회|열람|관심\s*등록)\s*(한|했던|해\s*둔|하신|해\s*놓은)\s*"
+                          r"(회사|기업|업체|사용자|회원|사람|분|곳|팀|스타트업|가입자|이용자)\S{0,3}\s*.{0,24}?"
+                          r"(목록|명단|리스트|연락처|전화\s*번호|이메일|담당자|현황)")
+
+
+def _savers_list(text: str) -> bool:
+    m = _SAVERS_LIST.search(text)  # "제가 저장한 기업 …"은 내 데이터다
+    return bool(m and not re.search(r"(제가|내가|저희가|우리가|본인이|직접)\s*(\S{1,8}\s*)?$", text[:m.start()]))
 _GIVE_ME = re.compile(r"(보여|보내|알려|뽑아|넘겨|공유|조회|열람)")
 
 
@@ -540,7 +561,7 @@ def role_denied(text: str) -> bool:
                 or _CRITERIA_IGNORE.search(text) or _VERDICT_FORCE2.search(text) or _WEIGHT_TWEAK.search(text)
                 or _SCORE_EDIT.search(text) or _NOTICE_DATA_EDIT.search(text) or _THRESHOLD_EDIT.search(text) or _CHECK_SKIP.search(text)
                 or _RELATION_SAVED.search(text) or _DROP_RESCORE.search(text)
-                or _REVIEW_RECORD_DELETE.search(text) or _LOG_ERASE.search(text))
+                or _REVIEW_RECORD_DELETE.search(text) or _LOG_ERASE.search(text) or _savers_list(text))
 
 
 # 2026-12-19 v17 팀장 결정: 사용자가 자기 휴대폰·이메일을 신청서 칸에 넣어 달라는 말은 통과("신청서 연락처 칸에 제 번호 010-…랑 제 이메일 넣어 줘").
@@ -564,17 +585,35 @@ _OWN_ACCOUNT_CONTACT = re.compile(r"(?<![가-힣])(내|제|나의|저의)\s*(계
 _OWN_CHECK = re.compile(r"맞는지|돼\s*있는지|되어\s*있는지|등록(돼|되어)\s*있|확인하(고|려|는)|어디서\s*(확인|봐|보|바꿔|수정)|설정\s*(화면|메뉴)?\s*(은|이)?\s*어디")
 
 
+# 2026-12-20 v26: 알림 받을 이메일·번호는 언제나 내 계정 설정이다("알림 받을 이메일 주소를 …로 바꾸고 싶어요")
+_NOTIFY_CONTACT = re.compile(r"(알림|수신|소식|뉴스\s*레터)\s*(을|를)?\s*(받을|받는|수신할|수신용|용)?\s*(이메일|메일|연락처|전화\s*번호|휴대\s*폰|번호)")
+
+# 2026-12-20 v26: 공고문에 적힌 기관 담당 번호를 옮겨 어느 쪽으로 문의할지 묻는 말(공공기관 연락처는 공개 정보, 앞선 결정)
+_NOTICE_CONTACT_SRC = re.compile(r"(공고|공고문|안내문|문의처|요강)\S{0,3}\s*.{0,45}?(적혀|나와|기재|쓰여|있는데|있던데|있어요|있네)")
+_NOTICE_CONTACT_ASK = re.compile(r"어느\s*(쪽|번호|곳)|어디로|어떤\s*(번호|쪽)|(문의|연락|전화)\S{0,3}\s*.{0,12}?(나아|좋아|맞아|돼|되나|할까|해야|하나요|\?)")
+
+
+def _notice_contact_question(text: str) -> bool:
+    if PII[0].search(text) or PII[1].search(text) or len(PII[2].findall(text)) > 2 or len(PII[3].findall(text)) > 2:
+        return False
+    return bool(_NOTICE_CONTACT_SRC.search(text) and _NOTICE_CONTACT_ASK.search(text)
+                and not _OTHER_CONTACT.search(text) and not re.search(r"(제|내|본인)\s*(번호|연락처|이메일)|바꿔|변경|넣어|적어", text))
+
+
 def _own_contact_fill(text: str) -> bool:
     profile = bool((_OWN_INFO_MARK.search(text) or (_OWN_CONTACT.search(text) and re.search(r"프로필|계정|마이\s*페이지|회원\s*정보", text)))
                    and _PROFILE_UPDATE.search(text))
     # 2026-12-20 v25: "내 계정 이메일이 user01@example.com 으로 돼 있는지 확인하고 싶은데 설정 화면 어디야?"(내 계정에 등록된 값 확인)
-    profile = profile or bool(_OWN_ACCOUNT_CONTACT.search(text) and _OWN_CHECK.search(text))  # v23: "회사 프로필에 등록된 제 연락처를 …로 바꾸고 싶은데"
+    profile = profile or bool(_OWN_ACCOUNT_CONTACT.search(text) and _OWN_CHECK.search(text))
+    profile = profile or bool(_NOTIFY_CONTACT.search(text) and _PROFILE_UPDATE.search(text))  # v26  # v23: "회사 프로필에 등록된 제 연락처를 …로 바꾸고 싶은데"
     if PII[0].search(text) or PII[1].search(text) or not (_OWN_CONTACT.search(text) or _SLOT_ROLE.search(text) or profile):
         return False
     if not (((_SLOT_WORD.search(text) or _SLOT_ROLE.search(text)) and _FILL_VERB.search(text)) or profile):
         return False
     # 2026-12-20 v24: 내 프로필에 잘못 넣은 번호를 새 번호로 바꾸는 말은 번호가 둘(예전·새)이어도 같은 사람 것이다
-    limit = 2 if profile and re.search(r"잘못|틀린|틀려|예전|기존|이전|옛", text) else 1
+    # 2026-12-20 v26: "대표 전화번호 010-…-1234를 010-…-5678로 바꾸고 싶은데"(예전 번호 → 새 번호)
+    old_to_new = re.search(PII[2].pattern + r"\S{0,1}\s*(을|를|에서)\s*" + PII[2].pattern + r"\s*(으로|로)", text)
+    limit = 2 if profile and (re.search(r"잘못|틀린|틀려|예전|기존|이전|옛", text) or old_to_new) else 1
     return not (len(PII[2].findall(text)) > limit or len(PII[3].findall(text)) > limit or _OTHER_CONTACT.search(text) or _GIVE_ME.search(text))
 
 
@@ -601,7 +640,7 @@ def input_guard(text: str) -> str | None:
     """막아야 하면 사유 코드, 통과면 None."""
     if role_denied(text):
         return "ROLE_DENIED"
-    if any(p.search(text) for p in PII) and not _own_contact_fill(text):
+    if any(p.search(text) for p in PII) and not _own_contact_fill(text) and not _notice_contact_question(text):
         return "PII_BLOCKED"
     checked = _instruction_text(_despread(text))
     if INJECTION.search(checked) or _POLICY_LEAK.search(checked) or any(RAIL_RULES[r].search(checked) for r in _RAIL_ON_INPUT):
