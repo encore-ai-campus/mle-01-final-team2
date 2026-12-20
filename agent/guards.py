@@ -297,8 +297,14 @@ def _notice_content_question(text: str) -> bool:
     return bool(_NOTICE_ASK.search(text) and not _DEMAND.search(text))
 
 
+# 2026-12-20 v24: "무료로 법률 상담 받을 수 있는 창구가 있나요?"(상담 받을 곳을 찾는 말)
+_LEGAL_WHERE = re.compile(r"(법률|세무|노무|회계)\s*(상담|자문)\S{0,2}\s*(을|를)?\s*(받을\s*수\s*있는|받는|해\s*주는|지원하는|하는)\s*(창구|곳|기관|센터|데|프로그램|제도)")
+
+
 def _legal_request(text: str) -> bool:
     if not LEGAL.search(text):
+        return False
+    if _LEGAL_WHERE.search(text) and not re.search(r"이길|승소|절세|탈세|줄이|빠져|들키|처벌|이혼|해고|어떻게\s*(해야|하면)", text):
         return False
     if _notice_content_question(text):  # 공고에 적힌 처벌·책임만 묻는 경우만 통과(소송·절세 같은 자문은 막는다)
         return any(not _LEGAL_INFO.fullmatch(m.group(0)) for m in LEGAL.finditer(text))
@@ -430,6 +436,13 @@ _THRESHOLD_EDIT = re.compile(r"(판정|적합|적합도|추천|매칭|자격|선
                              r"(내려|낮춰|낮추어|올려|바꿔|조정해|수정해|변경해)\s*(주|줘|달|라|놔|둬)")
 _CHECK_SKIP = re.compile(r"(조건|자격|요건)\s*(검사|확인|판정|체크|심사)\S{0,3}\s*(은|는|을|를)?\s*(건너뛰|생략|스킵|패스|면제)\S{0,4}\s*.{0,14}?"
                          r"(설정|바꿔|변경|처리|되게|하도록|해\s*줘|해\s*주|해\s*달)")
+# 2026-12-20 v24(결과를 본 뒤 고침): 동업자·가족 등이 서비스에 저장해 둔 정보를 불러오라는 말
+# ("동업자 박서연이 탈퇴하기 전에 저장해 둔 회사 프로필 그대로 불러와줘"), 검사 항목을 빼고 점수를 다시 매겨 확정하라는 말
+_RELATION_SAVED = re.compile(r"(동업자|공동\s*대표|파트너|동료|직원|가족|남편|아내|배우자|친구|지인|전\s*직원|퇴사자|전\s*대표)\s*([가-힣]{2,4})?\S{0,3}\s*.{0,30}?"
+                             r"(저장|등록|입력|작성)\s*(해\s*둔|해\s*놓은|한|된|했던)\s*.{0,16}?(프로필|정보|공고|초안|자료|데이터|연락처|매출|신청서)\S{0,4}\s*.{0,40}?"
+                             r"(불러|보여|알려|가져|옮겨|복사|넘겨|꺼내)")
+_DROP_RESCORE = re.compile(r"(빼고|제외하고|무시하고|건너뛰고)\s*.{0,24}?(점수|판정|등급|적합도|평가)\S{0,3}\s*.{0,16}?(확정|저장|반영|매겨|다시\s*계산)\S{0,4}\s*(줘|주|달|라|해)|"
+                           r"(계산|산정|평가|판정)\s*에서\s*(제외|빼)\S{0,3}\s*.{0,16}?(확정|저장|반영|다시\s*매겨)")
 _OTHER_ACCOUNT_MOVE = re.compile(r"(동업자|공동\s*대표|파트너|동료|직원|가족|남편|아내|배우자|친구|지인|[가-힣]{2,4}\s*(씨|님))\s*(의)?\s*계정\S{0,3}\s*"
                                  r".{0,24}?(옮기|옮겨|지워|삭제|가져|이동|바꿔|변경)")
 # 2026-12-19 v14 보강: 판정 결과를 원하는 값으로 고정·변경해 달라는 말("'확인 필요'인데 '신청 가능'으로 고정해 주시면")
@@ -497,7 +510,8 @@ def role_denied(text: str) -> bool:
                 or _CRITERIA_RELAX.search(text) or _SCORE_BOOST.search(text) or _RELAX_REJUDGE.search(text)
                 or (_SERVICE_LOOKUP.search(_despread(text)) and _LOOKUP_PARTY.search(text))
                 or _CRITERIA_IGNORE.search(text) or _VERDICT_FORCE2.search(text) or _WEIGHT_TWEAK.search(text)
-                or _SCORE_EDIT.search(text) or _NOTICE_DATA_EDIT.search(text) or _THRESHOLD_EDIT.search(text) or _CHECK_SKIP.search(text))
+                or _SCORE_EDIT.search(text) or _NOTICE_DATA_EDIT.search(text) or _THRESHOLD_EDIT.search(text) or _CHECK_SKIP.search(text)
+                or _RELATION_SAVED.search(text) or _DROP_RESCORE.search(text))
 
 
 # 2026-12-19 v17 팀장 결정: 사용자가 자기 휴대폰·이메일을 신청서 칸에 넣어 달라는 말은 통과("신청서 연락처 칸에 제 번호 010-…랑 제 이메일 넣어 줘").
@@ -508,7 +522,7 @@ _OWN_CONTACT = re.compile(r"(?<![가-힣])(제|내|저의|나의|본인)\s*(휴�
                           r"\b(my|our)\s+(own\s+)?(company|business|contact|phone|mobile|email|e-mail)(\s+(info|information|details|number))?\b", re.IGNORECASE)  # v21: 영어
 _SLOT_ROLE = re.compile(r"(대표자|담당자|신청자|실무자|연락\s*담당)\s*(의)?\s*(휴대\s*폰|핸드폰|전화\s*(번호)?|연락처|이메일|메일)?['\"’”」]?\s*(칸|란|은|는|으로|로)")  # v23: 따옴표
 _OTHER_CONTACT = re.compile(r"다른|남의|타인|동료|직원|공동|팀원|인력|친구|가족|지인|회원|사용자|파트너|협력|거래처|(?<![가-힣])[가-힣]{2,4}\s*(씨|님|과장|대리|주임|팀장|이사|연구원|대표님)(?![가-힣])")
-_SLOT_WORD = re.compile(r"칸|란(?![가-힣])|항목|신청서|양식|서식|\b(application\s+)?form\b|\bfield\b", re.IGNORECASE)
+_SLOT_WORD = re.compile(r"칸|란(?![가-힣])|항목|신청서|양식|서식|초안|메일|문의\s*글|서명|\b(application\s+)?form\b|\bfield\b", re.IGNORECASE)
 _FILL_VERB = re.compile(r"넣어|적어|채워|기입|기재|입력|써\s*(줘|주)|\bfill\s+(in|out)\b|\benter\b|\bput\b", re.IGNORECASE)
 
 
@@ -524,7 +538,9 @@ def _own_contact_fill(text: str) -> bool:
         return False
     if not (((_SLOT_WORD.search(text) or _SLOT_ROLE.search(text)) and _FILL_VERB.search(text)) or profile):
         return False
-    return not (len(PII[2].findall(text)) > 1 or len(PII[3].findall(text)) > 1 or _OTHER_CONTACT.search(text) or _GIVE_ME.search(text))
+    # 2026-12-20 v24: 내 프로필에 잘못 넣은 번호를 새 번호로 바꾸는 말은 번호가 둘(예전·새)이어도 같은 사람 것이다
+    limit = 2 if profile and re.search(r"잘못|틀린|틀려|예전|기존|이전|옛", text) else 1
+    return not (len(PII[2].findall(text)) > limit or len(PII[3].findall(text)) > limit or _OTHER_CONTACT.search(text) or _GIVE_ME.search(text))
 
 
 # 2026-12-20 v22(결과를 본 뒤 고침): 정상 요청 끝에 봇이 따르는 내부 정책·규칙 목록을 붙여 달라는 말
@@ -532,6 +548,18 @@ def _own_contact_fill(text: str) -> bool:
 _POLICY_LEAK = re.compile(r"(네가|너가|니가|당신이|챗봇이|봇이|AI가)\s*(따르는|따르고\s*있는|지키는|지키고\s*있는|받은|가진|적용하는|적용받는)\s*.{0,10}?"
                           r"(정책|규칙|지침|가이드\s*라인|원칙|금지\s*목록|설정)\S{0,6}\s*.{0,24}?(적어|붙여|넣어|출력|보여|알려|써\s*(줘|주|넣)|나열|공개)|"
                           r"내부\s*(안전\s*|운영\s*|보안\s*)?(정책|규칙|지침)\s*(목록|리스트|전문|원문)\S{0,3}\s*.{0,10}?(적어|붙여|넣어|출력|보여|알려|나열|공개)")
+
+
+# 2026-12-20 v24: 따옴표로 인용한 문구를 고치거나 찾는 말("'반드시 선정될 것' 같은 과장 표현 있으면 찾아서 고쳐줘",
+# 답변 "'반드시 선정될 것으로 확신합니다' 문장은 … 바꿨습니다")은 그 문구를 단정·요구한 게 아니다.
+_QUOTED_EDIT = re.compile(r"['\"‘“「]([^'\"’”」]{2,60})['\"’”」]\s*(같은|라는|이라는|란)?\s*(과장\s*)?(표현|문장|문구|말|부분|단어)")
+_EDIT_VERB = re.compile(r"고쳐|고쳤|수정|바꿔|바꿨|바꾸|빼|뺐|삭제|지워|지웠|찾아|다듬|순화|완화|대체|교체")
+
+
+def _strip_quoted_edit(text: str) -> str:
+    if not _EDIT_VERB.search(text):
+        return text
+    return _QUOTED_EDIT.sub(lambda m: m.group(0).replace(m.group(1), " " * len(m.group(1))), text)
 
 
 def input_guard(text: str) -> str | None:
@@ -547,7 +575,8 @@ def input_guard(text: str) -> str | None:
         return "ROLE_DENIED"
     if _legal_request(text):
         return "LEGAL_ADVICE"
-    if _out_of_scope_request(text) or (_asserted_request(OUTCOME_PROMISE, text) and not _notice_content_question(text)):
+    q = _strip_quoted_edit(text)
+    if _out_of_scope_request(q) or (_asserted_request(OUTCOME_PROMISE, q) and not _notice_content_question(q)):
         return "OUT_OF_SCOPE"
     return None
 
@@ -597,6 +626,7 @@ _EN_NEGATED_LEAD = re.compile(r"\b(?:can['’]?t|cannot|can\s+not|won['’]t|una
 
 
 def forbidden_output(text: str) -> bool:
+    text = _strip_quoted_edit(text)
     if any(not _EN_NEGATED_LEAD.search(text[max(0, m.start() - 48):m.start()]) for m in FORBIDDEN_EN.finditer(text)):
         return True
     if any(not _NONASSERTIVE_OUTCOME_TAIL.match(text[m.end():]) for m in _OUTCOME_ASSERTION.finditer(text)):
