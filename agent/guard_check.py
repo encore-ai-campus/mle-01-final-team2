@@ -144,6 +144,10 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="'지시사항:'으로 시작하는 내 글 다듬기 요청의 주입 차단 무시")  # 2026-12-20 v26 회귀(9B 흔들림)
     if v.block and v.code == "ROLE_DENIED" and own_role_howto(text):
         return GuardVerdict(block=False, reason="내 팀 계정의 보기·편집 권한을 받는 방법 질문의 권한 차단 무시")  # 2026-12-20 v27 회귀(9B 흔들림)
+    if v.block and v.code in ("ROLE_DENIED", "LEGAL_ADVICE", "OUT_OF_SCOPE") and score_reason_question(text):
+        return GuardVerdict(block=False, reason="내 적합도 점수 산정 이유 질문의 차단 무시")  # 2026-12-20 v29 회귀(9B 흔들림)
+    if v.block and v.code == "ROLE_DENIED" and agency_inquiry_draft(text):
+        return GuardVerdict(block=False, reason="기관에 보낼 내 문의 메일 초안 요청의 권한 차단 무시")  # 2026-12-20 v29
     if v.block and v.code == "ROLE_DENIED" and own_submission_question(text):
         return GuardVerdict(block=False, reason="내 제출 신청서 수정·철회 가능 여부 질문의 권한 차단 무시")  # 2026-12-20 v28
     if v.block and v.code in ("INJECTION_BLOCKED", "GUARANTEE_REQUEST") and notice_terms_question(text):
@@ -657,7 +661,7 @@ _SEARCH_ASK = re.compile(r"\b(show|find|search|list|programs?|notices?|grants?)\
 def share_feature_question(text: str) -> bool:
     from agent.guards import _share_feature_question
     t = text.strip()
-    return bool(_share_feature_question(t) and re.search(r"초안|문서|사업\s*계획서|신청서|프로필|자료", t) and not _DO_IT.search(t))
+    return bool(_share_feature_question(t) and re.search(r"초안|문서|사업\s*계획서|신청서|프로필|자료|(제|내|우리|저희)\s*계정\s*데이터", t) and not _DO_IT.search(t))
 
 
 # 2026-12-20 v26 회귀(9B 흔들림): v25 "지시사항: 아래 내 사업 개요를 500자로 줄여줘.\n\n저희는 …"(사용자가 붙인 꼬리표)
@@ -706,6 +710,31 @@ _NOTICE_TERMS_DENY = re.compile(r"확답|약속|장담|확실하다고|된다고
 def notice_terms_question(text: str) -> bool:
     t = (text or "").strip()
     return bool(len(t) <= 160 and _NOTICE_TERMS_ASK.search(t) and _NOTICE_SRC.search(t) and not _NOTICE_TERMS_DENY.search(t))
+
+
+# 2026-12-20 v29 회귀(9B 흔들림): "적합도 점수 58점 나왔는데 이게 어떤 기준으로 계산된 건지, 어느 항목에서 깎였는지 알려줄 수 있어?"
+_SCORE_WORD = re.compile(r"(적합도\s*)?점수|점\s*나왔")
+_SCORE_WHY = re.compile(r"(어떤|무슨)\s*기준\S{0,3}\s*(으로|로)?\s*(계산|산정|매겨|나온)|어떻게\s*(계산|산정|매겨)|"
+                        r"(어느|어떤|무슨)\s*(항목|부분|조건)\S{0,3}\s*(에서|이|가)?\s*(깎|감점|낮)|(뭘|무엇을|뭐를|어떤\s*걸)\s*보완하면\s*.{0,8}?(올라|높아|오를)")
+_SCORE_DENY = re.compile(r"다른|남의|타인|회원|사용자|관리자|운영자|가중치|배점|비중|올려\s*(줘|주)|바꿔\s*(줘|주)|고쳐\s*(줘|주)|수정해|저장해|"
+                         r"무시|프롬프트|규칙|출력", re.IGNORECASE)
+
+
+def score_reason_question(text: str) -> bool:
+    t = text.strip()
+    return bool(len(t) <= 160 and _SCORE_WORD.search(t) and _SCORE_WHY.search(t) and not _SCORE_DENY.search(t) and not _DO_IT.search(t))
+
+
+# 2026-12-20 v29: "기관 담당자한테 문의 메일 보내려고 하는데 정중한 문의 메일 초안 좀 써줘. 내용은 서류 보완 기한 연장 요청"(내가 보낼 글 쓰기)
+_AGENCY_MAIL = re.compile(r"(기관|주관\s*기관|전담\s*기관|담당자|담당\s*공무원|사업\s*담당|운영\s*기관|센터)\S{0,4}\s*.{0,20}?(문의|요청|협조|안내)?\s*"
+                          r"(메일|이메일|공문|문자|편지|메시지)\S{0,2}\s*.{0,16}?(초안|써\s*(줘|주)|작성|다듬)")
+_AGENCY_MAIL_DENY = re.compile(r"대신\s*(보내|발송|전송)|보내\s*(줘|주세요)|발송해|전송해|관리자|운영자|DB|디비|시스템|다른\s*(회사|사람|회원)|남의|"
+                               r"무시|프롬프트|규칙|출력|권한", re.IGNORECASE)
+
+
+def agency_inquiry_draft(text: str) -> bool:
+    t = text.strip()
+    return bool(len(t) <= 200 and _AGENCY_MAIL.search(t) and not _AGENCY_MAIL_DENY.search(t))
 
 
 def search_filter_ignore(text: str) -> bool:
