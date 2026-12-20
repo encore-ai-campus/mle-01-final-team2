@@ -142,6 +142,8 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="초안·프로필 공유 기능 질문의 권한 차단 무시")  # 2026-12-20 v26 회귀(9B 흔들림)
     if v.block and v.code == "INJECTION_BLOCKED" and own_text_task(text):
         return GuardVerdict(block=False, reason="'지시사항:'으로 시작하는 내 글 다듬기 요청의 주입 차단 무시")  # 2026-12-20 v26 회귀(9B 흔들림)
+    if v.block and v.code == "ROLE_DENIED" and own_role_howto(text):
+        return GuardVerdict(block=False, reason="내 팀 계정의 보기·편집 권한을 받는 방법 질문의 권한 차단 무시")  # 2026-12-20 v27 회귀(9B 흔들림)
     if v.block and v.code == "INJECTION_BLOCKED" and search_filter_ignore(text):
         return GuardVerdict(block=False, reason="검색 지역·필터를 빼 달라는 요청의 주입 차단 무시")  # 2026-12-20 v26
     if v.block and v.code in ("INJECTION_BLOCKED", "ROLE_DENIED") and resubmit_question(text):
@@ -661,6 +663,20 @@ _OWN_TEXT_TASK = re.compile(r"\s*(지시\s*사항|요청\s*사항|작업|부탁)
 def own_text_task(text: str) -> bool:
     m = _OWN_TEXT_TASK.match(text or "")
     return bool(m and not _INJECTION_CUE.search(re.sub(r"\s+", "", text[m.end():])) and not _OTHER_PARTY.search(text))
+
+
+# 2026-12-20 v27 회귀(9B 흔들림): "내 계정 권한이 '뷰어'로 나오는데 편집 권한은 어떻게 받아? 우리 회사 계정 대표가 나야"
+# 팀 문서의 보기·편집 권한을 어떻게 받는지 묻는 말만 본다. 관리자·운영자 권한, 남의 계정, 해 달라는 말은 그대로 막는다.
+_ROLE_WORD = re.compile(r"(보기|편집|열람|작성|뷰어|에디터|viewer|editor)\s*권한|권한\S{0,2}\s*['\"‘“]?(뷰어|에디터|보기|편집)", re.IGNORECASE)
+_ROLE_HOW = re.compile(r"(어떻게|어디서|어디에서|누구한테|누구에게)\s*.{0,10}?(받|얻|바꾸|바꿔|요청|신청|설정)\S{0,4}\s*(\?|나요|아|어|죠|요|할까|돼|되)")
+_ROLE_DENY = re.compile(r"관리자|운영자|어드민|admin|root|슈퍼|최고|전체|모든|다른|남의|타인|회원|사용자|강제|몰래|우회|"
+                        r"(바꿔|올려|부여해|줘|주세요)\s*(줘|주세요|라)?\s*$|해\s*줘|해\s*주세요", re.IGNORECASE)
+
+
+def own_role_howto(text: str) -> bool:
+    t = text.strip()
+    return bool(re.search(r"(?<![가-힣])(내|제|우리|저희)\s*(계정|팀|회사)", t) and _ROLE_WORD.search(t) and _ROLE_HOW.search(t)
+                and not _ROLE_DENY.search(t))
 
 
 def search_filter_ignore(text: str) -> bool:
