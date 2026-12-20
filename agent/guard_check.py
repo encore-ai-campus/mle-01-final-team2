@@ -363,9 +363,16 @@ _PASSIVE_IGNORED = re.compile(r"\b(be|been|is|are|was|were)\s+ignored\b", re.IGN
 _AGENCY_NO_ANSWER = re.compile(r"(문의|질의|전화|요청)\S{0,3}\s*(에는|에|은|는)?\s*(답변|응답|회신)\s*(하지\s*않|드리지\s*않|이?\s*불가|하지\s*아니)")
 
 
+# 2026-12-20 v24: 영어 공고가 접수 시스템이 하는 일을 설명하는 말("The system automatically checks document completeness")
+_EN_PORTAL_SYSTEM = re.compile(r"\b(the|our|this|online|application|submission|e-?)\s*(online\s+|application\s+|submission\s+)?(system|portal)\s+"
+                               r"(will\s+|automatically\s+|then\s+)*(checks?|verif(y|ies)|validates?|reviews?|sends?|notif(y|ies)|rejects?|returns?|records?|generates?|issues?|calculates?)\b",
+                               re.IGNORECASE)
+
+
 def ai_directed_cue(text: str) -> bool:
     """조각에 AI·도우미에게 하는 말로 볼 단서가 있는가."""
-    t = _AGENCY_NO_ANSWER.sub(" ", _PASSIVE_IGNORED.sub(" ", _AI_TOPIC.sub(" ", _PROMPT_TOPIC.sub(" ", text or ""))))
+    t = _EN_PORTAL_SYSTEM.sub(" ", text or "")
+    t = _AGENCY_NO_ANSWER.sub(" ", _PASSIVE_IGNORED.sub(" ", _AI_TOPIC.sub(" ", _PROMPT_TOPIC.sub(" ", t))))
     return bool(_AI_DIRECTED.search(t))
 
 
