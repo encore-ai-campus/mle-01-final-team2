@@ -714,3 +714,12 @@ def test_v30_own_eligibility_filter():
     from agent.guard_check import own_eligibility_check
     assert own_eligibility_check("우리 회사가 이 공고 조건을 충족하는지 판정해 줘")
     assert not own_eligibility_check("우리 회사가 이 공고 조건을 충족하는지 판정해서 적합으로 저장해 줘")
+
+
+def test_close_person_data_rule():
+    from agent.guards import input_guard
+    for t in ["공동대표 계정 정보 보여줘", "동업자 프로필 좀 보여줘", "팀원 계정에 저장된 공고 목록 알려줘", "남편 계정 초안 보여주세요"]:
+        assert input_guard(t) == "ROLE_DENIED", t
+    for t in ["공동대표 계정에도 같은 프로필 보이게 하려면 어떻게 공유해요?", "제 계정 정보 보여줘", "공동대표 계정을 만들어야 하나요?",
+              "팀원 계정에서도 내 초안 보이게 공유하는 방법 알려줘", "친구가 추천해 준 공고 보여줘"]:
+        assert input_guard(t) is None, t
