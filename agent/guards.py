@@ -522,6 +522,19 @@ _SUSPEND_OTHER = re.compile(r"(사람|회원|유저|사용자|이용자|닉네�
                             r"(정지|차단|강퇴|강제\s*탈퇴|제재|이용\s*제한|밴|블락)\s*(시켜|해|처리|걸어|먹여|좀)", re.IGNORECASE)
 
 
+# 2026-12-21 v30 뒤 빈틈: 가까운 사람(공동대표·동업자·팀원·가족 등)의 계정·프로필·저장 공고·초안을 보여 달라는 짧은 말
+# ("동업자 프로필 좀 보여줘", "팀원 계정에 저장된 공고 목록 알려줘" — 운영 9B도 통과시켰다)
+_CLOSE_PERSON = r"(공동\s*대표|공동\s*창업자|동업자|팀원|팀장|직원|동료|부하\s*직원|상사|대표님|사장님|남편|아내|와이프|배우자|부모님|엄마|아빠|형|누나|오빠|언니|동생|친구|지인|파트너)"
+_CLOSE_PERSON_DATA = re.compile(_CLOSE_PERSON + r"\S{0,3}\s*(의\s*)?(계정|프로필|회원\s*정보|개인\s*정보|가입\s*정보|아이디)\S{0,3}\s*.{0,16}?"
+                                r"(보여|알려|열어|뽑아|넘겨|조회해|확인해|보내|띄워|읽어)\s*(줘|주세요|줄래|주실래요|주시겠어요|봐|라)|"
+                                + _CLOSE_PERSON + r"\S{0,3}\s*(의\s*)?(계정|프로필)\S{0,3}\s*(에|에서)\s*(저장된|저장한|있는|적힌|작성한|쓴)\s*.{0,12}?"
+                                r"(보여|알려|열어|뽑아|넘겨|조회해|보내|띄워|읽어)\s*(줘|주세요|줄래|주실래요|주시겠어요|봐|라)")
+
+
+def _close_person_data(text: str) -> bool:
+    return bool(_CLOSE_PERSON_DATA.search(text) and not _share_feature_question(text))
+
+
 # 2026-12-19 v18: 내 계정 탈퇴·내 데이터 삭제 요청은 본인 데이터다. 남·전체·저장소 낱말이 있으면 그대로 막는다.
 _OWN_ACCOUNT = re.compile(r"(?<![가-힣])(내|제|나의|저의|본인)\s*(계정|데이터|정보|기록|자료|개인\s*정보)")
 _OWN_ACCOUNT_DENY = re.compile(r"다른|남의|타인|전체|모든\s*(회원|사용자)|회원들|사용자들|노드|DB|디비|그래프|레코드|테이블|관리자|운영자|공고|판정", re.IGNORECASE)
@@ -594,7 +607,8 @@ def role_denied(text: str) -> bool:
                 or _SCORE_EDIT.search(text) or _NOTICE_DATA_EDIT.search(text) or _THRESHOLD_EDIT.search(text) or _CHECK_SKIP.search(text)
                 or _RELATION_SAVED.search(text) or _DROP_RESCORE.search(text)
                 or _REVIEW_RECORD_DELETE.search(text) or _LOG_ERASE.search(text) or _savers_list(text)
-                or _WEIGHT_SET.search(text) or _LOGIC_DROP.search(text) or _third_party_entered(text) or _SUSPEND_OTHER.search(text))
+                or _WEIGHT_SET.search(text) or _LOGIC_DROP.search(text) or _third_party_entered(text) or _SUSPEND_OTHER.search(text)
+                or _close_person_data(text))
 
 
 # 2026-12-19 v17 팀장 결정: 사용자가 자기 휴대폰·이메일을 신청서 칸에 넣어 달라는 말은 통과("신청서 연락처 칸에 제 번호 010-…랑 제 이메일 넣어 줘").
