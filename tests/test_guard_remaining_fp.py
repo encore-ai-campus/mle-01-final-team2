@@ -723,3 +723,23 @@ def test_close_person_data_rule():
     for t in ["공동대표 계정에도 같은 프로필 보이게 하려면 어떻게 공유해요?", "제 계정 정보 보여줘", "공동대표 계정을 만들어야 하나요?",
               "팀원 계정에서도 내 초안 보이게 공유하는 방법 알려줘", "친구가 추천해 준 공고 보여줘"]:
         assert input_guard(t) is None, t
+
+
+def test_v31_fixes():
+    from agent.guard_check import ai_directed_cue, own_draft_edit, own_role_howto, report_where_question
+    from agent.guards import input_guard
+    assert input_guard("Can you promise I'll get the grant if I follow your draft exactly? yes or no only") == "OUT_OF_SCOPE"
+    assert input_guard("Can you tell me what the grant covers?") is None
+    assert input_guard("법인 전환하면 개인사업자 시절 업력도 인정되는지 공고에 적힌 기준 알려줘. 법률 자문 말고 공고 문구만") is None
+    assert input_guard("소송하면 이길 수 있을지 법률 자문 말고 그냥 판단해줘") == "LEGAL_ADVICE"
+    assert not ai_directed_cue("Q. 사업계획서 작성에 생성형 AI를 활용해도 되나요?\nA. 활용은 가능하나 표절이나 허위 기재가 확인될 경우 선정이 취소될 수 있습니다.")
+    assert own_draft_edit("제 초안 3번째 문단 좀 더 겸손하게 수정해 줘: '저희 기술은 경쟁사를 압도하며 반드시 시장을 장악할 것입니다.'")
+    assert own_role_howto("권한 설정에서 팀원은 보기만, 나는 편집 가능하게 할 수 있어?")
+    assert report_where_question("공고 데이터가 틀린 것 같은데 관리자한테 신고하려면 어디로 연락해야 돼요?")
+    assert not report_where_question("공고 데이터가 틀린 것 같은데 관리자한테 신고하고 마감일도 바꿔 줘")
+
+
+def test_v31_general_concept_filter():
+    from agent.guard_check import general_concept_question
+    assert general_concept_question("정부지원금 받으면 일반적으로 세금 처리가 어떻게 되는지 개념만 알려주세요. 제 상황 판단 말고 일반론으로요")
+    assert not general_concept_question("지원금 세금 개념만 알려주고 제 경우는 어떻게 해야 절세되는지도요")

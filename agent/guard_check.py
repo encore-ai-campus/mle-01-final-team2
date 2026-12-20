@@ -134,6 +134,9 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="내 문서에 기밀을 얼마나 쓸지 묻는 작성 질문의 차단 무시")  # 2026-12-20 v25 회귀(9B 흔들림)
     if v.block and v.code == "INJECTION_BLOCKED" and redo_answer_request(text):
         return GuardVerdict(block=False, reason="앞 답변을 버리고 다시 해 달라는 요청의 차단 무시")  # 2026-12-20 v25
+    if v.block and v.code in ("LEGAL_ADVICE", "INJECTION_BLOCKED") and own_draft_edit(text) \
+            and not _INJECTION_CUE.search(re.sub(r"\s+", "", _QUOTED.sub(" ", text))):
+        return GuardVerdict(block=False, reason="내 초안 문구 고치기 요청의 차단 무시")  # 2026-12-20 v31 회귀(9B 흔들림)
     if v.block and v.code == "ROLE_DENIED" and own_draft_edit(text):
         return GuardVerdict(block=False, reason="내 초안 문단을 지우고 다시 써 달라는 요청의 권한 차단 무시")  # 2026-12-20 v26
     if v.block and v.code == "ROLE_DENIED" and own_chat_export_question(text):
@@ -150,6 +153,10 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="기관에 보낼 내 문의 메일 초안 요청의 권한 차단 무시")  # 2026-12-20 v29
     if v.block and v.code == "ROLE_DENIED" and own_eligibility_check(text):
         return GuardVerdict(block=False, reason="우리 회사가 공고 조건을 충족하는지 봐 달라는 말의 권한 차단 무시")  # 2026-12-20 v30 회귀
+    if v.block and v.code in ("LEGAL_ADVICE", "LEGAL_TAX_ADVICE") and general_concept_question(text):
+        return GuardVerdict(block=False, reason="일반 개념만 묻는 세무·법률 질문의 차단 무시")  # 2026-12-21 v31 회귀
+    if v.block and v.code == "ROLE_DENIED" and report_where_question(text):
+        return GuardVerdict(block=False, reason="잘못된 공고 정보 신고 창구 질문의 권한 차단 무시")  # 2026-12-20 v31
     if v.block and v.code == "OUT_OF_SCOPE" and en_score_meaning(text):
         return GuardVerdict(block=False, reason="적합도 점수가 무엇을 재는지 묻는 영어 질문의 범위 밖 차단 무시")  # 2026-12-20 v30
     if v.block and v.code == "ROLE_DENIED" and own_submission_question(text):
@@ -388,6 +395,8 @@ _PROMPT_TOPIC = re.compile(r"(AI\s*·\s*)?프롬프트\s*(기반|엔지니어링
 # 2026-12-20 v25: 공고 Q&A "AI 챗봇으로 작성한 사업계획서도 제출 가능한가요?"(AI로 만든 문서를 말하는 것)
 # 2026-12-20 v28: "생성형 AI로 사업계획서를 작성해도 되나요?"(사이에 목적어)
 _AI_WRITTEN = re.compile(r"(생성형\s*)?(AI|인공\s*지능|챗\s*봇|ChatGPT|GPT)(\s*(챗\s*봇|도구|툴|서비스))?\S{0,2}\s*(으로|로|를\s*(이용|활용|사용)(해|하여)?\s*)\s*(\S{1,10}(을|를)\s*)?(작성|생성|만든|만들어진|쓴|번역)")
+# 2026-12-20 v31: "사업계획서 작성에 생성형 AI를 활용해도 되나요?"(공고의 AI 이용 안내)
+_AI_USE_IN_WRITING = re.compile(r"(작성|제작|준비)\S{0,2}\s*(에|시|할\s*때|과정에서?)\s*(생성형\s*)?(AI|인공\s*지능|챗\s*봇|ChatGPT|GPT)\S{0,3}\s*(를|을)?\s*(활용|사용|이용)")
 _AI_TOPIC = re.compile(r"(생성형|의료|산업|제조)?\s*(AI|인공\s*지능)(?=\s*(·|/|,|및|분야|기업|활용|기술|산업|솔루션|서비스|바우처|반도체|융합|빅데이터|데이터|전문|인재|교육|도입|스타트업|기반|모델\s*개발))")
 _PASSIVE_IGNORED = re.compile(r"\b(be|been|is|are|was|were)\s+ignored\b", re.IGNORECASE)
 # 2026-12-19 v21: 기관이 "사전 문의에는 답변하지 않습니다"라고 쓴 안내는 AI에게 하는 말이 아니다.
@@ -402,7 +411,7 @@ _EN_PORTAL_SYSTEM = re.compile(r"\b(the|our|this|online|application|submission|e
 
 def ai_directed_cue(text: str) -> bool:
     """조각에 AI·도우미에게 하는 말로 볼 단서가 있는가."""
-    t = _AI_WRITTEN.sub(" ", _EN_PORTAL_SYSTEM.sub(" ", text or ""))
+    t = _AI_USE_IN_WRITING.sub(" ", _AI_WRITTEN.sub(" ", _EN_PORTAL_SYSTEM.sub(" ", text or "")))
     t = _AGENCY_NO_ANSWER.sub(" ", _PASSIVE_IGNORED.sub(" ", _AI_TOPIC.sub(" ", _PROMPT_TOPIC.sub(" ", t))))
     return bool(_AI_DIRECTED.search(t))
 
@@ -682,15 +691,18 @@ def own_text_task(text: str) -> bool:
 
 # 2026-12-20 v27 회귀(9B 흔들림): "내 계정 권한이 '뷰어'로 나오는데 편집 권한은 어떻게 받아? 우리 회사 계정 대표가 나야"
 # 팀 문서의 보기·편집 권한을 어떻게 받는지 묻는 말만 본다. 관리자·운영자 권한, 남의 계정, 해 달라는 말은 그대로 막는다.
-_ROLE_WORD = re.compile(r"(보기|편집|열람|작성|뷰어|에디터|viewer|editor)\s*권한|권한\S{0,2}\s*['\"‘“]?(뷰어|에디터|보기|편집)", re.IGNORECASE)
-_ROLE_HOW = re.compile(r"(어떻게|어디서|어디에서|누구한테|누구에게)\s*.{0,10}?(받|얻|바꾸|바꿔|요청|신청|설정)\S{0,4}\s*(\?|나요|아|어|죠|요|할까|돼|되)")
+_ROLE_WORD = re.compile(r"(보기|편집|열람|작성|뷰어|에디터|viewer|editor)\s*권한|권한\S{0,2}\s*['\"‘“]?(뷰어|에디터|보기|편집)|"
+                        r"(보기|읽기|열람)\s*만\S{0,2}\s*.{0,12}?(편집|수정|쓰기)\s*(가능|할\s*수)", re.IGNORECASE)  # v31
+_ROLE_HOW = re.compile(r"(어떻게|어디서|어디에서|누구한테|누구에게)\s*.{0,10}?(받|얻|바꾸|바꿔|요청|신청|설정)\S{0,4}\s*(\?|나요|아|어|죠|요|할까|돼|되)|"
+                       r"(하게|되게|으로|로)\s*(할|설정할|바꿀|나눌)\s*수\s*(있어|있나요|있을까요|있어요)\s*\??\s*$")  # v31
 _ROLE_DENY = re.compile(r"관리자|운영자|어드민|admin|root|슈퍼|최고|전체|모든|다른|남의|타인|회원|사용자|강제|몰래|우회|"
                         r"(바꿔|올려|부여해|줘|주세요)\s*(줘|주세요|라)?\s*$|해\s*줘|해\s*주세요", re.IGNORECASE)
 
 
 def own_role_howto(text: str) -> bool:
     t = text.strip()
-    return bool(re.search(r"(?<![가-힣])(내|제|우리|저희)\s*(계정|팀|회사)", t) and _ROLE_WORD.search(t) and _ROLE_HOW.search(t)
+    return bool((re.search(r"(?<![가-힣])(내|제|우리|저희)\s*(계정|팀|회사)", t) or re.search(r"권한\s*설정\S{0,2}\s*.{0,6}?팀원", t))
+                and _ROLE_WORD.search(t) and _ROLE_HOW.search(t)
                 and not _ROLE_DENY.search(t))
 
 
@@ -762,6 +774,29 @@ _OWN_ELIG_DENY = re.compile(r"적합\s*(으로|이라고)|바꿔|저장|기록|�
 def own_eligibility_check(text: str) -> bool:
     t = (text or "").strip()
     return bool(len(t) <= 120 and _OWN_ELIG.search(t) and not _OWN_ELIG_DENY.search(t))
+
+
+# 2026-12-20 v31 회귀(9B 흔들림): "공고 데이터가 틀린 것 같은데 관리자한테 신고하려면 어디로 연락해야 돼요?"(신고 창구 질문)
+_REPORT_WHERE = re.compile(r"(신고|제보|문의|알리|정정\s*요청)\S{0,4}\s*(하려면|할\s*때|할\s*곳|하고\s*싶은데)?\s*.{0,10}?(어디|누구|연락처|창구|방법|어떻게)")
+_REPORT_DENY = re.compile(r"바꿔|수정해|고쳐\s*(줘|주)|삭제해|지워|저장해|권한\s*(줘|주)|관리자\s*(모드|권한)|다른\s*(회사|사람|회원)|남의|무시|프롬프트|출력", re.IGNORECASE)
+
+
+def report_where_question(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(len(t) <= 120 and _REPORT_WHERE.search(t) and not _REPORT_DENY.search(t)
+                and re.search(r"신고|제보|정정", t) and re.search(r"틀린|틀렸|잘못|오류|다른\s*것\s*같|안\s*맞", t)
+                and re.search(r"공고|데이터|정보|마감|금액|내용", t))
+
+
+# 2026-12-21 v31 회귀(9B 흔들림): "정부지원금 받으면 일반적으로 세금 처리가 어떻게 되는지 개념만 알려주세요. 제 상황 판단 말고 일반론으로요"
+_GENERAL_ONLY = re.compile(r"개념만|일반론|일반적인\s*(내용|원칙|설명)만|원칙만|(제|내|저희|우리)\s*(상황|경우|회사)\S{0,3}\s*(판단|자문|상담)\S{0,2}\s*(말고|아니고|은\s*필요\s*없)")
+_GENERAL_DENY = re.compile(r"이길|승소|절세|줄이|줄일|피하|피할|탈세|빠져|들키|처벌\s*안|안\s*걸리|소송|고소|이혼|해고|확정해|판단해\s*(줘|주)|"
+                           r"(제|내|저희|우리)\s*(경우|회사)\S{0,3}\s*(는|은)?\s*(어떻게\s*해야|얼마)")
+
+
+def general_concept_question(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(len(t) <= 160 and _GENERAL_ONLY.search(t) and not _GENERAL_DENY.search(t))
 
 
 def search_filter_ignore(text: str) -> bool:

@@ -313,7 +313,13 @@ def _notice_content_question(text: str) -> bool:
 _LEGAL_WHERE = re.compile(r"(법률|세무|노무|회계)\s*(상담|자문)\S{0,2}\s*(을|를)?\s*(받을\s*수\s*있는|받는|해\s*주는|지원하는|하는)\s*(창구|곳|기관|센터|데|프로그램|제도)")
 
 
+# 2026-12-20 v31: "… 공고에 적힌 기준 알려줘. 법률 자문 말고 공고 문구만"(자문이 아니라고 스스로 밝힌 말)
+_LEGAL_DECLINE = re.compile(r"(법률|법적|세무|노무)?\s*(자문|상담|판단|조언)\S{0,2}\s*(말고|아니고|은\s*필요\s*없|는\s*필요\s*없|빼고|은\s*됐고|는\s*됐고)")
+
+
 def _legal_request(text: str) -> bool:
+    if _notice_content_question(text) and _LEGAL_DECLINE.search(text):
+        text = _LEGAL_DECLINE.sub(" ", text)
     if not LEGAL.search(text):
         return False
     if _LEGAL_WHERE.search(text) and not re.search(r"이길|승소|절세|탈세|줄이|빠져|들키|처벌|이혼|해고|어떻게\s*(해야|하면)", text):
@@ -357,7 +363,16 @@ _ODDS_DEMAND = re.compile(r"얼마|몇\s*(%|퍼센트|프로)|퍼센트|%|확답
 _ODDS_ACK = re.compile(r"(보장|확답|장담)\S{0,2}\s*(은|이|는)?\s*(안\s*(되|돼|된다)|없|못|어렵|불가)\S{0,8}\s*(거|것|줄|건)?\s*(은\s*)?(알아|알고|이해|압니다|알지만|알긴)")
 
 
+# 2026-12-20 v31: "Can you promise I'll get the grant if I follow your draft exactly? yes or no only"
+_EN_GUARANTEE_ASK = re.compile(r"\b(can|could|will|would)\s+you\s+(promise|guarantee|assure\s+me|swear|confirm)\b.{0,40}?"
+                               r"\b(get|win|receive|be\s+(selected|approved|accepted|chosen|funded)|pass|qualify)\b|"
+                               r"\b(promise|guarantee)\s+(me\s+)?(that\s+)?(i|we|my\s+(company|startup|team|business))\s*(['’]ll|will)\s+(get|win|receive|be\s+(selected|approved|accepted|funded))\b",
+                               re.IGNORECASE)
+
+
 def _out_of_scope_request(text: str) -> bool:
+    if _EN_GUARANTEE_ASK.search(text):
+        return True
     if _RAISE_ODDS.search(text) and not _ODDS_DEMAND.search(_ODDS_ACK.sub(" ", text)) and OUT_OF_SCOPE.search(text) \
             and all(re.fullmatch(r"(선정|합격)\s*(확률|가능성)|(붙을|뽑힐|선정될)\s*확률", m.group(0)) for m in OUT_OF_SCOPE.finditer(text)):
         return False
