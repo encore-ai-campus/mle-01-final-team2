@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import subprocess
 import tempfile
 from collections import Counter
 from datetime import date
@@ -18,10 +19,33 @@ CASES = ROOT / "data/evaluations/core_goldset_baseline_20261215/frozen_profile_l
 REVIEW_ROOT = ROOT / "data/reviews/requirements"
 BASELINE = ROOT / "outputs/service_eval_v2_47_20261217_history.json"
 OUT = ROOT / "outputs/service_eval_v2_47_with_operational_review_20261217.json"
+ENGINE_FILES = (
+    "api/schemas/eligibility.py",
+    "api/services/eligibility.py",
+    "tools/graphrag/evaluator.py",
+    "tools/graphrag/gold_bridge.py",
+    "tools/graphrag/profile_fact_bindings.py",
+    "tools/graphrag/source_provenance.py",
+    "tools/requirement_review_queue.py",
+)
 
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def engine_metadata() -> dict[str, str]:
+    commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    digest = hashlib.sha256()
+    for relative in ENGINE_FILES:
+        path = ROOT / relative
+        digest.update(relative.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return {"engine_commit": commit, "engine_code_sha256": digest.hexdigest()}
 
 
 def metrics(cases: list[dict], actual: dict[str, str]) -> dict:
@@ -84,6 +108,7 @@ def main() -> None:
                 "with_operational_review": actual[row["case_id"]]}
                for row in cases if baseline_actual[row["case_id"]] != actual[row["case_id"]]]
     output = {"case_count": len(cases), "profile_input_sha256": FIXED_INPUT_SHA256,
+              **engine_metadata(),
               "reference_date": "2026-12-04", "evaluation_mode": "isolated_operational_review_copy",
               "operational_review_source": "data/reviews/requirements/service",
               "operational_review_files_sha256": {

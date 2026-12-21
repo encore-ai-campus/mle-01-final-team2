@@ -505,7 +505,9 @@ def check_row(row: dict) -> list[str]:
             continue
         ref = c.get("evidence_reference") or {}
         s, e = ref.get("start_char"), ref.get("end_char")
-        if not isinstance(s, int) or not isinstance(e, int) or not (0 <= s < e <= len(text)) or text[s:e] != c.get("raw_text"):
+        from tools.graphrag.source_provenance import _span_matches_quote
+        if (not isinstance(s, int) or not isinstance(e, int) or not (0 <= s < e <= len(text))
+                or not _span_matches_quote(text, s, e, c.get("raw_text", ""))):
             errs.append(f"근거 위치가 원문과 다름({c.get('gold_condition_id')})")
             continue
         if c.get("condition_type") not in CONDITION_TYPES | {"PREFERENCE", "UNCLASSIFIED"}:

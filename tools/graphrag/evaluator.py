@@ -284,9 +284,7 @@ def evaluate_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: RuleOpt
             return CondResult(**base, status=UNK, reason="사업자등록 조건값을 확인할 수 없음")
         if prof.pre_founder is True:
             return CondResult(**base, status=UNSAT, reason="사업자등록 전 예비창업자로 기존 기업 요건 미충족")
-        if prof.pre_founder is False and _as_date(prof.business_start_date) is not None:
-            return CondResult(**base, status=SAT, reason="기존 사업 개시일이 확인되어 사업자등록 완료로 판정")
-        return CondResult(**base, status=UNK, reason="사업자등록 사실 또는 사업 개시일 미입력")
+        return CondResult(**base, status=UNK, reason="사업자등록 사실 미입력(사업 개시일만으로 추정하지 않음)")
     if a == "founder_age":
         birth = _as_date(prof.birth_date)
         if prof.founder_age is None and birth is None:
@@ -471,10 +469,11 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
         if v.get("registered") is True:
             if prof.pre_founder is True:
                 status, reason = UNSAT, "사업자등록 전 예비창업자로 기존 기업 요건 미충족"
-            elif prof.pre_founder is False and _as_date(prof.business_start_date) is not None:
-                status, reason = SAT, "기존 사업 개시일이 확인되어 사업자등록 완료로 판정"
             else:
-                reason = "사업자등록 사실 또는 사업 개시일 미입력"
+                # A business start date is not evidence of the legally distinct
+                # registration date. Keep the requirement unknown until an
+                # explicit registration fact is available.
+                reason = "사업자등록 사실 미입력(사업 개시일만으로 추정하지 않음)"
     elif a == "individual_career_years" and v.get("op") in {"LT", "LTE", "GT", "GTE", "EQ"}:
         years = prof.individual_career_years
         if years is None:
@@ -521,6 +520,9 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
         base["flags"] = base["flags"] + extra
     elif a == "industry" and v.get("labels"):
         status, reason = _industry(v["labels"], prof)
+        if v.get("exclude"):
+            status = INVERT[status]
+            reason = "Industry outside the specified set: " + reason
     elif a == "applicant_origin" and v.get("options"):
         if prof.applicant_origin is None:
             reason = "신청 주체의 국내·외 구분 미입력"
@@ -596,7 +598,7 @@ def evaluate_profile_fact_binding(cond: dict, prof: Profile, profile_date: date 
     binding = reviewed_binding_for_condition(cond)
     if binding is None:
         return UNK, "No verified profile fact binding for this condition ID", flags + ["profile_fact_binding_unverified"]
-    if binding.get("operator") not in {"EQ", "IN"} or "expected_value" not in binding:
+    if binding.get("operator") not in {"EQ", "IN", "INDUSTRY_IN"} or "expected_value" not in binding:
         return UNK, "Unsupported profile fact comparison", flags + ["profile_fact_operator_unsupported"]
     if binding.get("reference_date_basis") != "PROFILE_DATE" or type(profile_date) is not date:
         return UNK, "Condition reference date is unavailable", flags + ["profile_fact_as_of_unknown"]
@@ -622,10 +624,32 @@ def evaluate_profile_fact_binding(cond: dict, prof: Profile, profile_date: date 
 
     from api.schemas.eligibility import resolve_profile_fact_record
 
-    fact = resolve_profile_fact_record(
-        facts, fact_id=fact_id, notice_id=notice_id, track_id=track_id,
-        object_type=binding["object_scope"], object_id=binding.get("object_id"), as_of=profile_date,
-    )
+    fact_types = binding.get("fact_object_types") or [binding["object_scope"]]
+    candidates = []
+    for object_type in fact_types:
+        object_ids = {x.get("object_id") for x in facts if isinstance(x, dict)
+                      and x.get("fact_id") == fact_id and x.get("object_type") == object_type
+                      and x.get("object_id")}
+        for object_id in sorted(object_ids):
+            item = resolve_profile_fact_record(
+                facts, fact_id=fact_id, notice_id=notice_id, track_id=track_id,
+                object_type=object_type, object_id=object_id, as_of=profile_date,
+            )
+            if item is not None:
+                candidates.append(item)
+    if binding.get("positive_any_site_only"):
+        from .fact_policy import validate_fact
+        accepted_sources = set(binding.get("accepted_source_kinds") or [])
+        for item in candidates:
+            invalid = validate_fact(item, profile_date, accepted_sources=accepted_sources,
+                                    verified_hashes=prof.verified_fact_hashes)
+            if (not invalid and item.get("source_kind") in accepted_sources
+                    and item.get("value") == binding.get("expected_value")):
+                return SAT, f"A typed business site matches {binding.get('expected_value')}", flags + ["profile_fact_site_positive"]
+        return UNK, "No verified Yongin site found; site inventory completeness is unknown", flags + ["profile_fact_site_inventory_unknown"]
+    fact = candidates[0] if len(candidates) == 1 else None
+    if len(candidates) > 1 and not binding.get("positive_any_site_only"):
+        return UNK, "Multiple facts match the reviewed object scope", flags + ["profile_fact_multiple_objects"]
     if fact is None:
         return UNK, "No unique fact matches the notice, track, object, and reference date", flags + ["profile_fact_missing_or_ambiguous"]
     from .fact_policy import validate_fact
@@ -642,6 +666,11 @@ def evaluate_profile_fact_binding(cond: dict, prof: Profile, profile_date: date 
     if binding.get("code_system") is not None and fact.get("code_system") != binding["code_system"]:
         return UNK, "Fact code system does not match the condition", flags + ["profile_fact_code_system_mismatch"]
     actual, expected = fact.get("value"), binding["expected_value"]
+    if binding.get("operator") == "INDUSTRY_IN":
+        if fact.get("code_system") != "KSIC":
+            return UNK, "Industry code system is not KSIC", flags + ["profile_fact_code_system_mismatch"]
+        status, reason = _reviewed_industry_exclusion(fact.get("value"), cond, binding, prof)
+        return status, reason, flags + ["profile_fact_source_" + str(source_kind).lower()]
     if binding.get("operator") == "IN":
         if not isinstance(expected, list) or not expected or any(type(x) is not type(actual) for x in expected):
             return UNK, "Fact value type does not match the reviewed binding", flags + ["profile_fact_type_mismatch"]
@@ -663,6 +692,104 @@ def evaluate_profile_fact_binding(cond: dict, prof: Profile, profile_date: date 
         flags.append("profile_fact_unverified_declaration")
     status = SAT if matched else UNSAT
     return status, f"{fact_id}={actual!r}; expected={expected!r}; as_of={profile_date.isoformat()}", flags
+
+
+def _reviewed_industry_exclusion(actual, cond: dict, binding: dict, prof: Profile) -> tuple[str, str]:
+    """Match a typed KSIC code against the reviewed source table conservatively."""
+    if not isinstance(actual, str):
+        return UNK, "Industry code is missing or malformed"
+    code = actual.strip().upper()
+    if code[:1].isalpha():
+        if code[0] not in "ABCDEFGHIJKLMNOPQRSTU":
+            return UNK, "Industry code has an unsupported KSIC section letter"
+        code = code[1:]
+    if not code.isdigit() or not 2 <= len(code) <= 5:
+        return UNK, "Industry code is outside the supported KSIC shape"
+    source_codes = cond.get("raw_value")
+    if not isinstance(source_codes, list) or not source_codes:
+        source_codes = []
+    prefixes: set[str] = set()
+    marked: set[str] = set()
+    for raw in source_codes:
+        if not isinstance(raw, str):
+            continue
+        token = raw.replace(" ", "").replace("～", "~")
+        if token.endswith("中"):
+            marked.add(token[:-1])
+            continue
+        if "~" in token:
+            first, last = token.split("~", 1)
+            if first.isdigit() and last.isdigit() and len(first) >= len(last):
+                stem = first[:len(first) - len(last)]
+                low, high = int(first), int(stem + last)
+                if high >= low and high - low <= 20:
+                    prefixes.update(str(n) for n in range(low, high + 1))
+            continue
+        if "," in token:
+            parts = token.split(",")
+            first = parts[0]
+            if first.isdigit():
+                prefixes.add(first)
+                for suffix in parts[1:]:
+                    if suffix.isdigit() and len(suffix) < len(first):
+                        prefixes.add(first[:-len(suffix)] + suffix)
+            continue
+        if token.isdigit():
+            prefixes.add(token)
+    source_lines = (cond.get("source_evidence_quote") or "").splitlines()
+    for line in source_lines:
+        token = line.strip().replace(" ", "")
+        if not token.endswith("中"):
+            continue
+        token = token[:-1]
+        if re.fullmatch(r"\d{2,5}(?:,\d+)*", token):
+            parts = token.split(",")
+            first = parts[0]
+            marked.add(first)
+            for suffix in parts[1:]:
+                if len(suffix) < len(first):
+                    marked.add(first[:-len(suffix)] + suffix)
+                elif suffix.isdigit():
+                    marked.add(suffix)
+    prefixes.difference_update(marked)
+    # Explicit exceptions in the approved table take precedence over parent
+    # exclusions. Conditional exceptions stay unknown without their predicates.
+    if code in set(binding.get("industry_exception_codes") or []):
+        return UNSAT, f"KSIC {code} is an explicit source-table exception"
+    if code == "94":
+        return (UNSAT, "KSIC 94 exception applies to a confirmed SME") if prof.sme_status == "certified" else (UNK, "KSIC 94 exception depends on confirmed SME status")
+    if code == "86":
+        declared = {str(x).strip().casefold() for x in (prof.certifications or [])}
+        if declared & {"social enterprise", "social economy enterprise", "사회적기업", "사회적경제기업"}:
+            return UNSAT, "KSIC 86 is excepted for an explicitly declared social economy enterprise"
+        return UNK, "KSIC 86 exception depends on social economy enterprise status"
+    if code in set(binding.get("industry_conditional_codes") or []):
+        return UNK, f"KSIC {code} exception depends on additional reviewed business facts"
+    if any(exception.startswith(code) for exception in (binding.get("industry_exception_codes") or [])):
+        return UNK, f"KSIC {code} spans an explicit source-table exception"
+    overlaps = {prefix for prefix in prefixes if code.startswith(prefix) or prefix.startswith(code)}
+    if not overlaps and not any(code.startswith(marked_code) or marked_code.startswith(code) for marked_code in marked):
+        return UNSAT, f"KSIC {code} does not overlap a listed excluded code"
+    if code in marked:
+        lines = source_lines
+        details = set()
+        for index, line in enumerate(lines[:-1]):
+            compact = line.strip().replace(" ", "")
+            if compact == code + "中":
+                detail = next((x.strip() for x in lines[index + 1:] if x.strip()), "")
+                if detail:
+                    details.add(" ".join(detail.casefold().split()))
+        supplied = {" ".join(str(x).casefold().split()) for x in (prof.industry_sectors or []) if isinstance(x, str)}
+        if details and details & supplied:
+            return SAT, f"KSIC {code} matches the named excluded subindustry"
+        return UNK, f"KSIC {code} requires the exact subindustry named by the source"
+    if any(marked_code.startswith(code) for marked_code in marked):
+        return UNK, f"KSIC {code} is too broad to resolve a subindustry exclusion"
+    if any(code.startswith(prefix) for prefix in prefixes):
+        if code in {"68"}:
+            return UNK, "KSIC 68 includes source-table exceptions requiring detail"
+        return SAT, f"KSIC {code} falls within excluded code prefix {max((p for p in prefixes if code.startswith(p)), key=len)}"
+    return UNK, f"KSIC {code} is broader than only part of the excluded code set"
 
 
 def _reviewed_profile_binding_ids() -> set[str]:
@@ -728,6 +855,23 @@ _INDUSTRY_ALIASES = {
     "KNOWLEDGE_BASED": {"지식기반", "지식기반산업", "knowledge-based"},
     "OTHER": {"other", "기타", "그 외"},
 }
+
+
+_INDUSTRY_ALIASES.update({
+    "MANUFACTURING": {"manufacturing", "\uc81c\uc870\uc5c5"},
+    "CONSTRUCTION": {"construction", "\uac74\uc124\uc5c5"},
+    "TRANSPORT": {"transport", "transportation", "\uc6b4\uc1a1\uc5c5"},
+    "MINING": {"mining", "\uad11\uc5c5"},
+})
+
+
+def industry_labels_supported(labels: list[str]) -> bool:
+    """Return whether every reviewed sector label has a deterministic alias."""
+    if not labels:
+        return False
+    aliases = {alias for values in _INDUSTRY_ALIASES.values() for alias in values}
+    normalized = {" ".join(str(value).casefold().split()) for value in labels if isinstance(value, str)}
+    return len(normalized) == len(labels) and normalized <= aliases
 
 
 def _industry(labels: list[str], prof: Profile) -> tuple[str, str]:
