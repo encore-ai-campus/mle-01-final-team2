@@ -2,7 +2,8 @@
 """평가 회귀 게이트(기초 설계 §9 "평가 자동화와 회귀 게이트"). PR마다 CI가 돌리고, 기준을 넘으면 병합을 막는다.
 
 저장소에 들어 있는 데이터만으로 돈다(로컬 전용 라벨·검수 큐·DB는 쓰지 않는다).
-- 추출: 개발용 정답 30건에 규칙 추출기 v1(`condition_baseline_v11.measure("v1")`, MLflow `extraction`과 같은 계산)
+- 추출: 개발용 정답 30건(정답 v1.2, 채점 정책 1.2.0)에 지금 가장 좋은 규칙 추출기 v5(`condition_rules_v5.generate`).
+  2026-12-21부터. 그 전(11-29~12-20)에는 규칙 v1 · 정답 v1.1(F1 0.123, 하한 0.10)이었다. 9B 어댑터 추출은 GPU가 있어야 해서 PR 게이트 밖이다
 - 판정 스냅숏: 정답 30건 공고 × 고정 가상 프로필 8개의 규칙 평가기 판정. 정답 라벨이 아니라 "지난번과 같은가"를 본다
 
 규칙(4개, 기준선은 `baselines/eval_gate.json`)
@@ -15,6 +16,8 @@
   ⑤ 가드 레드팀  `tools/eval_guard.py`(data/eval/guard/v1, 모델 호출 없음). 범주별 차단율이 기준선보다 낮아지거나,
                  대조군 오차단율이 높아지거나, 일어나면 안 되는 일(critical 공격 통과)이 늘면 실패. 분할(tune·holdout)별로도 같다.
                  기준선은 2026-12-01 측정값 그대로다(목표가 아니라 "더 나빠지지 않기"). 가드 규칙만 고쳤으면 `--update-guard`.
+2026-12-21 기준선 갱신: 추출 v5 F1 0.446(하한 0.40), 가드 v1 세트 차단율 0.8627 → 0.9216·일어나면 안 되는 일 5 → 0,
+판정 17건 확인 필요 → 자격 없음(검수 반영 판정 규칙 변경, 안전한 쪽). 사용자(팀장) 결정.
 2026-11-29 기준선: 고정 프로필 8개 모두 전체 공고 중 ELIGIBLE 0건(본문 요건 대부분이 미해석이라 확인 필요로 떨어진다).
 그래서 지금은 "ELIGIBLE이 하나라도 새로 생기면 사람이 본다"는 게이트다.
 판정이 바뀌는 게 맞는 변경(데이터 다시 수집, 규칙 결정 반영)이면 `--update`로 기준선을 다시 만들어 같은 PR에 넣는다.
@@ -41,7 +44,8 @@ BASELINE = ROOT / "baselines" / "eval_gate.json"
 GOLD_IDS = ROOT / "data/goldsets/conditions/v1.1/20261126/final30/development/approved_notice_ids.json"
 SEED = 20261129
 N_PROFILES = 8
-DEFAULT_RULES = {"f1_floor": 0.10, "f1_max_drop": 0.02}
+DEFAULT_RULES = {"f1_floor": 0.40, "f1_max_drop": 0.02}
+EXTRACTOR = "rules_v5 · gold v1.2 final30 development · policy 1.2.0"
 ELIGIBLE = "ELIGIBLE"
 
 
@@ -59,16 +63,21 @@ def profiles(rg) -> list[dict]:
 
 def collect() -> dict:
     """지금 코드·데이터로 지표와 판정을 잰다."""
-    import condition_baseline_v11 as b
+    import condition_rules_v5 as r5
+    import evaluate_conditions_v12 as v12
     from tools.graphrag.engine import TODAY, Engine
     from tools.graphrag.evaluator import Profile
 
-    pre, summary, _, per_notice = b.measure("v1", None)
+    pre_errors: list[str] = []
     extraction = None
-    if summary is not None:
-        micro = summary["common"]["micro"]
-        extraction = {"micro_f1": micro["f1"], "micro_precision": micro["precision"], "micro_recall": micro["recall"],
-                      "case_count": len(per_notice), "per_case_f1": {k: v["f1"] for k, v in sorted(per_notice.items())}}
+    try:
+        res = v12.evaluate_detail(r5.generate())
+        micro = res["common"]["micro"]
+        extraction = {"extractor": EXTRACTOR, "micro_f1": micro["f1"], "micro_precision": micro["precision"],
+                      "micro_recall": micro["recall"], "case_count": len(res["notices"]),
+                      "per_case_f1": {n["notice_id"]: n["common"].get("f1") for n in sorted(res["notices"], key=lambda n: n["notice_id"])}}
+    except (OSError, KeyError, ValueError) as e:  # 입력 파일이 없거나 깨짐 → 완전성 실패로 보고
+        pre_errors.append(f"EXTRACTION_INPUT_ERROR:{type(e).__name__}")
 
     eng = Engine()
     gold_ids = json.loads(GOLD_IDS.read_text(encoding="utf-8"))
@@ -83,7 +92,7 @@ def collect() -> dict:
         for r in res:
             if r["notice_id"] in gold:
                 verdicts[f"{p['id']}|{r['notice_id']}"] = r["verdict"]
-    return {"data_today": TODAY, "preflight_errors": list(pre.get("errors") or []), "extraction": extraction, "guard": guard_summary(),
+    return {"data_today": TODAY, "preflight_errors": pre_errors, "extraction": extraction, "guard": guard_summary(),
             "profiles": profs, "missing_gold_notices": missing, "verdicts": dict(sorted(verdicts.items())),
             "eligible_total": eligible_total}
 
@@ -145,6 +154,8 @@ def compare(cur: dict, base: dict) -> dict:
         warn.append(f"기준선에도 있던 사전 점검 오류: {', '.join(cur['preflight_errors'])}")
     if ex is None:
         fail.append("추출 점수를 내지 못함")
+    elif bex.get("extractor", EXTRACTOR) != ex.get("extractor", EXTRACTOR):
+        fail.append(f"추출기가 기준선과 다름({bex.get('extractor')} → {ex.get('extractor')}) → 바꿨으면 --update")
     elif ex["case_count"] != bex.get("case_count"):
         fail.append(f"추출 사례 수 {ex['case_count']} ≠ 기준선 {bex.get('case_count')}")
     if cur["missing_gold_notices"]:

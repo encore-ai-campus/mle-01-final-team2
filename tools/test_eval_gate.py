@@ -35,6 +35,15 @@ class GateTests(unittest.TestCase):
         small = cur(extraction={**BASE["extraction"], "micro_f1": 0.105})
         self.assertTrue(compare(small, BASE)["passed"])  # 하락 0.015는 허용
 
+    def test_extractor_change_fails_until_update(self):
+        base = cur(extraction={**BASE["extraction"], "extractor": "rules_v5"})
+        same = cur(extraction={**BASE["extraction"], "extractor": "rules_v5"})
+        self.assertTrue(compare(same, base)["passed"])
+        other = cur(extraction={**BASE["extraction"], "extractor": "rules_v6"})
+        r = compare(other, base)
+        self.assertFalse(r["passed"])
+        self.assertTrue(any("추출기" in f for f in r["fail"]))
+
     def test_new_eligible_fails_but_safer_change_only_warns(self):
         r = compare(cur(verdicts={**BASE["verdicts"], "p0|N1": "ELIGIBLE"}), BASE)
         self.assertFalse(r["passed"])

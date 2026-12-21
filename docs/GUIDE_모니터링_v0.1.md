@@ -60,7 +60,7 @@ API(FastAPI) ── /metrics(Bearer METRICS_TOKEN) ──► Alloy(같은 서버
 1. 서버 `.env`에 `COMPOSE_PROFILES=monitoring`, `GRAFANA_PROM_URL`, `GRAFANA_PROM_USER`, `GRAFANA_PROM_TOKEN`, `METRICS_TOKEN`을 넣는다(채팅·git 금지). 자세한 순서는 `docs/GUIDE_배포점검_v0.1.md` §8
 2. 다시 띄우면 `alloy` 컨테이너가 같이 뜬다(`deploy/aws/docker-compose.yml`의 monitoring 프로필, 설정 `deploy/aws/alloy/config.alloy`). 30초마다 `api:8000/metrics`를 Bearer로 읽어 Grafana Cloud로 보낸다
 3. 대시보드: Grafana → Dashboards → New → Import → `deploy/aws/grafana/dashboard.json`을 올리고 Prometheus 데이터 소스로 `grafanacloud-…-prom`을 고른다(이미 `지원각 API`, uid `jiwongak-api`로 만들어 둠)
-4. 알림: `deploy/aws/grafana/alert-rules.json`을 파일 안 `_note`의 provisioning API로 넣는다(데이터 48시간 지연·5xx 5% 초과·수집 끊김 3개). 받을 곳(Contact point)은 Grafana에서 정한다
+4. 알림: `deploy/aws/grafana/alert-rules.json`을 파일 안 `_note`의 provisioning API로 넣는다(인프라 3개: 데이터 48시간 지연·5xx 5% 초과·수집 끊김. 모델·데이터 3개(12-21): 채팅 degraded 30분 30% 초과·refused 1시간 50% 초과·판정 ELIGIBLE 1시간 20% 초과, 각각 트래픽 하한 3·10·50건. 문턱은 초기값이라 몇 주 운영 분포를 보고 고친다). 받을 곳(Contact point)은 Grafana에서 정한다
 
 ## 5. 관리자 화면에 Grafana 붙이기
 
