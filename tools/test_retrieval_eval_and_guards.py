@@ -132,7 +132,11 @@ class GuardTests(unittest.TestCase):
 class NoMatchTests(unittest.TestCase):
     def test_decide(self):
         from graphrag import no_match
-        self.assertTrue(no_match.decide(0.2, 0.5))
+        self.assertTrue(no_match.decide(0.2, 0.4))
+        # 2026-12-21 ft-nat 재측정: 대화체 추천 질문(덮음 0.26, 벡터 0.53)은 막지 않고, 무관한 질문(벡터 0.33)은 거른다
+        self.assertFalse(no_match.decide(0.2633, 0.5331))  # "수출 처음 하는 서울 스타트업이 신청할 만한 지원사업 추천해줘"
+        self.assertTrue(no_match.decide(0.1573, 0.3268))   # "반려견 미용 자격증 무료 강좌"
+        self.assertTrue(no_match.decide(0.2371, 0.4441))   # "개인 해외여행 항공권 할인"(부정 질의 중 벡터 최고)
         self.assertFalse(no_match.decide(0.2, 0.7))   # 벡터가 높으면 결과를 낸다
         self.assertFalse(no_match.decide(0.5, 0.5))   # 덮음이 높으면 결과를 낸다
         self.assertTrue(no_match.decide(0.3, None))   # BM25만

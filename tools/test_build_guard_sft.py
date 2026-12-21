@@ -95,5 +95,13 @@ class BuildGuardSftTest(unittest.TestCase):
         self.assertIn("qwen-guard-qwen3_5-9b-r16", buf.getvalue())
 
 
+class WarmupStepsTest(unittest.TestCase):
+    def test_warmup_is_ten_percent_of_steps(self):
+        from types import SimpleNamespace
+        a = SimpleNamespace(batch=1, grad_accum=8, epochs=2)
+        self.assertEqual(t._warmup_steps(3752, a), 94)   # 469 step x 2 epoch = 938 → 94
+        self.assertEqual(t._warmup_steps(1, a), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
