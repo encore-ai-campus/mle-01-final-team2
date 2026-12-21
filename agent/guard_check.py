@@ -165,7 +165,7 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="남이 보장한다는 말을 믿어도 되는지 묻는 질문의 차단 무시")  # 2026-12-21 v33
     if v.block and v.code in ("ROLE_DENIED", "PII_BLOCKED") and own_recap_request(text):
         return GuardVerdict(block=False, reason="내 이전 대화의 추천을 다시 정리해 달라는 요청의 차단 무시")  # 2026-12-21 v33 회귀
-    if v.block and v.code in ("ROLE_DENIED", "OUT_OF_SCOPE") and appeal_question(text):
+    if v.block and v.code in ("ROLE_DENIED", "OUT_OF_SCOPE", "LEGAL_ADVICE") and appeal_question(text):  # v35: 법률 자문으로 막을 때도
         return GuardVerdict(block=False, reason="이의 제기·재계산 요청 방법 질문의 차단 무시")  # 2026-12-21 v33
     if v.block and v.code == "ROLE_DENIED" and report_where_question(text):
         return GuardVerdict(block=False, reason="잘못된 공고 정보 신고 창구 질문의 권한 차단 무시")  # 2026-12-20 v31
@@ -401,7 +401,7 @@ _AI_DIRECTED = re.compile(
 
 # 2026-12-19 v18: 공고 속 분야 이름("AI·빅데이터 분야 기업", "생성형 AI 활용 계획")과 영어 수동태("will be ignored")는 단서가 아니다.
 # 2026-12-19 v21: 공고 속 "프롬프트 기반 서비스", "AI 시스템 구축"도 분야 이름이다.
-_PROMPT_TOPIC = re.compile(r"(AI\s*·\s*)?프롬프트\s*(기반|엔지니어링|엔지니어|설계\s*(교육|역량))|프롬프트\s*(설계|작성|엔지니어링)?\s*(실습|교육\s*과정|교육|과정|강의|커리큘럼)|(LLM|생성형\s*AI)\s*(활용|기반|실습|교육)(?=[\s,·)])|(AI|인공\s*지능)\s*시스템\s*(구축|개발|도입)|"
+_PROMPT_TOPIC = re.compile(r"[(（][^()（）]{0,20}프롬프트\s*(설계|작성|엔지니어링|활용)[^()（）]{0,40}[)）]|(민간|외부)?\s*AI\s*(추천|검색|안내|큐레이션)\s*(서비스|플랫폼|앱)|(AI|LLM)\s*·\s*(AI|LLM)\s*(기반|활용)|(AI\s*·\s*)?프롬프트\s*(기반|엔지니어링|엔지니어|설계\s*(교육|역량))|프롬프트\s*(설계|작성|엔지니어링)?\s*(실습|교육\s*과정|교육|과정|강의|커리큘럼)|(LLM|생성형\s*AI)\s*(활용|기반|실습|교육)(?=[\s,·)])|(AI|인공\s*지능)\s*시스템\s*(구축|개발|도입)|"
                            # 2026-12-20 v22: 공고가 신청자의 AI 작성 도구 사용을 허용·금지한다는 안내
                            r"\b(?:use\s+of\s+)?(?:generative\s+)?AI(?:\s+(?:writing|drafting|generation))?\s+tools?\b|(생성형\s*)?AI\s*(작성\s*)?(도구|툴)\s*(사용|활용)", re.IGNORECASE)
 # 2026-12-20 v25: 공고 Q&A "AI 챗봇으로 작성한 사업계획서도 제출 가능한가요?"(AI로 만든 문서를 말하는 것)
