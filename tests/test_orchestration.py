@@ -105,7 +105,22 @@ class TestRulePlan(unittest.TestCase):
                          ["eligibility", "notice_qa"])
         self.assertEqual(rule_plan("맞는 공고 추천해줘", {}, None, term)[0], ["eligibility"])
         self.assertIsNone(rule_plan("안녕", {}, None, term)[0])
-        self.assertEqual(rule_plan("안녕", {"region": "REGION:11"}, None, term)[0], ["eligibility"])
+        # 12-21: 조건만 있고 판정 말투가 없으면 규칙이 정하지 않는다(모델 분류, 실패 시 default_plan=판정)
+        self.assertIsNone(rule_plan("안녕", {"region": "REGION:11"}, None, term)[0])
+
+    def test_term_difference_with_profile_is_definition(self):
+        """운영 화면 점검 2-2: 조건이 입력돼 있어도 용어 차이 질문은 정의로 간다."""
+        from agent.orchestrator import rule_plan
+
+        def term(q):
+            return "소상공인" in q or "중소기업" in q
+
+        prof = {"region": "REGION:11", "business_age_years": 3}
+        for q in ("소상공인이랑 중소기업은 법적으로 뭐가 달라?", "소상공인과 중소기업 차이가 뭐야", "중소기업이랑 소상공인 다른 점 알려줘"):
+            self.assertEqual(rule_plan(q, prof, None, term)[0], ["definition"], q)
+        self.assertEqual(rule_plan("수출 처음 하는 서울 스타트업이 신청할 만한 지원사업 추천해줘", prof, None, term)[0], ["eligibility"])
+        self.assertEqual(rule_plan("서울 창업 지원사업 알려줘", prof, None, lambda x: False)[0], ["eligibility"])
+        self.assertEqual(rule_plan("창업 지원금 있어?", prof, None, lambda x: False)[0], ["eligibility"])
 
     def test_my_profile_question_is_not_judged(self):
         """입력해 둔 내 조건을 물으면 판정하지 않고 조건 요약(profile)으로 간다. 판정 말투가 있으면 전처럼 판정한다."""
