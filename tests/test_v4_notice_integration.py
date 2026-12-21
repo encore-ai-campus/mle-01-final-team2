@@ -75,10 +75,12 @@ def test_general_fact_validity_fails_unknown(validity):
 
 def test_binding_registry_is_disjoint():
     inventory = binding_inventory()
-    assert len(inventory) == 24
+    assert len(inventory) == 26
     assert inventory["GOLD:O6U26VAK3ZOX77LV642OA2YK"] == "profile"
     assert inventory["GOLD:WGR3ADSM74UKPQUKFD4Y7P7M"] == "profile"
     assert inventory["GOLD:KBIDA2HHOYVOUOMGQCXGEEVO"] == "profile"
+    assert inventory["GOLD:IHZZPRRTR6FDUBPVSBXT2A5D"] == "profile"
+    assert inventory["GOLD:ZQ466RODIJIY33VZ2GWJR7SB"] == "profile"
 
 
 def test_cross_notice_context_conflict_blocks_before_evaluation():

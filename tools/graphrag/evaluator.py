@@ -646,7 +646,7 @@ def evaluate_profile_fact_binding(cond: dict, prof: Profile, profile_date: date 
             if (not invalid and item.get("source_kind") in accepted_sources
                     and item.get("value") == binding.get("expected_value")):
                 return SAT, f"A typed business site matches {binding.get('expected_value')}", flags + ["profile_fact_site_positive"]
-        return UNK, "No verified Yongin site found; site inventory completeness is unknown", flags + ["profile_fact_site_inventory_unknown"]
+        return UNK, "No verified matching site found; site inventory completeness is unknown", flags + ["profile_fact_site_inventory_unknown"]
     fact = candidates[0] if len(candidates) == 1 else None
     if len(candidates) > 1 and not binding.get("positive_any_site_only"):
         return UNK, "Multiple facts match the reviewed object scope", flags + ["profile_fact_multiple_objects"]

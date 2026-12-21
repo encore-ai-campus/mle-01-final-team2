@@ -74,6 +74,50 @@ def test_service_loader_does_not_apply_unreviewed_logic_on_verified_conditions(t
     assert record["review"]["unconverted_condition_ids"] == ["GOLD:SYNTHETIC-UNCLASSIFIED"]
 
 
+def test_n19_verified_applicant_type_or_uses_scalar_routes_without_promoting_unknowns():
+    from datetime import date
+
+    from tools.graphrag.evaluator import NEEDS_CHECK, SAT, UNK, Profile, evaluate_notice
+    from tools.graphrag.regions import RegionGraph
+
+    record = load_service()["KSTARTUP:178990"]
+    assert record["review"]["logic_reviewed"] is True
+    assert record["review"]["whole_notice_complete"] is False
+    assert len(record["requirements"]) == 1
+    requirement = record["requirements"][0]
+    assert requirement["logic_basis"] == "explicit"
+    assert requirement["logic_tree"]["operator"] == "OR"
+    assert len(requirement["conditions"]) == 5
+    # The approved scope metadata stays in the review source, while the runtime
+    # projection connects exact typed predicates to existing profile fields.
+    startup = next(c for c in requirement["conditions"] if c["cond_id"] == "GOLD:4U7GY2YWS4GWXNN2HO4E2VJH")
+    founder = next(c for c in requirement["conditions"] if c["cond_id"] == "GOLD:ECWPXUUQ76VNWN5CSSF4KTWG")
+    assert startup["applicability_scope"] is None and startup["object_scope"] is None
+    assert founder["applicability_scope"] == "item-scoped approved condition"
+    assert all(c["independently_required"] is False for c in requirement["conditions"])
+
+    notice = {"notice_id": "KSTARTUP:178990", "source": "KSTARTUP", "conditions": [],
+              "text_requirements": "reviewed", "gold_requirements": record["requirements"],
+              "gold_review": record["review"]}
+    # Venture is one satisfied alternative; sole-proprietor and applicant-type
+    # alternatives can be false without overriding the reviewed OR.
+    matched = evaluate_notice(notice, Profile(applicant_type=["일반기업"], business_types=["벤처기업"]), RegionGraph(),
+                              today=date(2026, 12, 4))
+    assert matched["requirements"][-1]["status"] == SAT
+    assert matched["verdict"] == NEEDS_CHECK  # whole-notice gate stays closed
+
+    no_route = evaluate_notice(notice, Profile(applicant_type=["일반기업"], business_types=["기타"]), RegionGraph(),
+                               today=date(2026, 12, 4))
+    assert no_route["requirements"][-1]["status"] == UNK  # unknown promotion/founder routes remain unknown
+    assert no_route["verdict"] == NEEDS_CHECK
+
+    founder_missing_readiness = evaluate_notice(notice, Profile(applicant_type=["예비창업자"]), RegionGraph(),
+                                                today=date(2026, 12, 4))
+    founder_result = next(c for c in founder_missing_readiness["conditions"]
+                          if c.cond_id == "GOLD:ECWPXUUQ76VNWN5CSSF4KTWG")
+    assert founder_result.status == UNK  # launch-readiness is not inferred from applicant type
+
+
 def test_explicit_pre_founder_fact_matches_existing_applicant_type_exclusion():
     from datetime import date
 

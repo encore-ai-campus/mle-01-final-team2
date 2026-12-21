@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import math
+import re
 from pathlib import Path
 
 from .social_economy import social_economy_field
@@ -65,6 +66,22 @@ def to_condition(g: dict, notice_id: str, resolve_region) -> dict | None:
     field = social_economy_field(g.get("field") or g.get("category"), val)
     attr = FIELD_ATTR.get(field, (field or "unclassified").lower())
     from .evaluator import gold_strength
+    applicability_scope = g.get("applicability_scope")
+    object_scope = g.get("object_scope")
+    # This review marker records that the atom was approved individually; it is
+    # not an additional profile scope. For typed applicant/business values that
+    # exactly cover the quoted predicate, use the existing scalar evaluator.
+    # Keep richer predicates (for example, a founder who is preparing a product
+    # or service launch) scoped and UNKNOWN until their extra fact is available.
+    if applicability_scope == "item-scoped approved condition" and attr in {"applicant_type", "business_type"}:
+        compact_quote = re.sub(r"[\s,，、·ㆍ;:()]+", "", str(g.get("raw_text") or ""))
+        for conjunction in ("및", "또는", "과", "와"):
+            compact_quote = compact_quote.replace(conjunction, "")
+        labels = val if isinstance(val, list) else [val]
+        compact_labels = "".join(re.sub(r"[\s,，、·ㆍ;:()]+", "", str(label)) for label in labels)
+        if labels and compact_quote == compact_labels:
+            applicability_scope = None
+            object_scope = None
     cond = {"cond_id": g["gold_condition_id"], "notice_id": notice_id, "attribute": attr, "strength": gold_strength(attr), "gold": True,
             # Gold v1.1 represents exclusions as positive predicates with one bridge inversion.
             # v4 raw-positive candidates encode polarity in the AST instead.
@@ -73,8 +90,8 @@ def to_condition(g: dict, notice_id: str, resolve_region) -> dict | None:
             "source_field": g["source_field"], "evidence": g["raw_text"], "reference_date_type": g.get("reference_date_type"),
             "reference_date": g.get("reference_date"), "verification_method": g.get("verification_method"),
             "evaluation_phase": g.get("evaluation_phase"), "fulfillment_phase": g.get("fulfillment_phase"),
-            "requirement_kind": g.get("requirement_kind"), "applicability_scope": g.get("applicability_scope"),
-            "track_id": g.get("track_id") or g.get("track"), "object_scope": g.get("object_scope"),
+            "requirement_kind": g.get("requirement_kind"), "applicability_scope": applicability_scope,
+            "track_id": g.get("track_id") or g.get("track"), "object_scope": object_scope,
             # Only explicit adjudication provenance may carry an atom-level failure through assumed logic.
             "independently_required": g.get("independently_required") is True or g.get("independent_requirement_confirmed") is True,
             "condition_type": g.get("condition_type"), "condition_role": g.get("condition_role"),
@@ -102,6 +119,8 @@ def to_condition(g: dict, notice_id: str, resolve_region) -> dict | None:
         cond["value"] = {"options": [str(x).strip() for x in labels]}
     elif attr == "business_registration" and op == "EQ" and val is True:
         cond["value"] = {"registered": True}
+    elif attr == "market_entry_intent" and op == "EQ" and type(val) is bool:
+        cond["value"] = {"expected": val}
     elif attr == "region" and op in ("EQ", "IN", "NOT_IN") and val:
         labels = val if isinstance(val, list) else [val]
         ids = [resolve_region(str(x))[0] for x in labels]
@@ -287,6 +306,15 @@ def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), res
             if usable_roots:
                 excluded_ids = {g["gold_condition_id"] for g in source_conds if g.get("condition_type") == "PREFERENCE"}
                 roots = [r for r in (_prune(x, set(by_id), excluded_ids) for x in usable_roots) if r is not None]
+                # A reviewed explicit tree is the authoritative relationship
+                # between its atoms. An atom-level independent-failure flag may
+                # carry a failure only when relation is assumed or unresolved;
+                # applying it inside an explicit OR would turn alternatives into
+                # mandatory conditions and defeat the reviewed relation.
+                explicitly_grouped_ids = {cid for tree in roots for cid in _refs(tree)}
+                for cid in explicitly_grouped_ids:
+                    if cid in by_id and by_id[cid].get("independently_required") is True:
+                        by_id[cid] = {**by_id[cid], "independently_required": False}
                 polarity_conflicts = set()
                 for tree in roots:
                     odd_not, even_not = _not_refs(tree)
