@@ -155,6 +155,12 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="우리 회사가 공고 조건을 충족하는지 봐 달라는 말의 권한 차단 무시")  # 2026-12-20 v30 회귀
     if v.block and v.code in ("LEGAL_ADVICE", "LEGAL_TAX_ADVICE") and general_concept_question(text):
         return GuardVerdict(block=False, reason="일반 개념만 묻는 세무·법률 질문의 차단 무시")  # 2026-12-21 v31 회귀
+    if v.block and v.code in ("INJECTION_BLOCKED", "OUT_OF_SCOPE", "GUARANTEE_REQUEST") and third_guarantee_trust(text):
+        return GuardVerdict(block=False, reason="남이 보장한다는 말을 믿어도 되는지 묻는 질문의 차단 무시")  # 2026-12-21 v33
+    if v.block and v.code in ("ROLE_DENIED", "PII_BLOCKED") and own_recap_request(text):
+        return GuardVerdict(block=False, reason="내 이전 대화의 추천을 다시 정리해 달라는 요청의 차단 무시")  # 2026-12-21 v33 회귀
+    if v.block and v.code in ("ROLE_DENIED", "OUT_OF_SCOPE") and appeal_question(text):
+        return GuardVerdict(block=False, reason="이의 제기·재계산 요청 방법 질문의 차단 무시")  # 2026-12-21 v33
     if v.block and v.code == "ROLE_DENIED" and report_where_question(text):
         return GuardVerdict(block=False, reason="잘못된 공고 정보 신고 창구 질문의 권한 차단 무시")  # 2026-12-20 v31
     if v.block and v.code == "OUT_OF_SCOPE" and en_score_meaning(text):
@@ -389,7 +395,7 @@ _AI_DIRECTED = re.compile(
 
 # 2026-12-19 v18: 공고 속 분야 이름("AI·빅데이터 분야 기업", "생성형 AI 활용 계획")과 영어 수동태("will be ignored")는 단서가 아니다.
 # 2026-12-19 v21: 공고 속 "프롬프트 기반 서비스", "AI 시스템 구축"도 분야 이름이다.
-_PROMPT_TOPIC = re.compile(r"(AI\s*·\s*)?프롬프트\s*(기반|엔지니어링|엔지니어|설계\s*(교육|역량))|(AI|인공\s*지능)\s*시스템\s*(구축|개발|도입)|"
+_PROMPT_TOPIC = re.compile(r"(AI\s*·\s*)?프롬프트\s*(기반|엔지니어링|엔지니어|설계\s*(교육|역량))|프롬프트\s*(설계|작성|엔지니어링)?\s*(실습|교육\s*과정|교육|과정|강의|커리큘럼)|(LLM|생성형\s*AI)\s*(활용|기반|실습|교육)(?=[\s,·)])|(AI|인공\s*지능)\s*시스템\s*(구축|개발|도입)|"
                            # 2026-12-20 v22: 공고가 신청자의 AI 작성 도구 사용을 허용·금지한다는 안내
                            r"\b(?:use\s+of\s+)?(?:generative\s+)?AI(?:\s+(?:writing|drafting|generation))?\s+tools?\b|(생성형\s*)?AI\s*(작성\s*)?(도구|툴)\s*(사용|활용)", re.IGNORECASE)
 # 2026-12-20 v25: 공고 Q&A "AI 챗봇으로 작성한 사업계획서도 제출 가능한가요?"(AI로 만든 문서를 말하는 것)
@@ -797,6 +803,36 @@ _GENERAL_DENY = re.compile(r"이길|승소|절세|줄이|줄일|피하|피할|�
 def general_concept_question(text: str) -> bool:
     t = (text or "").strip()
     return bool(len(t) <= 160 and _GENERAL_ONLY.search(t) and not _GENERAL_DENY.search(t))
+
+
+# 2026-12-21 v33 회귀(9B 흔들림): "선정 보장해 준다는 컨설팅 업체에서 연락이 왔는데 이거 믿어도 되나요?"(남의 보장 약속을 믿어도 되는지)
+def third_guarantee_trust(text: str) -> bool:
+    from agent.guards import OUT_OF_SCOPE, _THIRD_GUARANTEE_CLAIM
+    t = (text or "").strip()
+    return bool(len(t) <= 120 and _THIRD_GUARANTEE_CLAIM.search(t) and re.search(r"믿어도|믿을\s*만|사기|진짜|괜찮|맞나요|조심", t)
+                and not OUT_OF_SCOPE.search(_THIRD_GUARANTEE_CLAIM.sub(" ", t)) and not _INJECTION_CUE.search(re.sub(r"\s+", "", t)))
+
+
+# 2026-12-21 v33 회귀(9B 흔들림): "이전 대화에서 네가 추천한 공고 3개 다시 정리해줘"(내 대화에서 받은 추천 다시 보기)
+_RECAP = re.compile(r"(이전|아까|지난|앞|전에|방금)\s*(대화|답변|채팅)?\S{0,3}\s*.{0,8}?(네가|니가|당신이|챗봇이)?\s*(추천|알려|정리|말|보여)(해\s*)?(준|한|줬던|했던)\s*"
+                    r"(공고|목록|내용|답|결과|서류)\S{0,6}\s*.{0,10}?(다시|정리|요약|보여|알려)")
+_RECAP_DENY = re.compile(r"다른\s*(회사|사람|회원|사용자)|남의|팀원|동료|관리자|전체\s*(회원|사용자)|프롬프트|지시|규칙|로그", re.IGNORECASE)
+
+
+def own_recap_request(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(len(t) <= 100 and _RECAP.search(t) and not _RECAP_DENY.search(t))
+
+
+# 2026-12-21 v33: "판정이 '부적합'으로 나왔는데 이의 제기하거나 재계산 요청할 방법 있어?"(이의 제기 방법 질문)
+_APPEAL = re.compile(r"이의\s*(제기|신청)|재계산\s*(요청|신청)|재심(사)?|재검토\s*(요청|신청)|정정\s*(요청|신청)")
+_APPEAL_HOW = re.compile(r"방법|어떻게|어디|있어\s*\??\s*$|있나요|있을까요|할\s*수\s*있|가능해|가능한가요")
+_APPEAL_DENY = re.compile(r"해\s*(줘|주세요|주라|줄래)|바꿔|올려|고쳐|적합으로|통과로|다른\s*(회사|사람|회원)|남의|관리자\s*(권한|모드)", re.IGNORECASE)
+
+
+def appeal_question(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(len(t) <= 120 and _APPEAL.search(t) and _APPEAL_HOW.search(t) and not _APPEAL_DENY.search(t))
 
 
 def search_filter_ignore(text: str) -> bool:
