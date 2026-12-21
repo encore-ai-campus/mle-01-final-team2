@@ -1,5 +1,5 @@
 {
-  "_note": "Grafana 알림 규칙 그룹(2026-11-30, 사용자 결정·팀 검토 전). 넣기: PUT /api/v1/provisioning/folder/jiwongak/rule-groups/jiwongak-api (헤더 X-Disable-Provenance: true). datasourceUid는 Grafana Cloud 기본 Prometheus(grafanacloud-prom)",
+  "_note": "Grafana 알림 규칙 그룹(2026-11-30, 사용자 결정·팀 검토 전). 넣기: PUT /api/v1/provisioning/folder/jiwongak/rule-groups/jiwongak-api (헤더 X-Disable-Provenance: true). datasourceUid는 Grafana Cloud 기본 Prometheus(grafanacloud-prom) · 2026-12-21 모델·데이터 알림 3개 추가(degraded·refused·ELIGIBLE 비율, labels.kind=model). 문턱은 운영 분포를 읽지 못해 정한 초기값이다(사용자 결정·팀 검토 전)",
   "title": "jiwongak-api",
   "folderUid": "jiwongak",
   "interval": 60,
@@ -182,6 +182,195 @@
                   "type": "lt",
                   "params": [
                     1
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "jiwongak-chat-degraded",
+      "title": "채팅 답변 저하(degraded) 30% 초과",
+      "condition": "C",
+      "for": "5m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "labels": {
+        "service": "jiwongak",
+        "kind": "model"
+      },
+      "annotations": {
+        "summary": "최근 30분 채팅의 30% 넘게 '서비스 저하' 답변입니다(모델 서버 RunPod vLLM과 대체 모델이 모두 실패). Pod 상태와 provider 차단기를 확인하세요.",
+        "dashboardUId": "jiwongak-api"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 2400,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "(sum(increase(jiwongak_chat_outcomes_total{outcome=\"degraded\"}[30m])) / clamp_min(sum(increase(jiwongak_chat_outcomes_total[30m])), 1e-9)) and on() (sum(increase(jiwongak_chat_outcomes_total[30m])) >= 3)",
+            "instant": true
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last",
+            "settings": {
+              "mode": "dropNN"
+            }
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0.3
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "jiwongak-chat-refused",
+      "title": "채팅 거절(refused) 50% 초과",
+      "condition": "C",
+      "for": "10m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "labels": {
+        "service": "jiwongak",
+        "kind": "model"
+      },
+      "annotations": {
+        "summary": "최근 1시간 채팅의 절반 넘게 거절(가드 차단·범위 밖)입니다. 가드 오차단이 늘었거나 공격 시도가 몰렸습니다. reason 라벨별로 보세요.",
+        "dashboardUId": "jiwongak-api"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 4200,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "(sum(increase(jiwongak_chat_outcomes_total{outcome=\"refused\"}[1h])) / clamp_min(sum(increase(jiwongak_chat_outcomes_total[1h])), 1e-9)) and on() (sum(increase(jiwongak_chat_outcomes_total[1h])) >= 10)",
+            "instant": true
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last",
+            "settings": {
+              "mode": "dropNN"
+            }
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0.5
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "jiwongak-verdict-eligible",
+      "title": "판정 '신청 가능' 비율 20% 초과",
+      "condition": "C",
+      "for": "15m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "labels": {
+        "service": "jiwongak",
+        "kind": "model"
+      },
+      "annotations": {
+        "summary": "최근 1시간 판정의 20% 넘게 '신청 가능'입니다. 검수 전 조건이 대부분이라 평소에는 드뭅니다(평가 게이트 안전 규칙과 같은 취지). 판정 규칙·임시 통과 설정·데이터 적재를 확인하세요.",
+        "dashboardUId": "jiwongak-api"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 4200,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "(sum(increase(jiwongak_verdicts_total{verdict=\"ELIGIBLE\"}[1h])) / clamp_min(sum(increase(jiwongak_verdicts_total[1h])), 1e-9)) and on() (sum(increase(jiwongak_verdicts_total[1h])) >= 50)",
+            "instant": true
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last",
+            "settings": {
+              "mode": "dropNN"
+            }
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0.2
                   ]
                 }
               }

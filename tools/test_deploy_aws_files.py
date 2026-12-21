@@ -158,7 +158,11 @@ class MonitoringTests(unittest.TestCase):
             for t in p["targets"]:
                 self.assertRegex(t["expr"], r"jiwongak_")
         rules = json.loads((ROOT / "deploy/aws/grafana/alert-rules.json").read_text(encoding="utf-8"))["rules"]
-        self.assertEqual({r["uid"] for r in rules}, {"jiwongak-data-stale", "jiwongak-5xx", "jiwongak-scrape-down"})
+        self.assertEqual({r["uid"] for r in rules}, {"jiwongak-data-stale", "jiwongak-5xx", "jiwongak-scrape-down",
+                                                    "jiwongak-chat-degraded", "jiwongak-chat-refused", "jiwongak-verdict-eligible"})
+        for r in rules:  # 모델 알림은 트래픽 하한이 있어야 한두 건으로 울리지 않는다
+            if r["labels"].get("kind") == "model":
+                self.assertRegex(r["data"][0]["model"]["expr"], r"and on\(\) \(sum\(increase\(jiwongak_\w+\[\w+\]\)\) >= \d+\)")
         stale = next(r for r in rules if r["uid"] == "jiwongak-data-stale")
         self.assertIn("jiwongak_data_age_hours", stale["data"][0]["model"]["expr"])
         self.assertEqual(stale["data"][2]["model"]["conditions"][0]["evaluator"]["params"], [48])  # X-3 한도
