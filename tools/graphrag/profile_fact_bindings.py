@@ -158,6 +158,37 @@ PROFILE_FACT_BINDINGS = {
         "industry_exception_codes": ["41224", "41225", "41226", "66201", "66202"],
         "industry_conditional_codes": ["68112", "682"],
     },
+    # N20 12/18 approval: explicit Seoul registered HQ or branch only; generic region is never used.
+    'GOLD:IHZZPRRTR6FDUBPVSBXT2A5D': {'notice_id': 'KSTARTUP:178445', 'source_evidence_quote': '본사 또는 지사', 'source_chunk_id': 'KSTARTUP:178445#official_detail.eligibility', 'source_start_char': 51, 'source_end_char': 59, 'predicate_text': '기업 본사 또는 지사의 서울 소재; 일반 지역으로 추정하지 않음.', 'domain': 'COMMON_REQUIRED', 'condition_type': 'ELIGIBILITY', 'condition_role': 'REQUIRED', 'polarity_contract': 'GOLD_POSITIVE', 'negate': False, 'track_id': None, 'object_scope': 'ENTERPRISE', 'applicability_scope': '서울 소재 본사 또는 지사', 'evaluation_phase': 'APPLICATION', 'fulfillment_phase': 'APPLICATION', 'requirement_kind': 'CURRENT_STATE', 'fact_id': 'business_site.registered_address', 'fact_object_types': ['HEADQUARTERS', 'BRANCH'], 'operator': 'EQ', 'expected_value': 'REGISTERED|REGION:1100000000', 'reference_date_basis': 'PROFILE_DATE', 'accepted_source_kinds': ['APPLICANT_DECLARATION', 'GOVERNMENT_VERIFICATION'], 'positive_any_site_only': True},
+
+    # N07: an explicit registered headquarters or factory address is required.
+    'GOLD:ZQ466RODIJIY33VZ2GWJR7SB': {
+        "source_chunk_id": 'BIZINFO:PBLN_000000000120246#N07_291383051f5abf72',
+        "source_start_char": 261,
+        "source_end_char": 277,
+        "domain": 'COMMON_REQUIRED',
+        "condition_type": 'ELIGIBILITY',
+        "condition_role": 'REQUIRED',
+        "polarity_contract": 'GOLD_POSITIVE',
+        "object_scope": 'ENTERPRISE',
+        "applicability_scope": '충남 소재 본사 또는 공장',
+        "evaluation_phase": 'APPLICATION',
+        "fulfillment_phase": 'APPLICATION',
+        "requirement_kind": 'CURRENT_STATE',
+        "notice_id": 'BIZINFO:PBLN_000000000120246',
+        "source_evidence_quote": '충남에 본사 또는 공장이 소재',
+        "predicate_text": '충남에 본사 또는 공장이 소재',
+        "negate": False,
+        "track_id": None,
+        "fact_id": 'business_site.registered_address',
+        "fact_object_types": ['HEADQUARTERS', 'FACTORY'],
+        "operator": 'EQ',
+        "expected_value": 'REGISTERED|REGION:4400000000',
+        "reference_date_basis": 'PROFILE_DATE',
+        "accepted_source_kinds": ['APPLICANT_DECLARATION', 'GOVERNMENT_VERIFICATION'],
+        "positive_any_site_only": True,
+    },
+
 }
 
 
