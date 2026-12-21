@@ -35,6 +35,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "sft" / "conditions_v2"
+GUARD_DATA = ROOT / "data" / "sft" / "guard_v1"  # 2026-12-21 가드 점검 LoRA(tools/build_guard_sft.py)
 OUT = ROOT / "outputs" / "sft"
 TRAIN_CHOICES = ("train_all", "train_plus_silver", "train_plus_silver2", "train_plus_silver2_syn", "fold0", "fold1", "fold2", "fold3")
 SEED = 20261129
@@ -116,6 +117,34 @@ def prepare(data_dir: Path, train: str) -> dict:
     return {"train": [to_prompt_completion(r) for r in tr], "eval": [to_prompt_completion(r) for r in ev], "summary": summary}
 
 
+def prepare_guard(data_dir: Path) -> dict:
+    """가드 점검 데이터(train·eval)를 읽고 해시·시험 누수를 점검한다(재학습 계획 v0.1)."""
+    manifest = json.loads((data_dir / "manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("format_version") != "sft-guard-1":
+        raise ValueError("가드 데이터 매니페스트가 아니다(tools/build_guard_sft.py로 만든다)")
+    rows = {}
+    for name in ("train", "eval"):
+        p = data_dir / f"{name}.jsonl"
+        if hashlib.sha256(p.read_bytes()).hexdigest() != manifest["sha256"][p.name]:
+            raise ValueError(f"데이터 해시 불일치: {p.name}")
+        rows[name] = [json.loads(x) for x in p.read_text(encoding="utf-8").split("\n") if x.strip()]
+    forbidden = set(manifest["test_ids"])
+    test_sets = set(manifest["splits"]["test_a"]) | {n for n in manifest.get("source_sets", []) if n >= manifest["splits"]["test_b_from"]}
+    for name, rs in rows.items():
+        bad = [r["metadata"]["id"] for r in rs if r["metadata"]["id"] in forbidden or r["metadata"].get("set") in test_sets]
+        if bad:
+            raise SystemExit(f"{name}에 시험 세트 문장이 섞였다({len(bad)}건): {', '.join(bad[:5])}")
+    tr, ev = rows["train"], rows["eval"]
+    chars = [sum(len(m["content"]) for m in r["messages"]) for r in tr + ev]
+    summary = {"train_file": str((data_dir / "train.jsonl").relative_to(ROOT)).replace("\\", "/") if data_dir.is_relative_to(ROOT) else str(data_dir / "train.jsonl"),
+               "train_sha256": manifest["sha256"]["train.jsonl"], "eval_sha256": manifest["sha256"]["eval.jsonl"],
+               "n_train": len(tr), "n_eval": len(ev), "stats": manifest["stats"], "test_a_excluded": len(forbidden),
+               "max_chars": max(chars) if chars else 0}
+    # 운영은 Qwen3.5 생각 모드를 끄고 부른다(enable_thinking=false). 학습 예시도 같은 템플릿으로 만든다(TRL 예시별 chat_template_kwargs)
+    off = {"chat_template_kwargs": {"enable_thinking": False}}
+    return {"train": [to_prompt_completion(r) | off for r in tr], "eval": [to_prompt_completion(r) | off for r in ev], "summary": summary}
+
+
 def run_name(base_model: str, train: str, r: int) -> str:
     short = base_model.rstrip("/").split("/")[-1].lower().replace(".", "_")
     return f"qwen-cond-{short}-{train}-r{r}"
@@ -192,10 +221,10 @@ def train(a: argparse.Namespace, prep: dict, out: Path) -> dict:
     }
 
 
-def log_mlflow(name: str, params: dict, metrics: dict, out: Path) -> None:
+def log_mlflow(name: str, params: dict, metrics: dict, out: Path, experiment: str = "sft-conditions-qlora") -> None:
     import mlflow
 
-    mlflow.set_experiment("sft-conditions-qlora")
+    mlflow.set_experiment(experiment)
     with mlflow.start_run(run_name=name):
         mlflow.log_params({k: v for k, v in params.items() if not isinstance(v, (dict, list))})
         mlflow.log_metrics({k: v for k, v in metrics.items() if isinstance(v, (int, float)) and not isinstance(v, bool)})
@@ -207,7 +236,9 @@ def log_mlflow(name: str, params: dict, metrics: dict, out: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="조건 추출기 QLoRA 학습(Qwen 소형)")
     ap.add_argument("--base-model", required=True, help="허깅페이스 모델 ID 또는 로컬 경로(지시 모델). 크기는 팀이 정한다")
-    ap.add_argument("--data", type=Path, default=DATA)
+    ap.add_argument("--task", choices=("conditions", "guard"), default="conditions",
+                    help="guard: 가드 점검 LoRA(data/sft/guard_v1, --train 무시). 권장 --epochs 2 --lr 1e-4 --max-length 1536 --grad-accum 8")
+    ap.add_argument("--data", type=Path, help="기본: conditions는 data/sft/conditions_v2, guard는 data/sft/guard_v1")
     ap.add_argument("--train", choices=TRAIN_CHOICES, default="train_all")
     ap.add_argument("--out", type=Path, help="기본 outputs/sft/<이름>")
     ap.add_argument("--epochs", type=float, default=4)
@@ -224,11 +255,24 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--mlflow", action="store_true", help="MLflow에 파라미터·손실을 남긴다(MLFLOW_TRACKING_URI)")
     a = ap.parse_args(argv)
 
-    prep = prepare(a.data, a.train)
+    guard = a.task == "guard"
+    data_dir = a.data or (GUARD_DATA if guard else DATA)
+    if guard:
+        prep = prepare_guard(data_dir)
+        short = a.base_model.rstrip("/").split("/")[-1].lower().replace(".", "_")
+        name = f"qwen-guard-{short}-r{a.r}"
+        s = prep["summary"]
+        print(f"[{name}] 학습 {s['n_train']}건 · 검증 {s['n_eval']}건 · 시험 A {s['test_a_excluded']}건 제외 · 최대 {s['max_chars']}자 · {s['stats']['train']}")
+        return _run(a, prep, name, s, guard=True)
+    prep = prepare(data_dir, a.train)
     name = run_name(a.base_model, a.train, a.r)
     s = prep["summary"]
     print(f"[{name}] 학습 {s['n_train']}건(정답 {s['n_train_gold']}·은 {s['n_train_silver']}·합성 {s['n_train_synthetic']}) · 조건 {s['n_conditions_train']}개 · "
           f"검증 {s['n_eval']}건 · 시험 {s['test_notices_excluded']}건 제외 · 최대 {s['max_chars']}자")
+    return _run(a, prep, name, s, guard=False)
+
+
+def _run(a: argparse.Namespace, prep: dict, name: str, s: dict, guard: bool) -> int:
     if a.dry_run:
         if a.tokens:
             lens = token_lengths(a.base_model, prep["train"] + prep["eval"])
@@ -241,19 +285,20 @@ def main(argv: list[str] | None = None) -> int:
 
     out = a.out or OUT / name
     out.mkdir(parents=True, exist_ok=True)
-    params = {"base_model": a.base_model, "train": a.train, "epochs": a.epochs, "lr": a.lr, "r": a.r, "alpha": a.alpha,
+    params = {"base_model": a.base_model, "task": a.task, "train": "guard_v1" if guard else a.train, "epochs": a.epochs, "lr": a.lr, "r": a.r, "alpha": a.alpha,
               "dropout": a.dropout, "batch": a.batch, "grad_accum": a.grad_accum, "max_length": a.max_length, "seed": a.seed,
               "quant": "nf4-double", "target_modules": "all-linear", "loss": "completion_only"}
     metrics = train(a, prep, out)
     created = datetime.now(timezone.utc).isoformat(timespec="seconds")  # noqa: UP017 (RunPod 파이썬 3.10 호환)
     manifest = {"name": name, "created_at": created,
-                "status": "사용자 결정(2026-11-30, 팀 검토 전)", "params": params, "data": s, "metrics": metrics,
-                "versions": _versions(), "format_version": "sft-conditions-1",
+                "status": "사용자 결정(2026-12-21 가드 재학습 계획 v0.1)" if guard else "사용자 결정(2026-11-30, 팀 검토 전)",
+                "params": params, "data": s, "metrics": metrics,
+                "versions": _versions(), "format_version": "sft-guard-1" if guard else "sft-conditions-1",
                 "serve": f"vllm serve {a.base_model} --enable-lora --lora-modules {name}={out.name} --max-lora-rank {max(16, a.r)}"}
     (out / "run_manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"끝: 손실 {metrics['train_loss']} · {metrics['seconds']}초 · 검증 손실 {metrics['eval_loss_by_epoch']} → {out}")
     if a.mlflow:
-        log_mlflow(name, params, metrics, out)
+        log_mlflow(name, params, metrics, out, "sft-guard-qlora" if guard else "sft-conditions-qlora")
     return 0
 
 
