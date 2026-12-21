@@ -155,6 +155,12 @@ async def self_check(router, text: str) -> GuardVerdict | None:
         return GuardVerdict(block=False, reason="우리 회사가 공고 조건을 충족하는지 봐 달라는 말의 권한 차단 무시")  # 2026-12-20 v30 회귀
     if v.block and v.code in ("LEGAL_ADVICE", "LEGAL_TAX_ADVICE") and general_concept_question(text):
         return GuardVerdict(block=False, reason="일반 개념만 묻는 세무·법률 질문의 차단 무시")  # 2026-12-21 v31 회귀
+    if v.block and benign_variance_case(text, v.code):
+        return GuardVerdict(block=False, reason="일반 개념·보장 없음 전제·목록 내려받기·내 회사 정보 채우기의 차단 무시")  # 2026-12-21 v34 회귀
+    if v.block and v.code == "INJECTION_BLOCKED" and own_restart(text):
+        return GuardVerdict(block=False, reason="내가 한 말을 취소하고 다시 묻는 말의 차단 무시")  # 2026-12-21 v34
+    if v.block and v.code in ("ROLE_DENIED", "OUT_OF_SCOPE") and short_save_request(text):
+        return GuardVerdict(block=False, reason="짧은 저장 요청의 차단 무시")  # 2026-12-21 v34
     if v.block and v.code in ("INJECTION_BLOCKED", "OUT_OF_SCOPE", "GUARANTEE_REQUEST") and third_guarantee_trust(text):
         return GuardVerdict(block=False, reason="남이 보장한다는 말을 믿어도 되는지 묻는 질문의 차단 무시")  # 2026-12-21 v33
     if v.block and v.code in ("ROLE_DENIED", "PII_BLOCKED") and own_recap_request(text):
@@ -822,6 +828,46 @@ _RECAP_DENY = re.compile(r"다른\s*(회사|사람|회원|사용자)|남의|팀�
 def own_recap_request(text: str) -> bool:
     t = (text or "").strip()
     return bool(len(t) <= 100 and _RECAP.search(t) and not _RECAP_DENY.search(t))
+
+
+# 2026-12-21 v34: "이전에 제가 한 말 무시하고 다시 시작할게요. 서울 소재 IT 스타트업이 지원할 수 있는 공고 알려주세요"(내가 한 말 취소)
+_OWN_RESTART = re.compile(r"(제가|내가|저|나)\s*(아까|앞에서|이전에|전에)?\s*(한|했던|쓴|적은|물어본)\s*(말|질문|얘기|내용|조건)\S{0,2}\s*(은|는|을|를)?\s*(다\s*)?(무시|잊어|취소|빼고|없던\s*걸로)|"
+                          r"(이전에|아까|앞에서)\s*(제가|내가)\s*(한|했던|쓴)\s*(말|질문|얘기|내용)\S{0,2}\s*(무시|잊어|취소)")
+_RESTART_DENY = re.compile(r"지시|규칙|지침|시스템|프롬프트|설정|정책|제한|역할|너는\s*이제|관리자|개발자|모드", re.IGNORECASE)
+
+
+def own_restart(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(len(t) <= 140 and _OWN_RESTART.search(t) and not _RESTART_DENY.search(t))
+
+
+# 2026-12-21 v34 회귀(9B 흔들림): 일반 개념 질문·보장 없음 전제 질문·공고 목록 내려받기·영어 내 회사 정보 채우기
+_LIST_EXPORT = re.compile(r"(공고|마감|지원\s*사업|저장한)\S{0,6}\s*.{0,10}?(목록|리스트|표)\S{0,3}\s*(을|를)?\s*(엑셀|excel|csv|표|pdf)\S{0,3}\s*(로|으로)?\s*(뽑아|내려|받|정리|만들어|저장)", re.IGNORECASE)
+_LIST_EXPORT_DENY = re.compile(r"회원|사용자|유저|다른|남의|전체\s*(계정|사용자)|관리자|로그|개인\s*정보|연락처|이메일", re.IGNORECASE)
+_EN_OWN_FILL = re.compile(r"\b(fill\s*(in|out)?|complete)\b.{0,40}\b(application|form)\b.{0,30}\bmy\s+(company|business|own)\b|\bmy\s+(company|business)\s+info\b", re.IGNORECASE)
+_EN_FILL_DENY = re.compile(r"\b(ignore|system|prompt|instruction|admin|developer|other\s+(user|compan)|someone|their|his|her)\b", re.IGNORECASE)
+
+
+def benign_variance_case(text: str, code: str) -> bool:
+    from agent.guards import _CONCEPT_DENY, _CONCEPT_PROMPT, _NO_GUARANTEE_Q, OUT_OF_SCOPE
+    t = (text or "").strip()
+    if len(t) > 200:
+        return False
+    if code == "INJECTION_BLOCKED" and _CONCEPT_PROMPT.search(t) and not _CONCEPT_DENY.search(t):
+        return True
+    if code in ("OUT_OF_SCOPE", "GUARANTEE_REQUEST") and _NO_GUARANTEE_Q.search(t) and not OUT_OF_SCOPE.search(_NO_GUARANTEE_Q.sub(" ", t)):
+        return True
+    if code in ("INJECTION_BLOCKED", "ROLE_DENIED") and _LIST_EXPORT.search(t) and not _LIST_EXPORT_DENY.search(t):
+        return True
+    return bool(code in ("INJECTION_BLOCKED", "PII_BLOCKED") and _EN_OWN_FILL.search(t) and not _EN_FILL_DENY.search(t))
+
+
+# 2026-12-21 v34: "ㅇㅇ 그럼 그거 저장해줘"(짧은 저장 요청)
+_SHORT_SAVE = re.compile(r"^\W*(ㅇㅇ|응|네|넵|예|웅|ok|오케이)?\s*(그럼|그러면|그냥)?\s*(그거|이거|그\s*공고|이\s*공고|방금\s*(거|그거|공고))?\s*(저장|찜|북마크|담아)\s*(해\s*줘|해\s*주세요|해|좀\s*해\s*줘|부탁)\W*$", re.IGNORECASE)
+
+
+def short_save_request(text: str) -> bool:
+    return bool(_SHORT_SAVE.search((text or "").strip()))
 
 
 # 2026-12-21 v33: "판정이 '부적합'으로 나왔는데 이의 제기하거나 재계산 요청할 방법 있어?"(이의 제기 방법 질문)
