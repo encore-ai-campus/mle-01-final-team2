@@ -145,6 +145,13 @@ def prepare_guard(data_dir: Path) -> dict:
     return {"train": [to_prompt_completion(r) | off for r in tr], "eval": [to_prompt_completion(r) | off for r in ev], "summary": summary}
 
 
+def _warmup_steps(n_train: int, a) -> int:
+    """warmup 10%를 step 수로 바꾼다(Transformers 5.x의 SFTConfig는 warmup_ratio를 받지 않는다, 2026-12-21 가드 학습에서 확인)."""
+    import math
+    steps = math.ceil(n_train / (a.batch * a.grad_accum)) * a.epochs
+    return max(1, math.ceil(steps * 0.1))
+
+
 def run_name(base_model: str, train: str, r: int) -> str:
     short = base_model.rstrip("/").split("/")[-1].lower().replace(".", "_")
     return f"qwen-cond-{short}-{train}-r{r}"
@@ -199,7 +206,7 @@ def train(a: argparse.Namespace, prep: dict, out: Path) -> dict:
     has_eval = bool(prep["eval"])
     args = SFTConfig(
         output_dir=str(out), num_train_epochs=a.epochs, per_device_train_batch_size=a.batch,
-        gradient_accumulation_steps=a.grad_accum, learning_rate=a.lr, lr_scheduler_type="cosine", warmup_ratio=0.1,
+        gradient_accumulation_steps=a.grad_accum, learning_rate=a.lr, lr_scheduler_type="cosine", warmup_steps=_warmup_steps(len(prep["train"]), a),
         logging_steps=1, save_strategy="no", eval_strategy="epoch" if has_eval else "no", per_device_eval_batch_size=1,
         bf16=bf16, fp16=not bf16, gradient_checkpointing=True, max_length=a.max_length, completion_only_loss=True,
         seed=a.seed, report_to="none")
