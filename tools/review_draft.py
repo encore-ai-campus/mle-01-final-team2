@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import random
@@ -205,7 +206,7 @@ class Client:
                     time.sleep(5 * (attempt + 1))
                     continue
                 raise RuntimeError(f"HTTP {ex.code}") from None
-            except (urllib.error.URLError, TimeoutError):
+            except (OSError, http.client.HTTPException):  # URLError·끊김(RemoteDisconnected)·시간 초과
                 if attempt < 3:
                     time.sleep(5 * (attempt + 1))
                     continue
@@ -360,8 +361,8 @@ def run(model: str, targets: list[dict], out_dir: Path = DRAFT_DIR, workers: int
                 raise RuntimeError("parse")
             d = parts[0] if model == "luna" else merge_pieces(parts)
             rec = {"notice_id": t["notice_id"], "model": client.name, "draft": d, "row": to_draft_row(t, d)}
-        except RuntimeError as ex:
-            rec = {"notice_id": t["notice_id"], "model": client.name, "error": str(ex)}
+        except Exception as ex:  # noqa: BLE001 — 한 공고 실패가 전체 실행을 멈추지 않게 기록만 남긴다
+            rec = {"notice_id": t["notice_id"], "model": client.name, "error": f"{type(ex).__name__}: {str(ex)[:120]}"}
         rec["usage"], rec["seconds"] = dict(usage), round(time.time() - t0, 2)
         with lock:
             with out.open("a", encoding="utf-8") as f:
