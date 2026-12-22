@@ -70,6 +70,20 @@ class ReviewApiTest(unittest.TestCase):
         self.assertEqual(self.c.get("/api/admin/reviews?source=KSTARTUP").json()["total"], 1)
         self.assertEqual(self.c.get("/api/admin/reviews?q=다른").json()["items"][0]["notice_id"], "KSTARTUP:2")
 
+    def test_list_filters_by_auto_tier(self):
+        rows = [{**self.row, "notice_id": f"BIZINFO:{t}", "auto_review": {"tier": t}} for t in ("RED", "YELLOW", "GREEN")]
+        Q.write_jsonl(self.queue, [*rows, {**self.row, "notice_id": "BIZINFO:NONE"}])
+        self.app.dependency_overrides[get_review_store] = lambda: ReviewQueueStore(self.queue)
+
+        def ids(tier):
+            return {x["notice_id"].split(":")[1] for x in self.c.get(f"/api/admin/reviews?tier={tier}").json()["items"]}
+
+        self.assertEqual(ids("YELLOW"), {"YELLOW"})
+        self.assertEqual(ids("RED"), {"RED"})
+        self.assertEqual(ids("GREEN"), {"GREEN"})
+        self.assertEqual(ids("human"), {"RED", "YELLOW"})
+        self.assertEqual(ids(""), {"RED", "YELLOW", "GREEN", "NONE"})
+
     def test_list_sort_priority_and_rank(self):
         self.engine.notices = [{"notice_id": NID, "is_open": True, "deadline": "2099-01-31", "fetched_at": "2026-11-30T10:00:00+09:00"},
                                {"notice_id": "KSTARTUP:2", "is_open": True, "deadline": "2099-01-02", "fetched_at": "2026-11-30T10:00:00+09:00"}]
