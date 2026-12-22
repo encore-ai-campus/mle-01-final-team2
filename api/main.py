@@ -65,7 +65,6 @@ def _should_warm_up(settings) -> bool:
 
 
 def create_app() -> FastAPI:
-    from .core.errors import install_handlers
     from .core.metrics import DataCollector, Metrics, install
     from .dependencies import data_snapshot
     from .services.meta import data_as_of
@@ -76,7 +75,6 @@ def create_app() -> FastAPI:
     local = settings.environment == "local"
     app = FastAPI(title=settings.app_name, version="0.1.0", docs_url="/docs" if local else None,
                   redoc_url="/redoc" if local else None, openapi_url="/openapi.json" if local else None)
-    install_handlers(app)
     app.state.metrics = Metrics(DataCollector(_loaded_engine, data_snapshot, data_as_of))
     install(app, app.state.metrics, settings.metrics_token, settings.environment)
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"])
@@ -89,7 +87,10 @@ def create_app() -> FastAPI:
                                     EXPORT_PATH: max(EXPORT_MAX_BYTES, settings.max_body_bytes),
                                     PREVIEW_PATH: max(EXPORT_MAX_BYTES, settings.max_body_bytes)})  # 본문 상한(로그인 확인 전에 큰 본문을 읽지 않게)
 
+    from .core.errors import install_handlers
     from .core.memory import maybe_trim
+
+    install_handlers(app)
 
     @app.middleware("http")
     async def _return_freed_memory(request, call_next):  # 응답을 돌려준 뒤 1분에 한 번 glibc가 붙든 빈 메모리를 돌려준다(core/memory.py)
