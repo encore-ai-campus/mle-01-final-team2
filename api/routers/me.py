@@ -37,6 +37,7 @@ _PROVIDERS: dict[str, tuple[float, list[str]]] = {}
 
 def providers(url: str, key: str) -> list[str]:
     """Supabase Auth에서 켜 둔 로그인 방법(공개 /auth/v1/settings). 5분 동안 기억한다. 닿지 않으면 이메일만 있다고 본다."""
+    import http.client
     import json
     import time
     import urllib.request
@@ -49,7 +50,7 @@ def providers(url: str, key: str) -> list[str]:
         with urllib.request.urlopen(req, timeout=5) as r:  # noqa: S310 (설정한 Supabase 주소만 부른다)
             ext = json.load(r).get("external", {})
         out = sorted(k for k, v in ext.items() if v is True)
-    except (OSError, ValueError):
+    except (OSError, ValueError, AttributeError, http.client.HTTPException):  # 끊긴 응답·객체가 아닌 본문 포함
         return ["email"]
     _PROVIDERS[url] = (time.monotonic(), out)
     return out

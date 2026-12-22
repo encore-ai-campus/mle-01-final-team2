@@ -19,7 +19,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, field_validator
 
-from ..core.errors import api_error
+from ..core.errors import api_error, storage_error
 from ..dependencies import get_eligibility_service, get_review_store
 from ..dependencies.auth import CurrentUser, require_admin
 from ..repositories.review_queue import ReviewQueueStore  # 같은 모양: review_queue_supabase.SupabaseReviewQueueStore
@@ -118,6 +118,9 @@ def _today() -> str:
 
 def _store(store: ReviewQueueStore) -> ReviewQueueStore:
     if not store.available():
+        down = getattr(store, "last_error", None)
+        if down is not None:  # 큐가 없는 것이 아니라 저장소에 닿지 않는다
+            raise storage_error(down)
         raise api_error(503, "QUEUE_NOT_BUILT", "검수 큐가 없습니다. python tools/requirement_review_queue.py build로 먼저 만드세요.")
     return store
 

@@ -65,6 +65,7 @@ def _should_warm_up(settings) -> bool:
 
 
 def create_app() -> FastAPI:
+    from .core.errors import install_handlers
     from .core.metrics import DataCollector, Metrics, install
     from .dependencies import data_snapshot
     from .services.meta import data_as_of
@@ -75,6 +76,7 @@ def create_app() -> FastAPI:
     local = settings.environment == "local"
     app = FastAPI(title=settings.app_name, version="0.1.0", docs_url="/docs" if local else None,
                   redoc_url="/redoc" if local else None, openapi_url="/openapi.json" if local else None)
+    install_handlers(app)
     app.state.metrics = Metrics(DataCollector(_loaded_engine, data_snapshot, data_as_of))
     install(app, app.state.metrics, settings.metrics_token, settings.environment)
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"])

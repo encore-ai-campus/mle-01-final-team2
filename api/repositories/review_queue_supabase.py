@@ -4,6 +4,9 @@
 - 표 열: 조회·필터에 쓰는 값(상태·우선순위·출처·원문·조건). 화면용 공고 정보는 `notice_meta`, 나머지(구역·사전 채움 후보 등)는 `payload`.
 - `reviewer` 열은 auth.users uuid만 받는다. uuid가 아니면(개발용 이름 등) `payload.reviewer_label`에 남긴다.
 - 목록은 요약 열만 읽어 메모리에 둔다(4,752행·약 3MB). 쓰기 때 그 행만 고치고, TTL이 지나면 다시 읽는다(다른 서버·도구가 바꿨을 때).
+- 목록 잠금(`_lock`)은 저장(update)의 네트워크 호출 동안 쥐지 않는다. 저장 하나가 멈춰도 목록·상세·운영 현황은 돈다(2026-12-22).
+  같은 공고의 저장끼리는 공고별 잠금으로 차례를 지킨다(읽고 고쳐 쓰는 사이에 끼어들지 않게).
+- 첫 읽기가 실패하면 RETRY_S 동안 다시 부르지 않고 같은 오류를 준다(요청마다 시간 초과를 차례로 기다리지 않게).
 - 한 공고는 `notice_id`(요건 단위 req_id는 아직 안 씀)로 찾는다. 같은 공고 동시 저장은 나중 저장이 이긴다(파일 저장소와 같음).
 """
 from __future__ import annotations
@@ -14,9 +17,11 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from .supabase_rest import SupabaseRest
+from .supabase_rest import SupabaseError, SupabaseRest
 
 TABLE = "review_queue"
+RETRY_S = 5  # 첫 읽기 실패 뒤 다시 부르기까지(초)
+WRITE_LOCKS = 64  # 공고별 저장 잠금 수. 다른 공고가 같은 잠금에 걸리면 기다릴 뿐 결과는 같다
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
 # 표 열로 옮기는 행 키(나머지는 notice_meta·payload)
 COLUMNS = ("notice_id", "schema_version", "source_system", "source_field", "source_text", "source_hash", "gold_conditions",
@@ -72,7 +77,10 @@ def from_db(rec: dict) -> dict:
 class SupabaseReviewQueueStore:
     def __init__(self, db: SupabaseRest, service_dir: Path, ttl_s: float = 60, clock: Callable[[], float] = time.monotonic):
         self.db, self.service_dir, self.ttl_s, self._clock = db, service_dir, ttl_s, clock
-        self._lock = threading.Lock()
+        self._lock = threading.Lock()  # 캐시 전용
+        self._write_locks = [threading.Lock() for _ in range(WRITE_LOCKS)]
+        self.last_error: SupabaseError | None = None  # 마지막 첫 읽기 실패(성공하면 None)
+        self._failed_at = 0.0
         self._rows: list[dict] | None = None
         self._loaded_at = 0.0
         self._gen = 0  # update()마다 오른다. 새로 읽는 사이 고친 행이 옛 값으로 덮이지 않게 한다
@@ -86,7 +94,14 @@ class SupabaseReviewQueueStore:
     def _summaries(self) -> list[dict]:
         """요약 행(5천여 행, 읽는 데 1초 안팎). 처음에만 기다리고, TTL이 지나면 옛 값을 바로 주고 뒤에서 새로 읽는다. 잠금 안에서 부른다."""
         if self._rows is None:
-            self._rows, self._loaded_at = self._fetch(), self._clock()
+            if self.last_error is not None and self._clock() - self._failed_at < RETRY_S:
+                raise self.last_error
+            try:
+                self._rows, self._loaded_at = self._fetch(), self._clock()
+            except SupabaseError as e:
+                self.last_error, self._failed_at = e, self._clock()
+                raise
+            self.last_error = None
         elif self._clock() - self._loaded_at > self.ttl_s and not self._refreshing:
             self._refreshing = True
             gen = self._gen  # 예약한 때의 세대. 그 뒤 update()가 있었으면 읽은 값을 버린다
@@ -119,19 +134,26 @@ class SupabaseReviewQueueStore:
         return from_db(recs[0]) if recs else None
 
     def update(self, notice_id: str, fn: Callable[[dict], dict]) -> dict | None:
-        """행 하나를 fn으로 바꿔 저장한다. 없으면 None."""
-        with self._lock:
+        """행 하나를 fn으로 바꿔 저장한다. 없으면 None. 저장됐는지 모르는 실패면 목록 캐시를 다음 요청 때 새로 읽게 한다."""
+        with self._write_locks[hash(notice_id) % WRITE_LOCKS]:
             cur = self.get(notice_id)
             if cur is None:
                 return None
             new = fn(dict(cur))
             vals = to_db(new)
             vals.pop("notice_id")
-            saved = self.db.update(TABLE, {"notice_id": f"eq.{notice_id}"}, vals)
+            try:
+                saved = self.db.update(TABLE, {"notice_id": f"eq.{notice_id}"}, vals)
+            except SupabaseError as e:
+                if e.uncertain:
+                    with self._lock:
+                        self._gen += 1
+                        self._loaded_at = float("-inf")
+                raise
             out = from_db(saved[0]) if saved else new
-            self._gen += 1
-            if self._rows is not None:
-                for i, r in enumerate(self._rows):
+            with self._lock:
+                self._gen += 1
+                for i, r in enumerate(self._rows or []):
                     if r["notice_id"] == notice_id:
                         self._rows[i] = out
                         break
