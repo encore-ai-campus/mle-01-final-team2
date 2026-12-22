@@ -72,6 +72,7 @@ from ..guard_check import (
 from ..guards import (
     CITATION,
     asks_personal_eligibility,
+    claims_eligibility,
     normalize_citations,
     retrieval_rail,
     sentence_guard,
@@ -905,6 +906,10 @@ def qa_output_guard(sentence: str, known_ids: set[str], question: str,
                     eligibility_verdicts: dict[str, dict] | None = None) -> str | None:
     """Shared output guard for streamed answers and extractive fallback answers."""
     verdicts = eligibility_verdicts or {}
+    if claims_eligibility(sentence, question):  # 규칙 판정이 ELIGIBLE인 공고를 인용했을 때만 단정할 수 있다
+        cited = {cid.split("#", 1)[0] for cid in CITATION.findall(normalize_citations(sentence))}
+        if not cited or any(verdicts.get(nid, {}).get("verdict") != "ELIGIBLE" for nid in cited):
+            return "contradiction"
     return sentence_guard(
         sentence,
         known_ids,
