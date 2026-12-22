@@ -158,10 +158,13 @@ class TestSearchDependencies(unittest.TestCase):
         deps.get_retriever.cache_clear()
         try:
             with patch.object(deps, "get_eligibility_service", return_value=source), \
+                    patch("agent.llm.router._env_map", return_value={"RAG_GRAPH_BOOST": "4"}), \
+                    patch.object(deps, "get_graph_repo", return_value="graph-repo"), \
                     patch("agent.rag.from_env") as factory:
                 first = deps.get_retriever()
                 self.assertIs(first, deps.get_retriever())
-                factory.assert_called_once_with(source._engine.chunks, source._engine.bm25)
+                factory.assert_called_once_with(source._engine.chunks, source._engine.bm25,
+                                                graph_repo="graph-repo")
                 self.assertIs(source.retriever, first)
         finally:
             deps.get_retriever.cache_clear()

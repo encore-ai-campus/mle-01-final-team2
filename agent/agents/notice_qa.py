@@ -1085,6 +1085,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             used.append("dense_search:failed")
         _emit("retrieval", agent="notice_qa", query=search_query, rewritten=s.get("rewrites", 0) > 0, mode=res["mode"],
               scope=len(scope) if scope else None, elapsed_ms=round((time.perf_counter() - search_started) * 1000, 2),
+              graph_applied=res.get("graph_applied", False), graph_source=res.get("graph_source"),
+              graph_error=res.get("graph_error"), timings_ms=res.get("timings_ms", {}),
               chunks=[_chunk_view(h) for h in hits])
         out = {"hits": hits, "mode": res["mode"], "query": query, "search_query": search_query, "tools_used": used, "screened_chunks": screened, **noted}
         if failures != s.get("failures", {}):

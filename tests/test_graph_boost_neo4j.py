@@ -126,19 +126,36 @@ class LoadSourceTests(unittest.TestCase):
             self.assertEqual(GB.load(4, 30, root=self.root, repo=repo).index.source, "file")
         self.assertEqual(repo.calls, 1)  # 모르는 값은 file: Neo4j를 읽지 않는다
 
-    def test_default_is_file_even_with_repo(self):
+    def test_default_uses_repo_when_available(self):
         # 운영은 이미 RAG_GRAPH_BOOST=4: 이 브랜치가 들어가도 설정을 바꾸기 전엔 예전처럼 파일만 읽는다
         repo = FakeRepo(rows_like_neo4j())
         with patch.dict("os.environ", {}, clear=False):
             import os
             os.environ.pop("RAG_GRAPH_SOURCE", None)
-            self.assertEqual(GB.load(4, 30, root=self.root, repo=repo).index.source, "file")
-        self.assertEqual(repo.calls, 0)
+            self.assertEqual(GB.load(4, 30, root=self.root, repo=repo).index.source, "neo4j")
+        self.assertEqual(repo.calls, 1)
 
     def test_nothing_available_is_off(self):
         empty = Path(self.tmp.name) / "none"
         with self.assertLogs("jiwongak.rag", "WARNING"):
             self.assertIsNone(GB.load(4, 30, root=empty, repo=FakeRepo(error=RuntimeError()), source="auto"))
+
+    def test_corrupt_file_falls_back_to_unboosted_search(self):
+        (self.root / "data/graph/nodes.jsonl").write_text("{", encoding="utf-8")
+        with self.assertLogs("jiwongak.rag", "WARNING"):
+            self.assertIsNone(GB.load(4, 30, root=self.root, source="file"))
+
+    def test_fuse_scores_each_notice_once_without_changing_chunk_ranks(self):
+        from unittest.mock import Mock
+
+        graph = Mock()
+        graph.score.side_effect = lambda notice_id, entities: {"A": 1, "B": 2}[notice_id]
+        first = {"notice_id": "A", "chunk_id": "A#0"}
+        second = {"notice_id": "A", "chunk_id": "A#1"}
+        third = {"notice_id": "B", "chunk_id": "B#0"}
+        result = GB.fuse([(0.1, first), (0.1, second), (0.1, third)], graph, {"cats": {"C"}}, 4, 30)
+        self.assertEqual(result, [(0.1 + 4/31, third), (0.1 + 4/32, first), (0.1 + 4/33, second)])
+        self.assertEqual(graph.score.call_count, 2)
 
 
 class RetrieverWiringTests(unittest.TestCase):

@@ -141,10 +141,11 @@ def fuse(base_hits: list[tuple[float, dict]], g: GraphIndex, ent: dict, w_graph:
     if not w_graph or not any(ent.values()):
         return base_hits
     nscore: dict[str, int] = {}
-    for _, c in base_hits:
-        nscore.setdefault(key(c), g.score(key(c), ent))
-    order = [i for i, (_, c) in enumerate(base_hits) if nscore[key(c)] > 0]
-    order.sort(key=lambda i: (-nscore[key(base_hits[i][1])], i))
+    candidates = [key(chunk) for _, chunk in base_hits]
+    for notice_id in dict.fromkeys(candidates):
+        nscore[notice_id] = g.score(notice_id, ent)
+    order = [i for i, notice_id in enumerate(candidates) if nscore[notice_id] > 0]
+    order.sort(key=lambda i: (-nscore[candidates[i]], i))
     grank = {i: r for r, i in enumerate(order, 1)}
     out = [(s + (w_graph / (k + grank[i]) if i in grank else 0.0), c) for i, (s, c) in enumerate(base_hits)]
     return sorted(out, key=lambda t: -t[0])
@@ -201,7 +202,7 @@ def load(weight: float, k: int, root: Path = ROOT, repo=None, source: str | None
     둘 다 안 되면 None(끔)이고 검색은 기본 RRF 그대로다."""
     if not weight:
         return None
-    source = (source or os.getenv("RAG_GRAPH_SOURCE", "file") or "file").strip().lower()
+    source = (source or os.getenv("RAG_GRAPH_SOURCE") or ("auto" if repo is not None else "file")).strip().lower()
     if source not in SOURCES:
         log.warning("graph boost: RAG_GRAPH_SOURCE=%s 모름, file로 본다", source)
         source = "file"
@@ -217,7 +218,10 @@ def load(weight: float, k: int, root: Path = ROOT, repo=None, source: str | None
     elif source == "neo4j":
         log.warning("graph boost: RAG_GRAPH_SOURCE=neo4j인데 그래프 저장소가 없음")
     if index is None and source in ("auto", "file"):
-        index = index_from_file(root)
+        try:
+            index = index_from_file(root)
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            log.warning("graph boost: file index unavailable (%s)", type(e).__name__)
         if index is None:
             log.warning("graph boost off: data/graph 파일 없음")
     if index is None:

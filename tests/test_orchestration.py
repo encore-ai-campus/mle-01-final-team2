@@ -108,6 +108,18 @@ class TestRulePlan(unittest.TestCase):
         # 12-21: 조건만 있고 판정 말투가 없으면 규칙이 정하지 않는다(모델 분류, 실패 시 default_plan=판정)
         self.assertIsNone(rule_plan("안녕", {"region": "REGION:11"}, None, term)[0])
 
+    def test_comparison_routes_through_candidate_search_and_notice_qa(self):
+        from agent.orchestrator import rule_plan
+
+        self.assertEqual(
+            rule_plan("두 지원사업의 공통점과 차이를 비교해줘", {}, None, lambda _: False)[:2],
+            (["eligibility", "notice_qa"], "FIND_AND_COMPARE"),
+        )
+        self.assertEqual(
+            rule_plan("이 공고와 다른 사업의 차이를 비교해줘", {}, "N1", lambda _: False)[:2],
+            (["notice_qa"], "COMPARE_NOTICES"),
+        )
+
     def test_term_difference_with_profile_is_definition(self):
         """운영 화면 점검 2-2: 조건이 입력돼 있어도 용어 차이 질문은 정의로 간다."""
         from agent.orchestrator import rule_plan
@@ -172,6 +184,34 @@ class TestOrchestrator(unittest.TestCase):
         from agent.orchestrator import run_orchestrated
 
         return collect(run_orchestrated(self.g, req))
+
+    def test_comparison_handoff_preserves_candidate_ids_and_verdicts(self):
+        from agent.orchestrator import build_orchestrator, run_orchestrated
+
+        qa_requests = []
+
+        async def eligibility(req):
+            yield {"type": "verdict", "notice_id": "N1", "verdict": "NEEDS_CHECK", "title": "Program 1"}
+            yield {"type": "verdict", "notice_id": "N2", "verdict": "NEEDS_CHECK", "title": "Program 2"}
+            yield {"type": "done", "outcome": "answered", "reason_code": None, "tools_used": ["eligibility"]}
+
+        async def notice_qa(req):
+            qa_requests.append(req)
+            yield {"type": "token", "text": "comparison"}
+            yield {"type": "done", "outcome": "answered", "reason_code": None, "tools_used": ["retrieve"]}
+
+        runners = {"eligibility": eligibility, "notice_qa": notice_qa,
+                   "definition": notice_qa, "graph_query": notice_qa}
+        events = collect(run_orchestrated(build_orchestrator(runners), {
+            "question": "두 지원사업의 공통점과 차이를 비교해줘",
+        }))
+
+        self.assertEqual(events[-1]["agents"], ["eligibility", "notice_qa"])
+        self.assertEqual(qa_requests[0]["notice_ids"], ["N1", "N2"])
+        self.assertEqual(qa_requests[0]["eligibility_verdicts"], {
+            "N1": {"verdict": "NEEDS_CHECK", "title": "Program 1"},
+            "N2": {"verdict": "NEEDS_CHECK", "title": "Program 2"},
+        })
 
     def test_chain_eligibility_then_qa_scoped_to_candidates(self):
         ev = self.run_req(question="창업 3년차인데 신청할 수 있는 공고와 신청 방법 알려줘", profile={"business_age_years": 3})
@@ -348,7 +388,7 @@ class TestGraphQueryWorker(unittest.TestCase):
                    "definition": fake_runner("definition", "answered"), "graph_query": qa}
         events = collect(run_orchestrated(build_orchestrator(runners), {
             "question": "synthetic graph query", "agent": "graph_query", "run_id": "run-fallback",
-            "case_id": "case-fallback",
+            "case_id": "case-fallback", "notice_id": "N1",
         }))
 
         start = next(e for e in events if e.get("type") == "agent" and e.get("status") == "start")
@@ -360,6 +400,23 @@ class TestGraphQueryWorker(unittest.TestCase):
         self.assertEqual(done["llm_metrics"]["run_id"], "run-fallback")
         self.assertEqual(done["llm_metrics"]["case_id"], "case-fallback")
         self.assertEqual(calls[0][0], "notice_qa")
+        self.assertEqual(calls[0][1]["notice_ids"], ["N1"])
+
+    def test_graph_alias_with_qa_plan_runs_full_qa_once(self):
+        from agent.orchestrator import build_orchestrator, run_orchestrated
+
+        calls = []
+        qa = fake_runner("notice_qa", "answered", calls=calls)
+        runners = {"eligibility": fake_runner("eligibility", "answered"),
+                   "notice_qa": qa, "graph_query": qa}
+        question = "이 공고 낸 기관의 다른 공고 신청 방법도 알려줘"
+        events = collect(run_orchestrated(build_orchestrator(runners), {
+            "question": question, "notice_id": "N1",
+        }))
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][1]["question"], question)
+        self.assertEqual(calls[0][1]["notice_ids"], ["N1"])
+        self.assertEqual(events[-1]["outcome"], "answered")
 
     def test_chat_schema_accepts_graph_query(self):
         from api.schemas.chat import ChatRequest
