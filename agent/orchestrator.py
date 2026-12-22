@@ -206,14 +206,26 @@ def _has_profile(profile: dict | None) -> bool:
 
 # 12-21: 조건만 입력된 상태에서 공고를 찾는 말투("서울 창업 지원사업 알려줘", "지원금 있어?")는 규칙으로 판정에 보낸다
 _FIND = re.compile(r"(지원\s*사업|공고|사업|지원금|보조금|프로그램|지원)\S*\s*(좀\s*)?(알려|보여|있어|있나|있을까|있는지|목록|리스트|뭐\s*있)|맞는\s*(거|것|게)|될\s*만한|몇\s*개")
-# A question with no service-domain signal must not fall through to eligibility
-# merely because the route model is unavailable. Keep this broad and intent
-# based; it covers the service's supported subject, not individual examples.
+# 지원사업 주제 낱말. 비교 질문을 공고 비교로 볼지, 모델의 범위 밖 판단을 받아들일지 가른다
 _SERVICE_TOPIC = re.compile(
     r"지원\s*사업|공고|신청|자격|지원금|보조금|창업|소상공인|중소기업|사업자|사업|정책\s*자금|"
     r"사업\s*지원|프로그램|공모|접수|신청\s*서류|지원\s*내용"
 )
+# 위에 없지만 지원사업을 찾는 사람이 자주 쓰는 말(2026-12-23). 거절을 막는 데만 쓰고 계획은 바꾸지 않는다
+_SUPPORT_WORD = re.compile(
+    r"지원|장려금|바우처|융자|대출|보증|투자|자금|과제|R\s*&\s*D|연구\s*개발|컨설팅|멘토링|교육|판로|수출|특허|상표|시제품|"
+    r"고용|채용|인건비|임대료|월세|세금|감면|인증|기업|법인|회사|업체|직원|매출|업력|마감|서류|혜택|모집|선정|육성", re.IGNORECASE)
+# 지원사업과 분명히 무관한 말. 이것만 모델에 묻지 않고 거절한다(모델 장애 때도 판정으로 보내지 않는다).
+# 2026-12-23: "아는 낱말이 없으면 거절"(#484)은 "고용 장려금 알려줘" 같은 정상 질문을 막아, 무관한 말을 찾는 쪽으로 바꿨다
+_OFF_TOPIC = re.compile(
+    r"날씨|기온|미세\s*먼지|비\s*(와|올까|오나|오니)|파이썬|자바\s*스크립트|코드\s*(좀\s*)?(짜|작성|고쳐|오류)|농담|심심|노래|"
+    r"^\s*(안녕|반가|하이|hello|hi)\S*(\s*(반가\S*|안녕\S*))?\s*[.!?~]*\s*$", re.IGNORECASE)
 _COMPARE = re.compile(r"비교|차이|공통점|대조")
+
+
+def about_service(question: str) -> bool:
+    """지원사업 주제로 볼 낱말이 하나라도 있나."""
+    return bool(_SERVICE_TOPIC.search(question) or _SUPPORT_WORD.search(question))
 
 
 def graph_part(q: str) -> str:
@@ -325,11 +337,9 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             method = "rule"
             if plan is None:
                 question = s.get("question", "")
-                # If there is no selected notice and no signal that the request
-                # concerns this service, use its existing safe refusal template.
-                # This prevents unrelated chat from being treated as an
-                # eligibility request when routing is unavailable or mistaken.
-                if not focus and not _SERVICE_TOPIC.search(question):
+                # 공고를 보고 있거나 지원사업 낱말이 있으면 범위 밖으로 거절하지 않는다(모델이 그렇게 답해도)
+                may_refuse = not focus and not about_service(question)
+                if may_refuse and _OFF_TOPIC.search(question):
                     _emit("route", plan=[], method="scope", intent="OUT_OF_SCOPE",
                           reason="지원사업·공고 도메인과 무관한 질문")
                     return {"plan": [], "route_method": "scope", "intent": "OUT_OF_SCOPE",
@@ -342,7 +352,7 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                                                                           _has_profile(s.get("profile")),
                                                                           last_user(s.get("history"))), schema=RoutePlan)
                         rp: RoutePlan = c.parsed  # type: ignore[assignment]
-                        if rp.out_of_scope:
+                        if rp.out_of_scope and may_refuse:
                             _emit("route", plan=[], method="llm_scope", intent="OUT_OF_SCOPE",
                                   reason=rp.reason or "지원사업·공고 도메인과 무관한 질문")
                             return {"plan": [], "route_method": "llm_scope", "intent": "OUT_OF_SCOPE",
