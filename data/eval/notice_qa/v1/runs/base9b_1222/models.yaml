@@ -1,0 +1,20 @@
+# 기본 9B만. 다른 모델로 넘어가지 않는다(실패하면 rule_template로 드러난다)
+providers:
+  vllm_notice:
+    type: openai_compat
+    base_url_env: VLLM_BASE_URL
+    model: Qwen/Qwen3.5-9B
+    api_key_env: VLLM_API_KEY
+    timeout_s: 60
+    data_policy: self_hosted
+    chat_template_kwargs:
+      enable_thinking: false
+    capabilities:
+      json_schema: false
+  rule_template:
+    type: template
+    data_policy: self_hosted
+roles:
+  answer: {primary: vllm_notice, fallbacks: [rule_template]}
+  answer_notice: {primary: vllm_notice, fallbacks: [rule_template]}
+circuit_breaker: {failures: 3, cooldown_s: 30}
