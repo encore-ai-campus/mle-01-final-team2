@@ -222,7 +222,33 @@ SINGLE_FIX_RULE = f"""
 # Q124 "공고 원문에서 사업주 가족에 대한 제한을 명시하지 않았으므로 … 지원 대상에 해당합니다"(없음을 근거로 한 결론),
 # Q044 임대료 질문에 "네, … 많은 신청 바랍니다"(관계없는 원문 문장). 앞의 것은 아래 SILENCE_INFERENCE로 문장을 빼고(남는 근거 문장이 없으면 거절),
 # 뒤의 것은 프롬프트로만 줄인다(관계없음을 정규식으로 가릴 수 없다). 무엇·얼마를 묻는데 "네,"로 시작하는 버릇(Q076·Q152)은 첫머리에서 뗀다.
-SILENCE_INFERENCE = re.compile(r"(?:명시|언급|기재|규정|적혀|나와)[^.!?。\n]{0,12}?않(?:았|았기|기)?\s*(?:으므로|므로|때문에|으니까|으니)")
+SILENCE_INFERENCE = re.compile(r"(?:명시|언급|기재|규정|적혀|나와)[^.!?。\n]{0,12}?(?:않(?:았|았기|기)?\s*(?:으므로|므로|때문에|으니까|으니)"
+                               r"|없\s*(?:으므로|으니|어서|기\s*때문))")
+# 없음을 근거로 한 결론(2026-12-22, 팀 검토 전). 위 규칙은 "…않았으므로"처럼 한 문장에 붙은 것만 잡아 기본 9B의 두 답이 통과했다:
+# Q064 "아니요, … 자부담금에 대한 언급이 없습니다"(없다고만 하고 '아니요'로 단정), Q072 "네, 무료입니다. … 비용 부담 항목은 명시되지 않았습니다".
+ABSENCE_END = re.compile(r"(?:명시|언급|기재|규정|안내|적혀|나와)[^.!?。\n]{0,12}?(?:않(?:았)?습니다|없(?:었)?습니다)[\s.]*$")
+YES_NO_LEAD = re.compile(r"^\s*(?:네|예|아니요|아니오)\s*[,.]")
+FREE_CLAIM = re.compile(r"(?:무료|무상)(?!\s*(?:가|이)?\s*(?:아니|아닙|아닌|여부|인지))")
+FREE_SOURCE = re.compile(r"무료|무상|전액|면제|0\s*원|(?:비용|부담금?|참가비|수수료|이용료)[^.\n]{0,8}없")
+
+
+def _plain(sentence: str) -> str:
+    """근거 표시를 뺀 문장."""
+    return CITATION.sub(" ", normalize_citations(sentence)).strip()
+
+
+def absence_conclusion(sentence: str) -> bool:
+    """'네,'·'아니요,'로 결론을 냈는데 내용은 '공고에 적혀 있지 않다'뿐인 문장."""
+    body = _plain(sentence)
+    return bool(YES_NO_LEAD.search(body) and ABSENCE_END.search(body))
+
+
+def unsupported_free(sentence: str, sources: list[str]) -> bool:
+    """무료라고 했는데 넘긴 원문 어디에도 무료·부담 없음을 뜻하는 말이 없다."""
+    body = _plain(sentence)
+    return bool(FREE_CLAIM.search(body)) and not ABSENCE_END.search(body) and not any(FREE_SOURCE.search(t or "") for t in sources)
+
+
 WH_QUESTION = re.compile(r"어떤|어떻게|어디|언제|얼마|몇|무엇|뭐|뭘|누가|누구")
 # 빠진 항목 원문 보충(2026-12-17 Reflection 보강, 팀 검토 전, NOTICE_QA_FILL_MISSING=0이면 끔).
 # 질문이 물은 항목(answer_check.unanswered)이 답에 없거나 "확인되지 않습니다"로만 나오면, 모델이 본 원문 구역 중
@@ -1493,8 +1519,12 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     shown.append(p)
                 pending.clear()
 
+            bad_lead = False  # 없음을 근거로 한 결론·근거 없는 "무료"로 첫 문장을 뺐다
+            # 물음이 하나면 그 결론이 답의 전부라 바로 거절한다. 둘 이상이면 그 문장만 빼고 나머지 물음의 답은 남긴다
+            one_question = len([x for x in re.split(r"[?？]", s.get("question", "")) if x.strip()]) <= 1
+
             def _take(sent: str, model_block: bool = False) -> str | None:
-                nonlocal cited_shown
+                nonlocal cited_shown, bad_lead
                 if single_fix and garbled(sent):  # 깨진 글: 내지 않고 근거 있는 문장으로도 세지 않는다
                     unsupported.append(sent)
                     return None
@@ -1502,6 +1532,16 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     # 규칙 12: 원문에 없음을 근거로 한 결론. 금지 표현처럼 원문을 옮기지 않고 빼기만 한다(모두 이러면 거절)
                     unsupported.append(sent)
                     return None
+                if single_fix and grounding_check:
+                    if absence_conclusion(sent) or unsupported_free(sent, [*src_text.values(), *titles]):
+                        if not shown and one_question:
+                            return "silence"
+                        unsupported.append(sent)
+                        bad_lead = bad_lead or not shown
+                        return None
+                    # 앞에서 낸 결론에 근거가 없고, 이어지는 문장도 '적혀 있지 않다'이다: 답이 되는 원문이 없다
+                    if not shown and ABSENCE_END.search(_plain(sent)) and (bad_lead or any(YES_NO_LEAD.search(p) for p in pending)):
+                        return "silence"
                 why = qa_output_guard(sent, known, s.get("question", ""), s.get("eligibility_verdicts"))
                 if why is None and verdict_conflict(sent, s.get("eligibility_verdicts")):
                     why = "contradiction"  # 판정 ELIGIBLE인데 '대상이 아닙니다' 등(기존 출력 가드가 못 보던 방향): 모순과 같게 다룬다
@@ -1669,6 +1709,11 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                         "failures": {**s.get("failures", {}), "answer": type(e).__name__}, "tools_used": ["answer"]}
             if h.usage:
                 _emit("usage", **h.usage)
+            if blocked == "silence":  # 화면에 나간 문장이 없을 때만 온다(_take)
+                out = await n_abstain_v2(s)
+                return {**out, "provider": h.provider, "fallback_depth": h.fallback_depth,
+                        "failures": {**s.get("failures", {}), "answer": "absence_as_abstain"},
+                        "tools_used": ["answer", *out.get("tools_used", [])]}
             if single_fix and not blocked and not dropped and not cited_shown:
                 # single: 근거 표시가 붙은 문장이 하나도 없다 = 답이 되는 원문이 없다(모델이 표지 대신 얼버무린 경우). 거절한다.
                 # 근거 없는 문장은 근거 있는 문장이 나올 때까지 잡아 두므로 아직 화면에 나간 것이 없다.

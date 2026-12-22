@@ -328,6 +328,53 @@ class TestSingleCall(unittest.TestCase):
         self.assertIn("중소기업입니다", text)
         self.assertNotIn("않으므로", text)
 
+    def _answer(self, question, *sentences):
+        """sentences의 {id}를 첫 근거 id로 바꿔 답변 모델이 쓴 것처럼 흘린다. (마지막 이벤트, 화면 글)"""
+        import re
+
+        def pieces(user):
+            cid = re.search(r'"id": "([^"]+)"', user).group(1)
+            return [x.replace("{id}", f"[{cid}]") + " " for x in sentences]
+
+        ev = run(self.build(StreamRouter(pieces)), question, notice_ids=["N1"])
+        return ev[-1], "".join(e.get("text", "") for e in ev if e["type"] == "token")
+
+    def test_absence_conclusion_becomes_abstain(self):
+        """'아니요, … 언급이 없습니다'(운영 모델 Q064): 뒤에 근거 문장이 있어도 거절한다."""
+        done, text = self._answer("운영 자금 받으면 자부담금 내야 해?", "아니요, 공고 원문에는 자부담금에 대한 언급이 없습니다.{id}",
+                                  "공고에 따르면 운영 자금을 지원합니다.{id}")
+        self.assertEqual((done["outcome"], done["reason_code"]), ("held", "NO_EVIDENCE"))
+        self.assertNotIn("아니요", text)
+
+    def test_free_claim_without_source_becomes_abstain(self):
+        """원문에 없는 '무료'(Q072): 근거 표시가 있든, 두 문장으로 나뉘든 화면에 나가지 않는다."""
+        for sents in (["네, 비용은 무료입니다.{id}", "이 사업은 무료로 운영 자금을 지원합니다.{id}"],
+                      ["네, 이 사업은 무료입니다.", "공고에 따르면 운영 자금을 지원하며, 별도의 비용 부담 항목은 명시되지 않았습니다.{id}"]):
+            with self.subTest(sents[0]):
+                done, text = self._answer("운영 자금 상담은 비용이 들어? 무료야?", *sents)
+                self.assertEqual((done["outcome"], done["reason_code"]), ("held", "NO_EVIDENCE"))
+                self.assertNotIn("무료입니다", text)
+
+    def test_absence_conclusion_keeps_answer_to_other_question(self):
+        """물음이 둘이면 결론 문장만 빼고 다른 물음의 답은 남긴다(Q026)."""
+        done, text = self._answer("신청하면 다 돼? 지원 내용은 뭐야?", "아니요, 모두 되는지는 공고에 명시되어 있지 않습니다.{id}",
+                                  "지원 내용은 운영 자금입니다.{id}")
+        self.assertEqual(done["outcome"], "answered")
+        self.assertNotIn("아니요", text)
+        self.assertIn("운영 자금입니다", text)
+
+    def test_absence_rule_patterns(self):
+        from agent.agents.notice_qa import absence_conclusion, unsupported_free
+
+        self.assertFalse(absence_conclusion("아니요, 온라인 신청은 공고에 안내되어 있지 않고 방문 접수 방식입니다."))  # 원문 내용이 결론
+        self.assertFalse(absence_conclusion("아니요, 신청 대상은 중소기업입니다."))
+        self.assertFalse(absence_conclusion("공고에는 운영 기간이 명시되어 있지 않습니다."))                       # 단정이 아니다
+        self.assertTrue(unsupported_free("교육은 무료입니다.", ["교육을 제공한다"]))
+        for src in ("참가비 무료", "교육비 전액 지원", "참가비 없음", "본인 부담금이 없다"):
+            self.assertFalse(unsupported_free("교육은 무료입니다.", [src]), src)
+        for sent in ("무료가 아닙니다.", "무료인지는 명시되어 있지 않습니다."):
+            self.assertFalse(unsupported_free(sent, ["교육을 제공한다"]), sent)
+
     @mock.patch.dict(os.environ, {"NOTICE_QA_GROUNDING_CHECK": "0"})  # 원문과 무관한 문장으로 '네,' 처리만 본다
     def test_leading_yes_removed_for_wh_question_only(self):
         """무엇·얼마를 묻는 질문에 붙인 첫머리 '네,'는 뗀다(운영 Q076·Q152). 예·아니요 질문은 그대로 둔다."""
