@@ -20,3 +20,8 @@ output "deploy_role_arn" {
   description = "GitHub Actions 배포 역할(읽기만)"
   value       = data.aws_iam_role.gha_deploy.arn
 }
+
+output "backup_bucket" {
+  description = "Supabase 덤프 보관 버킷(꺼져 있으면 null)"
+  value       = one(aws_s3_bucket.backup[*].bucket)
+}

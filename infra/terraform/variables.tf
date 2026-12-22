@@ -21,3 +21,27 @@ variable "root_volume_gb" {
   type        = number
   default     = 20
 }
+
+variable "enable_ebs_backup" {
+  description = "서버 디스크 매일 스냅샷(DLM). 비용이 생기므로 승인 뒤 terraform.tfvars에서 켠다"
+  type        = bool
+  default     = false
+}
+
+variable "ebs_backup_keep" {
+  description = "남길 스냅샷 수(하루 1개)"
+  type        = number
+  default     = 7
+}
+
+variable "enable_backup_bucket" {
+  description = "암호화한 Supabase 덤프를 둘 비공개 S3 버킷. 승인 뒤 terraform.tfvars에서 켠다"
+  type        = bool
+  default     = false
+}
+
+variable "backup_keep_days" {
+  description = "덤프 보관 일수. 지나면 S3가 지운다"
+  type        = number
+  default     = 14
+}
