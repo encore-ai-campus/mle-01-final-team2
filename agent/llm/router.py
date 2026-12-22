@@ -6,16 +6,18 @@
   1) 설정 파일 allow_external_roles: 배포에서 실제로 정하는 곳. 지금 [answer](2026-12-02 결정, 처리방침에 OpenAI 기재).
   2) LLM_ALLOW_EXTERNAL_ANSWER=1: 설정 파일이 막아 둔 경우에도 로컬 시험·평가에서만 켠다(2026-11-28). 끄는 값(0)은 아무것도 막지 않는다.
   3) LLM_DENY_EXTERNAL_ANSWER=1: 긴급 차단. 위 두 가지보다 우선해 answer를 외부로 보내지 않는다(설명은 vLLM 또는 규칙 템플릿).
+- 구조화 출력이 한 요청 안에서 연속 N회 형식 오류면 그 요청에서는 그 provider를 건너뛴다(2026-12-22). 요청 밖으로는 이어지지 않는다:
+  일부러 점검 모델의 출력을 깨뜨려 다른 사용자의 점검까지 끄지 못하게 한다.
 - 연속 N회 실패하면 cooldown_s 동안 그 provider를 건너뛰고, 시간이 지나면 한 건씩 다시 시도한다.
-- 장애 전환(2026-12-22, fix/llm-failover): 연결·시간 초과·게이트웨이 오류뿐 아니라 깨진 출력(스키마 검증 실패, 재시도 1회 뒤)과
-  기타 4xx(요청 형식·길이 초과)도 다음 provider로 넘긴다. 깨진 출력은 그 모델의 실패로 세고, 4xx는 요청 탓일 수 있어 세지 않는다.
-  넘길 곳은 늘 chain(role) 안이라 외부 모델을 막은 역할(answer·answer_notice 차단 구성)은 장애 전환으로도 외부로 가지 않는다.
-- 호스트 단위 차단: 호스트 장애(HostUnavailable: 연결 실패·시간 초과·502~504)는 provider 이름별 차단기와 별도로 호스트 차단기에도 센다.
-  같은 Pod의 vllm_primary·vllm_notice는 호스트 차단기를 함께 쓴다. 요청 범위(llm_request_scope) 안에서는 한 번 죽은 호스트를
-  그 요청이 끝날 때까지 다시 기다리지 않는다. 모델 하나만의 오류(404·429·500·깨진 출력)는 이름별 차단기에만 센다.
-- 요청 시간 상한(request_budget_s, 기본 120초, LLM_REQUEST_BUDGET_S, 0이면 끔): 요청 범위가 시작된 뒤 이 시간이 지나면 모델을 새로
-  부르지 않는다. 진행 중인 호출도 남은 시간까지만 기다린다(generate는 응답 전체, 스트림은 첫 토큰까지). 첫 토큰이 온 뒤의 생성은
-  끊지 않는다. 다 쓰면 규칙 템플릿(그 역할에 있으면)으로 끝내고, 없으면 AllProvidersFailed로 에이전트의 장애 처리로 간다.
+- 장애 전환(2026-12-22, fix/llm-failover): 기타 4xx(요청 형식·길이 초과, LLMError)도 생성·스트림 열기 모두 다음 provider로 넘긴다.
+  요청 탓일 수 있어 차단기에는 세지 않는다. 넘길 곳은 늘 chain(role) 안이라, 외부 모델을 막은 역할은 장애 전환으로도 외부로 가지 않는다.
+- 호스트 단위 차단: 호스트 장애(HostUnavailable: 연결 실패·서버 시간 초과·502~504)는 이름별 차단기와 함께 호스트 차단기에도 센다.
+  같은 Pod의 vllm_primary·vllm_notice는 호스트 차단기를 함께 쓰고, 쿨다운 뒤 회복 시도는 호스트 전체에서 한 건이다.
+  요청 범위(llm_request_scope) 안에서는 한 번 죽은 호스트를 그 요청이 끝날 때까지 다시 기다리지 않는다.
+  모델 하나만의 오류(404·429·500)는 이름별 차단기에만 센다.
+- 요청 시간 상한(request_budget_s, 기본 120초, LLM_REQUEST_BUDGET_S, 0이면 끔): 요청 범위 시작 뒤 이 시간이 지나면 모델을 새로
+  부르지 않는다. 진행 중인 호출도 남은 시간까지만 기다린다(generate는 응답 전체, 스트림은 첫 토큰까지). 상한 때문에 끊은 호출은
+  서버 장애가 아니므로 provider·호스트 실패로 세지 않는다. 다 쓰면 규칙 템플릿(그 역할에 있으면)으로 끝낸다.
 """
 from __future__ import annotations
 
@@ -56,6 +58,10 @@ DEFAULT_REQUEST_BUDGET_S = 120.0
 BUDGET_MARGIN_S = 0.05
 
 
+class BudgetExhausted(Exception):
+    """요청 시간 상한(request_budget_s) 때문에 라우터가 끊은 호출. 서버 장애가 아니다(차단기에 세지 않는다)."""
+
+
 @dataclass
 class _RequestScope:
     started: float
@@ -85,7 +91,8 @@ _LLM_METRICS: contextvars.ContextVar[dict[str, Any] | None] = contextvars.Contex
 @contextmanager
 def capture_llm_metrics(run_id: str | None = None, case_id: str | None = None):
     """Capture router calls for one service run; ContextVar isolates concurrent requests."""
-    metrics: dict[str, Any] = {"run_id": run_id, "case_id": case_id, "logical_calls": []}
+    metrics: dict[str, Any] = {"run_id": run_id, "case_id": case_id, "logical_calls": [],
+                               "_bad_output": {}, "_good_output": set(), "_bad_lock": asyncio.Lock()}
     token = _LLM_METRICS.set(metrics)
     try:
         yield metrics
@@ -298,23 +305,40 @@ class LLMRouter:
             self._breakers[name] = _Breaker(failures=b.failures, opened_at=self._clock())
 
     def status(self) -> dict[str, str]:
-        return {n: ("open" if self._open(n) or self._host_skip(self.providers[n]) else "closed") for n in self.providers}
+        return {n: ("open" if self._open(n) or self._host_blocked(self.providers[n]) else "closed") for n in self.providers}
 
     # ---------- 호스트·요청 상한 ----------
     @staticmethod
     def _host(p: Provider) -> str | None:
         return getattr(p, "host", None)
 
-    def _host_skip(self, p: Provider) -> bool:
-        """같은 호스트가 이 요청에서 이미 죽었거나 호스트 차단기가 열려 있으면 건너뛴다."""
+    def _host_open(self, host: str) -> bool:
+        """호스트 차단기가 막고 있는가(_open과 같은 규칙: 쿨다운 중이거나, 회복 시도 한 건이 진행 중)."""
+        b = self._host_breakers.get(host)
+        if b is None or b.opened_at is None:
+            return False
+        now = self._clock()
+        probing = b.probing and b.probe_at is not None and now - b.probe_at < self.cooldown_s
+        return probing or now - b.opened_at < self.cooldown_s
+
+    def _host_blocked(self, p: Provider) -> bool:
         host = self._host(p)
         if host is None:
             return False
         scope = _SCOPE.get()
-        if scope is not None and host in scope.hosts_down:
-            return True
-        b = self._host_breakers.get(host)
-        return b is not None and b.opened_at is not None and self._clock() - b.opened_at < self.cooldown_s
+        return (scope is not None and host in scope.hosts_down) or self._host_open(host)
+
+    def _host_acquire(self, p: Provider) -> tuple[bool, _Breaker | None]:
+        """(시도해도 되는가, 회복 시도 표식). 쿨다운이 끝난 호스트는 같은 호스트의 모든 provider를 통틀어 한 건만 보낸다."""
+        if self._host_blocked(p):
+            return False, None
+        host = self._host(p)
+        b = self._host_breakers.get(host) if host is not None else None
+        if b is None or b.opened_at is None:
+            return True, None
+        probe = _Breaker(failures=b.failures, opened_at=b.opened_at, probing=True, probe_at=self._clock())
+        self._host_breakers[host] = probe
+        return True, probe
 
     def _host_fail(self, p: Provider) -> None:
         host = self._host(p)
@@ -325,8 +349,8 @@ class LLMRouter:
             scope.hosts_down.add(host)
         b = self._host_breakers.setdefault(host, _Breaker())
         b.failures += 1
-        if b.failures >= self.fail_threshold:
-            b.opened_at = self._clock()  # 쿨다운 뒤 한 번 더 실패하면 바로 다시 열린다(failures가 남아 있음)
+        if b.failures >= self.fail_threshold:  # 회복 시도가 실패하면 failures가 남아 있어 바로 다시 열린다
+            self._host_breakers[host] = _Breaker(failures=b.failures, opened_at=self._clock())
 
     def _host_ok(self, p: Provider) -> None:
         host = self._host(p)
@@ -340,29 +364,36 @@ class LLMRouter:
             return None
         return self.request_budget_s - (time.monotonic() - scope.started)
 
-    def _skip(self, p: Provider) -> str | None:
-        """이번 시도를 건너뛸 까닭. 규칙 템플릿은 늘 쓴다."""
-        if p.kind == "template":
-            return None
-        if self._host_skip(p):
-            return "host_skipped"
+    def _budget_left(self, p: Provider) -> bool:
+        """규칙 템플릿은 늘 쓴다. 타이머가 몇 ms 일찍 깨도 끝난 것으로 본다(Windows 시계 15ms 단위)."""
         remaining = self._remaining()
-        if remaining is not None and remaining <= BUDGET_MARGIN_S:  # 타이머가 몇 ms 일찍 깨도 끝난 것으로 본다(Windows 시계 15ms 단위)
-            return "budget_exhausted"
-        return None
+        return p.kind == "template" or remaining is None or remaining > BUDGET_MARGIN_S
 
     async def _bounded(self, aw):
+        """남은 시간까지만 기다린다. 상한 때문에 끊으면 BudgetExhausted(서버 장애 아님), 호출 자체의 시간 초과는 그대로 올린다."""
         remaining = self._remaining()
         if remaining is None:
             return await aw
-        return await asyncio.wait_for(aw, timeout=max(remaining, 0.001))
+        try:
+            async with asyncio.timeout(max(remaining, 0.001)) as cm:
+                return await aw
+        except TimeoutError:
+            if cm.expired():
+                raise BudgetExhausted() from None
+            raise
 
     def _unavailable(self, p: Provider, lease: _Breaker | None, e: BaseException) -> str:
+        """서버 쪽 장애만 센다. 상한으로 끊은 호출(BudgetExhausted)은 여기로 오지 않는다."""
         self._fail(p.name, lease)
         if isinstance(e, (HostUnavailable, TimeoutError)):
             self._host_fail(p)
             return "host_unavailable"
         return "unavailable"
+
+    @staticmethod
+    def _host_release(probe: _Breaker | None) -> None:
+        if probe is not None:
+            probe.probing, probe.probe_at = False, None
 
     # ---------- 호출 ----------
     async def generate(self, role: str, messages: list[Message], schema: type[BaseModel] | None = None) -> Completion:
@@ -373,32 +404,57 @@ class LLMRouter:
         tried: list[str] = []
         attempts: list[dict[str, Any]] = []
         provider = None
+        request = _LLM_METRICS.get() if schema is not None else None
+        bad: dict[str, int] = request["_bad_output"] if request is not None else {}  # 이 요청에서 연속 형식 오류 수
+        good: set[str] = request["_good_output"] if request is not None else set()  # 마지막 구조화 출력이 맞았던 provider
+        bad_error: LLMOutputError | None = None
         usage = None
         try:
             with get_observer().child(f"llm.{role}", as_type="generation", input=messages,
                                       metadata={"role": role, "schema": schema.__name__ if schema else None}) as g:
                 last_err: LLMError | None = None
                 for depth, p in enumerate(self.chain(role)):
-                    if self._skip(p) is not None:
+                    if not self._budget_left(p) or self._host_blocked(p):
                         continue
-                    if (lease := self._acquire(p.name)) is None:
+                    # 이 요청에서 형식 오류가 났으면, 맞는 답을 낸 적 없는 provider는 한 번에 하나씩만 부른다
+                    # (문장 점검 여러 개가 한꺼번에 실패를 되풀이하지 않게). 맞는 답이 나오면 다시 함께 부른다.
+                    if locked := bool(bad) and p.name not in good:
+                        try:  # 차례를 기다리는 시간도 요청 상한 안이다(Lock은 취소돼도 잠긴 채 남지 않는다)
+                            await self._bounded(request["_bad_lock"].acquire())
+                        except BudgetExhausted:
+                            continue
+                        if p.name in good:
+                            request["_bad_lock"].release()
+                            locked = False
+                    host_ok, host_probe = (False, None) if bad.get(p.name, 0) >= self.fail_threshold else self._host_acquire(p)
+                    if not host_ok or (lease := self._acquire(p.name)) is None:
+                        self._host_release(host_probe)
+                        if locked:
+                            request["_bad_lock"].release()
                         continue
                     tried.append(p.name)
                     attempt_started = time.perf_counter() if metric is not None else 0.0
                     status = "success"
                     try:
                         c = await self._bounded(p.generate(messages, schema))
+                    except BudgetExhausted:  # 상한으로 끊음: 서버 실패로 세지 않는다
+                        status = "budget_exhausted"
+                        continue
                     except (ProviderUnavailable, TimeoutError) as e:
                         status = self._unavailable(p, lease, e)
                         last_err = e if isinstance(e, LLMError) else None
                         continue
-                    except LLMOutputError as e:  # 깨진 출력(재시도 1회 뒤): 그 모델의 실패로 세고 다음 provider로
+                    except LLMOutputError as e:
                         status = "output_error"
-                        self._fail(p.name, lease)
-                        last_err = e
+                        self._ok(p.name, lease)
+                        bad[p.name] = bad.get(p.name, 0) + 1
+                        good.discard(p.name)
+                        if bad[p.name] >= self.fail_threshold and request is not None:
+                            bad_error = e
+                            continue  # 이 요청에서는 그만 부르고 다음 provider에 맡긴다
                         g.update(level="WARNING", status_message="LLMOutputError", metadata={"provider": p.name, "tried": tried})
-                        continue
-                    except LLMError as e:  # 기타 4xx: 요청 탓일 수 있어 차단기에는 세지 않고 다음 provider로
+                        raise
+                    except LLMError as e:  # 기타 4xx(요청 형식·길이 초과): 요청 탓일 수 있어 차단기에는 세지 않고 다음 provider로
                         status = "request_error"
                         last_err = e
                         continue
@@ -409,30 +465,37 @@ class LLMRouter:
                         provider, usage = p.name, c.usage
                         self._ok(p.name, lease)
                         self._host_ok(p)
+                        if schema is not None:
+                            bad.pop(p.name, None)
+                            good.add(p.name)
                         g.update(model=c.model, output=c.text, usage_details=usage_details(c.usage),
                                  metadata={"provider": p.name, "fallback_depth": depth, "tried": tried, "parsed": c.parsed is not None})
                         return c
                     finally:
                         self._release(lease)
+                        self._host_release(host_probe)
+                        if locked:
+                            request["_bad_lock"].release()
                         if metric is not None:
                             attempts.append({"provider": p.name, "attempt": len(attempts) + 1,
                                              "elapsed_ms": round((time.perf_counter() - attempt_started) * 1000, 2),
                                              "status": status})
                 g.update(level="ERROR", status_message="AllProvidersFailed", metadata={"tried": tried})
-                if isinstance(last_err, LLMOutputError):  # 마지막 시도가 깨진 출력이면 그 사실을 그대로 알린다(요건 unparsed 등)
-                    raise LLMOutputError(f"{role}: 시도 {tried}") from last_err
+                if bad_error is not None:
+                    raise bad_error
                 raise AllProvidersFailed(f"{role}: 시도 {tried or '없음'}") from last_err
         finally:
             _finish_metric(metric, provider=provider, tried=tried, usage=usage, started=metric_started)
             if metric is not None:
                 metric["provider_attempts"] = attempts
 
-    async def open_stream(self, role: str, messages: list[Message]) -> StreamHandle:
+    async def open_stream(self, role: str, messages: list[Message], *, skip: set[str] | frozenset[str] = frozenset()) -> StreamHandle:
+        """skip: 이번 호출에서 건너뛸 provider(방금 깨진 글을 낸 모델)."""
         metric_started = time.perf_counter()
         metric = _metric_call(role, "stream", metric_started)
         tried: list[str] = []
         try:
-            h = await self._open_stream(role, messages, tried=tried)
+            h = await self._open_stream(role, messages, tried=tried, skip=skip)
         except BaseException:
             _finish_metric(metric, tried=tried, started=metric_started)
             raise
@@ -458,13 +521,15 @@ class LLMRouter:
         return h
 
     async def _open_stream(self, role: str, messages: list[Message], *,
-                           tried: list[str] | None = None) -> StreamHandle:
+                           tried: list[str] | None = None, skip: set[str] | frozenset[str] = frozenset()) -> StreamHandle:
         if tried is None:
             tried = []
         for depth, p in enumerate(self.chain(role)):
-            if self._skip(p) is not None:
+            if p.name in skip or not self._budget_left(p):
                 continue
-            if (lease := self._acquire(p.name)) is None:
+            host_ok, host_probe = self._host_acquire(p)
+            if not host_ok or (lease := self._acquire(p.name)) is None:
+                self._host_release(host_probe)
                 continue
             tried.append(p.name)
             if p.kind == "template":
@@ -479,19 +544,23 @@ class LLMRouter:
                 if first is None:
                     self._fail(p.name, lease)
                     continue
+                self._host_ok(p)  # 첫 토큰이 왔으면 호스트는 살아 있다(회복 시도 성공)
                 name = p.name
                 handle = StreamHandle(provider=name, fallback_depth=depth, degraded=False, tried=tried,
                                       usage=usage, _first=first, _rest=it,
-                                      _on_ok=lambda n=name, b=lease, pp=p: (self._ok(n, b), self._host_ok(pp)),
+                                      _on_ok=lambda n=name, b=lease: self._ok(n, b),
                                       _on_fail=lambda e, b=lease, pp=p: self._unavailable(pp, b, e),
                                       _on_release=lambda b=lease: self._release(b))
                 transferred = True
                 return handle
+            except BudgetExhausted:  # 상한으로 끊음: 서버 실패로 세지 않는다
+                pass
             except (ProviderUnavailable, TimeoutError) as e:
                 self._unavailable(p, lease, e)
             except LLMError:  # 기타 4xx: 첫 토큰 전이므로 다음 provider로 넘긴다(차단기에는 세지 않음)
                 pass
             finally:
+                self._host_release(host_probe)
                 if not transferred:
                     try:
                         if it is not None and (close := getattr(it, "aclose", None)) is not None:
@@ -601,7 +670,7 @@ def load_router(config_path: str | Path | None = None, env: Mapping[str, str] | 
     roles = {r: [v["primary"], *v.get("fallbacks", [])] for r, v in (cfg.get("roles") or {}).items()}
     cb = cfg.get("circuit_breaker") or {}
     allow = external_answer_roles(cfg, env)
-    # 요청 기다림 상한(초). 0이면 끈다. 근거는 config/models.yaml 주석
+    # 요청 시간 상한(초). 0이면 끈다. 근거는 config/models.yaml 주석
     budget = float(env.get("LLM_REQUEST_BUDGET_S", "") or cfg.get("request_budget_s", DEFAULT_REQUEST_BUDGET_S))
     return LLMRouter(providers, roles, fail_threshold=int(cb.get("failures", 3)), cooldown_s=float(cb.get("cooldown_s", 30)),
                      allow_external_roles=allow, request_budget_s=budget)

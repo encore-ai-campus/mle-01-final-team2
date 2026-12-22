@@ -139,6 +139,58 @@ class TestSingleCall(unittest.TestCase):
         self.assertNotIn("신청할 수 있습니다", text)          # 단정 문장만 뺀다
         self.assertNotIn("주관 기관이 판단합니다", text)       # 답 전체를 안전 문구로 바꾸지 않는다
 
+    def test_eligibility_claim_dropped_other_sentences_kept(self):
+        """평가 H012: '7년 미만' 조건인데 업력 7년 질문에 '신청 대상에 해당합니다'라고 단정했다. 단정 문장만 뺀다."""
+        import re
+
+        def pieces(user):
+            cid = re.search(r'"id": "([^"]+)"', user).group(1)
+            return [f"네, 신청 대상에 해당합니다[{cid}]. ", f"접수는 K-Startup 누리집에서 합니다[{cid}]. "]
+
+        ev = run(self.build(StreamRouter(pieces)), "업력이 7년이면 신청돼?", notice_ids=["N1"])
+        text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertEqual(ev[-1]["outcome"], "answered")
+        self.assertNotIn("해당합니다", text)
+        self.assertIn("누리집에서 합니다", text)          # 근거 있는 다른 문장은 남는다
+
+    def test_only_eligibility_claim_shows_source(self):
+        """평가 Q080: 단정 문장뿐인 답은 그 문장이 인용한 공고 원문을 그대로 보여 준다."""
+        import re
+
+        def pieces(user):
+            cid = re.search(r'"id": "([^"]+)"', user).group(1)
+            return [f"네, 신청 대상에 해당합니다[{cid}]. "]
+
+        ev = run(self.build(StreamRouter(pieces)), "예전에 지원받았는데 또 신청해도 돼?", notice_ids=["N1"])
+        text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+        self.assertNotIn("해당합니다", text)
+        self.assertIn("공고 원문을 그대로 옮깁니다", text)
+
+    def test_eligibility_claim_needs_eligible_verdict(self):
+        from agent.agents.notice_qa import qa_output_guard
+
+        cid, ok = "N1#eligibility_api:0", {"N1": {"verdict": "ELIGIBLE", "title": "공고"}}
+        for claim in ("네, 신청 대상에 해당합니다", "네, 농업회사법인은 신청 대상에 포함됩니다", "예, 창업기업도 신청 대상입니다"):
+            s = f"{claim}[{cid}]."
+            self.assertEqual(qa_output_guard(s, {cid}, "이거 넣을 수 있어?", None), "contradiction", s)
+            self.assertEqual(qa_output_guard(s, {cid}, "이거 넣을 수 있어?", {"N1": {"verdict": "NEEDS_CHECK"}}), "contradiction", s)
+            self.assertIsNone(qa_output_guard(s, {cid}, "이거 넣을 수 있어?", ok), s)
+        for fine in ("네, 피보험자 수가 5인 이상이면 신청 대상에 해당합니다", "지원 대상은 7년 미만 기업입니다", "네, 온라인으로 접수합니다"):
+            self.assertIsNone(qa_output_guard(f"{fine}[{cid}].", {cid}, "이거 넣을 수 있어?", None), fine)
+
+    def test_eligibility_claim_edge_cases(self):
+        """부정문·확인 안내·비용 항목은 남기고, 질문의 조건을 되풀이한 단정은 뺀다."""
+        from agent.agents.notice_qa import qa_output_guard
+
+        cid, q = "N1#eligibility_api:0", "업력이 7년이면 신청돼?"
+        for claim in ("네, 업력이 7년이면 신청 대상에 해당합니다", "네, 업력이 7년인 경우 신청 대상에 해당합니다",
+                      "업력이 7년이므로 신청 대상에 해당합니다", "신청 대상에 해당합니다", "네, 신청 자격을 충족합니다"):
+            self.assertEqual(qa_output_guard(f"{claim}[{cid}].", {cid}, q, None), "contradiction", claim)
+        for fine in ("네, 신청 대상에 해당하지 않습니다", "네, 휴업 중인 기업은 신청 대상에 포함되지 않습니다",
+                     "네, 신청 자격에 해당하는지는 공고 원문에서 확인해야 합니다", "네, 임차료도 지원 대상입니다",
+                     "네, 업력이 7년 미만이면 신청 대상에 해당합니다"):
+            self.assertIsNone(qa_output_guard(f"{fine}[{cid}].", {cid}, q, None), fine)
+
     def test_zero_based_numbered_citation(self):
         r = StreamRouter(lambda user: ["네, 운영 자금을 지원합니다[0]. ", "자세한 내용은 공고 원문에서 확인해 주세요."])
         ev = run(self.build(r), "지원 자금은 얼마인가요?", notice_ids=["N1"])

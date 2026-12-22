@@ -19,9 +19,8 @@ from langgraph.graph import END, START, StateGraph
 
 from .. import templates
 from ..guard_check import ordered_check, output_checker
-from ..guards import sentence_guard, split_sentences
+from ..guards import garbled, sentence_guard, split_sentences
 from ..llm import LLMError, LLMRouter
-from ..text_quality import GARBLED, sentence_check
 
 PROMPT_VERSION = "definition-v0.1"
 
@@ -271,16 +270,17 @@ def build_definition(
                 yield buf
 
         try:
-            async with aclosing(ordered_check(sentences(), sentence_check(lambda t: sentence_guard(t, known, False)), checker, stats)) as checked:
+            async with aclosing(ordered_check(sentences(), lambda t: "garbled" if garbled(t) else sentence_guard(t, known, False), checker, stats)) as checked:
                 async for sent, why in checked:
+                    if why == "garbled":  # 깨진 글은 모델 장애로 보고 정의 원문만 남긴다
+                        stream_error = why
+                        break
                     if why:
                         blocked = why
                         break
                     _emit("token", agent="definition", text=sent)
         except LLMError as e:
             stream_error = type(e).__name__
-        if blocked == GARBLED:  # 깨진 문장(장애 정답표 M07): 모델 장애와 같이 안내하고 정의 원문만 보인다(degraded)
-            blocked, stream_error = None, "garbled_output"
 
         if h.usage:
             _emit("usage", **h.usage)

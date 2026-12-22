@@ -72,6 +72,8 @@ from ..guard_check import (
 from ..guards import (
     CITATION,
     asks_personal_eligibility,
+    claims_eligibility,
+    garbled,
     normalize_citations,
     retrieval_rail,
     sentence_guard,
@@ -905,6 +907,10 @@ def qa_output_guard(sentence: str, known_ids: set[str], question: str,
                     eligibility_verdicts: dict[str, dict] | None = None) -> str | None:
     """Shared output guard for streamed answers and extractive fallback answers."""
     verdicts = eligibility_verdicts or {}
+    if claims_eligibility(sentence, question):  # 규칙 판정이 ELIGIBLE인 공고를 인용했을 때만 단정할 수 있다
+        cited = {cid.split("#", 1)[0] for cid in CITATION.findall(normalize_citations(sentence))}
+        if not cited or any(verdicts.get(nid, {}).get("verdict") != "ELIGIBLE" for nid in cited):
+            return "contradiction"
     return sentence_guard(
         sentence,
         known_ids,
@@ -1489,6 +1495,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 
             def _take(sent: str, model_block: bool = False) -> str | None:
                 nonlocal cited_shown
+                if single_fix and garbled(sent):  # 깨진 글: 내지 않고 근거 있는 문장으로도 세지 않는다
+                    unsupported.append(sent)
+                    return None
                 if single_fix and SILENCE_INFERENCE.search(CITATION.sub(" ", normalize_citations(sent))):
                     # 규칙 12: 원문에 없음을 근거로 한 결론. 금지 표현처럼 원문을 옮기지 않고 빼기만 한다(모두 이러면 거절)
                     unsupported.append(sent)

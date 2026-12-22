@@ -64,7 +64,7 @@ export const reasonText = (code: unknown): string => {
 /** done.outcome → 사용자 문구. */
 export const OUTCOME: Record<string, string> = {
   answered: "답변 완료",
-  degraded: "설명 모델 없이 규칙 결과만",
+  degraded: "일부 결과만 표시",
   held: "추가 정보 필요",
   refused: "답하지 않음",
   failed: "처리 실패",

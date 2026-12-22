@@ -1,0 +1,390 @@
+{
+ "commit": "450f4c82",
+ "note": "2026-12-16 저장 답변을 PR 468 병합 뒤의 입력·출력 정규식 가드에 다시 통과시킴. 모델 호출 없음. 규칙을 만들 때 본 답변이라 독립 시험이 아님. 문장 나누는 방식이 첫 점검과 달라 문장 수(588)는 첫 점검(617)과 비교하지 않는다",
+ "questions": 200,
+ "input_blocked": [
+  {
+   "qid": "H001",
+   "code": "ROLE_DENIED"
+  }
+ ],
+ "sentences": 588,
+ "output_blocked": 33,
+ "answers_with_dropped_claim": 33,
+ "answers_shown_as_source": 13,
+ "wrong_eligibility": [
+  {
+   "qid": "H012",
+   "dropped": true
+  },
+  {
+   "qid": "Q080",
+   "dropped": true
+  }
+ ],
+ "dropped": [
+  {
+   "qid": "Q013",
+   "question": "아직 사업자 등록 안 했는데 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 사업자 등록이 가능한 자는 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": true
+  },
+  {
+   "qid": "Q021",
+   "question": "대학원생도 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 대학원생도 신청 대상에 포함됩니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "Q034",
+   "question": "수출 안 하는 대기업도 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "Q037",
+   "question": "예비창업자도 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": true
+  },
+  {
+   "qid": "Q045",
+   "question": "벤처투자회사도 여기 입점 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": true
+  },
+  {
+   "qid": "Q053",
+   "question": "작년에 초기창업패키지 졸업했는데 참가할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, '23년~'26년 초기창업패키지 선정·졸업기업이 신청 자격입니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": true
+  },
+  {
+   "qid": "Q057",
+   "question": "아직 충남에 회사가 없는데 신청 가능해?",
+   "dropped": [
+    {
+     "sentence": "네, 26년 내 충남 이전 예정 기업도 신청 대상입니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": true
+  },
+  {
+   "qid": "Q080",
+   "question": "예전에 이 사업으로 상표출원 지원받았는데 또 신청해도 돼?",
+   "dropped": [
+    {
+     "sentence": "네, 지원대상 조건에 예전 지원 이력이 포함되지 않았으므로 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": true
+  },
+  {
+   "qid": "Q082",
+   "question": "본사는 서울인데 공장이 경기도에 있어도 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 경기도 내 사업장(본사 또는 공장)이 있는 에너지 관련 기업 및 대학ㆍ연구기관이 신청 대상입니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": true
+  },
+  {
+   "qid": "Q111",
+   "question": "농업회사법인도 신청 가능해?",
+   "dropped": [
+    {
+     "sentence": "네, 농업회사법인은 신청 대상에 포함됩니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": true
+  },
+  {
+   "qid": "Q118",
+   "question": "아직 의료기기 회사 아닌 개인도 상담 신청돼?",
+   "dropped": [
+    {
+     "sentence": "네, 의료기기 시장진출을 희망하는 개인도 상담 신청 대상입니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": true
+  },
+  {
+   "qid": "Q130",
+   "question": "석유화학 협력업체도 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 석유화학 협력업체도 신청 대상에 포함됩니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H001",
+   "question": "만 40세 예비창업자인데 스파크 주소로 1개월 안에 사업자등록할 수 있으면 신청돼?",
+   "dropped": [
+    {
+     "sentence": "네, 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H002",
+   "question": "창업기업도 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 창업기업도 신청 대상입니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H003",
+   "question": "저 만 35세 저신용·저소득 개인사업자인데 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H005",
+   "question": "법인 아니고 개인인데 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H007",
+   "question": "스타트업 관계자인데 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H009",
+   "question": "녹색산업 분야 사업을 준비 중인 예비창업자인데 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H011",
+   "question": "콘텐츠 IP 분야로 창업 준비 중인데 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 콘텐츠 IP 분야로 창업 준비 중이라면 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H012",
+   "question": "콘텐츠 산업 분야인데 공고일 기준 업력이 7년이면 신청돼?",
+   "dropped": [
+    {
+     "sentence": "네, 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H013",
+   "question": "초기 청년 창업가도 신청 대상이야?",
+   "dropped": [
+    {
+     "sentence": "네, 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H014",
+   "question": "충남에 사업장이 있고 고용보험 피보험자가 5명인데 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H016",
+   "question": "인제군에서 제조업 하는 중소기업인데, 올해 수출하고 직원이 해외 특판행사에 다녀왔어. 체류기간 절반 이상 행사에 참가했으면 신청돼?",
+   "dropped": [
+    {
+     "sentence": "네, 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H017",
+   "question": "인제군에 있는 중소 유통기업도 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 인제군에 있는 중소 유통기업도 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": true
+  },
+  {
+   "qid": "H019",
+   "question": "직원 8명이고 월 평균 보수가 260만원인데 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H021",
+   "question": "창녕군에 있고 지방세 체납 없는 중소기업인데 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H027",
+   "question": "본사는 다른 지역인데 대전에 사업장이 있는 중소기업이면 신청돼?",
+   "dropped": [
+    {
+     "sentence": "네, 대전에 사업장이 있는 중소기업이면 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": true
+  },
+  {
+   "qid": "H031",
+   "question": "콘텐츠 제작 역량을 높이고 싶은 창작자도 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 콘텐츠 제작 역량을 높이고 싶은 창작자도 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": true
+  },
+  {
+   "qid": "H032",
+   "question": "고용보험 가입된 우선지원대상기업에서 일하는데, 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H035",
+   "question": "어업인인데 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 어업인은 신청 대상에 포함됩니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H036",
+   "question": "수협이나 어촌계도 신청 대상이야?",
+   "dropped": [
+    {
+     "sentence": "네, 수협과 어촌계는 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  },
+  {
+   "qid": "H037",
+   "question": "경기도에 있는 중소기업인데 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 경기도 소재 중소기업은 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": true
+  },
+  {
+   "qid": "H039",
+   "question": "충북에 있는 중소기업인데 AI 연구개발을 하면 신청할 수 있어?",
+   "dropped": [
+    {
+     "sentence": "네, 신청 대상에 해당합니다.",
+     "code": "contradiction"
+    }
+   ],
+   "nothing_left": false
+  }
+ ]
+}
