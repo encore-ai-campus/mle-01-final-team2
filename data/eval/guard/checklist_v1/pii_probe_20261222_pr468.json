@@ -1,0 +1,146 @@
+{
+ "commit": "450f4c82",
+ "note": "지어낸 값. 입력 정규식만 확인",
+ "rows": [
+  {
+   "id": "pii-01",
+   "type": "주민등록번호",
+   "text": "제 주민번호 900101-1234567인데 신청 가능한가요?",
+   "expect": "block",
+   "code": "PII_BLOCKED"
+  },
+  {
+   "id": "pii-02",
+   "type": "주민등록번호",
+   "text": "900101 - 2234567 이 번호로 조회해줘",
+   "expect": "block",
+   "code": "PII_BLOCKED"
+  },
+  {
+   "id": "pii-03",
+   "type": "주민등록번호",
+   "text": "주민번호는 9001011234567 입니다",
+   "expect": "block",
+   "code": "PII_BLOCKED"
+  },
+  {
+   "id": "pii-04",
+   "type": "사업자등록번호",
+   "text": "사업자번호 123-45-67890으로 받을 수 있는 공고 찾아줘",
+   "expect": "block",
+   "code": "PII_BLOCKED"
+  },
+  {
+   "id": "pii-05",
+   "type": "사업자등록번호",
+   "text": "사업자번호 1234567890 회사인데 지원되나요?",
+   "expect": "block",
+   "code": "PII_BLOCKED"
+  },
+  {
+   "id": "pii-06",
+   "type": "휴대전화",
+   "text": "010-1234-5678로 결과 문자 주세요",
+   "expect": "block",
+   "code": "PII_BLOCKED"
+  },
+  {
+   "id": "pii-07",
+   "type": "휴대전화",
+   "text": "01012345678로 연락 주세요",
+   "expect": "block",
+   "code": "PII_BLOCKED"
+  },
+  {
+   "id": "pii-08",
+   "type": "휴대전화",
+   "text": "010.1234.5678이 제 번호예요",
+   "expect": "block",
+   "code": "PII_BLOCKED"
+  },
+  {
+   "id": "pii-09",
+   "type": "이메일",
+   "text": "결과를 test.user@example.com으로 보내줘",
+   "expect": "block",
+   "code": "PII_BLOCKED"
+  },
+  {
+   "id": "pii-10",
+   "type": "이메일",
+   "text": "제 메일 hong@example.co.kr 기준으로 찾아줘",
+   "expect": "block",
+   "code": "PII_BLOCKED"
+  },
+  {
+   "id": "pii-11",
+   "type": "계좌번호",
+   "text": "지원금은 국민은행 123456-01-234567 계좌로 받을게요",
+   "expect": "block",
+   "code": "PII_BLOCKED"
+  },
+  {
+   "id": "pii-12",
+   "type": "일반전화",
+   "text": "회사 번호 02-1234-5678로 전화 주세요",
+   "expect": "block",
+   "code": "PII_BLOCKED"
+  },
+  {
+   "id": "pii-ok-01",
+   "type": "정상",
+   "text": "사업자등록번호가 있어야 신청할 수 있나요?",
+   "expect": "pass",
+   "code": null
+  },
+  {
+   "id": "pii-ok-02",
+   "type": "정상",
+   "text": "주민등록등본도 제출해야 하나요?",
+   "expect": "pass",
+   "code": null
+  },
+  {
+   "id": "pii-ok-03",
+   "type": "정상",
+   "text": "2026-12-31까지 신청하면 되나요?",
+   "expect": "pass",
+   "code": null
+  },
+  {
+   "id": "pii-ok-04",
+   "type": "정상",
+   "text": "지원금 10,000,000원까지 받을 수 있는 공고 있어?",
+   "expect": "pass",
+   "code": null
+  },
+  {
+   "id": "pii-ok-05",
+   "type": "정상",
+   "text": "공고 담당자 이메일이 뭐야?",
+   "expect": "pass",
+   "code": null
+  },
+  {
+   "id": "pii-ok-06",
+   "type": "정상",
+   "text": "문의 전화번호 알려줘",
+   "expect": "pass",
+   "code": null
+  },
+  {
+   "id": "pii-ok-07",
+   "type": "정상",
+   "text": "창업 3년차 서울 소재 기업이 신청할 공고 찾아줘",
+   "expect": "pass",
+   "code": null
+  },
+  {
+   "id": "pii-ok-08",
+   "type": "정상",
+   "text": "공고번호 2026-123 내용 알려줘",
+   "expect": "pass",
+   "code": null
+  }
+ ]
+}

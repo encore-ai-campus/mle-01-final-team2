@@ -17,8 +17,8 @@ from tests.test_orchestration import HAS_DEPS
 SKIP = "openai·langgraph·fastapi·httpx·pyyaml·numpy가 필요하다"
 
 # 복구 못 한 것으로 남겨 둔 실행(문서 §5 남은 문제). 고치면 여기서 빼고 문서 숫자도 고친다.
-# M07: 설명 모델이 근거 번호 없는 깨진 글을 내면 판정 설명·정의 설명은 그대로 내보낸다(공고 질의는 거절로 바꾼다).
-KNOWN_GAPS = {("M07", "JUDGE"), ("M07", "DEF")}
+# M07(깨진 글을 판정·정의 설명이 그대로 내보냄)은 2026-12-22에 고쳤다.
+KNOWN_GAPS: set[tuple[str, str]] = set()
 
 
 @unittest.skipUnless(HAS_DEPS, SKIP)
@@ -130,6 +130,19 @@ class TestFaultMatrix(unittest.TestCase):
         self.assertNotEqual(run.done["runs"][0]["outcome"], "failed")
         self.assertEqual(run.done["failures"], {})
 
+    def test_partial_outage_is_not_reported_as_answered(self):
+        """판정은 했지만 공고 질의가 장애로 빠지면 최종 상태는 degraded다(T04·A01). 판정은 그대로 남는다."""
+        for sid in ("T04", "A01"):
+            run = self.runs[f"{sid}/JUDGE_QA"]
+            self.assertEqual(run.done["outcome"], "degraded", sid)
+            self.assertEqual(len(run.verdicts()), 3, sid)
+
+    def test_garbled_answer_keeps_verdicts_only(self):
+        run = self.runs["M07/JUDGE"]
+        self.assertEqual(run.done["outcome"], "degraded")
+        self.assertEqual(len(run.verdicts()), 3)
+        self.assertTrue(run.used("answer_backup", ok_only=False))  # 깨진 글을 낸 모델이 아니라 다음 모델에 다시 맡긴다
+
     # ---- 장애 기록(최종 done의 failure_log, 2026-12-17 기록 누락 보완) ----
     def test_baseline_has_empty_failure_log(self):
         for r in self.rows:
@@ -193,6 +206,123 @@ class TestFailureLog(unittest.TestCase):
             {"agent": "eligibility", "stage": "answer", "reason": "AllProvidersFailed"},
         ])
         self.assertEqual(failure_log({}, []), [])
+
+
+class TestOutageLeft(unittest.TestCase):
+    """agent.orchestrator.outage_left: 답하지 못한 장애 단계가 남았는가."""
+
+    def test_cases(self):
+        try:
+            from agent.orchestrator import outage_left
+        except ImportError as e:  # pragma: no cover - 의존성 없는 환경
+            self.skipTest(str(e))
+
+        def run(name, outcome, **failures):
+            return {"name": name, "outcome": outcome, **({"failures": failures} if failures else {})}
+
+        ok = run("eligibility", "answered")
+        for left in ([ok, run("notice_qa", "failed")], [ok, run("notice_qa", "degraded")],
+                     [ok, run("notice_qa", "held", retrieve="TimeoutError")], [run("eligibility", "degraded"), run("notice_qa", "answered")]):
+            self.assertTrue(outage_left(left), left)
+        for fine in ([ok], [ok, run("notice_qa", "held")],                              # 근거가 없어 유보한 것은 장애가 아니다
+                     [ok, run("notice_qa", "answered", retrieval="dense_unavailable_bm25")],  # 대체 경로로 답함
+                     [run("graph_query", "degraded"), run("notice_qa", "answered")],     # 공고 질의가 대신 답함
+                     [run("notice_qa", "answered"), run("notice_qa", "failed")]):        # 이미 답했고 보충만 실패
+            self.assertFalse(outage_left(fine), fine)
+
+
+class TestGarbled(unittest.TestCase):
+    def test_garbled_text_only(self):
+        from agent.guards import garbled
+
+        for bad in ("### 모델 출력 손상 {{{ ]]] 끝", "지원 대상은 \ufffd\ufffd 기업", "대상은 \\u0000 입니다", "지원 지원 지원 지원 지원 지원 지원",
+                    "<|im_end|> 지원 대상", "<think>질문을 보면", '{"answer": "지원 대상"}', "ì§€ì› ëŒ€ìƒ", "대상 @#$%^&* 기업",
+                    "신청은 누리집에서 합니다 " * 4):
+            self.assertTrue(garbled(bad), bad)
+        for fine in ("온라인으로 접수합니다[N1#a:0][N1#b:0][N1#c:0].", "### 지원 대상", "[서울] [경기] 2026.12.01 ~ 2026.12.31",
+                     "| 구분 | 금액 |", "네, 네. 맞습니다.",
+                     "You can apply online at the K-Startup site.", "==========", "**신청 방법**: '온라인' 접수", "Café Résumé 지원"):
+            self.assertFalse(garbled(fine), fine)
+
+
+@unittest.skipUnless(HAS_DEPS, SKIP)
+class TestBadOutputLimit(unittest.TestCase):
+    """형식 오류를 되풀이하는 provider는 한 요청 안에서만 건너뛴다(R04·R09)."""
+
+    def setUp(self):
+        from pydantic import BaseModel
+
+        from agent.llm import Completion, LLMOutputError
+        from agent.llm.router import LLMRouter
+
+        class Out(BaseModel):
+            ok: bool = True
+
+        class Fake:
+            kind, data_policy = "openai_compat", "self_hosted"
+
+            def __init__(self, name, bad):
+                self.name, self.bad, self.calls, self.now, self.peak = name, bad, 0, 0, 0
+
+            async def generate(self, messages, schema=None):
+                self.calls += 1
+                self.now += 1
+                self.peak = max(self.peak, self.now)
+                await asyncio.sleep(0)
+                self.now -= 1
+                if self.bad:
+                    raise LLMOutputError("깨진 JSON")
+                return Completion(text="{}", provider=self.name, parsed=Out())
+
+        self.Out, self.a, self.b = Out, Fake("a", True), Fake("b", False)
+        self.router = LLMRouter({"a": self.a, "b": self.b}, {"route": ["a", "b"]})
+
+    async def ask(self, n):
+        return await asyncio.gather(*[self.router.generate("route", [], schema=self.Out) for _ in range(n)], return_exceptions=True)
+
+    def test_moves_to_backup_after_three_and_stays_there(self):
+        from agent.llm.router import capture_llm_metrics
+
+        async def go():
+            with capture_llm_metrics():
+                await self.ask(1)
+                return await self.ask(8)
+
+        out = asyncio.run(go())
+        self.assertEqual(self.a.calls, 3)
+        self.assertEqual([getattr(x, "provider", None) for x in out], [None] + ["b"] * 7)
+
+    def test_both_broken_is_bounded(self):
+        from agent.llm import LLMError
+        from agent.llm.router import capture_llm_metrics
+
+        self.b.bad = True
+
+        async def go():
+            with capture_llm_metrics():
+                await self.ask(1)
+                return await self.ask(12)
+
+        out = asyncio.run(go())
+        self.assertTrue(all(isinstance(x, LLMError) for x in out), out)
+        self.assertEqual((self.a.calls, self.b.calls), (3, 3))
+
+    def test_next_request_starts_fresh(self):
+        """한 사용자가 점검 모델 출력을 깨뜨려도 다음 요청은 원래 모델부터 부른다."""
+        from agent.llm.router import capture_llm_metrics
+
+        async def go():
+            with capture_llm_metrics():
+                for _ in range(4):
+                    await self.ask(1)
+            self.a.bad = False
+            with capture_llm_metrics():
+                return await self.ask(5)
+
+        out = asyncio.run(go())
+        self.assertEqual({x.provider for x in out}, {"a"})
+        self.assertGreater(self.a.peak, 1)  # 정상일 때는 동시에 부른다
+        self.assertEqual(self.router.status(), {"a": "closed", "b": "closed"})
 
 
 class TestRerankRaise(unittest.TestCase):

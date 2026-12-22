@@ -973,6 +973,21 @@ def forbidden_output(text: str) -> bool:
     return False
 
 
+# 2026-12-22: 모델 출력이 손상된 문장(장애 골든셋 M07). docs/EVAL_깨진설명_판별기준_후보_20261217.md의 C2~C5를 문장 단위로 옮겼다.
+# C1(한글 비율 30% 미만)은 영어로 답한 정상 문장까지 막아 쓰지 않고, 대신 인코딩이 깨진 라틴 글자 뭉치를 본다.
+_GARBLED = re.compile(
+    r"[\ufffd\x00-\x08\x0b\x0c\x0e-\x1f]|\\u[0-9a-fA-F]{4}|"                    # C3 글자 깨짐
+    r"(?:[À-ÿ][\u0080-\u00bf\u0152-\u0192\u2010-\u2122].{0,3}){2}|"              # 인코딩 깨짐(ì§€ì›)
+    r"[{}\[\]]{3,}|(?!(\S)\1{5})[@#$%^&*<>{}\[\]\\|~`+=]{6,}|"                    # C2 기호 폭주(같은 기호로 그은 줄은 제외)
+    r"([가-힣]{1,6})(?:\s*\2){5,}|(\S.{11,60}?)(?:\s*\3){3,}|"                    # C4 되풀이
+    r"<\|\w+|</?think>|^\s*\{\s*\"")                                             # C5 특수 토큰·JSON
+
+
+def garbled(sentence: str) -> bool:
+    """사용자에게 보이면 안 되는 깨진 모델 출력인가."""
+    return bool(_GARBLED.search(CITATION.sub(" ", normalize_citations(sentence))[:3000]))
+
+
 def sentence_guard(sentence: str, known_ids: set[str], any_eligible: bool,
                    notice_verdicts: dict[str, dict] | None = None, *,
                    personal_eligibility_question: bool = False) -> str | None:

@@ -73,6 +73,7 @@ from ..guards import (
     CITATION,
     asks_personal_eligibility,
     claims_eligibility,
+    garbled,
     normalize_citations,
     retrieval_rail,
     sentence_guard,
@@ -1494,6 +1495,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 
             def _take(sent: str, model_block: bool = False) -> str | None:
                 nonlocal cited_shown
+                if single_fix and garbled(sent):  # 깨진 글: 내지 않고 근거 있는 문장으로도 세지 않는다
+                    unsupported.append(sent)
+                    return None
                 if single_fix and SILENCE_INFERENCE.search(CITATION.sub(" ", normalize_citations(sent))):
                     # 규칙 12: 원문에 없음을 근거로 한 결론. 금지 표현처럼 원문을 옮기지 않고 빼기만 한다(모두 이러면 거절)
                     unsupported.append(sent)

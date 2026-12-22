@@ -498,6 +498,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             outcome = s.get("outcome") or "refused"
         else:
             outcome = next((o for o in ("answered", "degraded", "held", "refused", "failed") if o in outs), "held")
+            if outcome == "answered" and outage_left(runs):  # 한 단계는 답했지만 다른 단계가 장애로 빠졌다
+                outcome = "degraded"
         reason = s.get("reason_code") if not runs else runs[-1].get("reason_code")  # 마지막 단계의 사유(앞 단계 사유는 runs에 남는다)
         prov = next((r for r in runs if r.get("provider")), {})
         _emit("done", outcome=outcome, reason_code=reason, tools_used=s.get("tools_used", []), agents=[r["name"] for r in runs],
@@ -521,6 +523,18 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
     g.add_edge("reply_template", "finalize")
     g.add_edge("finalize", END)
     return g.compile()
+
+
+def outage_left(runs: list[dict]) -> bool:
+    """장애로 답하지 못한 단계가 남았는가. 다른 단계가 대신 답했으면 남지 않은 것으로 본다(2026-12-22 장애 골든셋 T04·A01).
+
+    근거를 찾았는데 없어서 유보한 것(held)은 장애가 아니다. 검색 자체가 실패해 유보한 것(failures.retrieve)만 센다."""
+    ok = {r.get("name") for r in runs if r.get("outcome") == "answered"}
+    for r in runs:
+        down = r.get("outcome") in ("failed", "degraded") or (r.get("outcome") == "held" and "retrieve" in (r.get("failures") or {}))
+        if down and r.get("name") not in ok and not (r.get("name") == "graph_query" and "notice_qa" in ok):
+            return True
+    return False
 
 
 def failure_log(failures: dict, runs: list[dict]) -> list[dict]:
