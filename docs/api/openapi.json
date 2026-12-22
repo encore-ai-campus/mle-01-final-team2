@@ -1,0 +1,7035 @@
+{
+ "components": {
+  "schemas": {
+   "AlertSettingsIn": {
+    "properties": {
+     "condition_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "새 공고 알림을 거를 저장 조건(user_conditions.id): 다른 시도·신청 불가 공고를 뺀다. 없으면 거르지 않는다",
+      "title": "Condition Id"
+     },
+     "deadline_days": {
+      "default": 3,
+      "description": "관심 공고 마감 며칠 전부터 알릴지(1~30)",
+      "maximum": 30.0,
+      "minimum": 1.0,
+      "title": "Deadline Days",
+      "type": "integer"
+     },
+     "email_enabled": {
+      "default": false,
+      "title": "Email Enabled",
+      "type": "boolean"
+     },
+     "new_notices": {
+      "default": false,
+      "title": "New Notices",
+      "type": "boolean"
+     }
+    },
+    "title": "AlertSettingsIn",
+    "type": "object"
+   },
+   "ApplicantProfile": {
+    "additionalProperties": false,
+    "description": "신청자 조건. 비워 둔 값(None)은 '모름'이며 '제한 없음'으로 보지 않는다.",
+    "properties": {
+     "applicant_origin": {
+      "anyOf": [
+       {
+        "enum": [
+         "DOMESTIC",
+         "FOREIGN"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "신청 주체의 국내·외 구분",
+      "title": "Applicant Origin"
+     },
+     "applicant_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "신청 대상 유형. 여러 개면 하나라도 맞으면 충족(A-5)",
+      "title": "Applicant Type"
+     },
+     "birth_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "대표자 생년월일. 넣으면 만 나이를 기준일로 계산(A-4)",
+      "title": "Birth Date"
+     },
+     "business_age_years": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "업력(년)",
+      "title": "Business Age Years"
+     },
+     "business_start_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "사업 개시일. 넣으면 업력을 기준일로 정확히 계산(A-2)",
+      "title": "Business Start Date"
+     },
+     "business_types": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 20,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "사업 형태(협동조합·소셜벤처기업 등). 하나라도 맞으면 충족, 빈 목록은 '해당 없음'(G-2)",
+      "title": "Business Types"
+     },
+     "certifications": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 20,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "보유 인증·확인(벤처기업·이노비즈·기업부설연구소, 사회적기업·마을기업·자활기업과 그 예비 등). 빈 목록은 '해당 없음'(G-2)",
+      "title": "Certifications"
+     },
+     "employees": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "상시 근로자 수(G-2)",
+      "title": "Employees"
+     },
+     "fact_contract": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProfileFactContract"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "founder_age": {
+      "anyOf": [
+       {
+        "maximum": 120.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "대표자 만 나이",
+      "title": "Founder Age"
+     },
+     "individual_career_years": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "개인 신청자의 확인된 관련 경력 연수. 기업 업력과 별도 입력",
+      "title": "Individual Career Years"
+     },
+     "industry_sectors": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 20,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "신청 기업의 명시된 산업 분야",
+      "title": "Industry Sectors"
+     },
+     "market_entry_intent": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "한국 내 창업 또는 한국 시장 진출 의향",
+      "title": "Market Entry Intent"
+     },
+     "pre_founder": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "사업자등록 전 예비창업자",
+      "title": "Pre Founder"
+     },
+     "region": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "사업장 소재지 개념 ID (예: REGION:1127000000)",
+      "title": "Region"
+     },
+     "revenue_krw": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "최근 결산연도 매출액(원)(G-2)",
+      "title": "Revenue Krw"
+     },
+     "sme_cert_valid_until": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "중소기업확인서 유효기간 끝나는 날(선택). 기준일 전에 끝나면 확인서 없음(중소기업 예정)으로 본다",
+      "title": "Sme Cert Valid Until"
+     },
+     "sme_facts": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "중소기업 상세 입력(선택): 업종 코드·평균매출액·자산총액·독립성 등",
+      "title": "Sme Facts"
+     },
+     "sme_status": {
+      "anyOf": [
+       {
+        "enum": [
+         "certified",
+         "expected"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "certified=중소기업확인서 보유, expected=중소기업 예정(확인서 없음) (E-5)",
+      "title": "Sme Status"
+     },
+     "support_history": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/SupportHistoryRecord"
+        },
+        "maxItems": 500,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "신청·선정·수혜 지원 이력. 미입력은 이력 없음으로 간주하지 않음",
+      "title": "Support History"
+     },
+     "support_history_complete": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "전체 사업·수혜 대상·기간에 걸쳐 지원 이력을 완전하게 확인했는지 여부",
+      "title": "Support History Complete"
+     }
+    },
+    "title": "ApplicantProfile",
+    "type": "object"
+   },
+   "ChatRequest": {
+    "properties": {
+     "agent": {
+      "default": "auto",
+      "description": "auto면 오케스트레이터가 고른다. 아니면 그 에이전트만 실행",
+      "enum": [
+       "auto",
+       "eligibility",
+       "notice_qa",
+       "definition",
+       "graph_query"
+      ],
+      "title": "Agent",
+      "type": "string"
+     },
+     "ask_count": {
+      "default": 0,
+      "description": "이미 되물은 횟수(최대 2회)",
+      "maximum": 2.0,
+      "minimum": 0.0,
+      "title": "Ask Count",
+      "type": "integer"
+     },
+     "history": {
+      "description": "앞 대화(오래된 것부터). 최근 6개 메시지(3턴)만, 메시지당 500자까지 쓴다. 사용자 턴에도 입력 가드를 걸어 걸린 턴은 버린다. 계획·경로 결정, 지시어 해소('그 공고'), 공고 질의 재작성에만 쓴다",
+      "items": {
+       "$ref": "#/components/schemas/HistoryTurn"
+      },
+      "title": "History",
+      "type": "array"
+     },
+     "include_closed": {
+      "default": false,
+      "title": "Include Closed",
+      "type": "boolean"
+     },
+     "last_notice_ids": {
+      "description": "앞 답변이 가리킨 공고 id(인용·판정 순). '그 공고'·'거기' 같은 지시어를 이 공고로 푼다",
+      "items": {
+       "type": "string"
+      },
+      "title": "Last Notice Ids",
+      "type": "array"
+     },
+     "notice_id": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "특정 공고를 지목하면 검색 없이 그 공고만 판정",
+      "title": "Notice Id"
+     },
+     "profile": {
+      "$ref": "#/components/schemas/ApplicantProfile",
+      "description": "조건 폼 입력(범주형)"
+     },
+     "question": {
+      "description": "질문. 개인정보(번호·연락처)는 넣지 않는다",
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+     },
+     "top": {
+      "default": 5,
+      "maximum": 20.0,
+      "minimum": 1.0,
+      "title": "Top",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "question"
+    ],
+    "title": "ChatRequest",
+    "type": "object"
+   },
+   "ChecklistItem": {
+    "properties": {
+     "also": {
+      "default": [],
+      "description": "같은 문장이 함께 해당하는 다른 종류",
+      "items": {
+       "type": "string"
+      },
+      "title": "Also",
+      "type": "array"
+     },
+     "kind": {
+      "enum": [
+       "age",
+       "region",
+       "business_age",
+       "industry",
+       "company_size",
+       "exclusion"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "description": "화면 표시용 종류 이름(나이, 지역(소재지·거주지) …)",
+      "title": "Label",
+      "type": "string"
+     },
+     "parsed": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "나이 범위를 읽었으면 {min, min_inclusive, max, max_inclusive}",
+      "title": "Parsed"
+     },
+     "profile_field": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "견줘 볼 프로필 필드 이름(founder_age, region …). 제외 대상은 null",
+      "title": "Profile Field"
+     },
+     "section": {
+      "title": "Section",
+      "type": "string"
+     },
+     "source_chunk_id": {
+      "description": "문장이 나온 원문 구역(청크) ID. N-02 sections의 chunk_id와 같다",
+      "title": "Source Chunk Id",
+      "type": "string"
+     },
+     "text": {
+      "description": "원문 문장(200자까지)",
+      "title": "Text",
+      "type": "string"
+     },
+     "user_value_hint": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "사용자가 입력한 값(또는 미입력 안내). 충족 여부가 아니다",
+      "title": "User Value Hint"
+     }
+    },
+    "required": [
+     "kind",
+     "label",
+     "text",
+     "source_chunk_id",
+     "section"
+    ],
+    "title": "ChecklistItem",
+    "type": "object"
+   },
+   "ClarifyRequest": {
+    "properties": {
+     "answers": {
+      "additionalProperties": true,
+      "default": {},
+      "description": "ApplicantProfile 필드 이름 → 값. 이번 판정에만 쓰고 저장하지 않는다",
+      "title": "Answers",
+      "type": "object"
+     },
+     "evaluation_id": {
+      "maxLength": 80,
+      "title": "Evaluation Id",
+      "type": "string"
+     },
+     "notice_id": {
+      "maxLength": 80,
+      "title": "Notice Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "evaluation_id",
+     "notice_id"
+    ],
+    "title": "ClarifyRequest",
+    "type": "object"
+   },
+   "ConditionResult": {
+    "properties": {
+     "attribute": {
+      "title": "Attribute",
+      "type": "string"
+     },
+     "cond_id": {
+      "title": "Cond Id",
+      "type": "string"
+     },
+     "evidence": {
+      "default": "",
+      "title": "Evidence",
+      "type": "string"
+     },
+     "flags": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Flags",
+      "type": "array"
+     },
+     "path": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Path"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "SATISFIED",
+       "UNSATISFIED",
+       "UNKNOWN"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "strength": {
+      "title": "Strength",
+      "type": "string"
+     }
+    },
+    "required": [
+     "cond_id",
+     "attribute",
+     "status",
+     "strength",
+     "reason"
+    ],
+    "title": "ConditionResult",
+    "type": "object"
+   },
+   "DeleteRequest": {
+    "properties": {
+     "confirm": {
+      "default": "",
+      "title": "Confirm",
+      "type": "string"
+     }
+    },
+    "title": "DeleteRequest",
+    "type": "object"
+   },
+   "DraftRequest": {
+    "properties": {
+     "company_facts": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "항목 이름(또는 주제) → 사용자가 쓴 회사·사업 설명. 예: {'주요 제품': '...', '사업 아이템': '...'}. 서술 항목은 이 내용만 근거로 쓴다",
+      "title": "Company Facts",
+      "type": "object"
+     },
+     "examples": {
+      "default": true,
+      "description": "조건·회사 정보로 못 채운 빈칸에 공고에 맞춘 작성 예시(EXAMPLE)를 넣는다",
+      "title": "Examples",
+      "type": "boolean"
+     },
+     "extra_fields": {
+      "description": "fill-preview가 양식에서 더 찾은 칸(항목 목록이 놓친 칸, 2026-12-16)",
+      "items": {
+       "$ref": "#/components/schemas/UploadedField"
+      },
+      "maxItems": 60,
+      "title": "Extra Fields",
+      "type": "array"
+     },
+     "form": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/UploadedForm"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "올린 양식(forms/parse 결과). 주면 form_id 대신 이것을 쓴다"
+     },
+     "form_id": {
+      "default": "",
+      "description": "공고 첨부 양식 ID(N-04). form을 주면 비워도 된다",
+      "maxLength": 200,
+      "title": "Form Id",
+      "type": "string"
+     },
+     "notice_id": {
+      "maxLength": 80,
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "profile": {
+      "$ref": "#/components/schemas/ApplicantProfile"
+     },
+     "review": {
+      "default": true,
+      "description": "검토 모델로 규칙 결과를 고친다. 양식 화면을 처음 띄울 때는 끈다(속도)",
+      "title": "Review",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "notice_id"
+    ],
+    "title": "DraftRequest",
+    "type": "object"
+   },
+   "EligibilityRequest": {
+    "properties": {
+     "full_list": {
+      "default": false,
+      "description": "공고 찾기 화면용(2026-12-17): 조건 미충족 공고도 결과 맨 뒤에 넣는다(다른 시도 공고는 include_other_regions를 따른다). 결과는 목록용으로 줄인다(unparsed_text·requirements·조건 evidence/path/flags 비움, 조건 미충족 공고는 checklist 없음)",
+      "title": "Full List",
+      "type": "boolean"
+     },
+     "include_closed": {
+      "default": false,
+      "title": "Include Closed",
+      "type": "boolean"
+     },
+     "include_other_regions": {
+      "default": false,
+      "description": "지역 검색 필터(결정 C-6 ②)를 끄고 다른 시도 공고도 결과 맨 뒤에 넣는다. 기본은 프로필 지역과 다른 특정 시도 공고를 뺀다(판정은 그대로)",
+      "title": "Include Other Regions",
+      "type": "boolean"
+     },
+     "individual_filter": {
+      "anyOf": [
+       {
+        "enum": [
+         "strict",
+         "loose"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "개인(예비창업자) 신청자 거르기(2026-12-03 사용자 결정, 팀 검토 전). strict: 신청 대상·예비창업자 조건이 충족인 공고만, loose: 미충족인 공고만 뺀다(확인 필요 포함). 판정은 그대로, 결과를 top으로 자르기 전에 거른다",
+      "title": "Individual Filter"
+     },
+     "profile": {
+      "$ref": "#/components/schemas/ApplicantProfile"
+     },
+     "question": {
+      "default": "",
+      "description": "검색어(선택). 비우면 판정만 한다",
+      "maxLength": 500,
+      "title": "Question",
+      "type": "string"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "enum": [
+         "BIZINFO",
+         "KSTARTUP"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "top": {
+      "default": 10,
+      "maximum": 2000.0,
+      "minimum": 1.0,
+      "title": "Top",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "profile"
+    ],
+    "title": "EligibilityRequest",
+    "type": "object"
+   },
+   "EligibilityResponse": {
+    "properties": {
+     "basic_met_count": {
+      "default": 0,
+      "description": "counts.NEEDS_CHECK 중 '기본 조건 충족 · 개별 조건 확인' 공고 수",
+      "title": "Basic Met Count",
+      "type": "integer"
+     },
+     "candidates": {
+      "title": "Candidates",
+      "type": "integer"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Counts",
+      "type": "object"
+     },
+     "evaluated": {
+      "title": "Evaluated",
+      "type": "integer"
+     },
+     "evaluation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "판정 ID(명세 §5.0). 공고ID 없이 프로필·데이터 버전으로 정해지는 결정적 ID",
+      "title": "Evaluation Id"
+     },
+     "excluded_other_region": {
+      "default": 0,
+      "description": "지역 검색 필터로 뺀 다른 시도 공고 수(region_filter.excluded_other_region과 같다)",
+      "title": "Excluded Other Region",
+      "type": "integer"
+     },
+     "individual_filter": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "개인 신청자 거르기를 썼을 때: mode(strict/loose), excluded(뺀 공고 수)",
+      "title": "Individual Filter"
+     },
+     "input_layer": {
+      "description": "판정에 쓴 데이터 층(cleaned / parsed)",
+      "title": "Input Layer",
+      "type": "string"
+     },
+     "meta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ResponseMeta"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "명세 §2.1 공통 meta(수집 시각·버전·면책 문구)"
+     },
+     "missing_inputs": {
+      "default": [],
+      "description": "'기본 조건 확인 필요' 공고에서 비어 있는 내 조건: {field, notices}(많은 순). field는 프로필 입력 이름(region_detail = 시·군·구)",
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Missing Inputs",
+      "type": "array"
+     },
+     "reason_codes": {
+      "default": [],
+      "description": "후보 0건이면 NO_MATCH(EX-01). 질문 주제에 맞는 공고가 없어 비웠으면 NO_TOPIC_MATCH도 붙는다",
+      "items": {
+       "type": "string"
+      },
+      "title": "Reason Codes",
+      "type": "array"
+     },
+     "region_filter": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "지역 검색 필터(C-6 ②): applied, user_sido, user_sido_label, include_other_regions, other_region, other_region_counts, excluded_other_region",
+      "title": "Region Filter"
+     },
+     "relax_hints": {
+      "default": [],
+      "description": "후보 0건일 때 풀면 후보가 생기는 조건: {field, label, candidates}. 지역 검색 필터로 비었으면 field=include_other_regions",
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Relax Hints",
+      "type": "array"
+     },
+     "results": {
+      "items": {
+       "$ref": "#/components/schemas/NoticeVerdict"
+      },
+      "title": "Results",
+      "type": "array"
+     },
+     "searched": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "찾아본 범위(명세 E-01): 판정한 공고 수·출처·마감 포함 여부",
+      "title": "Searched"
+     }
+    },
+    "required": [
+     "evaluated",
+     "candidates",
+     "counts",
+     "results",
+     "input_layer"
+    ],
+    "title": "EligibilityResponse",
+    "type": "object"
+   },
+   "ExampleRequest": {
+    "properties": {
+     "company_facts": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "항목 이름(또는 주제) → 사용자가 쓴 회사·사업 설명. 예: {'주요 제품': '...', '사업 아이템': '...'}. 서술 항목은 이 내용만 근거로 쓴다",
+      "title": "Company Facts",
+      "type": "object"
+     },
+     "examples": {
+      "default": true,
+      "description": "조건·회사 정보로 못 채운 빈칸에 공고에 맞춘 작성 예시(EXAMPLE)를 넣는다",
+      "title": "Examples",
+      "type": "boolean"
+     },
+     "extra_fields": {
+      "description": "fill-preview가 양식에서 더 찾은 칸(항목 목록이 놓친 칸, 2026-12-16)",
+      "items": {
+       "$ref": "#/components/schemas/UploadedField"
+      },
+      "maxItems": 60,
+      "title": "Extra Fields",
+      "type": "array"
+     },
+     "field_id": {
+      "maxLength": 20,
+      "title": "Field Id",
+      "type": "string"
+     },
+     "form": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/UploadedForm"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "올린 양식(forms/parse 결과). 주면 form_id 대신 이것을 쓴다"
+     },
+     "form_id": {
+      "default": "",
+      "description": "공고 첨부 양식 ID(N-04). form을 주면 비워도 된다",
+      "maxLength": 200,
+      "title": "Form Id",
+      "type": "string"
+     },
+     "notice_id": {
+      "maxLength": 80,
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "profile": {
+      "$ref": "#/components/schemas/ApplicantProfile"
+     },
+     "review": {
+      "default": true,
+      "description": "검토 모델로 규칙 결과를 고친다. 양식 화면을 처음 띄울 때는 끈다(속도)",
+      "title": "Review",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "notice_id",
+     "field_id"
+    ],
+    "title": "ExampleRequest",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "HistoryTurn": {
+    "properties": {
+     "role": {
+      "enum": [
+       "user",
+       "assistant"
+      ],
+      "title": "Role",
+      "type": "string"
+     },
+     "text": {
+      "default": "",
+      "description": "메시지 본문. 500자를 넘으면 자른다",
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "role"
+    ],
+    "title": "HistoryTurn",
+    "type": "object"
+   },
+   "NoticeCheckRequest": {
+    "properties": {
+     "profile": {
+      "$ref": "#/components/schemas/ApplicantProfile"
+     }
+    },
+    "required": [
+     "profile"
+    ],
+    "title": "NoticeCheckRequest",
+    "type": "object"
+   },
+   "NoticeDetail": {
+    "description": "N-02 공고 상세. NoticeSummary를 물려받고 원문을 더한다.",
+    "properties": {
+     "application_start": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "접수 시작일",
+      "title": "Application Start"
+     },
+     "apply_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Apply Url"
+     },
+     "attachments": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "첨부 상태: count, text_extracted, preview_only, note",
+      "title": "Attachments"
+     },
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "지원 분야(원천 대분류)",
+      "title": "Category"
+     },
+     "contact_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "담당 기관·연락처(공개 정보, 가리지 않음)",
+      "title": "Contact Text"
+     },
+     "d_day": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "마감까지 남은 날(기준일=판정 기준일). 0=오늘 마감, 음수=지남, 마감일 없으면 null",
+      "title": "D Day"
+     },
+     "deadline": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "마감일 YYYY-MM-DD. 없으면 상시·예산 소진 시 등",
+      "title": "Deadline"
+     },
+     "detail_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "원천 상세 페이지",
+      "title": "Detail Url"
+     },
+     "fetched_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "수집 시각",
+      "title": "Fetched At"
+     },
+     "is_open": {
+      "description": "모집 중 여부(기준일 기준)",
+      "title": "Is Open",
+      "type": "boolean"
+     },
+     "meta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ResponseMeta"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "명세 §2.1 공통 meta"
+     },
+     "notice_id": {
+      "description": "공고 ID (예: BIZINFO:PBLN_000000000128083)",
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "organization": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "소관 기관",
+      "title": "Organization"
+     },
+     "period_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "OPEN_WITH_DEADLINE 등",
+      "title": "Period Status"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "게시 시각(기업마당). K-Startup은 없어 null",
+      "title": "Published At"
+     },
+     "region_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "공고 지역 표시 이름: 전국 / 서울 / 대구·경북 …. 모르면 null",
+      "title": "Region Label"
+     },
+     "region_scope": {
+      "anyOf": [
+       {
+        "enum": [
+         "NATIONWIDE",
+         "SIDO",
+         "UNKNOWN"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "NATIONWIDE=전국(전 시도 태그), SIDO=특정 시도, UNKNOWN=지역 정보 없음",
+      "title": "Region Scope"
+     },
+     "region_sido_ids": {
+      "default": [],
+      "description": "공고 시도 개념 ID(region_scope=SIDO일 때)",
+      "items": {
+       "type": "string"
+      },
+      "title": "Region Sido Ids",
+      "type": "array"
+     },
+     "related_count": {
+      "default": 0,
+      "description": "같은 묶음의 다른 공고 수(마감 보관 포함)",
+      "title": "Related Count",
+      "type": "integer"
+     },
+     "related_group_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "비슷한 공고 묶음 ID(차수·추가 모집 등). GET /api/notices/{id}/related",
+      "title": "Related Group Id"
+     },
+     "requirements_status": {
+      "description": "본문 요건 정규화 상태: parsed / partial / unparsed",
+      "title": "Requirements Status",
+      "type": "string"
+     },
+     "sections": {
+      "items": {
+       "$ref": "#/components/schemas/NoticeSection"
+      },
+      "title": "Sections",
+      "type": "array"
+     },
+     "source_system": {
+      "description": "출처: BIZINFO / KSTARTUP",
+      "title": "Source System",
+      "type": "string"
+     },
+     "support_amount_max": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "지원 내용 글에서 어림한 최대 지원 금액(원). 못 읽으면 null. 정렬·표시용, 판정에 안 씀",
+      "title": "Support Amount Max"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "지원 대상 원문(기업마당 지원 대상 분류 / K-Startup 신청 대상 목록)",
+      "title": "Target"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "notice_id",
+     "source_system",
+     "title",
+     "is_open",
+     "requirements_status",
+     "sections"
+    ],
+    "title": "NoticeDetail",
+    "type": "object"
+   },
+   "NoticeListResponse": {
+    "properties": {
+     "excluded_other_region": {
+      "default": 0,
+      "description": "region을 줬을 때 다른 시도 공고라 뺀 수",
+      "title": "Excluded Other Region",
+      "type": "integer"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/NoticeSummary"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "meta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ResponseMeta"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "명세 §2.1 공통 meta"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "total": {
+      "description": "필터를 적용한 뒤 전체 공고 수",
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "page",
+     "size",
+     "total"
+    ],
+    "title": "NoticeListResponse",
+    "type": "object"
+   },
+   "NoticeRelatedResponse": {
+    "description": "N-04 비슷한 공고(같은 related_group_id). 묶음이 없으면 items=[]·related_group_id=null.",
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/NoticeSummary"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "meta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ResponseMeta"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "명세 §2.1 공통 meta"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "related_group_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Related Group Id"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "notice_id",
+     "related_group_id",
+     "items",
+     "total"
+    ],
+    "title": "NoticeRelatedResponse",
+    "type": "object"
+   },
+   "NoticeSection": {
+    "description": "원문 구역 1개(정리층 청크). N-03 근거 위치가 source_span을 쓴다.",
+    "properties": {
+     "chunk_id": {
+      "title": "Chunk Id",
+      "type": "string"
+     },
+     "origin": {
+      "description": "API / ATTACHMENT",
+      "title": "Origin",
+      "type": "string"
+     },
+     "section": {
+      "description": "구역 이름: eligibility_api, support_details, att_eligibility@f0-1612 …",
+      "title": "Section",
+      "type": "string"
+     },
+     "source_span": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "items": {},
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "첨부 원문 안의 위치. API 구역은 없음",
+      "title": "Source Span"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "chunk_id",
+     "section",
+     "origin",
+     "text"
+    ],
+    "title": "NoticeSection",
+    "type": "object"
+   },
+   "NoticeSummary": {
+    "description": "목록 카드 1장.",
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "지원 분야(원천 대분류)",
+      "title": "Category"
+     },
+     "d_day": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "마감까지 남은 날(기준일=판정 기준일). 0=오늘 마감, 음수=지남, 마감일 없으면 null",
+      "title": "D Day"
+     },
+     "deadline": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "마감일 YYYY-MM-DD. 없으면 상시·예산 소진 시 등",
+      "title": "Deadline"
+     },
+     "detail_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "원천 상세 페이지",
+      "title": "Detail Url"
+     },
+     "fetched_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "수집 시각",
+      "title": "Fetched At"
+     },
+     "is_open": {
+      "description": "모집 중 여부(기준일 기준)",
+      "title": "Is Open",
+      "type": "boolean"
+     },
+     "notice_id": {
+      "description": "공고 ID (예: BIZINFO:PBLN_000000000128083)",
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "organization": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "소관 기관",
+      "title": "Organization"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "게시 시각(기업마당). K-Startup은 없어 null",
+      "title": "Published At"
+     },
+     "region_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "공고 지역 표시 이름: 전국 / 서울 / 대구·경북 …. 모르면 null",
+      "title": "Region Label"
+     },
+     "region_scope": {
+      "anyOf": [
+       {
+        "enum": [
+         "NATIONWIDE",
+         "SIDO",
+         "UNKNOWN"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "NATIONWIDE=전국(전 시도 태그), SIDO=특정 시도, UNKNOWN=지역 정보 없음",
+      "title": "Region Scope"
+     },
+     "region_sido_ids": {
+      "default": [],
+      "description": "공고 시도 개념 ID(region_scope=SIDO일 때)",
+      "items": {
+       "type": "string"
+      },
+      "title": "Region Sido Ids",
+      "type": "array"
+     },
+     "related_group_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "비슷한 공고 묶음 ID(차수·추가 모집 등). GET /api/notices/{id}/related",
+      "title": "Related Group Id"
+     },
+     "source_system": {
+      "description": "출처: BIZINFO / KSTARTUP",
+      "title": "Source System",
+      "type": "string"
+     },
+     "support_amount_max": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "지원 내용 글에서 어림한 최대 지원 금액(원). 못 읽으면 null. 정렬·표시용, 판정에 안 씀",
+      "title": "Support Amount Max"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "지원 대상 원문(기업마당 지원 대상 분류 / K-Startup 신청 대상 목록)",
+      "title": "Target"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "notice_id",
+     "source_system",
+     "title",
+     "is_open"
+    ],
+    "title": "NoticeSummary",
+    "type": "object"
+   },
+   "NoticeVerdict": {
+    "properties": {
+     "application_start": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Application Start"
+     },
+     "basic_met": {
+      "default": false,
+      "description": "확인 필요 중 기본 조건은 모두 충족하고 공고별 개별 조건만 남은 공고",
+      "title": "Basic Met",
+      "type": "boolean"
+     },
+     "checklist": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ChecklistItem"
+      },
+      "title": "Checklist",
+      "type": "array"
+     },
+     "conditions": {
+      "items": {
+       "$ref": "#/components/schemas/ConditionResult"
+      },
+      "title": "Conditions",
+      "type": "array"
+     },
+     "deadline": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Deadline"
+     },
+     "detail_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail Url"
+     },
+     "fetched_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fetched At"
+     },
+     "individual_conditions": {
+      "default": [],
+      "description": "사용자가 직접 확인할 공고별 개별 조건 원문(판정 규칙이 없는 조건)",
+      "items": {
+       "type": "string"
+      },
+      "title": "Individual Conditions",
+      "type": "array"
+     },
+     "maybe_other_region": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "전 시도 태그지만 이 시도(이름) 사업일 수 있어 뒤로 보낸 공고. 프로필 지역과 다를 때만. 판정은 그대로(2026-12-02 사용자 결정·팀 검토 전)",
+      "title": "Maybe Other Region"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "organization": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Organization"
+     },
+     "other_region": {
+      "default": false,
+      "description": "프로필 지역과 다른 시도 공고(include_other_regions=true일 때만 결과에 남는다)",
+      "title": "Other Region",
+      "type": "boolean"
+     },
+     "provisional": {
+      "default": false,
+      "title": "Provisional",
+      "type": "boolean"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published At"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "region_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "공고 지역 표시 이름(전국 / 서울 / 대구·경북 …). 모르면 null",
+      "title": "Region Label"
+     },
+     "requirements": {
+      "description": "판정기가 계산한 요건별 연결 논리·상태·조건 ID. 설명용이며 재판정하지 않는다",
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Requirements",
+      "type": "array"
+     },
+     "score": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Score"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "structure_ok": {
+      "default": false,
+      "title": "Structure Ok",
+      "type": "boolean"
+     },
+     "structured": {
+      "title": "Structured",
+      "type": "string"
+     },
+     "support_amount_max": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "글에서 어림한 최대 지원 금액(원). 못 읽으면 null",
+      "title": "Support Amount Max"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "unparsed_text": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/UnparsedExcerpt"
+      },
+      "title": "Unparsed Text",
+      "type": "array"
+     },
+     "verdict": {
+      "enum": [
+       "ELIGIBLE",
+       "NOT_ELIGIBLE",
+       "NEEDS_CHECK"
+      ],
+      "title": "Verdict",
+      "type": "string"
+     },
+     "verdict_before": {
+      "anyOf": [
+       {
+        "enum": [
+         "ELIGIBLE",
+         "NOT_ELIGIBLE",
+         "NEEDS_CHECK"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Verdict Before"
+     }
+    },
+    "required": [
+     "notice_id",
+     "verdict",
+     "structured",
+     "reasons",
+     "conditions"
+    ],
+    "title": "NoticeVerdict",
+    "type": "object"
+   },
+   "PolishRequest": {
+    "properties": {
+     "company_facts": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "항목 이름(또는 주제) → 사용자가 쓴 회사·사업 설명. 예: {'주요 제품': '...', '사업 아이템': '...'}. 서술 항목은 이 내용만 근거로 쓴다",
+      "title": "Company Facts",
+      "type": "object"
+     },
+     "current_text": {
+      "default": "",
+      "description": "지금 칸에 있는 문장(사용자가 고친 것 포함)",
+      "maxLength": 2000,
+      "title": "Current Text",
+      "type": "string"
+     },
+     "examples": {
+      "default": true,
+      "description": "조건·회사 정보로 못 채운 빈칸에 공고에 맞춘 작성 예시(EXAMPLE)를 넣는다",
+      "title": "Examples",
+      "type": "boolean"
+     },
+     "extra_fields": {
+      "description": "fill-preview가 양식에서 더 찾은 칸(항목 목록이 놓친 칸, 2026-12-16)",
+      "items": {
+       "$ref": "#/components/schemas/UploadedField"
+      },
+      "maxItems": 60,
+      "title": "Extra Fields",
+      "type": "array"
+     },
+     "field_id": {
+      "maxLength": 20,
+      "title": "Field Id",
+      "type": "string"
+     },
+     "form": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/UploadedForm"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "올린 양식(forms/parse 결과). 주면 form_id 대신 이것을 쓴다"
+     },
+     "form_id": {
+      "default": "",
+      "description": "공고 첨부 양식 ID(N-04). form을 주면 비워도 된다",
+      "maxLength": 200,
+      "title": "Form Id",
+      "type": "string"
+     },
+     "instruction": {
+      "default": "",
+      "description": "문체 요청(예: '개조식으로', '더 짧게')",
+      "maxLength": 200,
+      "title": "Instruction",
+      "type": "string"
+     },
+     "notice_id": {
+      "maxLength": 80,
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "profile": {
+      "$ref": "#/components/schemas/ApplicantProfile"
+     },
+     "review": {
+      "default": true,
+      "description": "검토 모델로 규칙 결과를 고친다. 양식 화면을 처음 띄울 때는 끈다(속도)",
+      "title": "Review",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "notice_id",
+     "field_id"
+    ],
+    "title": "PolishRequest",
+    "type": "object"
+   },
+   "ProfileFact": {
+    "additionalProperties": false,
+    "description": "A provenance-aware applicant fact. Presence is never inferred from a falsey value.",
+    "properties": {
+     "as_of": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
+     "code_system": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Code System"
+     },
+     "fact_id": {
+      "maxLength": 100,
+      "minLength": 1,
+      "pattern": "^[a-z][a-z0-9_.-]*$",
+      "title": "Fact Id",
+      "type": "string"
+     },
+     "fact_valid_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fact Valid From"
+     },
+     "fact_valid_until": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fact Valid Until"
+     },
+     "issuer": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Issuer"
+     },
+     "notice_id": {
+      "anyOf": [
+       {
+        "maxLength": 160,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notice Id"
+     },
+     "object_id": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Object Id"
+     },
+     "object_type": {
+      "anyOf": [
+       {
+        "enum": [
+         "ENTERPRISE",
+         "HEADQUARTERS",
+         "BRANCH",
+         "FACTORY",
+         "RESEARCH_ORG",
+         "PERSON",
+         "CONTRACT",
+         "OTHER"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Object Type"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "source_kind": {
+      "default": "APPLICANT_DECLARATION",
+      "enum": [
+       "APPLICANT_DECLARATION",
+       "GOVERNMENT_VERIFICATION",
+       "DOCUMENT",
+       "OTHER"
+      ],
+      "title": "Source Kind",
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "MISSING",
+       "NOT_APPLICABLE",
+       "PROVIDED",
+       "CONFLICT",
+       "INVALID",
+       "AS_OF_UNKNOWN"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "track_id": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Track Id"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "enum": [
+         "KRW",
+         "USD",
+         "MONTH",
+         "YEAR",
+         "DAY",
+         "M2",
+         "PERSON",
+         "PERCENT"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     },
+     "valid_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid From"
+     },
+     "valid_until": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid Until"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "fact_id",
+     "state"
+    ],
+    "title": "ProfileFact",
+    "type": "object"
+   },
+   "ProfileFactContract": {
+    "additionalProperties": false,
+    "description": "Optional additive v1 envelope; null means the legacy client omitted the contract.",
+    "properties": {
+     "facts": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/ProfileFact"
+        },
+        "maxItems": 500,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Facts"
+     },
+     "schema_version": {
+      "default": "profile-facts-v1",
+      "enum": [
+       "profile-facts-v1",
+       "profile-facts-v2"
+      ],
+      "title": "Schema Version",
+      "type": "string"
+     },
+     "track_selections": {
+      "items": {
+       "$ref": "#/components/schemas/ProfileTrackSelection"
+      },
+      "maxItems": 100,
+      "title": "Track Selections",
+      "type": "array"
+     }
+    },
+    "title": "ProfileFactContract",
+    "type": "object"
+   },
+   "ProfileTrackSelection": {
+    "additionalProperties": false,
+    "properties": {
+     "notice_id": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "state": {
+      "default": "PROVIDED",
+      "enum": [
+       "MISSING",
+       "PROVIDED",
+       "CONFLICT",
+       "INVALID"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "track_id": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Track Id"
+     }
+    },
+    "required": [
+     "notice_id"
+    ],
+    "title": "ProfileTrackSelection",
+    "type": "object"
+   },
+   "ReportIn": {
+    "properties": {
+     "evaluation_id": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evaluation Id"
+     },
+     "kind": {
+      "enum": [
+       "REQ_PARSE",
+       "SOURCE_MISSING",
+       "VERDICT_WRONG",
+       "OTHER"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "message": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Message",
+      "type": "string"
+     },
+     "reason_codes": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 10,
+      "title": "Reason Codes",
+      "type": "array"
+     }
+    },
+    "required": [
+     "kind"
+    ],
+    "title": "ReportIn",
+    "type": "object"
+   },
+   "ReprocessRequest": {
+    "properties": {
+     "notice_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 500,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notice Ids"
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "pattern": "^[0-9A-Za-z_\\-]+$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     },
+     "stage": {
+      "enum": [
+       "FETCH",
+       "EXTRACT",
+       "NORMALIZE"
+      ],
+      "title": "Stage",
+      "type": "string"
+     }
+    },
+    "required": [
+     "stage"
+    ],
+    "title": "ReprocessRequest",
+    "type": "object"
+   },
+   "ResponseMeta": {
+    "properties": {
+     "data_as_of": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "출처별 마지막 수집 시각(ISO, KST)",
+      "title": "Data As Of",
+      "type": "object"
+     },
+     "disclaimer": {
+      "title": "Disclaimer",
+      "type": "string"
+     },
+     "stale": {
+      "description": "수집 지연 한도(APP_STALE_HOURS)를 넘었는지",
+      "title": "Stale",
+      "type": "boolean"
+     },
+     "versions": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "description": "규칙·데이터·스키마·모델 버전",
+      "title": "Versions",
+      "type": "object"
+     }
+    },
+    "required": [
+     "data_as_of",
+     "stale",
+     "versions",
+     "disclaimer"
+    ],
+    "title": "ResponseMeta",
+    "type": "object"
+   },
+   "ReviewIn": {
+    "properties": {
+     "action": {
+      "enum": [
+       "save",
+       "verify",
+       "reopen"
+      ],
+      "title": "Action",
+      "type": "string"
+     },
+     "conditions": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/api__routers__reviews__ConditionIn"
+      },
+      "title": "Conditions",
+      "type": "array"
+     },
+     "logic": {
+      "default": "AND",
+      "description": "자격(ELIGIBILITY) 조건 사이 논리. 제외 조건은 따로 AND",
+      "enum": [
+       "AND",
+       "OR"
+      ],
+      "title": "Logic",
+      "type": "string"
+     },
+     "none_in_text": {
+      "default": false,
+      "description": "원문에 판정할 자격 조건이 없음(CONFIRMED_NONE_IN_PROVIDED_TEXT)",
+      "title": "None In Text",
+      "type": "boolean"
+     },
+     "review_comment": {
+      "default": "",
+      "title": "Review Comment",
+      "type": "string"
+     },
+     "whole_notice_conditions_complete": {
+      "default": false,
+      "title": "Whole Notice Conditions Complete",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "title": "ReviewIn",
+    "type": "object"
+   },
+   "SavedPatchIn": {
+    "properties": {
+     "memo": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "메모(300자까지, 빈 글자면 지운다)",
+      "title": "Memo"
+     },
+     "stage": {
+      "anyOf": [
+       {
+        "enum": [
+         "saved",
+         "preparing",
+         "submitted",
+         "selected",
+         "rejected"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "신청 단계",
+      "title": "Stage"
+     }
+    },
+    "title": "SavedPatchIn",
+    "type": "object"
+   },
+   "StatusIn": {
+    "properties": {
+     "note": {
+      "default": "",
+      "description": "처리 메모(왜 반영·제외했는지)",
+      "maxLength": 300,
+      "title": "Note",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "NEW",
+       "IN_REVIEW",
+       "RESOLVED",
+       "DISMISSED"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "title": "StatusIn",
+    "type": "object"
+   },
+   "SupportHistoryRecord": {
+    "additionalProperties": false,
+    "description": "One explicitly classified support event; its recipient and event date are mandatory.",
+    "properties": {
+     "event_date": {
+      "format": "date",
+      "title": "Event Date",
+      "type": "string"
+     },
+     "event_type": {
+      "enum": [
+       "APPLIED",
+       "AWARDED",
+       "RECEIVED",
+       "DECLINED",
+       "WITHDRAWN"
+      ],
+      "title": "Event Type",
+      "type": "string"
+     },
+     "program_type": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Program Type",
+      "type": "string"
+     },
+     "recipient_scope": {
+      "enum": [
+       "ENTERPRISE",
+       "PERSON"
+      ],
+      "title": "Recipient Scope",
+      "type": "string"
+     }
+    },
+    "required": [
+     "program_type",
+     "recipient_scope",
+     "event_type",
+     "event_date"
+    ],
+    "title": "SupportHistoryRecord",
+    "type": "object"
+   },
+   "ThreadIn": {
+    "properties": {
+     "notice_title": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notice Title"
+     },
+     "title": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Title",
+      "type": "string"
+     },
+     "turns": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Turns",
+      "type": "array"
+     }
+    },
+    "required": [
+     "turns"
+    ],
+    "title": "ThreadIn",
+    "type": "object"
+   },
+   "UnparsedExcerpt": {
+    "properties": {
+     "chunk_id": {
+      "title": "Chunk Id",
+      "type": "string"
+     },
+     "label": {
+      "description": "화면 표시용 구역 이름",
+      "title": "Label",
+      "type": "string"
+     },
+     "section": {
+      "description": "구역 이름(eligibility_api, att_eligibility@…, att_exclusion@…)",
+      "title": "Section",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "chunk_id",
+     "section",
+     "label",
+     "text"
+    ],
+    "title": "UnparsedExcerpt",
+    "type": "object"
+   },
+   "UploadedField": {
+    "properties": {
+     "columns": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 20,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Columns"
+     },
+     "group": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group"
+     },
+     "hint": {
+      "anyOf": [
+       {
+        "maxLength": 400,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hint"
+     },
+     "id": {
+      "maxLength": 20,
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "default": "short",
+      "enum": [
+       "short",
+       "choice",
+       "narrative",
+       "table"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "maxLength": 120,
+      "title": "Label",
+      "type": "string"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 20,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Options"
+     },
+     "required": {
+      "default": false,
+      "title": "Required",
+      "type": "boolean"
+     },
+     "rows": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 30,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rows"
+     },
+     "section": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Section"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "maxLength": 20,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     }
+    },
+    "required": [
+     "id",
+     "label"
+    ],
+    "title": "UploadedField",
+    "type": "object"
+   },
+   "UploadedForm": {
+    "description": "올린 양식(parse 응답의 forms[] 하나). 서버에 저장하지 않으므로 초안 요청 때 다시 받는다.",
+    "properties": {
+     "document_type": {
+      "enum": [
+       "APPLICATION",
+       "BUSINESS_PLAN"
+      ],
+      "title": "Document Type",
+      "type": "string"
+     },
+     "fields": {
+      "items": {
+       "$ref": "#/components/schemas/UploadedField"
+      },
+      "maxItems": 300,
+      "minItems": 1,
+      "title": "Fields",
+      "type": "array"
+     },
+     "form_id": {
+      "pattern": "^UPLOAD:[0-9a-f]{12}:p\\d{1,3}$",
+      "title": "Form Id",
+      "type": "string"
+     },
+     "name": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "form_id",
+     "document_type",
+     "fields"
+    ],
+    "title": "UploadedForm",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   },
+   "api__routers__alerts__ConditionIn": {
+    "properties": {
+     "form": {
+      "additionalProperties": true,
+      "description": "웹 조건 폼(ProfileForm). 모르는 칸은 받지 않는다",
+      "title": "Form",
+      "type": "object"
+     }
+    },
+    "required": [
+     "form"
+    ],
+    "title": "ConditionIn",
+    "type": "object"
+   },
+   "api__routers__reviews__ConditionIn": {
+    "properties": {
+     "condition_type": {
+      "enum": [
+       "ELIGIBILITY",
+       "EXCLUSION",
+       "PREFERENCE"
+      ],
+      "title": "Condition Type",
+      "type": "string"
+     },
+     "end_char": {
+      "exclusiveMinimum": 0.0,
+      "title": "End Char",
+      "type": "integer"
+     },
+     "field": {
+      "title": "Field",
+      "type": "string"
+     },
+     "operator": {
+      "title": "Operator",
+      "type": "string"
+     },
+     "review_comment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Review Comment"
+     },
+     "start_char": {
+      "minimum": 0.0,
+      "title": "Start Char",
+      "type": "integer"
+     },
+     "strength": {
+      "anyOf": [
+       {
+        "enum": [
+         "hard",
+         "soft"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Strength"
+     },
+     "strength_evidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Strength Evidence"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "condition_type",
+     "field",
+     "operator",
+     "start_char",
+     "end_char"
+    ],
+    "title": "ConditionIn",
+    "type": "object"
+   }
+  }
+ },
+ "info": {
+  "title": "지원각 API",
+  "version": "0.1.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/api/admin/monitoring": {
+   "get": {
+    "description": "요청 수·오류율·라우트별 지연(p50·p95)·판정 수·데이터 신선도·LLM 차단기·Grafana 링크. 값은 프로세스 시작 뒤 누적.",
+    "operationId": "admin_monitoring_api_admin_monitoring_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Admin Monitoring Api Admin Monitoring Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Admin Monitoring",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/admin/reports": {
+   "get": {
+    "operationId": "list_reports_api_admin_reports_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "notice_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 80,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Notice Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "kind",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 20,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Kind"
+      }
+     },
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 20,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Reports Api Admin Reports Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Reports",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/admin/reports/{report_id}": {
+   "patch": {
+    "operationId": "update_report_api_admin_reports__report_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StatusIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Update Report Api Admin Reports  Report Id  Patch",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Report",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/admin/reprocess": {
+   "post": {
+    "description": "M-03 실패 건 재처리. `{stage, run_id 또는 notice_ids}` → 202 `{job_id}`. 실패 건만 대상으로 잡는다.\n\nEXTRACT: 첨부 추출 보고서에서 OK가 아닌 파일. 처리는 수집 PC의 `tools/run_reprocess_jobs.py`가 한다(서버에는 원본·추출 도구가 없다).\nFETCH·NORMALIZE는 아직 501. 같은 단계가 대기·진행 중이면 409 CONFLICT, 실패 건이 없으면 422 NOTHING_TO_REPROCESS.",
+    "operationId": "admin_reprocess_api_admin_reprocess_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReprocessRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Admin Reprocess Api Admin Reprocess Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Admin Reprocess",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/admin/reprocess/{job_id}": {
+   "get": {
+    "description": "M-03 재처리 작업 상태(QUEUED → RUNNING → DONE·FAILED)와 결과 개수.",
+    "operationId": "admin_reprocess_status_api_admin_reprocess__job_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Admin Reprocess Status Api Admin Reprocess  Job Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Admin Reprocess Status",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/admin/reviews": {
+   "get": {
+    "operationId": "list_reviews_api_admin_reviews_get",
+    "parameters": [
+     {
+      "description": "UNREVIEWED·NEEDS_REVIEW·VERIFIED",
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 20,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "UNREVIEWED·NEEDS_REVIEW·VERIFIED",
+       "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "source",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 20,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Source"
+      }
+     },
+     {
+      "in": "query",
+      "name": "open_only",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Open Only",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 100,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "자동 분류 단계(RED·YELLOW·GREEN). human=RED·YELLOW",
+      "in": "query",
+      "name": "tier",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 10,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "자동 분류 단계(RED·YELLOW·GREEN). human=RED·YELLOW",
+       "title": "Tier"
+      }
+     },
+     {
+      "description": "priority: 모집 중·마감 임박 → 조회수 → 최근 수집 순(기본). rank: 큐를 만들 때 정한 순위(priority_rank)",
+      "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "default": "priority",
+       "description": "priority: 모집 중·마감 임박 → 조회수 → 최근 수집 순(기본). rank: 큐를 만들 때 정한 순위(priority_rank)",
+       "enum": [
+        "priority",
+        "rank"
+       ],
+       "title": "Sort",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Reviews Api Admin Reviews Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Reviews",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/admin/reviews/ingest": {
+   "post": {
+    "operationId": "ingest_reviews_api_admin_reviews_ingest_post",
+    "parameters": [
+     {
+      "description": "반영 뒤 판정 엔진이 검수 결과를 다시 읽는다(API 재시작 불필요)",
+      "in": "query",
+      "name": "reload",
+      "required": false,
+      "schema": {
+       "default": true,
+       "description": "반영 뒤 판정 엔진이 검수 결과를 다시 읽는다(API 재시작 불필요)",
+       "title": "Reload",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Ingest Reviews Api Admin Reviews Ingest Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Ingest Reviews",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/admin/reviews/reload": {
+   "post": {
+    "description": "반영 파일(service/reviewed_*.jsonl)을 판정 엔진이 다시 읽는다. ingest 없이 파일을 바꿨을 때 쓴다.",
+    "operationId": "reload_reviews_api_admin_reviews_reload_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Reload Reviews Api Admin Reviews Reload Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reload Reviews",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/admin/reviews/{notice_id}": {
+   "get": {
+    "operationId": "get_review_api_admin_reviews__notice_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "notice_id",
+      "required": true,
+      "schema": {
+       "title": "Notice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Review Api Admin Reviews  Notice Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Review",
+    "tags": [
+     "admin"
+    ]
+   },
+   "put": {
+    "operationId": "save_review_api_admin_reviews__notice_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "notice_id",
+      "required": true,
+      "schema": {
+       "title": "Notice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReviewIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Save Review Api Admin Reviews  Notice Id  Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save Review",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/admin/status": {
+   "get": {
+    "description": "M-01 운영 현황·수집 상태: 출처별 마지막 수집 시각·건수, 검수·재처리 대기열, 기간 상태. 없는 파일 항목은 null.",
+    "operationId": "admin_status_api_admin_status_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Admin Status Api Admin Status Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Admin Status",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/alerts/unsubscribe": {
+   "post": {
+    "operationId": "unsubscribe_api_alerts_unsubscribe_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "t",
+      "required": true,
+      "schema": {
+       "maxLength": 120,
+       "title": "T",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Unsubscribe Api Alerts Unsubscribe Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unsubscribe",
+    "tags": [
+     "alerts"
+    ]
+   }
+  },
+  "/api/applications/draft": {
+   "post": {
+    "operationId": "draft_api_applications_draft_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DraftRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Draft Api Applications Draft Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Draft",
+    "tags": [
+     "applications"
+    ]
+   }
+  },
+  "/api/applications/draft/example": {
+   "post": {
+    "operationId": "example_api_applications_draft_example_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExampleRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Example Api Applications Draft Example Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Example",
+    "tags": [
+     "applications"
+    ]
+   }
+  },
+  "/api/applications/draft/export": {
+   "post": {
+    "operationId": "export_draft_api_applications_draft_export_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export Draft",
+    "tags": [
+     "applications"
+    ]
+   }
+  },
+  "/api/applications/draft/fill-preview": {
+   "post": {
+    "description": "칸마다 원본 양식에 들어가는지(fillable)와 못 들어가는 이유(skipped). 값은 받지 않는다.",
+    "operationId": "fill_preview_api_applications_draft_fill_preview_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Fill Preview Api Applications Draft Fill Preview Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Fill Preview",
+    "tags": [
+     "applications"
+    ]
+   }
+  },
+  "/api/applications/draft/polish": {
+   "post": {
+    "operationId": "polish_api_applications_draft_polish_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PolishRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Polish Api Applications Draft Polish Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Polish",
+    "tags": [
+     "applications"
+    ]
+   }
+  },
+  "/api/applications/forms/parse": {
+   "post": {
+    "operationId": "parse_form_api_applications_forms_parse_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "notice_id",
+      "required": true,
+      "schema": {
+       "maxLength": 80,
+       "title": "Notice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Parse Form Api Applications Forms Parse Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Parse Form",
+    "tags": [
+     "applications"
+    ]
+   }
+  },
+  "/api/auth/config": {
+   "get": {
+    "description": "웹 로그인 화면이 Supabase Auth를 부를 때 쓰는 공개 설정. 로그인 전에 부르므로 인증이 없다.",
+    "operationId": "auth_config_api_auth_config_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Auth Config Api Auth Config Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Auth Config",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/chat": {
+   "post": {
+    "operationId": "chat_api_chat_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChatRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Chat",
+    "tags": [
+     "chat"
+    ]
+   }
+  },
+  "/api/concepts": {
+   "get": {
+    "description": "입력 폼용 지역 목록. 그래프가 없거나 닿지 않으면 내장 지역 사전을 쓴다.",
+    "operationId": "concepts_api_concepts_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "scheme",
+      "required": false,
+      "schema": {
+       "default": "region",
+       "pattern": "^region$",
+       "title": "Scheme",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Concepts Api Concepts Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Concepts",
+    "tags": [
+     "graph"
+    ]
+   }
+  },
+  "/api/eligibility": {
+   "post": {
+    "operationId": "eligibility_api_eligibility_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EligibilityRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EligibilityResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Eligibility",
+    "tags": [
+     "eligibility"
+    ]
+   }
+  },
+  "/api/eligibility/clarify": {
+   "post": {
+    "description": "E-04 되묻기 답을 프로필에 더해 그 공고를 다시 판정한다. 새 evaluation_id(부모·바뀐 필드 포함). 최대 2회.",
+    "operationId": "eligibility_clarify_api_eligibility_clarify_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ClarifyRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Eligibility Clarify Api Eligibility Clarify Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Eligibility Clarify",
+    "tags": [
+     "eligibility"
+    ]
+   }
+  },
+  "/api/eligibility/{notice_id}": {
+   "get": {
+    "description": "E-02 GET: evaluation_id의 조건으로 한 공고의 조건별 검증표. 만료면 410(그때는 POST로).",
+    "operationId": "eligibility_detail_api_eligibility__notice_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "notice_id",
+      "required": true,
+      "schema": {
+       "title": "Notice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "evaluation_id",
+      "required": true,
+      "schema": {
+       "maxLength": 80,
+       "title": "Evaluation Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Eligibility Detail Api Eligibility  Notice Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Eligibility Detail",
+    "tags": [
+     "eligibility"
+    ]
+   },
+   "post": {
+    "description": "E-02 한 공고의 조건별 검증표(명세 §3.6). 조건마다 내 값·값 출처(입력·도출·미입력)·결과·근거. 마감 여부와 관계없이 판정한다.",
+    "operationId": "eligibility_checks_api_eligibility__notice_id__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "notice_id",
+      "required": true,
+      "schema": {
+       "title": "Notice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NoticeCheckRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Eligibility Checks Api Eligibility  Notice Id  Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Eligibility Checks",
+    "tags": [
+     "eligibility"
+    ]
+   }
+  },
+  "/api/eligibility/{notice_id}/path": {
+   "get": {
+    "description": "E-03 추론 과정(명세 §3.7): INPUT → CONCEPT → DEFINITION_LAW → EVALUATE → COMBINE. 같은 입력이면 같은 결과.\n시각화용 노드·간선은 `GET /api/graph/path?notice_id=&region=`(Neo4j)가 준다(graph_url).",
+    "operationId": "eligibility_path_api_eligibility__notice_id__path_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "notice_id",
+      "required": true,
+      "schema": {
+       "title": "Notice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "evaluation_id",
+      "required": true,
+      "schema": {
+       "maxLength": 80,
+       "title": "Evaluation Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Eligibility Path Api Eligibility  Notice Id  Path Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Eligibility Path",
+    "tags": [
+     "eligibility"
+    ]
+   }
+  },
+  "/api/graph/path": {
+   "get": {
+    "description": "공고 → 요건 → 조건 → 개념(사용자 지역 → 조건 지역 경로 강조) → 정의 → 조문 → 법령.",
+    "operationId": "graph_path_api_graph_path_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "notice_id",
+      "required": true,
+      "schema": {
+       "maxLength": 80,
+       "title": "Notice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "region",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 40,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Region"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Graph Path Api Graph Path Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Graph Path",
+    "tags": [
+     "graph"
+    ]
+   }
+  },
+  "/api/me": {
+   "get": {
+    "operationId": "me_api_me_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Me Api Me Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Me",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/me/account": {
+   "delete": {
+    "operationId": "delete_account_api_me_account_delete",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeleteRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Delete Account Api Me Account Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Account",
+    "tags": [
+     "account"
+    ]
+   }
+  },
+  "/api/me/alerts": {
+   "get": {
+    "operationId": "get_alerts_api_me_alerts_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Alerts Api Me Alerts Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Alerts",
+    "tags": [
+     "alerts"
+    ]
+   },
+   "put": {
+    "operationId": "put_alerts_api_me_alerts_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AlertSettingsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Put Alerts Api Me Alerts Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Alerts",
+    "tags": [
+     "alerts"
+    ]
+   }
+  },
+  "/api/me/chat-threads": {
+   "delete": {
+    "operationId": "delete_all_api_me_chat_threads_delete",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Delete All Api Me Chat Threads Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete All",
+    "tags": [
+     "chat-threads"
+    ]
+   },
+   "get": {
+    "operationId": "list_threads_api_me_chat_threads_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Threads Api Me Chat Threads Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Threads",
+    "tags": [
+     "chat-threads"
+    ]
+   }
+  },
+  "/api/me/chat-threads/{thread_id}": {
+   "delete": {
+    "operationId": "delete_thread_api_me_chat_threads__thread_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "thread_id",
+      "required": true,
+      "schema": {
+       "maxLength": 100,
+       "title": "Thread Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Delete Thread Api Me Chat Threads  Thread Id  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Thread",
+    "tags": [
+     "chat-threads"
+    ]
+   },
+   "put": {
+    "operationId": "save_thread_api_me_chat_threads__thread_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "thread_id",
+      "required": true,
+      "schema": {
+       "maxLength": 100,
+       "title": "Thread Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ThreadIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Save Thread Api Me Chat Threads  Thread Id  Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save Thread",
+    "tags": [
+     "chat-threads"
+    ]
+   }
+  },
+  "/api/me/condition": {
+   "delete": {
+    "description": "계정에 저장한 내 기업 조건을 지운다. 알림 설정이 이 조건을 가리키면 FK(on delete set null)로 지역 거르기만 풀린다.",
+    "operationId": "delete_condition_api_me_condition_delete",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Delete Condition Api Me Condition Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Condition",
+    "tags": [
+     "alerts"
+    ]
+   },
+   "get": {
+    "description": "계정에 저장한 내 기업 조건. 없으면 form=null.",
+    "operationId": "get_condition_api_me_condition_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Condition Api Me Condition Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Condition",
+    "tags": [
+     "alerts"
+    ]
+   },
+   "put": {
+    "description": "내 기업 조건을 계정에 저장(있으면 덮어쓴다). 알림 설정의 '새 공고 지역' 조건으로도 고를 수 있다.",
+    "operationId": "put_condition_api_me_condition_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/api__routers__alerts__ConditionIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Put Condition Api Me Condition Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Condition",
+    "tags": [
+     "alerts"
+    ]
+   }
+  },
+  "/api/me/saved-notices": {
+   "get": {
+    "operationId": "list_saved_api_me_saved_notices_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Saved Api Me Saved Notices Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Saved",
+    "tags": [
+     "alerts"
+    ]
+   }
+  },
+  "/api/me/saved-notices/{notice_id}": {
+   "delete": {
+    "operationId": "unsave_notice_api_me_saved_notices__notice_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "notice_id",
+      "required": true,
+      "schema": {
+       "maxLength": 200,
+       "title": "Notice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Unsave Notice Api Me Saved Notices  Notice Id  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unsave Notice",
+    "tags": [
+     "alerts"
+    ]
+   },
+   "patch": {
+    "description": "관심 공고의 신청 단계·메모를 바꾼다. 보낸 항목만 바꾸고, 관심 공고에 없는 공고면 404.",
+    "operationId": "patch_saved_api_me_saved_notices__notice_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "notice_id",
+      "required": true,
+      "schema": {
+       "maxLength": 200,
+       "title": "Notice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SavedPatchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Patch Saved Api Me Saved Notices  Notice Id  Patch",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Patch Saved",
+    "tags": [
+     "alerts"
+    ]
+   },
+   "put": {
+    "operationId": "save_notice_api_me_saved_notices__notice_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "notice_id",
+      "required": true,
+      "schema": {
+       "maxLength": 200,
+       "title": "Notice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Save Notice Api Me Saved Notices  Notice Id  Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save Notice",
+    "tags": [
+     "alerts"
+    ]
+   }
+  },
+  "/api/meta": {
+   "get": {
+    "description": "명세 §2.1 meta와 §3.1 구간 코드표. 로그인 없이 연다. 구간 경계는 API-9 확정 전 임시 기본값.",
+    "operationId": "meta_api_meta_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Meta Api Meta Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Meta",
+    "tags": [
+     "meta"
+    ]
+   }
+  },
+  "/api/notices": {
+   "get": {
+    "description": "N-01 공고 목록·검색. 판정은 하지 않는다(판정은 E-01). 페이지는 page/size.\nq는 낱말 AND(띄어쓰기 무시)로 제목·기관·분야에서 찾는다. sort=relevance는 q가 있을 때 관련도 순.",
+    "operationId": "list_notices_api_notices_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 100,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "in": "query",
+      "name": "source",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 20,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Source"
+      }
+     },
+     {
+      "in": "query",
+      "name": "include_closed",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Include Closed",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Size",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "지역 개념 ID. 그 시도 공고와 전국·지역 모름 공고만",
+      "in": "query",
+      "name": "region",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 40,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "지역 개념 ID. 그 시도 공고와 전국·지역 모름 공고만",
+       "title": "Region"
+      }
+     },
+     {
+      "description": "오늘부터 N일 안에 마감하는 공고만",
+      "in": "query",
+      "name": "deadline_within_days",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maximum": 365,
+         "minimum": 0,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "오늘부터 N일 안에 마감하는 공고만",
+       "title": "Deadline Within Days"
+      }
+     },
+     {
+      "description": "deadline(기본, 마감 임박) | closing_last(마감 늦은 순) | recent·latest(최신 게시) | relevance(관련도) | amount(지원 금액 큰 순, 어림값) | organization(기관명) | title(공고명). 모르는 값은 deadline",
+      "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "default": "deadline",
+       "description": "deadline(기본, 마감 임박) | closing_last(마감 늦은 순) | recent·latest(최신 게시) | relevance(관련도) | amount(지원 금액 큰 순, 어림값) | organization(기관명) | title(공고명). 모르는 값은 deadline",
+       "maxLength": 20,
+       "title": "Sort",
+       "type": "string"
+      }
+     },
+     {
+      "description": "검색어를 신청 자격 요약에서도 찾는다",
+      "in": "query",
+      "name": "include_text",
+      "required": false,
+      "schema": {
+       "default": false,
+       "description": "검색어를 신청 자격 요약에서도 찾는다",
+       "title": "Include Text",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NoticeListResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Notices",
+    "tags": [
+     "notices"
+    ]
+   }
+  },
+  "/api/notices/{notice_id}": {
+   "get": {
+    "description": "N-02 공고 상세·원문 구역·첨부 상태. 없으면 404 NOT_FOUND.",
+    "operationId": "get_notice_api_notices__notice_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "notice_id",
+      "required": true,
+      "schema": {
+       "title": "Notice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NoticeDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Notice",
+    "tags": [
+     "notices"
+    ]
+   }
+  },
+  "/api/notices/{notice_id}/forms": {
+   "get": {
+    "operationId": "notice_forms_api_notices__notice_id__forms_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "notice_id",
+      "required": true,
+      "schema": {
+       "maxLength": 80,
+       "title": "Notice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Notice Forms Api Notices  Notice Id  Forms Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Notice Forms",
+    "tags": [
+     "applications"
+    ]
+   }
+  },
+  "/api/notices/{notice_id}/related": {
+   "get": {
+    "description": "N-04 비슷한 공고: 같은 묶음(related_group_id, 차수·추가 모집 등)의 다른 공고. 모집 중·마감 가까운 순. 없으면 404.",
+    "operationId": "get_related_notices_api_notices__notice_id__related_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "notice_id",
+      "required": true,
+      "schema": {
+       "title": "Notice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NoticeRelatedResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Related Notices",
+    "tags": [
+     "notices"
+    ]
+   }
+  },
+  "/api/notices/{notice_id}/reports": {
+   "post": {
+    "operationId": "create_report_api_notices__notice_id__reports_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "notice_id",
+      "required": true,
+      "schema": {
+       "title": "Notice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Create Report Api Notices  Notice Id  Reports Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Report",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/notices/{notice_id}/spans": {
+   "get": {
+    "description": "N-03 판정에 쓴 원문 위치. evaluation_id의 조건 근거 문구가 원문 구역에 글자 그대로 있을 때만 위치를 준다.\n구조화 필드 값(예: supt_regin=경기)처럼 원문에 없는 근거는 found=false로 돌려준다.",
+    "operationId": "get_notice_spans_api_notices__notice_id__spans_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "notice_id",
+      "required": true,
+      "schema": {
+       "title": "Notice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "evaluation_id",
+      "required": true,
+      "schema": {
+       "maxLength": 80,
+       "title": "Evaluation Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Notice Spans Api Notices  Notice Id  Spans Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Notice Spans",
+    "tags": [
+     "notices"
+    ]
+   }
+  },
+  "/health": {
+   "get": {
+    "description": "서버 생존 확인. 외부 저장소에는 접속하지 않고 설정이 있는지만 알린다(값은 내보내지 않는다).",
+    "operationId": "health_health_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Health Health Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Health",
+    "tags": [
+     "health"
+    ]
+   }
+  },
+  "/health/graph": {
+   "get": {
+    "description": "Neo4j 연결 확인(RETURN 1). 주소는 내보내지 않는다.",
+    "operationId": "health_graph_health_graph_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Health Graph Health Graph Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Health Graph",
+    "tags": [
+     "health"
+    ]
+   }
+  },
+  "/health/index": {
+   "get": {
+    "description": "RAG 검색 색인 상태(벡터 색인 유무·청크 수·임베딩 모델). 실제 엔진이 없으면 dense=false.",
+    "operationId": "health_index_health_index_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Health Index Health Index Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Health Index",
+    "tags": [
+     "health"
+    ]
+   }
+  },
+  "/health/live": {
+   "get": {
+    "description": "이벤트 루프가 도는지만 본다(자동 재시작의 기준). 스레드 풀을 쓰지 않아 외부 저장소가 느려도 영향을 받지 않는다.",
+    "operationId": "health_live_health_live_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Health Live Health Live Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Health Live",
+    "tags": [
+     "health"
+    ]
+   }
+  },
+  "/health/llm": {
+   "get": {
+    "description": "모델 provider 연결 확인(실제로 /v1/models를 부른다). 주소·키는 내보내지 않고 이름과 상태만 알린다.\n\n로그인 없이 열려 있으므로, 밖에서 이 주소를 계속 불러 모델 서버로 요청을 퍼뜨리지 못하게 결과를 30초 기억한다(보안 점검 2026-12-02).",
+    "operationId": "health_llm_health_llm_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Health Llm Health Llm Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Health Llm",
+    "tags": [
+     "health"
+    ]
+   }
+  },
+  "/health/ready": {
+   "get": {
+    "description": "판정 엔진·데이터로 실제 판정이 되는지 본다(배포·데이터 교체의 기준). 외부 저장소·모델은 보지 않는다(api/core/readiness.py).",
+    "operationId": "health_ready_health_ready_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Health Ready",
+    "tags": [
+     "health"
+    ]
+   }
+  }
+ }
+}

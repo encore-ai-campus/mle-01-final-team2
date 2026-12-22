@@ -42,25 +42,12 @@ API는 모델을 **OpenAI 호환 API**(`/v1/chat/completions`, `/v1/embeddings`)
 - 스트리밍은 첫 조각이 오기 전까지만 다음 provider로 넘긴다.
 - 대역 서버 시험 표식: 질문에 `[[mock:error]]`를 넣으면 503, `[[mock:forbidden]]`이면 금지 표현이 섞인 답을 낸다(출력 가드 확인용).
 
-## `POST /api/chat` 이벤트 (SSE)
+## API와 이벤트 명세
 
-`event: <종류>` + `data: {"type": "<종류>", ...}`. 요청 `agent`는 `auto`(기본)·`eligibility`·`notice_qa`·`definition`. 에이전트마다 근거 이벤트(판정·검색)가 설명 토큰보다 먼저 나가고, `done`은 마지막에 1개만 나간다.
+- HTTP API: [docs/api/HTTP_API.md](../docs/api/HTTP_API.md), [openapi.json](../docs/api/openapi.json)
+- `POST /api/chat` 이벤트와 에이전트 사이 데이터: [docs/api/CHAT_EVENTS.md](../docs/api/CHAT_EVENTS.md)
 
-| 이벤트 | 내용 |
-|---|---|
-| `route` | 계획: `plan`(에이전트 순서), `method`(`rule`·`llm`·`default`·`replan`), `intent` |
-| `agent` | 에이전트 시작·끝(`name`, `status`, 끝이면 `outcome`·`reason_code`) |
-| `retrieval` | 공고 질의 검색 결과: 청크 id·공고 제목·섹션·밀집 유사도·BM25/밀집 순위·본문 앞부분, `mode`(`hybrid`·`bm25`) |
-| `citation` | 답변이 실제로 인용한 청크 id |
-| `ask` | 되묻기(조건이 하나도 없을 때, 최대 2회) |
-| `verdict` | 공고별 판정, 미확인 조건 id, 출처 주소, 수집 시각. `REQ_UNPARSED`면 `unparsed_text`(자동으로 해석하지 못한 자격·제외 요건 원문 구역 최대 3개, 판정에는 쓰지 않음). 설명은 이 구역 id를 `[id]`로 인용해 사용자가 확인할 항목을 짚는다 |
-| `requirement` | 조건별 평가 값, 사유, 원문 근거 |
-| `path` | 지역 계층 경로. Neo4j가 있으면 `source: "neo4j"`(사용자 지역 → `WITHIN`·`MEMBER_OF` ≤3 hop → 조건 지역), 없거나 장애면 `source: "evaluator"` |
-| `definition` | 조건 개념의 정의 → 법령 조문(`law`, `article_no`, `law_url`). 법령이 끊기면 `broken: true` |
-| `token` | 설명 문장(`agent`로 어느 에이전트 답인지 표시). 출력 가드를 통과한 문장만 나간다. 고정 문구는 `source: "template"` |
-| `banner` | `SERVICE_DEGRADED`, `OUTPUT_BLOCKED`, `STALE_DATA`, `EVIDENCE_MISSING`, `GRAPH_UNAVAILABLE` |
-| `usage` | 입력·출력 토큰 수 |
-| `done` | `outcome`, `reason_code`(마지막 에이전트 기준), `agents`, `plan`, `route_method`, `intent`, `runs`(에이전트별 결과), `tools_used`, `provider`, `fallback_depth`, `prompt_version` |
+세 파일은 코드에서 만든다. 라우터나 요청 형식을 바꾸거나 이벤트에 필드를 더하면(`agent/events.py`에 먼저 적는다) `python tools/export_contracts.py`를 돌려 함께 커밋한다. 안 맞으면 `tests/test_contracts.py`가 실패한다.
 
 ## 그래프 (Neo4j Aura, 읽기 전용)
 
