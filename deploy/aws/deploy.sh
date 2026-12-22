@@ -89,11 +89,12 @@ elif cmp -s "$GOOD_ENV" .env; then
   echo "!! .env는 마지막 성공 때와 같다. 이미지·설정이 아닌 원인(데이터, 디스크, 메모리)을 본다. GUIDE_배포점검 §6-3"
 else
   echo "== .env를 마지막으로 성공한 것으로 되돌림(실패한 것은 서버의 .env.failed)"
-  # .env의 권한·소유자를 지키려고 내용만 바꿔 쓴다
-  if cat .env > .env.failed && cat "$GOOD_ENV" > .env && up "${PREV:-$IMAGE}" && healthy "${PREV:-$IMAGE}"; then
+  # 임시 파일을 다 채운 뒤 바꿔 끼운다(디스크가 차도 .env가 비지 않게). cp -p로 권한을 지킨다
+  if cat .env > .env.failed && cp -p .env .deploy_env_new && [ -f .deploy_env_new ] && cat "$GOOD_ENV" > .deploy_env_new \
+     && mv -f .deploy_env_new .env && up "${PREV:-$IMAGE}" && healthy "${PREV:-$IMAGE}"; then
     echo "== 되돌림 OK(앞 .env). 그 사이 새로 발급한 키가 있으면 .env에 다시 넣고 배포를 다시 돌린다"
   else
-    echo "!! 앞 .env로도 준비 확인 실패. GUIDE_배포점검 §6-3의 수동 절차를 따른다"
+    echo "!! 앞 .env로 되돌리지 못했거나 준비 확인 실패. GUIDE_배포점검 §6-3의 수동 절차를 따른다"
   fi
 fi
 exit 1

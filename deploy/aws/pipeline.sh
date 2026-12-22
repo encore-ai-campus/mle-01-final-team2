@@ -82,7 +82,14 @@ import json, urllib.request as u
 h = json.load(u.urlopen('http://127.0.0.1:8000/health/index', timeout=30))
 print('chunks=%s indexed=%s dense=%s' % (h.get('chunks'), h.get('indexed'), h.get('dense')))" 2>/dev/null
 }
+last_run() { ls -d data/pipeline/runs/[0-9]*_[0-9]*[0-9] 2>/dev/null | tail -1; }  # 양식만 도는 실행(_forms)은 뺀다
+# daily.py는 실패하면 메일을 보낸 뒤 보고서를 쓴다. 이번 실행의 실패 보고서가 없으면 알리기 전에 죽은 것이다
+reported() {
+  local d; d="$(last_run)"
+  [ -n "$d" ] && [ "$d" != "$RUN_BEFORE" ] && grep -q '^ "status": "fail"' "$d/report.json" 2>/dev/null
+}
 run_pipeline() {
+  RUN_BEFORE="$(last_run)"
   API_IMAGE="$IMAGE" "${COMPOSE[@]}" --profile pipeline run --rm pipeline python -m tools.pipeline.daily --cleanup "$@"
 }
 
@@ -100,11 +107,10 @@ if [ "$RC" -eq 75 ]; then  # 수집(네트워크) 일시 실패만. 데이터는
 fi
 NOW="$(latest)"
 if [ "$RC" -ne 0 ] && [ "$RC" -ne 2 ] && [ "$RC" -ne 3 ]; then
-  case "$RC" in  # 1·75는 daily.py가 이미 알렸다. 그 밖(메모리 부족으로 죽음 137 등)은 daily.py가 알리지 못한다
-    1|75) ;;
-    *) admin_notify "[지원각 파이프라인] 비정상 종료(rc=$RC)" "파이프라인 컨테이너가 도중에 끝났다. 스냅숏 ${PREV} → ${NOW}(같으면 데이터 그대로). data/pipeline/cron.log와 서버 메모리를 본다." ;;
-  esac
-  if [ "$RC" -eq 1 ] || [ "$RC" -eq 75 ] || [ "$NOW" = "$PREV" ]; then
+  HANDLED=""  # daily.py가 알리고 데이터를 되돌린 실패. 메모리 부족으로 죽거나(137) 알리기 전에 죽으면(1) 비어 있다
+  if reported && { [ "$RC" -eq 1 ] || [ "$RC" -eq 75 ]; }; then HANDLED=1; fi
+  [ -n "$HANDLED" ] || admin_notify "[지원각 파이프라인] 비정상 종료(rc=$RC)" "파이프라인이 실패 보고서를 남기지 못하고 끝났다. 스냅숏 ${PREV} → ${NOW}(같으면 데이터 그대로). data/pipeline/cron.log와 서버 디스크·메모리를 본다."
+  if [ -n "$HANDLED" ] || [ "$NOW" = "$PREV" ]; then
     echo "!! 파이프라인 실패(rc=$RC). 서비스 데이터 ${PREV} 그대로, API는 그대로 둔다"
     exit "$RC"
   fi

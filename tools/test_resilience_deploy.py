@@ -41,7 +41,10 @@ case " $* " in
   *" up -d "*) printf '%s' "$API_IMAGE" > "$S/up_image"; cat .env > "$S/up_env" ;;
   *" logs "*) echo "ValidationError input_value='$FAKE_SECRET', input_type=str" ;;
   *" tools.pipeline.notify "*) echo "$*" >> "$S/mails" ;;
-  *" tools.pipeline.daily "*) [ -f "$S/new_latest" ] && cat "$S/new_latest" > data/cleaned/LATEST; exit "$(cat "$S/daily_rc")" ;;
+  *" tools.pipeline.daily "*) [ -f "$S/new_latest" ] && cat "$S/new_latest" > data/cleaned/LATEST
+    n=$(( $(cat "$S/runs" 2>/dev/null || echo 0) + 1 )); echo $n > "$S/runs"; R="data/pipeline/runs/20261202_00000$n"
+    mkdir -p "$R"; [ -f "$S/reported" ] && printf '{\n "status": "fail"\n}' > "$R/report.json"
+    exit "$(cat "$S/daily_rc")" ;;
   *" tools/send_alerts.py "*) exit "$(cat "$S/alerts_rc")" ;;
   *" restart api "*) echo api >> "$S/restarted" ;;
   *" exec -T api python - "*) cat > /dev/null; grep -q GOOD "$S/up_env" && ! grep -q bad "$S/up_image" ;;
@@ -121,6 +124,19 @@ class DeployTests(ScriptCase):
         self.assertEqual((self.repo / ".env").read_text(encoding="utf-8"), good)
         self.assertIn("WRONG", (self.repo / ".env.failed").read_text(encoding="utf-8"))
         self.assertIn("GOOD", self.st("up_env"))
+
+    def test_env_is_swapped_in_one_step(self):
+        """디스크가 차도 되돌리는 도중에 .env가 비지 않게 임시 파일을 채운 뒤 바꿔 끼운다."""
+        self.deploy("api:one")
+        good = (self.repo / ".env").read_text(encoding="utf-8")
+        self.env_file("WRONG=1")
+        bad = (self.repo / ".env").read_text(encoding="utf-8")
+        (self.repo / ".deploy_env_new").mkdir()  # 임시 파일을 쓸 수 없다
+        self.assertEqual(self.deploy("api:one").returncode, 1)
+        self.assertEqual((self.repo / ".env").read_text(encoding="utf-8"), bad)
+        shutil.rmtree(self.repo / ".deploy_env_new")
+        self.deploy("api:one")
+        self.assertEqual((self.repo / ".env").read_text(encoding="utf-8"), good)
 
     def test_bad_image_rolls_back_image_only(self):
         self.deploy("api:one")
@@ -264,9 +280,20 @@ class PipelineScriptTests(ScriptCase):
         r = self.pipe(137, new="20261202")
         self.assertEqual((r.returncode, self.st("restarted").split()), (2, ["api"]), r.stdout)
 
-    def test_ordinary_failure_is_not_mailed_twice(self):
+    def test_reported_failure_is_not_mailed_twice(self):
+        self.write(self.state / "reported", "")
         self.assertEqual(self.pipe(1).returncode, 1)
+        self.assertEqual(self.pipe(75).returncode, 75)
         self.assertEqual(self.st("mails"), "")
+
+    def test_failure_without_report_is_mailed(self):
+        """daily.py가 알림을 보내기 전에 죽으면 종료 코드가 1이라 예전에는 조용히 넘어갔다."""
+        old = self.repo / "data/pipeline/runs/20261201_000000"
+        old.mkdir(parents=True)
+        self.write(old / "report.json", '{\n "status": "fail"\n}')  # 앞 실행의 보고서에 속지 않는다
+        self.assertEqual(self.pipe(1).returncode, 1)
+        self.assertEqual(len(self.st("mails").splitlines()), 1)
+        self.assertEqual(self.st("restarted"), "")
 
     def test_missing_env_is_recorded(self):
         (self.repo / ".env").unlink()

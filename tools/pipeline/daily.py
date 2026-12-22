@@ -286,22 +286,41 @@ def save_pending(snapshot: str, run_name: str, retry: list[str], blocked: list[s
     write_latest(p, json.dumps({"snapshot": snapshot, "steps": retry, "blocked": blocked, "attempts": attempts, "run": run_name}))
 
 
-def read_pending(snapshot: str) -> dict | None:
-    """지금 서비스 중인 스냅숏의 실패 기록만. 깨진 파일은 없는 것으로 본다(매일 전체 실행이 다시 맞춘다)."""
+def read_state(path: Path) -> dict | None:
+    """상태 파일(JSON 객체)을 읽는다. 없으면 {}, 비었거나 잘려 읽지 못하면 None(디스크 부족·강제 종료). 예외를 내지 않는다."""
     try:
-        d = _json(pending_path())
-        if d.get("snapshot") != snapshot:
-            return None
-        return {"steps": [s for s in d.get("steps") or [] if s in LOAD_STEPS], "blocked": list(d.get("blocked") or []),
-                "attempts": int(d.get("attempts") or 0)}
-    except (ValueError, TypeError, AttributeError):
+        d = _json(path)
+    except (OSError, ValueError):
         return None
+    return d if isinstance(d, dict) else None
+
+
+def read_pending(snapshot: str) -> dict | None:
+    """지금 서비스 중인 스냅숏의 실패 기록. 다른 스냅숏 것이거나 없으면 {}, 믿을 수 없는 파일이면 None."""
+    d = read_state(pending_path())
+    if d is None or (d and not isinstance(d.get("snapshot"), str)):
+        return None
+    if d.get("snapshot") != snapshot:
+        return {}
+    steps, blocked, n = d.get("steps"), d.get("blocked", []), d.get("attempts")
+    if not isinstance(steps, list) or not isinstance(blocked, list) or type(n) is not int or n < 0:
+        return None
+    return {"steps": [s for s in LOAD_STEPS if s in steps], "blocked": [s for s in LOAD_STEPS if s in blocked], "attempts": n}
 
 
 def retry_load(run: Run, a, snapshot: str) -> int:
     """원본이 그대로일 때: 앞 실행에서 실패한 적재 단계만 다시 한다. 공고 정리·LATEST는 건드리지 않는다."""
+    if a.no_load:
+        return EXIT_OK
     pend = read_pending(snapshot)
-    if a.no_load or not pend or not pend["steps"] or pend["attempts"] >= MAX_LOAD_RETRIES:
+    if pend is None:
+        # 몇 번 다시 했는지, 삭제 상한에 걸려 막힌 단계인지 알 수 없다. 자동으로 적재하지 않고 모두 '사람 확인'으로 남긴다(지표에 보인다).
+        # 다음 전체 실행이 기록을 새로 쓴다. 파일을 고쳐 써 두므로 메일은 한 번만 간다
+        run.step("pending_load", "warn", reason="남은 적재 기록을 읽지 못함. 자동으로 다시 하지 않는다")
+        save_pending(snapshot, run.out.name, [], list(LOAD_STEPS), MAX_LOAD_RETRIES)
+        alert(run, "retry_exhausted", {"snapshot": snapshot, "reason": "pending_load.json을 읽지 못함", "blocked": list(LOAD_STEPS)})
+        return EXIT_OK
+    if not pend or not pend["steps"] or pend["attempts"] >= MAX_LOAD_RETRIES:
         return EXIT_OK
     n = pend["attempts"] + 1
     # 횟수를 먼저 적는다. 도중에 죽어도(메모리 부족 등) 끝없이 되풀이하지 않는다
@@ -469,7 +488,10 @@ def main(argv: list[str] | None = None) -> int:
     run.say(f"시작: 지금 서비스 스냅숏 {prev_latest}, 기업마당 원본 {prev_raw}")
     result = {"started_at": started.isoformat(timespec="seconds"), "previous_snapshot": prev_latest, "snapshot": prev_latest,
               "data_changed": False, "load": not a.no_load}
-    prev_inputs = _json(last_inputs_path())
+    prev_inputs = read_state(last_inputs_path())
+    if prev_inputs is None:  # 원본이 바뀐 것으로 보고 전체를 다시 한다. 그 끝에 파일을 새로 쓴다
+        run.step("last_inputs", "warn", reason="앞 실행의 원본 지문을 읽지 못함. 전체를 다시 한다")
+        prev_inputs = {}
     try:
         # 1. 수집
         if not a.skip_collect:
@@ -494,7 +516,7 @@ def main(argv: list[str] | None = None) -> int:
         run.sh("parse_bizinfo", ["tools/parse_bizinfo.py", *(["--prev", str(prev_parsed)] if prev_raw and prev_raw != raw and prev_parsed.exists() else [])])
         kdirs = sorted(KS.glob("raw/*_full"))
         fingerprint = input_fingerprint(BIZ / "parsed" / raw / "notices.jsonl", kdirs[-1]) if kdirs else None
-        if a.if_changed and prev_latest and fingerprint and fingerprint == _json(last_inputs_path()).get("fingerprint"):
+        if a.if_changed and prev_latest and fingerprint and fingerprint == prev_inputs.get("fingerprint"):
             run.step("no_change", "ok", reason="수집 원본이 마지막 교체 때와 같다")
             if a.cleanup:  # 30분마다 쌓이는 원본 폴더를 여기서도 정리한다
                 run.step("cleanup", "ok", removed=cleanup(keep={prev_latest}))
@@ -541,12 +563,14 @@ def main(argv: list[str] | None = None) -> int:
         result.update(snapshot=snap.name, data_changed=True, archive=split,
                       validation={k: rep["validation"].get(k) for k in ("notice_count", "chunk_count", "open_by_source", "notices_by_source")})
         run.step("swap_latest", "ok", previous=prev_latest, now=snap.name)
-        if fingerprint:
-            last_inputs_path().parent.mkdir(parents=True, exist_ok=True)
-            last_inputs_path().write_text(json.dumps({"fingerprint": fingerprint, "snapshot": snap.name}), encoding="utf-8")
-        # 6·7. 그래프·검수 큐·벡터 색인·적재. 도중에 프로세스가 죽어도(메모리 부족 등) 다음 30분 실행이 이어서 하게 먼저 모두 적어 둔다
+        # 적재 도중에 프로세스가 죽어도(메모리 부족 등) 다음 30분 실행이 이어서 하게 먼저 모두 적어 둔다.
+        # 지문보다 먼저 쓴다(지문만 남고 죽으면 '변경 없음'이 되어 적재가 빠진다)
         if not a.no_load:
             save_pending(snap.name, run.out.name, list(LOAD_STEPS), [])
+        if fingerprint:
+            last_inputs_path().parent.mkdir(parents=True, exist_ok=True)
+            write_latest(last_inputs_path(), json.dumps({"fingerprint": fingerprint, "snapshot": snap.name}))
+        # 6·7. 그래프·검수 큐·벡터 색인·적재
         load(run, a)
         if a.cleanup:
             run.step("cleanup", "ok", removed=cleanup(keep={snap.name, prev_latest or ""}))
@@ -583,7 +607,8 @@ def main(argv: list[str] | None = None) -> int:
             write_latest(CLEANED / "LATEST", prev_latest)
             # 지문도 되돌린다. 새 지문이 남으면 30분 실행이 '변경 없음'으로 끝나 새 공고가 다음 매일 실행까지 빠진다.
             # 같은 오류가 되풀이되면 MAX_LOAD_RETRIES번까지만 되돌린다(30분마다 전체를 다시 돌리지 않게)
-            failed = int(prev_inputs.get("failed") or 0) + 1
+            failed = prev_inputs.get("failed")
+            failed = failed + 1 if type(failed) is int else 1
             if failed <= MAX_LOAD_RETRIES:
                 write_latest(last_inputs_path(), json.dumps({**prev_inputs, "failed": failed}))
         summary = {"status": "fail", "error": str(e)[:300], "transient": transient,
