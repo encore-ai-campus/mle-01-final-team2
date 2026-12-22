@@ -31,6 +31,14 @@ def _loaded_engine():
     return getattr(get_eligibility_service(), "_engine", None)
 
 
+def _if_built(name: str):
+    """이미 만들어진 의존성만 돌려준다(지표를 긁는다고 새로 만들지 않는다)."""
+    from . import dependencies as d
+
+    fn = getattr(d, name)
+    return fn() if fn.cache_info().currsize else None
+
+
 def warm_up() -> None:
     """무거운 의존성(판정 엔진·검색기·공고 서비스·원본 공고)을 미리 만든다. 실패해도 첫 요청 때 다시 만든다.
 
@@ -65,8 +73,9 @@ def _should_warm_up(settings) -> bool:
 
 
 def create_app() -> FastAPI:
-    from .core.metrics import DataCollector, Metrics, install
-    from .dependencies import data_snapshot
+    from .core.host_metrics import HostCollector
+    from .core.metrics import DataCollector, Metrics, StateCollector, install
+    from .dependencies import data_snapshot, readiness
     from .services.meta import data_as_of
 
     settings = get_settings()
@@ -75,7 +84,9 @@ def create_app() -> FastAPI:
     local = settings.environment == "local"
     app = FastAPI(title=settings.app_name, version="0.1.0", docs_url="/docs" if local else None,
                   redoc_url="/redoc" if local else None, openapi_url="/openapi.json" if local else None)
-    app.state.metrics = Metrics(DataCollector(_loaded_engine, data_snapshot, data_as_of))
+    app.state.metrics = Metrics(
+        DataCollector(_loaded_engine, data_snapshot, data_as_of),
+        StateCollector(lambda: _if_built("get_llm_router"), lambda: _if_built("get_retriever"), readiness.peek), HostCollector())
     install(app, app.state.metrics, settings.metrics_token, settings.environment)
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"])
     from .core.security import BodyLimitMiddleware

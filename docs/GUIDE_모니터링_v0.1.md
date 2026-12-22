@@ -89,8 +89,42 @@ API(FastAPI) ── /metrics(Bearer METRICS_TOKEN) ──► Alloy(같은 서버
 - iframe은 `sandbox="allow-scripts allow-same-origin"`·`referrerPolicy="no-referrer"`로 띄운다. 상위 창 이동·팝업·폼 전송은 막힌다
 - `/metrics`는 여전히 `METRICS_TOKEN`으로 막고 Caddy가 밖에서 오는 요청을 404로 막는다. 관리자 요약 API는 관리자 로그인 없이는 403이다
 
-## 7. 변경 이력
+## 7. 장애 복구 지표와 알림(2026-12-22)
+
+사용자에게는 답이 나가지만 예비 경로가 대신하는 상태를 알림으로 드러낸다. 코드는 `api/core/dependency_metrics.py`·`host_metrics.py`·`readiness.py`, 시험은 `tools/test_resilience_metrics.py`.
+
+| 알림 | 울리는 조건(초기값) | 먼저 볼 곳 |
+|---|---|---|
+| 자체 모델 대신 외부 모델이 답함 | 30분 동안 모델 호출 5건 이상, 그중 30% 초과 | RunPod Pod, `/health/llm` |
+| 벡터 검색 실패로 BM25만 씀 | 30분 동안 검색 5건 이상, 그중 50% 초과 | embed 컨테이너, `/health/index` |
+| 벡터 색인 없음 | 30분 계속 | 마지막 파이프라인의 `dense_index` |
+| Neo4j·Supabase 호출 실패 | 15분 동안 5건 이상, 그중 30% 초과(접속·인증·5xx·429만) | Aura·Supabase 상태(일시 정지), 키 |
+| API 준비 안 됨 | 10분 계속 | `/health/ready`의 `reason`, API 로그 |
+| 디스크 / 메모리 | 여유 15% 미만 10분 / 5% 미만 15분 | docker 이미지, `data/`, 컨테이너 메모리 |
+| 예약 작업이 제때 성공하지 못함 | 30분 수집 3시간, 매일 수집·알림 메일 26시간 넘게 성공 없음 | `data/pipeline/cron.log`·`alerts.log` |
+| 적재 미완료 | 3시간 계속 | 마지막 실행의 `report.json` |
+
+- 처음부터 외부 모델이 먼저인 역할(`draft_example`·`form_fields`)은 전환으로 세지 않는다
+- 요청이 적으면 비율 알림은 울리지 않는다. 그래서 새벽에 9B만 죽으면 요청이 5건 쌓일 때까지 알 수 없다
+- 차단기 지표(`jiwongak_llm_breaker_open`)는 30초 뒤 닫힌 것으로 바뀌므로 알림에 쓰지 않고 보기만 한다
+- 예약 작업·적재 지표는 배포 스크립트가 `data/pipeline/`에 남긴 기록을 읽는다. 기록이 아직 없으면 알림도 없다. 적용한 뒤 `data/pipeline/status/`에 파일 세 쌍이 생겼는지 한 번 확인한다
+- 디스크·메모리는 API가 읽는 서버 전체 값이다. 서버나 API가 완전히 멈추면 "API 지표 수집 끊김"이 대신 울린다
+
+**상태 주소 셋의 차이**
+
+| 주소 | 보는 것 | 쓰는 곳 |
+|---|---|---|
+| `/health/live` | 이벤트 루프가 도는지 | 멈춘 컨테이너 재시작 |
+| `/health/ready` | 판정 엔진·데이터로 공고 하나를 실제로 판정할 수 있는지(아니면 503) | 배포·데이터 교체 확인 |
+| `/health` | 프로세스 응답과 설정 유무 | 기존 확인 |
+
+셋 다 Neo4j·Supabase·모델에 접속하지 않는다. 외부 장애로 정상 서버를 재시작하거나 배포를 막지 않기 위해서다.
+
+**알림 적용(사용자가 한다).** §4의 4번과 같은 방법으로 `alert-rules.json`을 넣는다. 규칙 묶음 전체를 바꾸므로 Grafana 화면에서 직접 고친 문턱이 있으면 파일에 먼저 옮긴다.
+
+## 8. 변경 이력
 
 | 일자 | 내용 |
 |---|---|
 | 2026-12-02 | 처음 작성. 관리자 모니터링 화면·`GET /api/admin/monitoring`·`GRAFANA_DASHBOARD_URL`/`GRAFANA_EMBED_URL` |
+| 2026-12-22 | §7 장애 복구 지표, 알림 9개, `/health/live`·`/health/ready` 추가 |

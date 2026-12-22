@@ -8,7 +8,9 @@ from functools import lru_cache, wraps
 
 from fastapi import Depends
 
+from ..core import dependency_metrics as watch
 from ..core.config import get_settings
+from ..core.readiness import Readiness
 from ..services.eligibility import (
     EligibilityService,
     EngineEligibilityService,
@@ -42,6 +44,10 @@ def _once(fn):
 @_once
 def get_eligibility_service() -> EligibilityService:
     return EngineEligibilityService(use_cleaned=get_settings().use_cleaned)
+
+
+# 준비 상태(/health/ready·지표). 이름을 부를 때 찾아 시험에서 바꿔 끼울 수 있게 한다
+readiness = Readiness(lambda: get_eligibility_service(), lambda: bool(get_eligibility_service.cache_info().currsize))
 
 
 @_once
@@ -84,7 +90,7 @@ def get_llm_router():
     """config/models.yaml + 환경변수로 만든 모델 라우터. VLLM_BASE_URL이 없으면 템플릿 단계만 남는다(설명 없이 판정만)."""
     from agent.llm import load_router
 
-    return load_router()
+    return watch.watch_router(load_router())
 
 
 @_once
@@ -100,7 +106,7 @@ def get_graph_repo():
     """Neo4j 읽기 전용 저장소. NEO4J_* 설정이 없으면 None(경로는 평가기 결과로, 정의는 생략)."""
     from ..repositories.graph import from_settings
 
-    return from_settings(get_settings())
+    return watch.watch_graph(from_settings(get_settings()))
 
 
 _GRAPHS: dict[tuple[int, int, int], object] = {}
@@ -129,7 +135,7 @@ def get_retriever():
 
     # 그래프 신호(RAG_GRAPH_BOOST)가 켜져 있을 때만 Neo4j 저장소를 넘겨 색인을 Neo4j에서 만든다(끔이면 예전 호출 그대로)
     kw = {"graph_repo": get_graph_repo()} if float(os.getenv("RAG_GRAPH_BOOST", "0") or 0) else {}
-    r = from_env(engine.chunks, engine.bm25, **kw)
+    r = watch.watch_retriever(from_env(engine.chunks, engine.bm25, **kw))
     if hasattr(service, "attach_retriever"):
         service.attach_retriever(r)
     return r

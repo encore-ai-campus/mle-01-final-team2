@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
 
 from ..core.config import Settings, get_settings
 from ..dependencies import get_graph_repo, get_llm_router
@@ -20,6 +21,21 @@ def health(settings: Settings = Depends(get_settings)) -> dict:
             "llm": settings.llm_configured,
         },
     }
+
+
+@router.get("/health/live")
+async def health_live() -> dict:
+    """이벤트 루프가 도는지만 본다(자동 재시작의 기준). 스레드 풀을 쓰지 않아 외부 저장소가 느려도 영향을 받지 않는다."""
+    return {"status": "ok"}
+
+
+@router.get("/health/ready")
+def health_ready() -> JSONResponse:
+    """판정 엔진·데이터로 실제 판정이 되는지 본다(배포·데이터 교체의 기준). 외부 저장소·모델은 보지 않는다(api/core/readiness.py)."""
+    from .. import dependencies
+
+    problem = dependencies.readiness.check()
+    return JSONResponse({"status": "ready" if problem is None else "not_ready", "reason": problem}, 200 if problem is None else 503)
 
 
 LLM_HEALTH_TTL_S = 30.0
