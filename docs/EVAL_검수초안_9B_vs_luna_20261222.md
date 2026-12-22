@@ -66,7 +66,7 @@
 ## 5. 사람 표본 검수(정답지)
 - 표본 50공고: 출처 × 원문 길이(세 구간) 층화, seed 20261222, 2만 자 넘는 공고는 사람 몫이 길어 표본에서 뺐다(전체 실행에는 들어감). 원문 합계 98,647자
 - 검수자 셋이 원문 분량이 비슷하게(각 약 3.3만 자) 나눈다. 평소처럼 관리자 검수 화면에서 검수 완료(VERIFIED)로 저장한다. **모델 초안을 보지 않고** 검수한다(초안을 보면 정답지가 초안 쪽으로 기운다)
-- 목록: 아래 표. 검수 화면 주소는 서비스 주소 뒤에 붙인다
+- 목록: 아래 표의 '검수 열기' 링크. 관리자 계정으로 로그인해야 열린다
 - 채점: `python -m tools.review_draft score` — 검수 완료된 표본 공고만 읽어, 조건 정밀도 · 재현율(근거 위치 겹침 + 같은 종류 · 속성 묶음, 엄격은 연산자 · 값까지), 논리 일치율(정답 조건 기준으로 정규화한 트리), 전체 확인 일치율과 '모델은 다 찾았다는데 사람은 아니라는' 과대 주장 수
 
 ## 6. 받아들이는 기준(제안, 팀장 결정)
@@ -77,63 +77,63 @@
 
 | # | 공고 | 제목 | 원문 글자 | 검수 화면 |
 |---|---|---|---|---|
-| 1 | BIZINFO:PBLN_000000000126282 | [부산] 국내전시회 개별참가 지원사업 공고(뿌리산업 고도화를 위한 BIZ 플랫폼 구축사업) | 287 | `/admin/reviews/a8252e16-c4a8-4165-90e8-6e7f65a48297` |
-| 2 | BIZINFO:PBLN_000000000128404 | 2027년 1차 국가신약개발사업 신규지원 대상과제 통합 공고 | 17,673 | `/admin/reviews/bdb389f6-f1b2-4422-b944-cb2488bf4831` |
-| 3 | BIZINFO:PBLN_000000000127466 | 2026년 서천 해양 블루바이오 신소재 기반 예비창업자 지원 프로그램 상시 모집 공고 | 948 | `/admin/reviews/d3f10c3d-62f4-4bf2-beb6-2bd86e898086` |
-| 4 | BIZINFO:PBLN_000000000117918 | [경기] 안양시 2026년 소상공인 이자차액 보전금 지원계획 공고 | 428 | `/admin/reviews/5dd571ef-7c23-470c-815f-1c7d5ba3b26a` |
-| 5 | BIZINFO:PBLN_000000000121175 | 2026년 스타트업 법률지원사업 참여기업 모집 수정 공고 | 1,182 | `/admin/reviews/623f8297-d3eb-46e4-9eff-8073431262bf` |
-| 6 | BIZINFO:PBLN_000000000119261 | [경북] 칠곡군 2026년 해외지사화(해외마케팅) 및 공동물류센터 지원사업 참여기업 모집 공고 | 673 | `/admin/reviews/cf431827-9bff-4349-98fb-aee0002ed876` |
-| 7 | BIZINFO:PBLN_000000000124849 | [부산] 2026년 원부자재 공동구매 지원사업 신청기업 모집 공고 | 567 | `/admin/reviews/d67f30f7-43a3-448a-898f-54e467e839ea` |
-| 8 | BIZINFO:PBLN_000000000128199 | [전북] 김제시 2026년 착한가격업소 신규 지정 모집 공고 | 520 | `/admin/reviews/376d555e-7004-4b14-9d5f-79e7d1c7b571` |
-| 9 | BIZINFO:PBLN_000000000127575 | [강원] 2026년 3차 사회연대경제 청년 일경험 시범사업 참여기업 모집 공고 | 2,645 | `/admin/reviews/25113994-9fb8-4180-9f74-7e012d247f88` |
-| 10 | BIZINFO:PBLN_000000000119212 | [제주] 2026년 청정임산물 생산기반 지원사업 재공고 | 147 | `/admin/reviews/09aa0ca6-6900-491d-b75e-33a9d08a935c` |
-| 11 | BIZINFO:PBLN_000000000117283 | [경남] 거제시 2026년 저신용 소상공인 이차보전 지원사업 계획 공고 | 1,955 | `/admin/reviews/d07e3ac6-13a5-4636-ad46-4acb701d3afd` |
-| 12 | KSTARTUP:176497 | 『글로벌 교류·투자유치 지원사업』2026년 자율형 프로그램 참가 기업 모집 정정 공고 | 92 | `/admin/reviews/2fa65083-0c96-4a77-9342-ca99851bfa63` |
-| 13 | BIZINFO:PBLN_000000000123915 | [서울] 2026년 중소기업 워라밸 포인트제 적립 운영 공고(인증서 유효기간만료 및 포인트 추가 적립) | 142 | `/admin/reviews/04ced5f5-d8d5-430f-bd3c-6d7fecb2c175` |
-| 14 | BIZINFO:PBLN_000000000118210 | 2026년 리스크안전망 구축 지원업체 모집 공고 | 1,424 | `/admin/reviews/8a30d377-df87-48af-a4bd-eade120bc21e` |
-| 15 | KSTARTUP:176129 | 2026년 기업인력애로센터 활용 취업지원 사업 구인기업 및 구직자 모집 공고 | 41 | `/admin/reviews/c8a5cb68-1d5f-4a0e-ae18-1881f69a5ae7` |
-| 16 | BIZINFO:PBLN_000000000121614 | [광주] 2026년 스마트공장 지원계획 공고 | 4,154 | `/admin/reviews/59c053a5-c570-42f1-ae6e-edde3d05f143` |
+| 1 | BIZINFO:PBLN_000000000126282 | [부산] 국내전시회 개별참가 지원사업 공고(뿌리산업 고도화를 위한 BIZ 플랫폼 구축사업) | 287 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000126282) |
+| 2 | BIZINFO:PBLN_000000000128404 | 2027년 1차 국가신약개발사업 신규지원 대상과제 통합 공고 | 17,673 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000128404) |
+| 3 | BIZINFO:PBLN_000000000127466 | 2026년 서천 해양 블루바이오 신소재 기반 예비창업자 지원 프로그램 상시 모집 공고 | 948 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000127466) |
+| 4 | BIZINFO:PBLN_000000000117918 | [경기] 안양시 2026년 소상공인 이자차액 보전금 지원계획 공고 | 428 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000117918) |
+| 5 | BIZINFO:PBLN_000000000121175 | 2026년 스타트업 법률지원사업 참여기업 모집 수정 공고 | 1,182 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000121175) |
+| 6 | BIZINFO:PBLN_000000000119261 | [경북] 칠곡군 2026년 해외지사화(해외마케팅) 및 공동물류센터 지원사업 참여기업 모집 공고 | 673 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000119261) |
+| 7 | BIZINFO:PBLN_000000000124849 | [부산] 2026년 원부자재 공동구매 지원사업 신청기업 모집 공고 | 567 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000124849) |
+| 8 | BIZINFO:PBLN_000000000128199 | [전북] 김제시 2026년 착한가격업소 신규 지정 모집 공고 | 520 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000128199) |
+| 9 | BIZINFO:PBLN_000000000127575 | [강원] 2026년 3차 사회연대경제 청년 일경험 시범사업 참여기업 모집 공고 | 2,645 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000127575) |
+| 10 | BIZINFO:PBLN_000000000119212 | [제주] 2026년 청정임산물 생산기반 지원사업 재공고 | 147 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000119212) |
+| 11 | BIZINFO:PBLN_000000000117283 | [경남] 거제시 2026년 저신용 소상공인 이차보전 지원사업 계획 공고 | 1,955 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000117283) |
+| 12 | KSTARTUP:176497 | 『글로벌 교류·투자유치 지원사업』2026년 자율형 프로그램 참가 기업 모집 정정 공고 | 92 | [검수 열기](https://www.jiwongak.site/admin/reviews/KSTARTUP%3A176497) |
+| 13 | BIZINFO:PBLN_000000000123915 | [서울] 2026년 중소기업 워라밸 포인트제 적립 운영 공고(인증서 유효기간만료 및 포인트 추가 적립) | 142 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000123915) |
+| 14 | BIZINFO:PBLN_000000000118210 | 2026년 리스크안전망 구축 지원업체 모집 공고 | 1,424 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000118210) |
+| 15 | KSTARTUP:176129 | 2026년 기업인력애로센터 활용 취업지원 사업 구인기업 및 구직자 모집 공고 | 41 | [검수 열기](https://www.jiwongak.site/admin/reviews/KSTARTUP%3A176129) |
+| 16 | BIZINFO:PBLN_000000000121614 | [광주] 2026년 스마트공장 지원계획 공고 | 4,154 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000121614) |
 
 ### 검수자 B
 
 | # | 공고 | 제목 | 원문 글자 | 검수 화면 |
 |---|---|---|---|---|
-| 1 | BIZINFO:PBLN_000000000117059 | 2026년 고용창출장려금 및 고용안정장려금 사업 공고 | 11,317 | `/admin/reviews/8483e68c-807d-4189-95b1-7305fcda59c1` |
-| 2 | BIZINFO:PBLN_000000000118093 | [서울] 서초구 2026년 시중은행 협력자금 대출이자 지원 계획 공고 | 137 | `/admin/reviews/08f29065-db4e-4e62-aed9-0765f8246305` |
-| 3 | BIZINFO:PBLN_000000000128224 | 2026년 울산 남구 청년창업점포 지원사업 참여자 모집 공고 | 1,374 | `/admin/reviews/4d2154f4-ac1c-43cc-961a-840546665f8e` |
-| 4 | BIZINFO:PBLN_000000000128272 | [전남광주] 광산구 2026년 임차 소상공인 카드수수료 지원사업 공고 | 778 | `/admin/reviews/e2e58a8f-111d-4193-8491-4422f55f4ecd` |
-| 5 | BIZINFO:PBLN_000000000119064 | 2026년 자동차용 반도체 기능안전ㆍ신뢰성 산업혁신기반구축사업 기업지원 모집 공고 | 778 | `/admin/reviews/329834d3-72a9-46ed-b84e-2e68fc79f8e9` |
-| 6 | BIZINFO:PBLN_000000000122906 | [부산ㆍ울산ㆍ경남] 2026년 부ㆍ울ㆍ경 3T(Together Towards Tomorrow) 협력 파트너십 참여기업 모집 공고 | 7,647 | `/admin/reviews/c218352c-8a64-46b5-a98c-1690fa18bebc` |
-| 7 | KSTARTUP:177113 | 경남 수도권 투자유치 거점센터 (G-Space@TIPS) 2026 G-Demoday&G-Mentoring day | 239 | `/admin/reviews/861ba50f-ac90-4920-8e3b-4aacd1d02d28` |
-| 8 | BIZINFO:PBLN_000000000125410 | [강원] 양양군 2026년 2차 소상공인 특례보증 지원사업 공고 | 556 | `/admin/reviews/1c3618ad-a9e3-462d-a48e-550c80985983` |
-| 9 | BIZINFO:PBLN_000000000117602 | [강원] 춘천시 2026년 중소기업육성자금 지원계획 공고 | 1,502 | `/admin/reviews/89cf61b6-3369-42c3-a9e0-3ec5365c86cd` |
-| 10 | BIZINFO:PBLN_000000000119436 | [충북] 2026년 국제특송(EMS) 해외물류비 지원사업 참여기업 모집 공고 | 2,585 | `/admin/reviews/daef94d2-3b77-405d-940a-e7a7434ec558` |
-| 11 | BIZINFO:PBLN_000000000118054 | 2026년 중소벤처기업부 숙련기능인력(E-7-4) 전환추천 공고 | 1,083 | `/admin/reviews/468a1ad7-eb81-4e56-83eb-c2a43901f3e7` |
-| 12 | BIZINFO:PBLN_000000000128400 | [경남] 2027년 키르키즈스탄 메디엑스포 참가 업체 모집 공고 | 67 | `/admin/reviews/2aaf24a9-8d5b-40f2-9622-890844e12a41` |
-| 13 | BIZINFO:PBLN_000000000128368 | 2027년 서비스 BM 해외진출 지원사업 참가기업 모집 공고 | 3,633 | `/admin/reviews/32d1a6ef-63f3-4295-bb3f-2258a3c715a3` |
-| 14 | BIZINFO:PBLN_000000000122442 | [울산] 2026년 기술이전지원사업 기술코칭프로그램 참여기업 모집 공고 | 414 | `/admin/reviews/42aa348b-fbc5-4c68-b162-66de2ca294a1` |
-| 15 | BIZINFO:PBLN_000000000123385 | [부산] 2026년 노동권익센터 동네방네 노무사 사업 참여사업장 모집 공고 | 78 | `/admin/reviews/0b6794c6-5b00-43b0-a95d-7b806f928c1f` |
-| 16 | BIZINFO:PBLN_000000000118912 | [경기] 화성시 2026년 동탄 소공인복합지원센터 인프라 지원사업(장비ㆍ시설) 모집공고 | 192 | `/admin/reviews/b202ccdf-0c00-4e23-b1f7-857c95fd657b` |
-| 17 | BIZINFO:PBLN_000000000117358 | [경기] 김포시 2026년 우수제품 판매전 E-커머스 입점기업 모집 공고 | 511 | `/admin/reviews/cecf27f8-6469-4b8d-9b3a-f0fba9cc106f` |
+| 1 | BIZINFO:PBLN_000000000117059 | 2026년 고용창출장려금 및 고용안정장려금 사업 공고 | 11,317 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000117059) |
+| 2 | BIZINFO:PBLN_000000000118093 | [서울] 서초구 2026년 시중은행 협력자금 대출이자 지원 계획 공고 | 137 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000118093) |
+| 3 | BIZINFO:PBLN_000000000128224 | 2026년 울산 남구 청년창업점포 지원사업 참여자 모집 공고 | 1,374 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000128224) |
+| 4 | BIZINFO:PBLN_000000000128272 | [전남광주] 광산구 2026년 임차 소상공인 카드수수료 지원사업 공고 | 778 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000128272) |
+| 5 | BIZINFO:PBLN_000000000119064 | 2026년 자동차용 반도체 기능안전ㆍ신뢰성 산업혁신기반구축사업 기업지원 모집 공고 | 778 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000119064) |
+| 6 | BIZINFO:PBLN_000000000122906 | [부산ㆍ울산ㆍ경남] 2026년 부ㆍ울ㆍ경 3T(Together Towards Tomorrow) 협력 파트너십 참여기업 모집 공고 | 7,647 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000122906) |
+| 7 | KSTARTUP:177113 | 경남 수도권 투자유치 거점센터 (G-Space@TIPS) 2026 G-Demoday&G-Mentoring day | 239 | [검수 열기](https://www.jiwongak.site/admin/reviews/KSTARTUP%3A177113) |
+| 8 | BIZINFO:PBLN_000000000125410 | [강원] 양양군 2026년 2차 소상공인 특례보증 지원사업 공고 | 556 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000125410) |
+| 9 | BIZINFO:PBLN_000000000117602 | [강원] 춘천시 2026년 중소기업육성자금 지원계획 공고 | 1,502 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000117602) |
+| 10 | BIZINFO:PBLN_000000000119436 | [충북] 2026년 국제특송(EMS) 해외물류비 지원사업 참여기업 모집 공고 | 2,585 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000119436) |
+| 11 | BIZINFO:PBLN_000000000118054 | 2026년 중소벤처기업부 숙련기능인력(E-7-4) 전환추천 공고 | 1,083 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000118054) |
+| 12 | BIZINFO:PBLN_000000000128400 | [경남] 2027년 키르키즈스탄 메디엑스포 참가 업체 모집 공고 | 67 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000128400) |
+| 13 | BIZINFO:PBLN_000000000128368 | 2027년 서비스 BM 해외진출 지원사업 참가기업 모집 공고 | 3,633 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000128368) |
+| 14 | BIZINFO:PBLN_000000000122442 | [울산] 2026년 기술이전지원사업 기술코칭프로그램 참여기업 모집 공고 | 414 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000122442) |
+| 15 | BIZINFO:PBLN_000000000123385 | [부산] 2026년 노동권익센터 동네방네 노무사 사업 참여사업장 모집 공고 | 78 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000123385) |
+| 16 | BIZINFO:PBLN_000000000118912 | [경기] 화성시 2026년 동탄 소공인복합지원센터 인프라 지원사업(장비ㆍ시설) 모집공고 | 192 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000118912) |
+| 17 | BIZINFO:PBLN_000000000117358 | [경기] 김포시 2026년 우수제품 판매전 E-커머스 입점기업 모집 공고 | 511 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000117358) |
 
 ### 검수자 C
 
 | # | 공고 | 제목 | 원문 글자 | 검수 화면 |
 |---|---|---|---|---|
-| 1 | BIZINFO:PBLN_000000000124300 | AIoT융합부품 성능검증시스템 고도화사업 수혜기업모집 수시 공고 | 370 | `/admin/reviews/9f68eee4-8851-4203-9139-2a03f30292ea` |
-| 2 | BIZINFO:PBLN_000000000119240 | [울산] 2026년 고용노동부 청년일자리도약장려금사업 참여기업 모집 공고 | 703 | `/admin/reviews/abc12236-ce60-44a6-9195-ed2507dbfede` |
-| 3 | BIZINFO:PBLN_000000000121195 | [충북] 2026년 청년일자리도약장려금 사업 참여기업 모집 공고 | 74 | `/admin/reviews/095c2296-f7a2-425f-a919-542c8b02f822` |
-| 4 | KSTARTUP:179976 | (상시) 한전KDN 서울본부 창업지원공간 'KDN 이음밸리' 입주기업 모집 | 484 | `/admin/reviews/9e433edb-6fd9-4b06-ae63-a8d72463bc92` |
-| 5 | BIZINFO:PBLN_000000000119239 | 2026년 한국산업은행 온렌딩 대출 제도 안내 | 3,256 | `/admin/reviews/2a6c1cec-1824-4d6d-a6fc-401c9e7031a4` |
-| 6 | BIZINFO:PBLN_000000000117891 | [충북] 2026년 청년일자리도약장려금 사업 참여기업 모집 공고 | 630 | `/admin/reviews/c4129655-7449-41ea-b41b-d01980200808` |
-| 7 | BIZINFO:PBLN_000000000121214 | [광주ㆍ전북ㆍ전남] 2026년 광주ㆍ호남권 거점기업 육성 금융지원 공고 | 808 | `/admin/reviews/1a531f0c-1a5d-4594-bb1a-82ab02b27936` |
-| 8 | BIZINFO:PBLN_000000000119589 | [제주] 2026년 해외 수출물류 네트워크 지원사업 참가업체 모집 공고 | 417 | `/admin/reviews/a8013434-1fb6-4240-ad98-659bb403cf3f` |
-| 9 | BIZINFO:PBLN_000000000128420 | 2026년 스타트업 법률 및 규제애로 해소 유공 포상 후보자 모집 공고 | 8,331 | `/admin/reviews/6352b303-2b58-48c7-8a03-32a05178150b` |
-| 10 | BIZINFO:PBLN_000000000117664 | [제주] 2026년 수출보험료 지원 사업 참여기업 모집 공고 | 39 | `/admin/reviews/14066526-718d-4418-bc6b-7e20bc0f213c` |
-| 11 | BIZINFO:PBLN_000000000123003 | [인천] 2026년 수산물 전시회 및 박람회 참가지원 사업 공고 | 142 | `/admin/reviews/7ac53a1d-ef31-4769-93b9-e82a0812106a` |
-| 12 | BIZINFO:PBLN_000000000117964 | [경기] 수원시 2026년 소상공인 특례보증 및 수수료 지원 계획 공고 | 1,342 | `/admin/reviews/204c9df1-7951-4f53-a2fe-802669540462` |
-| 13 | BIZINFO:PBLN_000000000128245 | 2026년 영광 관광 활성화를 위한 단체관광객 유치 인센티브 지원사업 재공고 | 1,649 | `/admin/reviews/295e8b1b-564d-4d6f-ae03-0cd2d9cf6dc3` |
-| 14 | BIZINFO:PBLN_000000000118006 | 2026년 스마트공장 수준확인 사업 공고 | 1,467 | `/admin/reviews/0d4ffcc6-5d31-45c1-9b8a-2af5ebf29347` |
-| 15 | BIZINFO:PBLN_000000000117491 | 2026년 완주군 단체관광객 유치 인센티브 지원사업 공고 | 8,151 | `/admin/reviews/715fcbb0-62d3-44c7-92b2-4f332419b25a` |
-| 16 | BIZINFO:PBLN_000000000117668 | [인천] 2026년 기술거래촉진네트워크사업(인천기술전환플랫폼) 기술이전 및 기술수요조사서 신청 공고 | 95 | `/admin/reviews/a3e5668b-5e70-4242-99ee-6369f4ef98d1` |
-| 17 | BIZINFO:PBLN_000000000116943 | 2026년 중소기업 기술개발 지원사업 통합 공고 | 4,920 | `/admin/reviews/c5659f7c-5bcc-41c7-8ccd-6edab40016bc` |
+| 1 | BIZINFO:PBLN_000000000124300 | AIoT융합부품 성능검증시스템 고도화사업 수혜기업모집 수시 공고 | 370 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000124300) |
+| 2 | BIZINFO:PBLN_000000000119240 | [울산] 2026년 고용노동부 청년일자리도약장려금사업 참여기업 모집 공고 | 703 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000119240) |
+| 3 | BIZINFO:PBLN_000000000121195 | [충북] 2026년 청년일자리도약장려금 사업 참여기업 모집 공고 | 74 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000121195) |
+| 4 | KSTARTUP:179976 | (상시) 한전KDN 서울본부 창업지원공간 'KDN 이음밸리' 입주기업 모집 | 484 | [검수 열기](https://www.jiwongak.site/admin/reviews/KSTARTUP%3A179976) |
+| 5 | BIZINFO:PBLN_000000000119239 | 2026년 한국산업은행 온렌딩 대출 제도 안내 | 3,256 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000119239) |
+| 6 | BIZINFO:PBLN_000000000117891 | [충북] 2026년 청년일자리도약장려금 사업 참여기업 모집 공고 | 630 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000117891) |
+| 7 | BIZINFO:PBLN_000000000121214 | [광주ㆍ전북ㆍ전남] 2026년 광주ㆍ호남권 거점기업 육성 금융지원 공고 | 808 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000121214) |
+| 8 | BIZINFO:PBLN_000000000119589 | [제주] 2026년 해외 수출물류 네트워크 지원사업 참가업체 모집 공고 | 417 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000119589) |
+| 9 | BIZINFO:PBLN_000000000128420 | 2026년 스타트업 법률 및 규제애로 해소 유공 포상 후보자 모집 공고 | 8,331 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000128420) |
+| 10 | BIZINFO:PBLN_000000000117664 | [제주] 2026년 수출보험료 지원 사업 참여기업 모집 공고 | 39 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000117664) |
+| 11 | BIZINFO:PBLN_000000000123003 | [인천] 2026년 수산물 전시회 및 박람회 참가지원 사업 공고 | 142 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000123003) |
+| 12 | BIZINFO:PBLN_000000000117964 | [경기] 수원시 2026년 소상공인 특례보증 및 수수료 지원 계획 공고 | 1,342 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000117964) |
+| 13 | BIZINFO:PBLN_000000000128245 | 2026년 영광 관광 활성화를 위한 단체관광객 유치 인센티브 지원사업 재공고 | 1,649 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000128245) |
+| 14 | BIZINFO:PBLN_000000000118006 | 2026년 스마트공장 수준확인 사업 공고 | 1,467 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000118006) |
+| 15 | BIZINFO:PBLN_000000000117491 | 2026년 완주군 단체관광객 유치 인센티브 지원사업 공고 | 8,151 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000117491) |
+| 16 | BIZINFO:PBLN_000000000117668 | [인천] 2026년 기술거래촉진네트워크사업(인천기술전환플랫폼) 기술이전 및 기술수요조사서 신청 공고 | 95 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000117668) |
+| 17 | BIZINFO:PBLN_000000000116943 | 2026년 중소기업 기술개발 지원사업 통합 공고 | 4,920 | [검수 열기](https://www.jiwongak.site/admin/reviews/BIZINFO%3APBLN_000000000116943) |
