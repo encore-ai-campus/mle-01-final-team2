@@ -66,6 +66,10 @@ jobs:
         run: |
           ruff check tools/verdict_oracle_check.py tools/audit_needs_check.py tools/prepare_three_value_review.py tools/evaluation_profiles.py tools/import_three_value_review.py tools/evaluate_reviewed_verdicts.py tests/test_verdict_oracle_check.py tests/test_audit_needs_check.py tests/test_evaluation_profiles.py tests/test_review_batch_approval.py tests/test_reviewed_verdict_metrics.py --select F,E9
           python -m unittest tests.test_verdict_oracle_check tests.test_audit_needs_check tests.test_evaluation_profiles tests.test_review_batch_approval tests.test_reviewed_verdict_metrics
+      - name: 오류 제보 Supabase 저장 시험
+        run: |
+          ruff check tests/test_error_reports_supabase.py --select F,E9
+          python -m unittest tests.test_error_reports_supabase
       - name: E2E evaluation contract tests
         env:
           LANGFUSE_ENABLED: "0"

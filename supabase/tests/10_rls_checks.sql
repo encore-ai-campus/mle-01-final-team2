@@ -78,6 +78,11 @@ select t.expect_fail($q$insert into public.chat_threads (user_id, id, title) val
 select t.expect_fail($q$insert into public.chat_threads (user_id, id, turns) values (auth.uid(), 't-3', '{"a":1}')$q$, '배열이 아닌 상담 턴');
 select t.expect_fail($q$insert into public.chat_threads (user_id, id) values (auth.uid(), 'bad id!')$q$, '형식이 틀린 상담 이력 ID');
 
+-- 오류 제보(20261222000000_error_reports.sql): 서비스 키만 읽고 쓴다
+select t.expect_fail($q$select * from public.error_reports$q$, '사용자가 오류 제보 읽기');
+select t.expect_fail($q$insert into public.error_reports (report_id, created_at, notice_id, user_id, kind)
+  values ('r_0123456789ab', now(), 'N:1', auth.uid(), 'OTHER')$q$, '사용자가 오류 제보 직접 쓰기');
+
 -- 사용자 B는 A의 것을 못 본다
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
 select t.expect_count($q$select 1 from public.user_conditions$q$, 0, 'B가 보는 A의 조건');
@@ -99,6 +104,7 @@ select t.expect_fail($q$select * from public.saved_notices$q$, '익명이 관심
 select t.expect_fail($q$select * from public.alert_settings$q$, '익명이 알림 설정 읽기');
 select t.expect_fail($q$select * from public.alert_deliveries$q$, '익명이 발송 기록 읽기');
 select t.expect_fail($q$select * from public.chat_threads$q$, '익명이 상담 이력 읽기');
+select t.expect_fail($q$select * from public.error_reports$q$, '익명이 오류 제보 읽기');
 
 -- 서비스 키(API)
 reset role;
@@ -106,6 +112,14 @@ set role service_role;
 insert into public.ingest_runs (source, status) values ('BIZINFO', 'RUNNING');
 select t.expect_fail($q$insert into public.ingest_runs (source, status) values ('BIZINFO', 'RUNNING')$q$, '같은 출처 동시 수집 두 건');
 insert into public.audit_logs (action, allowed) values ('admin.status', true);
+insert into public.error_reports (report_id, created_at, notice_id, user_id, kind)
+  values ('r_0123456789ab', now(), 'N:1', '00000000-0000-0000-0000-00000000000a', 'OTHER')
+  on conflict (report_id) do update set status = 'RESOLVED';
+select t.expect_fail($q$insert into public.error_reports (report_id, created_at, notice_id, kind)
+  values ('r_0123456789ab', now(), 'N:1', 'OTHER')$q$, '같은 제보 두 번');
+select t.expect_fail($q$insert into public.error_reports (report_id, created_at, notice_id, kind)
+  values ('r_0123456789ac', now(), 'N:1', 'NOPE')$q$, '모르는 제보 종류');
+select t.expect_count($q$select 1 from public.error_reports$q$, 1, '서비스 키가 보는 오류 제보');
 select t.expect_fail($q$update public.audit_logs set allowed = false$q$, '감사 로그 수정');
 select t.expect_fail($q$delete from public.audit_logs$q$, '감사 로그 삭제');
 select t.expect_fail($q$insert into public.review_queue (notice_id, schema_version, source_system, source_text, source_hash, payload, review_status)
