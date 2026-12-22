@@ -1,6 +1,6 @@
 """POST /api/chat 요청. 응답은 SSE 이벤트 스트림이다(기초 설계서 §8 스트리밍).
 
-이벤트: route, agent, ask, verdict, requirement, path, definition, retrieval, citation, token, banner, usage, done, error.
+이벤트 종류와 필드는 agent/events.py에 있다(문서 docs/api/CHAT_EVENTS.md).
 각 이벤트는 `event: <종류>` 줄과 `data: {"type": "<종류>", ...}` 줄로 보낸다.
 """
 from __future__ import annotations
