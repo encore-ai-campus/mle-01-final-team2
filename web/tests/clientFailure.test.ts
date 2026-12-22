@@ -85,6 +85,32 @@ describe("안내 문구", () => {
     expect(caughtMessage(e, true)).not.toMatch(/저장되지 않|저장하지 못/);
     expect(caughtMessage(new Error("로그인이 필요합니다."))).toBe("로그인이 필요합니다.");
   });
+  it("write_uncertain은 504처럼 결과를 모르는 쓰기로 본다. 표시가 없으면(PR 470 전) 아니다", async () => {
+    const { writeUnknown, reviewSaveError } = await import("@/lib/labels");
+    const body = (more = {}) => ({ detail: { error: { code: "STORAGE_UNAVAILABLE", message: "새로 고쳐 확인한 뒤 다시 시도하세요.", ...more } } });
+    expect(writeUnknown(504, null)).toBe(true);
+    expect(writeUnknown(503, body({ write_uncertain: true }))).toBe(true);
+    expect(writeUnknown(503, body())).toBe(false);
+    expect(writeUnknown(422, null)).toBe(false);
+    // 검수 화면: 새로 고치면 입력이 사라지므로 API 문구 대신 새 탭에서 확인하게 한다
+    for (const m of [reviewSaveError(503, body({ write_uncertain: true })), reviewSaveError(504, null)]) {
+      expect(m).toMatch(/새 탭/);
+      expect(m).not.toMatch(/새로 고쳐|저장하지 못/);
+    }
+    expect(reviewSaveError(422, { detail: { error: { message: "근거가 없습니다." } } })).toBe("근거가 없습니다.");
+  });
+  it("API가 죽어도 이 브라우저의 로그인 기록에서 사용자를 안다. 로그아웃하면 없다", async () => {
+    const { storedUserId } = await import("@/lib/auth");
+    const key = "sb-abc-auth-token";
+    const ls: Record<string, unknown> = { [key]: JSON.stringify({ user: { id: "u1" } }), other: "x" };
+    ls.getItem = (k: string) => (ls[k] as string) ?? null;
+    vi.stubGlobal("window", { localStorage: ls });
+    expect(storedUserId()).toBe("u1");
+    ls[key] = "깨진 값";
+    expect(storedUserId()).toBeNull();
+    delete ls[key];
+    expect(storedUserId()).toBeNull();
+  });
   it("본문 없는 500은 다시 시도 안내를 준다", () => {
     expect(errorMessage(null, 500)).toContain("다시 시도");
   });

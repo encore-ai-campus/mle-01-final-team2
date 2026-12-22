@@ -5,14 +5,11 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { caughtMessage, errorMessage, safeUrl } from "@/lib/labels";
+import { caughtMessage, errorMessage, REVIEW_KEEP, reviewSaveError, safeUrl } from "@/lib/labels";
 import ErrorBanner from "@/components/ErrorBanner";
 import { apiFetch } from "@/lib/auth";
 import { candidateText } from "@/lib/reviewLabels";
 import { type AutoReview, type CandidateDraft, candidateToDraft, greenDrafts, hasDraft, TIER_BADGE } from "@/lib/reviewCandidates";
-
-// 저장 결과를 모를 때: 화면을 새로 고치면 고친 내용이 사라지므로 다른 탭에서 확인하게 한다
-const KEEP = " 고친 내용은 이 화면에 그대로 있습니다. 새 탭에서 같은 검수를 열어 저장됐는지 확인하세요.";
 
 type Segment = { chunk_id: string; section: string; label: string; condition_type: string; start: number; end: number };
 type Candidate = {
@@ -247,7 +244,7 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
       const r = await apiFetch(`/api/admin/reviews/${encodeURIComponent(nid)}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const d = await r.json().catch(() => null);
       if (!r.ok) {
-        setMsg(errorMessage(d, r.status) + (r.status === 504 ? KEEP : ""));
+        setMsg(reviewSaveError(r.status, d));
         setErrs(d?.detail?.error?.errors ?? []);
         if (d?.detail?.error?.code === "REVIEW_CHECK_FAILED") {
           // 다시 읽지 못해도 위의 검사 결과 안내는 그대로 둔다
@@ -259,7 +256,7 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
       apply(d.review);
       setMsg(action === "verify" ? "검수 완료로 저장했습니다. 목록의 '판정에 반영'을 눌러야 판정에 쓰입니다." : action === "reopen" ? "다시 작업 중으로 바꿨습니다." : "작업 중으로 저장했습니다.");
     } catch (e) {
-      setMsg(caughtMessage(e, true) + KEEP);
+      setMsg(`${caughtMessage(e, true)} ${REVIEW_KEEP}`);
     } finally {
       setBusy(false);
     }

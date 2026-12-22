@@ -43,6 +43,14 @@ describe("읽기 중계", () => {
     expect((await err(r)).code).toBe("UPSTREAM_TIMEOUT");
   });
 
+  it("모델 상태 확인은 모델마다 차례로 기다리므로 일반 조회보다 오래 기다려 어느 모델이 죽었는지 보인다", async () => {
+    handler = (_q, res) => void setTimeout(() => json(res, 200, { providers: { a: false, b: true } }), 300); // 일반 조회 제한 150보다 늦다
+    const { GET } = await import("@/app/api/health/[kind]/route");
+    const llm = await GET(get("/api/health/llm"), { params: Promise.resolve({ kind: "llm" }) });
+    expect(await llm.json()).toEqual({ providers: { a: false, b: true } });
+    expect((await GET(get("/api/health/app"), { params: Promise.resolve({ kind: "app" }) })).status).toBe(504);
+  });
+
   it("헤더만 보내고 본문에서 멈춰도 504로 끝낸다", async () => {
     handler = (_q, res) => {
       res.writeHead(200, { "content-type": "application/json" });

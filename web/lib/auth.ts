@@ -16,6 +16,18 @@ const RECHECK_MS = 2_000; // 실패 직후 여러 화면 조각이 저마다 다
 const AUTH_BACK = "jiwongak:auth-back";
 /** API에 닿지 않아 로그인 여부를 모르는 상태인지 */
 export const authUnavailable = () => failedAt > 0;
+/** 로그인 설정을 못 읽어도 이 브라우저에 남은 Supabase 로그인 기록(sb-<프로젝트>-auth-token, 로그아웃하면 지워진다)에서 사용자 ID만 읽는다.
+ *  화면에 보일 것과 저장할 자리를 고르는 데만 쓴다. 권한 확인은 늘 서버가 한다 */
+export function storedUserId(): string | null {
+  try {
+    const ls = window.localStorage;
+    const key = Object.keys(ls).find((k) => /^sb-.+-auth-token$/.test(k));
+    const id = key ? (JSON.parse(ls.getItem(key) ?? "null") as { user?: { id?: unknown } } | null)?.user?.id : null;
+    return typeof id === "string" ? id : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Supabase에서 켜 둔 로그인 방법(email, google 등). supabase()를 부른 뒤에 채워진다. */
 export const loginProviders = () => providerList;

@@ -67,6 +67,20 @@ export function caughtMessage(e: unknown, write = false): string {
     : "연결이 끊겼습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.";
 }
 
+type ApiError = { code?: string; message?: string; write_uncertain?: boolean };
+/** 오류 본문의 error 칸. API는 detail.error, 웹 중계는 error에 둔다 */
+export function apiError(d: unknown): ApiError {
+  const x = d as { error?: ApiError; detail?: { error?: ApiError } } | null;
+  return x?.error ?? x?.detail?.error ?? {};
+}
+
+/** 저장됐는지 모르는 쓰기 응답인지: 시간 초과(504)이거나 API가 저장소의 답을 받지 못했다고 표시했을 때(write_uncertain) */
+export const writeUnknown = (status: number, d: unknown) => status === 504 || apiError(d).write_uncertain === true;
+
+/** 검수 저장 결과를 모를 때. 새로 고치면 고친 내용이 사라지므로 다른 탭에서 확인하게 한다 */
+export const REVIEW_KEEP = "고친 내용은 이 화면에 그대로 있습니다. 새 탭에서 같은 검수를 열어 저장됐는지 확인하세요.";
+export const reviewSaveError = (status: number, d: unknown) => (writeUnknown(status, d) ? `저장됐는지 확인하지 못했습니다. ${REVIEW_KEEP}` : errorMessage(d, status));
+
 /** API 오류 본문에서 사람이 읽을 문구를 꺼낸다. */
 export function errorMessage(d: unknown, status: number): string {
   const m = rawErrorMessage(d, status);

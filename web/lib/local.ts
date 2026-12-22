@@ -4,7 +4,8 @@
 // 사용자 결정(2026-12-02, 팀 검토 전): 관심 공고만은 로그인하면 서버에 둔다(아래 "관심 공고"). 방문 시각·저장 조건은 그대로 이 기기에만.
 import { useCallback, useEffect, useState } from "react";
 
-import { apiFetch, authUnavailable, supabase } from "@/lib/auth";
+import { apiFetch, authUnavailable, storedUserId, supabase } from "@/lib/auth";
+import { apiError, writeUnknown } from "@/lib/labels";
 
 import type { ProfileForm } from "@/lib/profile";
 import { EMPTY_PROFILE } from "@/lib/profile";
@@ -37,7 +38,7 @@ const ss = () => window.sessionStorage;
 
 /* ---------- 관심 공고 ---------- */
 // 사용자 결정(2026-12-02, 팀 검토 전): 로그인하면 관심 공고를 서버(/api/me/saved-notices, Supabase saved_notices)에 둔다.
-// 로그아웃 상태이거나 서버가 401·503 등으로 못 받으면 예전처럼 이 기기 브라우저에만 둔다.
+// 로그아웃 상태이거나 서버 저장을 쓸 수 없으면(LOCAL_CODES) 예전처럼 이 기기 브라우저에만 둔다. 잠깐의 장애(그 밖의 5xx)는 계정 사본을 지키고 다음에 다시 맞춘다.
 // 처음 로그인하면 브라우저에 있던 관심 공고를 한 번 서버로 올린다(사용자 ID별로 한 번).
 // 서버 목록의 사본(제목·마감일 포함)은 화면을 빨리 그리려고 브라우저에 두고, 로그아웃하면 지운다.
 export type SavedNotice = {
@@ -111,8 +112,12 @@ async function currentUserId(): Promise<string | null> {
   return data.session?.user?.id ?? null;
 }
 
+// 서버 저장을 아예 쓸 수 없다는 API 코드(api/routers/alerts.py, api/dependencies/auth.py). 저장소가 잠깐 죽은 503(ALERTS_UNAVAILABLE 등)과 구분한다
+const LOCAL_CODES = new Set(["ALERTS_NOT_CONFIGURED", "ALERTS_NOT_AVAILABLE", "AUTH_NOT_CONFIGURED"]);
+const noServerSave = (status: number, body: unknown) => status === 401 || LOCAL_CODES.has(apiError(body).code ?? "");
+
 function switchToLocal() {
-  if (serverUser) write(ls, SERVER_KEY, null);
+  write(ls, SERVER_KEY, null); // 화면을 새로 연 직후라 serverUser가 비어 있어도 지난 사용자의 사본은 지운다
   serverUser = null;
   notify();
 }
@@ -120,8 +125,8 @@ function switchToLocal() {
 /** API 장애: 지난 사본을 그대로 보이고 다음에 다시 맞춘다. 브라우저 저장으로 바꾸면 목록이 사라진 것처럼 보이고 그동안 넣은 공고가 계정에 안 올라간다 */
 function keepCopy(uid?: string) {
   syncedFor = undefined;
-  const owner = read<ServerCopy>(ls, SERVER_KEY)?.user_id;
-  if (owner && (!uid || uid === owner)) serverUser = owner;
+  const owner = uid ?? read<ServerCopy>(ls, SERVER_KEY)?.user_id;
+  if (owner) serverUser = owner; // 사본이 없어도 계정 저장으로 둔다. 이 기기에 쌓으면 이미 한 번 올린 사용자의 것은 다시 올라가지 않는다
   notify();
 }
 
@@ -143,15 +148,14 @@ function fromItems(rows: ServerItem[], known: SavedNotice[]): SavedNotice[] {
 /** 로그인 사용자의 서버 목록을 읽어 사본을 만든다. 처음이면 브라우저 목록을 먼저 올린다 */
 async function syncSaved(): Promise<void> {
   const uid = await currentUserId().catch(() => null);
-  if (!uid && authUnavailable()) return keepCopy(); // 로그인 여부를 모른다: 로그아웃하면 사본을 지우므로 사본이 있으면 로그인한 사람이다
+  if (!uid && authUnavailable()) return keepCopy(storedUserId() ?? undefined); // 로그인 여부를 모른다: 브라우저의 로그인 기록이나 사본이 있으면 로그인한 사람이다
   if (uid === syncedFor) return;
   syncedFor = uid;
   if (!uid) return switchToLocal();
   const r = await apiFetch("/api/me/saved-notices").catch(() => null);
-  if (!r || r.status === 502 || r.status === 504) return keepCopy(uid);
-  if (!r.ok) return switchToLocal(); // 401·503(서버 저장 설정 없음): 브라우저 저장
+  if (!r?.ok) return r && noServerSave(r.status, await r.json().catch(() => null)) ? switchToLocal() : keepCopy(uid);
   const d = (await r.json().catch(() => null)) as { items?: ServerItem[] } | null;
-  if (!d?.items) return switchToLocal();
+  if (!d?.items) return keepCopy(uid);
   const local = loadLocal();
   const have = new Set(d.items.map((x) => x.notice_id));
   const items = fromItems(d.items, local);
@@ -184,17 +188,20 @@ function ensureSync(): Promise<void> {
   return syncing;
 }
 
-/** 서버가 못 받았을 때. 로그인이 풀렸거나(401) 서버 저장을 못 쓰면(503) 브라우저 저장으로 돌아가 같은 변경을 적용한다 */
-function serverFailed(status: number, before: SavedNotice[], apply: (cur: SavedNotice[]) => SavedNotice[]) {
-  if (status === 401 || status === 503) {
+/** 서버가 못 받았을 때. 로그인이 풀렸거나(401) 서버 저장을 못 쓰면(LOCAL_CODES) 브라우저 저장으로 돌아가 같은 변경을 적용한다 */
+function serverFailed(status: number, body: unknown, before: SavedNotice[], apply: (cur: SavedNotice[]) => SavedNotice[]) {
+  if (noServerSave(status, body)) {
     switchToLocal();
-    storeSaved(apply(loadLocal()));
-  } else storeSaved(before); // 그 밖(상한 초과 등): 되돌린다
+    return storeSaved(apply(loadLocal()));
+  }
+  storeSaved(before); // 그 밖(상한 초과·장애): 되돌린다
+  if (status === 502) window.alert("서버에 연결하지 못해 관심 공고를 바꾸지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+  else if (status >= 500) window.alert("서버 저장소에 문제가 있어 화면을 되돌렸습니다. 잠시 뒤 새로 고쳐 확인해 주세요.");
 }
 
 const UNKNOWN_SAVE = "저장됐는지 확인하지 못했습니다. 잠시 뒤 화면을 새로 고쳐 확인해 주세요.";
 
-/** 저장 결과를 모를 때(504): 다시 보내지 않고 서버 목록을 읽어 화면을 실제 상태에 맞춘다. 읽지 못하면 false */
+/** 저장 결과를 모를 때(504·write_uncertain): 다시 보내지 않고 서버 목록을 읽어 화면을 실제 상태에 맞춘다. 읽지 못하면 false */
 async function recheckSaved(): Promise<boolean> {
   const uid = serverUser;
   const r = await apiFetch("/api/me/saved-notices").catch(() => null);
@@ -217,13 +224,15 @@ export async function patchSavedOnServer(id: string, patch: { stage?: string; me
     body: JSON.stringify(patch),
   }).catch(() => null);
   if (res?.ok) return true;
-  if (!res || res.status === 504) {
+  const body = await res?.json().catch(() => null);
+  if (!res || writeUnknown(res.status, body)) {
     if (!(await recheckSaved())) return null;
     const now = loadSaved().find((x) => x.notice_id === id);
-    return !!now && (patch.stage === undefined || (now.stage ?? "saved") === patch.stage) && (patch.memo === undefined || (now.memo ?? "") === patch.memo);
+    // 목록에 아직 없어도 서버가 늦게 처리할 수 있어 실패라고 하지 않는다
+    return (!!now && (patch.stage === undefined || (now.stage ?? "saved") === patch.stage) && (patch.memo === undefined || (now.memo ?? "") === patch.memo)) || null;
   }
   storeSaved(before);
-  return false;
+  return res.status >= 500 && res.status !== 502 && !noServerSave(res.status, body) ? null : false;
 }
 
 /** 관심 공고 목록과 토글. 같은 화면의 다른 별 버튼·배너도 함께 바뀐다(창 사이에는 storage 이벤트) */
@@ -255,10 +264,12 @@ export function useSaved() {
     // 서버에 반영될 때까지 기다릴 수 있게 약속을 돌려준다(예: 넣은 뒤 바로 단계를 바꿀 때)
     return apiFetch(savedUrl(n.notice_id), { method: on ? "DELETE" : "PUT" })
       .catch(() => null)
-      .then((r) => {
-        if (!r || r.status === 504) return recheckSaved().then((ok) => void (ok || window.alert(UNKNOWN_SAVE)));
-        if (!r.ok) serverFailed(r.status, cur, apply);
-        if (r.status === 502) window.alert("서버에 연결하지 못해 관심 공고를 바꾸지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+      .then(async (r) => {
+        if (r?.ok) return;
+        const body = await r?.json().catch(() => null);
+        if (r && !writeUnknown(r.status, body)) return serverFailed(r.status, body, cur, apply);
+        const known = await recheckSaved();
+        if (!known || loadSaved().some((x) => x.notice_id === n.notice_id) === on) window.alert(UNKNOWN_SAVE);
       });
   }, []);
   return { saved, isSaved, toggle, mode };
