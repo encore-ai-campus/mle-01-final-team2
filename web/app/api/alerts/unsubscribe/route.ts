@@ -1,4 +1,4 @@
-import { API_BASE_URL, degraded } from "@/lib/upstream";
+import { callApi, LIMITS_MS } from "@/lib/upstream";
 
 export const dynamic = "force-dynamic";
 
@@ -16,14 +16,5 @@ export async function POST(req: Request): Promise<Response> {
       { status: 400 },
     );
   }
-  try {
-    const r = await fetch(`${API_BASE_URL}/api/alerts/unsubscribe?t=${encodeURIComponent(t)}`, {
-      method: "POST",
-      cache: "no-store",
-      signal: req.signal,
-    });
-    return new Response(r.body, { status: r.status, headers: { "content-type": r.headers.get("content-type") ?? "application/json" } });
-  } catch {
-    return degraded();
-  }
+  return callApi(`/api/alerts/unsubscribe?t=${encodeURIComponent(t)}`, req, { method: "POST" }, { limitMs: LIMITS_MS.write, write: true });
 }

@@ -6,7 +6,7 @@
 //   - 로그인 사용자의 대화는 익명 저장소에 쓰지 않는다. 서버 저장을 못 하면(503·401·연결 실패) 그 사용자 ID의 대기열에 두고,
 //     같은 사용자가 다음에 서버와 맞출 때 다시 올린다. 다른 사용자에게는 보이지도 올라가지도 않는다.
 //   - 로그아웃하면 바로 계정 사본을 지우고 익명 이력만 보인다.
-import { apiFetch, supabase } from "@/lib/auth";
+import { apiFetch, authUnavailable, supabase } from "@/lib/auth";
 import { answerTokens, buildTurn, type StoredTurn } from "@/lib/chat";
 
 export type ChatThread = { id: string; updated_at: string; title: string; notice_title?: string; turns: StoredTurn[] };
@@ -174,6 +174,7 @@ async function syncThreads(): Promise<void> {
   const epoch = authEpoch;
   const sb = await supabase().catch(() => null);
   const uid = sb ? ((await sb.auth.getSession().catch(() => null))?.data.session?.user?.id ?? null) : null;
+  if (!sb && authUnavailable()) return; // 로그인 여부를 모른다: 계정 이력을 치우지 않고 다음에 다시
   if (epoch !== authEpoch || uid === syncedFor) return;
   if (!uid) {
     syncedFor = null;
@@ -234,7 +235,10 @@ function onAuthChange(event: string, uid: string | null) {
 export function ensureHistorySync(): Promise<void> {
   if (!hooked) {
     hooked = true;
-    supabase().then((sb) => sb?.auth.onAuthStateChange((event, session) => onAuthChange(event, session?.user?.id ?? null)));
+    supabase().then((sb) => {
+      if (!sb) return void (hooked = false); // 로그인 설정을 못 읽었다: 다음에 다시 연결한다
+      sb.auth.onAuthStateChange((event, session) => onAuthChange(event, session?.user?.id ?? null));
+    });
   }
   if (!syncing) syncing = syncThreads().finally(() => (syncing = null));
   return syncing;

@@ -3,6 +3,7 @@ import { proxyJsonPost } from "@/lib/upstream";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 300; // 초. Vercel 기본값과 같다. LIMITS_MS.long이 이 안에서 먼저 끝난다
 
 export async function POST(req: Request): Promise<Response> {
   return proxyJsonPost("/api/applications/draft", req, 300_000);

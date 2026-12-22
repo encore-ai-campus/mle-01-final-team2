@@ -10,21 +10,36 @@ export type Me = { user_id: string; role: "user" | "admin"; dev: boolean; email:
 
 let clientPromise: Promise<SupabaseClient | null> | null = null;
 let providerList: string[] = [];
+// 로그인 설정을 읽지 못한 시각(API 장애). 0이면 정상. 이때 로그인 여부는 '모름'이지 '로그아웃'이 아니다(2026-12-22)
+let failedAt = 0;
+const RECHECK_MS = 2_000; // 실패 직후 여러 화면 조각이 저마다 다시 기다리지 않게 잠깐은 다시 묻지 않는다
+const AUTH_BACK = "jiwongak:auth-back";
+/** API에 닿지 않아 로그인 여부를 모르는 상태인지 */
+export const authUnavailable = () => failedAt > 0;
 
 /** Supabase에서 켜 둔 로그인 방법(email, google 등). supabase()를 부른 뒤에 채워진다. */
 export const loginProviders = () => providerList;
 
 export function supabase(): Promise<SupabaseClient | null> {
+  if (failedAt && Date.now() - failedAt < RECHECK_MS) return Promise.resolve(null);
   if (!clientPromise) {
     clientPromise = fetch("/api/auth/config")
-      .then((r) => (r.ok ? (r.json() as Promise<AuthConfig>) : null))
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status)); // null로 담아 두면 API가 돌아와도 로그아웃된 것처럼 남는다
+        return r.json() as Promise<AuthConfig>;
+      })
       .then((c) => {
         providerList = c?.providers ?? [];
+        if (failedAt) {
+          failedAt = 0;
+          if (typeof window !== "undefined") setTimeout(() => window.dispatchEvent(new Event(AUTH_BACK)), 0); // 머리글 등 떠 있는 화면이 로그인 상태를 다시 읽게
+        }
         return c;
       })
       .then((c) => (c?.enabled && c.url && c.publishable_key ? createClient(c.url, c.publishable_key, { auth: { flowType: "implicit", detectSessionInUrl: true, persistSession: true } }) : null))
       .catch(() => {
         clientPromise = null; // 다음 호출에서 다시 시도
+        failedAt = Date.now();
         return null;
       });
   }
@@ -41,6 +56,8 @@ export async function accessToken(): Promise<string | null> {
 /** 우리 API(/api/...)를 부를 때 쓰는 fetch. 로그인했으면 토큰을 붙인다. */
 export async function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
   const token = await accessToken();
+  // 토큰 없이 부르면 로그인한 사람에게 '로그인이 필요합니다'가 뜬다
+  if (authUnavailable()) return Response.json({ error: { code: "SERVICE_DEGRADED", message: "서비스 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요." } }, { status: 502 });
   if (!token) return fetch(input, init);
   const headers = new Headers(init.headers);
   headers.set("authorization", `Bearer ${token}`);
@@ -63,18 +80,30 @@ function loadMe(token: string, headers: Record<string, string>): Promise<Me | nu
   return p;
 }
 
-/** 현재 세션과 서버가 본 사용자(역할). 로그인·로그아웃하면 다시 읽는다. */
-export function useAuth(): { ready: boolean; enabled: boolean; session: Session | null; me: Me | null } {
-  const [state, setState] = useState<{ ready: boolean; enabled: boolean; session: Session | null; me: Me | null }>({ ready: false, enabled: false, session: null, me: null });
+type AuthState = { ready: boolean; enabled: boolean; session: Session | null; me: Me | null; down: boolean };
+
+/** 현재 세션과 서버가 본 사용자(역할). 로그인·로그아웃하면 다시 읽는다. down이면 API 장애로 로그인 여부를 모른다(API가 돌아오면 다시 읽는다). */
+export function useAuth(): AuthState {
+  const [state, setState] = useState<AuthState>({ ready: false, enabled: false, session: null, me: null, down: false });
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    const back = () => setRound((n) => n + 1);
+    window.addEventListener(AUTH_BACK, back);
+    return () => window.removeEventListener(AUTH_BACK, back);
+  }, []);
   useEffect(() => {
     let alive = true;
     let unsub: (() => void) | undefined;
     const load = async (session: Session | null, enabled: boolean) => {
       const headers: Record<string, string> = session ? { authorization: `Bearer ${session.access_token}` } : {};
       const me = await loadMe(session?.access_token ?? "", headers);
-      if (alive) setState({ ready: true, enabled, session, me });
+      if (alive) setState({ ready: true, enabled, session, me, down: false });
     };
     supabase().then(async (sb) => {
+      if (!sb && authUnavailable()) {
+        if (alive) setState({ ready: true, enabled: false, session: null, me: null, down: true });
+        return;
+      }
       if (!sb) return load(null, false);
       const { data } = await sb.auth.getSession();
       await load(data.session, true);
@@ -87,7 +116,7 @@ export function useAuth(): { ready: boolean; enabled: boolean; session: Session 
       alive = false;
       unsub?.();
     };
-  }, []);
+  }, [round]);
   return state;
 }
 

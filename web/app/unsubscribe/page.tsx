@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
+import { caughtMessage } from "@/lib/labels";
+
 function Unsubscribe() {
   const t = useSearchParams().get("t") ?? "";
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
@@ -21,8 +23,8 @@ function Unsubscribe() {
       const d = await r.json().catch(() => null);
       setMsg(d?.detail?.error?.message ?? d?.error?.message ?? "알림을 끄지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
       setState("error");
-    } catch {
-      setMsg("서버에 닿지 않습니다. 잠시 뒤 다시 시도해 주세요.");
+    } catch (e) {
+      setMsg(caughtMessage(e, true));
       setState("error");
     }
   };

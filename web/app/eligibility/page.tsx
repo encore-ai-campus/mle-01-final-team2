@@ -4,8 +4,9 @@
 // 중소기업확인서·중소기업 예정(E-5), 상세 입력은 선택. 예비창업자(신규창업)는 확장 기능이라 입력만 받는다.
 import { useState } from "react";
 import { ProvisionalTag } from "@/components/ProvisionalTag";
+import ErrorBanner from "@/components/ErrorBanner";
 import { apiFetch } from "@/lib/auth";
-import { safeUrl } from "@/lib/labels";
+import { caughtMessage, safeUrl, errorMessage } from "@/lib/labels";
 import RegionSelect from "@/components/RegionSelect";
 import EvidenceCell from "@/components/EvidenceCell";
 
@@ -119,13 +120,13 @@ export default function EligibilityPoc() {
       const d = await r.json().catch(() => null);
       if (!r.ok) {
         setResp(null);
-        setError(d?.error?.message ?? d?.detail?.[0]?.msg ?? `요청 실패(${r.status})`);
+        setError(errorMessage(d, r.status));
         return;
       }
       setResp(d as Resp);
       setOpen({});
-    } catch {
-      setError("API 서버에 닿지 않습니다.");
+    } catch (e) {
+      setError(caughtMessage(e));
     } finally {
       setRunning(false);
     }
@@ -270,7 +271,7 @@ export default function EligibilityPoc() {
         </div>
       </form>
 
-      {error && <div className="banner">{error}</div>}
+      {error && <ErrorBanner busy={running} onRetry={() => void submit()}>{error}</ErrorBanner>}
 
       {resp && (
         <div className="panel">

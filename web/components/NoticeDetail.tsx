@@ -12,6 +12,7 @@ import { IcsButton } from "@/components/DeadlineCalendar";
 import { DdayBadge, SaveStar } from "@/components/NoticeBits";
 import PathGraph from "@/components/PathGraph";
 import ProfileFields from "@/components/ProfileFields";
+import ErrorBanner from "@/components/ErrorBanner";
 import ErrorReport from "@/components/ErrorReport";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch, useAuth } from "@/lib/auth";
@@ -27,7 +28,9 @@ import {
   VALUE_SOURCE,
   VERDICT_MARK,
   day,
+  caughtMessage,
   errorMessage,
+  isOutage,
   originLabel,
   s,
   safeUrl,
@@ -178,6 +181,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   const [check, setCheck] = useState<Checks | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState("");
+  const [tries, setTries] = useState(0);
   const [judgedForm, setJudgedForm] = useState<ProfileForm | null>(null);
   const [question, setQuestion] = useState("");
   const [reportOpen, setReportOpen] = useState(false);
@@ -243,14 +247,17 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
     apiFetch(`/api/notices/${encodeURIComponent(id)}`, { signal: ctl.signal })
       .then(async (r) => {
         const d = await r.json().catch(() => null);
-        if (r.ok) setDetail(d as Detail);
+        if (r.ok) {
+          setDetail(d as Detail);
+          setLoadError("");
+        }
         else setLoadError(r.status === 404 ? "공고를 찾을 수 없습니다." : errorMessage(d, r.status));
       })
       .catch((e) => {
-        if ((e as Error).name !== "AbortError") setLoadError("API 서버에 닿지 않습니다.");
+        if (!ctl.signal.aborted) setLoadError(caughtMessage(e));
       });
     return () => ctl.abort();
-  }, [id]);
+  }, [id, tries]);
 
   const judge = useCallback(
     async (f: ProfileForm) => {
@@ -267,7 +274,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
         if (r.ok) {
           setCheck(d as Checks);
           setJudgedForm(f);
-        } else setCheckError(r.status === 502 ? "SERVICE_DEGRADED" : errorMessage(d, r.status));
+        } else setCheckError(isOutage(r.status) ? "SERVICE_DEGRADED" : errorMessage(d, r.status));
       } catch {
         setCheckError("SERVICE_DEGRADED");
       } finally {
@@ -325,7 +332,10 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
       {loadError && (
         <>
           <h1 title={`공고 번호 ${id}`}>공고</h1>
-          <div className="banner">공고 정보를 불러오지 못했습니다: {loadError} 판정과 질문은 아래에서 그대로 쓸 수 있습니다.</div>
+          <ErrorBanner onRetry={() => setTries((n) => n + 1)}>
+            공고 정보를 불러오지 못했습니다: {loadError}
+            {check ? " 판정과 질문은 아래에서 그대로 쓸 수 있습니다." : ""}
+          </ErrorBanner>
         </>
       )}
       {!detail && !loadError && <div className="muted">공고를 불러오는 중…</div>}

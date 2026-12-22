@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import ErrorBanner from "@/components/ErrorBanner";
 import { apiFetch, useAuth } from "@/lib/auth";
 
 const SOON_DAYS = 7;
@@ -41,6 +42,7 @@ export default function HomePage() {
   const [counts, setCounts] = useState<Counts>({});
   const [state, setState] = useState<"idle" | "loading" | "login" | "error" | "done">("idle");
   const [asOf, setAsOf] = useState("");
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     fetch("/api/meta", { cache: "no-store" })
@@ -79,7 +81,7 @@ export default function HomePage() {
     return () => {
       alive = false;
     };
-  }, [ready, session]);
+  }, [ready, session, tries]);
 
   const num = (k: StatKey) => {
     if (state === "done" && counts[k] != null) return counts[k]!.toLocaleString();
@@ -154,7 +156,7 @@ export default function HomePage() {
             {!enabled ? " (로그인 설정이 없는 개발 환경입니다)" : ""}
           </div>
         )}
-        {state === "error" && <div className="banner">공고 수를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>}
+        {state === "error" && <ErrorBanner onRetry={() => setTries((n) => n + 1)}>공고 수를 불러오지 못했어요. 지금은 공고 찾기와 각이도 안 될 수 있어요.</ErrorBanner>}
         <div className="stat-cards">
           {STATS.map((st) => (
             <Link key={st.key} href={st.href} className={`stat-card${st.tone ? ` ${st.tone}` : ""}`} aria-label={`${st.label}${state === "done" ? ` ${num(st.key)}건` : ""}, 마감 가까운 순으로 보기`}>
