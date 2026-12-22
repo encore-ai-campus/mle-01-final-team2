@@ -123,6 +123,22 @@ class TestFaultMatrix(unittest.TestCase):
         self.assertEqual(run.done["agents"], ["eligibility"])
         self.assertEqual(run.verdicts(), {})
 
+    def test_bad_request_moves_to_backup(self):
+        """HTTP 400(M09): 2순위 provider로 넘어가 정상 답(2026-12-22부터)."""
+        for q in ("JUDGE", "QA", "DEF"):
+            run = self.runs[f"M09/{q}"]
+            self.assertTrue(run.used("answer_backup"), q)
+            self.assertEqual(run.done["outcome"], "answered", q)
+
+    def test_shared_pod_waited_once(self):
+        """같은 Pod의 vllm_primary·vllm_notice가 응답 없을 때(P01) 한 요청에서 Pod를 한 번만 기다린다(전에는 3~6번)."""
+        from tools.eval_fault_injection import _pod_waits
+
+        for q in ("QA", "JUDGE_QA", "JUDGE"):
+            run = self.runs[f"P01/{q}"]
+            self.assertEqual(_pod_waits(run), 1, q)
+            self.assertEqual(run.done["outcome"], "answered", q)
+
     def test_stream_cut_keeps_plan_going(self):
         """스트림 도중 끊김: 판정 단계는 degraded로 끝나고 다음 단계(공고 질의)까지 간다(수정 전에는 failed로 멈췄다)."""
         run = self.runs["M05/JUDGE_QA"]

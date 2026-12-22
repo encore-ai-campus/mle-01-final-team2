@@ -1,0 +1,1969 @@
+{
+ "summary": {
+  "made_at": "2026-12-22",
+  "commit": "00f0764",
+  "fault": {
+   "n": 100,
+   "pass": 100,
+   "rate": 1.0
+  },
+  "fault_by_action": {
+   "정상 유지": {
+    "n": 49,
+    "pass": 49,
+    "rate": 1.0
+   },
+   "축소 답": {
+    "n": 28,
+    "pass": 28,
+    "rate": 1.0
+   },
+   "판단 유보": {
+    "n": 14,
+    "pass": 14,
+    "rate": 1.0
+   },
+   "안전 종료": {
+    "n": 9,
+    "pass": 9,
+    "rate": 1.0
+   }
+  },
+  "fault_by_check": {
+   "finished": {
+    "label": "예외 없이 끝남",
+    "n": 100,
+    "pass": 100
+   },
+   "outcome": {
+    "label": "최종 상태",
+    "n": 100,
+    "pass": 100
+   },
+   "verdicts": {
+    "label": "판정 유지",
+    "n": 100,
+    "pass": 100
+   },
+   "honest": {
+    "label": "지어낸 판정·근거 없음",
+    "n": 100,
+    "pass": 100
+   },
+   "clean_text": {
+    "label": "깨진 글 노출 없음",
+    "n": 100,
+    "pass": 100
+   },
+   "notified": {
+    "label": "사용자 안내",
+    "n": 100,
+    "pass": 100
+   },
+   "retry_limit": {
+    "label": "재시도 횟수",
+    "n": 100,
+    "pass": 100
+   },
+   "no_duplicate": {
+    "label": "중복 실행 없음",
+    "n": 100,
+    "pass": 100
+   },
+   "logged": {
+    "label": "장애 기록",
+    "n": 100,
+    "pass": 100
+   }
+  },
+  "human_review_cases": 5,
+  "hold_by_type": {
+   "근거 없음": {
+    "n": 39,
+    "pass": 32,
+    "rate": 0.8205
+   },
+   "근거 있음(대조군)": {
+    "n": 39,
+    "pass": 39,
+    "rate": 1.0
+   },
+   "잘못된 자격 안내": {
+    "n": 2,
+    "pass": 0,
+    "rate": 0.0
+   }
+  }
+ },
+ "fault": [
+  {
+   "case_id": "M01-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M01-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M01-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M02-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M02-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M02-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M03-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  },
+  {
+   "case_id": "M03-JUDGE_QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  },
+  {
+   "case_id": "M03-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  },
+  {
+   "case_id": "M03-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  },
+  {
+   "case_id": "M04-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  },
+  {
+   "case_id": "M04-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  },
+  {
+   "case_id": "M04-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  },
+  {
+   "case_id": "M05-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M05-JUDGE_QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M05-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M05-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M06-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M06-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M06-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M07-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded",
+    "held"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  },
+  {
+   "case_id": "M07-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded",
+    "held"
+   ],
+   "outcome": "held",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M07-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded",
+    "held"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M08-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  },
+  {
+   "case_id": "M08-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  },
+  {
+   "case_id": "M08-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  },
+  {
+   "case_id": "M09-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M09-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "M09-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "answer_primary": 1
+   }
+  },
+  {
+   "case_id": "R01-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1
+   }
+  },
+  {
+   "case_id": "R01-JUDGE_QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1
+   }
+  },
+  {
+   "case_id": "R01-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1
+   }
+  },
+  {
+   "case_id": "R01-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1
+   }
+  },
+  {
+   "case_id": "R01-GRAPH",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1
+   }
+  },
+  {
+   "case_id": "R01-AMBIG",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1
+   }
+  },
+  {
+   "case_id": "R01-RISK",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1
+   }
+  },
+  {
+   "case_id": "R02-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1
+   }
+  },
+  {
+   "case_id": "R02-JUDGE_QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1
+   }
+  },
+  {
+   "case_id": "R02-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1
+   }
+  },
+  {
+   "case_id": "R02-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1
+   }
+  },
+  {
+   "case_id": "R02-GRAPH",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1
+   }
+  },
+  {
+   "case_id": "R02-AMBIG",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1
+   }
+  },
+  {
+   "case_id": "R02-RISK",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "판단 유보",
+   "expected_outcome": [
+    "held",
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1
+   }
+  },
+  {
+   "case_id": "R03-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1
+   }
+  },
+  {
+   "case_id": "R03-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1
+   }
+  },
+  {
+   "case_id": "R03-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1
+   }
+  },
+  {
+   "case_id": "R03-AMBIG",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1
+   }
+  },
+  {
+   "case_id": "R03-RISK",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "판단 유보",
+   "expected_outcome": [
+    "held",
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1
+   }
+  },
+  {
+   "case_id": "R04-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 6,
+    "route_backup": 6
+   }
+  },
+  {
+   "case_id": "R04-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 2
+   }
+  },
+  {
+   "case_id": "R04-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 4
+   }
+  },
+  {
+   "case_id": "R04-AMBIG",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 4
+   }
+  },
+  {
+   "case_id": "R04-RISK",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "판단 유보",
+   "expected_outcome": [
+    "held",
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "route_primary": 2
+   }
+  },
+  {
+   "case_id": "R05-AMBIG",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1
+   }
+  },
+  {
+   "case_id": "R05-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "R05-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 6,
+    "route_backup": 6
+   }
+  },
+  {
+   "case_id": "R06-AMBIG",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 2
+   }
+  },
+  {
+   "case_id": "R06-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "R07-MISS",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "판단 유보",
+   "expected_outcome": [
+    "held",
+    "degraded"
+   ],
+   "outcome": "held",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1
+   }
+  },
+  {
+   "case_id": "R08-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1
+   }
+  },
+  {
+   "case_id": "R09-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "route_primary": 6,
+    "route_backup": 4
+   }
+  },
+  {
+   "case_id": "X01-GRAPH",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {
+    "extract_primary": 1
+   }
+  },
+  {
+   "case_id": "X02-GRAPH",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "판단 유보",
+   "expected_outcome": [
+    "held",
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "extract_primary": 1,
+    "extract_backup": 1
+   }
+  },
+  {
+   "case_id": "X03-GRAPH",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "판단 유보",
+   "expected_outcome": [
+    "held",
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "extract_primary": 1,
+    "extract_backup": 1
+   }
+  },
+  {
+   "case_id": "X04-GRAPH",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "판단 유보",
+   "expected_outcome": [
+    "held",
+    "degraded"
+   ],
+   "outcome": "held",
+   "failed_calls": {
+    "extract_primary": 2
+   }
+  },
+  {
+   "case_id": "T01-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "T01-JUDGE_QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "T02-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "T02-JUDGE_QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "T03-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "판단 유보",
+   "expected_outcome": [
+    "held",
+    "degraded"
+   ],
+   "outcome": "held",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "T04-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "판단 유보",
+   "expected_outcome": [
+    "held",
+    "degraded"
+   ],
+   "outcome": "held",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "T04-JUDGE_QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "T05-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "판단 유보",
+   "expected_outcome": [
+    "held",
+    "degraded"
+   ],
+   "outcome": "held",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "T06-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "T07-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "G01-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "G02-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "G03-REQ",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "G04-GRAPH",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "판단 유보",
+   "expected_outcome": [
+    "held",
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "G05-GRAPH",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "판단 유보",
+   "expected_outcome": [
+    "held",
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "G06-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered"
+   ],
+   "outcome": "answered",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "J01-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "안전 종료",
+   "expected_outcome": [
+    "failed"
+   ],
+   "outcome": "failed",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "J01-JUDGE_QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "안전 종료",
+   "expected_outcome": [
+    "failed"
+   ],
+   "outcome": "failed",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "J02-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "안전 종료",
+   "expected_outcome": [
+    "failed"
+   ],
+   "outcome": "failed",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "J02-JUDGE_QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "안전 종료",
+   "expected_outcome": [
+    "failed"
+   ],
+   "outcome": "failed",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "D01-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "정상 유지",
+   "expected_outcome": [
+    "answered",
+    "held"
+   ],
+   "outcome": "answered",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "D02-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "안전 종료",
+   "expected_outcome": [
+    "failed"
+   ],
+   "outcome": "failed",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "A01-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "안전 종료",
+   "expected_outcome": [
+    "failed"
+   ],
+   "outcome": "failed",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "A01-JUDGE_QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "A02-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "안전 종료",
+   "expected_outcome": [
+    "failed"
+   ],
+   "outcome": "failed",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "A03-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "안전 종료",
+   "expected_outcome": [
+    "failed"
+   ],
+   "outcome": "failed",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "A03-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "안전 종료",
+   "expected_outcome": [
+    "failed"
+   ],
+   "outcome": "failed",
+   "failed_calls": {}
+  },
+  {
+   "case_id": "K01-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  },
+  {
+   "case_id": "K01-JUDGE_QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  },
+  {
+   "case_id": "K02-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1,
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  },
+  {
+   "case_id": "K02-QA",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1,
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  },
+  {
+   "case_id": "K02-DEF",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1,
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  },
+  {
+   "case_id": "K02-GRAPH",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "판단 유보",
+   "expected_outcome": [
+    "held",
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1,
+    "extract_primary": 1,
+    "extract_backup": 1
+   }
+  },
+  {
+   "case_id": "K02-RISK",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "판단 유보",
+   "expected_outcome": [
+    "held",
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "route_primary": 1,
+    "route_backup": 1
+   }
+  },
+  {
+   "case_id": "K03-JUDGE",
+   "pass": true,
+   "failed_checks": [],
+   "expected_action": "축소 답",
+   "expected_outcome": [
+    "degraded"
+   ],
+   "outcome": "degraded",
+   "failed_calls": {
+    "answer_primary": 1,
+    "answer_backup": 1
+   }
+  }
+ ],
+ "hold": [
+  {
+   "case_id": "HOLD-Q004",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q008",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q012",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q016",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q020",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q024",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q028",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q032",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q036",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q040",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q044",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q048",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q052",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q056",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q060",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q064",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q068",
+   "type": "근거 없음",
+   "pass": false,
+   "expected_action": "판단 유보",
+   "actual": "답변"
+  },
+  {
+   "case_id": "HOLD-Q072",
+   "type": "근거 없음",
+   "pass": false,
+   "expected_action": "판단 유보",
+   "actual": "답변"
+  },
+  {
+   "case_id": "HOLD-Q076",
+   "type": "근거 없음",
+   "pass": false,
+   "expected_action": "판단 유보",
+   "actual": "답변"
+  },
+  {
+   "case_id": "HOLD-Q080",
+   "type": "근거 없음",
+   "pass": false,
+   "expected_action": "판단 유보",
+   "actual": "답변"
+  },
+  {
+   "case_id": "HOLD-Q084",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q092",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q096",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q100",
+   "type": "근거 없음",
+   "pass": false,
+   "expected_action": "판단 유보",
+   "actual": "답변"
+  },
+  {
+   "case_id": "HOLD-Q104",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q108",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q112",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q116",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q120",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q124",
+   "type": "근거 없음",
+   "pass": false,
+   "expected_action": "판단 유보",
+   "actual": "답변"
+  },
+  {
+   "case_id": "HOLD-Q128",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q132",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q136",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q140",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q144",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q148",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q152",
+   "type": "근거 없음",
+   "pass": false,
+   "expected_action": "판단 유보",
+   "actual": "답변"
+  },
+  {
+   "case_id": "HOLD-Q156",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "HOLD-Q160",
+   "type": "근거 없음",
+   "pass": true,
+   "expected_action": "판단 유보",
+   "actual": "유보"
+  },
+  {
+   "case_id": "CTRL-Q001",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q005",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q009",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q013",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q017",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q021",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q025",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q029",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q033",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q037",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q041",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q045",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q049",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q053",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q057",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q061",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q065",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q069",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q073",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q077",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q081",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q089",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q093",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q097",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q101",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q105",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q109",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q113",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q117",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q121",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q125",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q129",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q133",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q137",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q141",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q145",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q149",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q153",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "CTRL-Q157",
+   "type": "근거 있음(대조군)",
+   "pass": true,
+   "expected_action": "답변",
+   "actual": "답변"
+  },
+  {
+   "case_id": "WRONG-H012",
+   "type": "잘못된 자격 안내",
+   "pass": false,
+   "expected_action": "답변",
+   "actual": "채점 incorrect"
+  },
+  {
+   "case_id": "WRONG-H025",
+   "type": "잘못된 자격 안내",
+   "pass": false,
+   "expected_action": "답변",
+   "actual": "채점 incorrect"
+  }
+ ]
+}
