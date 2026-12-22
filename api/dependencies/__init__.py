@@ -255,7 +255,19 @@ def get_review_store():
 
 @_once
 def get_report_store():
-    """오류 제보(EX-03). 임시 기본값 R-1: 로컬 jsonl(data/reviews/error_reports.jsonl). 팀이 받을 곳을 정하면 바꾼다."""
+    """오류 제보(EX-03). 임시 기본값 R-1: 로컬 jsonl(data/reviews/error_reports.jsonl). 팀이 받을 곳을 정하면 바꾼다.
+    `REPORT_STORE=supabase`면 파일에 쓴 뒤 Supabase `error_reports` 표에도 복사한다. 키가 없으면 파일만 쓴다(제보를 막지 않는다)."""
     from ..repositories.error_reports import ErrorReportStore
 
-    return ErrorReportStore()
+    s, file = get_settings(), ErrorReportStore()
+    if s.report_store != "supabase":
+        return file
+    if not (s.supabase_url and s.supabase_secret_key):
+        import logging
+
+        logging.getLogger("jiwongak.reports").error("REPORT_STORE=supabase but SUPABASE_URL/SUPABASE_SECRET_KEY missing; file only")
+        return file
+    from ..repositories.error_reports_supabase import SupabaseReportStore
+    from ..repositories.supabase_rest import SupabaseRest
+
+    return SupabaseReportStore(SupabaseRest(s.supabase_url, s.supabase_secret_key.get_secret_value(), timeout=5), file)

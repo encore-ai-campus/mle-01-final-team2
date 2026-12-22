@@ -130,6 +130,8 @@ X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 
 - 반영 위치: `web/app/admin/reports/page.tsx`(관리자 목록), `api/routers/reports.py`, `api/repositories/error_reports.py`, `api/dependencies/__init__.py`(`get_report_store`), `web/components/ErrorReport.tsx`, `web/app/api/notices/[id]/reports/route.ts`, 시험 `tests/test_report_api.py`
 - 팀 결정 뒤 고칠 곳: 저장소는 `ErrorReportStore`만 바꾼다(라우터·화면은 그대로). Supabase로 가면 X-6 SQL에 표와 RLS를 더한다
+- 준비한 것(2026-12-22, 적용·팀 검토 전): `REPORT_STORE=supabase`면 서버 파일에 먼저 쓰고 Supabase `error_reports` 표에도 복사한다(`api/repositories/error_reports_supabase.py`). 표가 없거나 Supabase가 죽으면 지금처럼 파일에 남고, 나중에 올린다. 표를 못 읽으면 관리자 목록 응답에 `partial: true`가 붙는다. 탈퇴하면 표의 `user_id`만 비운다(서버 파일의 ID는 그대로)
+  켜는 순서: ① `supabase/migrations/20261222000000_error_reports.sql`을 SQL Editor에서 실행 ② 서버 `.env`에 `REPORT_STORE=supabase` ③ API 재시작(이때 예전 파일의 제보도 올라간다)
 - 되돌리는 법: `NoticeDetail.tsx`의 오류 제보 버튼을 다시 `disabled`로 두고 `reports` 라우터를 뺀다
 
 ## 3. 임시 기본값 (사용자가 고르지 않음, 팀 검토 전)

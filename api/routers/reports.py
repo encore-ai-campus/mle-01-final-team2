@@ -10,9 +10,11 @@
 """
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from collections import deque
+from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -23,9 +25,11 @@ from ..core.errors import api_error, guard_text
 from ..dependencies import get_notice_service, get_report_store
 from ..dependencies.auth import CurrentUser, get_current_user, require_admin
 from ..repositories.error_reports import ErrorReportStore
+from ..repositories.error_reports_supabase import ReportStoreUnavailable
 from ..services.notices import NoticeService
 
 router = APIRouter(tags=["reports"])
+log = logging.getLogger("jiwongak.reports")
 
 KINDS = {"REQ_PARSE": "조건 해석이 틀림", "SOURCE_MISSING": "원문에 있는데 빠짐", "VERDICT_WRONG": "판정 결과가 틀림", "OTHER": "기타"}
 # 처리 상태: 임시 기본값(R-1, 팀 검토 전). 처리 담당·흐름을 팀이 정하면 바꾼다. 어느 상태로든 옮길 수 있다(되돌리기 포함)
@@ -44,6 +48,15 @@ def _check_rate(who: str, now: float | None = None) -> None:
         if len(q) >= LIMIT:
             raise api_error(429, "RATE_LIMITED", "제보가 짧은 시간에 많이 왔습니다. 몇 분 뒤 다시 보내 주세요.", retry_after_min=WINDOW // 60)
         q.append(now)
+
+
+def _stored(fn: Callable):
+    """남기지 못했으면 성공으로 답하지 않는다(디스크 가득 참·권한, 표까지 실패)."""
+    try:
+        return fn()
+    except (ReportStoreUnavailable, OSError) as e:
+        log.error("report store failed: %s", type(e).__name__)
+        raise api_error(503, "REPORTS_UNAVAILABLE", "제보 저장소에 닿지 않습니다. 잠시 뒤 다시 시도하세요.") from None
 
 
 class ReportIn(BaseModel):
@@ -66,8 +79,8 @@ def create_report(notice_id: str, body: ReportIn, user: CurrentUser = Depends(ge
     message = body.message.strip()
     guard_text(message, user.user_id)
     _check_rate(user.user_id)
-    row = store.add(notice_id=notice_id, user_id=user.user_id, kind=body.kind, message=message, evaluation_id=body.evaluation_id,
-                    reason_codes=[c[:40] for c in body.reason_codes])
+    row = _stored(lambda: store.add(notice_id=notice_id, user_id=user.user_id, kind=body.kind, message=message,
+                                    evaluation_id=body.evaluation_id, reason_codes=[c[:40] for c in body.reason_codes]))
     return {"report_id": row["report_id"], "created_at": row["created_at"],
             "note": "제보를 받았습니다. 운영자가 확인한 뒤 요건 검수에 반영합니다."}
 
@@ -87,7 +100,8 @@ def list_reports(notice_id: str | None = Query(None, max_length=80), kind: str |
                  status: str | None = Query(None, max_length=20), offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200),
                  user: CurrentUser = Depends(require_admin), store: ErrorReportStore = Depends(get_report_store),
                  notices: NoticeService = Depends(get_notice_service)) -> dict:
-    rows = [r for r in store.rows() if not notice_id or notice_id in (r.get("notice_id") or "")]
+    rows, partial = _stored(store.read)  # partial: Supabase 표를 못 읽어 서버 파일의 제보만 있다
+    rows = [r for r in rows if not notice_id or notice_id in (r.get("notice_id") or "")]
     counts = {k: 0 for k in KINDS}
     for r in rows:
         counts[r.get("kind", "OTHER")] = counts.get(r.get("kind", "OTHER"), 0) + 1
@@ -98,7 +112,8 @@ def list_reports(notice_id: str | None = Query(None, max_length=80), kind: str |
     rows.sort(key=lambda r: r.get("created_at", ""), reverse=True)
     cache: dict[str, str | None] = {}
     items = [{**r, "notice_title": _title(notices, r.get("notice_id", ""), cache)} for r in rows[offset:offset + limit]]
-    return {"total": len(rows), "counts": counts, "status_counts": by_status, "kinds": KINDS, "statuses": STATUSES, "items": items}
+    return {"total": len(rows), "counts": counts, "status_counts": by_status, "kinds": KINDS, "statuses": STATUSES, "items": items,
+            "partial": partial}
 
 
 @router.patch("/api/admin/reports/{report_id}")
@@ -112,7 +127,7 @@ def update_report(report_id: str, body: StatusIn, user: CurrentUser = Depends(re
         hist = list(r.get("history", []))[-19:] + [{"from": r.get("status", "NEW"), "to": body.status, "by": user.user_id, "at": now}]
         return {**r, "status": body.status, "admin_note": note, "handled_by": user.user_id, "handled_at": now, "history": hist}
 
-    row = store.update(report_id, change)
+    row = _stored(lambda: store.update(report_id, change))
     if row is None:
         raise api_error(404, "NOT_FOUND", "없는 제보입니다.", report_id=report_id)
     return {"report": row}

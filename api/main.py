@@ -59,6 +59,9 @@ def warm_up() -> None:
         d.get_review_store().available()
     except Exception as e:  # noqa: BLE001
         log.warning("warm-up get_review_store failed: %s", type(e).__name__)
+    sync = getattr(d.get_report_store(), "sync", None)  # 서버 파일에만 남은 오류 제보를 표에 올린다(REPORT_STORE=supabase일 때만)
+    if sync is not None:
+        sync()
     log.info("warm-up done in %.1fs", time.monotonic() - t)
 
 

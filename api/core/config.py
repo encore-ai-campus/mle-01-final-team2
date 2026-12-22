@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     # 요건 검수 큐 저장소: file(로컬 jsonl, 기본) / supabase(review_queue 표, 서버). 2026-11-30 사용자 결정·팀 검토 전
     review_store: Literal["file", "supabase"] = Field(default="file", validation_alias="REVIEW_STORE")
 
+    # 오류 제보 저장소: file(서버 파일만, 기본) / supabase(파일 + error_reports 표). 표를 먼저 만든다(20261222000000_error_reports.sql). 팀 검토 전
+    report_store: Literal["file", "supabase"] = Field(default="file", validation_alias="REPORT_STORE")
+
     # Neo4j Aura(기존 .env 이름)
     neo4j_uri: str | None = _env("NEO4J_URI")
     neo4j_user: str | None = _env("NEO4J_USERNAME", "NEO4J_USER")
