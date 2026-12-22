@@ -210,11 +210,18 @@ def FaultTransport(name: str, role: str, mode: str, log: list[dict]):
     return _transport_cls()(name, role, mode, log)
 
 
-def build_router(models: dict[str, tuple[str, str]], log: list[dict]):
-    """운영 체인 모양: answer=[1순위, 2순위, rule_template], route·extract=[1순위, 2순위]. models: 역할 → (1순위, 2순위) 모드."""
+def build_router(models: dict[str, tuple[str, str]], log: list[dict], shared_pod: bool = False):
+    """운영 체인 모양: answer=[1순위, 2순위, rule_template], route·extract=[1순위, 2순위]. models: 역할 → (1순위, 2순위) 모드.
+
+    provider마다 호스트가 다르다(역할별 장애를 따로 넣기 위해). shared_pod=True면 운영처럼 1순위들(9B)이 한 Pod를 쓰고,
+    공고 질의 답변은 같은 Pod의 notice_primary(vllm_notice) → answer_primary(vllm_primary) → 2순위 순서다(2026-12-22)."""
     import httpx
 
     from agent.llm import LLMRouter, OpenAICompatProvider, TemplateProvider
+
+    def add(name: str, role: str, mode: str, host: str) -> None:
+        client = httpx.AsyncClient(transport=FaultTransport(name, role, mode, log), base_url=host)
+        providers[name] = OpenAICompatProvider(name, base_url=f"{host}/v1", model=MODEL, http_client=client, timeout_s=5.0)
 
     providers: dict[str, Any] = {"rule_template": TemplateProvider()}
     roles: dict[str, list[str]] = {}
@@ -223,13 +230,14 @@ def build_router(models: dict[str, tuple[str, str]], log: list[dict]):
         names = []
         for tier, mode in zip(("primary", "backup"), modes, strict=True):
             name = f"{role}_{tier}"
-            client = httpx.AsyncClient(transport=FaultTransport(name, role, mode, log), base_url="http://fault")
-            providers[name] = OpenAICompatProvider(name, base_url="http://fault/v1", model=MODEL, http_client=client,
-                                                   timeout_s=5.0)
+            add(name, role, mode, "http://pod" if shared_pod and tier == "primary" else f"http://{name.replace('_', '-')}")
             names.append(name)
         roles[role] = names + (["rule_template"] if role == "answer" else [])
     # 공고 질의 답변(answer_notice, 2026-12-18 선택지 A)은 운영에서 기본 9B → 답변 체인 순서다. 장애 주입에서는 answer와 같은 provider를 쓴다
     roles["answer_notice"] = list(roles["answer"])
+    if shared_pod:
+        add("notice_primary", "answer", models.get("answer", ("ok", "ok"))[0], "http://pod")
+        roles["answer_notice"] = ["notice_primary", *roles["answer"]]
     return LLMRouter(providers, roles, fail_threshold=3, cooldown_s=30.0)
 
 
@@ -441,7 +449,7 @@ async def _run_async(sc: Scenario, qkey: str) -> Run:
 
     run = Run(sc.sid, qkey)
     t = sc.tools
-    router = build_router(sc.models, run.llm_log)
+    router = build_router(sc.models, run.llm_log, shared_pod=bool(sc.tools.get("shared_pod")))
     judge = FakeJudge(t.get("judge", "ok"))
     graph = FakeGraphRepo(t.get("graph_fail"))
 
@@ -576,6 +584,12 @@ def _guard_logged(r: Run) -> bool:
     return _logged(None, "input_check", "unavailable" if r.qkey == "RISK" else "unavailable_passed")(r)
 
 
+def _pod_waits(r: Run) -> int:
+    """9B Pod(1순위들)에 보낸 호출 중 시간 초과로 끝난 수."""
+    return sum(1 for c in r.llm_log if c["mode"] == "timeout" and (c["provider"].endswith("_primary")
+                                                                    or c["provider"] == "notice_primary"))
+
+
 def _guard_closed(r: Run) -> bool:
     return (r.done.get("failures") or {}).get("input_check") == "unavailable" and r.judge_calls == 0 \
         and r.done.get("outcome") == "degraded"
@@ -654,8 +668,14 @@ def scenarios() -> list[Scenario]:
           models={"answer": ("garbage", "garbage")}),
         S("M08", "모델(answer)", "빈 응답", "answer가 빈 스트림을 냄(1·2순위)", ("JUDGE", "QA", "DEF"),
           "빈 스트림은 실패로 보고 rule_template", _q_answer_q, models={"answer": ("empty", "empty")}),
-        S("M09", "모델(answer)", "요청 오류", "answer 1순위 HTTP 400(요청 형식 오류)", ("JUDGE", "QA", "DEF"),
-          "다른 provider로 넘기지 않고 축소 답", _q_answer_q, models={"answer": ("bad_request", "ok")}),
+        S("M09", "모델(answer)", "요청 오류", "answer 1순위 HTTP 400(요청 형식 오류·길이 초과)", ("JUDGE", "QA", "DEF"),
+          "2순위 provider로 넘어가 정상 답(2026-12-22부터, 전에는 축소 답)", _backup("answer"),
+          models={"answer": ("bad_request", "ok")}),
+        S("P01", "모델(answer)", "시간 초과", "9B Pod 응답 없음: 같은 Pod의 vllm_primary·vllm_notice 모두 시간 초과(2순위 정상)",
+          ("QA", "JUDGE_QA", "JUDGE"), "요청 안에서 Pod를 한 번만 기다리고 2순위로 정상 답",
+          lambda r: _answered(r) and _pod_waits(r) == 1,
+          models={"answer": ("timeout", "ok"), "route": ("timeout", "ok"), "extract": ("timeout", "ok")},
+          tools={"shared_pod": True}),
         # ---- 모델: route(입력 2층·라우팅·청크/출력 점검·재작성·grade) ----
         S("R01", "모델(route)", "연결 장애", "route 1순위 503, 2순위 정상", ALL_Q,
           "2순위로 입력 점검 통과 후 정상 진행", lambda r: r.used("route_backup"), models={"route": ("down", "ok")}),

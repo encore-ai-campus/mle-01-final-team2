@@ -29,6 +29,30 @@ class ProviderUnavailable(LLMError):
     """연결 실패·시간 초과·5xx·인증 실패처럼 provider를 바꿔야 하는 오류."""
 
 
+class HostUnavailable(ProviderUnavailable):
+    """호스트(서버) 자체 장애: 연결 실패·시간 초과·게이트웨이 오류(502·503·504). 같은 호스트의 다른 모델도 안 된다고 본다.
+    모델 하나만의 오류(404 모델 없음·429·500)는 ProviderUnavailable 그대로 둔다(2026-12-22)."""
+
+
+HOST_DOWN_STATUS = (502, 503, 504)
+
+
+def _host_key(base_url: str) -> str:
+    """같은 서버를 가리키는 provider를 묶는 열쇠(scheme://host:port). 경로·키는 넣지 않는다."""
+    from urllib.parse import urlsplit
+
+    u = urlsplit(base_url)
+    return f"{u.scheme}://{u.netloc}".lower()
+
+
+def _unavailable(name: str, e: Exception, what: str = "") -> ProviderUnavailable:
+    import openai
+
+    host_down = isinstance(e, (openai.APIConnectionError, openai.APITimeoutError)) or (
+        isinstance(e, openai.APIStatusError) and e.status_code in HOST_DOWN_STATUS)
+    return (HostUnavailable if host_down else ProviderUnavailable)(f"{name}: {what}{type(e).__name__}")
+
+
 class LLMOutputError(LLMError):
     """응답은 왔지만 스키마 검증을 1회 재시도 뒤에도 통과하지 못함(→ 요건은 unparsed로)."""
 
@@ -100,6 +124,7 @@ class OpenAICompatProvider:
         )
 
         self.name, self.model, self.data_policy = name, model, data_policy
+        self.host = _host_key(base_url)  # 같은 Pod의 provider(vllm_primary·vllm_notice)를 라우터가 함께 건너뛴다
         self.json_schema, self.temperature, self.max_tokens = json_schema, temperature, max_tokens
         self.reasoning, self.reasoning_effort = reasoning, reasoning_effort
         self.chat_template_kwargs = dict(chat_template_kwargs or {})
@@ -131,8 +156,10 @@ class OpenAICompatProvider:
             return await self._client.chat.completions.create(model=self.model, **opts, **kw)
         except (openai.APIConnectionError, openai.APITimeoutError, openai.AuthenticationError,
                 openai.PermissionDeniedError, openai.NotFoundError, openai.RateLimitError, openai.InternalServerError) as e:
-            raise ProviderUnavailable(f"{self.name}: {type(e).__name__}") from e
-        except openai.APIStatusError as e:  # 그 밖의 4xx(요청 형식 오류)는 다른 provider로 넘겨도 같으므로 그대로 알린다
+            raise _unavailable(self.name, e) from e
+        except openai.APIStatusError as e:  # 그 밖의 4xx(요청 형식 오류·길이 초과). 라우터는 다음 provider로 넘기되 차단기에는 세지 않는다
+            if e.status_code in HOST_DOWN_STATUS:
+                raise _unavailable(self.name, e) from e
             raise LLMError(f"{self.name}: HTTP {e.status_code}") from e
 
     async def generate(
@@ -275,11 +302,11 @@ class OpenAICompatProvider:
             openai.RateLimitError,
             openai.InternalServerError,
         ) as e:
-            raise ProviderUnavailable(
-                f"{self.name}: 스트림 중단 {type(e).__name__}"
-            ) from e
+            raise _unavailable(self.name, e, "스트림 중단 ") from e
 
         except openai.APIStatusError as e:
+            if e.status_code in HOST_DOWN_STATUS:
+                raise _unavailable(self.name, e, "스트림 중단 ") from e
             raise LLMError(
                 f"{self.name}: 스트림 HTTP {e.status_code}"
             ) from e
@@ -293,7 +320,7 @@ class OpenAICompatProvider:
             # 받던 중 끊김·읽기 시간 초과(httpx.RemoteProtocolError·ReadTimeout 등)는 openai SDK가 감싸지 않고 그대로 올라온다.
             # LLMError로 바꾸지 않으면 에이전트의 장애 처리(except LLMError)를 지나 하위 에이전트 전체가 실패로 끝난다
             # (장애 주입 시험 M05·M06, 2026-12-17).
-            raise ProviderUnavailable(
+            raise HostUnavailable(
                 f"{self.name}: 스트림 중단 {type(e).__name__}"
             ) from e
 
@@ -315,6 +342,8 @@ class TemplateProvider:
     """모델 없이 끝내는 마지막 단계. 텍스트를 만들지 않는다(설명은 에이전트의 고정 템플릿이 대신한다)."""
 
     kind = "template"
+
+    host = None
 
     def __init__(self, name: str = "rule_template"):
         self.name, self.data_policy = name, "self_hosted"

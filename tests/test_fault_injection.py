@@ -17,8 +17,8 @@ from tests.test_orchestration import HAS_DEPS
 SKIP = "openai·langgraph·fastapi·httpx·pyyaml·numpy가 필요하다"
 
 # 복구 못 한 것으로 남겨 둔 실행(문서 §5 남은 문제). 고치면 여기서 빼고 문서 숫자도 고친다.
-# M07: 설명 모델이 근거 번호 없는 깨진 글을 내면 판정 설명·정의 설명은 그대로 내보낸다(공고 질의는 거절로 바꾼다).
-KNOWN_GAPS = {("M07", "JUDGE"), ("M07", "DEF")}
+# 2026-12-22: M07(깨진 설명이 판정·정의에 그대로 나감)은 agent/text_quality.py로 고쳐 남은 것이 없다.
+KNOWN_GAPS: set = set()
 
 
 @unittest.skipUnless(HAS_DEPS, SKIP)
@@ -122,6 +122,31 @@ class TestFaultMatrix(unittest.TestCase):
         run = self.runs["J01/JUDGE_QA"]
         self.assertEqual(run.done["agents"], ["eligibility"])
         self.assertEqual(run.verdicts(), {})
+
+    def test_garbled_explanation_is_not_shown(self):
+        """깨진 설명(M07): 판정·정의 설명에도 내보내지 않고 장애 안내(degraded)로 끝낸다. 판정 카드는 그대로."""
+        for q in ("JUDGE", "DEF"):
+            run = self.runs[f"M07/{q}"]
+            self.assertFalse(any("{{{" in (e.get("text") or "") for e in run.kinds("token")), q)
+            self.assertEqual(run.done["outcome"], "degraded", q)
+            self.assertIn("SERVICE_DEGRADED", run.banners(), q)
+        self.assertTrue(self.runs["M07/JUDGE"].verdicts())
+
+    def test_bad_request_moves_to_backup(self):
+        """HTTP 400(M09): 2순위 provider로 넘어가 정상 답(2026-12-22부터)."""
+        for q in ("JUDGE", "QA", "DEF"):
+            run = self.runs[f"M09/{q}"]
+            self.assertTrue(run.used("answer_backup"), q)
+            self.assertEqual(run.done["outcome"], "answered", q)
+
+    def test_shared_pod_waited_once(self):
+        """같은 Pod의 vllm_primary·vllm_notice가 응답 없을 때(P01) 한 요청에서 Pod를 한 번만 기다린다(전에는 3~6번)."""
+        from tools.eval_fault_injection import _pod_waits
+
+        for q in ("QA", "JUDGE_QA", "JUDGE"):
+            run = self.runs[f"P01/{q}"]
+            self.assertEqual(_pod_waits(run), 1, q)
+            self.assertEqual(run.done["outcome"], "answered", q)
 
     def test_stream_cut_keeps_plan_going(self):
         """스트림 도중 끊김: 판정 단계는 degraded로 끝나고 다음 단계(공고 질의)까지 간다(수정 전에는 failed로 멈췄다)."""

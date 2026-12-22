@@ -37,6 +37,7 @@ from .guards import (
     split_sentences,
 )
 from .llm import AllProvidersFailed, LLMError, LLMRouter
+from .text_quality import GARBLED, sentence_check
 
 PROMPT_VERSION = "answer-v0.5"  # v0.5(2026-12-15): 화면 조건 없이 물으면 판정 설명 대신 관련 공고 소개(browse)
 # v0.4(2026-12-05): 판정·조건 코드 대신 화면 말(운영 시험에서 NEEDS_CHECK가 그대로 보임)
@@ -142,9 +143,9 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
             if buf.strip():
                 yield normalize_citations(buf)
 
-    async with aclosing(ordered_check(sentences(), lambda t: sentence_guard(
+    async with aclosing(ordered_check(sentences(), sentence_check(lambda t: sentence_guard(
             t, known, any_eligible, notice_verdicts,
-            personal_eligibility_question=personal_eligibility_question), checker,
+            personal_eligibility_question=personal_eligibility_question)), checker,
                                       stats if stats is not None else {})) as checked:
         async for sent, why in checked:
             if why:
@@ -519,6 +520,8 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
             return out
         if usage:
             _emit("usage", **usage)
+        if blocked == GARBLED:  # 다시 만들어도 깨진 문장(장애 정답표 M07): 설명 없이 판정 카드만 두고 장애를 알린다(degraded)
+            return _degraded(s, active_handle, "garbled_output")
         update: dict = {"provider": active_handle.provider, "fallback_depth": active_handle.fallback_depth, "tools_used": ["answer"],
                         "failures": s.get("failures", {})}
         if checking:
