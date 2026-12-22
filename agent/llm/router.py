@@ -6,10 +6,13 @@
   1) 설정 파일 allow_external_roles: 배포에서 실제로 정하는 곳. 지금 [answer](2026-12-02 결정, 처리방침에 OpenAI 기재).
   2) LLM_ALLOW_EXTERNAL_ANSWER=1: 설정 파일이 막아 둔 경우에도 로컬 시험·평가에서만 켠다(2026-11-28). 끄는 값(0)은 아무것도 막지 않는다.
   3) LLM_DENY_EXTERNAL_ANSWER=1: 긴급 차단. 위 두 가지보다 우선해 answer를 외부로 보내지 않는다(설명은 vLLM 또는 규칙 템플릿).
+- 구조화 출력이 한 요청 안에서 연속 N회 형식 오류면 그 요청에서는 그 provider를 건너뛴다(2026-12-22). 요청 밖으로는 이어지지 않는다:
+  일부러 점검 모델의 출력을 깨뜨려 다른 사용자의 점검까지 끄지 못하게 한다.
 - 연속 N회 실패하면 cooldown_s 동안 그 provider를 건너뛰고, 시간이 지나면 한 건씩 다시 시도한다.
 """
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import math
 import os
@@ -47,7 +50,8 @@ _LLM_METRICS: contextvars.ContextVar[dict[str, Any] | None] = contextvars.Contex
 @contextmanager
 def capture_llm_metrics(run_id: str | None = None, case_id: str | None = None):
     """Capture router calls for one service run; ContextVar isolates concurrent requests."""
-    metrics: dict[str, Any] = {"run_id": run_id, "case_id": case_id, "logical_calls": []}
+    metrics: dict[str, Any] = {"run_id": run_id, "case_id": case_id, "logical_calls": [],
+                               "_bad_output": {}, "_good_output": set(), "_bad_lock": asyncio.Lock()}
     token = _LLM_METRICS.set(metrics)
     try:
         yield metrics
@@ -268,12 +272,25 @@ class LLMRouter:
         tried: list[str] = []
         attempts: list[dict[str, Any]] = []
         provider = None
+        request = _LLM_METRICS.get() if schema is not None else None
+        bad: dict[str, int] = request["_bad_output"] if request is not None else {}  # 이 요청에서 연속 형식 오류 수
+        good: set[str] = request["_good_output"] if request is not None else set()  # 마지막 구조화 출력이 맞았던 provider
+        bad_error: LLMOutputError | None = None
         usage = None
         try:
             with get_observer().child(f"llm.{role}", as_type="generation", input=messages,
                                       metadata={"role": role, "schema": schema.__name__ if schema else None}) as g:
                 for depth, p in enumerate(self.chain(role)):
-                    if (lease := self._acquire(p.name)) is None:
+                    # 이 요청에서 형식 오류가 났으면, 맞는 답을 낸 적 없는 provider는 한 번에 하나씩만 부른다
+                    # (문장 점검 여러 개가 한꺼번에 실패를 되풀이하지 않게). 맞는 답이 나오면 다시 함께 부른다.
+                    if locked := bool(bad) and p.name not in good:
+                        await request["_bad_lock"].acquire()
+                        if p.name in good:
+                            request["_bad_lock"].release()
+                            locked = False
+                    if bad.get(p.name, 0) >= self.fail_threshold or (lease := self._acquire(p.name)) is None:
+                        if locked:
+                            request["_bad_lock"].release()
                         continue
                     tried.append(p.name)
                     attempt_started = time.perf_counter() if metric is not None else 0.0
@@ -284,9 +301,14 @@ class LLMRouter:
                         status = "unavailable"
                         self._fail(p.name, lease)
                         continue
-                    except LLMOutputError:
+                    except LLMOutputError as e:
                         status = "output_error"
                         self._ok(p.name, lease)
+                        bad[p.name] = bad.get(p.name, 0) + 1
+                        good.discard(p.name)
+                        if bad[p.name] >= self.fail_threshold and request is not None:
+                            bad_error = e
+                            continue  # 이 요청에서는 그만 부르고 다음 provider에 맡긴다
                         g.update(level="WARNING", status_message="LLMOutputError", metadata={"provider": p.name, "tried": tried})
                         raise
                     except BaseException as e:
@@ -295,28 +317,36 @@ class LLMRouter:
                     else:
                         provider, usage = p.name, c.usage
                         self._ok(p.name, lease)
+                        if schema is not None:
+                            bad.pop(p.name, None)
+                            good.add(p.name)
                         g.update(model=c.model, output=c.text, usage_details=usage_details(c.usage),
                                  metadata={"provider": p.name, "fallback_depth": depth, "tried": tried, "parsed": c.parsed is not None})
                         return c
                     finally:
                         self._release(lease)
+                        if locked:
+                            request["_bad_lock"].release()
                         if metric is not None:
                             attempts.append({"provider": p.name, "attempt": len(attempts) + 1,
                                              "elapsed_ms": round((time.perf_counter() - attempt_started) * 1000, 2),
                                              "status": status})
                 g.update(level="ERROR", status_message="AllProvidersFailed", metadata={"tried": tried})
+                if bad_error is not None:
+                    raise bad_error
                 raise AllProvidersFailed(f"{role}: 시도 {tried or '없음'}")
         finally:
             _finish_metric(metric, provider=provider, tried=tried, usage=usage, started=metric_started)
             if metric is not None:
                 metric["provider_attempts"] = attempts
 
-    async def open_stream(self, role: str, messages: list[Message]) -> StreamHandle:
+    async def open_stream(self, role: str, messages: list[Message], *, skip: set[str] | frozenset[str] = frozenset()) -> StreamHandle:
+        """skip: 이번 호출에서 건너뛸 provider(방금 깨진 글을 낸 모델)."""
         metric_started = time.perf_counter()
         metric = _metric_call(role, "stream", metric_started)
         tried: list[str] = []
         try:
-            h = await self._open_stream(role, messages, tried=tried)
+            h = await self._open_stream(role, messages, tried=tried, skip=skip)
         except BaseException:
             _finish_metric(metric, tried=tried, started=metric_started)
             raise
@@ -342,10 +372,12 @@ class LLMRouter:
         return h
 
     async def _open_stream(self, role: str, messages: list[Message], *,
-                           tried: list[str] | None = None) -> StreamHandle:
+                           tried: list[str] | None = None, skip: set[str] | frozenset[str] = frozenset()) -> StreamHandle:
         if tried is None:
             tried = []
         for depth, p in enumerate(self.chain(role)):
+            if p.name in skip:
+                continue
             if (lease := self._acquire(p.name)) is None:
                 continue
             tried.append(p.name)

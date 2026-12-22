@@ -33,6 +33,7 @@ from .guards import (
     input_guard,
     normalize_citations,
     retrieval_rail,
+    garbled,
     sentence_guard,
     split_sentences,
 )
@@ -142,7 +143,7 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
             if buf.strip():
                 yield normalize_citations(buf)
 
-    async with aclosing(ordered_check(sentences(), lambda t: sentence_guard(
+    async with aclosing(ordered_check(sentences(), lambda t: "garbled" if garbled(t) else sentence_guard(
             t, known, any_eligible, notice_verdicts,
             personal_eligibility_question=personal_eligibility_question), checker,
                                       stats if stats is not None else {})) as checked:
@@ -498,8 +499,9 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
             if blocked:
                 retry = messages + [{"role": "assistant", "content": "".join(shown_text)},
                                     {"role": "user", "content": RETRY_RULE.format(kind=blocked)}]
-                try:
-                    h2 = await router.open_stream("answer", retry)
+                try:  # 깨진 글을 낸 모델은 건너뛰고 다음 모델에 맡긴다
+                    h2 = await (router.open_stream("answer", retry, skip={h.provider}) if blocked == "garbled"
+                                else router.open_stream("answer", retry))
                 except (AllProvidersFailed, LLMError):
                     h2 = None
                 if h2 is not None and not h2.degraded:
@@ -519,6 +521,8 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
             return out
         if usage:
             _emit("usage", **usage)
+        if blocked == "garbled":  # 다시 만들어도 깨짐: 설명은 그만두고 판정·원문만 남긴다
+            return _degraded(s, active_handle, "garbled")
         update: dict = {"provider": active_handle.provider, "fallback_depth": active_handle.fallback_depth, "tools_used": ["answer"],
                         "failures": s.get("failures", {})}
         if checking:

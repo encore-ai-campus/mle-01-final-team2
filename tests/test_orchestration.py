@@ -185,7 +185,9 @@ class TestOrchestrator(unittest.TestCase):
         self.assertTrue(cit["chunk_ids"])
         self.assertEqual(kinds.count("done"), 1)
         self.assertEqual(ev[-1]["agents"], ["eligibility", "notice_qa"])
-        self.assertEqual(ev[-1]["outcome"], "answered")
+        # 이 시험의 공고 질의는 답변 모델이 없어 원문만 보여 준다. 한 단계가 장애면 전체도 degraded다(2026-12-22)
+        self.assertEqual([r["outcome"] for r in ev[-1]["runs"]], ["answered", "degraded"])
+        self.assertEqual(ev[-1]["outcome"], "degraded")
         tm = ev[-1]["timing"]  # 명세 §10.1: 전체·첫 토큰·단계별 ms
         self.assertGreaterEqual(tm["total_ms"], tm["first_token_ms"])
         self.assertEqual(set(tm["stages_ms"]), {"plan", "agent:eligibility", "agent:notice_qa", "finalize"})
