@@ -1,0 +1,40 @@
+{"qid": "H001", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H002", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H003", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H004", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H005", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H006", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H007", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H008", "hint": "통과", "reason": "답이 질문을 되풀이하는 느낌이지만 데이터에 더 자세한 기준이 없음. 쓸모없는 질문으로 보면 삭제.", "suggested_answer": ""}
+{"qid": "H009", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H010", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H011", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H012", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H013", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H014", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H015", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H016", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H017", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H018", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H019", "hint": "수정", "reason": "직원 수·보수 금액이 기준에 맞는지 답하지 않음. '도내'가 어디인지도 없음(제목 기준 강원특별자치도).", "suggested_answer": "직원 8명과 월 평균 보수 260만원은 기준(근로자 10인 미만, 월 평균 보수 270만원 미만)에 맞습니다. 다만 강원특별자치도 소재 사업장이어야 하고, 1개월 이상 고용유지, 최저임금 준수, 정부 두루누리 사회보험 지원 조건도 충족해야 합니다."}
+{"qid": "H020", "hint": "통과", "reason": "답은 맞음. 인용문에는 재산 기준만 있고 소득·사업주 가족은 같은 청크 뒤쪽에 있음.", "suggested_answer": ""}
+{"qid": "H021", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H022", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H023", "hint": "통과", "reason": "경력·거주지는 맞음. 병역 요건도 있으나 답의 '다른 자격 요건'에 포함된다고 봄.", "suggested_answer": ""}
+{"qid": "H024", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H025", "hint": "수정", "reason": "결론이 맨 뒤에 있고 '그 외의 업종'이 음식점을 가리키는지 알기 어려움.", "suggested_answer": "네, 김해시에 사업장을 두고 사업자등록을 한 소상공인이면 신청 대상입니다. 음식점은 상시종업원 5인 미만이 기준이라 4명이면 해당합니다."}
+{"qid": "H026", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H027", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H028", "hint": "수정", "reason": "결론 먼저가 아님. 이 제외 문구는 단기수출보험(단체보험) 상품안내문에 있어서, 다른 지원종목인 수출신용보증에도 적용되는지는 데이터에 없음.", "suggested_answer": "아니요, 단기수출보험(단체보험)은 보험료 연체 업체를 제외합니다."}
+{"qid": "H029", "hint": "수정", "reason": "되는지 안 되는지 결론이 없음(v1 Q070과 같은 꼴). 상품안내문에 중견기업 보상비율이 나오지만 지원대상 문구는 중소기업뿐임.", "suggested_answer": "아니요, 지원 대상은 대전에 본사 또는 사업장이 있는 중소기업이므로 중견기업은 대상이 아닙니다."}
+{"qid": "H030", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H031", "hint": "통과", "reason": "'울산 소재'가 창작자에게도 걸리는지 원문 문장이 모호함.", "suggested_answer": ""}
+{"qid": "H032", "hint": "통과", "reason": "개인이 직접 신청할 수 있는지는 H033과 같은 쟁점.", "suggested_answer": ""}
+{"qid": "H033", "hint": "수정", "reason": "직원 개인이 직접 신청할 수 있는지는 데이터에 없는데 답에서 밝히지 않음. 제목은 '참여자 및 참여기업 모집'임.", "suggested_answer": "재직자가 소속된 중소기업이 신청하여 참여할 수 있습니다. 직원 개인이 직접 신청할 수 있는지는 공고 데이터에 나와 있지 않습니다."}
+{"qid": "H034", "hint": "수정", "reason": "'누구나'에 대한 결론이 없음(v1 Q070과 같은 꼴).", "suggested_answer": "아니요, 고용보험에 가입된 중소기업(우선지원대상기업) 재직자만 대상입니다."}
+{"qid": "H035", "hint": "수정", "reason": "간접적인 말투라 결론이 약함.", "suggested_answer": "네, 어업인도 신청 대상입니다."}
+{"qid": "H036", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H037", "hint": "수정", "reason": "간접적인 말투라 결론이 약함.", "suggested_answer": "네, 경기도 소재 중소기업은 지원 대상입니다. 자세한 지원대상은 공고문을 확인해야 합니다."}
+{"qid": "H038", "hint": "통과", "reason": "원문과 맞음.", "suggested_answer": ""}
+{"qid": "H039", "hint": "수정", "reason": "결론이 없음. 업종 범위(별첨1 KSIC 코드)는 데이터에 없음.", "suggested_answer": "네, 충북지역에서 인공지능 연구·개발을 하는 중소기업이면 신청 대상입니다. 클러스터 내 지역특화산업 관련 기업이 우선 대상입니다."}
+{"qid": "H040", "hint": "수정", "reason": "같은 공고 H039에는 있는 '충북지역 중소·중견기업' 조건이 빠짐.", "suggested_answer": "충북지역 중소·중견기업 중 인공지능 연구·개발 관련 기업이 대상이며, 클러스터 내 지역특화산업 관련 기업이 우선 대상입니다."}

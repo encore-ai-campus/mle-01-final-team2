@@ -305,7 +305,8 @@ def write_xlsx(rows: list[dict], path: Path) -> None:
     # 검수
     n_rows = len(rows)
     widths = {"qid": 7, "공고명": 26, "출처": 9, "구분": 8, "유형": 11, "질문": 28, "답 초안": 40, "근거 원문(인용)": 36,
-              "근거 청크": 9, "자동 검사": 10, "공고 데이터": 10, "판정": 8, "수정 내용": 28, "메모": 22, "원문 사이트(참고)": 11}
+              "근거 청크": 9, "자동 검사": 10, "공고 데이터": 10, "판정": 8, "수정 내용": 28, "메모": 22, "원문 사이트(참고)": 11,
+              "사전 의견": 30, "제안 답": 40}
     header(ws, SHEET_COLS, widths)
     for r_i, r in enumerate(rows, 2):
         for j, col in enumerate(SHEET_COLS, 1):
