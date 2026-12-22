@@ -77,3 +77,16 @@ def test_schema_is_strict_compatible():
     assert sch["additionalProperties"] is False
     item = sch["properties"]["conditions"]["items"]
     assert set(item["required"]) == set(item["properties"])
+
+
+def test_meaning_match_ignores_notation_only():
+    def c(op, value, field="BUSINESS_LOCATION", start=0):
+        return {"condition_type": "ELIGIBILITY", "field": field, "operator": op, "value": value,
+                "evidence_reference": {"start_char": start, "end_char": start + 5}}
+    gold = c("EQ", "부산광역시")
+    assert rd.match(c("IN", ["부산시"]), gold, "meaning") and not rd.match(c("IN", ["부산시"]), gold, True)
+    assert not rd.match(c("IN", ["서울"]), gold, "meaning")
+    assert not rd.match(c("NOT_IN", ["부산"]), gold, "meaning")
+    assert not rd.match(c("IN", ["부산", "울산"]), gold, "meaning")
+    assert not rd.match(c("IN", ["부산"], start=9), gold, "meaning")
+    assert not rd.match(c("LTE", 7, "BUSINESS_AGE"), c("LTE", 10, "BUSINESS_AGE"), "meaning")

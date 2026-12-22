@@ -417,6 +417,23 @@ def _norm_val(v):
     return json.dumps(v, sort_keys=True, ensure_ascii=False) if isinstance(v, dict) else v
 
 
+SIDO = {"서울특별시": "서울", "부산광역시": "부산", "대구광역시": "대구", "인천광역시": "인천", "광주광역시": "광주", "대전광역시": "대전",
+        "울산광역시": "울산", "세종특별자치시": "세종", "경기도": "경기", "강원특별자치도": "강원", "강원도": "강원", "충청북도": "충북",
+        "충청남도": "충남", "전북특별자치도": "전북", "전라북도": "전북", "전라남도": "전남", "경상북도": "경북", "경상남도": "경남",
+        "제주특별자치도": "제주", "제주도": "제주", "서울시": "서울", "부산시": "부산", "대구시": "대구", "인천시": "인천", "대전시": "대전",
+        "울산시": "울산", "세종시": "세종"}
+
+
+def _meaning(c: dict):
+    """표기만 다른 같은 뜻을 하나로: EQ 'x' = IN ['x'], NEQ 'x' = NOT_IN ['x'], 시도 이름(부산광역시 = 부산시 = 부산)."""
+    op, v = c.get("operator"), c.get("value")
+    if op in ("EQ", "IN", "NEQ", "NOT_IN") and v is not None and not isinstance(v, dict):
+        vals = v if isinstance(v, list) else [v]
+        return ("IN" if op in ("EQ", "IN") else "NOT_IN",
+                tuple(sorted({SIDO.get(s, s) for s in (str(x).replace(" ", "") for x in vals)})))
+    return op, _norm_val(v)
+
+
 def _overlap(a: dict, b: dict) -> bool:
     ra, rb = a.get("evidence_reference") or {}, b.get("evidence_reference") or {}
     try:
@@ -425,13 +442,15 @@ def _overlap(a: dict, b: dict) -> bool:
         return False
 
 
-def match(pred: dict, gold: dict, strict: bool) -> bool:
-    """같은 근거 위치(겹침) + 같은 종류·속성 묶음. strict면 연산자·값까지 같아야 한다."""
+def match(pred: dict, gold: dict, strict: bool | str) -> bool:
+    """같은 근거 위치(겹침) + 같은 종류·속성 묶음. strict면 연산자·값까지, "meaning"이면 표기 차이를 뺀 연산자·값까지 같아야 한다."""
     if pred.get("condition_type") != gold.get("condition_type") or not _overlap(pred, gold):
         return False
     fp, fg = pred.get("field"), gold.get("field")
     if FIELD_GROUP.get(fp, fp) != FIELD_GROUP.get(fg, fg):
         return False
+    if strict == "meaning":
+        return _meaning(pred) == _meaning(gold)
     return not strict or (pred.get("operator") == gold.get("operator") and _norm_val(pred.get("value")) == _norm_val(gold.get("value")))
 
 
@@ -459,10 +478,12 @@ def score_one(pred_row: dict, gold_row: dict) -> dict:
             if c.get("review_status") == "VERIFIED" and c.get("condition_type") in ("ELIGIBILITY", "EXCLUSION")]
     pred = [c for c in pred_row.get("gold_conditions", []) if c.get("condition_type") in ("ELIGIBILITY", "EXCLUSION")]
     out = {"gold": len(gold), "pred": len(pred)}
-    for strict in (False, True):
-        k = "strict" if strict else "loose"
+    for k, strict in (("loose", False), ("strict", True), ("meaning", "meaning")):
         out[f"tp_{k}"] = sum(1 for p in pred if any(match(p, g, strict) for g in gold))
         out[f"found_{k}"] = sum(1 for g in gold if any(match(p, g, strict) for p in pred))
+    # 속성 이름은 달라도 같은 문장을 같은 종류(자격·제외)로 찾았는가
+    out["tp_evidence"] = sum(1 for p in pred if any(p["condition_type"] == g["condition_type"] and _overlap(p, g) for g in gold))
+    out["found_evidence"] = sum(1 for g in gold if any(p["condition_type"] == g["condition_type"] and _overlap(p, g) for p in pred))
     gmap = {c["gold_condition_id"]: c for c in gold}
     pmap = {c["gold_condition_id"]: c for c in pred_row.get("gold_conditions", [])}
     g_sig = logic_sig((gold_row.get("gold_logic_roots") or [None])[0], gmap, gold, True)
@@ -486,19 +507,22 @@ def score(models: list[str], gold_rows: list[dict], out_dir: Path = DRAFT_DIR) -
         ok = [p for p in per if not p.get("missing")]
         s = Counter()
         for p in ok:
-            for k in ("gold", "pred", "tp_loose", "found_loose", "tp_strict", "found_strict"):
+            for k in ("gold", "pred", *(f"{a}_{b}" for a in ("tp", "found") for b in ("evidence", "loose", "meaning", "strict"))):
                 s[k] += p[k]
             s["logic_match"] += p["logic_match"]
             s["complete_agree"] += p["complete_gold"] == p["complete_pred"]
+            s["complete_pred"] += p["complete_pred"]
             s["complete_pred_true_gold_false"] += p["complete_pred"] and not p["complete_gold"]
         res[m] = {"notices": len(ok), "missing": len(per) - len(ok),
+                  **{f"precision_{k}": round(s[f"tp_{k}"] / s["pred"], 4) if s["pred"] else None for k in ("evidence", "meaning")},
+                  **{f"recall_{k}": round(s[f"found_{k}"] / s["gold"], 4) if s["gold"] else None for k in ("evidence", "meaning")},
                   "precision_loose": round(s["tp_loose"] / s["pred"], 4) if s["pred"] else None,
                   "recall_loose": round(s["found_loose"] / s["gold"], 4) if s["gold"] else None,
                   "precision_strict": round(s["tp_strict"] / s["pred"], 4) if s["pred"] else None,
                   "recall_strict": round(s["found_strict"] / s["gold"], 4) if s["gold"] else None,
                   "logic_match_rate": round(s["logic_match"] / len(ok), 4) if ok else None,
                   "complete_agree_rate": round(s["complete_agree"] / len(ok), 4) if ok else None,
-                  "complete_overclaim": s["complete_pred_true_gold_false"], "per_notice": per}
+                  "complete_claimed": s["complete_pred"], "complete_overclaim": s["complete_pred_true_gold_false"], "per_notice": per}
     return res
 
 
