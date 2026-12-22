@@ -2,7 +2,7 @@
 """서버형 SQL(PostgreSQL) 비교: `compare_neo4j.py`의 SQL 구성 A·A2·A3를 같은 기기의 PostgreSQL에서 다시 잰다.
 
 왜: 기존 비교의 SQL은 SQLite(같은 프로세스 메모리)라 네트워크·직렬화 비용이 없고, Neo4j는 서버라 공정하지 않다는 한계가 남아 있었다
-(docs/BASELINE_SQL_벡터RAG_측정방법_KPI산정근거_v0.1.md §7 "서버형 SQL과의 비교는 남았다"). 운영 DB(Supabase)도 PostgreSQL이다.
+(docs/evaluation/BASELINE_SQL_벡터RAG_측정방법_KPI산정근거_v0.1.md §7 "서버형 SQL과의 비교는 남았다"). 운영 DB(Supabase)도 PostgreSQL이다.
 
 같은 것: 공고 집합(모집 중, 지역 조건 있음), 지역 간선·폐쇄 테이블(SQLite와 같은 행), SQL 문(파라미터 표기만 다름), 프로필 300개(시드 20261124),
 3회 반복, 워밍업 5. 기준 C(파이썬 평가기)와 3값 판정을 쌍마다 비교한다.

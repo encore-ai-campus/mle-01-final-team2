@@ -88,7 +88,7 @@ def main() -> None:
             mats = materials(r)
             t = {"notice_id": r["notice_id"], "reviewer": None, "time_minutes": None, "read": [], "materials": mats, "tracks": [],
                  "requirements": [], "source_conflicts": [], "ambiguities": [],
-                 "_instructions": "docs/GOLDSET_라벨링_가이드_v0.1.md의 라벨 A 스키마를 따른다. 자동 추출 후보는 보지 않는다. 비워 둔 값은 원문에 없다는 뜻이며 '제한 없음'이 아니다."}
+                 "_instructions": "docs/guides/GOLDSET_라벨링_가이드_v0.1.md의 라벨 A 스키마를 따른다. 자동 추출 후보는 보지 않는다. 비워 둔 값은 원문에 없다는 뜻이며 '제한 없음'이 아니다."}
             stem = r["notice_id"].replace(":", "_")
             (OUT / "packets" / (stem + ".txt")).write_text(packet(r), encoding="utf-8")
             b = {"notice_id": r["notice_id"], "reviewer": None, "time_minutes": None,

@@ -1,6 +1,6 @@
 """조건 정답 v1.2 만들기: v1.1 정답(final30)을 고치지 않고, 표기 관례를 기계적으로 적용한 새 판을 따로 쓴다.
 
-결정: 사용자 결정(2026-11-29, 팀 검토 전). 근거는 `docs/DECISIONS_조건정답_v1.2_정책1.2.0_v0.1.md`.
+결정: 사용자 결정(2026-11-29, 팀 검토 전). 근거는 `docs/condition/DECISIONS_조건정답_v1.2_정책1.2.0_v0.1.md`.
 적용하는 관례(조건마다 바뀐 것은 `v12_changes`에 남긴다):
   N1  범위 값: BETWEEN의 배열 [a, b] → {"lower": {a, 포함}, "upper": {b, 포함}}
   N3  필드 목록: field·category를 닫힌 목록 18개(configs/condition_field_map_v1.json)로. 원래 이름은 field_v11·category_v11
@@ -147,7 +147,7 @@ def build(src: Path = SRC, out: Path = OUT, write: bool = True) -> dict:
                 "field_map": ra.FIELD_MAP.relative_to(ROOT).as_posix(), "transforms": ["N1", "N3", "S1", "S2", "S3", "N4", "S4", "N5"],
                 "notices": len(new_rows), "conditions": sum(len(r["gold_conditions"]) for r in new_rows),
                 "changed_conditions_by_transform": counts, "span_changes": span_log,
-                "decisions": "docs/DECISIONS_조건정답_v1.2_정책1.2.0_v0.1.md"}
+                "decisions": "docs/condition/DECISIONS_조건정답_v1.2_정책1.2.0_v0.1.md"}
     if write:
         out.mkdir(parents=True, exist_ok=True)
         (out / "reviewed_condition_gold.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in new_rows),

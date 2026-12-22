@@ -1,6 +1,6 @@
 """앱 생성. 실행: uvicorn api.main:app --reload (저장소 루트에서)
 
-엔드포인트 현황은 docs/GUIDE_개발시작_v0.1.md "기능별 시작점"에 있다. 뼈대만 있는 엔드포인트는 501 NOT_IMPLEMENTED를 낸다.
+엔드포인트 현황은 docs/guides/GUIDE_개발시작_v0.1.md "기능별 시작점"에 있다. 뼈대만 있는 엔드포인트는 501 NOT_IMPLEMENTED를 낸다.
 """
 from __future__ import annotations
 

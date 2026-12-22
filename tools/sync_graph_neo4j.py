@@ -82,7 +82,7 @@
     `--drop-extra-props`를 주면 바뀌는 노드의 속성을 파일과 똑같이 바꾼다(`SET n = 속성`, 키·레이블은 유지).
   - Cypher에 넣는 레이블·관계·키 이름은 모두 이 파일의 상수에서 오고, `IDENT` 정규식으로 한 번 더 확인한다. 값은 파라미터로만 넘긴다.
 
-  4-1. 적재 이력과 실행분 되돌리기(2026-12-01, docs/LOAD_Neo4j_적재기록_v0.1.md §16)
+  4-1. 적재 이력과 실행분 되돌리기(2026-12-01, docs/data/LOAD_Neo4j_적재기록_v0.1.md §16)
   - 쓸 때 노드·관계에 `first_run`(처음 만든 실행, ON CREATE SET)과 `last_run`(마지막으로 쓴 실행)을 남긴다.
     실행 ID는 `--run-id`(기본 지금 시각 YYYYMMDD_HHMMSS, KST). 일일 파이프라인은 실행 폴더 이름(data/pipeline/runs/<이름>)을 넘긴다.
   - 이 두 속성은 파일에 없고 비교에서 뺀다. 그래서 이력만 다르면 "같음"이고 쓰지 않는다(last_run은 실제로 쓴 것만 바뀐다).
@@ -115,7 +115,7 @@
        python tools/sync_graph_neo4j.py --apply --prune --max-delete 1 --confirm-host localhost   # 종료 코드 3
        python tools/sync_graph_neo4j.py --apply --prune --drop-extra-props --confirm-host localhost
        docker rm -f neo4j-synctest                                                 # 끝나면 지운다
-     2026-11-27 시험 결과는 docs/LOAD_Neo4j_적재기록_v0.1.md §10에 있다.
+     2026-11-27 시험 결과는 docs/data/LOAD_Neo4j_적재기록_v0.1.md §10에 있다.
 
   5-3. 실제 Aura: 위 2의 ①②로 읽기 전용 비교까지만 하고, 쓰기(④)는 팀 승인 뒤에 한다.
 """
@@ -629,7 +629,7 @@ def run_writes(driver, db, stmts: list[tuple[str, str, list[dict]]]) -> None:
 
     묶음 하나가 트랜잭션 하나다(execute_write). 연결 끊김·잠금 충돌 같은 일시 오류는 드라이버가 다시 시도한다(기본 30초까지).
     그래도 실패하면 예외로 멈춘다. 이미 커밋된 묶음은 남고, 같은 명령을 다시 돌리면 비교(diff)가 남은 것만 쓴다.
-    쓰기는 모두 MERGE·SET·DELETE라 같은 묶음을 두 번 실행해도 결과가 같다(2026-12-01 장애 복구 검증, docs/REPORT_중간점검_검증_v0.1.md).
+    쓰기는 모두 MERGE·SET·DELETE라 같은 묶음을 두 번 실행해도 결과가 같다(2026-12-01 장애 복구 검증, docs/evaluation/REPORT_중간점검_검증_v0.1.md).
     """
     with driver.session(database=db) as s:
         for desc, cypher, rows in stmts:

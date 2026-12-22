@@ -15,7 +15,7 @@
   알려진 유료 API면 `--allow-external` 없이 멈춘다(유료 엔드포인트를 실수로 부르지 않게)
 - 출력: `data/eval/llm_serving_<날짜>.json`. `--mlflow`면 로컬 MLflow(실험 llm-serving)에도 남긴다
 
-사용(RunPod Pod 안, docs/GUIDE_Qwen_QLoRA_학습_v0.1.md §2-5b):
+사용(RunPod Pod 안, docs/guides/GUIDE_Qwen_QLoRA_학습_v0.1.md §2-5b):
   python tools/measure_llm_serving.py --base-url http://localhost:8000/v1 --model <모델 ID> --label cache-off \\
       --compare-base-url http://localhost:8001/v1 --compare-label cache-on --fields --gpu-hourly-usd <요금>
   python tools/measure_llm_serving.py --compare-files data/eval/llm_serving_a.json data/eval/llm_serving_b.json

@@ -1,6 +1,6 @@
 """Neo4j Aura 읽기 전용 저장소(기초 설계서 §4.5 Multi-hop 질의, §7 계층 확장·경로·정의).
 
-적재된 그래프(docs/LOAD_Neo4j_적재기록_v0.1.md)를 요청 시점에 읽는다. 쓰기 질의는 두지 않는다(세션을 READ_ACCESS로 연다).
+적재된 그래프(docs/data/LOAD_Neo4j_적재기록_v0.1.md)를 요청 시점에 읽는다. 쓰기 질의는 두지 않는다(세션을 READ_ACCESS로 연다).
 - region_paths: 사용자 지역에서 조건 지역까지 WITHIN·MEMBER_OF 경로(최대 3 hop). 판정 근거 경로로 보낸다
 - region_candidates: 사용자 지역으로 지역 조건을 충족(SAT)·미확인(UNK)하는 모집 중 공고(후보 검색의 정형 조건)
 - notice_subgraph: 공고 → 요건 → 조건 → 개념(→ 지역 경로) → 정의 → 조문 → 법령. 그래프 화면(GET /api/graph/path)용

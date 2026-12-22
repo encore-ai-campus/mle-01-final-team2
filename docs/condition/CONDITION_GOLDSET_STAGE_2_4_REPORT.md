@@ -27,7 +27,7 @@
 - `schemas/conditions/condition-gold-review-v1.schema.json`: 조건 주석 검수 입력 구조
 - `schemas/conditions/logic-gold-review-v1.schema.json`: 논리·예외 검수 입력 구조
 - `tests/test_condition_gold_review.py`: 분리, 블라인드, 골드 ID, 무검수 미반영, 개인정보 테스트
-- `docs/CONDITION_GOLDSET_REVIEW_GUIDE_V1.md`: 작성·검수 및 평가 매칭 기준
+- `docs/condition/CONDITION_GOLDSET_REVIEW_GUIDE_V1.md`: 작성·검수 및 평가 매칭 기준
 - `data/goldsets/conditions/v1/20261125/`: 기준선, 분리된 JSONL/CSV 패킷, 반영 보고서
 
 정답 condition 구조는 새 운영 스키마를 만들지 않고 기존 공통 condition 필드와 조건 ID를 재사용한다. 주석 입력 스키마는 검수 중 필요한 `gold_condition_id`, 수정·추가 조건, 누락 후보, 기존 후보 대응을 담는다. 논리 트리 참조는 gold ID를 기존 스키마의 `CONDITION_REF.condition_id` 값으로 사용한다. Gold ID는 extractor namespace와 분리된 `GOLD:` 결정적 ID다.

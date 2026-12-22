@@ -1,4 +1,4 @@
-"""REQ_UNPARSED 공고의 본문 요건 검수 큐(결정 B-3 ②: 모델·규칙 추출 후 사람 검수). 설계: docs/DESIGN_요건검수큐_v0.1.md
+"""REQ_UNPARSED 공고의 본문 요건 검수 큐(결정 B-3 ②: 모델·규칙 추출 후 사람 검수). 설계: docs/architecture/DESIGN_요건검수큐_v0.1.md
 
   build   서비스 공고 중 본문 요건이 검수되지 않은 공고(text_requirements≠reviewed)를 큐 행으로 만든다.
           원문은 자격·제외 구역(공고 요약 신청 자격, 첨부 신청 자격·제외 대상)을 이어 붙인 글이고,

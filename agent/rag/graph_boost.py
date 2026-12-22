@@ -9,7 +9,7 @@
   auto·neo4j는 Neo4j(Aura, 읽기 전용 Cypher 4번)에서 만든다. 데이터 배포를 기다리지 않고 새 공고가 들어오지만
   시작이 7~9초 걸리고 Aura에 기댄다. 운영이 이미 가중치 4로 켜져 있어서(설계 문서 7절) 기본은 파일로 둔다.
   두 출처가 같은 색인을 만드는지는 tools/check_graph_boost_parity.py로 잰다.
-- 운영: RAG_GRAPH_BOOST=가중치(기본 0 = 끔). 측정은 tools/eval_graph_fusion.py, 결과는 docs/EVAL_강사피드백_후속측정_20261213.md 4절.
+- 운영: RAG_GRAPH_BOOST=가중치(기본 0 = 끔). 측정은 tools/eval_graph_fusion.py, 결과는 docs/evaluation/EVAL_강사피드백_후속측정_20261213.md 4절.
 """
 from __future__ import annotations
 

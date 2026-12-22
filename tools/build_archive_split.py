@@ -7,7 +7,7 @@
 - 새는 것 막기: 이미 정답셋·평가·학습 파일(data/goldset*, data/goldsets, data/evaluations, data/sft, data/eval)에 나온 공고는
   used_before=true로 표시하고 평가 후보에서는 뺀다(학습 후보에만 남긴다)
 - 마감일이 없는 공고는 어느 쪽에도 넣지 않고 건수만 센다
-- 이용 조건(docs/MEETING_팀검토_결정표_20261203.md 'A-6'): K-Startup API는 이용허락범위 제한 없음, 기업마당은 전용 조건을 찾지 못했다.
+- 이용 조건(docs/meetings/MEETING_팀검토_결정표_20261203.md 'A-6'): K-Startup API는 이용허락범위 제한 없음, 기업마당은 전용 조건을 찾지 못했다.
   행마다 source_system을 남기고, --sources로 출처를 고를 수 있다
 - 결과는 data/datasets/archive_split/<날짜>/ 에 쓴다(로컬 전용, git에 넣지 않는다)
 
@@ -96,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
                 "counts": {k: len(res[k]) for k in ("train", "eval")}, "undated": res["undated"],
                 "used_before_in_train": sum(r["used_before"] for r in res["train"]), "used_moved_to_train": res["used_moved_to_train"],
                 "by_source": {k: dict(Counter(r["source_system"] for r in res[k])) for k in ("train", "eval")},
-                "note": "ID 목록만 담는다. 원문은 보관소에서 ID로 읽는다. 이용 조건은 docs/MEETING_팀검토_결정표_20261203.md A-6"}
+                "note": "ID 목록만 담는다. 원문은 보관소에서 ID로 읽는다. 이용 조건은 docs/meetings/MEETING_팀검토_결정표_20261203.md A-6"}
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(manifest, ensure_ascii=False, indent=1))
     return 0

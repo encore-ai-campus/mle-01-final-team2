@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Supabase(Postgres) 논리 백업·확인·복원. 절차와 보관 규칙은 docs/RUNBOOK_장애복구_플랜B_v0.1.md 5절.
+"""Supabase(Postgres) 논리 백업·확인·복원. 절차와 보관 규칙은 docs/guides/RUNBOOK_장애복구_플랜B_v0.1.md 5절.
 
 무엇을 담나
 - `public`의 모든 표(새 표가 생겨도 자동으로 들어간다). 단 다시 만들 수 있는 벡터 표(dense_vectors·dense_index_sets)는 뺀다.

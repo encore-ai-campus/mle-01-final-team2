@@ -7,7 +7,7 @@
 | 폴더 | 역할 | 상태 |
 |---|---|---|
 | `api/core/` | 설정(`config.py`, 기존 `.env` 이름을 읽음) | 있음 |
-| `api/routers/` | 엔드포인트 | 구현: `GET /health`, `/health/llm`, `/health/graph`, `POST /api/eligibility`, `POST /api/chat`(SSE), `GET /api/graph/path`, `GET /api/concepts`, `GET /api/me`, `GET /api/meta`(S-01, 공개), `GET /api/admin/status`(M-01, 관리자), `POST /api/eligibility/{id}`·`GET ...?evaluation_id=`(E-02), E-03 추론 과정, E-04 되묻기, 공고 N-01·N-02·N-03, 검수 큐. `evaluation_id`는 결정적 ID + 30분 메모리 캐시(`api/services/evaluations.py`). 판정(E-01)·공고(N-01·N-02) 응답에는 명세 §2.1 공통 `meta`(수집 시각·버전·면책 문구)를 붙인다(`data`·`outcome`으로 감싸는 전체 틀은 아직). 운영 M-03 재처리는 EXTRACT 단계만(작업을 `data/reviews/jobs/reprocess.jsonl`에 넣고 수집 PC의 `tools/run_reprocess_jobs.py`가 처리, FETCH·NORMALIZE는 501). 판정·목록 검색어와 챗봇 질문은 입력 가드, 지시 주입 반복은 429(`api/core/ratelimit.py`). 현황표는 [개발 시작 안내 §7](../docs/GUIDE_개발시작_v0.1.md#7-기능별-시작점) |
+| `api/routers/` | 엔드포인트 | 구현: `GET /health`, `/health/llm`, `/health/graph`, `POST /api/eligibility`, `POST /api/chat`(SSE), `GET /api/graph/path`, `GET /api/concepts`, `GET /api/me`, `GET /api/meta`(S-01, 공개), `GET /api/admin/status`(M-01, 관리자), `POST /api/eligibility/{id}`·`GET ...?evaluation_id=`(E-02), E-03 추론 과정, E-04 되묻기, 공고 N-01·N-02·N-03, 검수 큐. `evaluation_id`는 결정적 ID + 30분 메모리 캐시(`api/services/evaluations.py`). 판정(E-01)·공고(N-01·N-02) 응답에는 명세 §2.1 공통 `meta`(수집 시각·버전·면책 문구)를 붙인다(`data`·`outcome`으로 감싸는 전체 틀은 아직). 운영 M-03 재처리는 EXTRACT 단계만(작업을 `data/reviews/jobs/reprocess.jsonl`에 넣고 수집 PC의 `tools/run_reprocess_jobs.py`가 처리, FETCH·NORMALIZE는 501). 판정·목록 검색어와 챗봇 질문은 입력 가드, 지시 주입 반복은 429(`api/core/ratelimit.py`). 현황표는 [개발 시작 안내 §7](../docs/guides/GUIDE_개발시작_v0.1.md#7-기능별-시작점) |
 | `api/schemas/` | 요청·응답 모델(Pydantic) | 판정·채팅 |
 | `api/services/` | 판정 엔진 어댑터. 판정 로직은 여기 다시 쓰지 않고 엔진을 호출한다 | 엔진 어댑터, 공고 지목 판정 |
 | `api/dependencies/` | FastAPI 의존성(시험에서 가짜로 교체) | 판정 서비스, 모델 라우터, 그래프 저장소, 에이전트 그래프, 로그인·역할(`auth.py`, JWT 검증 전) |
@@ -78,13 +78,13 @@ $env:EMBED_BASE_URL="http://localhost:8001/v1"; .venv\Scripts\python -m agent.ra
 - `GET /api/auth/config`: 로그인 화면용 공개 설정(Supabase 주소, publishable 키, 켜 둔 로그인 방법). 서비스·비밀 키는 내보내지 않는다.
 - `GET /api/me`: 로그인 사용자·역할·이메일.
 - 로그인 필요: `/api/me`, `/api/notices*`, `/api/eligibility*`, `/api/chat`, `/api/graph/path`, `/api/concepts`. 공개: `/health*`, `/api/meta`, `/api/auth/config`.
-- 배포 설정 점검: `python -m api.core.deploy_check --env prod --online`(값은 출력하지 않음). 안내는 `docs/GUIDE_배포점검_v0.1.md`.
+- 배포 설정 점검: `python -m api.core.deploy_check --env prod --online`(값은 출력하지 않음). 안내는 `docs/guides/GUIDE_배포점검_v0.1.md`.
 - 로컬 개발(`APP_ENV=local` + `APP_DEV_AUTH=1`)에서 토큰이 없으면 개발용 사용자(`X-Dev-Role: admin`이면 관리자)다. 토큰이 있으면 로컬에서도 검증한다.
 - 오류: 토큰 없음·잘못됨 401, 만료 401 `TOKEN_EXPIRED`, 관리자 아님 403 `ROLE_DENIED`, JWKS에 닿지 않음 503.
 
 ## 요건 검수 큐 (관리자)
 
-`/api/admin/reviews`(`api/routers/reviews.py`)는 REQ_UNPARSED 공고의 요건을 사람이 조건으로 옮기는 검수 API다. 웹 화면은 `/admin/reviews`다. 설계·화면 설명은 `docs/DESIGN_요건검수큐_v0.1.md` §5-1에 있다.
+`/api/admin/reviews`(`api/routers/reviews.py`)는 REQ_UNPARSED 공고의 요건을 사람이 조건으로 옮기는 검수 API다. 웹 화면은 `/admin/reviews`다. 설계·화면 설명은 `docs/architecture/DESIGN_요건검수큐_v0.1.md` §5-1에 있다.
 
 - `GET /api/admin/reviews`(`status`·`source`·`open_only`·`q`·`offset`·`limit`), `GET /api/admin/reviews/{id}`, `PUT /api/admin/reviews/{id}`(`action`: save·verify·reopen), `POST /api/admin/reviews/ingest`(반영 뒤 판정 엔진이 바로 다시 읽음), `POST /api/admin/reviews/reload`.
 - 큐 파일(`data/reviews/requirements/queue.jsonl`)이 없으면 503이다. 관리자가 아니면 403이다. 로컬 개발에서는 `X-Dev-Role: admin`.

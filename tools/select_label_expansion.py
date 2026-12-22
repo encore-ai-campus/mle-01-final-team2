@@ -173,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
            "prefill_candidates": sum(len(p["prefill"]) for p in packets),
            "notices": [{"notice_id": p["notice_id"], "stratum": p["stratum"], "chars": len(p["source_text"]),
                         "prefill": len(p["prefill"])} for p in packets],
-           "guide": "docs/PROPOSAL_조건정답_표기관례_필드목록_v0.1.md §6"}
+           "guide": "docs/condition/PROPOSAL_조건정답_표기관례_필드목록_v0.1.md §6"}
     (out / "selection.json").write_text(json.dumps(sel, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps({k: sel[k] for k in ("n", "pool_after_exclusion", "excluded", "strata", "prefill_candidates")}, ensure_ascii=False))
     return 0

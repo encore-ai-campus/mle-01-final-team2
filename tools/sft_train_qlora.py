@@ -1,6 +1,6 @@
 """조건 추출기 QLoRA 학습: Qwen 소형 지시 모델 + 4비트 양자화 + LoRA 어댑터(기초 설계 §6.1·§6.2, 데이터 카드 sft-conditions-1).
 
-GPU(RunPod)에서 돈다. 안내: docs/GUIDE_Qwen_QLoRA_학습_v0.1.md. 사용자 결정(2026-11-30, 팀 검토 전): 기본 하이퍼파라미터·데이터 선택.
+GPU(RunPod)에서 돈다. 안내: docs/guides/GUIDE_Qwen_QLoRA_학습_v0.1.md. 사용자 결정(2026-11-30, 팀 검토 전): 기본 하이퍼파라미터·데이터 선택.
 
 - 데이터: data/sft/conditions_v2(기본). messages(system·user·assistant)를 prompt(system·user)·completion(assistant)으로 바꿔
   **답(조건 JSON) 부분에만 손실**을 건다(TRL prompt-completion, completion_only_loss)

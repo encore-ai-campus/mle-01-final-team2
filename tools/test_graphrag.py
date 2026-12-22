@@ -777,7 +777,7 @@ class SmeHierarchyTests(unittest.TestCase):
 
 
 class MeetingDecisionTests(unittest.TestCase):
-    """2026-11-27 팀 회의 결정(`docs/MEETING_판정규칙_결정시트_2026-11-27.md`)을 반영한 동작."""
+    """2026-11-27 팀 회의 결정(`docs/meetings/MEETING_판정규칙_결정시트_2026-11-27.md`)을 반영한 동작."""
 
     TODAY = date(2026, 11, 24)
 

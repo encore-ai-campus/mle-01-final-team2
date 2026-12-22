@@ -717,7 +717,7 @@ def normalize_snapshot(input_dir: Path, output_dir: Path, *, schema_dir: Path | 
     for source in sorted(contacts_by_source):
         contact_queue_coverage[source] = queued[source] / totals[source] if totals[source] else 1.0
 
-    # 검수 대기열: 값 없이 사유만 적는다. 검수 담당과 절차는 docs/SUPPORT_DATA_NORMALIZATION_V1.md의 "검수 대기열" 절을 따른다.
+    # 검수 대기열: 값 없이 사유만 적는다. 검수 담당과 절차는 docs/data/SUPPORT_DATA_NORMALIZATION_V1.md의 "검수 대기열" 절을 따른다.
     review_queue = []
     for notice in notices:
         for contact in notice["contacts"]:

@@ -55,9 +55,9 @@
 - P4 장부/raw response: `data/evaluations/conditions/v1.1/20261126/development/llm_pilot_2_5c3d5a_p4/`
 - 고정 input: `data/condition_inputs/v2/20261126/extraction_inputs.jsonl`
 - goldset(manual review only): `data/goldsets/conditions/v1.1/20261126/final30/development/`
-- evaluator: `tools/evaluate_condition_pipeline_v11.py`; policy: `docs/CONDITION_EVALUATION_V11_POLICY.md`
-- 세부 장애/오프라인 counterfactual: [Troubleshooting](../../CONDITION_EXTRACTION_TROUBLESHOOTING.md)
-- 전체 계보·성능표·환경·Git 공유 분류: [Handover](../../CONDITION_EXTRACTION_HANDOVER.md)
+- evaluator: `tools/evaluate_condition_pipeline_v11.py`; policy: `docs/condition/CONDITION_EVALUATION_V11_POLICY.md`
+- 세부 장애/오프라인 counterfactual: [Troubleshooting](../../condition/CONDITION_EXTRACTION_TROUBLESHOOTING.md)
+- 전체 계보·성능표·환경·Git 공유 분류: [Handover](../../condition/CONDITION_EXTRACTION_HANDOVER.md)
 
 ## 명령 사용 주의
 

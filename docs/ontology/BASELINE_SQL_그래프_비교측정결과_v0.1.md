@@ -1,6 +1,6 @@
 # SQL 대 그래프 비교 측정 결과 (v0.1)
 
-> 지원각 · 근거 it(2팀) · 2026-11-25 작성, **2026-11-27 재측정**(C-6 반영 후 그래프, 같은 기기 로컬 Neo4j 추가) · 측정 방법: [BASELINE_SQL_벡터RAG_측정방법_KPI산정근거_v0.1.md](../BASELINE_SQL_벡터RAG_측정방법_KPI산정근거_v0.1.md) · 강사 피드백 ⑤ "SQL 대비 온톨로지 활용의 필요성 및 차별성"에 대응
+> 지원각 · 근거 it(2팀) · 2026-11-25 작성, **2026-11-27 재측정**(C-6 반영 후 그래프, 같은 기기 로컬 Neo4j 추가) · 측정 방법: [BASELINE_SQL_벡터RAG_측정방법_KPI산정근거_v0.1.md](../evaluation/BASELINE_SQL_벡터RAG_측정방법_KPI산정근거_v0.1.md) · 강사 피드백 ⑤ "SQL 대비 온톨로지 활용의 필요성 및 차별성"에 대응
 > 코드: `tools/graphrag/compare_neo4j.py` · 원자료: `data/eval/compare_sql_graph_20261127_aura.json`(원격 Aura), `data/eval/compare_sql_graph_20261127_local.json`(같은 기기 로컬 Neo4j). 11-25 값은 `compare_sql_graph_20261125.json`에 남겨 둔다
 > **2026-12-01 추가**: 모델이 그래프를 직접 조회하는 멀티홉 질의(Text2Cypher)와 벡터 RAG(B)의 공고 내용 질의 결과를 11절에 더했다.
 > **2026-12-10 추가**: 같은 질문을 모델에게 SQL로도 쓰게 한 비교(Text2Cypher 대 Text2SQL)를 13절에 더했다.
@@ -599,4 +599,4 @@ uv run python tools/eval_text2sql.py report --out-dir data/eval/text2cypher/v2/s
 
 ## 15. 5 hop 이상 61문항으로 다시 비교(2026-12-13)
 
-v2의 5 hop 이상 35문항에 새 26문항을 더해 61문항(`data/eval/text2cypher/v3/questions_5hop.jsonl`)으로 같은 설정(14절)을 다시 돌렸다. 그래프 168/183 = 0.918, SQL 168/183 = 0.918. 문항 단위로 그래프만 맞힌 것 3, SQL만 1(정확 McNemar p = 0.625). **우위 없음.** 쿼리 줄 수 중앙값은 6 대 25. 자세한 내용: `docs/EVAL_강사피드백_후속측정_20261213.md` 3절
+v2의 5 hop 이상 35문항에 새 26문항을 더해 61문항(`data/eval/text2cypher/v3/questions_5hop.jsonl`)으로 같은 설정(14절)을 다시 돌렸다. 그래프 168/183 = 0.918, SQL 168/183 = 0.918. 문항 단위로 그래프만 맞힌 것 3, SQL만 1(정확 McNemar p = 0.625). **우위 없음.** 쿼리 줄 수 중앙값은 6 대 25. 자세한 내용: `docs/evaluation/EVAL_강사피드백_후속측정_20261213.md` 3절

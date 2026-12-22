@@ -1,5 +1,5 @@
 # AWS CPU 서버(EC2) 배포 구성: API(FastAPI) + Caddy(HTTPS). 웹은 Vercel, LLM은 RunPod vLLM, 그래프는 Aura, 로그인은 Supabase.
-# 서버의 배포 폴더(예: ~/jiwongak)에서 실행한다. 순서는 docs/GUIDE_배포점검_v0.1.md §6.
+# 서버의 배포 폴더(예: ~/jiwongak)에서 실행한다. 순서는 docs/guides/GUIDE_배포점검_v0.1.md §6.
 #   docker compose -f deploy/aws/docker-compose.yml up -d --build
 #
 # - 비밀 값은 배포 폴더의 .env(서버에만 둔다)에서 읽는다. 이 파일에 값을 적지 않는다.

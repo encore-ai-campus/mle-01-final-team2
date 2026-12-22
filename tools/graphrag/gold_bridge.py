@@ -3,7 +3,7 @@
 입력은 `tools/ingest_condition_gold_reviews.py`가 만든 `reviewed_condition_gold.jsonl`·`reviewed_logic_gold.jsonl`이다.
 검수 도구가 VERIFIED로 반영한 행만 들어 있으므로 이 모듈은 검수 상태를 다시 판단하지 않는다. 조건 하나하나도 `review_status=VERIFIED`인 것만 쓴다.
 
-2026-11-27 팀 결정(`docs/RULES_판정_정규화_검토목록_v0.1.md` D-1~D-5)대로 옮긴다:
+2026-11-27 팀 결정(`docs/architecture/RULES_판정_정규화_검토목록_v0.1.md` D-1~D-5)대로 옮긴다:
 - D-1 ②: 검수 범위가 발췌 문장이면(`whole_notice_conditions_complete=false`) 공고의 `text_requirements`는 `partially_reviewed`이고
   ELIGIBLE을 만들지 않는다(REQ_UNPARSED). 검수 양식의 "자격 조건 전체 확인"이 참인 공고만 `reviewed`로 올린다.
 - 명시 검수 강도와 원문 근거가 있으면 그 강도를 보존한다. 없으면 D-2 ③ 속성 기본값(업력만 hard)을 유지한다.
@@ -395,7 +395,7 @@ def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), res
 
 
 def load_all(resolve_region=None, service_root: Path = SERVICE_ROOT) -> dict[str, dict]:
-    """개발용 정답 + 서비스 검수 결과. 같은 공고가 둘 다 있으면 정답(합의 검수)을 쓴다. 임시 기본값(2026-11-28, 팀 검토 전, docs/DESIGN_요건검수큐_v0.1.md Q-4)."""
+    """개발용 정답 + 서비스 검수 결과. 같은 공고가 둘 다 있으면 정답(합의 검수)을 쓴다. 임시 기본값(2026-11-28, 팀 검토 전, docs/architecture/DESIGN_요건검수큐_v0.1.md Q-4)."""
     service = load(service_root, ("service",), resolve_region)
     return {**service, **load(resolve_region=resolve_region)}
 

@@ -1,4 +1,4 @@
-"""요건 검수 큐 저장소(설계 docs/DESIGN_요건검수큐_v0.1.md, Q-1 임시 기본값: 로컬 jsonl).
+"""요건 검수 큐 저장소(설계 docs/architecture/DESIGN_요건검수큐_v0.1.md, Q-1 임시 기본값: 로컬 jsonl).
 
 큐 파일은 tools/requirement_review_queue.py build가 만든다. 이 저장소는 행 하나를 읽고 고쳐 쓴다.
 - 파일 수정 시각으로 메모리 캐시를 맞춘다(다른 프로세스가 build를 다시 돌려도 따라간다).

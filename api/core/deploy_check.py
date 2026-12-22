@@ -3,7 +3,7 @@
 - API가 시작할 때 문제를 로그로 남긴다(`api/main.py`). 배포 환경(APP_ENV가 local이 아님)에서 ERROR가 있으면 시작은 하되 크게 알린다.
 - 손으로 돌리기: `python -m api.core.deploy_check` (지금 환경변수·.env 기준), `--env prod`로 배포 기준 점검, `--online`이면 Supabase JWKS에 닿는지도 본다.
 
-웹(Vercel)의 환경변수는 이 점검이 볼 수 없다. 웹은 `API_BASE_URL`(https 배포 API 주소)만 넣고 `DEV_ADMIN`은 넣지 않는다(docs/GUIDE_배포점검_v0.1.md).
+웹(Vercel)의 환경변수는 이 점검이 볼 수 없다. 웹은 `API_BASE_URL`(https 배포 API 주소)만 넣고 `DEV_ADMIN`은 넣지 않는다(docs/guides/GUIDE_배포점검_v0.1.md).
 """
 from __future__ import annotations
 

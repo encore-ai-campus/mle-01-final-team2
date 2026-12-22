@@ -5,7 +5,7 @@
 - 기본: 같은 프로세스에서 FastAPI 앱(api.main)을 띄워 부른다(TestClient, 로그인만 평가용 사용자로 바꾼다). 운영과 같은 의존성 조립이다.
 - --base-url: 배포된 API를 HTTP로 부른다. 로그인 토큰은 환경변수(기본 JIWONGAK_EVAL_TOKEN)에서만 읽는다.
 
-도구별 판정(정의는 docs/EVAL_도구호출_E2E_측정방법_20261217.md)
+도구별 판정(정의는 docs/evaluation/EVAL_도구호출_E2E_측정방법_20261217.md)
 - rag.retrieve: notice_qa의 retrieval 이벤트 1개 = 1회. mode=error면 실패(error 이름이 사유). mode별(hybrid·dense·bm25) 횟수를 따로 센다.
 - rag.rerank / rag.chunk_check / neo4j.graph_facts / guard.*: done.tools_used 항목. ':failed'가 붙으면 실패.
 - neo4j.text2cypher: graph_query 실행 1번 = 1회. outcome answered·empty = 성공, degraded·held(CYPHER_*) = 실패.

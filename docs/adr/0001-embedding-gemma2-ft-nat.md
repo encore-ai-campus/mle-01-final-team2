@@ -1,7 +1,7 @@
 # ADR-0001 검색 임베딩은 파인튜닝한 EmbeddingGemma 2를 쓴다
 
 - **상태:** 채택 (2026-12-11 운영 전환, 사용자 결정, 팀 검토 전)
-- **근거:** [임베딩 비교 v0.8](../ADR_001_임베딩모델_v0.8.md), [모델 카드](../cards/MODEL_CARD_embeddinggemma2_ft_nat.md), [전환 RUNBOOK](../RUNBOOK_임베딩운영전환_v0.2.md)
+- **근거:** [임베딩 비교 v0.8](../evaluation/ADR_001_임베딩모델_v0.8.md), [모델 카드](../cards/MODEL_CARD_embeddinggemma2_ft_nat.md), [전환 RUNBOOK](../guides/RUNBOOK_임베딩운영전환_v0.2.md)
 
 ## 맥락
 - 처음 운영은 OpenAI `text-embedding-3-small`(512차원)이었다.

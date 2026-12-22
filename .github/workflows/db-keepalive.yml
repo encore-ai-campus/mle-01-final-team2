@@ -1,4 +1,4 @@
-# 무료 등급 Supabase·Aura 일시 정지 방지(docs/GUIDE_배포점검_v0.1.md §7). 하루 한 번 읽기 질의만 보낸다.
+# 무료 등급 Supabase·Aura 일시 정지 방지(docs/guides/GUIDE_배포점검_v0.1.md §7). 하루 한 번 읽기 질의만 보낸다.
 # 저장소 Secrets: SUPABASE_URL, SUPABASE_SECRET_KEY, NEO4J_URI, NEO4J_USERNAME, NEO4J_PASSWORD, (NEO4J_DATABASE)
 # 비밀 값이 없는 대상은 건너뛴다(SKIPPED). 주의: GitHub는 저장소 활동이 60일 없으면 예약 작업을 끈다.
 name: db-keepalive

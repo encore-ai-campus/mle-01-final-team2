@@ -29,7 +29,7 @@ type Mon = {
 };
 
 const REFRESH_MS = 30_000;
-const DOC_URL = "https://github.com/encore-ai-campus/mle-01-final-team2/blob/main/docs/GUIDE_%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81_v0.1.md";
+const DOC_URL = "https://github.com/encore-ai-campus/mle-01-final-team2/blob/main/docs/guides/GUIDE_%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81_v0.1.md";
 const VERDICT_CLASS: Record<string, string> = { ELIGIBLE: "ELIGIBLE", NOT_ELIGIBLE: "NOT_ELIGIBLE", NEEDS_CHECK: "NEEDS_CHECK" };
 
 const n = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString());

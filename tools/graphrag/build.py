@@ -173,7 +173,7 @@ def export(e: Engine) -> dict:
     gold = sum(1 for n in nodes if n["label"] == "Requirement" and n.get("status") == "reviewed_excerpt")
     man = {"built": date.today().isoformat(), "nodes": Counter(n["label"] for n in nodes), "edges": Counter(x["type"] for x in edges),
            "skipped": e.skipped, "gold_requirements": gold,
-           "note": "구조화 필드 조건과 사람이 검수한 본문 요건(발췌)만 담는다. Aura 적재 여부는 docs/LOAD_Neo4j_적재기록_v0.1.md를 본다."}
+           "note": "구조화 필드 조건과 사람이 검수한 본문 요건(발췌)만 담는다. Aura 적재 여부는 docs/data/LOAD_Neo4j_적재기록_v0.1.md를 본다."}
     (OUT / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=1, default=dict), encoding="utf-8")
     return man
 
