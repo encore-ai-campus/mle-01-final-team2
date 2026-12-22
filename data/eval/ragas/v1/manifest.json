@@ -1,0 +1,38 @@
+{
+ "rows": 200,
+ "split": {
+  "v1": 160,
+  "holdout": 40
+ },
+ "kind": {
+  "answerable": 161,
+  "unanswerable": 39
+ },
+ "qtype": {
+  "신청자격": 67,
+  "지원내용·금액": 51,
+  "평가·선정": 17,
+  "제외대상": 20,
+  "신청방법·서류": 35,
+  "기타": 10
+ },
+ "notices": 59,
+ "label_source": "human_reviewed",
+ "chunks": "data/cleaned/20261129/chunks.jsonl",
+ "response_runs": {
+  "v1": {
+   "file": "data/eval/notice_qa/v1/runs/ftnat_1216/v1_full.json",
+   "made_at": "2026-12-16T17:21:45",
+   "crag": "single",
+   "retrieval_mode": "hybrid",
+   "graph_context": false
+  },
+  "holdout": {
+   "file": "data/eval/notice_qa/holdout_v1/runs/ftnat_1216/off_1.json",
+   "made_at": "2026-12-16T17:25:26",
+   "crag": "single",
+   "retrieval_mode": "hybrid",
+   "graph_context": false
+  }
+ }
+}

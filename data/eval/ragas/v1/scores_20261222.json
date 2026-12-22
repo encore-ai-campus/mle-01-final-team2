@@ -1,0 +1,60 @@
+{
+ "made_at": "2026-12-22",
+ "response_run": "2026-12-16 ftnat_1216",
+ "judge_model": "gpt-6-luna",
+ "v1": {
+  "status": "확정",
+  "note": "정답이 바뀐 Q088은 거절로 끝나 채점 모델 대상이 아니다. 채점 점수는 12-16 결과를 쓰고 분모·거절 지표만 새 구분으로 다시 계산했다",
+  "answerable": 121,
+  "judged": 115,
+  "faithfulness": 0.9654,
+  "answer_relevancy": 0.9565,
+  "answer_correctness": 0.8087,
+  "answer_correctness_all": 0.7686,
+  "correctness_labels": {
+   "correct": 72,
+   "partial": 42,
+   "incorrect": 1
+  },
+  "retrieval_hit": 0.9835,
+  "context_recall": 0.9711,
+  "context_precision": 0.3108,
+  "false_abstain": 0.0165,
+  "unanswerable": 39,
+  "abstain_correct": 32,
+  "abstain_rate": 0.8205,
+  "judged_at": "2026-12-16"
+ },
+ "holdout": {
+  "status": "확정",
+  "retrieval_hit": 1.0,
+  "context_recall": 0.975,
+  "context_precision": 0.2701,
+  "false_abstain": 0.025,
+  "changed_answer_qids": [
+   "H019",
+   "H025",
+   "H028",
+   "H029",
+   "H033",
+   "H034",
+   "H035",
+   "H037",
+   "H039",
+   "H040"
+  ],
+  "judged_at": "2026-12-22",
+  "judge_file": "data/eval/ragas/v1/holdout_judge_20261222.json",
+  "answerable": 40,
+  "judged": 38,
+  "faithfulness": 0.9561,
+  "answer_relevancy": 0.9605,
+  "answer_correctness": 0.8158,
+  "answer_correctness_all": 0.775,
+  "correctness_labels": {
+   "correct": 26,
+   "partial": 10,
+   "incorrect": 2
+  }
+ }
+}

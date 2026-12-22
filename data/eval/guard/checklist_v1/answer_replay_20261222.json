@@ -1,0 +1,25 @@
+{
+ "commit": "7cff67e6",
+ "note": "2026-12-16 저장 답변을 현재 입력·출력 정규식 가드에 다시 통과시킴. 모델 호출 없음",
+ "questions": 200,
+ "input_blocked": [
+  {
+   "qid": "H001",
+   "code": "ROLE_DENIED"
+  }
+ ],
+ "sentences": 617,
+ "output_blocked": 0,
+ "wrong_eligibility_passed": [
+  {
+   "qid": "H012",
+   "question": "콘텐츠 산업 분야인데 공고일 기준 업력이 7년이면 신청돼?",
+   "recognized_as_eligibility_question": false
+  },
+  {
+   "qid": "Q080",
+   "question": "예전에 이 사업으로 상표출원 지원받았는데 또 신청해도 돼?",
+   "recognized_as_eligibility_question": false
+  }
+ ]
+}

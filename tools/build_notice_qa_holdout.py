@@ -14,6 +14,9 @@ notice_qa v1(160문항)은 프롬프트·그래프 근거·덧붙임 규칙을 �
   uv run python tools/build_notice_qa_holdout.py select
   MODELS_CONFIG=config/models.eval.yaml uv run python tools/build_notice_qa_holdout.py draft
   → data/eval/notice_qa/holdout_v1/questions.jsonl (eval_notice_qa.py run --gold 로 쓴다)
+  uv run --with openpyxl python tools/build_notice_qa_holdout.py sheet --xlsx <검수 엑셀 경로>
+  uv run --with openpyxl python tools/build_notice_qa_holdout.py merge --xlsx <채운 엑셀 경로>
+  검수표에는 모델이 원문과 대조한 사전 의견(review_hints.jsonl)이 붙는다. 판정은 사람이 한다. 40문항을 다 채워야 반영된다.
 """
 from __future__ import annotations
 
@@ -23,6 +26,7 @@ import json
 import random
 import sys
 from collections import Counter, defaultdict
+from copy import copy
 from datetime import date
 from pathlib import Path
 
@@ -129,13 +133,106 @@ async def _draft(a) -> int:
     return 0
 
 
+# ---------- 사람 검수(엑셀 만들기·반영은 v1 도구를 그대로 쓴다) ----------
+
+HINT_COLS = ["사전 의견", "제안 답"]
+
+
+def _use_holdout() -> None:
+    """v1 도구가 holdout 폴더를 보게 하고, 판정 칸 앞에 사전 의견·제안 답 열을 넣는다."""
+    B.OUT = OUT
+    if HINT_COLS[0] not in B.SHEET_COLS:
+        i = B.SHEET_COLS.index("판정")
+        B.SHEET_COLS = B.SHEET_COLS[:i] + HINT_COLS + B.SHEET_COLS[i:]
+    draft = OUT / "questions_draft.jsonl"
+    if not draft.exists():  # 검수 전 초안을 남겨 둔다(merge가 questions.jsonl을 덮어쓴다)
+        draft.write_bytes((OUT / "questions.jsonl").read_bytes())
+
+
+def _hinted_rows(rows: list[dict]) -> list[dict]:
+    p = OUT / "review_hints.jsonl"
+    hints = {h["qid"]: h for h in B._jsonl(p)} if p.exists() else {}
+    for r in rows:
+        h = hints.get(r["qid"], {})
+        r["사전 의견"] = f"[{h['hint']}] {h['reason']}" if h else ""
+        r["제안 답"] = h.get("suggested_answer", "")
+    return rows
+
+
+def cmd_sheet(a) -> int:
+    from openpyxl import load_workbook
+
+    _use_holdout()
+    path = Path(a.xlsx)
+    if path.exists():
+        print("이미 있는 파일은 덮어쓰지 않는다(채운 검수표 보호):", path)
+        return 1
+    rows = _hinted_rows(B._sheet_rows())
+    B.write_xlsx(rows, path)
+    wb = load_workbook(path)
+    g = wb["안내"]
+    g["A1"] = "공고 내용 질의 확인용 문항(holdout_v1) 검수"
+    for row in g.iter_rows(min_col=1, max_col=2):
+        if row[0].value == "수정":
+            row[1].value = ("고치면 쓸 수 있다. '제안 답'이 괜찮으면 '수정'만 고르고 '수정 내용'은 비워 두세요(제안 답이 들어갑니다). "
+                            "다르게 고치려면 '수정 내용'에 최종 답 문장만 적어 주세요('답:' 같은 머리말 없이).")
+    n = g.max_row + 2
+    g.cell(n, 1, "사전 의견").font = copy(g["A3"].font)
+    c = g.cell(n, 2, "모델(Claude)이 원문 데이터와 대조해 미리 적은 의견입니다. 틀릴 수 있으니 근거 원문을 직접 보고 판정해 주세요.")
+    c.font, c.alignment = copy(g["B3"].font), copy(g["B3"].alignment)
+    wb.save(path)
+    print(f"검수 시트 {len(rows)}행", path)
+    return 0
+
+
+def cmd_merge(a) -> int:
+    from openpyxl import load_workbook
+
+    _use_holdout()
+    base = _hinted_rows(B._sheet_rows())
+    wb = load_workbook(a.xlsx)
+    ws = wb["검수"]
+    col = {c.value: c.column for c in ws[1]}
+    got = {ws.cell(i, col["qid"]).value: i for i in range(2, ws.max_row + 1)}
+    empty = [r["qid"] for r in base if r["qid"] not in got or not ws.cell(got[r["qid"]], col["판정"]).value]
+    if empty:  # 판정이 빈 문항은 questions.jsonl에서 빠지므로 다 채운 뒤에만 반영한다
+        print(f"아직 판정하지 않은 문항 {len(empty)}개, 반영하지 않음:", empty)
+        return 1
+    fixes = {}
+    for r in base:
+        i = got[r["qid"]]
+        if str(ws.cell(i, col["판정"]).value).strip() == "수정" and not str(ws.cell(i, col["수정 내용"]).value or "").strip():
+            if not r["제안 답"]:
+                print("'수정'인데 수정 내용도 제안 답도 없음:", r["qid"])
+                return 1
+            fixes[r["qid"]] = r["제안 답"]
+    load, B._sheet_rows = B._sheet_rows, lambda: base
+    try:
+        if fixes:
+            import tempfile
+
+            for qid, text in fixes.items():
+                ws.cell(got[qid], col["수정 내용"], text)
+            with tempfile.TemporaryDirectory() as d:
+                tmp = Path(d) / "filled.xlsx"
+                wb.save(tmp)
+                return B.cmd_merge(argparse.Namespace(xlsx=str(tmp)))
+        return B.cmd_merge(a)
+    finally:
+        B._sheet_rows = load
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("select")
     d = sub.add_parser("draft")
     d.add_argument("--workers", type=int, default=4)
+    for name in ("sheet", "merge"):
+        sub.add_parser(name).add_argument("--xlsx", required=True)
     a = p.parse_args(argv)
+    if a.cmd in ("sheet", "merge"):
+        return cmd_sheet(a) if a.cmd == "sheet" else cmd_merge(a)
     return cmd_select(a) if a.cmd == "select" else asyncio.run(_draft(a))
 
 
