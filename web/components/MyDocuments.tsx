@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { supabase, useAuth } from "@/lib/auth";
-import { BUCKET, DOC_CAUTION, DOC_LABEL, DOC_TYPES, docKey, guessDocType, listDocs, type StoredDoc } from "@/lib/documents";
+import { BUCKET, DOC_CAUTION, DOC_LABEL, DOC_TYPES, docKey, guessDocType, listDocs, staleDays, type StoredDoc } from "@/lib/documents";
 import { MAX_DOC_BYTES, matchesExtension, SNIFF_BYTES } from "@/lib/fileMagic";
 import { day } from "@/lib/labels";
 
@@ -153,6 +153,11 @@ export default function MyDocuments() {
                 {sizeText(d.size)}
                 {d.at ? ` · ${day(d.at)}` : ""}
               </span>
+              {staleDays(d.type, d.at) != null && (
+                <span className="doc-stale" title="공고가 최근 발급분을 요구하는지 확인하세요">
+                  올린 지 {staleDays(d.type, d.at)}일 · 발급일 확인
+                </span>
+              )}
               <button type="button" className="link" onClick={() => remove(d)} disabled={busy} aria-label={`${d.name} 지우기`}>
                 지우기
               </button>

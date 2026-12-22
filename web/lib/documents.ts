@@ -50,6 +50,36 @@ export function requiredDocs(sections: { section: string; text: string }[]): str
   return DOC_TYPES.filter((d) => found.has(d.id)).map((d) => d.id);
 }
 
+/** 제출 서류를 적어 두는 구역(신청 방법·첨부 제출 서류 등) 중 첫 구역의 ID. 없으면 null.
+ *  규칙으로 서류를 못 찾았을 때 '원문에서 직접 확인' 버튼이 이 구역으로 보낸다. */
+export function submitSectionId(sections: { chunk_id: string; section: string }[]): string | null {
+  return sections.find((s) => SUBMIT_SECTIONS.has(base(s.section)))?.chunk_id ?? null;
+}
+
+// 발급일이 중요한 서류(공고가 '최근 ○개월 이내 발급분'을 요구하는 일이 잦다). 발급일은 모르므로 올린 날로 어림한다
+export const DATED_DOCS = new Set(["national_tax", "local_tax", "corp_reg", "vat", "insurance", "resident"]);
+export const STALE_DAYS = 30;
+
+/** 종류별로 가장 최근에 올린 날. 종류를 정하지 않은 파일은 뺀다. */
+export function latestByType(docs: Pick<StoredDoc, "type" | "at">[]): Map<string, string | null> {
+  const m = new Map<string, string | null>();
+  for (const d of docs) {
+    if (!d.type) continue;
+    const prev = m.get(d.type);
+    if (!m.has(d.type) || (d.at && (!prev || d.at > prev))) m.set(d.type, d.at);
+  }
+  return m;
+}
+
+/** 발급일이 중요한 서류를 올린 지 며칠 지났는지. STALE_DAYS를 넘지 않았거나 날짜를 모르면 null. */
+export function staleDays(type: string, at: string | null, now: Date = new Date()): number | null {
+  if (!DATED_DOCS.has(type) || !at) return null;
+  const t = Date.parse(at);
+  if (Number.isNaN(t)) return null;
+  const days = Math.floor((now.getTime() - t) / 86_400_000);
+  return days > STALE_DAYS ? days : null;
+}
+
 /** 파일 이름으로 서류 종류 짐작. 모르면 "" (기타). */
 export function guessDocType(fileName: string): string {
   const n = fileName.normalize("NFC");

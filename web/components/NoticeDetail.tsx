@@ -35,7 +35,7 @@ import {
 } from "@/lib/labels";
 import { loadRegions, regionName, type Region } from "@/lib/regions";
 import { EMPTY_PROFILE, loadProfile, saveProfile, toApiProfile, toChatProfile, type ProfileForm } from "@/lib/profile";
-import { DOC_LABEL, listDocs, requiredDocs } from "@/lib/documents";
+import { DOC_LABEL, latestByType, listDocs, requiredDocs, staleDays, submitSectionId } from "@/lib/documents";
 import { noticeSummary } from "@/lib/summary";
 import { amountLabel } from "@/lib/noticeQuery";
 import { dedupeRelated } from "@/lib/related";
@@ -385,7 +385,18 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
       )}
 
       {detail && <AtAGlance detail={detail} />}
-      {detail && <DocChecklist detail={detail} uid={session?.user.id ?? null} />}
+      {detail && (
+        <DocChecklist
+          detail={detail}
+          uid={session?.user.id ?? null}
+          onShowChunk={(c) => {
+            setTab("source");
+            setFocusChunk(c);
+            // 같은 구역을 두 번 누르면 focusChunk가 그대로라 효과가 안 돈다: 직접 스크롤
+            setTimeout(() => document.getElementById(`chunk-${c}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+          }}
+        />
+      )}
 
       {/* 판정 요약 막대: 판정 배지와 조건 개수. 예외 배지(.ex-badge)와 모양이 다르다 */}
       <section className="panel verdict-bar" aria-live="polite">
@@ -731,33 +742,62 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
 /** 한눈에 보기(2026-12-03 사용자 결정, 팀 검토 전): 지원 규모·자부담·신청 대상·접수·신청 방법·내 판정을 한 카드에.
  *  원문 구역에서 규칙으로 뽑고, 못 찾은 칸은 '원문 확인'으로 둔다. 금액은 지원 내용 구역에서 가장 큰 값이라 총예산일 수도 있어 원문 확인을 붙인다 */
 /** 공고 글에 나온 제출 서류와 내 보관함 맞춰 보기(2026-12-03 사용자 결정, 팀 검토 전). 규칙으로 찾은 것이라 원문 확인을 함께 안내한다. */
-function DocChecklist({ detail, uid }: { detail: Detail; uid: string | null }) {
+// 12-21: 서류를 못 찾아도 카드를 숨기지 않고 원문 확인으로 보낸다(숨기면 '낼 서류가 없다'로 읽힌다).
+//        발급일이 중요한 서류는 올린 지 30일이 지나면 '발급일 확인'을 붙인다(발급일은 몰라 올린 날로 어림).
+function DocChecklist({ detail, uid, onShowChunk }: { detail: Detail; uid: string | null; onShowChunk: (chunkId: string) => void }) {
   const need = useMemo(() => requiredDocs(detail.sections), [detail.sections]);
-  const [have, setHave] = useState<Set<string> | null>(null);
+  const submitId = useMemo(() => submitSectionId(detail.sections), [detail.sections]);
+  const [have, setHave] = useState<Map<string, string | null> | null>(null);
   useEffect(() => {
     if (!uid || need.length === 0) return setHave(null);
     let alive = true;
-    listDocs(uid).then((docs) => alive && setHave(docs ? new Set(docs.map((d) => d.type).filter(Boolean)) : null));
+    listDocs(uid).then((docs) => alive && setHave(docs ? latestByType(docs) : null));
     return () => {
       alive = false;
     };
   }, [uid, need.length]);
-  if (need.length === 0) return null;
+  const toSource = submitId ? (
+    <button type="button" className="link" onClick={() => onShowChunk(submitId)}>
+      원문의 신청 방법·제출 서류 구역 보기
+    </button>
+  ) : detail.detail_url ? (
+    <a href={detail.detail_url} target="_blank" rel="noreferrer">
+      공고 원문 페이지 열기
+    </a>
+  ) : null;
+  if (need.length === 0) {
+    return (
+      <section className="panel" id="docs" aria-label="제출 서류 확인">
+        <h2 style={{ marginTop: 0 }}>제출 서류 확인</h2>
+        <div className="muted">
+          공고 글에서 제출 서류를 자동으로 찾지 못했습니다. 낼 서류가 없다는 뜻이 아니니 원문에서 직접 확인하세요.
+          {toSource && <> {toSource}</>}
+        </div>
+      </section>
+    );
+  }
   const missing = have ? need.filter((t) => !have.has(t)).length : null;
+  const stale = have ? need.filter((t) => have.has(t) && staleDays(t, have.get(t) ?? null) != null).length : 0;
   return (
     <section className="panel" id="docs" aria-label="제출 서류 확인">
       <h2 style={{ marginTop: 0 }}>제출 서류 확인</h2>
       <div className="muted">
         공고 글에서 찾은 제출 서류입니다(규칙으로 찾은 것이라 빠지거나 더 있을 수 있으니 원문의 제출 서류 목록을 꼭 확인하세요).
         {have && (missing === 0 ? " 보관함에 모두 있습니다." : ` 보관함에 없는 서류 ${missing}개.`)}
+        {stale > 0 && ` 오래전에 올린 서류 ${stale}개는 발급일을 확인하세요.`}
+        {toSource && <> {toSource}</>}
       </div>
       <ul className="doc-check">
-        {need.map((t) => (
-          <li key={t} className={have ? (have.has(t) ? "have" : "missing") : undefined}>
-            {have ? (have.has(t) ? "✓ " : "○ ") : "· "}
-            {DOC_LABEL[t]}
-          </li>
-        ))}
+        {need.map((t) => {
+          const old = have?.has(t) ? staleDays(t, have.get(t) ?? null) : null;
+          return (
+            <li key={t} className={have ? (have.has(t) ? (old != null ? "stale" : "have") : "missing") : undefined}>
+              {have ? (have.has(t) ? (old != null ? "! " : "✓ ") : "○ ") : "· "}
+              {DOC_LABEL[t]}
+              {old != null && <span className="muted"> (올린 지 {old}일 · 발급일 확인)</span>}
+            </li>
+          );
+        })}
       </ul>
       <div className="muted" style={{ marginTop: 6 }}>
         {uid ? (
