@@ -5,7 +5,8 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { errorMessage, safeUrl } from "@/lib/labels";
+import { caughtMessage, errorMessage, REVIEW_KEEP, reviewSaveError, safeUrl } from "@/lib/labels";
+import ErrorBanner from "@/components/ErrorBanner";
 import { apiFetch } from "@/lib/auth";
 import { candidateText } from "@/lib/reviewLabels";
 import { type AutoReview, type CandidateDraft, candidateToDraft, greenDrafts, hasDraft, TIER_BADGE } from "@/lib/reviewCandidates";
@@ -163,6 +164,7 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
   const [comment, setComment] = useState("");
   const [sel, setSel] = useState<{ s: number; e: number } | null>(null);
   const [msg, setMsg] = useState("");
+  const [tries, setTries] = useState(0);
   const [errs, setErrs] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const srcRef = useRef<HTMLDivElement>(null);
@@ -185,8 +187,8 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
         setOps(d.operators);
         apply(d.review);
       })
-      .catch((e: Error) => setMsg(e.message));
-  }, [nid, apply]);
+      .catch((e: Error) => setMsg(caughtMessage(e)));
+  }, [nid, apply, tries]);
 
   const fieldMap = useMemo(() => Object.fromEntries(fields.map((f) => [f.field, f])), [fields]);
   const locked = review?.review_status === "VERIFIED";
@@ -242,18 +244,19 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
       const r = await apiFetch(`/api/admin/reviews/${encodeURIComponent(nid)}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const d = await r.json().catch(() => null);
       if (!r.ok) {
-        setMsg(errorMessage(d, r.status));
+        setMsg(reviewSaveError(r.status, d));
         setErrs(d?.detail?.error?.errors ?? []);
         if (d?.detail?.error?.code === "REVIEW_CHECK_FAILED") {
-          const again = await apiFetch(`/api/admin/reviews/${encodeURIComponent(nid)}`).then((x) => x.json());
-          apply(again.review);
+          // 다시 읽지 못해도 위의 검사 결과 안내는 그대로 둔다
+          const again = await apiFetch(`/api/admin/reviews/${encodeURIComponent(nid)}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+          if (again?.review) apply(again.review);
         }
         return;
       }
       apply(d.review);
       setMsg(action === "verify" ? "검수 완료로 저장했습니다. 목록의 '판정에 반영'을 눌러야 판정에 쓰입니다." : action === "reopen" ? "다시 작업 중으로 바꿨습니다." : "작업 중으로 저장했습니다.");
-    } catch {
-      setMsg("Next 서버에 닿지 않습니다.");
+    } catch (e) {
+      setMsg(`${caughtMessage(e, true)} ${REVIEW_KEEP}`);
     } finally {
       setBusy(false);
     }
@@ -263,7 +266,11 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
     return (
       <main>
         <h1>요건 검수</h1>
-        <div className="banner">{msg || "불러오는 중…"}</div>
+        {msg ? (
+          <ErrorBanner onRetry={() => (setMsg(""), setTries((n) => n + 1))}>{msg}</ErrorBanner>
+        ) : (
+          <div className="banner">불러오는 중…</div>
+        )}
         <Link href="/admin/reviews">목록으로</Link>
       </main>
     );

@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
-import { errorMessage } from "@/lib/labels";
+import { caughtMessage, errorMessage } from "@/lib/labels";
 import { apiFetch } from "@/lib/auth";
 import AdminNav from "@/components/AdminNav";
 
@@ -78,7 +78,7 @@ export default function ReviewListPage() {
       })
       .catch((e: Error) => {
         setData(null);
-        setError(e.message);
+        setError(caughtMessage(e));
       });
   }, [status, source, openOnly, q, offset, sort, tier]);
 
@@ -86,7 +86,8 @@ export default function ReviewListPage() {
 
   const runIngest = async () => {
     setIngest("반영 중…");
-    const r = await apiFetch("/api/admin/reviews/ingest", { method: "POST" });
+    const r = await apiFetch("/api/admin/reviews/ingest", { method: "POST" }).catch((e: unknown) => setIngest(caughtMessage(e, true)));
+    if (!r) return;
     const d = await r.json().catch(() => null);
     if (!r.ok) return setIngest(errorMessage(d, r.status));
     setIngest(`검수 완료 ${d.verified}건 중 ${d.applied}건 반영, ${d.rejected?.length ?? 0}건 거절. ${d.note}`);
@@ -145,7 +146,11 @@ export default function ReviewListPage() {
         {ingest && <div className="banner">{ingest}</div>}
         {error && (
           <div className="banner">
-            {error} <Link href="/login">로그인</Link>
+            {error}{" "}
+            <button type="button" className="link" onClick={load}>
+              다시 시도
+            </button>{" "}
+            <Link href="/login">로그인</Link>
           </div>
         )}
         {data && (

@@ -2,7 +2,7 @@
 // 어시스턴트 한 턴: 안내 배너 → 되묻기 → 판정 카드 → 정의 → 설명(인용) → 검색 근거(접힘) → 처리 과정(접힘).
 // 검색 근거는 기본으로 접어 두고, 펼치거나 답변의 인용 번호를 누르면 열린다(2026-12-08).
 // 내부 코드(의도·사유 코드·구역 키·검색 점수·모델 이름)는 사용자 화면에 그대로 내지 않고 '처리 과정 보기'(기본 접힘)에만 둔다.
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { ProvisionalTag } from "./ProvisionalTag";
 
 import type { AgentEvent } from "@/lib/sse";
@@ -113,7 +113,14 @@ const STEP_TEXT: Record<string, string> = {
   profile: "입력한 조건을 정리하는 중이에요",
 };
 
+const SLOW_MS = 25_000; // 정상 답변의 p95(13~25초)를 넘기면 늦어지고 있다고 알린다
+
 function Progress({ v }: { v: TurnView }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(t);
+  }, []);
   const cur = [...v.steps].reverse().find((st) => st.started && !st.ended);
   // 점 세 개가 통통 튀며 지금 단계를 말한다(2026-12-15 챗봇 화면 다듬기)
   const step = cur ? STEP_TEXT[cur.name] ?? `${AGENT[cur.name] ?? "처리"} 중이에요` : "질문을 읽고 있어요";
@@ -124,7 +131,10 @@ function Progress({ v }: { v: TurnView }) {
         <i />
         <i />
       </span>
-      <span className="muted">{step}</span>
+      <span className="muted">
+        {step}
+        {slow && " · 평소보다 오래 걸리고 있어요. 기다리거나 중지한 뒤 다시 물어보세요."}
+      </span>
     </div>
   );
 }

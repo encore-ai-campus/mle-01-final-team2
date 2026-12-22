@@ -2,7 +2,7 @@
 
 - 작성: 2026-12-21. 근거 문서의 숫자를 한 장으로 모았다. 새 측정은 없다
 - 상태: 운영 사용 중(2026-12-15부터 RunPod A5000 vLLM). 학습·채택은 사용자 결정, **팀 검토 전**
-- 근거: `docs/EVAL_Qwen35_9B_v3_QLoRA_20261211.md`, `docs/TRAINING_Qwen35_9B_QLoRA_20261211.md`, `docs/EXPERIMENT_모델_학습_평가_종합_20261211.md`(이 세 문서는 작성 시점에 원격 저장소에 아직 없다), [포트폴리오 평가 v0.2](../PORTFOLIO_취업용_평가_v0.2.md)
+- 근거: [v3 학습·비교](../EVAL_Qwen35_9B_v3_QLoRA_20261211.md), [gold24 학습·환경](../TRAINING_Qwen35_9B_QLoRA_20261211.md), [실험 종합](../EXPERIMENT_모델_학습_평가_종합_20261211.md), [포트폴리오 평가 v0.2](../PORTFOLIO_취업용_평가_v0.2.md)
 
 ## 하는 일과 하지 않는 일
 
@@ -18,7 +18,7 @@
 | 베이스 | `Qwen/Qwen3.5-9B` 리비전 `c202236235762e1c871ad0ccb60c8ee5ba337b9a` |
 | 방식 | QLoRA, NF4 double quantization, BF16 연산, `all-linear`, completion-only loss, thinking off |
 | 하이퍼파라미터 | r 16 · alpha 32 · dropout 0.05 · lr 2e-4 cosine · warmup 10% · batch 1 × 누적 4 · 4 epoch · seed 20261129 |
-| 데이터 | 368건 = 사람 정답 24 + 은 라벨(교사 모델) 283 + 합성 61. 최대 1,563토큰. SHA-256 `651326b7…a8f143837bc731b5327d7acbe50247f2dc4cb85`. 비공개 |
+| 데이터 | 368건 = 사람 정답 24 + 은 라벨(교사 모델) 283 + 합성 61. 최대 1,563토큰. SHA-256 `651326b79a3ddd0587a4e131f679c5ef11e57248c2252cdad77dabf51aa1f2c8`. 비공개 |
 | 장비·시간 | RunPod RTX A5000 24GB, 368 optimizer step, 1,757초, 학습 손실 0.0285. **검증 손실 없음** |
 | 산출물 | 어댑터 SHA-256 `63b8bea408d216e4aa25f7b0eb258dbe85edcc410104b92ff0897cd43dd8016e`. 로컬 `outputs/sft/qwen35-9b-v3-r16-nothink/`(git 제외), HF 비공개 백업 |
 | 도구 | `tools/sft_train_qlora.py`, 라이브러리 버전은 TRAINING 문서 |

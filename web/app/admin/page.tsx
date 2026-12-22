@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import OpsStatus from "@/components/OpsStatus";
-import { errorMessage, s } from "@/lib/labels";
+import { caughtMessage, errorMessage, s } from "@/lib/labels";
 import { apiFetch } from "@/lib/auth";
 import AdminNav from "@/components/AdminNav";
 
@@ -112,7 +112,7 @@ export default function AdminPage() {
           const d = await r.json().catch(() => null);
           setRes((x) => ({ ...x, [kind]: { loading: false, httpOk: r.ok, status: r.status, data: d, error: r.ok ? "" : errorMessage(d, r.status) } }));
         })
-        .catch(() => setRes((x) => ({ ...x, [kind]: { loading: false, httpOk: false, status: 0, data: null, error: "Next 서버에 닿지 않습니다." } })));
+        .catch((e) => setRes((x) => ({ ...x, [kind]: { loading: false, httpOk: false, status: 0, data: null, error: caughtMessage(e) } })));
     }
   }, []);
 

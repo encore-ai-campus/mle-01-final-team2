@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
-import { errorMessage } from "@/lib/labels";
+import { caughtMessage, errorMessage } from "@/lib/labels";
 import { apiFetch } from "@/lib/auth";
 import AdminNav from "@/components/AdminNav";
 
@@ -59,7 +59,7 @@ function StatusCell({ it, statuses, onSaved }: { it: Item; statuses: Record<stri
       if (!r.ok) throw new Error(errorMessage(d, r.status));
       onSaved(d.report as Item);
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(caughtMessage(e, true));
     } finally {
       setSaving("");
     }
@@ -110,7 +110,7 @@ export default function ReportListPage() {
       })
       .catch((e: Error) => {
         setData(null);
-        setError(e.message);
+        setError(caughtMessage(e));
       });
   }, [kind, status, q, offset]);
 
@@ -159,7 +159,11 @@ export default function ReportListPage() {
         </div>
         {error && (
           <div className="banner">
-            {error} <Link href="/login">로그인</Link>
+            {error}{" "}
+            <button type="button" className="link" onClick={load}>
+              다시 시도
+            </button>{" "}
+            <Link href="/login">로그인</Link>
           </div>
         )}
         {data && data.total === 0 && <div className="muted" style={{ marginTop: 8 }}>받은 제보가 없습니다.</div>}

@@ -6,11 +6,12 @@ import type { ReactNode } from "react";
 
 import MyNav from "@/components/MyNav";
 import { DeadlineReminder } from "@/components/NoticeBits";
+import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { useAuth } from "@/lib/auth";
 import { useSaved } from "@/lib/local";
 
 export default function MyLayout({ children }: { children: ReactNode }) {
-  const { ready, enabled, session, me } = useAuth();
+  const { ready, enabled, session, me, down } = useAuth();
   const { saved } = useSaved();
   // 마이페이지는 로그인한 사람만 쓴다(2026-12-15 사용자 결정). 로컬 개발용 사용자(APP_DEV_AUTH)는 화면 점검을 위해 들여보낸다
   const signedIn = (enabled && !!session) || !!me?.dev;
@@ -19,6 +20,18 @@ export default function MyLayout({ children }: { children: ReactNode }) {
       <main className="my-page">
         <h1>마이페이지</h1>
         <div className="muted">확인 중…</div>
+      </main>
+    );
+  }
+  if (down) {
+    return (
+      <main className="my-page">
+        <h1>마이페이지</h1>
+        <StatusScreen
+          code="SERVICE_DEGRADED"
+          detail="로그인 상태를 확인하지 못했습니다. 계정에 저장한 정보가 지워진 것은 아닙니다."
+          action={<StatusActions items={[{ label: "다시 시도", onClick: () => window.location.reload() }, { label: "홈으로", href: "/" }]} />}
+        />
       </main>
     );
   }

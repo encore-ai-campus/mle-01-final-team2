@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { signOut, useAuth } from "@/lib/auth";
 
 export default function AuthNav() {
-  const { ready, enabled, session, me } = useAuth();
+  const { ready, enabled, session, me, down } = useAuth();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -31,6 +31,15 @@ export default function AuthNav() {
   }, [open]);
 
   if (!ready) return <span className="nav-right nav-placeholder" aria-hidden="true" />;
+  // API 장애로 로그인 여부를 모른다: 로그아웃된 것처럼 '로그인'을 보이지 않는다
+  if (down)
+    return (
+      <div className="nav-right nav-account">
+        <button type="button" className="nav-retry" onClick={() => window.location.reload()} title="서비스 서버에 연결하지 못해 로그인 상태를 확인하지 못했습니다">
+          다시 연결
+        </button>
+      </div>
+    );
   const admin = me?.role === "admin";
   const signedIn = enabled && !!session;
   // 개발용 사용자(로컬 APP_DEV_AUTH)도 메뉴를 쓸 수 있게 한다

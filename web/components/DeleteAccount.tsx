@@ -4,6 +4,7 @@
 import { useState } from "react";
 
 import { apiFetch, signOut } from "@/lib/auth";
+import { caughtMessage, errorMessage } from "@/lib/labels";
 
 const WORD = "탈퇴";
 
@@ -35,14 +36,14 @@ export default function DeleteAccount() {
       });
       if (!r.ok) {
         const j = await r.json().catch(() => null);
-        setMsg(j?.detail?.error?.message ?? "탈퇴를 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+        setMsg(errorMessage(j, r.status));
         return;
       }
       clearLocal();
       await signOut().catch(() => undefined);
       setDone(true);
-    } catch {
-      setMsg("서버에 닿지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+    } catch (e) {
+      setMsg(caughtMessage(e, true));
     } finally {
       setBusy(false);
     }

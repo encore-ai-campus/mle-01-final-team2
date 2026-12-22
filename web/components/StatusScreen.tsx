@@ -28,7 +28,7 @@ const TITLE: Record<Code, string> = {
   OUT_OF_SCOPE: "이 내용은 처리할 수 없습니다",
   ROLE_DENIED: "접근 권한이 없습니다",
   STALE_DATA: "일부 기능이 제한되어 있습니다",
-  SERVICE_DEGRADED: "일부 기능이 제한되어 있습니다",
+  SERVICE_DEGRADED: "지금은 결과를 가져올 수 없습니다",
   OUTPUT_BLOCKED: "일부 기능이 제한되어 있습니다",
 };
 
@@ -43,7 +43,7 @@ const T: Record<Code, { ex: string; badge: string; reason: string; next: string 
   OUT_OF_SCOPE: { ex: "EX-04", badge: "입력 처리 불가", reason: "이 서비스가 다루지 않는 요청입니다(대리 신청, 선정 가능성 등).", next: "공고 찾기, 자격 확인, 공고 내용 질문을 이용하세요." },
   ROLE_DENIED: { ex: "EX-05", badge: "접근 권한 없음", reason: "운영자만 볼 수 있는 화면입니다.", next: "공고 찾기로 돌아가세요. 운영자라면 관리자 계정으로 로그인하세요." },
   STALE_DATA: { ex: "EX-06", badge: "일부 기능 제한", reason: "공고 수집이 늦어져 최신 공고가 빠졌을 수 있습니다.", next: "공고 원문에서 마감일과 변경 사항을 꼭 확인하세요." },
-  SERVICE_DEGRADED: { ex: "EX-06", badge: "일부 기능 제한", reason: "서버나 모델에 닿지 않아 결과를 가져오지 못했습니다.", next: "잠시 뒤 다시 시도하세요. 규칙 판정은 모델 없이도 동작합니다." },
+  SERVICE_DEGRADED: { ex: "EX-06", badge: "일부 기능 제한", reason: "서비스 서버가 응답하지 않아 결과를 가져오지 못했습니다. 입력한 조건은 그대로 있습니다.", next: "잠시 뒤 다시 시도하세요. 급하면 기업마당·K-Startup에서 공고를 직접 확인하세요." },
   OUTPUT_BLOCKED: { ex: "EX-06", badge: "일부 기능 제한", reason: "설명 문장에 확정 표현이 있어 내보내지 않았습니다.", next: "판정 결과와 조건별 검증표를 확인하세요." },
 };
 

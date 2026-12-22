@@ -54,6 +54,8 @@ export function chatContext(
   return { history, last_notice_ids: ids };
 }
 
+const CUT = "답변을 받는 중에 연결이 끊겼습니다. 이미 받은 내용은 그대로 둡니다. 잠시 뒤 다시 시도해 주세요.";
+
 /** 스트림을 읽어 이벤트마다 onEvent를 부른다. 실패하면 사용자에게 보일 문구를 돌려준다. */
 export async function streamChat(body: ChatBody, onEvent: (e: AgentEvent) => void, signal: AbortSignal): Promise<string> {
   try {
@@ -64,11 +66,19 @@ export async function streamChat(body: ChatBody, onEvent: (e: AgentEvent) => voi
       signal,
     });
     if (!res.ok) return errorMessage(await res.json().catch(() => null), res.status);
-    for await (const e of readSse(res)) onEvent(e);
-    return "";
+    let finished = false;
+    let failed = "";
+    for await (const e of readSse(res)) {
+      // error는 답변을 끝내지 못했다는 뜻이다(API 예외, 중계의 시간 초과·끊김). 다시 시도 단추가 붙는 오류로 돌려준다
+      if (e.type === "error") failed = s(e.message) || "일시적으로 답할 수 없습니다.";
+      else onEvent(e);
+      if (e.type === "done") finished = true;
+    }
+    if (failed) return `${failed} 이미 받은 내용은 그대로 둡니다.`;
+    return finished ? "" : CUT; // API는 답변 끝에 늘 done을 보낸다. 없으면 중간에 끊긴 것이다
   } catch (e) {
-    if ((e as Error).name === "AbortError") return "중지했습니다. 이미 받은 판정과 근거는 그대로 둡니다.";
-    return "연결이 끊겼습니다. 이미 받은 판정은 유지합니다. 잠시 뒤 다시 시도해 주세요.";
+    if (signal.aborted) return "중지했습니다. 이미 받은 판정과 근거는 그대로 둡니다.";
+    return CUT;
   }
 }
 
