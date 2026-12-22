@@ -4,6 +4,8 @@
 - 판정: 사용자에게 돌려준 공고별 판정 수(`jiwongak_verdicts_total{verdict}`)
 - 채팅: 응답 결과 수(`jiwongak_chat_outcomes_total{agent,outcome,reason}`). 근거 없음 거절(reason=NO_EVIDENCE) 비율을 본다(2026-12-04, 기준값 0.56 지켜보기)
 - 데이터: 출처별 수집 후 지난 시간, 열린 공고 수·전체 공고 수, 정리층 스냅숏 날짜. 엔진이 이미 올라와 있을 때만 낸다(지표 때문에 엔진을 올리지 않는다)
+- 외부 의존: 모델 예비 전환·BM25 전환·Neo4j·Supabase 실패(dependency_metrics.py), 차단기·벡터 색인·준비 상태
+- 서버: 디스크·메모리·예약 작업·적재 미완료(host_metrics.py)
 - 사용자 입력·질문·공고 본문·사용자 ID는 지표에 넣지 않는다
 - 보호: `METRICS_TOKEN`을 넣으면 `Authorization: Bearer <값>`이 있어야 열린다. 운영(prod)에서 비어 있으면 404(닫힘).
   AWS에서는 Caddy가 밖에서 오는 `/metrics`를 막고, 같은 Docker 네트워크의 수집기만 `api:8000/metrics`로 읽는다
@@ -11,6 +13,8 @@
 from __future__ import annotations
 
 import hmac
+import logging
+import re
 import time
 from datetime import datetime
 
@@ -18,6 +22,10 @@ from fastapi import Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, Histogram, generate_latest
 from prometheus_client.core import GaugeMetricFamily
 
+from .dependency_metrics import COUNTERS
+
+log = logging.getLogger("jiwongak.metrics")
+SNAPSHOT = re.compile(r"(\d{8})(?:_\d{4})?")  # 하루 첫 실행 YYYYMMDD, 30분 수집 YYYYMMDD_HHMM
 BUCKETS = (0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60)
 
 
@@ -44,14 +52,47 @@ class DataCollector:
             age.add_metric([source], (now - dt).total_seconds() / 3600)
         yield age
         snap = self.snapshot_provider()
-        if snap and snap.isdigit() and len(snap) == 8:
+        if m := SNAPSHOT.fullmatch(snap or ""):
             g = GaugeMetricFamily("jiwongak_data_snapshot_date", "정리층 스냅숏 날짜(YYYYMMDD 숫자)")
-            g.add_metric([], int(snap))
+            g.add_metric([], int(m[1]))
             yield g
 
 
+class StateCollector:
+    """이미 만들어진 객체의 지금 상태(차단기·벡터 색인·준비 상태). 지표 때문에 무거운 것을 새로 만들지 않는다."""
+
+    def __init__(self, router_provider, retriever_provider, readiness_peek):
+        self.router_provider, self.retriever_provider, self.readiness_peek = router_provider, retriever_provider, readiness_peek
+
+    def collect(self):
+        for part in (self._breakers, self._dense, self._ready):
+            try:
+                yield part()
+            except Exception as e:  # noqa: BLE001 — 하나가 깨져도 나머지 지표는 낸다
+                log.warning("state metric failed: %s", type(e).__name__)
+
+    def _breakers(self):
+        g = GaugeMetricFamily("jiwongak_llm_breaker_open", "모델 provider 차단기(1=열림, 잠시 건너뜀)", labels=["provider"])
+        router = self.router_provider()
+        for name, state in (router.status() if router is not None else {}).items():
+            g.add_metric([name], float(state == "open"))
+        return g
+
+    def _dense(self):
+        g = GaugeMetricFamily("jiwongak_search_dense_ready", "벡터 검색을 쓸 수 있는지(0이면 BM25만)")
+        r = self.retriever_provider()
+        if r is not None:
+            g.add_metric([], float(r.dense_ready))
+        return g
+
+    def _ready(self):
+        g = GaugeMetricFamily("jiwongak_ready", "판정 엔진·데이터 준비 상태(1=정상)")
+        g.add_metric([], float(self.readiness_peek() is None))
+        return g
+
+
 class Metrics:
-    def __init__(self, collector: DataCollector | None = None):
+    def __init__(self, collector: DataCollector | None = None, *extra):
         self.registry = CollectorRegistry()
         self.requests = Counter("jiwongak_http_requests_total", "HTTP 요청 수", ["method", "route", "status"], registry=self.registry)
         self.latency = Histogram("jiwongak_http_request_duration_seconds", "HTTP 요청 지연", ["method", "route"],
@@ -59,8 +100,8 @@ class Metrics:
         self.verdicts = Counter("jiwongak_verdicts_total", "응답한 공고별 판정 수", ["verdict"], registry=self.registry)
         self.chat = Counter("jiwongak_chat_outcomes_total", "채팅 응답 결과 수(마지막 에이전트·결과·사유)", ["agent", "outcome", "reason"],
                             registry=self.registry)
-        if collector is not None:
-            self.registry.register(collector)
+        for c in (*COUNTERS, *([collector] if collector is not None else []), *extra):
+            self.registry.register(c)
 
     def observe(self, method: str, route: str, status: int, seconds: float) -> None:
         self.requests.labels(method, route, str(status)).inc()

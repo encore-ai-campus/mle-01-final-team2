@@ -29,6 +29,12 @@ class SupabaseRest:
             import httpx
 
             client = httpx.Client(timeout=timeout)
+        try:
+            from ..core.dependency_metrics import CountedClient  # 실패 지표(jiwongak_dependency_calls_total). 결과·예외는 그대로다
+
+            client = CountedClient(client)
+        except ImportError:  # prometheus-client가 없는 도구 환경
+            pass
         self._c = client
         self._base = base_url(url) + "/rest/v1/"
         self._h = {"apikey": key, "Authorization": f"Bearer {key}"}

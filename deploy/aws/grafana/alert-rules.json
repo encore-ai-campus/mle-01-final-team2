@@ -1,5 +1,5 @@
 {
-  "_note": "Grafana 알림 규칙 그룹(2026-11-30, 사용자 결정·팀 검토 전). 넣기: PUT /api/v1/provisioning/folder/jiwongak/rule-groups/jiwongak-api (헤더 X-Disable-Provenance: true). datasourceUid는 Grafana Cloud 기본 Prometheus(grafanacloud-prom) · 2026-12-21 모델·데이터 알림 3개 추가(degraded·refused·ELIGIBLE 비율, labels.kind=model). 문턱은 운영 분포를 읽지 못해 정한 초기값이다(사용자 결정·팀 검토 전)",
+  "_note": "Grafana 알림 규칙 그룹(2026-11-30, 사용자 결정·팀 검토 전). 넣기: PUT /api/v1/provisioning/folder/jiwongak/rule-groups/jiwongak-api (헤더 X-Disable-Provenance: true). datasourceUid는 Grafana Cloud 기본 Prometheus(grafanacloud-prom) · 2026-12-21 모델·데이터 알림 3개 추가(degraded·refused·ELIGIBLE 비율, labels.kind=model). 문턱은 운영 분포를 읽지 못해 정한 초기값이다(사용자 결정·팀 검토 전) · 2026-12-22 장애 복구 알림 9개 추가(예비 모델·검색 전환, 저장소 실패, 준비 상태, 디스크·메모리, 예약 작업, 적재 미완료). 문턱은 초기값",
   "title": "jiwongak-api",
   "folderUid": "jiwongak",
   "interval": 60,
@@ -371,6 +371,573 @@
                   "type": "gt",
                   "params": [
                     0.2
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "jiwongak-llm-external-fallback",
+      "title": "자체 모델 대신 외부 모델이 답함 30% 초과",
+      "condition": "C",
+      "for": "5m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "labels": {
+        "service": "jiwongak",
+        "kind": "dependency"
+      },
+      "annotations": {
+        "summary": "최근 30분 모델 호출의 30% 넘게 자체 9B 대신 OpenAI가 처리했습니다. 사용자 답변은 나가지만 비용이 늘어납니다. RunPod Pod 상태를 확인하세요.",
+        "dashboardUId": "jiwongak-api"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 2400,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "(sum(increase(jiwongak_llm_calls_total{role!~\"draft_example|form_fields\",result=\"external_fallback\"}[30m])) / clamp_min(sum(increase(jiwongak_llm_calls_total{role!~\"draft_example|form_fields\"}[30m])), 1e-9)) and on() (sum(increase(jiwongak_llm_calls_total{role!~\"draft_example|form_fields\"}[30m])) >= 5)",
+            "instant": true
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last",
+            "settings": {
+              "mode": "dropNN"
+            }
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0.3
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "jiwongak-search-bm25-fallback",
+      "title": "벡터 검색 실패로 BM25만 씀 50% 초과",
+      "condition": "C",
+      "for": "5m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "labels": {
+        "service": "jiwongak",
+        "kind": "dependency"
+      },
+      "annotations": {
+        "summary": "최근 30분 검색의 절반 넘게 벡터 없이 키워드(BM25)로만 찾았습니다. 임베딩 서버(embed)와 /health/index를 확인하세요.",
+        "dashboardUId": "jiwongak-api"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 2400,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "(sum(increase(jiwongak_search_total{mode=\"bm25\"}[30m])) / clamp_min(sum(increase(jiwongak_search_total[30m])), 1e-9)) and on() (sum(increase(jiwongak_search_total[30m])) >= 5)",
+            "instant": true
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last",
+            "settings": {
+              "mode": "dropNN"
+            }
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0.5
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "jiwongak-dense-not-ready",
+      "title": "벡터 색인 없음",
+      "condition": "C",
+      "for": "30m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "labels": {
+        "service": "jiwongak",
+        "kind": "dependency"
+      },
+      "annotations": {
+        "summary": "API가 벡터 색인을 읽지 못해 키워드(BM25)로만 검색합니다. /health/index와 마지막 파이프라인의 dense_index를 확인하세요.",
+        "dashboardUId": "jiwongak-api"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "min(jiwongak_search_dense_ready)",
+            "instant": true
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last",
+            "settings": {
+              "mode": "dropNN"
+            }
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "lt",
+                  "params": [
+                    1
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "jiwongak-dependency-down",
+      "title": "Neo4j·Supabase 호출 실패 30% 초과",
+      "condition": "C",
+      "for": "5m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "labels": {
+        "service": "jiwongak",
+        "kind": "dependency"
+      },
+      "annotations": {
+        "summary": "최근 15분 {{ $labels.dependency }} 호출의 30% 넘게 접속·인증·서버 오류입니다. 서비스 상태(일시 정지 포함)와 키를 확인하세요.",
+        "dashboardUId": "jiwongak-api"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 1500,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "(sum by (dependency)(increase(jiwongak_dependency_calls_total{result=\"unavailable\"}[15m])) / clamp_min(sum by (dependency)(increase(jiwongak_dependency_calls_total[15m])), 1e-9)) and on(dependency) (sum by (dependency)(increase(jiwongak_dependency_calls_total[15m])) >= 5)",
+            "instant": true
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last",
+            "settings": {
+              "mode": "dropNN"
+            }
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0.3
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "jiwongak-not-ready",
+      "title": "API 준비 안 됨(판정 엔진·데이터)",
+      "condition": "C",
+      "for": "10m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "labels": {
+        "service": "jiwongak",
+        "kind": "infra"
+      },
+      "annotations": {
+        "summary": "API는 떠 있지만 판정 엔진이나 데이터를 쓰지 못합니다. /health/ready의 reason과 API 로그를 확인하세요.",
+        "dashboardUId": "jiwongak-api"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "min(jiwongak_ready)",
+            "instant": true
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last",
+            "settings": {
+              "mode": "dropNN"
+            }
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "lt",
+                  "params": [
+                    1
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "jiwongak-disk-low",
+      "title": "서버 디스크 15% 미만",
+      "condition": "C",
+      "for": "10m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "labels": {
+        "service": "jiwongak",
+        "kind": "infra"
+      },
+      "annotations": {
+        "summary": "서버 디스크 여유가 15% 아래입니다. 가득 차면 배포와 수집이 멈춥니다. docker 이미지와 data/를 정리하세요.",
+        "dashboardUId": "jiwongak-api"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "min(jiwongak_host_disk_free_ratio)",
+            "instant": true
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last",
+            "settings": {
+              "mode": "dropNN"
+            }
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "lt",
+                  "params": [
+                    0.15
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "jiwongak-memory-low",
+      "title": "서버 메모리 5% 미만",
+      "condition": "C",
+      "for": "15m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "labels": {
+        "service": "jiwongak",
+        "kind": "infra"
+      },
+      "annotations": {
+        "summary": "서버에서 쓸 수 있는 메모리가 15분 넘게 5% 아래입니다. API·embed·pipeline 컨테이너 사용량을 확인하세요.",
+        "dashboardUId": "jiwongak-api"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "min(jiwongak_host_memory_available_ratio)",
+            "instant": true
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last",
+            "settings": {
+              "mode": "dropNN"
+            }
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "lt",
+                  "params": [
+                    0.05
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "jiwongak-task-stale",
+      "title": "예약 작업이 제때 성공하지 못함",
+      "condition": "C",
+      "for": "10m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "labels": {
+        "service": "jiwongak",
+        "kind": "infra"
+      },
+      "annotations": {
+        "summary": "{{ $labels.task }} 작업의 마지막 성공이 한도(30분 수집 3시간, 매일 작업 26시간)를 넘었습니다. data/pipeline/cron.log·alerts.log를 확인하세요.",
+        "dashboardUId": "jiwongak-api"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "((time() - max by (task) (jiwongak_task_last_success_timestamp_seconds{task=\"collect_30min\"})) / 10800) or ((time() - max by (task) (jiwongak_task_last_success_timestamp_seconds{task=~\"daily|send_alerts\"})) / 93600)",
+            "instant": true
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last",
+            "settings": {
+              "mode": "dropNN"
+            }
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    1
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "jiwongak-load-pending",
+      "title": "그래프·검수 큐·Supabase 적재 미완료 3시간 넘음",
+      "condition": "C",
+      "for": "3h",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "labels": {
+        "service": "jiwongak",
+        "kind": "infra"
+      },
+      "annotations": {
+        "summary": "서비스 데이터는 새것인데 {{ $labels.step }} 적재가 자동 재시도 뒤에도 남아 있습니다. data/pipeline/runs/의 마지막 report.json을 확인하세요.",
+        "dashboardUId": "jiwongak-api"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "max by (step) (jiwongak_load_pending)",
+            "instant": true
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last",
+            "settings": {
+              "mode": "dropNN"
+            }
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0
                   ]
                 }
               }
