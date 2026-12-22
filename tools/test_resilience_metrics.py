@@ -156,7 +156,8 @@ class SearchAndStoreTests(unittest.TestCase):
         db = SupabaseRest("https://x.invalid", "k", client=httpx.Client(transport=httpx.MockTransport(handler)))
         ok, down, bad = (Delta(dm.DEPENDENCY_CALLS, "supabase", x) for x in dm.RESULTS)
         self.assertEqual(db.select("t"), [])
-        for exc in (SupabaseError, SupabaseError, SupabaseError, httpx.ConnectError):
+        # 연결 실패를 SupabaseError로 감싸는 버전(PR 470)에서도 세는 결과는 같아야 한다
+        for exc in (SupabaseError, SupabaseError, SupabaseError, (SupabaseError, httpx.ConnectError)):
             with self.assertRaises(exc):
                 db.select("t")
         self.assertEqual((ok(), down(), bad()), (1, 3, 1))
