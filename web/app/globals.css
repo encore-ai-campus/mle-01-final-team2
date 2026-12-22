@@ -602,6 +602,8 @@ details.more-fields[open] > summary { margin-bottom: 4px; }
 .doc-check { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .doc-check li.have { color: var(--ok); }
 .doc-check li.missing { color: var(--text); }
+.doc-check li.stale { color: var(--warn); }
+.doc-stale { margin-left: 6px; font-size: 0.85em; color: var(--warn); }
 
 /* 마이페이지 회원 탈퇴(2026-12-04) */
 .danger-zone { border-color: var(--bad-line); }
