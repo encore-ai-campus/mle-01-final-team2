@@ -51,9 +51,11 @@ def plan(file_rows: list[dict], existing: list[dict]) -> dict:
 def apply(p: dict, db) -> dict:
     for part in chunks(p["insert"], BATCH):
         db.insert(TABLE, part)
-    for r in p["replace"] + p["touch"]:
-        vals = {k: v for k, v in r.items() if k != "notice_id"}
-        db.update(TABLE, {"notice_id": f"eq.{r['notice_id']}"}, vals, returning=False)
+    for part, extra in ((p["replace"], {"review_status": "eq.UNREVIEWED"}), (p["touch"], {})):
+        # replace는 비교한 뒤 그 사이에 사람이 검수한 행을 덮어쓰지 않게 쓰는 순간에도 UNREVIEWED인 행만 바꾼다(2026-12-22)
+        for r in part:
+            vals = {k: v for k, v in r.items() if k != "notice_id"}
+            db.update(TABLE, {"notice_id": f"eq.{r['notice_id']}", **extra}, vals, returning=False)
     return {k: (len(v) if isinstance(v, list) else v) for k, v in p.items()}
 
 
