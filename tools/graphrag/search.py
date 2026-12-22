@@ -6,9 +6,12 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from collections import Counter, defaultdict
 
 TOKEN = re.compile(r"[가-힣A-Za-z0-9]+")
+COMPACT = re.compile(r"[^가-힣A-Za-z0-9]+")
+QUERY_NORMALIZED_WEIGHT = 0.05  # 원 질의 : 공백·문장부호 정규화 질의
 
 
 def tokenize(text: str) -> list[str]:
@@ -26,6 +29,7 @@ def tokenize(text: str) -> list[str]:
 class BM25:
     def __init__(self, docs: list[dict], k1: float = 1.5, b: float = 0.75):
         self.docs, self.k1, self.b = docs, k1, b
+        self.doc_positions = {id(doc): i for i, doc in enumerate(docs)}
         self.index: dict[str, list[tuple[int, int]]] = defaultdict(list)
         self.len = []
         for i, d in enumerate(docs):
@@ -36,7 +40,8 @@ class BM25:
         self.avg = (sum(self.len) / len(self.len)) if self.len else 0
         self.n = len(docs)
 
-    def search(self, query: str, allowed_notices: set[str] | None = None, top: int = 20) -> list[tuple[float, dict]]:
+    def _search_one(self, query: str, allowed_notices: set[str] | None = None,
+                    top: int = 20) -> list[tuple[float, dict]]:
         scores: dict[int, float] = defaultdict(float)
         for t in set(tokenize(query)):
             post = self.index.get(t)
@@ -51,6 +56,39 @@ class BM25:
         best = sorted(scores.items(), key=lambda x: -x[1])[:top]
         return [(s, self.docs[i]) for i, s in best]
 
+    @staticmethod
+    def query_variants(query: str) -> list[str]:
+        """Keep the original wording and add a punctuation/spacing-free Korean form."""
+        normalized = unicodedata.normalize("NFKC", " ".join((query or "").split())).casefold()
+        compact = COMPACT.sub("", normalized)
+        return list(dict.fromkeys(value for value in (normalized, compact) if value))
+
+    def search(self, query: str, allowed_notices: set[str] | None = None, top: int = 20) -> list[tuple[float, dict]]:
+        variants = self.query_variants(query)
+        if len(variants) < 2:
+            return self._search_one(variants[0] if variants else "", allowed_notices, top)
+
+        # Keep BM25 score scale for downstream region and eligibility boosts.
+        # Add a small normalized contribution from the compact form so it can
+        # break close ties and add spacing-variant candidates without
+        # overwhelming the original query.
+        primary = self._search_one(variants[0], allowed_notices, top)
+        secondary = self._search_one(variants[1], allowed_notices, top)
+        if not primary:
+            return secondary
+        primary_scores = {self.doc_positions[id(doc)]: score for score, doc in primary}
+        secondary_scores = {self.doc_positions[id(doc)]: score for score, doc in secondary}
+        primary_max = max(primary_scores.values(), default=0.0)
+        secondary_max = max(secondary_scores.values(), default=0.0)
+        fused = {index: score + QUERY_NORMALIZED_WEIGHT * primary_max *
+                 (secondary_scores.get(index, 0.0) / secondary_max if secondary_max else 0.0)
+                 for index, score in primary_scores.items()}
+        for index, score in secondary_scores.items():
+            if index not in fused:
+                fused[index] = QUERY_NORMALIZED_WEIGHT * primary_max * score / secondary_max if secondary_max else 0.0
+        best = sorted(fused.items(), key=lambda item: (-item[1], item[0]))[:top]
+        return [(score, self.docs[i]) for i, score in best]
+
     def coverage(self, query: str, allowed_notices: set[str] | None = None) -> float:
         """가장 좋은 청크 점수 ÷ 질의 낱말이 모두 한 번씩 맞을 때의 점수 상한(0~1에 가깝다). 질의 길이에 덜 휘둘리는 '얼마나 맞나' 값."""
         cap = 0.0
@@ -58,5 +96,7 @@ class BM25:
             post = self.index.get(t)
             if post:
                 cap += math.log(1 + (self.n - len(post) + 0.5) / (len(post) + 0.5)) * (self.k1 + 1)
-        top = self.search(query, allowed_notices, top=1)
+        # Coverage drives the existing no-match safety gate. Keep its raw BM25
+        # semantics independent of the expanded ranking path.
+        top = self._search_one(query, allowed_notices, top=1)
         return (top[0][0] / cap) if top and cap else 0.0

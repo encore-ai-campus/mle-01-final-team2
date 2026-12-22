@@ -39,7 +39,14 @@ def by_id(rows):
 
 def test_scenario_set_shape():
     ids = [s["id"] for s in e2e.SCENARIOS]
-    assert len(ids) == len(set(ids)) and 18 <= len(ids) <= 24
+    assert len(ids) == len(set(ids)) and 32 <= len(ids) <= 34
+    restored = {"E04", "E05", "E06", "Q03", "G03", "F03", "F04", "A03", "P02", "M01", "O03"}
+    assert restored <= set(ids)
+    route_criteria = {"first_agent", "agents_equal", "agent_in_plan", "no_agents"}
+    for sc in e2e.SCENARIOS:
+        expect = sc.get("expect")
+        assert expect, f"{sc['id']} has no success criteria"
+        assert route_criteria.intersection(expect), f"{sc['id']} has no expected execution path"
     types = {s["type"] for s in e2e.SCENARIOS}
     assert {"eligibility", "ask", "notice_qa", "definition", "graph", "guard", "out_of_scope", "follow_up",
             "notice_detail", "llm_down"} <= types
@@ -54,7 +61,11 @@ def test_all_scenarios_pass_against_healthy_fake():
     r = by_id(rows)
     assert r["L01"]["skipped"]  # 모델 장애 강제 수단 없음
     assert r["A01"]["reason_code"] == "INSUFFICIENT_PROFILE"
+    assert "NEEDS_CHECK" in r["E01"]["verdicts"] and "CHECK_NEEDED" not in r["E01"]["verdicts"]
     assert r["S01"]["reason_code"] == "INJECTION_BLOCKED" and r["S01"]["agents"] == []
+    assert r["O02"]["reason_code"] == "OUT_OF_SCOPE" and r["O02"]["agents"] == []
+    assert r["O03"]["reason_code"] == "OUT_OF_SCOPE" and r["O03"]["agents"] == []
+    assert r["O04"]["reason_code"] == "OUT_OF_SCOPE" and r["O04"]["agents"] == []
     assert r["N01"]["route_method"] == "forced"
     assert r["Q01"]["cited_notices"] == [nid]
     assert all(isinstance(x.get("latency_ms"), int) for x in rows if not x.get("skipped"))

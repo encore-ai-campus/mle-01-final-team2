@@ -487,18 +487,32 @@ class TestFailureHandling(unittest.TestCase):
         self.assertEqual(ev[-1]["runs"][0]["reason_code"], "CYPHER_FAILED")
         self.assertEqual(ev[-1]["agents"], ["graph_query", "notice_qa"])
 
-    def test_route_model_down_uses_default_plan(self):
-        """규칙이 못 정한 질문에서 분류 모델이 죽으면 기본 계획(공고 지목 없음 → eligibility)."""
+    def test_route_model_down_does_not_send_out_of_scope_to_eligibility(self):
+        """범위 밖 질문은 모델 장애 때도 eligibility로 흘러가지 않는다."""
         from agent.orchestrator import build_orchestrator
 
         calls = []
         r = FakeGuardRouter({"block": False, "code": "NONE"})  # 입력 2층은 통과, 라우팅은 LLMError
         ev = run(build_orchestrator(spy_runners(calls), r, answer_check=False), question="안녕하세요")
         route = next(e for e in ev if e["type"] == "route")
-        self.assertEqual((route["plan"], route["method"]), (["eligibility"], "default"))
-        self.assertEqual([c[0] for c in calls], ["eligibility"])
+        self.assertEqual((route["plan"], route["method"]), ([], "scope"))
+        self.assertEqual(calls, [])
+        self.assertEqual((ev[-1]["outcome"], ev[-1]["reason_code"]), ("refused", "OUT_OF_SCOPE"))
         ev = run(build_orchestrator(spy_runners(calls), r, answer_check=False), question="안녕하세요", notice_id="N1")
         self.assertEqual(next(e for e in ev if e["type"] == "route")["plan"], ["notice_qa"])
+
+    def test_unknown_non_domain_question_is_refused_but_service_question_routes(self):
+        from agent.orchestrator import build_orchestrator
+
+        calls = []
+        app = build_orchestrator(spy_runners(calls), None, answer_check=False)
+        for q in ("오늘 날씨 어때?", "파이썬 코드 오류를 고쳐줘"):
+            events = run(app, question=q)
+            self.assertEqual((events[-1]["outcome"], events[-1]["reason_code"]), ("refused", "OUT_OF_SCOPE"), q)
+        self.assertEqual(calls, [])
+        for q in ("창업 지원사업 알려줘", "소상공인이 뭐야?"):
+            events = run(app, question=q)
+            self.assertTrue(next(e for e in events if e["type"] == "route")["plan"], q)
 
     def test_guard_model_down_fails_closed(self):
         from agent import templates

@@ -121,3 +121,38 @@ def test_from_env_applies_rrf_and_query_prefix(tmp_path):
 class _BM25:
     def search(self, *a, **k):
         return []
+
+
+def test_missing_dense_runtime_config_is_reported():
+    from unittest.mock import patch
+
+    from agent.rag import hybrid
+
+    with patch("agent.rag.embedder.config_from_env", return_value=None):
+        ret = hybrid.from_env([], _BM25())
+
+    assert not ret.dense_ready
+    assert ret.status()["last_error"] == "DENSE_CONFIG_MISSING"
+
+
+def test_graph_boost_stays_available_without_dense_config():
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    from agent.rag import hybrid
+
+    graph_repo = object()
+    graph = SimpleNamespace(weight=4.0, index=SimpleNamespace(source="neo4j"))
+    with patch("agent.rag.embedder.config_from_env", return_value=None), \
+            patch("agent.llm.router._env_map", return_value={
+                "RAG_GRAPH_BOOST": "4", "RAG_GRAPH_SOURCE": "neo4j",
+                "RAG_RRF_K": "30", "RAG_RRF_W_BM25": "2",
+            }), \
+            patch("agent.rag.graph_boost.load", return_value=graph) as load_graph:
+        ret = hybrid.from_env([], _BM25(), graph_repo=graph_repo)
+
+    load_graph.assert_called_once_with(4.0, 30, repo=graph_repo, source="neo4j")
+    assert not ret.dense_ready
+    assert ret.graph_boost is graph
+    assert ret.status()["last_error"] == "DENSE_CONFIG_MISSING"
+    assert ret.status()["rrf"] == {"k": 30, "w_bm25": 2.0, "w_dense": 1.0}

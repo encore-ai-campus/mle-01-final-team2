@@ -28,7 +28,7 @@ def fake_runners(*, retrieve_error: bool = False, graph_outcome: str = "answered
                    "tools_used": ["classify_query", "search_candidates"]}
             return
         ids = [req["notice_id"]] if req.get("notice_id") else NOTICES
-        verdicts = ["ELIGIBLE", "NOT_ELIGIBLE", "CHECK_NEEDED", "ELIGIBLE"]
+        verdicts = ["ELIGIBLE", "NOT_ELIGIBLE", "NEEDS_CHECK", "ELIGIBLE"]
         for nid, v in zip(ids, verdicts):
             yield {"type": "verdict", "notice_id": nid, "title": nid, "verdict": v, "reasons": []}
         yield {"type": "token", "text": "판정 설명"}

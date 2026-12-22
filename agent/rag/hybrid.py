@@ -18,6 +18,7 @@ import threading
 from collections import OrderedDict
 from collections.abc import Iterable
 from concurrent.futures import Future
+from time import perf_counter
 
 from .dense import DenseIndex, sha
 from .embedder import (
@@ -400,6 +401,10 @@ class HybridRetriever:
                     ),
                     "dense_ready": self.dense_ready,
                     "dense_error": self.last_error,
+                    "graph_applied": out.get("graph_applied", False),
+                    "graph_source": out.get("graph_source"),
+                    "graph_error": out.get("graph_error"),
+                    "timings_ms": out.get("timings_ms", {}),
                     "notices": sorted({
                         h["chunk"]["notice_id"]
                         for h in out["hits"]
@@ -428,12 +433,15 @@ class HybridRetriever:
                 "hits": [],
             }
 
+        started = perf_counter()
         bm = self.bm25.search(
             query,
             allowed,
             top=POOL,
         )
 
+        timings = {"bm25": (perf_counter() - started) * 1000}
+        fusion_started = perf_counter()
         rows: dict[str, dict] = {}
 
         for rank, (score, chunk) in enumerate(
@@ -459,12 +467,16 @@ class HybridRetriever:
 
         mode = "bm25"
 
+        dense_started = perf_counter()
         dense_results = self._dense_search(
             query,
             allowed,
             top=POOL,
         )
 
+        dense_elapsed = perf_counter() - dense_started
+        if self.dense_ready:
+            timings["dense"] = dense_elapsed * 1000
         if dense_results is not None:
             mode = "hybrid"
 
@@ -520,18 +532,29 @@ class HybridRetriever:
             rows.values(),
             key=lambda row: -row["score"],
         )
+        timings["fusion"] = (perf_counter() - fusion_started - dense_elapsed) * 1000
+        graph_error = None
 
         if self.graph_boost is not None:  # 그래프 신호를 셋째 순위로 더한다(기본 끔)
+            graph_started = perf_counter()
             try:
                 hits = self.graph_boost.apply(query, hits)
             except Exception as e:  # noqa: BLE001 - 그래프 신호 장애는 기본 순위로 돌아간다
-                log.warning("graph boost failed (%s)", type(e).__name__)
+                graph_error = type(e).__name__
+                log.warning("graph boost failed (%s)", graph_error)
+            timings["graph_rerank"] = (perf_counter() - graph_started) * 1000
 
+        graph_applied = any("graph" in row for row in hits)
         hits = hits[:top]
 
         return {
             "mode": mode,
             "hits": hits,
+            "dense_contributed": bool(dense_results),
+            "graph_applied": graph_applied,
+            "graph_source": self.graph_boost.index.source if graph_applied else None,
+            "graph_error": graph_error,
+            "timings_ms": timings,
         }
 
     def match_signals(
@@ -733,10 +756,46 @@ def _bm25_only(
     chunks: list[dict],
     bm25,
     error: str | None = None,
+    *,
+    env: dict[str, str] | None = None,
 ) -> HybridRetriever:
-    retriever = HybridRetriever(chunks, bm25)
+    env = env or os.environ
+    try:
+        k = int(env.get("RAG_RRF_K", str(K_RRF)))
+    except ValueError:
+        k = K_RRF
+    try:
+        w_bm25 = float(env.get("RAG_RRF_W_BM25", "1"))
+    except ValueError:
+        w_bm25 = 1.0
+    retriever = HybridRetriever(chunks, bm25, k=k, w_bm25=w_bm25)
     retriever.last_error = error
 
+    return retriever
+
+
+def _attach_graph_boost(
+    retriever: HybridRetriever,
+    cfg: EmbedConfig | None,
+    graph_repo,
+    env: dict[str, str] | None = None,
+) -> HybridRetriever:
+    """Keep the graph reranker available when Dense configuration is missing."""
+    env = env or os.environ
+    weight = float(env.get("RAG_GRAPH_BOOST", "0") or 0)
+    if not weight:
+        return retriever
+
+    from .graph_boost import load as load_graph_boost
+
+    try:
+        rrf_k = cfg.rrf_k if cfg is not None else int(env.get("RAG_RRF_K", str(K_RRF)))
+    except ValueError:
+        rrf_k = K_RRF
+    source = env.get("RAG_GRAPH_SOURCE") or ("auto" if graph_repo is not None else "file")
+    retriever.graph_boost = load_graph_boost(weight, rrf_k, repo=graph_repo, source=source)
+    log.info("graph boost %s (w=%s, index=%s)", "on" if retriever.graph_boost else "off", weight,
+             retriever.graph_boost.index.source if retriever.graph_boost else None)
     return retriever
 
 
@@ -751,24 +810,28 @@ def from_env(
     graph_repo: Neo4j 읽기 전용 저장소(boost_rows). RAG_GRAPH_BOOST가 켜져 있으면 그래프 신호 색인을 여기서 만든다
     (없거나 실패하면 data/graph 파일, RAG_GRAPH_SOURCE로 고른다)."""
 
-    from .embedder import config_from_env
+    from agent.llm.router import _env_map
+
+    from .embedder import REPO, config_from_env
+
+    env = _env_map(REPO / ".env")
 
     cfg = (
         cfg
         if cfg is not None
-        else config_from_env()
+        else config_from_env(env)
     )
 
     if cfg is None:
-        return _bm25_only(chunks, bm25)
+        return _attach_graph_boost(_bm25_only(chunks, bm25, "DENSE_CONFIG_MISSING", env=env), None, graph_repo, env)
 
     # 벡터 원본을 Supabase에 둔 경우(VECTOR_STORE=supabase): 시작할 때 내려받아 캐시 폴더의 색인을 쓴다.
     # 내려받기에 실패하면 서버 파일 색인(cfg.index_path)을 그대로 쓴다.
     source = "file"
-    if (os.environ.get("VECTOR_STORE") or "").strip().lower() == "supabase":
+    if (env.get("VECTOR_STORE") or "").strip().lower() == "supabase":
         from .vector_store import pull_to_cache
 
-        pulled = pull_to_cache(cfg)
+        pulled = pull_to_cache(cfg, env=env)
         if pulled is not None:
             cfg, source = pulled, "supabase"
 
@@ -781,11 +844,7 @@ def from_env(
             "dense index unavailable; BM25 only"
         )
 
-        return _bm25_only(
-            chunks,
-            bm25,
-            "DENSE_INDEX_UNAVAILABLE",
-        )
+        return _attach_graph_boost(_bm25_only(chunks, bm25, "DENSE_INDEX_UNAVAILABLE", env=env), cfg, graph_repo, env)
 
     if not _compatible_index(
         dense, cfg
@@ -794,11 +853,7 @@ def from_env(
             "dense index incompatible; BM25 only"
         )
 
-        return _bm25_only(
-            chunks,
-            bm25,
-            "DENSE_INDEX_INCOMPATIBLE",
-        )
+        return _attach_graph_boost(_bm25_only(chunks, bm25, "DENSE_INDEX_INCOMPATIBLE", env=env), cfg, graph_repo, env)
 
     valid_ids = _matching_dense_ids(
         chunks,
@@ -811,22 +866,14 @@ def from_env(
             "dense index hashes unavailable; BM25 only"
         )
 
-        return _bm25_only(
-            chunks,
-            bm25,
-            "DENSE_INDEX_HASH_UNAVAILABLE",
-        )
+        return _attach_graph_boost(_bm25_only(chunks, bm25, "DENSE_INDEX_HASH_UNAVAILABLE", env=env), cfg, graph_repo, env)
 
     if not valid_ids:
         log.warning(
             "no matching dense chunks; BM25 only"
         )
 
-        return _bm25_only(
-            chunks,
-            bm25,
-            "DENSE_INDEX_NO_MATCHING_CHUNKS",
-        )
+        return _attach_graph_boost(_bm25_only(chunks, bm25, "DENSE_INDEX_NO_MATCHING_CHUNKS", env=env), cfg, graph_repo, env)
 
     if len(valid_ids) < len(dense):
         log.warning(
@@ -844,11 +891,7 @@ def from_env(
             type(e).__name__,
         )
 
-        return _bm25_only(
-            chunks,
-            bm25,
-            "EMBEDDER_UNAVAILABLE",
-        )
+        return _attach_graph_boost(_bm25_only(chunks, bm25, "EMBEDDER_UNAVAILABLE", env=env), cfg, graph_repo, env)
 
     retriever = HybridRetriever(
         chunks,
@@ -861,11 +904,4 @@ def from_env(
         valid_dense_ids=valid_ids,
     )
     retriever.source = source
-    weight = float(os.getenv("RAG_GRAPH_BOOST", "0") or 0)
-    if weight:
-        from .graph_boost import load as load_graph_boost
-        retriever.graph_boost = load_graph_boost(weight, cfg.rrf_k, repo=graph_repo)
-        log.info("graph boost %s (w=%s, index=%s)", "on" if retriever.graph_boost else "off", weight,
-                 retriever.graph_boost.index.source if retriever.graph_boost else None)
-
-    return retriever
+    return _attach_graph_boost(retriever, cfg, graph_repo, env)
