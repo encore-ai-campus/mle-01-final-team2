@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import StatusScreen from "@/components/StatusScreen";
 import { apiFetch } from "@/lib/auth";
-import { SOURCE, VERDICT, errorMessage } from "@/lib/labels";
+import { caughtMessage, SOURCE, VERDICT, errorMessage } from "@/lib/labels";
 import AdminNav from "@/components/AdminNav";
 
 type Route = { method: string; route: string; requests: number; errors_4xx: number; errors_5xx: number; p50_ms: number | null; p95_ms: number | null; avg_ms: number | null };
@@ -74,7 +74,7 @@ export default function MonitoringPage() {
           setErr("");
         } else setErr(errorMessage(d, r.status));
       })
-      .catch(() => setErr("Next 서버에 닿지 않습니다."))
+      .catch((e) => setErr(caughtMessage(e)))
       .finally(() => {
         setLoading(false);
         setCheckedAt(new Date().toLocaleTimeString("ko-KR"));

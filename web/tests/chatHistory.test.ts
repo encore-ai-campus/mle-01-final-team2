@@ -12,10 +12,14 @@ const h = vi.hoisted(() => ({
   listeners: [] as Listener[],
   server: new Map<string, Map<string, unknown>>(), // 사용자 ID → (대화 ID → 저장 본문)
   down: false, // true면 서버가 503
+  noConfig: false, // true면 로그인 설정을 못 읽는다(API 전체 장애)
+  stored: null as string | null, // 브라우저에 남은 로그인 기록의 사용자
 }));
 
 vi.mock("@/lib/auth", () => ({
-  supabase: async () => ({
+  authUnavailable: () => h.noConfig,
+  storedUserId: () => h.stored,
+  supabase: async () => h.noConfig ? null : ({
     auth: {
       getSession: async () => ({ data: { session: h.user ? { user: { id: h.user } } : null } }),
       onAuthStateChange: (fn: Listener) => {
@@ -26,6 +30,7 @@ vi.mock("@/lib/auth", () => ({
   }),
   apiFetch: async (url: string, init: RequestInit = {}) => {
     const json = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status });
+    if (h.noConfig) return json(502);
     if (!h.user) return json(401);
     if (h.down) return json(503);
     const mine = h.server.get(h.user) ?? new Map<string, unknown>();
@@ -47,6 +52,8 @@ beforeEach(() => {
   h.listeners.length = 0;
   h.server.clear();
   h.down = false;
+  h.noConfig = false;
+  h.stored = null;
   vi.stubGlobal("window", {
     localStorage: {
       getItem: (k: string) => store.get(k) ?? null,
@@ -175,5 +182,43 @@ describe("서버 저장 실패 대기열은 그 사용자에게만", () => {
     expect(serverIds("user-a")).toEqual(["a-1", "a-2"]);
     expect(m.loadPending("user-a")).toEqual([]);
     expect(m.historyMode()).toBe("server");
+  });
+});
+
+describe("API가 죽어 로그인 여부를 모를 때", () => {
+  it("로그인 기록이 있으면 익명 저장소가 아니라 그 사용자 대기열에 두고, 돌아오면 계정에 올린다", async () => {
+    h.noConfig = true;
+    h.stored = "user-a";
+    const m = await load();
+    m.archiveThread([turn("a-1", "A의 질문")]);
+    await flush();
+    expect(store.has("jiwongak.chat-history.v1")).toBe(false);
+    expect(m.loadThreads().map((t) => t.id)).toEqual(["a-1"]);
+    expect(m.loadPending("user-a").map((t) => t.id)).toEqual(["a-1"]);
+
+    h.noConfig = false;
+    h.user = "user-a";
+    await m.ensureHistorySync();
+    expect(serverIds("user-a")).toEqual(["a-1"]);
+    await signOut();
+    expect(m.loadThreads()).toEqual([]);
+  });
+  it("지난 계정 사본은 그대로 보이고, 새 대화도 대기열에 남는다", async () => {
+    store.set("jiwongak.chat-history.server.v1", JSON.stringify({ user_id: "user-a", threads: [thread("old")] }));
+    h.noConfig = true;
+    h.stored = "user-a";
+    const m = await load();
+    m.archiveThread([turn("a-1", "A의 질문")]);
+    await flush();
+    expect(m.loadThreads().map((t) => t.id)).toEqual(["a-1", "old"]);
+    expect(m.loadPending("user-a").map((t) => t.id)).toEqual(["a-1"]);
+    expect(store.has("jiwongak.chat-history.v1")).toBe(false);
+  });
+  it("로그인 기록이 없으면 전처럼 익명으로 둔다", async () => {
+    h.noConfig = true;
+    const m = await load();
+    m.archiveThread([turn("anon", "질문")]);
+    await flush();
+    expect(store.has("jiwongak.chat-history.v1")).toBe(true);
   });
 });

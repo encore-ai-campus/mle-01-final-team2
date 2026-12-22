@@ -9,6 +9,8 @@
 // '원본 양식으로 받기'는 같은 파일의 모든 서식 값을 한 파일에 채운 HWPX를 내려받는다. 보기(□)는 고른 보기를 ■로 바꾼다.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { caughtMessage } from "@/lib/labels";
+import ErrorBanner from "@/components/ErrorBanner";
 import { apiFetch } from "@/lib/auth";
 import { matchesExtension, SNIFF_BYTES } from "@/lib/fileMagic";
 import { loadProfile, toApiProfile, isEmptyProfile } from "@/lib/profile";
@@ -230,6 +232,7 @@ export default function ApplyDraft({ id }: { id: string }) {
   const [detailUrl, setDetailUrl] = useState<string | null>(null);
   const [forms, setForms] = useState<FormsResp | null>(null);
   const [formsError, setFormsError] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
   const [uploaded, setUploaded] = useState<UploadedForm[]>([]);
   const [selected, setSelected] = useState<string>(""); // 고른 파일(fileKey)
   const [upload, setUpload] = useState<{ busy: boolean; message: string | null; error: boolean }>({ busy: false, message: null, error: false });
@@ -277,11 +280,11 @@ export default function ApplyDraft({ id }: { id: string }) {
         setForms(d);
         if (d.forms.length) setSelected(fileKey(d.forms[0]));
       })
-      .catch((e: Error) => setFormsError(e.message));
+      .catch((e) => setFormsError(caughtMessage(e)));
     const p = loadProfile();
     if (!p || isEmptyProfile(p)) setProfileNote("내 기업 조건이 비어 있어 회사 규모·업력 같은 칸도 직접 써야 합니다. 공고 찾기에서 조건을 넣으면 자동으로 채웁니다.");
     setMemoryCount(Object.keys(loadMemory()).length);
-  }, [seg]);
+  }, [seg, tries]);
 
   // 파일을 고르면(올린 양식 포함) 그 파일의 서식을 모두 채워 보여 준다
   useEffect(() => {
@@ -339,7 +342,7 @@ export default function ApplyDraft({ id }: { id: string }) {
       setSelected(fileKey(d.forms[0])); // 고른 파일이 바뀌면 위 effect가 칸을 채운다
       setUpload({ busy: false, message: `양식에서 ${d.forms.map((f) => `${DOC_TYPE[f.document_type]} 항목 ${f.fields_detected}개`).join(", ")}를 찾았습니다.`, error: false });
     } catch (e) {
-      setUpload({ busy: false, message: (e as Error).message, error: true });
+      setUpload({ busy: false, message: caughtMessage(e), error: true });
     } finally {
       if (fileRef.current) fileRef.current.value = "";
     }
@@ -406,7 +409,7 @@ export default function ApplyDraft({ id }: { id: string }) {
         sheet.draft = (await r.json()) as Draft;
         for (const f of sheet.draft.fields) filled[f.field_id] = f.text;
       } catch (e) {
-        sheet.error = (e as Error).message;
+        sheet.error = caughtMessage(e);
       }
       if (sheet.draft) {
         try {
@@ -416,7 +419,7 @@ export default function ApplyDraft({ id }: { id: string }) {
           sheet.preview = (await r.json()) as Preview;
           sheet.extras = sheet.preview.extra_fields ?? [];
         } catch (e) {
-          sheet.previewNote = `원본 양식에 들어갈 칸을 미리 보지 못했습니다: ${(e as Error).message}`;
+          sheet.previewNote = `원본 양식에 들어갈 칸을 미리 보지 못했습니다: ${caughtMessage(e)}`;
         }
       }
       next[formId] = sheet;
@@ -514,7 +517,8 @@ export default function ApplyDraft({ id }: { id: string }) {
     });
   }
 
-  async function exampleOne(formId: string, f: DraftField): Promise<boolean> {
+  /** 예시를 넣었으면 true, 만들지 못했으면 false, 서버에 닿지 않거나 요청이 실패하면 null */
+  async function exampleOne(formId: string, f: DraftField): Promise<boolean | null> {
     setWorking(f.field_id);
     setFieldMsg((m) => ({ ...m, [f.field_id]: "" }));
     try {
@@ -533,7 +537,8 @@ export default function ApplyDraft({ id }: { id: string }) {
       }
       setFieldMsg((m) => ({ ...m, [f.field_id]: EXAMPLE_MSG[d.example ?? ""] ?? "AI 예시를 만들지 못했습니다." }));
     } catch (e) {
-      setFieldMsg((m) => ({ ...m, [f.field_id]: (e as Error).message }));
+      setFieldMsg((m) => ({ ...m, [f.field_id]: caughtMessage(e) }));
+      return null;
     } finally {
       setWorking(null);
     }
@@ -545,7 +550,7 @@ export default function ApplyDraft({ id }: { id: string }) {
     setBulk({ done: 0, total: targets.length });
     let n = 0;
     for (const [formId, f] of targets) {
-      await exampleOne(formId, f);
+      if ((await exampleOne(formId, f)) === null) break; // 요청이 실패하면 남은 칸도 같은 이유로 오래 기다리게 되어 멈춘다
       setBulk({ done: ++n, total: targets.length });
     }
     setBulk(null);
@@ -569,7 +574,7 @@ export default function ApplyDraft({ id }: { id: string }) {
         setFieldMsg((m) => ({ ...m, [f.field_id]: POLISH_MSG[d.polish ?? ""] ?? "다듬지 못했습니다." }));
       }
     } catch (e) {
-      setFieldMsg((m) => ({ ...m, [f.field_id]: (e as Error).message }));
+      setFieldMsg((m) => ({ ...m, [f.field_id]: caughtMessage(e) }));
     } finally {
       setWorking(null);
     }
@@ -619,7 +624,7 @@ export default function ApplyDraft({ id }: { id: string }) {
         error: false,
       });
     } catch (e) {
-      setExportMsg({ text: (e as Error).message, error: true });
+      setExportMsg({ text: caughtMessage(e), error: true });
     } finally {
       setExporting(false);
     }
@@ -832,7 +837,7 @@ export default function ApplyDraft({ id }: { id: string }) {
       <section className="panel">
         <h2>1. 양식 고르기</h2>
         {!forms && !formsError && <div className="muted">공고 첨부에서 양식을 찾는 중…</div>}
-        {formsError && !needLogin && <div className="errs">양식 목록을 불러오지 못했습니다: {formsError}</div>}
+        {formsError && !needLogin && <ErrorBanner onRetry={() => (setFormsError(null), setTries((n) => n + 1))}>양식 목록을 불러오지 못했습니다: {formsError}</ErrorBanner>}
         {noAutoForm && (
           <p className="muted">
             이 공고의 첨부에서 신청서·사업계획서 양식을 찾지 못했습니다{id.startsWith("KSTARTUP") ? "(K-Startup 공고는 첨부를 모으지 않습니다)" : ""}.{" "}

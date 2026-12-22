@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { apiFetch } from "@/lib/auth";
-import { errorMessage } from "@/lib/labels";
+import { caughtMessage, errorMessage } from "@/lib/labels";
 
 const KINDS: [string, string][] = [
   ["REQ_PARSE", "조건 해석이 틀림"],
@@ -41,9 +41,9 @@ export default function ErrorReport({
       });
       const d = await r.json().catch(() => null);
       if (r.ok) setDone(`${d?.note ?? "제보를 받았습니다."} 접수 번호 ${d?.report_id ?? ""}`);
-      else setError(r.status === 502 ? "API 서버에 닿지 않습니다. 잠시 뒤 다시 보내 주세요." : errorMessage(d, r.status));
-    } catch {
-      setError("API 서버에 닿지 않습니다. 잠시 뒤 다시 보내 주세요.");
+      else setError(errorMessage(d, r.status));
+    } catch (e) {
+      setError(caughtMessage(e, true));
     } finally {
       setSending(false);
     }

@@ -5,8 +5,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import ErrorBanner from "@/components/ErrorBanner";
 import { apiFetch, useAuth } from "@/lib/auth";
-import { day, errorMessage } from "@/lib/labels";
+import { caughtMessage, day, errorMessage } from "@/lib/labels";
 
 type Cond = { id: string; name: string | null; kind: string | null };
 type Alerts = {
@@ -30,10 +31,12 @@ export default function AlertSettings() {
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     if (!session) return;
     let alive = true;
+    setError("");
     apiFetch("/api/me/alerts")
       .then(async (r) => {
         const d = await r.json().catch(() => null);
@@ -44,11 +47,11 @@ export default function AlertSettings() {
           setDraft({ email_enabled: d.email_enabled, deadline_days: d.deadline_days, new_notices: d.new_notices, condition_id: d.condition_id });
         }
       })
-      .catch(() => alive && setError("API 서버에 닿지 않습니다."));
+      .catch((e) => alive && setError(caughtMessage(e)));
     return () => {
       alive = false;
     };
-  }, [session]);
+  }, [session, tries]);
 
   if (!ready) return null;
   if (!session)
@@ -59,9 +62,7 @@ export default function AlertSettings() {
     );
   if (error)
     return (
-      <div className="panel muted">
-        메일 알림 설정을 불러오지 못했습니다: {error}
-      </div>
+      <ErrorBanner onRetry={() => setTries((n) => n + 1)}>메일 알림 설정을 불러오지 못했습니다: {error}</ErrorBanner>
     );
   if (!cur || !draft) return <div className="panel muted">메일 알림 설정을 불러오는 중…</div>;
 
@@ -78,8 +79,8 @@ export default function AlertSettings() {
         setAgree(false);
         setMsg("저장했습니다.");
       }
-    } catch {
-      setMsg("API 서버에 닿지 않습니다.");
+    } catch (e) {
+      setMsg(caughtMessage(e, true));
     } finally {
       setBusy(false);
     }

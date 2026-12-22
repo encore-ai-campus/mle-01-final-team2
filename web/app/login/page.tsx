@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { loginProviders, signOut, supabase, useAuth } from "@/lib/auth";
+import ErrorBanner from "@/components/ErrorBanner";
 import { arrivedFromLogin } from "@/lib/loginRedirect";
 
 const PENDING_KEY = "jiwongak.loginPending"; // 이 탭에서 로그인을 시작했다는 표시(Google·로그인 링크)
@@ -22,7 +23,7 @@ function markPending(on: boolean) {
 }
 
 export default function LoginPage() {
-  const { ready, enabled, session, me } = useAuth();
+  const { ready, enabled, session, me, down } = useAuth();
   const router = useRouter();
   const [arrived] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -92,7 +93,8 @@ export default function LoginPage() {
         <p>우리 회사 조건으로 지원사업 자격을 확인하세요.</p>
       </div>
       {!ready && <div className="muted">확인 중…</div>}
-      {ready && !enabled && (
+      {down && <ErrorBanner onRetry={() => window.location.reload()}>서비스 서버에 연결하지 못해 지금은 로그인할 수 없습니다. 잠시 뒤 다시 시도해 주세요.</ErrorBanner>}
+      {ready && !enabled && !down && (
         <div className="banner">로그인 설정이 없습니다(API의 SUPABASE_URL·SUPABASE_KEY). 로컬 개발에서는 로그인 없이 개발용 사용자로 동작합니다.</div>
       )}
       {ready && enabled && session && (

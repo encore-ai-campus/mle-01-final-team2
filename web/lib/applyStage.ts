@@ -166,7 +166,8 @@ export function useApplyStages() {
     (id: string, patch: { stage?: Stage; memo?: string }) => {
       if (mode === "server") {
         void patchSavedOnServer(id, patch).then((ok) => {
-          if (!ok) window.alert("서버에 저장하지 못했습니다. 잠시 뒤 다시 시도하세요.");
+          if (ok === null) window.alert("저장됐는지 확인하지 못했습니다. 잠시 뒤 화면을 새로 고쳐 확인해 주세요.");
+          else if (!ok) window.alert("서버에 저장하지 못했습니다. 잠시 뒤 다시 시도하세요.");
         });
       } else storeLocal(withEntry(loadLocal(), id, patch));
     },

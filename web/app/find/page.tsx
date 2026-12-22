@@ -15,7 +15,7 @@ import ProfileFields from "@/components/ProfileFields";
 import ProfileMeter from "@/components/ProfileMeter";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch, useAuth } from "@/lib/auth";
-import { ATTR, REVIEW_PENDING_REASONS, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, reasonLabel, safeUrl } from "@/lib/labels";
+import { ATTR, REVIEW_PENDING_REASONS, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, isOutage, reasonLabel, safeUrl } from "@/lib/labels";
 import { hintText, isGarbled, reasonParts } from "@/lib/reason";
 import { staleText } from "@/lib/stale";
 import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
@@ -302,7 +302,7 @@ export default function FindPage() {
       const d = await r.json().catch(() => null);
       if (!r.ok) {
         setResp(null);
-        setError({ code: r.status === 502 ? "SERVICE_DEGRADED" : null, message: errorMessage(d, r.status) });
+        setError({ code: isOutage(r.status) ? "SERVICE_DEGRADED" : null, message: errorMessage(d, r.status) });
         return;
       }
       setResp(d as Resp);

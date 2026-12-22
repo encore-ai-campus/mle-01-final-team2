@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
+import ErrorBanner from "@/components/ErrorBanner";
 import { apiFetch } from "@/lib/auth";
-import { SOURCE, day, errorMessage } from "@/lib/labels";
+import { caughtMessage, SOURCE, day, errorMessage } from "@/lib/labels";
 
 type Src = {
   source: string;
@@ -66,12 +67,12 @@ export default function OpsStatus() {
         if (r.ok) setSt(d as Status);
         else setErr(errorMessage(d, r.status));
       })
-      .catch(() => setErr("Next 서버에 닿지 않습니다."));
+      .catch((e) => setErr(caughtMessage(e)));
   }, []);
   useEffect(() => load(), [load]);
 
   if (code === 401 || code === 403) return <StatusScreen code="ROLE_DENIED" />;
-  if (err) return <div className="banner">운영 현황을 불러오지 못했습니다: {err}</div>;
+  if (err) return <ErrorBanner onRetry={load}>운영 현황을 불러오지 못했습니다: {err}</ErrorBanner>;
   if (!st) return <div className="muted">운영 현황을 불러오는 중…</div>;
   const stale = st.sources.some((x) => x.stale);
 

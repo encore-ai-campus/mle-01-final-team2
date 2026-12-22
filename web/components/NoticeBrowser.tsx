@@ -8,10 +8,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import AskButton from "@/components/AskButton";
 import { DdayBadge, NewBadge, SaveStar } from "@/components/NoticeBits";
+import ErrorBanner from "@/components/ErrorBanner";
 import Pager from "@/components/Pager";
 import RegionSelect from "@/components/RegionSelect";
 import { apiFetch } from "@/lib/auth";
-import { day, daysLeft, errorMessage, safeUrl, SOURCE } from "@/lib/labels";
+import { caughtMessage, day, daysLeft, errorMessage, safeUrl, SOURCE } from "@/lib/labels";
 import { isNewSince, useVisitBaseline } from "@/lib/local";
 import { amountLabel, EMPTY_DRAFT, listQueryString, parseListQuery, SORTS, type Draft, type Filter, type Sort } from "@/lib/noticeQuery";
 import { pageCount } from "@/lib/paging";
@@ -46,6 +47,7 @@ export default function NoticeBrowser() {
   const [resp, setResp] = useState<ListResp | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [tries, setTries] = useState(0);
   const baseline = useVisitBaseline();
   // 홈 화면 숫자를 누르고 들어오면 주소의 필터로 시작한다(2026-12-08). 주소: ?q= · source=BIZINFO|KSTARTUP · region= · soon=1 · closed=1 · sort= · page=
   // 주소를 읽은 뒤에 처음 불러온다(필터 없는 목록을 한 번 더 부르지 않게)
@@ -102,7 +104,10 @@ export default function NoticeBrowser() {
         setError(errorMessage(d, r.status));
       } else setResp(d as ListResp);
     } catch (e) {
-      if ((e as Error).name !== "AbortError") setError("API 서버에 닿지 않습니다.");
+      if (!signal.aborted) {
+        setResp(null);
+        setError(caughtMessage(e));
+      }
     } finally {
       if (!signal.aborted) setLoading(false);
     }
@@ -113,7 +118,7 @@ export default function NoticeBrowser() {
     const ctl = new AbortController();
     load(filter, ctl.signal);
     return () => ctl.abort();
-  }, [filter, load, ready]);
+  }, [filter, load, ready, tries]);
 
   // 정렬·쪽은 서버가 한다. 마감 임박은 옛 백엔드 대비로 이 쪽 안에서도 한 번 더 거른다
   const items = useMemo(() => {
@@ -225,7 +230,7 @@ export default function NoticeBrowser() {
         </div>
       </form>
 
-      {error && <div className="banner">{error}</div>}
+      {error && <ErrorBanner busy={loading} onRetry={() => setTries((n) => n + 1)}>{error}</ErrorBanner>}
       {resp && resp.total > 0 && (
         <div className="list-count" role="status">
           <strong>{resp.total.toLocaleString()}건</strong>

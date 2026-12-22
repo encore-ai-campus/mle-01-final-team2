@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 
 import ProfileFields from "@/components/ProfileFields";
 import { apiFetch, useAuth } from "@/lib/auth";
-import { day } from "@/lib/labels";
+import { caughtMessage, day, errorMessage } from "@/lib/labels";
 import { clearCondition, loadCondition, saveCondition } from "@/lib/local";
 import { EMPTY_PROFILE, isEmptyProfile, isIndividual, loadProfile, saveProfile, type ProfileForm } from "@/lib/profile";
 
@@ -45,13 +45,13 @@ export default function MyProfile() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ form }),
       });
-      if (!r.ok) throw new Error(String(r.status));
+      if (!r.ok) throw new Error(errorMessage(await r.json().catch(() => null), r.status));
       const d = (await r.json()) as { updated_at: string | null };
       saveProfile(form);
       setAccount({ ok: true, updatedAt: d.updated_at ?? new Date().toISOString() });
       setNote("계정에 조건을 저장했습니다. 다른 기기에서 로그인해도 불러옵니다.");
-    } catch {
-      setNote("계정에 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+    } catch (e) {
+      setNote(`계정에 저장: ${caughtMessage(e, true)}`);
     } finally {
       setBusy(false);
     }
@@ -60,11 +60,11 @@ export default function MyProfile() {
     setBusy(true);
     try {
       const r = await apiFetch("/api/me/condition", { method: "DELETE" });
-      if (!r.ok) throw new Error(String(r.status));
+      if (!r.ok) throw new Error(errorMessage(await r.json().catch(() => null), r.status));
       setAccount({ ok: true, updatedAt: null });
       setNote("계정에 저장한 조건을 지웠습니다.");
-    } catch {
-      setNote("계정 조건을 지우지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+    } catch (e) {
+      setNote(`계정 조건 지우기: ${caughtMessage(e, true)}`);
     } finally {
       setBusy(false);
     }
