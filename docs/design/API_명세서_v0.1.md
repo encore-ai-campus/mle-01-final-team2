@@ -588,7 +588,7 @@
 | `PUT /api/me/alerts` | `{email_enabled, deadline_days(1~30), new_notices, condition_id}` | `GET`과 같은 모양. 메일을 새로 켜면 `consent_at`=지금, 켠 채 바꾸면 처음 동의 시각 유지, 끄면 `null`. 내 것이 아닌 조건은 `422 INVALID_CONDITION` |
 
 - 서버가 서비스 키로 Supabase를 부르므로 모든 읽기·쓰기를 로그인 사용자 ID로 거른다(표에는 본인만 보는 RLS도 있다).
-- Supabase 설정이 없으면 `503 ALERTS_NOT_CONFIGURED`, 개발용 가짜 사용자는 `503 ALERTS_NOT_AVAILABLE`, 저장소 오류는 `503 ALERTS_UNAVAILABLE`. 웹은 이때(그리고 로그아웃·401일 때) 이 기기 브라우저 저장으로 돌아간다. 처음 로그인하면 브라우저에 있던 관심 공고를 한 번 서버로 올린다.
+- Supabase 설정이 없으면 `503 ALERTS_NOT_CONFIGURED`, 개발용 가짜 사용자는 `503 ALERTS_NOT_AVAILABLE`, 저장소 오류는 `503 ALERTS_UNAVAILABLE`. 저장을 보냈지만 답을 받지 못해 결과를 모르면 같은 코드에 `write_uncertain: true`가 붙는다(서버는 다시 보내지 않는다. 화면은 새로 읽어 확인한다). 라우터가 따로 다루지 않는 저장소 오류는 `503 STORAGE_UNAVAILABLE`, 예상 못 한 오류는 `500 INTERNAL_ERROR`이고 모양은 다른 오류와 같다(2026-12-22). 웹은 이때(그리고 로그아웃·401일 때) 이 기기 브라우저 저장으로 돌아간다. 처음 로그인하면 브라우저에 있던 관심 공고를 한 번 서버로 올린다.
 - 이메일 주소는 표에 두지 않는다. 발송 도구가 보낼 때 Supabase Auth 관리자 API에서 읽는다. 마감 알림(`DEADLINE`)은 관심 공고가 `deadline_days` 안에 마감될 때 한 번, 새 공고 알림(`NEW_NOTICE`)은 마지막 알림 뒤(없으면 최근 1일) 올라온 모집 중 공고를 고른 조건의 지역으로 걸러 10건까지.
 
 ---

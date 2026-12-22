@@ -75,6 +75,9 @@ def get_current_user(settings: Settings = Depends(get_settings), authorization: 
         except jwt.InvalidTokenError as e:
             log.info("invalid token: %s", type(e).__name__)
             raise api_error(401, "UNAUTHENTICATED", "로그인 정보가 올바르지 않습니다.") from None
+        except (jwt.PyJWKSetError, ValueError) as e:  # 키 주소가 200으로 점검 화면(HTML)이나 빈 키 목록을 줬다
+            log.warning("jwks unreadable: %s", type(e).__name__)
+            raise api_error(503, "AUTH_UNAVAILABLE", "로그인 확인 서버에 닿지 않습니다.") from None
         uid, email = claims["sub"], claims.get("email")
         return CurrentUser(user_id=uid, role="admin" if settings.is_admin(uid, email) else "user", email=email)
     if settings.environment == "local" and settings.dev_auth:

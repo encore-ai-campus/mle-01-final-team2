@@ -29,7 +29,7 @@ from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel, Field
 
 from ..core.config import Settings, get_settings
-from ..core.errors import api_error
+from ..core.errors import api_error, storage_error
 from ..dependencies.auth import CurrentUser, get_current_user
 from ..repositories.supabase_rest import SupabaseError, SupabaseRest
 
@@ -82,11 +82,8 @@ def _db_call(fn: Callable[[], object]):
     try:
         return fn()
     except SupabaseError as e:
-        log.warning("supabase %s: HTTP %s %s", e.table, e.status, e.code or "")
-        raise api_error(503, "ALERTS_UNAVAILABLE", "서버 저장소에 닿지 않습니다. 잠시 뒤 다시 시도하세요.") from None
-    except OSError as e:
-        log.warning("supabase unreachable: %s", type(e).__name__)
-        raise api_error(503, "ALERTS_UNAVAILABLE", "서버 저장소에 닿지 않습니다. 잠시 뒤 다시 시도하세요.") from None
+        log.warning("%s", e)
+        raise storage_error(e, "ALERTS_UNAVAILABLE") from None
 
 
 def _check_notice_id(notice_id: str) -> str:

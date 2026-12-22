@@ -5,11 +5,49 @@
 """
 from __future__ import annotations
 
-from fastapi import HTTPException
+import logging
 
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+
+from ..repositories.supabase_rest import SupabaseError
+
+log = logging.getLogger("jiwongak.error")
 
 def api_error(status: int, code: str, message: str, **extra) -> HTTPException:
     return HTTPException(status, detail={"error": {"code": code, "message": message, **extra}})
+
+
+def storage_error(e: Exception, code: str = "STORAGE_UNAVAILABLE") -> HTTPException:
+    """저장소(Supabase) 실패 → 503. 쓰기 결과를 모르면 그렇다고 알린다(성공으로도, 확실한 실패로도 답하지 않는다)."""
+    if getattr(e, "uncertain", False):
+        return api_error(503, code, "서버 저장소의 답을 받지 못해 저장됐는지 확인하지 못했습니다. 새로 고쳐 확인한 뒤 다시 시도하세요.",
+                         write_uncertain=True)
+    return api_error(503, code, "서버 저장소에 닿지 않습니다. 잠시 뒤 다시 시도하세요.")
+
+
+def _route(request: Request) -> str:
+    """라우트 템플릿(실제 ID는 로그에 남기지 않는다)."""
+    return getattr(request.scope.get("route"), "path", None) or "unmatched"
+
+
+def install_handlers(app: FastAPI) -> None:
+    """라우터가 잡지 않은 예외를 공통 오류 형식으로 바꾼다. HTTPException·검증 오류(422)는 FastAPI 기본 처리 그대로다.
+
+    응답에는 예외 내용을 넣지 않고 로그에는 종류만 남긴다. 예상 못 한 예외는 응답 뒤 Starlette가 다시 올려 서버 로그에 추적이 남는다(전과 같다).
+    이미 보내기 시작한 응답(SSE)은 바꾸지 못하며, 챗봇 스트림은 라우터가 error 이벤트로 끝낸다."""
+
+    @app.exception_handler(SupabaseError)
+    async def _storage(request: Request, e: SupabaseError) -> JSONResponse:
+        log.warning("storage failure %s %s: %s", request.method, _route(request), e)
+        err = storage_error(e)
+        return JSONResponse({"detail": err.detail}, err.status_code)
+
+    @app.exception_handler(Exception)
+    async def _unexpected(request: Request, e: Exception) -> JSONResponse:
+        log.error("unhandled %s %s: %s", request.method, _route(request), type(e).__name__)
+        err = api_error(500, "INTERNAL_ERROR", "서버에서 오류가 났습니다. 잠시 뒤 다시 시도하세요.")
+        return JSONResponse({"detail": err.detail}, err.status_code)
 
 
 def not_implemented(spec_id: str, todo: str) -> HTTPException:

@@ -172,12 +172,12 @@ class Neo4jGraphRepository:
 
     def _read(self, query: str, **params) -> list[dict]:
         from neo4j import READ_ACCESS
-        from neo4j.exceptions import Neo4jError, ServiceUnavailable, SessionExpired
+        from neo4j.exceptions import DriverError, Neo4jError
 
         try:
             with self._driver.session(database=self._db, default_access_mode=READ_ACCESS) as s:
                 return s.run(query, **params).data()
-        except (ServiceUnavailable, SessionExpired, Neo4jError, OSError) as e:
+        except (DriverError, Neo4jError, OSError) as e:  # DriverError: 연결 끊김·세션 만료·연결 풀 대기 시간 초과
             raise GraphUnavailable(type(e).__name__) from e
 
     def read_cypher(self, query: str, params: dict | None = None, timeout_s: float = 10.0, max_rows: int = 50) -> list[dict]:
@@ -186,12 +186,12 @@ class Neo4jGraphRepository:
         from itertools import islice
 
         from neo4j import READ_ACCESS, Query
-        from neo4j.exceptions import Neo4jError, ServiceUnavailable, SessionExpired
+        from neo4j.exceptions import DriverError, Neo4jError
 
         try:
             with self._driver.session(database=self._db, default_access_mode=READ_ACCESS) as s:
                 return [r.data() for r in islice(s.run(Query(query, timeout=timeout_s), params or {}), max_rows)]
-        except (ServiceUnavailable, SessionExpired, Neo4jError, OSError) as e:
+        except (DriverError, Neo4jError, OSError) as e:  # DriverError: 연결 끊김·세션 만료·연결 풀 대기 시간 초과
             raise GraphUnavailable(type(e).__name__) from e
 
     # ---------- 조회 ----------

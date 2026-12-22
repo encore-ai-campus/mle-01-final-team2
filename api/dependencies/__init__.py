@@ -239,6 +239,7 @@ def get_review_store():
     from tools.requirement_review_queue import QUEUE, SERVICE_SPLIT
 
     from ..core.config import get_settings
+    from ..core.errors import api_error
     from ..repositories.review_queue import ReviewQueueStore
 
     s = get_settings()
@@ -247,7 +248,7 @@ def get_review_store():
         from ..repositories.supabase_rest import SupabaseRest
 
         if not (s.supabase_url and s.supabase_secret_key):
-            raise RuntimeError("REVIEW_STORE=supabase에는 SUPABASE_URL·SUPABASE_SECRET_KEY가 필요합니다")
+            raise api_error(503, "REVIEW_STORE_NOT_CONFIGURED", "서버 저장(Supabase) 설정이 없어 검수 큐를 열 수 없습니다.")
         return SupabaseReviewQueueStore(SupabaseRest(s.supabase_url, s.supabase_secret_key.get_secret_value()), QUEUE.parent / SERVICE_SPLIT)
     return ReviewQueueStore(QUEUE)
 
