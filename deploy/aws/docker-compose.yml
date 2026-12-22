@@ -40,6 +40,26 @@ services:
       - ../../data/reviews:/app/data/reviews
     expose:
       - "8000"
+    # 이벤트 루프가 도는지만 본다(외부 저장소·모델·데이터 문제로 재시작하지 않게). unhealthy가 되면 deploy/aws/watchdog.sh가 다시 띄운다.
+    # 되돌린 옛 이미지에는 /health/live가 없어(404) /health로 본다. 이미지의 HEALTHCHECK보다 이 설정이 먼저다
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import urllib.error, urllib.request
+          def get(p): urllib.request.urlopen("http://127.0.0.1:8000" + p, timeout=15).read()
+          try:
+              get("/health/live")
+          except urllib.error.HTTPError as e:
+              if e.code != 404:
+                  raise
+              get("/health")
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 120s
     restart: unless-stopped
     logging: *logging
 
@@ -124,6 +144,7 @@ services:
     volumes:
       - ../../data:/app/data
     command: ["python", "-m", "tools.pipeline.daily", "--cleanup"]
+    healthcheck: { disable: true }  # API 이미지의 HEALTHCHECK는 한 번 돌고 끝나는 작업에 맞지 않는다
     mem_limit: 1200m
     logging: *logging
 

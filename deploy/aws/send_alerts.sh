@@ -28,8 +28,19 @@ if [ "${1:-}" = "--install-cron" ]; then
   exit 0
 fi
 
+. deploy/aws/lib.sh
+# 실제 발송(--send)만 기록하고 알린다. .env가 없거나 SES가 죽어 메일로 알리지 못해도 기록이 오래되면 지표 알림이 울린다
+finish() {
+  local rc=$?
+  [ "${1:-}" = "--send" ] || return 0
+  record_task send_alerts "$rc" 0
+  [ "$rc" -eq 0 ] || [ ! -f .env ] || admin_notify "[지원각 알림 메일] 오늘 발송 실패(rc=$rc)" \
+    "사용자 알림 메일을 다 보내지 못했다(1=발송·기록·잠금 실패, 2=오늘 데이터가 아니라 보내지 않음). data/pipeline/alerts.log를 본다."
+}
+trap "finish '${1:-}'" EXIT
+
 [ -f .env ] || { echo "!! 저장소 루트에 .env가 없다"; exit 1; }
-exec 9>/tmp/jiwongak-alerts.lock
+exec 9>"${ALERTS_LOCK:-/tmp/jiwongak-alerts.lock}"
 flock -n 9 || { echo "!! 다른 알림 발송이 돌고 있다"; exit 1; }
 
 # 오늘(KST) 파이프라인(tools/pipeline/daily.py)이 성공했고 서비스 데이터가 오늘 것인지 본다. 이 스크립트는 그 파일을 읽기만 한다
@@ -73,5 +84,5 @@ fi
 # tools/send_alerts.py가 없다고 실패한다(2026-12-02 운영 확인). pipeline.sh와 같은 방식
 IMAGE="$(cat .deploy_image 2>/dev/null || echo jiwongak-api:latest)"
 export API_IMAGE="$IMAGE"
-exec docker compose --env-file .env -f deploy/aws/docker-compose.yml --profile pipeline run --rm -T pipeline \
+docker compose --env-file .env -f deploy/aws/docker-compose.yml --profile pipeline run --rm -T pipeline \
   python tools/send_alerts.py "$MODE" "${EXTRA[@]}"

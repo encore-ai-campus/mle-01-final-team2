@@ -1,0 +1,33 @@
+# 서버 밖에서 API·웹이 열리는지 본다(tools/uptime_check.py, 2026-12-22). 비밀 값을 쓰지 않는다. 공개 저장소라 실행 비용이 없다.
+# 한계(docs/GUIDE_배포점검_v0.1.md §6-3): 예약 실행은 몇 분~수십 분 늦거나 빠질 수 있고, 저장소 활동이 60일 없으면 꺼진다.
+# 실패 메일은 예약(cron)을 마지막으로 고친 사람에게만 간다(GitHub 알림 설정이 켜져 있어야 한다).
+# Variables: API_DOMAIN(deploy-aws와 같은 값, 없으면 건너뜀), WEB_URL(선택)
+name: uptime-check
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"  # 정각을 피해 지연·누락을 줄인다
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: ${{ vars.API_DOMAIN != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: tools/uptime_check.py
+          sparse-checkout-cone-mode: false
+      - name: 밖에서 확인
+        env:
+          API_DOMAIN: ${{ vars.API_DOMAIN }}
+          WEB_URL: ${{ vars.WEB_URL || 'https://www.jiwongak.site' }}
+        run: python3 tools/uptime_check.py

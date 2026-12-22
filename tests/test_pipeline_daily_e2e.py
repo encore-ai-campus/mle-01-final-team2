@@ -263,3 +263,113 @@ class ThirtyMinuteTests(DailyEndToEndTests):
         kfile.write_text('{"pbanc_sn": 1}\n', encoding="utf-8")
         self.assertEqual(self.main("--if-changed"), D.EXIT_OK)
         self.assertNotEqual(self.latest(), first)
+
+    # ---------- 적재만 다시 시도(2026-12-22) ----------
+    def pending(self) -> dict | None:
+        p = D.pending_path()
+        return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+    def retry(self) -> int:
+        self.calls.clear()
+        self.alerts.clear()
+        return self.main("--if-changed")
+
+    def test_only_failed_load_is_retried_then_cleared(self):
+        self.rc["tools/sync_graph_neo4j.py"] = 1
+        self.assertEqual(self.main(), D.EXIT_DEGRADED)
+        snap = self.latest()
+        self.assertEqual((self.pending()["steps"], self.pending()["attempts"]), (["aura_sync"], 0))
+        self.rc.clear()
+        self.assertEqual(self.retry(), D.EXIT_OK)
+        self.assertIn("tools/sync_graph_neo4j.py", self.calls)
+        for other in ("tools/preprocess_notices.py", "tools/graphrag/build.py", "tools/sync_review_queue_supabase.py",
+                      "tools/record_ingest_runs.py"):
+            self.assertNotIn(other, self.calls)
+        self.assertEqual(self.latest(), snap)
+        self.assertIsNone(self.pending())
+        self.assertEqual(len(self.alerts), 1)
+        self.assertIn("복구", self.alerts[0][0])
+        self.assertEqual(self.retry(), D.EXIT_OK)
+        self.assertNotIn("tools/sync_graph_neo4j.py", self.calls)
+        self.assertEqual(self.alerts, [])
+
+    def test_dependent_step_runs_after_failed_parent(self):
+        self.rc["tools/graphrag/build.py"] = 1
+        self.assertEqual(self.main(), D.EXIT_DEGRADED)
+        self.assertEqual((self.pending()["steps"], self.pending()["blocked"]), (["graph_export", "aura_sync"], []))
+        self.rc = {"tools/requirement_review_queue.py": 0}
+        self.assertEqual(self.retry(), D.EXIT_OK)
+        self.assertLess(self.calls.index("tools/graphrag/build.py"), self.calls.index("tools/sync_graph_neo4j.py"))
+
+    def test_retry_is_capped_and_alerts_once(self):
+        self.rc["tools/sync_review_queue_supabase.py"] = 1
+        self.assertEqual(self.main(), D.EXIT_DEGRADED)
+        alerts = []
+        for _ in range(D.MAX_LOAD_RETRIES):
+            self.assertEqual(self.retry(), D.EXIT_DEGRADED)
+            self.assertIn("tools/sync_review_queue_supabase.py", self.calls)
+            alerts += self.alerts
+        self.assertEqual(len(alerts), 1)
+        self.assertEqual(self.retry(), D.EXIT_OK)
+        self.assertNotIn("tools/sync_review_queue_supabase.py", self.calls)
+        self.assertEqual(self.pending()["steps"], ["review_queue_supabase"])  # 지표에는 계속 남는다
+
+    def test_aura_delete_cap_is_never_retried(self):
+        self.rc["tools/sync_graph_neo4j.py"] = D.AURA_SAFETY_STOP
+        self.assertEqual(self.main(), D.EXIT_DEGRADED)
+        self.assertEqual((self.pending()["steps"], self.pending()["blocked"]), ([], ["aura_sync"]))
+        self.assertEqual(self.retry(), D.EXIT_OK)
+        self.assertNotIn("tools/sync_graph_neo4j.py", self.calls)
+
+    def test_missing_neo4j_setting_is_blocked(self):
+        with mock.patch.object(D, "aura_host", return_value=None):
+            self.assertEqual(self.main(), D.EXIT_DEGRADED)
+        self.assertEqual((self.pending()["steps"], self.pending()["blocked"]), ([], ["aura_sync"]))
+
+    def test_vector_retry_asks_for_api_reload(self):
+        env = {"SUPABASE_URL": "https://db.invalid", "SUPABASE_SECRET_KEY": "test"}
+        with mock.patch.dict(os.environ, env):
+            self.assertEqual(self.main(), D.EXIT_OK)
+            D.save_pending(self.latest(), "r", ["vector_push"], [])
+            self.assertEqual(self.retry(), D.EXIT_RELOAD)
+        self.assertIn("agent.rag.vector_store", self.calls)
+        self.assertIsNone(self.pending())
+
+    def test_broken_or_old_pending_is_ignored(self):
+        self.assertEqual(self.main(), D.EXIT_OK)
+        for text in ("{", "[]", json.dumps({"snapshot": "20200101", "steps": ["aura_sync"]})):
+            D.pending_path().write_text(text, encoding="utf-8")
+            self.assertEqual(self.retry(), D.EXIT_OK)
+            self.assertNotIn("tools/sync_graph_neo4j.py", self.calls)
+
+    def test_killed_during_load_leaves_every_step_pending(self):
+        self.rc["tools/graphrag/build.py"] = SystemExit(137)  # except Exception을 지나쳐 곧바로 끝난다
+        with self.assertRaises(SystemExit):
+            self.main()
+        self.assertEqual(self.latest(), NEW)
+        self.assertEqual(self.pending()["steps"], list(D.LOAD_STEPS))
+        self.rc.clear()
+        self.retry()
+        self.assertIn("tools/sync_graph_neo4j.py", self.calls)
+        self.assertNotIn("tools/preprocess_notices.py", self.calls)
+        self.assertIsNone(self.pending())
+
+    def test_no_load_never_retries(self):
+        self.rc["tools/sync_graph_neo4j.py"] = 1
+        self.main()
+        self.calls.clear()
+        self.main("--if-changed", "--no-load")
+        self.assertNotIn("tools/sync_graph_neo4j.py", self.calls)
+
+    def test_failure_after_swap_restores_fingerprint_up_to_cap(self):
+        self.assertEqual(self.main(), D.EXIT_OK)
+        kfile = self.ks / "raw" / f"{NEW}_full" / "announcements_all.jsonl"
+        kfile.write_text('{"pbanc_sn": 1}\n', encoding="utf-8")
+        self.rc["tools/graphrag/build.py"] = RuntimeError("boom")
+        tried = 0
+        for _ in range(D.MAX_LOAD_RETRIES + 3):
+            self.calls.clear()
+            self.main("--if-changed")
+            tried += "tools/preprocess_notices.py" in self.calls
+        self.assertEqual(tried, D.MAX_LOAD_RETRIES + 1)
+        self.assertEqual(self.latest(), NEW)
