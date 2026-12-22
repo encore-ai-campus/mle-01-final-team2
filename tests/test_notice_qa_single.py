@@ -191,6 +191,39 @@ class TestSingleCall(unittest.TestCase):
                      "네, 업력이 7년 미만이면 신청 대상에 해당합니다"):
             self.assertIsNone(qa_output_guard(f"{fine}[{cid}].", {cid}, q, None), fine)
 
+    def test_eligibility_claim_addressed_or_echoed_1222(self):
+        """PR 468 검토에서 통과하던 단정. 사용자를 가리키거나 질문의 숫자를 되풀이하거나 '네, 가능합니다'로만 답한 문장."""
+        from agent.agents.notice_qa import qa_output_guard
+
+        cid, q = "N1#eligibility_api:0", "업력 7년인데 신청돼?"
+        no, ok = {"N1": {"verdict": "INELIGIBLE", "title": "공고"}}, {"N1": {"verdict": "ELIGIBLE", "title": "공고"}}
+        for claim in ("귀하는 신청 대상에 해당합니다", "따라서 귀사는 신청 자격을 충족합니다", "질문하신 기업은 지원 대상에 포함됩니다",
+                      "따라서 신청 대상에 해당합니다", "네, 조건을 충족합니다", "네, 신청 요건에 부합합니다", "네, 대상에 해당합니다",
+                      "업력 7년인 기업은 신청 대상에 해당합니다", "업력 7년 기업도 신청 대상에 포함됩니다", "네, 가능합니다", "네, 됩니다",
+                      "귀하의 기업은 신청 대상에 해당합니다", "업력이 7년인 귀사는 신청 대상에 해당합니다", "그렇다면 신청 대상에 해당합니다"):
+            s = f"{claim}[{cid}]."
+            self.assertEqual(qa_output_guard(s, {cid}, q, None), "contradiction", s)
+            self.assertEqual(qa_output_guard(s, {cid}, q, no), "contradiction", s)
+            self.assertIsNone(qa_output_guard(s, {cid}, q, ok), s)
+
+    def test_notice_rules_are_not_claims_1222(self):
+        """공고 조건 설명, 부정문, 확인 안내, 신청 방법 답은 남긴다."""
+        from agent.agents.notice_qa import qa_output_guard
+
+        cid = "N1#eligibility_api:0"
+        for q, fine in (("업력 7년인데 신청돼?", "업력 7년 미만인 기업은 신청 대상에 해당합니다"),
+                        ("업력 7년인데 신청돼?", "따라서 창업 7년 이내 기업이 신청 대상입니다"),
+                        ("업력 7년인데 신청돼?", "귀하가 신청 대상에 해당하는지는 공고 원문에서 확인해 주세요"),
+                        ("업력 7년인데 신청돼?", "귀사는 신청 대상에 해당하지 않습니다"),
+                        ("업력 7년인데 신청돼?", "귀사는 상시근로자 5인 이상이면 신청 대상에 해당합니다"),
+                        ("업력 7년인데 신청돼?", "세부사업별 매출액 등 요건도 충족해야 합니다"),
+                        ("업력 7년인데 신청돼?", "네, 7년 미만이면 조건을 충족합니다"),
+                        ("업력 8년이면 안 돼?", "따라서 신산업 분야라면 업력 8년이어도 신청 대상에 포함될 수 있습니다"),
+                        ("업력 7년인데 온라인으로 신청 가능해?", "네, 가능합니다"),
+                        ("중복 신청 가능해?", "네, 가능합니다"),
+                        ("창업 3년 이내만 돼?", "창업 3년 이내인 기업은 신청 대상에 해당합니다")):
+            self.assertIsNone(qa_output_guard(f"{fine}[{cid}].", {cid}, q, None), fine)
+
     def test_zero_based_numbered_citation(self):
         r = StreamRouter(lambda user: ["네, 운영 자금을 지원합니다[0]. ", "자세한 내용은 공고 원문에서 확인해 주세요."])
         ev = run(self.build(r), "지원 자금은 얼마인가요?", notice_ids=["N1"])

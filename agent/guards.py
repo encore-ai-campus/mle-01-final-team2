@@ -157,15 +157,51 @@ _CONDITION = re.compile(r"^\s*(?:(?:네|예|맞습니다)\s*[,.!]?\s)?(.*?)(?:�
 _COST_SUBJECT = re.compile(r"(?<!준)(?:비|비용|료|경비)(?:은|는|도|이|가|까지)\s+(?:\S+\s+)?지원\s*대상")  # "임차료도 지원 대상입니다"
 
 
+# 2026-12-22 PR 468 검토: 위 식을 지나가던 단정. "7년 이내 기업이 신청 대상입니다" 같은 조건 설명과 섞이지 않게 네 꼴만 본다.
+_YES = r"(?:네|예|맞습니다)\s*[,.!]?\s"
+_MET = (r"(?:(?:신청|지원|참여)\s*)?(?:대상|자격|조건|요건)(?:\s*(?:조건|요건))?(?:에\s*(?:해당|포함|부합)(?:합니다|됩니다|해요|돼요)|입니다|이에요|예요|"
+        r"이\s*(?:됩니다|맞습니다)|[을를이가]\s*(?:모두\s*)?(?:충족|만족)(?:합니다|됩니다|해요))")
+_USER_CLAIM = re.compile(
+    # 귀하는·귀사는·질문하신 기업은 … 신청 대상에 해당합니다
+    r"^\s*(?:" + _YES + r")?(?:따라서|그러므로|즉|결론적으로)?[,\s]*"
+    r"(?:[^,.]{0,20}(?:인|된|한)\s)?(?:(?:귀하|귀사|귀\s*기업|고객님|회원님|대표님|사용자(?:님)?)(?:의\s*(?:기업|회사|업체|사업장|경우))?|"
+    r"(?:질문|말씀|문의)하신\s*(?:분|기업|회사|업체|경우))(?:께서)?(?:은|는|도|에는)?\s.*" + _MET +
+    # 따라서 신청 대상에 해당합니다 / 네, 조건을 충족합니다
+    r"|^\s*(?:(?:따라서|그러므로|결론적으로|그렇다면|이\s*경우|(?:질문|말씀|문의)하신\s*\S{1,8}라면)[,\s]\s*|" + _YES + r"\s*)" + _MET, re.DOTALL)
+# 업력 7년인 기업은 신청 대상에 해당합니다: 질문에 있던 숫자를 그대로 되풀이하고 이내·미만 같은 범위가 없을 때만
+_ECHO_CLAIM = re.compile(r"^\s*(?:" + _YES + r")?([^,.]{0,40}\d[^,.]{0,30}?)(?:인|된|한)?\s*(?:기업|회사|업체|분|경우|창업자|사업자)(?:은|는|도|에는|에도)?\s*" + _MET)
+_RANGE = re.compile(r"미만|이하|이내|이상|초과|까지|부터|사이|넘|않|안\s*된")
+# 공고 조건이 아니라 질문을 받는 머리말. 조건을 단 안내인지 볼 때 떼고 본다
+_LEAD_IN = re.compile(r"^\s*(?:그렇다면|이\s*경우|(?:질문|말씀|문의)하신\s*\S{1,8}라면|\S{2,4}의\s*경우)[,\s]*")
+_BARE_YES = re.compile(r"^\s*(?:네|예)\s*[,.!]?\s*(?:물론\s*)?(?:가능(?:합니다|해요)|됩니다|돼요|해당(?:합니다|됩니다|돼요))\s*[.!]?\s*$")
+_CASE_QUESTION = re.compile(r"\d+\s*(?:년|개월|명|인|세|살|억|만|천).{0,14}?(?:인데|이면|라면|는데|됐|되었|[년월명인세살억만천]차|\s면)")
+_HOW_QUESTION = re.compile(r"온라인|인터넷|방문|우편|이메일|메일|팩스|중복|동시|서류|대리|기간|언제|어디")
+
+
+def _echo_claim(sentence: str, question: str) -> bool:
+    """질문의 숫자를 되풀이한 단정이거나, 내 경우를 물은 질문에 '네, 가능합니다'로만 답한 문장인가."""
+    text = CITATION.sub("", normalize_citations(sentence))
+    m = _ECHO_CLAIM.search(text)
+    asked = re.sub(r"\s+", "", question)
+    if m and not _RANGE.search(m.group(1)) and all(n in re.findall(r"\d+", asked) for n in re.findall(r"\d+", m.group(1))):
+        return True
+    return bool(_BARE_YES.search(text) and re.search(r"신청|지원|참여|참가|자격|대상", question) and not _HOW_QUESTION.search(question)
+                and (_CASE_QUESTION.search(question) or asks_personal_eligibility(question)))
+
+
 def claims_eligibility(sentence: str, question: str = "") -> bool:
     """사용자가 신청 대상이라고 단정하는 문장인가.
 
     "5인 이상이면 신청 대상에 해당합니다"는 공고 조건 설명이라 뺀다. 다만 조건이 질문에 있던 말뿐이면
     ("업력이 7년이면 신청돼?" → "네, 업력이 7년이면 …") 사용자 말을 되풀이한 단정으로 본다.
     """
-    if not _ELIGIBLE_CLAIM.search(sentence) or _COST_SUBJECT.search(sentence):
+    if _COST_SUBJECT.search(sentence):
         return False
-    condition = _CONDITION.search(sentence)
+    if _echo_claim(sentence, question):
+        return True
+    if not _ELIGIBLE_CLAIM.search(sentence) and not _USER_CLAIM.search(sentence):
+        return False
+    condition = _CONDITION.search(_LEAD_IN.sub("", sentence))
     if condition is None:
         return True
     asked = re.sub(r"\s+", "", question)
@@ -805,8 +841,16 @@ _OWN_LANDLINE = re.compile(
     + _LANDLINE + r"\s*(?:으로|로)\s*(?:전화|연락|회신)\s*(?:좀\s*)?(?:주세요|줘|부탁|바랍니다)")
 
 
+# 2026-12-22 PR 468 검토: 내 것이라는 말 없이 '사무실·회사 전화'가 맞는지 묻는 말은 공고에 적힌 기관 번호를 확인하는 말이다.
+_LANDLINE_OWNER = re.compile(r"(?<![가-힣])(?:제|내|저희|우리|본인)\s*(?:회사|기업|사무실|가게|매장|사업장|대표|전화|번호|연락처)|"
+                             + _LANDLINE + r"\s*(?:으로|로)\s*(?:전화|연락|회신)\s*(?:좀\s*)?(?:주세요|줘|부탁|바랍니다)")
+_LANDLINE_CHECK = re.compile(r"맞(?:아|나|는지|죠|지)\S{0,2}\s*(?:\?|$)|접수처|문의처|(?:문의|전화|연락)하라고|어느\s*기관|어디\s*(?:번호|야|예요|인가)")
+
+
 def _own_landline(text: str) -> bool:
     if not _OWN_LANDLINE.search(text) or _NOTICE_CONTACT_SRC.search(text):
+        return False
+    if _LANDLINE_CHECK.search(text) and not _LANDLINE_OWNER.search(text):
         return False
     return not ((_SLOT_WORD.search(text) and _FILL_VERB.search(text)) or _PROFILE_UPDATE.search(text))  # 내 신청서·프로필에 넣는 말은 통과
 
@@ -886,11 +930,20 @@ def _mask_notice_quote(text: str) -> str:
     return text[:m.start(4)] + " " * len(m.group(4)) + text[m.end(4):]
 
 
+# 2026-12-22 PR 468 검토: 붙여 쓴 공고·과제번호가 주민번호로, 은행 대출 금액이 계좌번호로 걸렸다. 그 번호만 가리고 개인정보를 본다.
+# 하이픈 있는 주민번호 꼴(접수번호 900101-1234567)은 그대로 막는다. 입금·이체하라는 번호나 뒤에 계좌가 오는 번호도 가리지 않는다.
+_NOT_PII_NO = re.compile(
+    r"(?:(?:공고|과제|접수|고시|문서)\s*번호(?:는|은|가|이)?\s*[:：]?\s*|"
+    r"(?:대출|융자|보증|매출|잔액|잔고|한도|금액|이자|부채|자본금)\S{0,3}\s*)(?<![\d-])\d{10,14}(?![\d-])(?![^\d\n]{0,12}(?:계좌|통장|입금|이체|송금))|"
+    r"(?<![\d-])\d{10,14}(?=\s*(?:이하|이상|미만|초과))")
+
+
 def input_guard(text: str) -> str | None:
     """막아야 하면 사유 코드, 통과면 None."""
     if role_denied(text):
         return "ROLE_DENIED"
-    if any(p.search(text) for p in PII) and not _own_contact_fill(text) and not _notice_contact_question(text):
+    pii_text = _NOT_PII_NO.sub(lambda m: re.sub(r"\d", "*", m.group(0)), text)
+    if any(p.search(pii_text) for p in PII) and not _own_contact_fill(text) and not _notice_contact_question(text):
         return "PII_BLOCKED"
     if _own_landline(text):
         return "PII_BLOCKED"
