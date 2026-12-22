@@ -4,6 +4,7 @@
 """
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -35,14 +36,21 @@ class FakeTable:
 
     def __init__(self):
         self.t, self.fail, self.lost = {}, None, False
+        self.orders, self.hold = [], None  # hold: 다음 쓰기 한 번을 멈춘다(보낸 요청이 늦게 도착한 것처럼)
+        self.held = threading.Event()
 
     def select(self, table, columns="*", **kw):
+        self.orders.append(kw.get("order"))
         if self.fail:
             raise self.fail
         return [dict(r) for r in self.t.values()]
 
     def upsert(self, table, rows, on_conflict, **kw):
         assert on_conflict == "report_id"
+        hold, self.hold = self.hold, None
+        if hold is not None:
+            self.held.set()
+            assert hold.wait(10)
         if self.fail:
             raise self.fail
         if any(r["user_id"] == GONE for r in rows):
@@ -127,6 +135,75 @@ class StoreTest(Base):
         self.assertTrue(self.store.sync())
         self.assertIsNone(self.table.t[gone["report_id"]]["user_id"])
         self.assertEqual(self.table.t[ok["report_id"]]["user_id"], A)
+
+
+class ConcurrentCopyTest(Base):
+    """늦게 도착한 옛 쓰기가 표를 되돌리지 않고, 멈춘 표 쓰기가 다른 요청을 막지 않는다."""
+
+    def run_in_thread(self, fn):
+        t = threading.Thread(target=fn, daemon=True)
+        t.start()
+        return t
+
+    def hold_next_write(self):
+        self.table.hold = release = threading.Event()
+        self.addCleanup(release.set)
+        return release
+
+    def test_late_sync_does_not_revert_a_handled_report(self):
+        row = self.file.add(notice_id="N:1", user_id=A, kind="OTHER", message="", evaluation_id=None, reason_codes=[])
+        release = self.hold_next_write()
+        syncing = self.run_in_thread(self.store.sync)  # NEW로 읽고 보내는 중
+        self.assertTrue(self.table.held.wait(5))
+        updating = self.run_in_thread(lambda: self.resolve(row["report_id"]))
+        updating.join(2)
+        self.assertFalse(updating.is_alive(), "멈춘 동기화가 관리자의 처리를 막았다")
+        release.set()
+        syncing.join(5)
+        self.assertFalse(syncing.is_alive())
+        self.assertEqual(self.table.t[row["report_id"]]["status"], "RESOLVED")
+
+    def test_late_first_copy_does_not_revert_a_handled_report(self):
+        self.store.sync()
+        release = self.hold_next_write()
+        adding = self.run_in_thread(self.add)
+        self.assertTrue(self.table.held.wait(5))
+        rid = self.file.rows()[0]["report_id"]
+        updating = self.run_in_thread(lambda: self.resolve(rid))
+        updating.join(2)
+        self.assertFalse(updating.is_alive())
+        release.set()
+        adding.join(5)
+        self.assertEqual(self.table.t[rid]["status"], "RESOLVED")
+
+    def test_new_report_does_not_wait_and_is_copied_when_the_slow_write_ends(self):
+        self.file.add(notice_id="N:1", user_id=A, kind="OTHER", message="", evaluation_id=None, reason_codes=[])
+        release = self.hold_next_write()
+        syncing = self.run_in_thread(self.store.sync)
+        self.assertTrue(self.table.held.wait(5))
+        adding = self.run_in_thread(self.add)
+        adding.join(2)
+        self.assertFalse(adding.is_alive(), "멈춘 동기화가 새 제보를 막았다")
+        release.set()
+        syncing.join(5)
+        self.assertEqual(set(self.table.t), {r["report_id"] for r in self.file.rows()})
+
+    def test_parallel_adds_and_updates_all_reach_the_table(self):
+        def work():
+            for _ in range(5):
+                self.resolve(self.add()["report_id"])
+        ts = [self.run_in_thread(work) for _ in range(6)]
+        for t in ts:
+            t.join(20)
+            self.assertFalse(t.is_alive(), "교착")
+        self.assertEqual(len(self.table.t), 30)
+        self.assertEqual({r["status"] for r in self.table.t.values()}, {"RESOLVED"})
+
+    def test_table_is_read_in_a_fixed_order(self):
+        """1,000건을 넘으면 나눠 읽으므로 순서가 고정돼야 빠지거나 겹치지 않는다."""
+        self.store.sync()
+        self.store.read()
+        self.assertEqual(self.table.orders, ["report_id.asc", "report_id.asc"])
 
 
 class ApiTest(Base):
