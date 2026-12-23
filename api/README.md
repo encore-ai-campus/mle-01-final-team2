@@ -49,6 +49,8 @@ API는 모델을 **OpenAI 호환 API**(`/v1/chat/completions`, `/v1/embeddings`)
 
 세 파일은 코드에서 만든다. 라우터나 요청 형식을 바꾸거나 이벤트에 필드를 더하면(`agent/events.py`에 먼저 적는다) `python tools/export_contracts.py`를 돌려 함께 커밋한다. 안 맞으면 `tests/test_contracts.py`가 실패한다.
 
+경로를 더할 때는 성공 응답 형식도 적는다: `responses={200: {"model": ...}}`(모델은 `api/schemas/`), JSON이 아니면 내용 종류. 이 모델은 문서용이라 나가는 값을 거르지 않는다. 형식이 없거나 실제 응답과 다르면 `tests/test_api_response_docs.py`가 실패한다.
+
 ## 그래프 (Neo4j Aura, 읽기 전용)
 
 `.env`에 `NEO4J_URI`·`NEO4J_USERNAME`(또는 `NEO4J_USER`)·`NEO4J_PASSWORD`가 있으면 요청 때 Aura를 읽는다. 없으면 경로는 평가기 결과로, 정의는 생략하고 판정은 그대로 나온다.

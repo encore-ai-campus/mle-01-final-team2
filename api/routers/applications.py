@@ -32,6 +32,7 @@ from pydantic import BaseModel, Field, field_validator
 from ..core.errors import api_error
 from ..dependencies import cleaned_raw, get_form_store, get_llm_router
 from ..dependencies.auth import CurrentUser, get_current_user
+from ..schemas.applications import DraftResponse, ExampleResponse, FillPreviewResponse, NoticeFormsResponse, ParseFormResponse, PolishResponse
 from ..schemas.eligibility import ApplicantProfile
 from ..services.application_draft import DRAFT_TYPES, FormStore, example_field, generate_draft, polish_field
 
@@ -111,7 +112,7 @@ def _check_notice_id(notice_id: str) -> str:
     return notice_id
 
 
-@router.get("/api/notices/{notice_id}/forms")
+@router.get("/api/notices/{notice_id}/forms", responses={200: {"model": NoticeFormsResponse}})
 def notice_forms(notice_id: str = Path(..., max_length=80), user: CurrentUser = Depends(get_current_user),
                  store: FormStore = Depends(get_form_store)) -> dict:
     return store.forms_response(_check_notice_id(notice_id))
@@ -135,7 +136,7 @@ def get_notice_context() -> Callable[[str], dict]:
     return load
 
 
-@router.post("/api/applications/draft")
+@router.post("/api/applications/draft", responses={200: {"model": DraftResponse}})
 async def draft(req: DraftRequest, user: CurrentUser = Depends(get_current_user), store: FormStore = Depends(get_form_store),
                 llm=Depends(get_llm_router), notice_context: Callable[[str], dict] = Depends(get_notice_context)) -> dict:
     form = _prepare(req, user, store, [])
@@ -144,7 +145,7 @@ async def draft(req: DraftRequest, user: CurrentUser = Depends(get_current_user)
                                 examples=req.examples, review=req.review)
 
 
-@router.post("/api/applications/draft/polish")
+@router.post("/api/applications/draft/polish", responses={200: {"model": PolishResponse}})
 async def polish(req: PolishRequest, user: CurrentUser = Depends(get_current_user), store: FormStore = Depends(get_form_store),
                  llm=Depends(get_llm_router)) -> dict:
     form = _prepare(req, user, store, [req.current_text, req.instruction])
@@ -157,7 +158,7 @@ async def polish(req: PolishRequest, user: CurrentUser = Depends(get_current_use
         raise api_error(404, "FIELD_NOT_FOUND", "양식에 이 항목이 없습니다.") from None
 
 
-@router.post("/api/applications/draft/example")
+@router.post("/api/applications/draft/example", responses={200: {"model": ExampleResponse}})
 async def example(req: ExampleRequest, user: CurrentUser = Depends(get_current_user), store: FormStore = Depends(get_form_store),
                   llm=Depends(get_llm_router), notice_context: Callable[[str], dict] = Depends(get_notice_context)) -> dict:
     form = _prepare(req, user, store, [])
@@ -213,7 +214,7 @@ def _prepare(req: DraftRequest, user: CurrentUser, store: FormStore, extra_texts
     return form
 
 
-@router.post(UPLOAD_PATH)
+@router.post(UPLOAD_PATH, responses={200: {"model": ParseFormResponse}})
 async def parse_form(request: Request, notice_id: str = Query(..., max_length=80), user: CurrentUser = Depends(get_current_user)) -> dict:
     from ..core.ratelimit import get_chat_limiter
     from ..services.form_upload import UploadError, parse_upload
@@ -313,7 +314,7 @@ def _extras(req: ExportRequest, known: list) -> list[dict]:
     return [{**f.model_dump(exclude_none=True), "extra": True} for f in req.extra_fields if f.id not in ids]
 
 
-@router.post(PREVIEW_PATH)
+@router.post(PREVIEW_PATH, responses={200: {"model": FillPreviewResponse}})
 async def fill_preview(request: Request, user: CurrentUser = Depends(get_current_user), store: FormStore = Depends(get_form_store)) -> dict:
     """칸마다 원본 양식에 들어가는지(fillable)와 못 들어가는 이유(skipped). 값은 받지 않는다."""
     from ..core.ratelimit import get_chat_limiter
@@ -334,7 +335,11 @@ async def fill_preview(request: Request, user: CurrentUser = Depends(get_current
     return out
 
 
-@router.post(EXPORT_PATH)
+@router.post(EXPORT_PATH, response_class=Response, responses={200: {
+    "description": "채운 양식 파일(HWPX)",
+    "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}},
+    "headers": {"x-fill-report": {"schema": {"type": "string"},
+                                  "description": "URL 인코딩한 JSON: {filled: 채운 칸 수, rebuilt: 표로 다시 만들었는지, skipped: 채우지 못한 칸 id}"}}}})
 async def export_draft(request: Request, user: CurrentUser = Depends(get_current_user), store: FormStore = Depends(get_form_store)) -> Response:
     from pathlib import Path as _P
 

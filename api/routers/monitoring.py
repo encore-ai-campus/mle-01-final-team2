@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Request
 
 from ..core.config import Settings, get_settings
 from ..dependencies.auth import CurrentUser, require_admin
+from ..schemas.admin import MonitoringResponse
 from ..services import monitoring
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -20,7 +21,7 @@ def llm_router_or_none():
         return None
 
 
-@router.get("/monitoring")
+@router.get("/monitoring", responses={200: {"model": MonitoringResponse}})
 def admin_monitoring(request: Request, user: CurrentUser = Depends(require_admin), settings: Settings = Depends(get_settings),
                      llm=Depends(llm_router_or_none)) -> dict:
     """요청 수·오류율·라우트별 지연(p50·p95)·판정 수·데이터 신선도·LLM 차단기·Grafana 링크. 값은 프로세스 시작 뒤 누적."""

@@ -15,7 +15,14 @@ from ..core.errors import api_error, guard_text
 from ..dependencies import get_eligibility_service, get_response_meta
 from ..dependencies.auth import CurrentUser, get_current_user
 from ..schemas.common import ResponseMeta
-from ..schemas.eligibility import ApplicantProfile, EligibilityRequest, EligibilityResponse
+from ..schemas.eligibility import (
+    ApplicantProfile,
+    ClarifyResponse,
+    EligibilityChecksResponse,
+    EligibilityRequest,
+    EligibilityResponse,
+    ReasoningPathResponse,
+)
 from ..services.eligibility import EligibilityService, NoticeNotFound
 from ..services.evaluations import Evaluation, data_version, get_cache
 
@@ -73,7 +80,7 @@ def _judge(service: EligibilityService, notice_id: str, profile: dict) -> dict:
         raise api_error(404, "NOT_FOUND", "공고를 찾을 수 없습니다.", notice_id=notice_id) from None
 
 
-@router.post("/eligibility/clarify")
+@router.post("/eligibility/clarify", responses={200: {"model": ClarifyResponse}})
 def eligibility_clarify(req: ClarifyRequest, service: EligibilityService = Depends(get_eligibility_service),
                         user: CurrentUser = Depends(get_current_user), meta: ResponseMeta = Depends(get_response_meta)) -> dict:
     """E-04 되묻기 답을 프로필에 더해 그 공고를 다시 판정한다. 새 evaluation_id(부모·바뀐 필드 포함). 최대 2회."""
@@ -106,7 +113,7 @@ def eligibility_clarify(req: ClarifyRequest, service: EligibilityService = Depen
             "meta": meta.model_dump()}
 
 
-@router.post("/eligibility/{notice_id}")
+@router.post("/eligibility/{notice_id}", responses={200: {"model": EligibilityChecksResponse}})
 def eligibility_checks(notice_id: str, req: NoticeCheckRequest, service: EligibilityService = Depends(get_eligibility_service),
                        user: CurrentUser = Depends(get_current_user), meta: ResponseMeta = Depends(get_response_meta)) -> dict:
     """E-02 한 공고의 조건별 검증표(명세 §3.6). 조건마다 내 값·값 출처(입력·도출·미입력)·결과·근거. 마감 여부와 관계없이 판정한다."""
@@ -118,7 +125,7 @@ def eligibility_checks(notice_id: str, req: NoticeCheckRequest, service: Eligibi
     return {**out, "evaluation_id": ev.evaluation_id, "meta": meta.model_dump()}
 
 
-@router.get("/eligibility/{notice_id}")
+@router.get("/eligibility/{notice_id}", responses={200: {"model": EligibilityChecksResponse}})
 def eligibility_detail(notice_id: str, evaluation_id: str = Query(max_length=80),
                        service: EligibilityService = Depends(get_eligibility_service),
                        user: CurrentUser = Depends(get_current_user), meta: ResponseMeta = Depends(get_response_meta)) -> dict:
@@ -130,7 +137,7 @@ def eligibility_detail(notice_id: str, evaluation_id: str = Query(max_length=80)
             "meta": meta.model_dump()}
 
 
-@router.get("/eligibility/{notice_id}/path")
+@router.get("/eligibility/{notice_id}/path", responses={200: {"model": ReasoningPathResponse}})
 def eligibility_path(notice_id: str, evaluation_id: str = Query(max_length=80),
                      service: EligibilityService = Depends(get_eligibility_service),
                      user: CurrentUser = Depends(get_current_user), meta: ResponseMeta = Depends(get_response_meta)) -> dict:
