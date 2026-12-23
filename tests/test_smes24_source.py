@@ -103,6 +103,13 @@ class CleanSmes24Test(unittest.TestCase):
         self.assertTrue(all(len(p) < PN.MAX_CHUNK for p in PN.split_long_line("가" * 5000)))
         self.assertEqual(PN.split_long_line("짧은 줄 "), ["짧은 줄 "])
 
+    def test_long_line_split_applies_to_smes24_only(self):
+        line = "가나다 라마 " * 400
+        cut = lambda source: [c["text"] for c in PN.chunk("X:1", source, "eligibility_api", "API", line, {})]  # noqa: E731
+        self.assertGreater(len(cut("SMES24")), 1)
+        for source in ("BIZINFO", "KSTARTUP"):  # 이미 검수·색인한 글이 바뀌지 않는다
+            self.assertEqual(cut(source), [line.strip()])
+
 
 class CollectSmes24Test(unittest.TestCase):
     def test_select_stops_when_notice_is_missing(self):

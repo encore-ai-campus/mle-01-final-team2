@@ -17,7 +17,7 @@ class LastRun(BaseModel):
 
 
 class SourceStatus(BaseModel):
-    source: Literal["BIZINFO", "KSTARTUP", "G2B"]
+    source: Literal["BIZINFO", "KSTARTUP", "SMES24", "G2B"]
     in_service: bool
     last_success_at: str | None
     last_run: LastRun | None

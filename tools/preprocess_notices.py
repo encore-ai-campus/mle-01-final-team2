@@ -146,7 +146,10 @@ def chunk(nid: str, source: str, section: str, origin: str, text: str | None, me
             out.append(c)
             i += 1
         cur = ""
-    for line in (part for whole in text.split("\n") for part in split_long_line(whole)):
+    lines = text.split("\n")
+    if source == "SMES24":  # 다른 출처까지 나누면 이미 검수한 공고가 "원문 바뀜"이 되고 색인도 다시 만들어야 한다
+        lines = [part for whole in lines for part in split_long_line(whole)]
+    for line in lines:
         if len(cur) + len(line) + 1 > MAX_CHUNK and cur:
             flush()
         cur += line + "\n"

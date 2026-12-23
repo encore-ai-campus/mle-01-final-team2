@@ -8319,6 +8319,7 @@
       "enum": [
        "BIZINFO",
        "KSTARTUP",
+       "SMES24",
        "G2B"
       ],
       "title": "Source",
