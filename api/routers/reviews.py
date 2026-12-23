@@ -23,6 +23,7 @@ from ..core.errors import api_error, storage_error
 from ..dependencies import get_eligibility_service, get_review_store
 from ..dependencies.auth import CurrentUser, require_admin
 from ..repositories.review_queue import ReviewQueueStore  # 같은 모양: review_queue_supabase.SupabaseReviewQueueStore
+from ..schemas.admin import EngineReloadResponse, ReviewDetailResponse, ReviewIngestResponse, ReviewListResponse, ReviewSavedResponse
 
 router = APIRouter(prefix="/api/admin/reviews", tags=["admin"])
 
@@ -125,7 +126,7 @@ def _store(store: ReviewQueueStore) -> ReviewQueueStore:
     return store
 
 
-@router.get("")
+@router.get("", responses={200: {"model": ReviewListResponse}})
 def list_reviews(status: str | None = Query(None, max_length=20, description="UNREVIEWED·NEEDS_REVIEW·VERIFIED"),
                  source: str | None = Query(None, max_length=20), open_only: bool = False, q: str | None = Query(None, max_length=100),
                  offset: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=200),
@@ -157,7 +158,7 @@ def list_reviews(status: str | None = Query(None, max_length=20, description="UN
             "items": [_summary(r) for r in sel[offset:offset + limit]]}
 
 
-@router.get("/{notice_id}")
+@router.get("/{notice_id}", responses={200: {"model": ReviewDetailResponse}})
 def get_review(notice_id: str, user: CurrentUser = Depends(require_admin), store: ReviewQueueStore = Depends(get_review_store)) -> dict:
     r = _store(store).get(notice_id)
     if r is None:
@@ -236,7 +237,7 @@ def logic_roots(notice_id: str, conds: list[dict], op: str) -> list[dict]:
              "children": [{"node_type": "CONDITION_REF", "condition_id": x} for x in elig]}]
 
 
-@router.put("/{notice_id}")
+@router.put("/{notice_id}", responses={200: {"model": ReviewSavedResponse}})
 def save_review(notice_id: str, body: ReviewIn, user: CurrentUser = Depends(require_admin),
                 store: ReviewQueueStore = Depends(get_review_store)) -> dict:
     from tools.requirement_review_queue import check_row
@@ -283,7 +284,7 @@ def _reload(service) -> dict | None:
     return engine.reload_reviews() if engine is not None and hasattr(engine, "reload_reviews") else None
 
 
-@router.post("/ingest")
+@router.post("/ingest", responses={200: {"model": ReviewIngestResponse}})
 def ingest_reviews(reload: bool = Query(True, description="반영 뒤 판정 엔진이 검수 결과를 다시 읽는다(API 재시작 불필요)"),
                    user: CurrentUser = Depends(require_admin), store: ReviewQueueStore = Depends(get_review_store),
                    service=Depends(get_eligibility_service)) -> dict:
@@ -301,7 +302,7 @@ def ingest_reviews(reload: bool = Query(True, description="반영 뒤 판정 엔
     return {**rep, "reloaded": loaded, "note": note}
 
 
-@router.post("/reload")
+@router.post("/reload", responses={200: {"model": EngineReloadResponse}})
 def reload_reviews(user: CurrentUser = Depends(require_admin), service=Depends(get_eligibility_service)) -> dict:
     """반영 파일(service/reviewed_*.jsonl)을 판정 엔진이 다시 읽는다. ingest 없이 파일을 바꿨을 때 쓴다."""
     loaded = _reload(service)

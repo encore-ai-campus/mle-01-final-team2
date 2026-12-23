@@ -15,6 +15,10 @@ from .eligibility import ApplicantProfile
 HISTORY_TURNS = 6   # 메시지 수(사용자·도우미 한 쌍이 1턴, 최근 3턴). agent/history.py MAX_TURNS와 같다
 HISTORY_TEXT = 500  # 메시지당 글자 수 상한(넘으면 자른다)
 
+# 명세(OpenAPI)에 적는 성공 응답. JSON이 아니라 모델 대신 내용 종류를 적는다
+STREAM_DOC = {"description": "SSE 이벤트 스트림. 이벤트 종류와 필드는 docs/api/CHAT_EVENTS.md",
+              "content": {"text/event-stream": {"schema": {"type": "string"}}}}
+
 
 class HistoryTurn(BaseModel):
     role: Literal["user", "assistant"]

@@ -31,11 +31,22 @@ def openapi() -> dict:
     finally:
         log.disabled = old
     spec["info"]["title"] = "지원각 API"  # 환경 변수(APP_NAME)와 상관없이 같은 결과
+    for _, _, op in operations(spec):  # 문서용 모델(responses=)을 붙이면 `-> dict`가 만든 일반 객체 표시가 $ref 옆에 남는다. 모델만 남긴다
+        for res in op["responses"].values():
+            for media in (res.get("content") or {}).values():
+                if "$ref" in media.get("schema", {}):
+                    media["schema"] = {"$ref": media["schema"]["$ref"]}
     return spec
 
 
 def _ref(schema: dict | None) -> str:
     return (schema or {}).get("$ref", "").rsplit("/", 1)[-1]
+
+
+def _returns(response: dict) -> str:
+    """응답 하나의 형식: 모델 이름, JSON이 아니면 내용 종류(text/event-stream 등), 모르면 빈 글자."""
+    kind, media = next(iter((response.get("content") or {}).items()), ("", {}))
+    return _ref(media.get("schema")) or (kind if kind != "application/json" else "")
 
 
 def operations(spec: dict):
@@ -50,7 +61,7 @@ def shape(spec: dict) -> dict:
     ops = {}
     for m, path, op in operations(spec):
         body = next(iter((op.get("requestBody") or {}).get("content", {}).items()), (None, {}))
-        ok = {c: _ref(next(iter((r.get("content") or {}).values()), {}).get("schema")) for c, r in op["responses"].items() if c < "400"}
+        ok = {c: _returns(r) for c, r in op["responses"].items() if c < "400"}
         ops[f"{m} {path}"] = {"params": sorted(f"{p['in']}:{p['name']}:{bool(p.get('required'))}" for p in op.get("parameters", [])),
                               "body": [body[0], _ref(body[1].get("schema"))], "ok": ok}
     models = {k: [sorted(v.get("properties", {})), sorted(v.get("required", []))]
@@ -64,10 +75,13 @@ def _cell(text: str) -> str:
 
 def http_md(spec: dict) -> str:
     rows = list(operations(spec))
-    typed = [f"{m} {p}" for m, p, op in rows if any(shape(spec)["operations"][f"{m} {p}"]["ok"].values())]
+    ops = shape(spec)["operations"]
+    missing = [k for k, v in ops.items() if not any(v["ok"].values())]
     out = [NOTE + "# HTTP API 목록\n", (f"경로 {len(rows)}개. 인자와 본문의 자세한 형식은 [openapi.json](openapi.json)에 있다. "
            "채팅 응답은 [CHAT_EVENTS.md](CHAT_EVENTS.md)를 본다.\n"),
-           f"응답 형식까지 코드로 정해 둔 것은 {len(typed)}개다. 나머지는 \"-\"로 적었고, 응답 필드는 해당 라우터 코드를 봐야 한다.\n"]
+           (f"성공 응답 형식을 적은 것은 {len(rows) - len(missing)}개다" + (f"(\"-\" {len(missing)}개는 라우터 코드를 봐야 한다)" if missing else "") + ". "
+            "모델 이름은 openapi.json의 `components.schemas`에 있고, JSON이 아니면 내용 종류를 적었다. 라우터에 `response_model`이 있는 경로만 "
+            "서버가 나가는 값을 모델로 거르고, 나머지는 문서용이다. 실제 응답과 맞는지는 `tests/test_api_response_docs.py`가 본다.\n")]
     groups: dict[str, list] = {}
     for m, p, op in rows:
         groups.setdefault((op.get("tags") or ["기타"])[0], []).append((m, p, op))

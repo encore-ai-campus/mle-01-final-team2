@@ -1,6 +1,80 @@
 {
  "components": {
   "schemas": {
+   "AccountDeletedResponse": {
+    "properties": {
+     "deleted": {
+      "const": true,
+      "title": "Deleted",
+      "type": "boolean"
+     },
+     "documents_deleted": {
+      "description": "서류 보관함에서 지운 파일 수",
+      "title": "Documents Deleted",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "deleted",
+     "documents_deleted"
+    ],
+    "title": "AccountDeletedResponse",
+    "type": "object"
+   },
+   "AdminStatusResponse": {
+    "properties": {
+     "checked_at": {
+      "title": "Checked At",
+      "type": "string"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+     },
+     "notices": {
+      "title": "Notices",
+      "type": "integer"
+     },
+     "observability": {
+      "$ref": "#/components/schemas/Observability"
+     },
+     "period_status": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PeriodStatus"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "정리층 원본이 없으면 null"
+     },
+     "queues": {
+      "$ref": "#/components/schemas/QueueStatus"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/SourceStatus"
+      },
+      "title": "Sources",
+      "type": "array"
+     }
+    },
+    "required": [
+     "checked_at",
+     "notices",
+     "sources",
+     "queues",
+     "period_status",
+     "observability",
+     "notes"
+    ],
+    "title": "AdminStatusResponse",
+    "type": "object"
+   },
    "AlertSettingsIn": {
     "properties": {
      "condition_id": {
@@ -36,6 +110,76 @@
      }
     },
     "title": "AlertSettingsIn",
+    "type": "object"
+   },
+   "AlertSettingsResponse": {
+    "description": "저장한 설정이 없으면 기본값을 준다.",
+    "properties": {
+     "condition_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Condition Id"
+     },
+     "conditions": {
+      "description": "고를 수 있는 내 저장 조건",
+      "items": {
+       "$ref": "#/components/schemas/SavedCondition"
+      },
+      "title": "Conditions",
+      "type": "array"
+     },
+     "consent_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "메일 수신 동의 시각. 꺼져 있으면 null",
+      "title": "Consent At"
+     },
+     "deadline_days": {
+      "title": "Deadline Days",
+      "type": "integer"
+     },
+     "email_enabled": {
+      "title": "Email Enabled",
+      "type": "boolean"
+     },
+     "new_notices": {
+      "title": "New Notices",
+      "type": "boolean"
+     },
+     "updated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Updated At"
+     }
+    },
+    "required": [
+     "email_enabled",
+     "deadline_days",
+     "new_notices",
+     "condition_id",
+     "consent_at",
+     "updated_at",
+     "conditions"
+    ],
+    "title": "AlertSettingsResponse",
     "type": "object"
    },
    "ApplicantProfile": {
@@ -336,6 +480,135 @@
     "title": "ApplicantProfile",
     "type": "object"
    },
+   "AppliedFix": {
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "field_id": {
+      "title": "Field Id",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "field_id",
+     "action",
+     "reason"
+    ],
+    "title": "AppliedFix",
+    "type": "object"
+   },
+   "AuthConfigResponse": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "providers": {
+      "description": "켜 둔 로그인 방법(email, google 등). enabled=false면 빈 목록",
+      "items": {
+       "type": "string"
+      },
+      "title": "Providers",
+      "type": "array"
+     },
+     "publishable_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "브라우저에 내보내도 되는 공개 키. enabled=false면 null",
+      "title": "Publishable Key"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Supabase 주소. enabled=false면 null",
+      "title": "Url"
+     }
+    },
+    "required": [
+     "enabled",
+     "url",
+     "publishable_key",
+     "providers"
+    ],
+    "title": "AuthConfigResponse",
+    "type": "object"
+   },
+   "Band": {
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "max": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "위쪽 끝. 끝이 없으면 null",
+      "title": "Max"
+     },
+     "max_exclusive": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "true면 max는 '미만' 값. 매출(REV)·업력(BAGE)에만 있다",
+      "title": "Max Exclusive"
+     },
+     "min": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Min"
+     }
+    },
+    "required": [
+     "code",
+     "label",
+     "min",
+     "max"
+    ],
+    "title": "Band",
+    "type": "object"
+   },
    "ChatRequest": {
     "properties": {
      "agent": {
@@ -416,6 +689,139 @@
      "question"
     ],
     "title": "ChatRequest",
+    "type": "object"
+   },
+   "ChatStats": {
+    "properties": {
+     "by_outcome": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "By Outcome",
+      "type": "object"
+     },
+     "by_reason": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "By Reason",
+      "type": "object"
+     },
+     "notice_qa": {
+      "$ref": "#/components/schemas/NoticeQaStats"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "by_outcome",
+     "by_reason",
+     "notice_qa"
+    ],
+    "title": "ChatStats",
+    "type": "object"
+   },
+   "ChatThread": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "notice_title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notice Title"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "turns": {
+      "description": "웹이 보낸 대화 그대로. 서버가 모양을 정하지 않는다",
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Turns",
+      "type": "array"
+     },
+     "updated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Updated At"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "notice_title",
+     "turns",
+     "updated_at"
+    ],
+    "title": "ChatThread",
+    "type": "object"
+   },
+   "ChatThreadListResponse": {
+    "properties": {
+     "items": {
+      "description": "최근 10개, 새것부터",
+      "items": {
+       "$ref": "#/components/schemas/ChatThread"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total"
+    ],
+    "title": "ChatThreadListResponse",
+    "type": "object"
+   },
+   "CheckEvidence": {
+    "properties": {
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "CheckEvidence",
+    "type": "object"
+   },
+   "CheckRequired": {
+    "properties": {
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "label"
+    ],
+    "title": "CheckRequired",
     "type": "object"
    },
    "ChecklistItem": {
@@ -535,6 +941,212 @@
     "title": "ClarifyRequest",
     "type": "object"
    },
+   "ClarifyResponse": {
+    "description": "E-04 답을 더해 다시 판정한 결과.",
+    "properties": {
+     "after": {
+      "$ref": "#/components/schemas/NoticeVerdict"
+     },
+     "ask_count": {
+      "title": "Ask Count",
+      "type": "integer"
+     },
+     "before": {
+      "$ref": "#/components/schemas/NoticeVerdict"
+     },
+     "changed_fields": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Changed Fields",
+      "type": "array"
+     },
+     "evaluation_id": {
+      "title": "Evaluation Id",
+      "type": "string"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/ResponseMeta"
+     },
+     "next_questions": {
+      "description": "더 물을 것(최대 3개). 두 번 물었으면 빈 목록",
+      "items": {
+       "$ref": "#/components/schemas/NextQuestion"
+      },
+      "title": "Next Questions",
+      "type": "array"
+     },
+     "parent_evaluation_id": {
+      "title": "Parent Evaluation Id",
+      "type": "string"
+     },
+     "reason_codes": {
+      "description": "두 번 물어도 모르는 값이 남으면 INSUFFICIENT_PROFILE",
+      "items": {
+       "type": "string"
+      },
+      "title": "Reason Codes",
+      "type": "array"
+     }
+    },
+    "required": [
+     "evaluation_id",
+     "parent_evaluation_id",
+     "changed_fields",
+     "before",
+     "after",
+     "next_questions",
+     "ask_count",
+     "reason_codes",
+     "meta"
+    ],
+    "title": "ClarifyResponse",
+    "type": "object"
+   },
+   "ConceptListResponse": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/RegionConcept"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "scheme": {
+      "const": "region",
+      "title": "Scheme",
+      "type": "string"
+     },
+     "source": {
+      "description": "local이면 그래프에 닿지 않아 내장 지역 사전을 썼다",
+      "enum": [
+       "neo4j",
+       "local"
+      ],
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "scheme",
+     "source",
+     "items"
+    ],
+    "title": "ConceptListResponse",
+    "type": "object"
+   },
+   "ConceptPath": {
+    "properties": {
+     "attribute": {
+      "title": "Attribute",
+      "type": "string"
+     },
+     "cond_id": {
+      "title": "Cond Id",
+      "type": "string"
+     },
+     "hops": {
+      "title": "Hops",
+      "type": "integer"
+     },
+     "nodes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Nodes",
+      "type": "array"
+     }
+    },
+    "required": [
+     "cond_id",
+     "attribute",
+     "nodes",
+     "hops"
+    ],
+    "title": "ConceptPath",
+    "type": "object"
+   },
+   "ConditionCheck": {
+    "properties": {
+     "attribute": {
+      "title": "Attribute",
+      "type": "string"
+     },
+     "cond_id": {
+      "title": "Cond Id",
+      "type": "string"
+     },
+     "evidence": {
+      "$ref": "#/components/schemas/CheckEvidence"
+     },
+     "flags": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Flags",
+      "type": "array"
+     },
+     "my_value": {
+      "$ref": "#/components/schemas/MyValue"
+     },
+     "path": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Path"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "required": {
+      "$ref": "#/components/schemas/CheckRequired",
+      "description": "공고가 요구하는 값(공고 근거 글)"
+     },
+     "result": {
+      "enum": [
+       "SATISFIED",
+       "UNSATISFIED",
+       "UNKNOWN"
+      ],
+      "title": "Result",
+      "type": "string"
+     },
+     "strength": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Strength"
+     }
+    },
+    "required": [
+     "cond_id",
+     "attribute",
+     "strength",
+     "required",
+     "my_value",
+     "result",
+     "reason",
+     "evidence",
+     "path",
+     "flags"
+    ],
+    "title": "ConditionCheck",
+    "type": "object"
+   },
    "ConditionResult": {
     "properties": {
      "attribute": {
@@ -600,6 +1212,98 @@
     "title": "ConditionResult",
     "type": "object"
    },
+   "ConfiguredStores": {
+    "properties": {
+     "llm": {
+      "title": "Llm",
+      "type": "boolean"
+     },
+     "neo4j": {
+      "title": "Neo4J",
+      "type": "boolean"
+     },
+     "supabase": {
+      "title": "Supabase",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "neo4j",
+     "supabase",
+     "llm"
+    ],
+    "title": "ConfiguredStores",
+    "type": "object"
+   },
+   "DataFreshness": {
+    "properties": {
+     "loaded": {
+      "description": "판정 엔진이 올라왔는지",
+      "title": "Loaded",
+      "type": "boolean"
+     },
+     "notices": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "integer"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "상태별 공고 수. 엔진이 없으면 null",
+      "title": "Notices"
+     },
+     "snapshot": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "정리층 스냅샷 날짜(YYYYMMDD)",
+      "title": "Snapshot"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/SourceAge"
+      },
+      "title": "Sources",
+      "type": "array"
+     },
+     "stale": {
+      "title": "Stale",
+      "type": "boolean"
+     },
+     "stale_hours": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "수집 지연 한도. 꺼져 있으면 null",
+      "title": "Stale Hours"
+     }
+    },
+    "required": [
+     "loaded",
+     "notices",
+     "snapshot",
+     "stale_hours",
+     "sources",
+     "stale"
+    ],
+    "title": "DataFreshness",
+    "type": "object"
+   },
    "DeleteRequest": {
     "properties": {
      "confirm": {
@@ -609,6 +1313,315 @@
      }
     },
     "title": "DeleteRequest",
+    "type": "object"
+   },
+   "DraftCheck": {
+    "properties": {
+     "code": {
+      "enum": [
+       "REQUIRED_BLANK",
+       "CONFIRM_CHOICE",
+       "UNSUPPORTED_NUMBER",
+       "ASSERTIVE"
+      ],
+      "title": "Code",
+      "type": "string"
+     },
+     "field_id": {
+      "title": "Field Id",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "code",
+     "field_id",
+     "message"
+    ],
+    "title": "DraftCheck",
+    "type": "object"
+   },
+   "DraftCounts": {
+    "properties": {
+     "AUTO": {
+      "title": "Auto",
+      "type": "integer"
+     },
+     "BLANK": {
+      "title": "Blank",
+      "type": "integer"
+     },
+     "EXAMPLE": {
+      "title": "Example",
+      "type": "integer"
+     },
+     "MANUAL": {
+      "title": "Manual",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "AUTO",
+     "EXAMPLE",
+     "BLANK",
+     "MANUAL"
+    ],
+    "title": "DraftCounts",
+    "type": "object"
+   },
+   "DraftExample": {
+    "properties": {
+     "filled": {
+      "title": "Filled",
+      "type": "integer"
+     },
+     "status": {
+      "enum": [
+       "NOT_RUN",
+       "NONE",
+       "OK",
+       "UNAVAILABLE"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "filled"
+    ],
+    "title": "DraftExample",
+    "type": "object"
+   },
+   "DraftField": {
+    "properties": {
+     "can_example": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "AI 예시를 쓸 수 있는 칸인지. draft 응답에만 있다",
+      "title": "Can Example"
+     },
+     "columns": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "표 칸의 열 이름",
+      "title": "Columns"
+     },
+     "display": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "화면 이름(모델이 칸을 정리한 양식에만 있다)",
+      "title": "Display"
+     },
+     "example_numbers": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "예시에서 ○○로 바꾼 숫자 수. 있을 때만",
+      "title": "Example Numbers"
+     },
+     "field_id": {
+      "title": "Field Id",
+      "type": "string"
+     },
+     "group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "묶음 제목",
+      "title": "Group"
+     },
+     "hint": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "양식에 적힌 작성 안내",
+      "title": "Hint"
+     },
+     "history": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/FieldHistory"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "검토 모델이 고쳤을 때만 있다",
+      "title": "History"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "short, choice, narrative, table",
+      "title": "Kind"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "needs_confirm": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "검토 모델이 보기를 골랐으면 true",
+      "title": "Needs Confirm"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "AUTO에는 없다",
+      "title": "Note"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "보기 칸의 보기",
+      "title": "Options"
+     },
+     "required": {
+      "default": false,
+      "description": "필수 칸",
+      "title": "Required",
+      "type": "boolean"
+     },
+     "rows": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "표 칸의 행 이름",
+      "title": "Rows"
+     },
+     "section": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "양식 안의 구역 제목",
+      "title": "Section"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/FieldSource"
+      },
+      "title": "Sources",
+      "type": "array"
+     },
+     "status": {
+      "description": "AUTO: 입력에서 옮김, EXAMPLE: AI가 쓴 작성 예시, BLANK: 근거가 없어 비움, MANUAL: 직접 입력할 칸",
+      "enum": [
+       "AUTO",
+       "EXAMPLE",
+       "BLANK",
+       "MANUAL"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     }
+    },
+    "required": [
+     "label",
+     "field_id",
+     "status",
+     "text",
+     "sources"
+    ],
+    "title": "DraftField",
     "type": "object"
    },
    "DraftRequest": {
@@ -673,6 +1686,168 @@
      "notice_id"
     ],
     "title": "DraftRequest",
+    "type": "object"
+   },
+   "DraftResponse": {
+    "properties": {
+     "checks": {
+      "items": {
+       "$ref": "#/components/schemas/DraftCheck"
+      },
+      "title": "Checks",
+      "type": "array"
+     },
+     "counts": {
+      "$ref": "#/components/schemas/DraftCounts",
+      "description": "상태별 칸 수"
+     },
+     "document_type": {
+      "enum": [
+       "APPLICATION",
+       "BUSINESS_PLAN"
+      ],
+      "title": "Document Type",
+      "type": "string"
+     },
+     "example": {
+      "$ref": "#/components/schemas/DraftExample"
+     },
+     "fields": {
+      "description": "양식 순서",
+      "items": {
+       "$ref": "#/components/schemas/DraftField"
+      },
+      "title": "Fields",
+      "type": "array"
+     },
+     "form_id": {
+      "title": "Form Id",
+      "type": "string"
+     },
+     "form_name": {
+      "title": "Form Name",
+      "type": "string"
+     },
+     "notice": {
+      "description": "안내 문구",
+      "title": "Notice",
+      "type": "string"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "review": {
+      "$ref": "#/components/schemas/DraftReview",
+      "description": "검토 모델 결과. 모델이 없거나 실패해도 규칙으로 채운 초안은 준다"
+     },
+     "status": {
+      "const": "DRAFT",
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "notice_id",
+     "form_id",
+     "form_name",
+     "document_type",
+     "status",
+     "review",
+     "example",
+     "counts",
+     "fields",
+     "checks",
+     "notice"
+    ],
+    "title": "DraftResponse",
+    "type": "object"
+   },
+   "DraftReview": {
+    "properties": {
+     "applied": {
+      "items": {
+       "$ref": "#/components/schemas/AppliedFix"
+      },
+      "title": "Applied",
+      "type": "array"
+     },
+     "rejected": {
+      "items": {
+       "$ref": "#/components/schemas/RejectedFix"
+      },
+      "title": "Rejected",
+      "type": "array"
+     },
+     "status": {
+      "enum": [
+       "NOT_RUN",
+       "OK",
+       "UNAVAILABLE"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "applied",
+     "rejected"
+    ],
+    "title": "DraftReview",
+    "type": "object"
+   },
+   "EligibilityChecksResponse": {
+    "description": "E-02 한 공고의 조건별 검증표.",
+    "properties": {
+     "by_result": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "판정 결과별 조건 수. 0인 것은 키가 없다",
+      "title": "By Result",
+      "type": "object"
+     },
+     "by_source": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "값 출처별 조건 수. 0인 것은 키가 없다",
+      "title": "By Source",
+      "type": "object"
+     },
+     "checks": {
+      "items": {
+       "$ref": "#/components/schemas/ConditionCheck"
+      },
+      "title": "Checks",
+      "type": "array"
+     },
+     "evaluation_id": {
+      "title": "Evaluation Id",
+      "type": "string"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/ResponseMeta"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "result": {
+      "$ref": "#/components/schemas/NoticeVerdict"
+     }
+    },
+    "required": [
+     "notice_id",
+     "result",
+     "checks",
+     "by_result",
+     "by_source",
+     "evaluation_id",
+     "meta"
+    ],
+    "title": "EligibilityChecksResponse",
     "type": "object"
    },
    "EligibilityRequest": {
@@ -892,6 +2067,424 @@
     "title": "EligibilityResponse",
     "type": "object"
    },
+   "EngineReloadResponse": {
+    "properties": {
+     "after": {
+      "title": "After",
+      "type": "integer"
+     },
+     "before": {
+      "description": "다시 읽기 전 검수 요건이 붙은 공고 수",
+      "title": "Before",
+      "type": "integer"
+     },
+     "reviewed": {
+      "description": "공고 전체를 확인한 공고 수",
+      "title": "Reviewed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "before",
+     "after",
+     "reviewed"
+    ],
+    "title": "EngineReloadResponse",
+    "type": "object"
+   },
+   "ErrorReport": {
+    "description": "admin_note부터는 처리한 적이 있는 제보에만 있다.",
+    "properties": {
+     "admin_note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Admin Note"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "evaluation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evaluation Id"
+     },
+     "handled_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Handled At"
+     },
+     "handled_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Handled By"
+     },
+     "history": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/ReportHistory"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "최근 20번",
+      "title": "History"
+     },
+     "kind": {
+      "enum": [
+       "REQ_PARSE",
+       "SOURCE_MISSING",
+       "VERDICT_WRONG",
+       "OTHER"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "reason_codes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reason Codes",
+      "type": "array"
+     },
+     "report_id": {
+      "title": "Report Id",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "NEW",
+       "IN_REVIEW",
+       "RESOLVED",
+       "DISMISSED"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "user_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "탈퇴했거나 개발용 사용자면 null일 수 있다",
+      "title": "User Id"
+     }
+    },
+    "required": [
+     "report_id",
+     "created_at",
+     "status",
+     "notice_id",
+     "user_id",
+     "kind",
+     "message",
+     "evaluation_id",
+     "reason_codes"
+    ],
+    "title": "ErrorReport",
+    "type": "object"
+   },
+   "ErrorReportItem": {
+    "properties": {
+     "admin_note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Admin Note"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "evaluation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evaluation Id"
+     },
+     "handled_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Handled At"
+     },
+     "handled_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Handled By"
+     },
+     "history": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/ReportHistory"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "최근 20번",
+      "title": "History"
+     },
+     "kind": {
+      "enum": [
+       "REQ_PARSE",
+       "SOURCE_MISSING",
+       "VERDICT_WRONG",
+       "OTHER"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "notice_title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "공고 데이터에 없으면 null",
+      "title": "Notice Title"
+     },
+     "reason_codes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reason Codes",
+      "type": "array"
+     },
+     "report_id": {
+      "title": "Report Id",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "NEW",
+       "IN_REVIEW",
+       "RESOLVED",
+       "DISMISSED"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "user_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "탈퇴했거나 개발용 사용자면 null일 수 있다",
+      "title": "User Id"
+     }
+    },
+    "required": [
+     "report_id",
+     "created_at",
+     "status",
+     "notice_id",
+     "user_id",
+     "kind",
+     "message",
+     "evaluation_id",
+     "reason_codes",
+     "notice_title"
+    ],
+    "title": "ErrorReportItem",
+    "type": "object"
+   },
+   "EvaluatedCondition": {
+    "properties": {
+     "attribute": {
+      "title": "Attribute",
+      "type": "string"
+     },
+     "cond_id": {
+      "title": "Cond Id",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "result": {
+      "enum": [
+       "SATISFIED",
+       "UNSATISFIED",
+       "UNKNOWN"
+      ],
+      "title": "Result",
+      "type": "string"
+     },
+     "strength": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Strength"
+     }
+    },
+    "required": [
+     "cond_id",
+     "attribute",
+     "strength",
+     "result",
+     "reason"
+    ],
+    "title": "EvaluatedCondition",
+    "type": "object"
+   },
+   "EvidenceSpan": {
+    "description": "found=false면 chunk_id부터 end까지는 응답에 없다.",
+    "properties": {
+     "chunk_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "N-02 sections의 chunk_id",
+      "title": "Chunk Id"
+     },
+     "cond_id": {
+      "title": "Cond Id",
+      "type": "string"
+     },
+     "end": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End"
+     },
+     "found": {
+      "description": "원문 구역에 글자 그대로 있는지",
+      "title": "Found",
+      "type": "boolean"
+     },
+     "section": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Section"
+     },
+     "start": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "구역 글 안의 시작 위치",
+      "title": "Start"
+     },
+     "text": {
+      "description": "조건 근거 문구",
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "cond_id",
+     "text",
+     "found"
+    ],
+    "title": "EvidenceSpan",
+    "type": "object"
+   },
    "ExampleRequest": {
     "properties": {
      "company_facts": {
@@ -962,6 +2555,833 @@
     "title": "ExampleRequest",
     "type": "object"
    },
+   "ExampleResponse": {
+    "description": "예시를 쓰지 못하면 규칙으로 채운 칸을 그대로 주고 example에 까닭을 적는다.",
+    "properties": {
+     "can_example": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "AI 예시를 쓸 수 있는 칸인지. draft 응답에만 있다",
+      "title": "Can Example"
+     },
+     "checks": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/DraftCheck"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "example=OK일 때만 있다",
+      "title": "Checks"
+     },
+     "columns": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "표 칸의 열 이름",
+      "title": "Columns"
+     },
+     "display": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "화면 이름(모델이 칸을 정리한 양식에만 있다)",
+      "title": "Display"
+     },
+     "example": {
+      "enum": [
+       "OK",
+       "NOT_ALLOWED",
+       "EMPTY",
+       "UNAVAILABLE"
+      ],
+      "title": "Example",
+      "type": "string"
+     },
+     "example_numbers": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "예시에서 ○○로 바꾼 숫자 수. 있을 때만",
+      "title": "Example Numbers"
+     },
+     "field_id": {
+      "title": "Field Id",
+      "type": "string"
+     },
+     "group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "묶음 제목",
+      "title": "Group"
+     },
+     "hint": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "양식에 적힌 작성 안내",
+      "title": "Hint"
+     },
+     "history": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/FieldHistory"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "검토 모델이 고쳤을 때만 있다",
+      "title": "History"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "short, choice, narrative, table",
+      "title": "Kind"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "needs_confirm": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "검토 모델이 보기를 골랐으면 true",
+      "title": "Needs Confirm"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "AUTO에는 없다",
+      "title": "Note"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "보기 칸의 보기",
+      "title": "Options"
+     },
+     "required": {
+      "default": false,
+      "description": "필수 칸",
+      "title": "Required",
+      "type": "boolean"
+     },
+     "rows": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "표 칸의 행 이름",
+      "title": "Rows"
+     },
+     "section": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "양식 안의 구역 제목",
+      "title": "Section"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/FieldSource"
+      },
+      "title": "Sources",
+      "type": "array"
+     },
+     "status": {
+      "description": "AUTO: 입력에서 옮김, EXAMPLE: AI가 쓴 작성 예시, BLANK: 근거가 없어 비움, MANUAL: 직접 입력할 칸",
+      "enum": [
+       "AUTO",
+       "EXAMPLE",
+       "BLANK",
+       "MANUAL"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     }
+    },
+    "required": [
+     "label",
+     "field_id",
+     "status",
+     "text",
+     "sources",
+     "example"
+    ],
+    "title": "ExampleResponse",
+    "type": "object"
+   },
+   "ExtraField": {
+    "properties": {
+     "after": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "바로 앞 칸 id. 맨 앞이면 null",
+      "title": "After"
+     },
+     "can_example": {
+      "title": "Can Example",
+      "type": "boolean"
+     },
+     "extra": {
+      "const": true,
+      "title": "Extra",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "const": "short",
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "kind",
+     "extra",
+     "after",
+     "can_example"
+    ],
+    "title": "ExtraField",
+    "type": "object"
+   },
+   "FieldHistory": {
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "before": {
+      "title": "Before",
+      "type": "string"
+     },
+     "by": {
+      "const": "review",
+      "title": "By",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "by",
+     "action",
+     "before",
+     "reason"
+    ],
+    "title": "FieldHistory",
+    "type": "object"
+   },
+   "FieldSource": {
+    "properties": {
+     "basis": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "review: 고른 까닭",
+      "title": "Basis"
+     },
+     "field": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "profile: 프로필 필드 이름",
+      "title": "Field"
+     },
+     "key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "company_facts: 사용자가 준 항목 이름",
+      "title": "Key"
+     },
+     "type": {
+      "enum": [
+       "profile",
+       "company_facts",
+       "review",
+       "polish",
+       "example"
+      ],
+      "title": "Type",
+      "type": "string"
+     },
+     "via": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "company_facts: 검토 모델이 옮겼으면 review",
+      "title": "Via"
+     }
+    },
+    "required": [
+     "type"
+    ],
+    "title": "FieldSource",
+    "type": "object"
+   },
+   "FillPreviewResponse": {
+    "properties": {
+     "extra_fields": {
+      "description": "항목 목록이 놓쳐 양식에서 더 찾은 칸",
+      "items": {
+       "$ref": "#/components/schemas/ExtraField"
+      },
+      "title": "Extra Fields",
+      "type": "array"
+     },
+     "fillable": {
+      "description": "원본 양식에 들어가는 칸 id",
+      "items": {
+       "type": "string"
+      },
+      "title": "Fillable",
+      "type": "array"
+     },
+     "groups": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "description": "묶음 제목 칸 id → 나눠 쓰는 칸 id",
+      "title": "Groups",
+      "type": "object"
+     },
+     "rebuilt": {
+      "description": "PDF·DOCX라 표로 다시 만든 HWPX인지",
+      "title": "Rebuilt",
+      "type": "boolean"
+     },
+     "skipped": {
+      "description": "들어가지 않는 칸과 까닭",
+      "items": {
+       "$ref": "#/components/schemas/SkippedField"
+      },
+      "title": "Skipped",
+      "type": "array"
+     },
+     "tables": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/TableShape"
+      },
+      "description": "채울 수 있는 표 칸 id → 모양",
+      "title": "Tables",
+      "type": "object"
+     },
+     "tickable": {
+      "description": "보기에 표시할 수 있는 칸 id",
+      "items": {
+       "type": "string"
+      },
+      "title": "Tickable",
+      "type": "array"
+     }
+    },
+    "required": [
+     "fillable",
+     "skipped",
+     "rebuilt",
+     "groups",
+     "extra_fields",
+     "tickable",
+     "tables"
+    ],
+    "title": "FillPreviewResponse",
+    "type": "object"
+   },
+   "GrafanaLinks": {
+    "properties": {
+     "dashboard_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dashboard Url"
+     },
+     "embed_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Embed Url"
+     }
+    },
+    "required": [
+     "dashboard_url",
+     "embed_url"
+    ],
+    "title": "GrafanaLinks",
+    "type": "object"
+   },
+   "GraphBoostStatus": {
+    "properties": {
+     "index": {
+      "description": "색인 출처: neo4j / file",
+      "title": "Index",
+      "type": "string"
+     },
+     "weight": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Weight"
+     }
+    },
+    "required": [
+     "weight",
+     "index"
+    ],
+    "title": "GraphBoostStatus",
+    "type": "object"
+   },
+   "GraphEdge": {
+    "description": "highlight부터는 사용자 지역 경로의 간선에만 있다. 근거 값은 그래프에 적힌 것만 온다.",
+    "properties": {
+     "article_ref": {
+      "title": "Article Ref"
+     },
+     "basis": {
+      "title": "Basis"
+     },
+     "evidence": {
+      "title": "Evidence"
+     },
+     "from": {
+      "description": "시작 노드 id",
+      "title": "From",
+      "type": "string"
+     },
+     "highlight": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "사용자 지역 → 조건 지역 경로면 true",
+      "title": "Highlight"
+     },
+     "source": {
+      "title": "Source"
+     },
+     "source_field": {
+      "title": "Source Field"
+     },
+     "to": {
+      "description": "끝 노드 id",
+      "title": "To",
+      "type": "string"
+     },
+     "type": {
+      "description": "HAS_REQUIREMENT, HAS_CONDITION, ABOUT, WITHIN, MEMBER_OF, IS_A, DEFINED_BY, CITES_LAW, PART_OF",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "from",
+     "to",
+     "type"
+    ],
+    "title": "GraphEdge",
+    "type": "object"
+   },
+   "GraphHealthResponse": {
+    "properties": {
+     "configured": {
+      "title": "Configured",
+      "type": "boolean"
+     },
+     "reachable": {
+      "title": "Reachable",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "configured",
+     "reachable"
+    ],
+    "title": "GraphHealthResponse",
+    "type": "object"
+   },
+   "GraphNode": {
+    "description": "id·kind·label은 늘 있고, 나머지는 노드 종류에 따라 있거나 없다.",
+    "properties": {
+     "article_no": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "LawArticle·LawAppendix",
+      "title": "Article No"
+     },
+     "article_title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "LawArticle·LawAppendix",
+      "title": "Article Title"
+     },
+     "attribute": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Condition",
+      "title": "Attribute"
+     },
+     "broken": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "사용자 지역에서 닿지 않는 조건 지역이면 true. 아니면 필드가 없다",
+      "title": "Broken"
+     },
+     "detail_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Notice",
+      "title": "Detail Url"
+     },
+     "fetched_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Notice",
+      "title": "Fetched At"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "description": "Notice, Requirement, Condition, Concept, Definition, LawArticle, LawAppendix, ExternalLaw",
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "logic": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Requirement: AND / OR",
+      "title": "Logic"
+     },
+     "logic_basis": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Requirement",
+      "title": "Logic Basis"
+     },
+     "needs_review": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Definition",
+      "title": "Needs Review"
+     },
+     "operator": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Condition",
+      "title": "Operator"
+     },
+     "reviewed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Condition",
+      "title": "Reviewed"
+     },
+     "scheme": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Concept: region 등. 정의가 붙은 상위 개념에는 없다",
+      "title": "Scheme"
+     },
+     "source_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "ExternalLaw",
+      "title": "Source Url"
+     },
+     "user": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "사용자 지역이면 true. 아니면 필드가 없다",
+      "title": "User"
+     },
+     "value": {
+      "description": "Condition: 조건 값(숫자·글자·목록·객체)",
+      "title": "Value"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "label"
+    ],
+    "title": "GraphNode",
+    "type": "object"
+   },
+   "GraphPathResponse": {
+    "properties": {
+     "edges": {
+      "items": {
+       "$ref": "#/components/schemas/GraphEdge"
+      },
+      "title": "Edges",
+      "type": "array"
+     },
+     "nodes": {
+      "items": {
+       "$ref": "#/components/schemas/GraphNode"
+      },
+      "title": "Nodes",
+      "type": "array"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "notice_id",
+     "nodes",
+     "edges"
+    ],
+    "title": "GraphPathResponse",
+    "type": "object"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -973,6 +3393,31 @@
      }
     },
     "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "HealthResponse": {
+    "properties": {
+     "configured": {
+      "$ref": "#/components/schemas/ConfiguredStores",
+      "description": "설정이 있는지만 본다. 실제 연결은 확인하지 않는다"
+     },
+     "environment": {
+      "description": "APP_ENV 값(local, prod 등)",
+      "title": "Environment",
+      "type": "string"
+     },
+     "status": {
+      "const": "ok",
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "environment",
+     "configured"
+    ],
+    "title": "HealthResponse",
     "type": "object"
    },
    "HistoryTurn": {
@@ -996,6 +3441,736 @@
      "role"
     ],
     "title": "HistoryTurn",
+    "type": "object"
+   },
+   "IndexHealthResponse": {
+    "description": "검색기가 없으면 dense=false이고 dim부터 graph_boost까지는 응답에 없다.",
+    "properties": {
+     "chunks": {
+      "title": "Chunks",
+      "type": "integer"
+     },
+     "dense": {
+      "description": "벡터 검색을 쓸 수 있는지",
+      "title": "Dense",
+      "type": "boolean"
+     },
+     "dim": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "벡터 차원. 벡터 색인이 없으면 null",
+      "title": "Dim"
+     },
+     "graph_boost": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/GraphBoostStatus"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "그래프 신호. 꺼져 있으면 null"
+     },
+     "indexed": {
+      "description": "벡터가 있는 청크 수",
+      "title": "Indexed",
+      "type": "integer"
+     },
+     "last_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "마지막 벡터 검색 오류. 없으면 null",
+      "title": "Last Error"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "임베딩 모델. 벡터 색인이 없으면 null",
+      "title": "Model"
+     },
+     "rrf": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RrfWeights"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "BM25·벡터 순위를 섞는 값"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "벡터 출처: supabase / file. 벡터 색인이 없으면 null",
+      "title": "Source"
+     }
+    },
+    "required": [
+     "dense",
+     "chunks",
+     "indexed",
+     "model"
+    ],
+    "title": "IndexHealthResponse",
+    "type": "object"
+   },
+   "LangfuseStatus": {
+    "description": "상태를 읽지 못하면 enabled=false만 있다.",
+    "properties": {
+     "capture_content": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Capture Content"
+     },
+     "daily_cap": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Daily Cap"
+     },
+     "day_units": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Day Units"
+     },
+     "dropped": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "상한에 걸려 보내지 않은 수",
+      "title": "Dropped"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "errors": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Errors"
+     },
+     "host": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "꺼져 있으면 null",
+      "title": "Host"
+     },
+     "month_units": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Month Units"
+     },
+     "monthly_cap": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Monthly Cap"
+     },
+     "sample_rate": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sample Rate"
+     },
+     "usage_checked_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Usage Checked At"
+     },
+     "usage_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Usage Error"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "LangfuseStatus",
+    "type": "object"
+   },
+   "LastRun": {
+    "properties": {
+     "changed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Changed"
+     },
+     "failed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failed"
+     },
+     "fetched": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fetched"
+     },
+     "new": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "수집 기록(ingest_runs)이 없으면 null(changed·failed도 같다)",
+      "title": "New"
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     }
+    },
+    "required": [
+     "run_id",
+     "status",
+     "fetched",
+     "new",
+     "changed",
+     "failed"
+    ],
+    "title": "LastRun",
+    "type": "object"
+   },
+   "LiveResponse": {
+    "properties": {
+     "status": {
+      "const": "ok",
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "title": "LiveResponse",
+    "type": "object"
+   },
+   "LlmHealthResponse": {
+    "properties": {
+     "breakers": {
+      "additionalProperties": {
+       "enum": [
+        "open",
+        "closed"
+       ],
+       "type": "string"
+      },
+      "description": "provider 이름 → 차단기 상태. open이면 지금 부르지 않는다",
+      "title": "Breakers",
+      "type": "object"
+     },
+     "providers": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "description": "provider 이름 → 연결됨. 30초 동안 기억한 값",
+      "title": "Providers",
+      "type": "object"
+     },
+     "roles": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "description": "역할 → 시도할 provider 이름(순서대로)",
+      "title": "Roles",
+      "type": "object"
+     }
+    },
+    "required": [
+     "providers",
+     "breakers",
+     "roles"
+    ],
+    "title": "LlmHealthResponse",
+    "type": "object"
+   },
+   "LlmSummary": {
+    "properties": {
+     "breakers": {
+      "additionalProperties": {
+       "enum": [
+        "open",
+        "closed"
+       ],
+       "type": "string"
+      },
+      "title": "Breakers",
+      "type": "object"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "요약에 실패했을 때만 있다(예외 종류)",
+      "title": "Error"
+     },
+     "loaded": {
+      "title": "Loaded",
+      "type": "boolean"
+     },
+     "open_breakers": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "loaded=true일 때만 있다",
+      "title": "Open Breakers"
+     },
+     "providers": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Providers",
+      "type": "array"
+     },
+     "roles": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "title": "Roles",
+      "type": "object"
+     }
+    },
+    "required": [
+     "loaded",
+     "providers",
+     "breakers",
+     "roles"
+    ],
+    "title": "LlmSummary",
+    "type": "object"
+   },
+   "MeResponse": {
+    "properties": {
+     "dev": {
+      "description": "개발용 가짜 사용자인지",
+      "title": "Dev",
+      "type": "boolean"
+     },
+     "email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     },
+     "role": {
+      "enum": [
+       "user",
+       "admin"
+      ],
+      "title": "Role",
+      "type": "string"
+     },
+     "user_id": {
+      "title": "User Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "user_id",
+     "role",
+     "dev",
+     "email"
+    ],
+    "title": "MeResponse",
+    "type": "object"
+   },
+   "MetaResponse": {
+    "properties": {
+     "bands": {
+      "additionalProperties": {
+       "items": {
+        "$ref": "#/components/schemas/Band"
+       },
+       "type": "array"
+      },
+      "description": "입력 구간 코드표: EMP(직원 수), REV(매출), AGE(대표자 나이), BAGE(업력)",
+      "title": "Bands",
+      "type": "object"
+     },
+     "bands_status": {
+      "title": "Bands Status",
+      "type": "string"
+     },
+     "data_as_of": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "출처별 마지막 수집 시각(ISO, KST)",
+      "title": "Data As Of",
+      "type": "object"
+     },
+     "disclaimer": {
+      "title": "Disclaimer",
+      "type": "string"
+     },
+     "sources": {
+      "description": "출처별 이용 조건 안내",
+      "items": {
+       "$ref": "#/components/schemas/SourceTerms"
+      },
+      "title": "Sources",
+      "type": "array"
+     },
+     "stale": {
+      "description": "수집 지연 한도(APP_STALE_HOURS)를 넘었는지",
+      "title": "Stale",
+      "type": "boolean"
+     },
+     "versions": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "description": "규칙·데이터·스키마·모델 버전",
+      "title": "Versions",
+      "type": "object"
+     }
+    },
+    "required": [
+     "data_as_of",
+     "stale",
+     "versions",
+     "disclaimer",
+     "sources",
+     "bands",
+     "bands_status"
+    ],
+    "title": "MetaResponse",
+    "type": "object"
+   },
+   "MonitoringResponse": {
+    "description": "프로세스가 켜진 뒤 누적. 다시 켜면 0부터다.",
+    "properties": {
+     "chat": {
+      "$ref": "#/components/schemas/ChatStats"
+     },
+     "data": {
+      "$ref": "#/components/schemas/DataFreshness"
+     },
+     "generated_at": {
+      "description": "유닉스 초",
+      "title": "Generated At",
+      "type": "number"
+     },
+     "grafana": {
+      "$ref": "#/components/schemas/GrafanaLinks"
+     },
+     "llm": {
+      "$ref": "#/components/schemas/LlmSummary"
+     },
+     "process": {
+      "$ref": "#/components/schemas/ProcessInfo"
+     },
+     "requests": {
+      "$ref": "#/components/schemas/RequestTotals"
+     },
+     "routes": {
+      "description": "요청이 많은 순",
+      "items": {
+       "$ref": "#/components/schemas/RouteStats"
+      },
+      "title": "Routes",
+      "type": "array"
+     },
+     "verdicts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Verdicts",
+      "type": "object"
+     }
+    },
+    "required": [
+     "generated_at",
+     "process",
+     "requests",
+     "routes",
+     "verdicts",
+     "chat",
+     "data",
+     "llm",
+     "grafana"
+    ],
+    "title": "MonitoringResponse",
+    "type": "object"
+   },
+   "MyConditionResponse": {
+    "description": "저장한 조건이 없거나 지웠으면 세 값 모두 null.",
+    "properties": {
+     "form": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "웹 조건 폼 그대로(web/lib/profile.ts ProfileForm). 사용자가 채운 칸만 있다",
+      "title": "Form"
+     },
+     "id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     },
+     "updated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Updated At"
+     }
+    },
+    "required": [
+     "id",
+     "form",
+     "updated_at"
+    ],
+    "title": "MyConditionResponse",
+    "type": "object"
+   },
+   "MyValue": {
+    "properties": {
+     "field": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "프로필 필드 이름. 입력 폼에 없는 속성이면 null",
+      "title": "Field"
+     },
+     "source": {
+      "enum": [
+       "INPUT",
+       "DERIVED",
+       "MISSING"
+      ],
+      "title": "Source",
+      "type": "string"
+     },
+     "value": {
+      "description": "입력한 값. source=MISSING이면 null",
+      "title": "Value"
+     }
+    },
+    "required": [
+     "value",
+     "source",
+     "field"
+    ],
+    "title": "MyValue",
+    "type": "object"
+   },
+   "NextQuestion": {
+    "properties": {
+     "cond_id": {
+      "title": "Cond Id",
+      "type": "string"
+     },
+     "field": {
+      "title": "Field",
+      "type": "string"
+     },
+     "input": {
+      "enum": [
+       "CONCEPT_REGION",
+       "DATE",
+       "BOOLEAN",
+       "MULTI_SELECT",
+       "SELECT",
+       "NUMBER"
+      ],
+      "title": "Input",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "field",
+     "label",
+     "input",
+     "cond_id"
+    ],
+    "title": "NextQuestion",
     "type": "object"
    },
    "NoticeCheckRequest": {
@@ -1291,6 +4466,112 @@
     "title": "NoticeDetail",
     "type": "object"
    },
+   "NoticeForm": {
+    "properties": {
+     "document_type": {
+      "enum": [
+       "APPLICATION",
+       "BUSINESS_PLAN"
+      ],
+      "title": "Document Type",
+      "type": "string"
+     },
+     "fields_detected": {
+      "title": "Fields Detected",
+      "type": "integer"
+     },
+     "file_name": {
+      "title": "File Name",
+      "type": "string"
+     },
+     "form_id": {
+      "title": "Form Id",
+      "type": "string"
+     },
+     "format": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "파일 확장자(HWP, HWPX, PDF 등). 모르면 null",
+      "title": "Format"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "source": {
+      "const": "AUTO",
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "form_id",
+     "name",
+     "file_name",
+     "document_type",
+     "format",
+     "source",
+     "fields_detected"
+    ],
+    "title": "NoticeForm",
+    "type": "object"
+   },
+   "NoticeFormsResponse": {
+    "properties": {
+     "action": {
+      "description": "FORM_CHECK_NEEDED: 초안을 쓸 양식을 찾지 못했다. 원문 첨부를 확인한다",
+      "enum": [
+       "APPLICATION",
+       "BUSINESS_PLAN",
+       "FORM_CHECK_NEEDED"
+      ],
+      "title": "Action",
+      "type": "string"
+     },
+     "forms": {
+      "description": "초안을 쓸 수 있는 신청서·사업계획서",
+      "items": {
+       "$ref": "#/components/schemas/NoticeForm"
+      },
+      "title": "Forms",
+      "type": "array"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "required_documents": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Required Documents",
+      "type": "array"
+     },
+     "sign_yourself": {
+      "description": "직접 서명할 동의서·확인서 이름",
+      "items": {
+       "type": "string"
+      },
+      "title": "Sign Yourself",
+      "type": "array"
+     }
+    },
+    "required": [
+     "notice_id",
+     "action",
+     "required_documents",
+     "forms",
+     "sign_yourself"
+    ],
+    "title": "NoticeFormsResponse",
+    "type": "object"
+   },
    "NoticeListResponse": {
     "properties": {
      "excluded_other_region": {
@@ -1338,6 +4619,36 @@
      "total"
     ],
     "title": "NoticeListResponse",
+    "type": "object"
+   },
+   "NoticeQaStats": {
+    "properties": {
+     "no_evidence": {
+      "title": "No Evidence",
+      "type": "integer"
+     },
+     "no_evidence_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "No Evidence Rate"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "no_evidence",
+     "no_evidence_rate"
+    ],
+    "title": "NoticeQaStats",
     "type": "object"
    },
    "NoticeRelatedResponse": {
@@ -1436,6 +4747,33 @@
      "text"
     ],
     "title": "NoticeSection",
+    "type": "object"
+   },
+   "NoticeSpansResponse": {
+    "description": "N-03 근거 위치. 문서용 모델이다(health.py 머리말).",
+    "properties": {
+     "evaluation_id": {
+      "title": "Evaluation Id",
+      "type": "string"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "spans": {
+      "items": {
+       "$ref": "#/components/schemas/EvidenceSpan"
+      },
+      "title": "Spans",
+      "type": "array"
+     }
+    },
+    "required": [
+     "notice_id",
+     "evaluation_id",
+     "spans"
+    ],
+    "title": "NoticeSpansResponse",
     "type": "object"
    },
    "NoticeSummary": {
@@ -1879,6 +5217,479 @@
     "title": "NoticeVerdict",
     "type": "object"
    },
+   "Observability": {
+    "properties": {
+     "gpu_running": {
+      "description": "아직 연결하지 않아 늘 null",
+      "title": "Gpu Running",
+      "type": "null"
+     },
+     "langfuse": {
+      "$ref": "#/components/schemas/LangfuseStatus"
+     },
+     "langfuse_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Langfuse Url"
+     }
+    },
+    "required": [
+     "langfuse_url",
+     "langfuse",
+     "gpu_running"
+    ],
+    "title": "Observability",
+    "type": "object"
+   },
+   "ParseFormResponse": {
+    "properties": {
+     "forms": {
+      "description": "신청서·사업계획서만. 초안 요청의 form으로 그대로 보낸다",
+      "items": {
+       "$ref": "#/components/schemas/ParsedForm"
+      },
+      "title": "Forms",
+      "type": "array"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "PARSED가 아닐 때만 있다",
+      "title": "Message"
+     },
+     "required_documents": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Required Documents",
+      "type": "array"
+     },
+     "status": {
+      "description": "FAILED: 글자를 읽지 못함. 이때도 HTTP 200이다",
+      "enum": [
+       "PARSED",
+       "NO_FIELDS",
+       "FAILED"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "forms",
+     "required_documents"
+    ],
+    "title": "ParseFormResponse",
+    "type": "object"
+   },
+   "ParsedField": {
+    "properties": {
+     "columns": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "표 칸의 열 이름",
+      "title": "Columns"
+     },
+     "group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "묶음 제목",
+      "title": "Group"
+     },
+     "hint": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "양식에 적힌 작성 안내",
+      "title": "Hint"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "short, choice, narrative, table",
+      "title": "Kind"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "보기 칸의 보기",
+      "title": "Options"
+     },
+     "required": {
+      "default": false,
+      "description": "필수 칸",
+      "title": "Required",
+      "type": "boolean"
+     },
+     "rows": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "표 칸의 행 이름",
+      "title": "Rows"
+     },
+     "section": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "양식 안의 구역 제목",
+      "title": "Section"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     }
+    },
+    "required": [
+     "label",
+     "id"
+    ],
+    "title": "ParsedField",
+    "type": "object"
+   },
+   "ParsedForm": {
+    "properties": {
+     "document_type": {
+      "enum": [
+       "APPLICATION",
+       "BUSINESS_PLAN"
+      ],
+      "title": "Document Type",
+      "type": "string"
+     },
+     "fields": {
+      "items": {
+       "$ref": "#/components/schemas/ParsedField"
+      },
+      "title": "Fields",
+      "type": "array"
+     },
+     "fields_detected": {
+      "title": "Fields Detected",
+      "type": "integer"
+     },
+     "file_name": {
+      "title": "File Name",
+      "type": "string"
+     },
+     "form_id": {
+      "description": "UPLOAD:<파일 해시 12자>:p<서식 번호>",
+      "title": "Form Id",
+      "type": "string"
+     },
+     "format": {
+      "title": "Format",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "required_docs": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Required Docs",
+      "type": "array"
+     },
+     "source": {
+      "const": "USER_UPLOAD",
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "form_id",
+     "notice_id",
+     "name",
+     "file_name",
+     "document_type",
+     "format",
+     "source",
+     "fields",
+     "fields_detected",
+     "required_docs"
+    ],
+    "title": "ParsedForm",
+    "type": "object"
+   },
+   "PathCombineStep": {
+    "properties": {
+     "reason_codes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reason Codes",
+      "type": "array"
+     },
+     "requirements": {
+      "description": "NoticeVerdict.requirements와 같다",
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Requirements",
+      "type": "array"
+     },
+     "rule": {
+      "title": "Rule",
+      "type": "string"
+     },
+     "step": {
+      "const": "COMBINE",
+      "title": "Step",
+      "type": "string"
+     },
+     "verdict": {
+      "enum": [
+       "ELIGIBLE",
+       "NOT_ELIGIBLE",
+       "NEEDS_CHECK"
+      ],
+      "title": "Verdict",
+      "type": "string"
+     }
+    },
+    "required": [
+     "step",
+     "verdict",
+     "reason_codes",
+     "requirements",
+     "rule"
+    ],
+    "title": "PathCombineStep",
+    "type": "object"
+   },
+   "PathConceptStep": {
+    "properties": {
+     "paths": {
+      "items": {
+       "$ref": "#/components/schemas/ConceptPath"
+      },
+      "title": "Paths",
+      "type": "array"
+     },
+     "step": {
+      "const": "CONCEPT",
+      "title": "Step",
+      "type": "string"
+     }
+    },
+    "required": [
+     "step",
+     "paths"
+    ],
+    "title": "PathConceptStep",
+    "type": "object"
+   },
+   "PathDefinitionStep": {
+    "properties": {
+     "broken": {
+      "description": "정의 연결이 끊긴 조건 ID",
+      "items": {
+       "type": "string"
+      },
+      "title": "Broken",
+      "type": "array"
+     },
+     "chain_status": {
+      "enum": [
+       "BROKEN",
+       "GRAPH",
+       "NOT_NEEDED"
+      ],
+      "title": "Chain Status",
+      "type": "string"
+     },
+     "graph_url": {
+      "description": "시각화용 노드·간선을 주는 경로(GET /api/graph/path)",
+      "title": "Graph Url",
+      "type": "string"
+     },
+     "step": {
+      "const": "DEFINITION_LAW",
+      "title": "Step",
+      "type": "string"
+     }
+    },
+    "required": [
+     "step",
+     "chain_status",
+     "broken",
+     "graph_url"
+    ],
+    "title": "PathDefinitionStep",
+    "type": "object"
+   },
+   "PathEvaluateStep": {
+    "properties": {
+     "conditions": {
+      "items": {
+       "$ref": "#/components/schemas/EvaluatedCondition"
+      },
+      "title": "Conditions",
+      "type": "array"
+     },
+     "step": {
+      "const": "EVALUATE",
+      "title": "Step",
+      "type": "string"
+     }
+    },
+    "required": [
+     "step",
+     "conditions"
+    ],
+    "title": "PathEvaluateStep",
+    "type": "object"
+   },
+   "PathInput": {
+    "properties": {
+     "field": {
+      "title": "Field",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value"
+     }
+    },
+    "required": [
+     "field",
+     "value"
+    ],
+    "title": "PathInput",
+    "type": "object"
+   },
+   "PathInputStep": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PathInput"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "step": {
+      "const": "INPUT",
+      "title": "Step",
+      "type": "string"
+     }
+    },
+    "required": [
+     "step",
+     "items"
+    ],
+    "title": "PathInputStep",
+    "type": "object"
+   },
+   "PeriodStatus": {
+    "properties": {
+     "closed": {
+      "title": "Closed",
+      "type": "integer"
+     },
+     "open_no_date": {
+      "title": "Open No Date",
+      "type": "integer"
+     },
+     "open_with_deadline": {
+      "title": "Open With Deadline",
+      "type": "integer"
+     },
+     "other": {
+      "title": "Other",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "open_with_deadline",
+     "open_no_date",
+     "closed",
+     "other"
+    ],
+    "title": "PeriodStatus",
+    "type": "object"
+   },
    "PolishRequest": {
     "properties": {
      "company_facts": {
@@ -1961,6 +5772,296 @@
      "field_id"
     ],
     "title": "PolishRequest",
+    "type": "object"
+   },
+   "PolishResponse": {
+    "description": "다듬지 못하면 규칙으로 채운 칸을 그대로 주고 polish에 까닭을 적는다.",
+    "properties": {
+     "can_example": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "AI 예시를 쓸 수 있는 칸인지. draft 응답에만 있다",
+      "title": "Can Example"
+     },
+     "checks": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/DraftCheck"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "polish=OK일 때만 있다",
+      "title": "Checks"
+     },
+     "columns": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "표 칸의 열 이름",
+      "title": "Columns"
+     },
+     "display": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "화면 이름(모델이 칸을 정리한 양식에만 있다)",
+      "title": "Display"
+     },
+     "example_numbers": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "예시에서 ○○로 바꾼 숫자 수. 있을 때만",
+      "title": "Example Numbers"
+     },
+     "field_id": {
+      "title": "Field Id",
+      "type": "string"
+     },
+     "group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "묶음 제목",
+      "title": "Group"
+     },
+     "hint": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "양식에 적힌 작성 안내",
+      "title": "Hint"
+     },
+     "history": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/FieldHistory"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "검토 모델이 고쳤을 때만 있다",
+      "title": "History"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "short, choice, narrative, table",
+      "title": "Kind"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "needs_confirm": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "검토 모델이 보기를 골랐으면 true",
+      "title": "Needs Confirm"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "AUTO에는 없다",
+      "title": "Note"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "보기 칸의 보기",
+      "title": "Options"
+     },
+     "polish": {
+      "enum": [
+       "OK",
+       "NOT_ALLOWED",
+       "NO_INPUT",
+       "UNAVAILABLE",
+       "EMPTY"
+      ],
+      "title": "Polish",
+      "type": "string"
+     },
+     "removed_numbers": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "입력에 없어 [입력 필요]로 바꾼 숫자. 있을 때만",
+      "title": "Removed Numbers"
+     },
+     "required": {
+      "default": false,
+      "description": "필수 칸",
+      "title": "Required",
+      "type": "boolean"
+     },
+     "rows": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "표 칸의 행 이름",
+      "title": "Rows"
+     },
+     "section": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "양식 안의 구역 제목",
+      "title": "Section"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/FieldSource"
+      },
+      "title": "Sources",
+      "type": "array"
+     },
+     "status": {
+      "description": "AUTO: 입력에서 옮김, EXAMPLE: AI가 쓴 작성 예시, BLANK: 근거가 없어 비움, MANUAL: 직접 입력할 칸",
+      "enum": [
+       "AUTO",
+       "EXAMPLE",
+       "BLANK",
+       "MANUAL"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     }
+    },
+    "required": [
+     "label",
+     "field_id",
+     "status",
+     "text",
+     "sources",
+     "polish"
+    ],
+    "title": "PolishResponse",
+    "type": "object"
+   },
+   "ProcessInfo": {
+    "properties": {
+     "started_at": {
+      "description": "유닉스 초",
+      "title": "Started At",
+      "type": "number"
+     },
+     "uptime_seconds": {
+      "title": "Uptime Seconds",
+      "type": "number"
+     }
+    },
+    "required": [
+     "started_at",
+     "uptime_seconds"
+    ],
+    "title": "ProcessInfo",
     "type": "object"
    },
    "ProfileFact": {
@@ -2304,6 +6405,327 @@
     "title": "ProfileTrackSelection",
     "type": "object"
    },
+   "QueueStatus": {
+    "description": "review_*는 검수 큐가 없으면, reprocess_*는 첨부 추출 보고서가 없으면 null.",
+    "properties": {
+     "reprocess_by_status": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "integer"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reprocess By Status"
+     },
+     "reprocess_pending": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reprocess Pending"
+     },
+     "review_done": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Review Done"
+     },
+     "review_pending": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Review Pending"
+     },
+     "review_total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Review Total"
+     },
+     "unparsed": {
+      "description": "본문 요건을 검수하지 않은 공고 수",
+      "title": "Unparsed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "review_pending",
+     "review_done",
+     "review_total",
+     "reprocess_pending",
+     "reprocess_by_status",
+     "unparsed"
+    ],
+    "title": "QueueStatus",
+    "type": "object"
+   },
+   "ReadyResponse": {
+    "properties": {
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "준비되지 않은 까닭 코드(LOADING, ENGINE_LOAD_FAILED, NO_NOTICES 등). 준비됐으면 null",
+      "title": "Reason"
+     },
+     "status": {
+      "description": "ready면 HTTP 200, not_ready면 503",
+      "enum": [
+       "ready",
+       "not_ready"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "reason"
+    ],
+    "title": "ReadyResponse",
+    "type": "object"
+   },
+   "ReasoningPathResponse": {
+    "description": "E-03 추론 과정. steps는 늘 INPUT → CONCEPT → DEFINITION_LAW → EVALUATE → COMBINE 순서다.",
+    "properties": {
+     "evaluation_id": {
+      "title": "Evaluation Id",
+      "type": "string"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/ResponseMeta"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "steps": {
+      "items": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/PathInputStep"
+        },
+        {
+         "$ref": "#/components/schemas/PathConceptStep"
+        },
+        {
+         "$ref": "#/components/schemas/PathDefinitionStep"
+        },
+        {
+         "$ref": "#/components/schemas/PathEvaluateStep"
+        },
+        {
+         "$ref": "#/components/schemas/PathCombineStep"
+        }
+       ]
+      },
+      "title": "Steps",
+      "type": "array"
+     },
+     "verdict": {
+      "enum": [
+       "ELIGIBLE",
+       "NOT_ELIGIBLE",
+       "NEEDS_CHECK"
+      ],
+      "title": "Verdict",
+      "type": "string"
+     }
+    },
+    "required": [
+     "notice_id",
+     "steps",
+     "verdict",
+     "evaluation_id",
+     "meta"
+    ],
+    "title": "ReasoningPathResponse",
+    "type": "object"
+   },
+   "RegionConcept": {
+    "properties": {
+     "full_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "source=local이면 null(level·parent도 같다)",
+      "title": "Full Name"
+     },
+     "id": {
+      "description": "지역 개념 ID(예: REGION:1100000000)",
+      "title": "Id",
+      "type": "string"
+     },
+     "level": {
+      "description": "그래프에 적힌 행정 단계",
+      "title": "Level"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "parent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "상위 지역 ID",
+      "title": "Parent"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "full_name",
+     "level",
+     "parent"
+    ],
+    "title": "RegionConcept",
+    "type": "object"
+   },
+   "RejectedFix": {
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "field_id": {
+      "title": "Field Id",
+      "type": "string"
+     },
+     "why": {
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "field_id",
+     "action",
+     "why"
+    ],
+    "title": "RejectedFix",
+    "type": "object"
+   },
+   "RejectedReview": {
+    "properties": {
+     "errors": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Errors",
+      "type": "array"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "notice_id",
+     "errors"
+    ],
+    "title": "RejectedReview",
+    "type": "object"
+   },
+   "ReportCreatedResponse": {
+    "properties": {
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "note": {
+      "description": "안내 문구",
+      "title": "Note",
+      "type": "string"
+     },
+     "report_id": {
+      "title": "Report Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "report_id",
+     "created_at",
+     "note"
+    ],
+    "title": "ReportCreatedResponse",
+    "type": "object"
+   },
+   "ReportHistory": {
+    "properties": {
+     "at": {
+      "title": "At",
+      "type": "string"
+     },
+     "by": {
+      "description": "처리한 관리자 ID",
+      "title": "By",
+      "type": "string"
+     },
+     "from": {
+      "description": "바꾸기 전 상태",
+      "title": "From",
+      "type": "string"
+     },
+     "to": {
+      "title": "To",
+      "type": "string"
+     }
+    },
+    "required": [
+     "from",
+     "to",
+     "by",
+     "at"
+    ],
+    "title": "ReportHistory",
+    "type": "object"
+   },
    "ReportIn": {
     "properties": {
      "evaluation_id": {
@@ -2347,6 +6769,189 @@
      "kind"
     ],
     "title": "ReportIn",
+    "type": "object"
+   },
+   "ReportListResponse": {
+    "properties": {
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "종류별 수. 공고 필터만 적용한다",
+      "title": "Counts",
+      "type": "object"
+     },
+     "items": {
+      "description": "최근 순",
+      "items": {
+       "$ref": "#/components/schemas/ErrorReportItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "kinds": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "종류 코드 → 화면 이름",
+      "title": "Kinds",
+      "type": "object"
+     },
+     "partial": {
+      "description": "true면 Supabase를 못 읽어 서버 파일의 제보만 있다",
+      "title": "Partial",
+      "type": "boolean"
+     },
+     "status_counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "상태별 수. 공고 필터만 적용한다",
+      "title": "Status Counts",
+      "type": "object"
+     },
+     "statuses": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "상태 코드 → 화면 이름",
+      "title": "Statuses",
+      "type": "object"
+     },
+     "total": {
+      "description": "필터를 적용한 수",
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "counts",
+     "status_counts",
+     "kinds",
+     "statuses",
+     "items",
+     "partial"
+    ],
+    "title": "ReportListResponse",
+    "type": "object"
+   },
+   "ReportUpdatedResponse": {
+    "properties": {
+     "report": {
+      "$ref": "#/components/schemas/ErrorReport"
+     }
+    },
+    "required": [
+     "report"
+    ],
+    "title": "ReportUpdatedResponse",
+    "type": "object"
+   },
+   "ReprocessJobResponse": {
+    "properties": {
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "FAILED일 때만 있다",
+      "title": "Error"
+     },
+     "job_id": {
+      "title": "Job Id",
+      "type": "string"
+     },
+     "notice_ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Notice Ids",
+      "type": "array"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "integer"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "DONE일 때만 있다. 결과별 파일 수: FIXED, STILL_FAILED, SOURCE_MISSING",
+      "title": "Result"
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     },
+     "stage": {
+      "enum": [
+       "FETCH",
+       "EXTRACT",
+       "NORMALIZE"
+      ],
+      "title": "Stage",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "QUEUED",
+       "RUNNING",
+       "DONE",
+       "FAILED",
+       "CANCELLED"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "target_count": {
+      "title": "Target Count",
+      "type": "integer"
+     },
+     "targets_preview": {
+      "description": "대상 앞 20개",
+      "items": {
+       "$ref": "#/components/schemas/ReprocessTarget"
+      },
+      "title": "Targets Preview",
+      "type": "array"
+     },
+     "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "job_id",
+     "stage",
+     "status",
+     "created_at",
+     "updated_at",
+     "run_id",
+     "notice_ids",
+     "target_count",
+     "targets_preview"
+    ],
+    "title": "ReprocessJobResponse",
     "type": "object"
    },
    "ReprocessRequest": {
@@ -2395,6 +7000,123 @@
     "title": "ReprocessRequest",
     "type": "object"
    },
+   "ReprocessTarget": {
+    "properties": {
+     "file": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File"
+     },
+     "notice_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notice Id"
+     },
+     "run": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     }
+    },
+    "required": [
+     "run",
+     "file",
+     "notice_id",
+     "status"
+    ],
+    "title": "ReprocessTarget",
+    "type": "object"
+   },
+   "RequestTotals": {
+    "description": "표본이 없으면 비율·지연은 null.",
+    "properties": {
+     "error_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "5xx 비율(0~1)",
+      "title": "Error Rate"
+     },
+     "errors_4xx": {
+      "title": "Errors 4Xx",
+      "type": "integer"
+     },
+     "errors_5xx": {
+      "title": "Errors 5Xx",
+      "type": "integer"
+     },
+     "p50_ms": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "P50 Ms"
+     },
+     "p95_ms": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "P95 Ms"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "errors_5xx",
+     "errors_4xx",
+     "error_rate",
+     "p50_ms",
+     "p95_ms"
+    ],
+    "title": "RequestTotals",
+    "type": "object"
+   },
    "ResponseMeta": {
     "properties": {
      "data_as_of": {
@@ -2437,6 +7159,85 @@
      "disclaimer"
     ],
     "title": "ResponseMeta",
+    "type": "object"
+   },
+   "ReviewDetailResponse": {
+    "properties": {
+     "fields": {
+      "description": "고를 수 있는 조건 속성",
+      "items": {
+       "$ref": "#/components/schemas/ReviewField"
+      },
+      "title": "Fields",
+      "type": "array"
+     },
+     "operators": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "description": "속성 종류(kind) → 쓸 수 있는 연산자",
+      "title": "Operators",
+      "type": "object"
+     },
+     "review": {
+      "$ref": "#/components/schemas/ReviewRow"
+     }
+    },
+    "required": [
+     "review",
+     "fields",
+     "operators"
+    ],
+    "title": "ReviewDetailResponse",
+    "type": "object"
+   },
+   "ReviewField": {
+    "properties": {
+     "evaluated": {
+      "description": "판정 규칙이 있는지. 없으면 늘 확인 필요가 된다",
+      "title": "Evaluated",
+      "type": "boolean"
+     },
+     "field": {
+      "title": "Field",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "number",
+       "labels",
+       "text"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     }
+    },
+    "required": [
+     "field",
+     "label",
+     "kind",
+     "unit",
+     "evaluated"
+    ],
+    "title": "ReviewField",
     "type": "object"
    },
    "ReviewIn": {
@@ -2491,6 +7292,868 @@
     "title": "ReviewIn",
     "type": "object"
    },
+   "ReviewIngestResponse": {
+    "properties": {
+     "applied": {
+      "title": "Applied",
+      "type": "integer"
+     },
+     "ingested_at": {
+      "title": "Ingested At",
+      "type": "string"
+     },
+     "note": {
+      "description": "안내 문구",
+      "title": "Note",
+      "type": "string"
+     },
+     "queue_rows": {
+      "title": "Queue Rows",
+      "type": "integer"
+     },
+     "rejected": {
+      "items": {
+       "$ref": "#/components/schemas/RejectedReview"
+      },
+      "title": "Rejected",
+      "type": "array"
+     },
+     "reloaded": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EngineReloadResponse"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "reload=false이거나 엔진이 없으면 null"
+     },
+     "unreviewed_logic_omitted": {
+      "description": "검수하지 않은 논리 묶음을 뺀 공고 ID",
+      "items": {
+       "type": "string"
+      },
+      "title": "Unreviewed Logic Omitted",
+      "type": "array"
+     },
+     "verified": {
+      "title": "Verified",
+      "type": "integer"
+     },
+     "whole_notice_complete": {
+      "title": "Whole Notice Complete",
+      "type": "integer"
+     },
+     "with_logic": {
+      "title": "With Logic",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ingested_at",
+     "queue_rows",
+     "verified",
+     "applied",
+     "rejected",
+     "whole_notice_complete",
+     "with_logic",
+     "unreviewed_logic_omitted",
+     "reloaded",
+     "note"
+    ],
+    "title": "ReviewIngestResponse",
+    "type": "object"
+   },
+   "ReviewListResponse": {
+    "properties": {
+     "auto_tiers": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "검수 전 공고의 자동 분류별 수. 분류가 없으면 키가 'None'이다",
+      "title": "Auto Tiers",
+      "type": "object"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "검수 상태별 수(전체)",
+      "title": "Counts",
+      "type": "object"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ReviewSummary"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "sort": {
+      "enum": [
+       "priority",
+       "rank"
+      ],
+      "title": "Sort",
+      "type": "string"
+     },
+     "stale": {
+      "description": "검수 뒤 원문이 바뀐 공고 수",
+      "title": "Stale",
+      "type": "integer"
+     },
+     "total": {
+      "description": "필터를 적용한 수",
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "counts",
+     "stale",
+     "sort",
+     "auto_tiers",
+     "items"
+    ],
+    "title": "ReviewListResponse",
+    "type": "object"
+   },
+   "ReviewRow": {
+    "additionalProperties": true,
+    "description": "큐 행 그대로. 저장소(파일·Supabase)와 큐를 만든 버전에 따라 여기 없는 키가 더 있을 수 있다(열린 객체).",
+    "properties": {
+     "adjudication_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Adjudication Status"
+     },
+     "deadline": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Deadline"
+     },
+     "detail_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail Url"
+     },
+     "gold_conditions": {
+      "default": [],
+      "description": "검수자가 정한 조건",
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Gold Conditions",
+      "type": "array"
+     },
+     "gold_logic_roots": {
+      "default": [],
+      "description": "조건 사이 AND·OR 묶음",
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Gold Logic Roots",
+      "type": "array"
+     },
+     "is_open": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Open"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "prefill_candidates": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "규칙·모델이 뽑은 조건 후보. 추출 방법에 따라 키가 다르다",
+      "title": "Prefill Candidates"
+     },
+     "review_comment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Review Comment"
+     },
+     "review_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "UNREVIEWED, NEEDS_REVIEW, VERIFIED",
+      "title": "Review Status"
+     },
+     "reviewed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reviewed At"
+     },
+     "reviewer": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reviewer"
+     },
+     "segments": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "원문 구역",
+      "title": "Segments"
+     },
+     "source_field": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Field"
+     },
+     "source_hash": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Hash"
+     },
+     "source_system": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source System"
+     },
+     "source_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "조건 근거 위치의 기준이 되는 원문",
+      "title": "Source Text"
+     },
+     "stale_source": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stale Source"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "whole_notice_conditions_complete": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Whole Notice Conditions Complete"
+     }
+    },
+    "required": [
+     "notice_id"
+    ],
+    "title": "ReviewRow",
+    "type": "object"
+   },
+   "ReviewSavedResponse": {
+    "properties": {
+     "errors": {
+      "description": "늘 빈 목록. 문제가 있으면 422로 답한다",
+      "items": {
+       "type": "string"
+      },
+      "title": "Errors",
+      "type": "array"
+     },
+     "review": {
+      "$ref": "#/components/schemas/ReviewRow"
+     }
+    },
+    "required": [
+     "review",
+     "errors"
+    ],
+    "title": "ReviewSavedResponse",
+    "type": "object"
+   },
+   "ReviewSummary": {
+    "description": "목록 한 줄. 큐 행에 값이 없으면 null.",
+    "properties": {
+     "adjudication_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Adjudication Status"
+     },
+     "auto_tier": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "자동 분류: RED, YELLOW, GREEN",
+      "title": "Auto Tier"
+     },
+     "d_day": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "D Day"
+     },
+     "deadline": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Deadline"
+     },
+     "fetched_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fetched At"
+     },
+     "is_open": {
+      "title": "Is Open",
+      "type": "boolean"
+     },
+     "n_conditions": {
+      "title": "N Conditions",
+      "type": "integer"
+     },
+     "n_prefill": {
+      "description": "사전 채움 후보 수",
+      "title": "N Prefill",
+      "type": "integer"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "priority_rank": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Priority Rank"
+     },
+     "priority_reasons": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Priority Reasons"
+     },
+     "review_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "UNREVIEWED, NEEDS_REVIEW, VERIFIED",
+      "title": "Review Status"
+     },
+     "reviewed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reviewed At"
+     },
+     "reviewer": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reviewer"
+     },
+     "service_rank": {
+      "description": "sort=priority 순위(1부터)",
+      "title": "Service Rank",
+      "type": "integer"
+     },
+     "source_system": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source System"
+     },
+     "stale_source": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stale Source"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "view_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "View Count"
+     }
+    },
+    "required": [
+     "notice_id",
+     "title",
+     "source_system",
+     "is_open",
+     "deadline",
+     "priority_rank",
+     "priority_reasons",
+     "review_status",
+     "adjudication_status",
+     "reviewer",
+     "reviewed_at",
+     "stale_source",
+     "d_day",
+     "fetched_at",
+     "view_count",
+     "service_rank",
+     "n_prefill",
+     "n_conditions",
+     "auto_tier"
+    ],
+    "title": "ReviewSummary",
+    "type": "object"
+   },
+   "RouteStats": {
+    "properties": {
+     "avg_ms": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Ms"
+     },
+     "errors_4xx": {
+      "title": "Errors 4Xx",
+      "type": "integer"
+     },
+     "errors_5xx": {
+      "title": "Errors 5Xx",
+      "type": "integer"
+     },
+     "method": {
+      "title": "Method",
+      "type": "string"
+     },
+     "p50_ms": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "P50 Ms"
+     },
+     "p95_ms": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "P95 Ms"
+     },
+     "requests": {
+      "title": "Requests",
+      "type": "integer"
+     },
+     "route": {
+      "title": "Route",
+      "type": "string"
+     }
+    },
+    "required": [
+     "method",
+     "route",
+     "requests",
+     "errors_4xx",
+     "errors_5xx",
+     "p50_ms",
+     "p95_ms",
+     "avg_ms"
+    ],
+    "title": "RouteStats",
+    "type": "object"
+   },
+   "RrfWeights": {
+    "properties": {
+     "k": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "K"
+     },
+     "w_bm25": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "W Bm25"
+     },
+     "w_dense": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "W Dense"
+     }
+    },
+    "required": [
+     "k",
+     "w_bm25",
+     "w_dense"
+    ],
+    "title": "RrfWeights",
+    "type": "object"
+   },
+   "SavedCondition": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "kind"
+    ],
+    "title": "SavedCondition",
+    "type": "object"
+   },
+   "SavedNotice": {
+    "properties": {
+     "deadline": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Deadline"
+     },
+     "known": {
+      "description": "공고 데이터에 있는 공고인지",
+      "title": "Known",
+      "type": "boolean"
+     },
+     "memo": {
+      "description": "없으면 빈 글자",
+      "title": "Memo",
+      "type": "string"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "organization": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Organization"
+     },
+     "saved_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Saved At"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "stage": {
+      "enum": [
+       "saved",
+       "preparing",
+       "submitted",
+       "selected",
+       "rejected"
+      ],
+      "title": "Stage",
+      "type": "string"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "공고 데이터에 없으면 null(deadline·source·organization도 같다)",
+      "title": "Title"
+     }
+    },
+    "required": [
+     "notice_id",
+     "saved_at",
+     "title",
+     "deadline",
+     "source",
+     "organization",
+     "known",
+     "stage",
+     "memo"
+    ],
+    "title": "SavedNotice",
+    "type": "object"
+   },
+   "SavedNoticeListResponse": {
+    "properties": {
+     "items": {
+      "description": "저장한 순서",
+      "items": {
+       "$ref": "#/components/schemas/SavedNotice"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total"
+    ],
+    "title": "SavedNoticeListResponse",
+    "type": "object"
+   },
    "SavedPatchIn": {
     "properties": {
      "memo": {
@@ -2527,6 +8190,175 @@
      }
     },
     "title": "SavedPatchIn",
+    "type": "object"
+   },
+   "SavedPatchResponse": {
+    "properties": {
+     "memo": {
+      "title": "Memo",
+      "type": "string"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "stage": {
+      "enum": [
+       "saved",
+       "preparing",
+       "submitted",
+       "selected",
+       "rejected"
+      ],
+      "title": "Stage",
+      "type": "string"
+     }
+    },
+    "required": [
+     "notice_id",
+     "stage",
+     "memo"
+    ],
+    "title": "SavedPatchResponse",
+    "type": "object"
+   },
+   "SavedToggleResponse": {
+    "properties": {
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "saved": {
+      "description": "넣었으면 true, 뺐으면 false",
+      "title": "Saved",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "notice_id",
+     "saved"
+    ],
+    "title": "SavedToggleResponse",
+    "type": "object"
+   },
+   "SkippedField": {
+    "properties": {
+     "field_id": {
+      "title": "Field Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "field_id",
+     "label",
+     "reason"
+    ],
+    "title": "SkippedField",
+    "type": "object"
+   },
+   "SourceAge": {
+    "properties": {
+     "age_hours": {
+      "title": "Age Hours",
+      "type": "number"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "stale": {
+      "title": "Stale",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "source",
+     "age_hours",
+     "stale"
+    ],
+    "title": "SourceAge",
+    "type": "object"
+   },
+   "SourceStatus": {
+    "properties": {
+     "in_service": {
+      "title": "In Service",
+      "type": "boolean"
+     },
+     "last_run": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LastRun"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "last_success_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Success At"
+     },
+     "source": {
+      "enum": [
+       "BIZINFO",
+       "KSTARTUP",
+       "G2B"
+      ],
+      "title": "Source",
+      "type": "string"
+     },
+     "stale": {
+      "title": "Stale",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "source",
+     "in_service",
+     "last_success_at",
+     "last_run",
+     "stale"
+    ],
+    "title": "SourceStatus",
+    "type": "object"
+   },
+   "SourceTerms": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "terms_url": {
+      "title": "Terms Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "source",
+     "name",
+     "terms_url"
+    ],
+    "title": "SourceTerms",
     "type": "object"
    },
    "StatusIn": {
@@ -2599,6 +8431,72 @@
     "title": "SupportHistoryRecord",
     "type": "object"
    },
+   "TableShape": {
+    "properties": {
+     "capacity": {
+      "description": "쓸 수 있는 행 수",
+      "title": "Capacity",
+      "type": "integer"
+     },
+     "columns": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Columns",
+      "type": "array"
+     },
+     "rows": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "행 이름. 정해진 행이 없으면 null",
+      "title": "Rows"
+     },
+     "skip": {
+      "description": "채울 수 없는 열 번호(0부터)",
+      "items": {
+       "type": "integer"
+      },
+      "title": "Skip",
+      "type": "array"
+     }
+    },
+    "required": [
+     "columns",
+     "rows",
+     "capacity",
+     "skip"
+    ],
+    "title": "TableShape",
+    "type": "object"
+   },
+   "ThreadDeletedResponse": {
+    "properties": {
+     "deleted": {
+      "const": true,
+      "title": "Deleted",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "deleted"
+    ],
+    "title": "ThreadDeletedResponse",
+    "type": "object"
+   },
    "ThreadIn": {
     "properties": {
      "notice_title": {
@@ -2636,6 +8534,20 @@
     "title": "ThreadIn",
     "type": "object"
    },
+   "ThreadsClearedResponse": {
+    "properties": {
+     "deleted": {
+      "const": true,
+      "title": "Deleted",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "deleted"
+    ],
+    "title": "ThreadsClearedResponse",
+    "type": "object"
+   },
    "UnparsedExcerpt": {
     "properties": {
      "chunk_id": {
@@ -2664,6 +8576,21 @@
      "text"
     ],
     "title": "UnparsedExcerpt",
+    "type": "object"
+   },
+   "UnsubscribedResponse": {
+    "description": "이미 꺼져 있어도 같은 응답이다.",
+    "properties": {
+     "unsubscribed": {
+      "const": true,
+      "title": "Unsubscribed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "unsubscribed"
+    ],
+    "title": "UnsubscribedResponse",
     "type": "object"
    },
    "UploadedField": {
@@ -3038,9 +8965,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Admin Monitoring Api Admin Monitoring Get",
-         "type": "object"
+         "$ref": "#/components/schemas/MonitoringResponse"
         }
        }
       },
@@ -3179,9 +9104,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response List Reports Api Admin Reports Get",
-         "type": "object"
+         "$ref": "#/components/schemas/ReportListResponse"
         }
        }
       },
@@ -3265,9 +9188,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Update Report Api Admin Reports  Report Id  Patch",
-         "type": "object"
+         "$ref": "#/components/schemas/ReportUpdatedResponse"
         }
        }
       },
@@ -3343,9 +9264,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Admin Reprocess Api Admin Reprocess Post",
-         "type": "object"
+         "$ref": "#/components/schemas/ReprocessJobResponse"
         }
        }
       },
@@ -3420,9 +9339,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Admin Reprocess Status Api Admin Reprocess  Job Id  Get",
-         "type": "object"
+         "$ref": "#/components/schemas/ReprocessJobResponse"
         }
        }
       },
@@ -3608,9 +9525,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response List Reviews Api Admin Reviews Get",
-         "type": "object"
+         "$ref": "#/components/schemas/ReviewListResponse"
         }
        }
       },
@@ -3687,9 +9602,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Ingest Reviews Api Admin Reviews Ingest Post",
-         "type": "object"
+         "$ref": "#/components/schemas/ReviewIngestResponse"
         }
        }
       },
@@ -3755,9 +9668,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Reload Reviews Api Admin Reviews Reload Post",
-         "type": "object"
+         "$ref": "#/components/schemas/EngineReloadResponse"
         }
        }
       },
@@ -3831,9 +9742,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Get Review Api Admin Reviews  Notice Id  Get",
-         "type": "object"
+         "$ref": "#/components/schemas/ReviewDetailResponse"
         }
        }
       },
@@ -3915,9 +9824,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Save Review Api Admin Reviews  Notice Id  Put",
-         "type": "object"
+         "$ref": "#/components/schemas/ReviewSavedResponse"
         }
        }
       },
@@ -3983,9 +9890,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Admin Status Api Admin Status Get",
-         "type": "object"
+         "$ref": "#/components/schemas/AdminStatusResponse"
         }
        }
       },
@@ -4028,9 +9933,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Unsubscribe Api Alerts Unsubscribe Post",
-         "type": "object"
+         "$ref": "#/components/schemas/UnsubscribedResponse"
         }
        }
       },
@@ -4105,9 +10008,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Draft Api Applications Draft Post",
-         "type": "object"
+         "$ref": "#/components/schemas/DraftResponse"
         }
        }
       },
@@ -4182,9 +10083,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Example Api Applications Draft Example Post",
-         "type": "object"
+         "$ref": "#/components/schemas/ExampleResponse"
         }
        }
       },
@@ -4247,11 +10146,22 @@
     "responses": {
      "200": {
       "content": {
-       "application/json": {
-        "schema": {}
+       "application/octet-stream": {
+        "schema": {
+         "format": "binary",
+         "type": "string"
+        }
        }
       },
-      "description": "Successful Response"
+      "description": "채운 양식 파일(HWPX)",
+      "headers": {
+       "x-fill-report": {
+        "description": "URL 인코딩한 JSON: {filled: 채운 칸 수, rebuilt: 표로 다시 만들었는지, skipped: 채우지 못한 칸 id}",
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
      },
      "422": {
       "content": {
@@ -4313,9 +10223,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Fill Preview Api Applications Draft Fill Preview Post",
-         "type": "object"
+         "$ref": "#/components/schemas/FillPreviewResponse"
         }
        }
       },
@@ -4390,9 +10298,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Polish Api Applications Draft Polish Post",
-         "type": "object"
+         "$ref": "#/components/schemas/PolishResponse"
         }
        }
       },
@@ -4467,9 +10373,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Parse Form Api Applications Forms Parse Post",
-         "type": "object"
+         "$ref": "#/components/schemas/ParseFormResponse"
         }
        }
       },
@@ -4501,9 +10405,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Auth Config Api Auth Config Get",
-         "type": "object"
+         "$ref": "#/components/schemas/AuthConfigResponse"
         }
        }
       },
@@ -4566,11 +10468,13 @@
     "responses": {
      "200": {
       "content": {
-       "application/json": {
-        "schema": {}
+       "text/event-stream": {
+        "schema": {
+         "type": "string"
+        }
        }
       },
-      "description": "Successful Response"
+      "description": "SSE 이벤트 스트림. 이벤트 종류와 필드는 docs/api/CHAT_EVENTS.md"
      },
      "422": {
       "content": {
@@ -4643,9 +10547,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Concepts Api Concepts Get",
-         "type": "object"
+         "$ref": "#/components/schemas/ConceptListResponse"
         }
        }
       },
@@ -4796,9 +10698,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Eligibility Clarify Api Eligibility Clarify Post",
-         "type": "object"
+         "$ref": "#/components/schemas/ClarifyResponse"
         }
        }
       },
@@ -4883,9 +10783,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Eligibility Detail Api Eligibility  Notice Id  Get",
-         "type": "object"
+         "$ref": "#/components/schemas/EligibilityChecksResponse"
         }
        }
       },
@@ -4968,9 +10866,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Eligibility Checks Api Eligibility  Notice Id  Post",
-         "type": "object"
+         "$ref": "#/components/schemas/EligibilityChecksResponse"
         }
        }
       },
@@ -5055,9 +10951,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Eligibility Path Api Eligibility  Notice Id  Path Get",
-         "type": "object"
+         "$ref": "#/components/schemas/ReasoningPathResponse"
         }
        }
       },
@@ -5150,9 +11044,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Graph Path Api Graph Path Get",
-         "type": "object"
+         "$ref": "#/components/schemas/GraphPathResponse"
         }
        }
       },
@@ -5217,9 +11109,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Me Api Me Get",
-         "type": "object"
+         "$ref": "#/components/schemas/MeResponse"
         }
        }
       },
@@ -5294,9 +11184,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Delete Account Api Me Account Delete",
-         "type": "object"
+         "$ref": "#/components/schemas/AccountDeletedResponse"
         }
        }
       },
@@ -5361,9 +11249,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Get Alerts Api Me Alerts Get",
-         "type": "object"
+         "$ref": "#/components/schemas/AlertSettingsResponse"
         }
        }
       },
@@ -5436,9 +11322,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Put Alerts Api Me Alerts Put",
-         "type": "object"
+         "$ref": "#/components/schemas/AlertSettingsResponse"
         }
        }
       },
@@ -5503,9 +11387,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Delete All Api Me Chat Threads Delete",
-         "type": "object"
+         "$ref": "#/components/schemas/ThreadsClearedResponse"
         }
        }
       },
@@ -5568,9 +11450,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response List Threads Api Me Chat Threads Get",
-         "type": "object"
+         "$ref": "#/components/schemas/ChatThreadListResponse"
         }
        }
       },
@@ -5645,9 +11525,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Delete Thread Api Me Chat Threads  Thread Id  Delete",
-         "type": "object"
+         "$ref": "#/components/schemas/ThreadDeletedResponse"
         }
        }
       },
@@ -5730,9 +11608,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Save Thread Api Me Chat Threads  Thread Id  Put",
-         "type": "object"
+         "$ref": "#/components/schemas/ChatThread"
         }
        }
       },
@@ -5798,9 +11674,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Delete Condition Api Me Condition Delete",
-         "type": "object"
+         "$ref": "#/components/schemas/MyConditionResponse"
         }
        }
       },
@@ -5864,9 +11738,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Get Condition Api Me Condition Get",
-         "type": "object"
+         "$ref": "#/components/schemas/MyConditionResponse"
         }
        }
       },
@@ -5940,9 +11812,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Put Condition Api Me Condition Put",
-         "type": "object"
+         "$ref": "#/components/schemas/MyConditionResponse"
         }
        }
       },
@@ -6007,9 +11877,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response List Saved Api Me Saved Notices Get",
-         "type": "object"
+         "$ref": "#/components/schemas/SavedNoticeListResponse"
         }
        }
       },
@@ -6084,9 +11952,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Unsave Notice Api Me Saved Notices  Notice Id  Delete",
-         "type": "object"
+         "$ref": "#/components/schemas/SavedToggleResponse"
         }
        }
       },
@@ -6170,9 +12036,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Patch Saved Api Me Saved Notices  Notice Id  Patch",
-         "type": "object"
+         "$ref": "#/components/schemas/SavedPatchResponse"
         }
        }
       },
@@ -6245,9 +12109,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Save Notice Api Me Saved Notices  Notice Id  Put",
-         "type": "object"
+         "$ref": "#/components/schemas/SavedToggleResponse"
         }
        }
       },
@@ -6279,9 +12141,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Meta Api Meta Get",
-         "type": "object"
+         "$ref": "#/components/schemas/MetaResponse"
         }
        }
       },
@@ -6618,9 +12478,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Notice Forms Api Notices  Notice Id  Forms Get",
-         "type": "object"
+         "$ref": "#/components/schemas/NoticeFormsResponse"
         }
        }
       },
@@ -6779,9 +12637,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Create Report Api Notices  Notice Id  Reports Post",
-         "type": "object"
+         "$ref": "#/components/schemas/ReportCreatedResponse"
         }
        }
       },
@@ -6866,9 +12722,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Get Notice Spans Api Notices  Notice Id  Spans Get",
-         "type": "object"
+         "$ref": "#/components/schemas/NoticeSpansResponse"
         }
        }
       },
@@ -6900,9 +12754,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Health Health Get",
-         "type": "object"
+         "$ref": "#/components/schemas/HealthResponse"
         }
        }
       },
@@ -6924,9 +12776,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Health Graph Health Graph Get",
-         "type": "object"
+         "$ref": "#/components/schemas/GraphHealthResponse"
         }
        }
       },
@@ -6948,9 +12798,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Health Index Health Index Get",
-         "type": "object"
+         "$ref": "#/components/schemas/IndexHealthResponse"
         }
        }
       },
@@ -6972,9 +12820,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Health Live Health Live Get",
-         "type": "object"
+         "$ref": "#/components/schemas/LiveResponse"
         }
        }
       },
@@ -6996,9 +12842,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Health Llm Health Llm Get",
-         "type": "object"
+         "$ref": "#/components/schemas/LlmHealthResponse"
         }
        }
       },
@@ -7019,10 +12863,22 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/ReadyResponse"
+        }
        }
       },
       "description": "Successful Response"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReadyResponse"
+        }
+       }
+      },
+      "description": "Service Unavailable"
      }
     },
     "summary": "Health Ready",

@@ -21,6 +21,12 @@ from pydantic import BaseModel, Field
 from ..core.errors import api_error
 from ..dependencies.auth import CurrentUser, get_current_user
 from ..repositories.supabase_rest import SupabaseRest
+from ..schemas.me import (
+    ChatThread,
+    ChatThreadListResponse,
+    ThreadDeletedResponse,
+    ThreadsClearedResponse,
+)
 from .alerts import _db_call, _uid, get_alert_db
 
 router = APIRouter(prefix="/api/me", tags=["chat-threads"])
@@ -50,7 +56,7 @@ def _out(r: dict) -> dict:
             "turns": r.get("turns") or [], "updated_at": r.get("updated_at")}
 
 
-@router.get("/chat-threads")
+@router.get("/chat-threads", responses={200: {"model": ChatThreadListResponse}})
 def list_threads(user: CurrentUser = Depends(get_current_user), db: SupabaseRest = Depends(get_alert_db)) -> dict:
     uid = _uid(user)
     rows = _db_call(lambda: db.select(TABLE, COLS, {"user_id": f"eq.{uid}"}, order="updated_at.desc", limit=THREAD_LIMIT))
@@ -58,7 +64,7 @@ def list_threads(user: CurrentUser = Depends(get_current_user), db: SupabaseRest
     return {"items": items, "total": len(items)}
 
 
-@router.put("/chat-threads/{thread_id}")
+@router.put("/chat-threads/{thread_id}", responses={200: {"model": ChatThread}})
 def save_thread(body: ThreadIn, thread_id: str = Path(..., max_length=100), user: CurrentUser = Depends(get_current_user),
                 db: SupabaseRest = Depends(get_alert_db)) -> dict:
     uid, tid = _uid(user), _check_id(thread_id)
@@ -73,7 +79,7 @@ def save_thread(body: ThreadIn, thread_id: str = Path(..., max_length=100), user
     return _out(saved[0] if saved else {**row, "updated_at": None})
 
 
-@router.delete("/chat-threads/{thread_id}")
+@router.delete("/chat-threads/{thread_id}", responses={200: {"model": ThreadDeletedResponse}})
 def delete_thread(thread_id: str = Path(..., max_length=100), user: CurrentUser = Depends(get_current_user),
                   db: SupabaseRest = Depends(get_alert_db)) -> dict:
     uid, tid = _uid(user), _check_id(thread_id)
@@ -81,7 +87,7 @@ def delete_thread(thread_id: str = Path(..., max_length=100), user: CurrentUser 
     return {"id": tid, "deleted": True}
 
 
-@router.delete("/chat-threads")
+@router.delete("/chat-threads", responses={200: {"model": ThreadsClearedResponse}})
 def delete_all(user: CurrentUser = Depends(get_current_user), db: SupabaseRest = Depends(get_alert_db)) -> dict:
     uid = _uid(user)
     _db_call(lambda: db.delete(TABLE, {"user_id": f"eq.{uid}"}))

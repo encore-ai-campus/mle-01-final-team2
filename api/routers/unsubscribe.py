@@ -17,6 +17,7 @@ from ..core.config import Settings, get_settings
 from ..core.errors import api_error
 from ..core.unsubscribe import read_token
 from ..repositories.supabase_rest import SupabaseRest
+from ..schemas.me import UnsubscribedResponse
 from .alerts import SETTINGS, _db_call, get_alert_db
 
 router = APIRouter(prefix="/api/alerts", tags=["alerts"])
@@ -30,7 +31,7 @@ def _secret(settings: Settings) -> str | None:
     return None
 
 
-@router.post("/unsubscribe")
+@router.post("/unsubscribe", responses={200: {"model": UnsubscribedResponse}})
 def unsubscribe(t: str = Query(..., max_length=120), settings: Settings = Depends(get_settings),
                 db: SupabaseRest = Depends(get_alert_db)) -> dict:
     uid = read_token(t, _secret(settings))

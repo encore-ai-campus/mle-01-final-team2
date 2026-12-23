@@ -5,12 +5,13 @@ from fastapi import APIRouter, Depends
 
 from ..core.config import Settings, get_settings
 from ..dependencies import data_snapshot, get_eligibility_service
+from ..schemas.health import MetaResponse
 from ..services.meta import build_meta
 
 router = APIRouter(prefix="/api", tags=["meta"])
 
 
-@router.get("/meta")
+@router.get("/meta", responses={200: {"model": MetaResponse}})
 def meta(settings: Settings = Depends(get_settings), service=Depends(get_eligibility_service)) -> dict:
     """명세 §2.1 meta와 §3.1 구간 코드표. 로그인 없이 연다. 구간 경계는 API-9 확정 전 임시 기본값."""
     engine = getattr(service, "_engine", None)

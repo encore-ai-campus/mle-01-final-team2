@@ -14,7 +14,7 @@ from fastapi.responses import StreamingResponse
 
 from ..dependencies import get_orchestrator
 from ..dependencies.auth import CurrentUser, get_current_user
-from ..schemas.chat import ChatRequest
+from ..schemas.chat import STREAM_DOC, ChatRequest
 
 router = APIRouter(prefix="/api", tags=["chat"])
 log = logging.getLogger("jiwongak.chat")
@@ -24,7 +24,7 @@ def sse(ev: dict) -> str:
     return f"event: {ev.get('type', 'message')}\ndata: {json.dumps(ev, ensure_ascii=False, default=str)}\n\n"
 
 
-@router.post("/chat")
+@router.post("/chat", response_class=StreamingResponse, responses={200: STREAM_DOC})
 async def chat(req: ChatRequest, request: Request, graph=Depends(get_orchestrator),
                user: CurrentUser = Depends(get_current_user)) -> StreamingResponse:
     from agent.guards import input_guard

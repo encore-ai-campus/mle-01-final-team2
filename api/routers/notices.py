@@ -11,7 +11,7 @@ from ..core.errors import api_error, guard_text
 from ..dependencies import get_eligibility_service, get_notice_service, get_response_meta
 from ..dependencies.auth import CurrentUser, get_current_user
 from ..schemas.common import ResponseMeta
-from ..schemas.notices import NoticeDetail, NoticeListResponse, NoticeRelatedResponse
+from ..schemas.notices import NoticeDetail, NoticeListResponse, NoticeRelatedResponse, NoticeSpansResponse
 from ..services.eligibility import EligibilityService
 from ..services.notices import InvalidRegion, NoticeService
 
@@ -61,7 +61,7 @@ def get_related_notices(notice_id: str, user: CurrentUser = Depends(get_current_
     return NoticeRelatedResponse(**out, meta=meta)
 
 
-@router.get("/notices/{notice_id}/spans")
+@router.get("/notices/{notice_id}/spans", responses={200: {"model": NoticeSpansResponse}})
 def get_notice_spans(notice_id: str, evaluation_id: str = Query(max_length=80), user: CurrentUser = Depends(get_current_user),
                      service: NoticeService = Depends(get_notice_service),
                      elig: EligibilityService = Depends(get_eligibility_service)) -> dict:
