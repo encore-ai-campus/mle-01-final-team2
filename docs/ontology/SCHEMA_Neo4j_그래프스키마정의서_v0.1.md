@@ -107,7 +107,7 @@ flowchart LR
 | `Organization` | `org_id` = `ORG:{해시 12자리}` | `name` | 공고 기관 필드 |
 | `SupportCategory` | `category_id` = `CAT:{출처}:{해시}` | `name`, `source_system` | 공고 분류 필드 |
 
-적재 이력(모든 노드·관계 공통, 2026-12-01): 적재 도구(`tools/sync_graph_neo4j.py`)가 쓸 때 `first_run`(처음 만든 실행 ID)과 `last_run`(마지막으로 쓴 실행 ID)을 붙인다. 실행 ID는 일일 파이프라인 실행 폴더 이름(`YYYYMMDD_HHMMSS`, KST)이다. 그래프 파일에는 없고 비교에서 빼므로 이 둘만 다르면 쓰지 않는다. 이력 도입 전에 올린 것에는 없다. 쓰임: 새로 생긴 것 조회(`--new-since`), 실행분 되돌리기(`--rollback-run`). 자세한 내용은 `docs/LOAD_Neo4j_적재기록_v0.1.md` §16
+적재 이력(모든 노드·관계 공통, 2026-12-01): 적재 도구(`tools/sync_graph_neo4j.py`)가 쓸 때 `first_run`(처음 만든 실행 ID)과 `last_run`(마지막으로 쓴 실행 ID)을 붙인다. 실행 ID는 일일 파이프라인 실행 폴더 이름(`YYYYMMDD_HHMMSS`, KST)이다. 그래프 파일에는 없고 비교에서 빼므로 이 둘만 다르면 쓰지 않는다. 이력 도입 전에 올린 것에는 없다. 쓰임: 새로 생긴 것 조회(`--new-since`), 실행분 되돌리기(`--rollback-run`). 자세한 내용은 `docs/data/LOAD_Neo4j_적재기록_v0.1.md` §16
 
 ### 3.2 조건 속성값 분포 (판정 대상)
 
@@ -149,7 +149,7 @@ flowchart LR
 | 공고 상태 | 검수가 자격 문구 발췌라 `text_requirements=partially_reviewed`. 평가기는 계속 `REQ_UNPARSED`를 붙인다(팀 검토 D-1) |
 | 범위 | 개발용(development) 정답만. 평가용 20건은 넣지 않는다(팀 검토 D-3) |
 
-팀 검토 항목 D-1~D-5는 `docs/RULES_판정_정규화_검토목록_v0.1.md` §4에 있다.
+팀 검토 항목 D-1~D-5는 `docs/architecture/RULES_판정_정규화_검토목록_v0.1.md` §4에 있다.
 
 ---
 
@@ -495,9 +495,9 @@ E1~E3은 지금 데이터로 바로 할 수 있다. E4는 업종 코드표와 �
 | P1 | 추가 법령 개념의 공고 연결 | 정의 10개·개념 6개 적재 완료(2026-11-26), V17 = 2. 공고 조건이 가리키는 개념은 `예비창업자`뿐 | 본문·첨부 요건에서 신청자 유형을 뽑아 `ABOUT`으로 새 개념에 연결 | 새 개념 중 1개 이상이 공고 조건과 이어짐 |
 | P1 | 미매핑 개념 | 완료(2026-11-27) | `일반기업` 개념 추가, Aura 반영 | V9 = 0 (달성) |
 | P1 | 평가기와 그래프 요건 논리 일치 (**완료 2026-11-26**) | 평가기가 요건 단위로 AND/OR를 합친다 | 본문 요건의 그룹 조건(`HAS_CHILD`, NONE_OF·AT_LEAST)도 같은 방식으로 확장 | 전후 판정 9,822,720건 동일 |
-| P1 | 신규 데이터 갱신 | 수집·정리층이 스냅숏 1회. 기준일 고정, 차이 계산·`SUPERSEDES` 없음, 마감 공고가 Aura에 남음 | 설계 `docs/DESIGN_신규데이터_파이프라인과_상위법령_v0.1.md` §3: 실행 폴더 + `LATEST`, 차이 계산(`NEW·CHANGED·UNCHANGED·CLOSED·DISAPPEARED`), 바뀐 공고만 재추출, Notice `version·status`, 요건 `SUPERSEDES`, `--select delta` 부분 적재 | 같은 원천 2회 실행 시 전부 UNCHANGED, V18·V19 = 0 |
-| P1 | 상위 법령 계층 | 법률 22·시행령 22, 상하위 관계·위임 연결 없음, 시행규칙·고시 0 | 설계 `docs/DESIGN_신규데이터_파이프라인과_상위법령_v0.1.md` §4: `law_kind`·`law_master_id`, `ENFORCES`(시행령 제1조 22개 모두 상위 법률명 있음), `DELEGATES_TO`(시행령 조문 76%가 "법 제N조" 참조), `CITES_LAW role`, 고시 수집 | 시행령 22개 모두 `ENFORCES`, 중소기업 규칙 근거가 그래프 조문과 해시 일치 |
-| P2 | 법령 개정 반영 | 현행본만 보유, 판 사이 관계 없음, 부칙 버림 | 설계 `docs/DESIGN_신규데이터_파이프라인과_상위법령_v0.1.md` §4.4·§4.5: 월 1회 일련번호 비교, 판별 노드 + `SUPERSEDES`, 영향 정의 `needs_review` 되돌림, 기준일 판 선택·`law_version_unavailable` | VAL-07 충족 |
+| P1 | 신규 데이터 갱신 | 수집·정리층이 스냅숏 1회. 기준일 고정, 차이 계산·`SUPERSEDES` 없음, 마감 공고가 Aura에 남음 | 설계 `docs/architecture/DESIGN_신규데이터_파이프라인과_상위법령_v0.1.md` §3: 실행 폴더 + `LATEST`, 차이 계산(`NEW·CHANGED·UNCHANGED·CLOSED·DISAPPEARED`), 바뀐 공고만 재추출, Notice `version·status`, 요건 `SUPERSEDES`, `--select delta` 부분 적재 | 같은 원천 2회 실행 시 전부 UNCHANGED, V18·V19 = 0 |
+| P1 | 상위 법령 계층 | 법률 22·시행령 22, 상하위 관계·위임 연결 없음, 시행규칙·고시 0 | 설계 `docs/architecture/DESIGN_신규데이터_파이프라인과_상위법령_v0.1.md` §4: `law_kind`·`law_master_id`, `ENFORCES`(시행령 제1조 22개 모두 상위 법률명 있음), `DELEGATES_TO`(시행령 조문 76%가 "법 제N조" 참조), `CITES_LAW role`, 고시 수집 | 시행령 22개 모두 `ENFORCES`, 중소기업 규칙 근거가 그래프 조문과 해시 일치 |
+| P2 | 법령 개정 반영 | 현행본만 보유, 판 사이 관계 없음, 부칙 버림 | 설계 `docs/architecture/DESIGN_신규데이터_파이프라인과_상위법령_v0.1.md` §4.4·§4.5: 월 1회 일련번호 비교, 판별 노드 + `SUPERSEDES`, 영향 정의 `needs_review` 되돌림, 기준일 판 선택·`law_version_unavailable` | VAL-07 충족 |
 | P1 | Aura에 팀 결정 반영(2026-11-27) | 완료. 저장소와 Aura 노드 30,678·관계 57,631로 같음(§14.3) | `sync_graph_neo4j.py` 비교 → 승인 → `--apply --prune`, 점검 알려진 값 갱신 | 달성 |
 | P1 | 판정기 통합(2026-11-27 추가) | 서비스 `evaluator.py`는 AND·OR만, 정답셋 `label_eval.py`는 NONE_OF·AT_LEAST·3단 트리까지 | `evaluator.py`가 `label_eval.combine`을 쓰게 하고 두 판정기 결과가 같은지 시험 | 정답셋 50쌍에서 두 판정기 결과 같음 |
 | P1 | 정의 → 별표 연결 (**완료 2026-11-27**) | `CITES_LAW`(정의 → 별표) 4건 적재, V25 = 4 | 중소기업 [별표 1] 연결 여부 검수, 별표 본문을 판정 규칙으로 바꿀지 결정 | V25 = 4 이상 |
@@ -631,7 +631,7 @@ Condition -ABOUT-> Concept -IS_A*0..2-> Concept -DEFINED_BY-> Definition -CITES_
   - 정의 4개만 골라 비교했다. 새 관계는 4, 노드 속성 변화는 0이었다.
   - 법령 층 전체(노드 2,451 · 관계 2,432)로도 비교했다. 새 관계 4개 말고는 바뀌는 것이 없었다.
   - 내보내기 `manifest.json`도 `CITES_LAW`만 23 → 27로 바뀌었다.
-- **적재(2026-11-27, 승인 후):** 관계 56,995 → 56,999(+4), `CITES_LAW` 23 → 27. 적재 뒤 `check_graph_neo4j.py`는 정상이었다(V25 = 4, 경로 25, V20~V24 = 0). 기록은 `docs/LOAD_Neo4j_적재기록_v0.1.md`에 있다.
+- **적재(2026-11-27, 승인 후):** 관계 56,995 → 56,999(+4), `CITES_LAW` 23 → 27. 적재 뒤 `check_graph_neo4j.py`는 정상이었다(V25 = 4, 경로 25, V20~V24 = 0). 기록은 `docs/data/LOAD_Neo4j_적재기록_v0.1.md`에 있다.
 - 별표 본문(업종 목록, 매출 기준 표)을 판정 규칙으로 바꾸는 일은 따로 한다. 지금은 **근거 표시**까지만 하고, 업종 제외는 확인 필요로 둔다.
 
 ### 13.5 3값 판정 정확성 (⑤)
@@ -724,10 +724,10 @@ Condition -ABOUT-> Concept -IS_A*0..2-> Concept -DEFINED_BY-> Definition -CITES_
 
 | 기준 | 문서 |
 |---|---|
-| 조건 의미(속성·연산자·값·기준일·부정) | `docs/CONDITION_GOLDSET_V11_SEMANTICS.md` |
-| 검수 절차와 판단 기준 | `docs/CONDITION_GOLDSET_REVIEW_GUIDE_V1.md` |
-| 요건 정규화·프로필 판정 라벨 | `docs/GOLDSET_라벨링_가이드_v0.1.md` |
-| 판정 규칙 해석(팀 결정 대상) | `docs/RULES_판정_정규화_검토목록_v0.1.md`, `docs/MEETING_판정규칙_결정시트_2026-11-27.md` |
+| 조건 의미(속성·연산자·값·기준일·부정) | `docs/condition/CONDITION_GOLDSET_V11_SEMANTICS.md` |
+| 검수 절차와 판단 기준 | `docs/condition/CONDITION_GOLDSET_REVIEW_GUIDE_V1.md` |
+| 요건 정규화·프로필 판정 라벨 | `docs/guides/GOLDSET_라벨링_가이드_v0.1.md` |
+| 판정 규칙 해석(팀 결정 대상) | `docs/architecture/RULES_판정_정규화_검토목록_v0.1.md`, `docs/meetings/MEETING_판정규칙_결정시트_2026-11-27.md` |
 | 부정 표현 한 곳(`NONE_OF`는 요건·그룹 논리에만) | 온톨로지 설계서 §4.3 |
 
 **검수 계획**
@@ -776,7 +776,7 @@ Condition -ABOUT-> Concept -IS_A*0..2-> Concept -DEFINED_BY-> Definition -CITES_
 |---|---|
 | 스키마 정의서의 숫자(§0, §6.2, §13.2, §14.3) | 위 점검 기록 |
 | Cypher 점검 쿼리(부록 A) | 같은 쿼리를 `tools/check_graph_neo4j.py`가 실행. 기록에 쿼리별 결과 |
-| 적재 결과 | `docs/LOAD_Neo4j_적재기록_v0.1.md`(적재마다 dry-run 비교와 적재 후 점검) |
+| 적재 결과 | `docs/data/LOAD_Neo4j_적재기록_v0.1.md`(적재마다 dry-run 비교와 적재 후 점검) |
 | 판정 정확성 | `python tools/goldset_check.py rules`(정답셋 라벨은 로컬 전용) |
 | SQL 대비 | `data/eval/compare_sql_graph_20261127_aura.json`, `data/eval/compare_sql_graph_20261127_local.json`(11-25: `compare_sql_graph_20261125.json`), `data/eval/query_size_compare.json` |
 

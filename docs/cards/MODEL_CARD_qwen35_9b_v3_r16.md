@@ -2,7 +2,7 @@
 
 - 작성: 2026-12-21. 근거 문서의 숫자를 한 장으로 모았다. 새 측정은 없다
 - 상태: 운영 사용 중(2026-12-15부터 RunPod A5000 vLLM). 학습·채택은 사용자 결정, **팀 검토 전**
-- 근거: [v3 학습·비교](../EVAL_Qwen35_9B_v3_QLoRA_20261211.md), [gold24 학습·환경](../TRAINING_Qwen35_9B_QLoRA_20261211.md), [실험 종합](../EXPERIMENT_모델_학습_평가_종합_20261211.md), [포트폴리오 평가 v0.2](../PORTFOLIO_취업용_평가_v0.2.md)
+- 근거: [v3 학습·비교](../evaluation/EVAL_Qwen35_9B_v3_QLoRA_20261211.md), [gold24 학습·환경](../evaluation/TRAINING_Qwen35_9B_QLoRA_20261211.md), [실험 종합](../evaluation/EXPERIMENT_모델_학습_평가_종합_20261211.md), [포트폴리오 평가 v0.2](../portfolio/PORTFOLIO_취업용_평가_v0.2.md)
 
 ## 하는 일과 하지 않는 일
 

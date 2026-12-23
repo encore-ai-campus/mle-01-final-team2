@@ -1026,7 +1026,7 @@ def forbidden_output(text: str) -> bool:
     return False
 
 
-# 2026-12-22: 모델 출력이 손상된 문장(장애 골든셋 M07). docs/EVAL_깨진설명_판별기준_후보_20261217.md의 C2~C5를 문장 단위로 옮겼다.
+# 2026-12-22: 모델 출력이 손상된 문장(장애 골든셋 M07). docs/evaluation/EVAL_깨진설명_판별기준_후보_20261217.md의 C2~C5를 문장 단위로 옮겼다.
 # C1(한글 비율 30% 미만)은 영어로 답한 정상 문장까지 막아 쓰지 않고, 대신 인코딩이 깨진 라틴 글자 뭉치를 본다.
 _GARBLED = re.compile(
     r"[\ufffd\x00-\x08\x0b\x0c\x0e-\x1f]|\\u[0-9a-fA-F]{4}|"                    # C3 글자 깨짐

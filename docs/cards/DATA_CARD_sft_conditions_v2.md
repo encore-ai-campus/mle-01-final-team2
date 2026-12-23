@@ -2,7 +2,7 @@
 
 - 작성: 2026-11-30 · 상태: **사용자 결정(2026-11-29, 팀 검토 전)**. 정답 v1.2 정규화·은 라벨 사용은 팀 검토에서 바뀔 수 있다. 바뀌면 아래 §8대로 다시 만든다
 - 앞 버전: `docs/cards/DATA_CARD_sft_conditions_v1.md`(정답 v1.1). 목적·형식·시험 공고는 같고, **정답 표기 관례와 은 라벨 묶음**이 다르다
-- 결정 근거: `docs/DECISIONS_조건정답_v1.2_정책1.2.0_v0.1.md`(D1~D9) · 학습 안내 `docs/GUIDE_Qwen_QLoRA_학습_v0.1.md`
+- 결정 근거: `docs/condition/DECISIONS_조건정답_v1.2_정책1.2.0_v0.1.md`(D1~D9) · 학습 안내 `docs/guides/GUIDE_Qwen_QLoRA_학습_v0.1.md`
 
 ## 1. 목적
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """무료 등급 DB 일시 정지 방지용 읽기 질의. GitHub Actions `db-keepalive`가 하루 한 번 돌린다.
 
-- Supabase Free는 7일 동안 DB 활동이 적으면 멈추고, Aura Free도 오래 쓰지 않으면 멈춘다(docs/GUIDE_배포점검_v0.1.md §7).
+- Supabase Free는 7일 동안 DB 활동이 적으면 멈추고, Aura Free도 오래 쓰지 않으면 멈춘다(docs/guides/GUIDE_배포점검_v0.1.md §7).
 - **읽기만 한다.** Supabase는 `ingest_runs`(개인 정보 없는 수집 기록 표)에서 id 1개, Aura는 Notice 건수 1번.
 - 비밀 값이 없으면 그 대상은 건너뛴다(SKIPPED). 계정 이전 전에도 작업이 실패로 남지 않게 하려는 것이다.
 - 출력에는 대상 이름·상태·걸린 시간만 남긴다. 주소·키·응답 본문은 찍지 않는다.

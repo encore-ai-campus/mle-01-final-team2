@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 알림 메일을 서버에서 보낸다(tools/send_alerts.py, 2026-12-02 사용자 결정·팀 검토 전). 안내: docs/GUIDE_SES_메일발송_v0.1.md
+# 알림 메일을 서버에서 보낸다(tools/send_alerts.py, 2026-12-02 사용자 결정·팀 검토 전). 안내: docs/guides/GUIDE_SES_메일발송_v0.1.md
 #
 #   bash deploy/aws/send_alerts.sh                  # 건수만 본다(--dry-run, 메일·기록 없음)
 #   bash deploy/aws/send_alerts.sh --send           # SES로 보내고 alert_deliveries에 남긴다

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """SQL 대 그래프 비교 측정: 지역 계층 판정(질문 유형 `hierarchy`)과 정의→법령 경로(`definition`)를 같은 스냅샷에서 잰다.
 
-측정 방법은 docs/BASELINE_SQL_벡터RAG_측정방법_KPI산정근거_v0.1.md를 따른다. 구성:
+측정 방법은 docs/evaluation/BASELINE_SQL_벡터RAG_측정방법_KPI산정근거_v0.1.md를 따른다. 구성:
   A    SQL 필터        사용자 지역과 조건 지역이 같은 값일 때만 충족(계층 없음)
   A2   SQL + 폐쇄 테이블  사전에 계산한 (지역, 상위 지역, hop) 테이블을 조인
   A3   SQL 재귀 CTE     질의 시점에 계층 간선(`WITHIN`·`MEMBER_OF`)을 재귀로 따라감(폐쇄 테이블 없음)

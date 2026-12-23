@@ -1,4 +1,4 @@
-"""보안 점검(2026-12-02, docs/SECURITY_점검보고서_v0.1.md)에서 고친 것의 시험. 네트워크·로컬 데이터 없이 돈다.
+"""보안 점검(2026-12-02, docs/reviews/SECURITY_점검보고서_v0.1.md)에서 고친 것의 시험. 네트워크·로컬 데이터 없이 돈다.
 
 실행: python -m unittest tests.test_security_hardening -v
 """

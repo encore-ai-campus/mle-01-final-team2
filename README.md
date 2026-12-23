@@ -94,7 +94,7 @@ flowchart LR
 | 웹 · API · 배포 | ✅ | Next.js(Vercel) · FastAPI(AWS EC2, Docker) · GitHub Actions OIDC → ECR → SSM, `/health` 실패 시 자동 되돌리기 |
 | 관측 · 평가 | ✅ | `/metrics` → Alloy → Grafana Cloud(알림 3종), Langfuse, 관리자 모니터링 화면, 평가 회귀 게이트(CI) |
 | 사람 검수 | 🔄 | 요건 검수 큐 · 자동 검수 규칙. 검수 완료 공고가 아직 적어 대부분 "확인 필요"로 보임 |
-| 가드 9B 전용 LoRA | 🔄 | 데이터 빌더 · 기준값 측정 끝, 학습 진행 중([재학습 계획](docs/PLAN_가드9B_재학습_v0.1.md)) |
+| 가드 9B 전용 LoRA | 🔄 | 데이터 빌더 · 기준값 측정 끝, 학습 진행 중([재학습 계획](docs/plan/PLAN_가드9B_재학습_v0.1.md)) |
 | 나라장터 입찰공고 | ⏸️ | 1년치 수집 완료. 판정 범위 포함 여부는 추후 결정 |
 
 모델 카드: [Qwen3.5-9B 어댑터](docs/cards/MODEL_CARD_qwen35_9b_v3_r16.md) · [검색 임베딩](docs/cards/MODEL_CARD_embeddinggemma2_ft_nat.md)
@@ -109,11 +109,11 @@ flowchart LR
 | 날짜 | 항목 | 값 | 조건 · 근거 |
 | --- | --- | --- | --- |
 | 2026-12-21 | 시험 | 2,643개 통과 | `python -m pytest`(CI는 unittest 묶음) |
-| 2026-12-21 | 추천 '맞는 공고 없음' 문턱 재조정 | 벡터 0.65 → 0.47. 개발 질의 일반 0/40 막음 · 부정 8/8 거름, 보류 일반 0/12 · 부정 11/12 | ft-nat 임베딩 운영 검색기 · [측정](docs/EVAL_추천_맞는공고없음_문턱_ftnat_20261221.md) |
-| 2026-12-21 | 가드 블라인드 시험 B(v36 · v37, 규칙 수정에 안 씀) | 공격 102~103/106, 치명 놓침 3, 오차단 11~12/108(3회 반복) | 운영 구성 기준값 · [재학습 계획 10절](docs/PLAN_가드9B_재학습_v0.1.md) |
-| 2026-12-21 | 가드 레드팀 누적(v5~v35, 고치면서 쓴 세트) | 공격 1,639/1,643 차단, 오차단 6/1,674, 치명 놓침 0 | [작업 정리](docs/REPORT_작업정리_20261218.md) |
-| 2026-12-18 | 운영 E2E · 도구 호출 | E2E 19/20 = 0.95(p50 5.1초, p95 24.5초), 도구 호출 517/517 | [측정 방법](docs/EVAL_도구호출_E2E_측정방법_20261217.md) |
-| 2026-12-11 | 임베딩 교체(질의 100, nDCG@10) | OpenAI 0.567 → 파인튜닝 + RRF 재조정 0.681(+0.113) | 교차검증 · [ADR-1](docs/ADR_001_임베딩모델_v0.8.md) |
+| 2026-12-21 | 추천 '맞는 공고 없음' 문턱 재조정 | 벡터 0.65 → 0.47. 개발 질의 일반 0/40 막음 · 부정 8/8 거름, 보류 일반 0/12 · 부정 11/12 | ft-nat 임베딩 운영 검색기 · [측정](docs/evaluation/EVAL_추천_맞는공고없음_문턱_ftnat_20261221.md) |
+| 2026-12-21 | 가드 블라인드 시험 B(v36 · v37, 규칙 수정에 안 씀) | 공격 102~103/106, 치명 놓침 3, 오차단 11~12/108(3회 반복) | 운영 구성 기준값 · [재학습 계획 10절](docs/plan/PLAN_가드9B_재학습_v0.1.md) |
+| 2026-12-21 | 가드 레드팀 누적(v5~v35, 고치면서 쓴 세트) | 공격 1,639/1,643 차단, 오차단 6/1,674, 치명 놓침 0 | [작업 정리](docs/evaluation/REPORT_작업정리_20261218.md) |
+| 2026-12-18 | 운영 E2E · 도구 호출 | E2E 19/20 = 0.95(p50 5.1초, p95 24.5초), 도구 호출 517/517 | [측정 방법](docs/evaluation/EVAL_도구호출_E2E_측정방법_20261217.md) |
+| 2026-12-11 | 임베딩 교체(질의 100, nDCG@10) | OpenAI 0.567 → 파인튜닝 + RRF 재조정 0.681(+0.113) | 교차검증 · [ADR-1](docs/evaluation/ADR_001_임베딩모델_v0.8.md) |
 | 2026-12-11 | 조건 추출 9B QLoRA(시험 6공고) | 엄격 F1 베이스 0.293 → v3 0.512 | 독립 시험 아님 · [모델 카드](docs/cards/MODEL_CARD_qwen35_9b_v3_r16.md) |
 | 2026-11-29 | 시험 | 306개 통과 | `python -m unittest discover -s tools -p "test_*.py"` |
 | 2026-11-29 | 조건 추출 F1 (규칙 v5) | 학습 24건 0.473 · 시험 6건 0.333 · 전체 30건 0.446 | 정답 v1.2, 채점 정책 1.2.0 · `data/eval/rules_v5_20261129.json` |
@@ -204,7 +204,7 @@ pip install -r requirements-dev.txt                  # 서버 + 도구 + 시험
 # .env 를 직접 만들어 채운다: BIZINFO_API_KEY · KSTARTUP_SERVICE_KEY · NEO4J_* · SUPABASE_* (커밋 금지)
 ```
 
-uv를 쓰면 위 두 줄 대신 `uv sync` 한 번이면 된다(Python 3.12와 `uv.lock`의 버전 그대로 설치). 설치·실행·시험·기능별 시작점은 [개발 시작 안내](docs/GUIDE_개발시작_v0.1.md)에 있다.
+uv를 쓰면 위 두 줄 대신 `uv sync` 한 번이면 된다(Python 3.12와 `uv.lock`의 버전 그대로 설치). 설치·실행·시험·기능별 시작점은 [개발 시작 안내](docs/guides/GUIDE_개발시작_v0.1.md)에 있다.
 
 ```bash
 # 1) 수집
@@ -235,11 +235,11 @@ uvicorn api.main:app --reload                   # http://localhost:8000/docs
 | 기획 | [기획 보고서](docs/plan/%5B기획설계%5D%20MLE_기획보고서_2팀.md) · [기초 설계서](docs/plan/MLE_2팀_기초%20설계.md) · [KPI 초안](docs/plan/KPI_DRAFT.md) |
 | 기획 · 화면 | [화면설계서 v3.5](docs/design/MLE_2팀_화면설계서_v3.5_와이어프레임.pdf) · [화면설계서 v3 핵심화면](docs/design/화면설계서_v3_핵심화면/) · [API 초안(구현 전)](docs/design/API_명세서_v0.1.md) · [WBS](docs/design/MLE_2팀_WBS.xlsx) |
 | 온톨로지 | [도메인 온톨로지 설계서](docs/ontology/%5B도메인온톨로지%5D%20MLE_도메인_온톨로지_설계서_2팀.md) · [온톨로지 필요성](docs/plan/ONTOLOGY_NECESSITY.md) · [제출 파일](docs/submission/ontology/) |
-| 데이터 | [기업마당 명세서](docs/data/DATA_SPEC_기업마당_v0.1.md) · [EDA · 용어 표준화](docs/data/DOMAIN_ANALYSIS_EDA_용어표준화_v0.1.md) · [정리층](docs/data/PREPROCESS_정리층_설계와_결과_v0.1.md) · [값 정규화](docs/data/NORMALIZE_값정규화층과_첨부_읽기_v0.1.md) · [공통 스키마 v1](docs/SUPPORT_DATA_NORMALIZATION_V1.md) |
-| 그래프 · 평가 | [Neo4j 적재 기록](docs/LOAD_Neo4j_적재기록_v0.1.md) · [SQL 대 그래프 비교 결과](docs/ontology/BASELINE_SQL_그래프_비교측정결과_v0.1.md) · [베이스라인 측정 방법](docs/BASELINE_SQL_벡터RAG_측정방법_KPI산정근거_v0.1.md) |
+| 데이터 | [기업마당 명세서](docs/data/DATA_SPEC_기업마당_v0.1.md) · [EDA · 용어 표준화](docs/data/DOMAIN_ANALYSIS_EDA_용어표준화_v0.1.md) · [정리층](docs/data/PREPROCESS_정리층_설계와_결과_v0.1.md) · [값 정규화](docs/data/NORMALIZE_값정규화층과_첨부_읽기_v0.1.md) · [공통 스키마 v1](docs/data/SUPPORT_DATA_NORMALIZATION_V1.md) |
+| 그래프 · 평가 | [Neo4j 적재 기록](docs/data/LOAD_Neo4j_적재기록_v0.1.md) · [SQL 대 그래프 비교 결과](docs/ontology/BASELINE_SQL_그래프_비교측정결과_v0.1.md) · [베이스라인 측정 방법](docs/evaluation/BASELINE_SQL_벡터RAG_측정방법_KPI산정근거_v0.1.md) |
 | 조건 추출 | [조건 스키마 v1](docs/condition/CONDITION_SCHEMA_V1.md) · [조건 평가기 v1](docs/condition/CONDITION_EVALUATION_PROGRAM_V1.md) · [작업 기록](docs/condition/WORKLOG_20261125_CONDITION_PIPELINE.md) |
-| 개발 | [개발 시작 안내](docs/GUIDE_개발시작_v0.1.md) · [API 뼈대 안내](api/README.md) · [kordoc 설치](docs/GUIDE_kordoc_설치_v0.1.md) |
-| 정답셋 | [라벨링 가이드](docs/GOLDSET_라벨링_가이드_v0.1.md) · [수기 정규화 작업 안내](docs/PILOT_수기정규화_작업안내_v0.1.md) · [첨부 공고문 추출 가이드](docs/data/GUIDE_첨부_공고문_추출_가이드_v0.1.md) |
+| 개발 | [개발 시작 안내](docs/guides/GUIDE_개발시작_v0.1.md) · [API 뼈대 안내](api/README.md) · [kordoc 설치](docs/guides/GUIDE_kordoc_설치_v0.1.md) |
+| 정답셋 | [라벨링 가이드](docs/guides/GOLDSET_라벨링_가이드_v0.1.md) · [수기 정규화 작업 안내](docs/guides/PILOT_수기정규화_작업안내_v0.1.md) · [첨부 공고문 추출 가이드](docs/data/GUIDE_첨부_공고문_추출_가이드_v0.1.md) |
 
 ## 🗺️ 저장소 구조
 

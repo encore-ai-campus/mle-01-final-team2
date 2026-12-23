@@ -1,4 +1,4 @@
-"""요건 검수 큐 API(B-3 ②, 설계 docs/DESIGN_요건검수큐_v0.1.md). 관리자만 쓴다(`require_admin`).
+"""요건 검수 큐 API(B-3 ②, 설계 docs/architecture/DESIGN_요건검수큐_v0.1.md). 관리자만 쓴다(`require_admin`).
 
   GET  /api/admin/reviews                 큐 목록(상태·출처·모집 중·검색어 필터). sort=priority(기본: 모집 중·마감 임박 →
                                           조회수 → 최근 수집) 또는 rank(큐를 만들 때 정한 priority_rank)

@@ -36,7 +36,7 @@ BOUNDARY_YEARS = 0.5  # 기준일(공고일·마감일·신청일)이 불명이�
 
 @dataclass(frozen=True)
 class RuleOptions:
-    """판정 규칙 선택지(`docs/MEETING_판정규칙_결정시트_2026-11-27.md`). 기본값은 2026-11-27 팀 회의 결정이다.
+    """판정 규칙 선택지(`docs/meetings/MEETING_판정규칙_결정시트_2026-11-27.md`). 기본값은 2026-11-27 팀 회의 결정이다.
 
     예비창업자 관련(C-1·A-3·D-4)은 신규창업 확장 기능으로 미뤄 회의 전 동작을 그대로 둔다. 선택지별 영향은 `rule_options_impact.py`로 잰다.
     """
@@ -54,7 +54,7 @@ class RuleOptions:
     f1_scope_varies: str = "needs_check"            # F-1(사용자 결정 2026-11-29, 팀 검토 전) '세부 사업별 상이' 공고의 hard 불충족: needs_check | off(그대로 제외)
     g1_kstartup_age_unreviewed: str = "conditional" # G-1(사용자 결정 2026-12-01, 팀 검토 전) 본문 검수 전 K-Startup 구조화 업력 강도:
                                                     #   conditional(본문 업력 문구가 선택지와 어긋날 때만 soft, text_guard.age_mismatch) | soft | hard
-                                                    #   API 업력 선택지와 본문 업력이 달라 잘못 거르던 문제(정답 30건 판정 7,200건 중 438건, docs/REPORT_중간점검_검증_v0.1.md §3-5)
+                                                    #   API 업력 선택지와 본문 업력이 달라 잘못 거르던 문제(정답 30건 판정 7,200건 중 438건, docs/evaluation/REPORT_중간점검_검증_v0.1.md §3-5)
     g3_sme_hierarchy: str = "off"                   # G-3(2026-12-02 실험, 팀 검토 전) 기업 규모 계층 추론: off | on
                                                     #   중소기업 ⊃ 소기업·중기업(중소기업기본법 제2조②), 소기업 ⊃ 소상공인(소상공인기본법 제2조).
                                                     #   on: '중기업+소기업' 나열은 중소기업, 상세 입력 판정으로 중소기업 아님이면 하위 유형 조건도 불충족.

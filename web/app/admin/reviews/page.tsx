@@ -1,5 +1,5 @@
 "use client";
-// 요건 검수 큐 목록(B-3 ②, docs/DESIGN_요건검수큐_v0.1.md). 관리자만 쓴다.
+// 요건 검수 큐 목록(B-3 ②, docs/architecture/DESIGN_요건검수큐_v0.1.md). 관리자만 쓴다.
 // 기본은 검수 효과 순(sort=priority): 모집 중·마감 임박 → 조회수(있을 때) → 최근 수집. '큐 순위'는 큐를 만들 때 정한 priority_rank.
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";

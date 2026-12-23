@@ -4,7 +4,7 @@
 
 - 새 모듈: `tools/evaluate_condition_pipeline_v11.py`. 기존 v1.0의 수치·값 정규화, 최대 일대일 매칭, AST 정규화, Precision/Recall/F1 함수를 재사용한다. v1.0 평가기와 추출·논리 기준선은 수정하지 않았다.
 - 설정: `configs/condition_evaluation_v11_development.json`.
-- 호환성·분모·출력 정책: `docs/CONDITION_EVALUATION_V11_POLICY.md`.
+- 호환성·분모·출력 정책: `docs/condition/CONDITION_EVALUATION_V11_POLICY.md`.
 - 합성 사례 20개: `tests/test_condition_evaluation_v11.py`. 실제 개발용 점수는 계산하지 않았다.
 
 공통 필드 Exact/Partial과 strict TP, 출처·유형·속성별 결과, AST 구조, v1.1 확장 필드의 평가 가능·미지원·미확인 집계, 안전성 오류, 근거 span 진단을 분리했다. v1.0에 없는 구역 시점·예외 효과·복수 근거 등은 정답으로 인정하지 않고 미지원으로 보고한다. 근거 문구의 의미적 적절성은 자동 확정하지 않는다.

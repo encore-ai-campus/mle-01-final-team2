@@ -44,7 +44,7 @@ def _glued_to_name(line: str, at: int) -> bool:
     return at > 0 and bool(_NAME_CHAR.fullmatch(line[at - 1]))
 # 인증·확인서를 발급받아야 성립하는 지위는 certification(CERTIFICATION)이다(설계서 4.3 분류 원칙 O-07, 검토목록 B-7).
 # 사회적경제 기업(사회적기업·마을기업·자활기업과 그 예비)도 지정·인정을 받아야 성립하므로 인증이다
-# (사용자 결정 2026-12-01, 팀 검토 전 — docs/MEETING_조건추출_채점규칙_결정시트_2026-12-01.md 1-2 ①. 같은 날 ②에서 바꿈)
+# (사용자 결정 2026-12-01, 팀 검토 전 — docs/meetings/MEETING_조건추출_채점규칙_결정시트_2026-12-01.md 1-2 ①. 같은 날 ②에서 바꿈)
 CERTIFIED_STATUS = {"여성기업", "장애인기업"} | SOCIAL_ECONOMY
 SIZE_TERMS = {"중소기업", "소상공인", "중견기업", "소기업", "중기업"}  # 규모(company_size)
 # 규모·인증이 아닌 사업 형태(business_type). 정답 v1.1의 BUSINESS_TYPE 값 표기를 따른다(사용자 결정 2026-12-01, 팀 검토 전)

@@ -28,7 +28,7 @@
 - 각 집합의 `reviewed_condition_gold.jsonl`, `reviewed_logic_gold.jsonl`: 검수 반영 도구가 생성하는 정답 산출물. 현재 0건이므로 사람의 검수가 끝나기 전까지 평가 정답으로 사용할 수 없다.
 - 각 집합의 `ingest_report.json`, 상위 `build_report.json`: 검수 상태와 반영 결과를 확인하는 보고 파일.
 
-검수 기준은 `docs/CONDITION_GOLDSET_REVIEW_GUIDE_V1.md`를 따른다. 모든 행은 자동 검수 결과가 아니라 사람의 검토가 필요한 미검수 상태다. 정보가 부족한 상태를 “조건 없음”으로 바꾸지 않는다.
+검수 기준은 `docs/condition/CONDITION_GOLDSET_REVIEW_GUIDE_V1.md`를 따른다. 모든 행은 자동 검수 결과가 아니라 사람의 검토가 필요한 미검수 상태다. 정보가 부족한 상태를 “조건 없음”으로 바꾸지 않는다.
 
 ## 파일별 안내
 
@@ -85,7 +85,7 @@
 - `docs/condition/CONDITION_INPUTS_STAGE_2_1_FINAL.md`: 입력 구성, 대상·보류 집계, 후보 참조 ID 충돌 수정 내역.
 - `docs/condition/CONDITION_EXTRACTION_STAGE_2_2_REPORT.md`, `docs/condition/CONDITION_EXTRACTION_QUALITY_STAGE_2_2.md`: 초기 추출기 및 품질 진단 결과.
 - `docs/condition/CONDITION_LOGIC_STAGE_2_3_REPORT.md`, `docs/condition/CONDITION_LOGIC_RULES_STAGE_2_3.md`: 논리 후보 생성 결과와 적용 규칙.
-- `docs/condition/CONDITION_GOLDSET_STAGE_2_4_REPORT.md`, `docs/CONDITION_GOLDSET_REVIEW_GUIDE_V1.md`: 검수 패킷 구성, 상태, 사람 검수 기준.
+- `docs/condition/CONDITION_GOLDSET_STAGE_2_4_REPORT.md`, `docs/condition/CONDITION_GOLDSET_REVIEW_GUIDE_V1.md`: 검수 패킷 구성, 상태, 사람 검수 기준.
 - `docs/condition/CONDITION_SCHEMA_V1.md`: 공통 조건 스키마 설명.
 - `docs/data/G2B_SUPPORT_COMPATIBILITY_V1.md`: 나라장터 데이터의 호환성 및 원문 미확보 제한.
 

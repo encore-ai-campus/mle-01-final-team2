@@ -251,9 +251,9 @@ Text2Cypher는 자격 질문("34살이면 되는 공고")과 공고 본문 질�
 | G1 | 질의 분해 | 하위 질문 생성 단계 없음. 모든 에이전트가 같은 원 질문을 받음 | plan 노드 뒤에 `decompose`(route 역할, Pydantic 출력 `[{agent, sub_question}]`)를 두고 `_request`가 sub_question을 쓰게 한다. 다홉 평가 문항(⑦ 확대분)으로 분해 전후 정답률 비교 |
 | G2 | Multi-hop 라우팅 | graph_query는 규칙으로 선택되지 않음(모델 분류·강제만). 라우팅 평가셋(`data/eval/routing/v1/cases*.jsonl`)에 graph_query 정답 문항이 0개이고, 거꾸로 eligibility 문항 2개가 모델 분류로 graph_query에 잘못 간 기록이 있다(`data/eval/routing/v1/README.md:44`) | `rule_plan`에 관계 말투(같은 기관·근거 법령·권역·상위 개념) 패턴 추가, 라우팅 평가셋에 graph_query 문항 20개 이상 추가 후 정확도 측정 |
 | G3 | VectorDB–Neo4j 연계 | 연결은 eligibility의 "공고 id → evidence" 한 방향뿐. notice_qa는 그래프 미사용, graph_query 결과 공고 id가 notice_qa로 안 넘어감, 그래프로 검색 범위를 좁히지 않음, 점수 결합 없음 | (a) graph_query의 notice_id 열을 carry로 넘겨 notice_qa 범위로 쓰기(가장 작은 변경) (b) notice_qa 근거 공고 id로 evidence를 불러 출처 카드에 법령 근거 덧붙이기. 둘 다 켬/끔 비교로 측정 |
-| G4 | 재순위화 | 리랭커 코드 기본 끔. 마지막 측정은 2026-12-01(옛 임베딩, bge-reranker-base): nDCG@10 +0.013 이하, 질의당 +6초(`docs/DECISIONS_사용자결정_팀검토전_v0.1.md` EVAL-4). ft-nat(12-11 운영 전환) 뒤에는 재지 않음 | `tools/retrieval_eval.py evaluate`로 ft-nat 기준 rrf vs rrf+rerank를 nDCG@10·Recall@5·지연으로 다시 잰다. 운영 켬 여부는 그 수치로 결정 |
+| G4 | 재순위화 | 리랭커 코드 기본 끔. 마지막 측정은 2026-12-01(옛 임베딩, bge-reranker-base): nDCG@10 +0.013 이하, 질의당 +6초(`docs/adr/DECISIONS_사용자결정_팀검토전_v0.1.md` EVAL-4). ft-nat(12-11 운영 전환) 뒤에는 재지 않음 | `tools/retrieval_eval.py evaluate`로 ft-nat 기준 rrf vs rrf+rerank를 nDCG@10·Recall@5·지연으로 다시 잰다. 운영 켬 여부는 그 수치로 결정 |
 | G5 | 원문 출처 인용 정확도 | reflect는 "인용 id가 근거 목록 안에 있는지"(형식)만 본다. 인용한 청크가 그 문장을 실제로 뒷받침하는지 재는 지표 없음 | done 이벤트의 `cited`·`context`를 로그로 모아 문장–인용 쌍 표본 100개를 사람(또는 판정 모델 + 사람 교차) 채점 → 인용 정밀도·재현율. RAGAS 충실도(⑤)와 따로 보고 |
-| G6 | 근거 문턱 재보정 | `DENSE_MIN=0.56`·`SCOPED_DENSE_MIN=0.30`은 2026-12-04 격자로 정한 값이며 ft-nat 전환(12-11) 전 임베딩 기준. 임베딩이 바뀌면 코사인 분포가 달라진다 | 같은 48문항 격자(`docs/REPORT_공고질의_근거기준값_격자_20261204_v0.1.md` 방법)를 ft-nat으로 재실행, 과잉 거절(⑥)과 함께 보고 |
+| G6 | 근거 문턱 재보정 | `DENSE_MIN=0.56`·`SCOPED_DENSE_MIN=0.30`은 2026-12-04 격자로 정한 값이며 ft-nat 전환(12-11) 전 임베딩 기준. 임베딩이 바뀌면 코사인 분포가 달라진다 | 같은 48문항 격자(`docs/evaluation/REPORT_공고질의_근거기준값_격자_20261204_v0.1.md` 방법)를 ft-nat으로 재실행, 과잉 거절(⑥)과 함께 보고 |
 | G7 | Reflection 고도화 | Reflection은 규칙(outcome·reason_code)만 본다. 답의 질(근거 충분성·질문 충족)을 에이전트 사이에서 다시 보지 않고, 여러 에이전트 답을 합치는 종합 단계도 없다 | 우선 "질문 의도 중 답하지 못한 것" 검사(규칙: notice_qa의 `answer_requirements` 재사용)를 reflect에 넣고, 빠졌으면 notice_qa 재시도 1회. MAX_STEPS 안에서 |
 | G8 | 운영 설정 가시성 | `NOTICE_QA_CRAG`·`RERANKER_MODEL`·`NOTICE_QA_EXPAND` 운영값이 저장소·상태 API에 없음. 평가 결과가 어느 설정인지 추적 어려움 | `orchestrator.describe()` 또는 `retriever.status()`에 crag·reranker·expand·embedding 모델을 노출하고, 평가 기록(MLflow)에 같이 남김 |
 | G9 | graph_query 근거 표시 | 그래프 답은 텍스트 목록뿐이고 실행한 Cypher·경로·행 구조가 이벤트로 나가지 않음 | `retrieval(mode=graph)`에 rows(공개 필드만)·notice_ids를 싣고 화면에 출처 카드로 표시. Cypher 원문은 관측 로그에만 |
@@ -264,7 +264,7 @@ Text2Cypher는 자격 질문("34살이면 되는 공고")과 공고 본문 질�
 
 ## 7. 진행(2026-12-13)
 
-- G3(a) 구현: graph_query 결과의 공고 id를 다음 단계(notice_qa) 범위로 넘긴다(최대 3개). `docs/EVAL_강사피드백_후속측정_20261213.md` 6절
+- G3(a) 구현: graph_query 결과의 공고 id를 다음 단계(notice_qa) 범위로 넘긴다(최대 3개). `docs/evaluation/EVAL_강사피드백_후속측정_20261213.md` 6절
 - G3 점수 결합: 그래프 신호를 RRF 셋째 순위로 섞는 오프라인 실험. nDCG@10 0.686 → 0.710. 운영 반영은 팀 결정. 같은 문서 4절
 - G4 일부: ft-nat 전환 뒤 운영 설정 nDCG@10을 다시 쟀다(0.686, 질문 100개). 리랭커 비교는 아직
 
@@ -274,7 +274,7 @@ Text2Cypher는 자격 질문("34살이면 되는 공고")과 공고 본문 질�
 - G3 점수 결합: 판정 보강 뒤 nDCG@10 0.774 → 0.786(+0.012). 운영에는 `RAG_GRAPH_BOOST`(기본 0 = 끔)로 넣었다
 - G4: ft-nat에서 bge-reranker-base는 −0.031에 질문당 12초. 계속 끈다
 - G7: 답 품질 점검(`agent/answer_check.py`, `ORCH_ANSWER_CHECK`, 기본 끔). 120문항 중 실제로 빠진 것 1건을 다시 찾아 채움
-- 자세한 내용: `docs/EVAL_강사피드백_후속측정_20261213.md` 8~13절
+- 자세한 내용: `docs/evaluation/EVAL_강사피드백_후속측정_20261213.md` 8~13절
 
 ### 진행(2026-12-14 오전)
 
@@ -282,4 +282,4 @@ Text2Cypher는 자격 질문("34살이면 되는 공고")과 공고 본문 질�
 - G3(a): 그래프+내용 질문에서 그래프 단계가 내용 질문 때문에 거절하던 것을 고침. 로컬 API + 실제 Aura로 그래프 3건 → 공고 질의 범위 3건 확인
 - G6: ft-nat에서 0.56은 정상 질문 잘못 거절 47.5% → **0.44로 변경**(12-14 사용자 결정, 팀 검토 전). 0.44는 잘못 거절 0/40, 부정 6/8 거절
 - G7: 새 문항 76개에서 잘못 걸림 10.5%, 다시 찾기가 맞은 답을 바꾼 사례 있음. 기본 끔 유지
-- 자세한 내용: `docs/EVAL_강사피드백_후속측정_20261213.md` 14~18절
+- 자세한 내용: `docs/evaluation/EVAL_강사피드백_후속측정_20261213.md` 14~18절

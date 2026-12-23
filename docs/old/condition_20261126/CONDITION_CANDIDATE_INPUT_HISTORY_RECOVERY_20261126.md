@@ -21,7 +21,7 @@
 
 ## 변경 원인과 의미 검토
 
-`9672433`의 커밋 메시지와 `docs/SUPPORT_DATA_NORMALIZATION_V1.md`는 두 변경을 의도된 정리로 기록한다. `tools/graphrag/extract_req.py`의 `CERTIFIED_STATUS` 분기가 사회적기업·여성기업·장애인기업을 `company_size IS_A`에서 `certification EXISTS`로 옮겼다. 지역 코드표 확대로 빠졌던 시군구 명칭이 `region_loc WITHIN` 후보로 들어왔다. 보고서의 전체 값 후보는 17,211건에서 17,253건으로 증가했다. **v1.1 공통 스키마 확장 코드는 이 입력 생성 경로를 수정하지 않았다.** 커밋 작성자 메타데이터는 있으나 실제 로컬 데이터 재생성 수행자는 독립적으로 확인하지 못했다.
+`9672433`의 커밋 메시지와 `docs/data/SUPPORT_DATA_NORMALIZATION_V1.md`는 두 변경을 의도된 정리로 기록한다. `tools/graphrag/extract_req.py`의 `CERTIFIED_STATUS` 분기가 사회적기업·여성기업·장애인기업을 `company_size IS_A`에서 `certification EXISTS`로 옮겼다. 지역 코드표 확대로 빠졌던 시군구 명칭이 `region_loc WITHIN` 후보로 들어왔다. 보고서의 전체 값 후보는 17,211건에서 17,253건으로 증가했다. **v1.1 공통 스키마 확장 코드는 이 입력 생성 경로를 수정하지 않았다.** 커밋 작성자 메타데이터는 있으나 실제 로컬 데이터 재생성 수행자는 독립적으로 확인하지 못했다.
 
 232건의 전체 비교 목록은 `data/diagnostics/condition_candidate_refs_20261126/reclassified_232.csv`에 있다. 과거 후보 ID, 현재 후보 ID, 두 `legacy_candidate_ref`, 원문 근거와 위치, 값, 과거·현재 규칙/연산자, 자동 검토 플래그를 포함한다. 비평가용 231건은 사회적기업 131, 여성기업 79, 장애인기업 21건이며 나머지 1건은 평가용이어서 ID·참조만 기록했다. 기업 규모와 발급형 지위의 분리는 분류 축상 타당한 방향이다. 다만 원문에 우대 표현이 있는 20건, 법령 표현이 있는 58건, 제외 표현이 있는 1건은 각각 **조건 유형·법령 정의 범위·제외 범위의 사람 검수**가 필요하다. `EXISTS`가 실제 지위 충족을 뜻하는지도 별도 의미 검수 사항이다. 이 자동 검토를 사람 승인으로 보지 않는다.
 

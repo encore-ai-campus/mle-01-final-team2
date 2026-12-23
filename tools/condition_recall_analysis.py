@@ -8,7 +8,7 @@
     TYPE_OR_FIELD      근거는 겹치는데 조건 유형·범주·필드가 다름
     FIELD_ELSEWHERE    같은 공고에 같은 필드 예측은 있으나 근거가 겹치지 않음
     NOT_FOUND          같은 필드 예측이 아예 없음(드문 필드인지 함께 센다)
-- 정규화(사용자 결정 2026-11-29, 팀 검토 전. 제안 문서: docs/PROPOSAL_조건정답_표기관례_필드목록_v0.1.md):
+- 정규화(사용자 결정 2026-11-29, 팀 검토 전. 제안 문서: docs/condition/PROPOSAL_조건정답_표기관례_필드목록_v0.1.md):
     N1 범위 값: BETWEEN의 배열 [a, b]를 {"lower": {a, 포함}, "upper": {b, 포함}}로
     N2 근거 위치: 겹치면 같은 근거로 본다(EVIDENCE_ONLY를 일치로)
     N3 필드 목록: `configs/condition_field_map_v1.json`의 닫힌 목록으로 필드·범주를 바꾼다(드문 필드는 묶음 필드로)

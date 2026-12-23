@@ -1,6 +1,6 @@
 # 배포용 IAM (GitHub OIDC + ECR + SSM)
 
-`.github/workflows/deploy-aws.yml`이 쓰는 역할 정의다. 만드는 순서는 `docs/GUIDE_배포점검_v0.1.md` §6-1.
+`.github/workflows/deploy-aws.yml`이 쓰는 역할 정의다. 만드는 순서는 `docs/guides/GUIDE_배포점검_v0.1.md` §6-1.
 
 | 파일 | 붙일 곳 | 내용 |
 |---|---|---|

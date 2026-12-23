@@ -1,6 +1,6 @@
 // 개인정보 처리방침 초안(2026-12-03 사용자 결정, 팀 검토 전). 법률 검토를 받은 문서가 아니다.
 // 실제 저장 위치·외부 전송은 코드와 맞춘다: supabase/migrations/*.sql, config/models.yaml, agent/observability.py, tools/send_alerts.py.
-// 내용을 바꾸면 docs/MEETING_팀검토_결정표_20261203.md A절과 함께 고친다.
+// 내용을 바꾸면 docs/meetings/MEETING_팀검토_결정표_20261203.md A절과 함께 고친다.
 import Link from "next/link";
 
 export const metadata = { title: "개인정보 처리방침(초안) · 지원각" };

@@ -7,7 +7,7 @@ GPU·네트워크·로컬 데이터 없이 돈다. 장애 행렬과 판단 규�
 - 복구한 장애가 최종 done의 failure_log에 남는지(하위 에이전트 장애·입력 점검 장애 통과·재순위 장애, 2026-12-17)
 
 실행: python -m unittest tests.test_fault_injection -v
-문서: docs/EVAL_장애주입_실패복구율_20261217.md
+문서: docs/evaluation/EVAL_장애주입_실패복구율_20261217.md
 """
 import asyncio
 import unittest

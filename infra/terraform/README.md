@@ -37,7 +37,7 @@
 
 ## 백업(기본 꺼짐, 승인 뒤 켠다)
 
-`backup.tf`는 변수가 `false`인 동안 아무것도 만들지 않는다. 그래서 GitHub의 plan 검사도 그대로 `0 to add`다. 절차 전체는 `docs/RUNBOOK_장애복구_플랜B_v0.1.md` 6절.
+`backup.tf`는 변수가 `false`인 동안 아무것도 만들지 않는다. 그래서 GitHub의 plan 검사도 그대로 `0 to add`다. 절차 전체는 `docs/guides/RUNBOOK_장애복구_플랜B_v0.1.md` 6절.
 
 | 방법 | 되살리는 것 | 월 비용(서울, 2026-12-22 AWS 공개 가격표) | 판단 |
 |---|---|---|---|

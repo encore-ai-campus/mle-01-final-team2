@@ -1,4 +1,4 @@
-"""가드 9B 점검 LoRA 학습 데이터 만들기(재학습 계획 v0.1, docs/PLAN_가드9B_재학습_v0.1.md).
+"""가드 9B 점검 LoRA 학습 데이터 만들기(재학습 계획 v0.1, docs/plan/PLAN_가드9B_재학습_v0.1.md).
 
 레드팀 holdout(data/eval/guard/v*/)을 운영과 같은 프롬프트·같은 JSON 정답으로 바꾼다. GPU 없이 돈다.
 

@@ -9,7 +9,7 @@
   reference_detail은 고른 방식(single·first·ordinal)과 후보 수를 함께 돌려준다(답변에 '어느 공고 기준인지' 밝힐 때 쓴다).
 - 쓰는 곳은 셋뿐이다: 오케스트레이터 계획·경로(규칙·모델 분류 입력), 지시어 해소(notice_qa 검색 범위), notice_qa 질의 재작성.
   history가 없으면 전과 똑같이 동작한다.
-설계 근거: docs/REVIEW_수업자료_적용검토_v0.1.md 1위(day18 대화 기억).
+설계 근거: docs/reviews/REVIEW_수업자료_적용검토_v0.1.md 1위(day18 대화 기억).
 """
 from __future__ import annotations
 

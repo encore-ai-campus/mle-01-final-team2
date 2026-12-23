@@ -70,7 +70,7 @@ def build(src: Path = SRC, out: Path = OUT, write: bool = True) -> dict:
                            "reviewed_logic_gold.jsonl": sha(src / "reviewed_logic_gold.jsonl")},
                 "notices": len(rows), "conditions": sum(len(r["gold_conditions"]) for r in rows),
                 "alternate_evidence": added, "review_notes": notes, "open_questions": OPEN_QUESTIONS,
-                "decisions_doc": "docs/REPORT_조건추출_v4놓친조건분석_v0.1.md"}
+                "decisions_doc": "docs/evaluation/REPORT_조건추출_v4놓친조건분석_v0.1.md"}
     if write:
         out.mkdir(parents=True, exist_ok=True)
         (out / "reviewed_condition_gold.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")

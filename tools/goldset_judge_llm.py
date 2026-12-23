@@ -23,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import goldset_check as G  # noqa: E402
 
-GUIDE = G.REPO / "docs" / "GOLDSET_라벨링_가이드_v0.1.md"
+GUIDE = G.REPO / "docs" / "guides" / "GOLDSET_라벨링_가이드_v0.1.md"
 DEFAULT_MODEL = "gpt-6-luna"
 
 SYSTEM = """너는 한국 정부 지원사업 공고의 정답셋 라벨러다. 아래 가이드를 그대로 따른다.

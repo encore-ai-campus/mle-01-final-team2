@@ -1,4 +1,4 @@
-# uv로 파이썬 환경을 맞춘다. 설치: uv sync (서버 + 도구 + 시험 도구 전부). 안내: docs/GUIDE_개발시작_v0.1.md
+# uv로 파이썬 환경을 맞춘다. 설치: uv sync (서버 + 도구 + 시험 도구 전부). 안내: docs/guides/GUIDE_개발시작_v0.1.md
 # 패키지로 배포하지 않는 저장소라 package = false다. 의존성 범위는 requirements*.txt와 같게 둔다(tools/test_project_deps.py가 확인한다).
 # Docker 이미지(api/Dockerfile)와 CI는 지금처럼 requirements*.txt를 쓴다. 범위를 바꿀 때는 두 곳을 같이 고치고 uv lock을 다시 한다.
 [project]
