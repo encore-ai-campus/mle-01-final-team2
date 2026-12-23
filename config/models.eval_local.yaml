@@ -15,6 +15,17 @@ providers:
     capabilities:
       json_schema: false
     structured_output_env: VLLM_STRUCTURED_OUTPUT
+  vllm_notice:               # 공고 질의 답변: 운영과 같은 기본 9B(2026-12-23 추가. 없으면 공고 답변이 모두 '시도 없음'으로 끝난다)
+    type: openai_compat
+    base_url_env: VLLM_BASE_URL
+    model: Qwen/Qwen3.5-9B
+    api_key_env: VLLM_API_KEY
+    timeout_s_env: VLLM_TIMEOUT_S
+    data_policy: self_hosted
+    chat_template_kwargs:
+      enable_thinking: false
+    capabilities:
+      json_schema: false
   gpt_judge:                 # 판정 전용(eval_guard_e2e의 judge 역할). 답변·라우팅에는 쓰지 않는다
     type: openai_compat
     base_url: https://api.openai.com/v1
@@ -36,6 +47,9 @@ providers:
 roles:
   answer:
     primary: vllm_local
+    fallbacks: [rule_template]
+  answer_notice:
+    primary: vllm_notice
     fallbacks: [rule_template]
   extract:
     primary: vllm_local

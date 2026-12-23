@@ -1,6 +1,6 @@
 # 백엔드 API 명세서 (v0.1 초안)
 
-> **구현 전 초안이다.** 지금 있는 API는 [docs/api/HTTP_API.md](../api/HTTP_API.md)와 [CHAT_EVENTS.md](../api/CHAT_EVENTS.md)를 본다(코드에서 자동 생성).
+> **구현 전 초안이다.** 지금 구현에 맞춘 문서는 [v0.2](API_명세서_v0.2.md)다. 지금 있는 API는 [docs/api/HTTP_API.md](../api/HTTP_API.md)와 [CHAT_EVENTS.md](../api/CHAT_EVENTS.md)를 본다(코드에서 자동 생성).
 
 > 2팀 근거it · 지원각 · 작성 2026-11-25 · 상태: **초안(팀 검토 전)**
 > 기준 문서: 화면설계서 v3.5(SCR-00~06, EX-01~06의 "API 연계(예시)"), 기획 보고서(FR-N·NFR-N·MR-N), 기초 설계서 §7.1(에이전트)·§7.3(응답 정책), 온톨로지 설계서 v0.2와 보완안

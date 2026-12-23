@@ -75,6 +75,8 @@ docs/
 |---|---|
 | 개발 환경 만들기 | [개발 시작](guides/GUIDE_개발시작_v0.1.md), [도구 사용](guides/GUIDE_도구_사용안내_v0.1.md) |
 | 배포와 데이터 수집 | [배포 점검](guides/GUIDE_배포점검_v0.1.md) |
+| 사람이 하는 시험(독립 검수, 시간 절감) | [독립 검수](guides/GUIDE_독립검수_v0.1.md) · [시간 절감](guides/GUIDE_시간절감_사용자시험_v0.1.md) |
+| API 명세서(제출용) | [v0.2](design/API_명세서_v0.2.md) |
 | 장애가 났을 때 | [장애 복구와 플랜 B](guides/RUNBOOK_장애복구_플랜B_v0.1.md) |
 | 모니터링 | [모니터링](guides/GUIDE_모니터링_v0.1.md) |
 | 학습과 모델 교체 | [QLoRA 학습](guides/GUIDE_Qwen_QLoRA_학습_v0.1.md), [임베딩 운영 전환](guides/RUNBOOK_임베딩운영전환_v0.2.md) |

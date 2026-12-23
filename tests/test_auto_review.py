@@ -186,3 +186,23 @@ def test_wilson_and_sample_audit():
             for i, c in enumerate(["LOCATION|agree"] * 5 + ["TYPE|agree"] * 5)]
     sample = ar.sample_audit(rows, 4, seed=1)
     assert len(sample) == 4 and {s["auto_class"] for s in sample} == {"LOCATION|agree", "TYPE|agree"}
+
+
+def test_exception_list_item_is_red():
+    """재무 기준의 예외 목록에 있는 업력은 신청 자격이 아니다(2026-12-23 사람 검수에서 나온 오류)."""
+    text = "- 부채비율이 1,000% 이상인 경우. 다만, 아래의 어느 하나에 해당하는 경우는 예외로 지원 가능\n① 창업 3년 미만의 중소기업\n② 창업 5년 미만의 기업"
+    row = _row(text, [("BUSINESS_AGE", "LT", 3, "창업 3년 미만")])
+    ar.triage_row(row, ar.load_policy())
+    assert _llm(row)[0]["auto_review"]["tier"] == ar.RED
+    assert "예외" in ar.list_intro(text, text.index("창업 3년"))
+    assert ar.list_intro("- 지원대상\n창업 3년 미만", 7) == ""
+
+
+def test_employee_age_is_red_but_founder_age_stays():
+    """지원금으로 채용할 사람의 나이는 신청자 나이가 아니다."""
+    bad = _row("구직등록 기간이 3개월 이상인 만 35세 이상의 사람", [("APPLICANT_AGE", "GTE", 35, "만 35세 이상")])
+    ar.triage_row(bad, ar.load_policy())
+    assert _llm(bad)[0]["auto_review"]["tier"] == ar.RED
+    good = _row("만 39세 이하 대표자", [("APPLICANT_AGE", "LTE", 39, "만 39세 이하")])
+    ar.triage_row(good, ar.load_policy())
+    assert "근로자" not in " ".join(_llm(good)[0]["auto_review"]["reasons"])
