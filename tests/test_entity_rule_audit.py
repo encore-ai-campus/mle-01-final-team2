@@ -97,7 +97,10 @@ class EligibilityContractTest(unittest.TestCase):
     def test_certification_identity_not_substring(self):
         positive = condition('cert', 'certification', {'labels': ['기업부설연구소 인정서']})
         self.assertEqual(evaluate_gold_condition(positive, Profile(certifications=['기업부설연구소']), self.rg).status, SAT)
-        for want, have in [('비벤처기업', '벤처기업'), ('벤처기업', '예비벤처기업'), ('사회적기업', '예비사회적기업'), ('기업부설연구소', '기업부설연구소 미보유')]:
+        # 화면에서 고를 수 없는 표기는 부분 일치로 충족되지 않고 모름이다(2026-12-23)
+        c = condition('cert', 'certification', {'labels': ['비벤처기업']})
+        self.assertEqual(evaluate_gold_condition(c, Profile(certifications=['벤처기업']), self.rg).status, UNK)
+        for want, have in [('벤처기업', '예비벤처기업'), ('사회적기업', '예비사회적기업'), ('기업부설연구소', '기업부설연구소 미보유')]:
             c = condition('cert', 'certification', {'labels': [want]})
             self.assertEqual(evaluate_gold_condition(c, Profile(certifications=[have]), self.rg).status, UNSAT)
         self.assertEqual(evaluate_gold_condition(positive, Profile(), self.rg).status, UNK)

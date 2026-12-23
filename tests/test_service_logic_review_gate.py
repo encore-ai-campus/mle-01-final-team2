@@ -156,14 +156,14 @@ def test_explicit_pre_founder_fact_matches_existing_applicant_type_exclusion():
     assert blocked.status == UNSAT
     assert sole_proprietor.status == UNSAT
     assert planned_corporation.status == UNSAT
-    assert allowed_type.status == "SATISFIED"
+    assert allowed_type.status == "UNKNOWN"  # 일반기업도 개인사업자일 수 있는데 화면에는 고를 값이 없다(2026-12-23)
     assert missing.status == "UNKNOWN"
 
 
 def test_gap_certificate_requirement_uses_existing_certification_fact_values():
     from datetime import date
 
-    from tools.graphrag.evaluator import Profile, SAT, UNSAT, evaluate_gold_condition
+    from tools.graphrag.evaluator import Profile, SAT, evaluate_gold_condition
     from tools.graphrag.gold_bridge import to_condition
     from tools.graphrag.regions import RegionGraph
 
@@ -188,5 +188,5 @@ def test_gap_certificate_requirement_uses_existing_certification_fact_values():
         condition, Profile(certifications=None), RegionGraph(), profile_date=date(2026, 12, 4))
 
     assert has_gap.status == SAT
-    assert no_gap.status == UNSAT
+    assert no_gap.status == "UNKNOWN"  # 화면에 GAP 인증 선택지가 없어 '해당 없음'이 미보유를 뜻하지 않는다(2026-12-23)
     assert missing.status == "UNKNOWN"

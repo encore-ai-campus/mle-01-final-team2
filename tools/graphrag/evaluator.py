@@ -31,6 +31,10 @@ AGE_OPTION_RANGES = {  # K-Startup 대상 연령 옵션 -> [lo, hi)
 }
 BUSINESS_AGE_ALL = {"예비창업자", "1년미만", "2년미만", "3년미만", "5년미만", "7년미만", "10년미만"}
 APPLICANT_OPTIONS = {"청소년", "대학생", "일반인", "대학", "연구기관", "일반기업", "1인 창조기업"}
+# 화면에서 고를 수 있는 값(web/lib/profile.ts와 같다, 시험으로 확인). 여기 없는 표기는 안 골랐다고 해서 '해당 없음'이 아니다
+APPLICANT_CHOICES = APPLICANT_OPTIONS | {"예비창업자"}
+BUSINESS_TYPE_CHOICES = {"협동조합", "사회적협동조합", "소셜벤처기업", "중견기업", "소상공인"}
+CERTIFICATION_CHOICES = {"벤처기업", "이노비즈", "메인비즈", "기업부설연구소", "여성기업", "장애인기업", "사회적기업", "예비사회적기업", "마을기업", "예비마을기업", "자활기업"}
 BOUNDARY_YEARS = 0.5  # 기준일(공고일·마감일·신청일)이 불명이라 임계값 ±0.5년은 UNKNOWN
 
 
@@ -518,6 +522,8 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
     elif a == "business_type" and v.get("labels"):
         status, reason, extra = _business_type(v["labels"], prof, opts, refs)
         base["flags"] = base["flags"] + extra
+        if status == UNSAT:
+            status, reason = _unknown_if_not_a_choice(v["labels"], prof.business_types, BUSINESS_TYPE_CHOICES | SME_FAMILY, status, reason)
     elif a == "industry" and v.get("labels"):
         status, reason = _industry(v["labels"], prof)
         if v.get("exclude"):
@@ -544,8 +550,12 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
             type_profile = replace(prof, applicant_type=sorted(prof.types() | {"예비창업자"}))
         result = evaluate_condition({**cond, "negate": False}, type_profile, rg, opts, refs)
         status, reason = result.status, result.reason
+        if status == UNSAT:
+            status, reason = _unknown_if_not_a_choice(v["options"], type_profile.types(), APPLICANT_CHOICES, status, reason)
     elif a == "certification" and v.get("labels"):
         status, reason = _certification(v["labels"], prof)
+        if status == UNSAT:
+            status, reason = _unknown_if_not_a_choice(v["labels"], prof.certifications, CERTIFICATION_CHOICES, status, reason)
     elif a in NUMERIC_ATTRS:
         field, label, unit = NUMERIC_ATTRS[a]
         x = getattr(prof, field)
@@ -801,6 +811,24 @@ SME_LABEL = "중소기업"
 # G-3: 기업 규모 계층(자식 -> 부모). 법령 원문 근거만 둔다
 SME_PARENT = {"소기업": SME_LABEL, "중기업": SME_LABEL, "소상공인": "소기업"}
 SME_FAMILY = {SME_LABEL, *SME_PARENT}
+
+
+def _unknown_if_not_a_choice(labels: list[str], entered, choices: set[str], status: str, reason: str) -> tuple[str, str]:
+    """본문 표기("사업주", "우선지원대상기업" 등)가 입력 선택지에 없으면 불충족 대신 모름으로 둔다.
+
+    사용자는 그 값을 고를 방법이 없어, 고르지 않은 것이 해당하지 않는다는 근거가 되지 못한다(2026-12-23 운영에서
+    '사업주' 대상 공고가 일반기업에게 신청 불가로 나왔다). 선택지에 있는 표기만 있으면 불충족을 그대로 둔다.
+    API로 선택지 밖의 값을 직접 넣은 프로필은 그 값을 아는 것으로 보고 예전처럼 비교한다."""
+    from .concept_aliases import key, resolve
+    known = {key(x) for x in choices} | ({resolve(x) for x in choices} - {None})
+
+    def is_choice(x: str) -> bool:
+        return key(x) in known or resolve(x) in known
+
+    missing = [x for x in labels if not is_choice(x)]
+    if not missing or not all(is_choice(x) for x in entered or []):
+        return status, reason
+    return UNK, f"공고의 '{', '.join(missing)}' 해당 여부는 입력으로 확인할 수 없음"
 
 
 def _certification(labels: list[str], prof: Profile) -> tuple[str, str]:
