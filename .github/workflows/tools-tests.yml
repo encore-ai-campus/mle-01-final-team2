@@ -84,6 +84,11 @@ jobs:
           python -m unittest tests.test_error_reports_supabase
           ruff check api/services/handoff.py tests/test_handoff.py --select F,E9
           python -m unittest tests.test_handoff
+      - name: 자동 검수·공고 단위 자동 처리 시험
+        run: |
+          python -m pip install pytest
+          ruff check tools/auto_close.py tools/measure_auto_close.py tests/test_auto_close.py --select F,E9
+          python -m pytest -q tests/test_auto_close.py tests/test_auto_review.py tests/test_review_draft.py
       - name: API 응답 형식 문서와 실제 응답 대조 시험
         run: |
           ruff check api/schemas tests/test_api_response_docs.py --select F,E9

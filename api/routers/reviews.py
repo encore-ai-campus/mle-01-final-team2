@@ -80,7 +80,12 @@ class ReviewIn(BaseModel):
 def _tier_ok(r: dict, tier: str | None) -> bool:
     if not tier:
         return True
-    t = (r.get("auto_review") or {}).get("tier")
+    auto = r.get("auto_review") or {}
+    t = auto.get("tier")
+    if tier == "closed":
+        return auto.get("closed") is True
+    if tier == "human" and auto.get("closed") is not None:  # 자동 처리가 돌았으면 닫지 못한 공고만 사람 몫이다
+        return auto["closed"] is False
     return t in ("RED", "YELLOW") if tier == "human" else t == tier
 
 
@@ -91,6 +96,8 @@ def _summary(r: dict) -> dict:
         "n_prefill": r.get("n_prefill", len(r.get("prefill_candidates") or [])), "n_conditions": len(r.get("gold_conditions", [])),
         # 자동 분류(tools/auto_review.py): GREEN이면 사람이 보지 않아도 자동 확인으로 판정에 반영된다
         "auto_tier": (r.get("auto_review") or {}).get("tier"),
+        # 공고 단위 자동 처리(tools/auto_close.py). 돌지 않은 행은 None
+        "auto_closed": (r.get("auto_review") or {}).get("closed"),
         # 되풀이를 묶은 뒤 사람이 볼 조건 수. 예전에 만든 큐 행에는 없다(None)
         "n_todo": ((r.get("auto_review") or {}).get("todo") or {}).get("total")}
 
@@ -132,7 +139,7 @@ def _store(store: ReviewQueueStore) -> ReviewQueueStore:
 def list_reviews(status: str | None = Query(None, max_length=20, description="UNREVIEWED·NEEDS_REVIEW·VERIFIED"),
                  source: str | None = Query(None, max_length=20), open_only: bool = False, q: str | None = Query(None, max_length=100),
                  offset: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=200),
-                 tier: str | None = Query(None, max_length=10, description="자동 분류 단계(RED·YELLOW·GREEN). human=RED·YELLOW"),
+                 tier: str | None = Query(None, max_length=10, description="자동 분류 단계(RED·YELLOW·GREEN). human=사람이 볼 것, closed=자동 처리한 것"),
                  sort: Literal["priority", "rank", "effort"] = Query("priority", description="priority: 모집 중·마감 임박 → 조회수 → 최근 수집 순(기본). "
                                                                                      "rank: 큐를 만들 때 정한 순위(priority_rank). "
                                                                                      "effort: 사람이 볼 조건이 적은 공고부터(같으면 기본 순서)"),
@@ -160,7 +167,8 @@ def list_reviews(status: str | None = Query(None, max_length=20, description="UN
     tiers: dict[str, int] = {}
     for r in rows:
         if r.get("review_status", "UNREVIEWED") == "UNREVIEWED":
-            t = str((r.get("auto_review") or {}).get("tier"))
+            auto = r.get("auto_review") or {}
+            t = "CLOSED" if auto.get("closed") else str(auto.get("tier"))
             tiers[t] = tiers.get(t, 0) + 1
     return {"total": len(sel), "counts": counts, "stale": sum(1 for r in rows if r.get("stale_source")), "sort": sort, "auto_tiers": tiers,
             "items": [_summary(r) for r in sel[offset:offset + limit]]}

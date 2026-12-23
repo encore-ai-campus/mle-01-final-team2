@@ -493,7 +493,7 @@ def auto_row(row: dict) -> dict | None:
             "review_comment": f"자동 확인 {len(conds)}건({(row.get('auto_review') or {}).get('policy')})"}
 
 
-INGEST_KEYS = ("notice_id", "source_field", "source_text", "source_system", "detail_url", "title", "gold_conditions",
+INGEST_KEYS = ("notice_id", "source_field", "source_text", "source_system", "detail_url", "title", "gold_conditions", "gold_logic_roots",
                "missed_condition_candidates", "reviewer", "reviewed_at", "adjudication_status", "whole_notice_conditions_complete",
                "source_hash", "review_comment", "verification_method")
 

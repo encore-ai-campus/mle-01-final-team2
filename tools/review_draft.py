@@ -333,8 +333,8 @@ def to_draft_row(t: dict, d: dict) -> dict:
 def run(model: str, targets: list[dict], out_dir: Path = DRAFT_DIR, workers: int = 4, effort: str = "medium") -> dict:
     client = Client(model, env(), effort=effort)
     out = out_dir / f"drafts_{model}.jsonl"
-    done = {r["notice_id"] for r in read_jsonl(out) if not r.get("error")}
-    todo = [t for t in targets if t["notice_id"] not in done]
+    done = {(r["notice_id"], r["row"].get("source_hash")) for r in read_jsonl(out) if not r.get("error")}
+    todo = [t for t in targets if (t["notice_id"], t.get("source_hash")) not in done]  # 원문이 바뀐 공고는 다시 쓴다
     lock, stats = threading.Lock(), Counter()
 
     def one(t):

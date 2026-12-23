@@ -27,6 +27,7 @@ type Item = {
   fetched_at?: string | null;
   view_count?: number | null;
   auto_tier?: string | null;
+  auto_closed?: boolean | null;
   n_todo?: number | null;
 };
 type Sort = "priority" | "rank" | "effort";
@@ -116,6 +117,7 @@ export default function ReviewListPage() {
             <span className="muted">
               검수 전 자동 분류: 사람 검수 {(data.auto_tiers.RED ?? 0).toLocaleString()} · 빠른 확인 {(data.auto_tiers.YELLOW ?? 0).toLocaleString()} ·
               자동 확인 {(data.auto_tiers.GREEN ?? 0).toLocaleString()}
+              {data.auto_tiers.CLOSED ? ` · 자동 처리 ${data.auto_tiers.CLOSED.toLocaleString()}` : ""}
             </span>
           )}
         </div>
@@ -131,7 +133,8 @@ export default function ReviewListPage() {
           </label>
           <select value={tier} onChange={(e) => (setTier(e.target.value), setOffset(0))} aria-label="자동 분류">
             <option value="">자동 분류 전체</option>
-            <option value="human">사람이 볼 것(사람 검수·빠른 확인)</option>
+            <option value="human">사람이 볼 것</option>
+            <option value="closed">자동 처리</option>
             <option value="RED">사람 검수</option>
             <option value="YELLOW">빠른 확인</option>
             <option value="GREEN">자동 확인</option>
@@ -203,7 +206,12 @@ export default function ReviewListPage() {
                         <span className={`badge ${STATUS_CLASS[it.review_status] ?? ""}`}>{STATUS[it.review_status] ?? it.review_status}</span>
                         {it.stale_source && <div className="badge NEEDS_CHECK">원문 바뀜</div>}
                         {it.reviewer && <div className="muted">{it.reviewer}</div>}
-                        {it.review_status === "UNREVIEWED" && it.auto_tier && TIER[it.auto_tier] && (
+                        {it.review_status === "UNREVIEWED" && it.auto_closed && (
+                          <div className="badge ELIGIBLE" title="확실한 조건만 판정에 쓰고 나머지는 확인 필요로 남겼습니다. 신청 가능은 내지 않습니다">
+                            자동 처리
+                          </div>
+                        )}
+                        {it.review_status === "UNREVIEWED" && !it.auto_closed && it.auto_tier && TIER[it.auto_tier] && (
                           <div className={`badge ${TIER[it.auto_tier].cls}`} title={TIER[it.auto_tier].title}>
                             {TIER[it.auto_tier].label}
                           </div>
