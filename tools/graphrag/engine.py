@@ -93,6 +93,7 @@ class Engine:
         self.input_layer = "cleaned" if use else "parsed"
 
         self.rg, self.notices, self.chunks, self.skipped = d["rg"], d["notices"], d["chunks"], d["skipped"]
+        self._all_chunks = self.chunks  # 검색용으로 거른 사본(with_search_eligibility)에서도 검수 원문은 전체 청크로 견준다
         # 사람이 검수한 본문 요건(2-4 정답셋)을 붙인다. 검수 반영 0건이면 아무것도 바뀌지 않는다
         # 서비스 검수 큐(B-3 ②)에서 VERIFIED로 반영된 공고도 붙인다. 공고 전체 확인이면 text_requirements=reviewed가 된다
         if self._include_development_gold:
@@ -101,7 +102,7 @@ class Engine:
         else:
             reviewed = (gold_bridge.load_service(service_root=service_review_root)
                         if service_review_root is not None else gold_bridge.load_service())
-        self.gold_notices = gold_bridge.attach(self.notices, reviewed)
+        self.gold_notices = gold_bridge.attach(self.notices, reviewed, self.chunks)
         self.by_id = {n["notice_id"]: n for n in self.notices}
         self.bm25 = BM25(self.chunks)
         self.refresh_duplicates()
@@ -150,7 +151,7 @@ class Engine:
                 else gold_bridge.load_service(service_root=root))
         before = sum(1 for n in self.notices if "gold_requirements" in n)
         gold_bridge.detach(self.notices)
-        self.gold_notices = gold_bridge.attach(self.notices, gold)
+        self.gold_notices = gold_bridge.attach(self.notices, gold, getattr(self, "_all_chunks", None))
         self.refresh_duplicates()  # 검수 요건이 붙은 쪽을 남기므로 다시 정한다
         return {"before": before, "after": self.gold_notices,
                 "reviewed": sum(1 for n in self.notices if n.get("gold_requirements") and n["text_requirements"] == "reviewed")}
