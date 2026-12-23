@@ -7377,7 +7377,7 @@
       "additionalProperties": {
        "type": "integer"
       },
-      "description": "검수 전 공고의 자동 분류별 수. 분류가 없으면 키가 'None'이다",
+      "description": "검수 전 공고의 자동 분류별 수. 분류가 없으면 키가 'None', 자동 처리한 공고는 'CLOSED'다",
       "title": "Auto Tiers",
       "type": "object"
      },
@@ -7696,6 +7696,18 @@
       ],
       "title": "Adjudication Status"
      },
+     "auto_closed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "공고 단위 자동 처리 여부. false면 사람이 볼 공고, 처리가 돌지 않았으면 null",
+      "title": "Auto Closed"
+     },
      "auto_tier": {
       "anyOf": [
        {
@@ -7899,6 +7911,7 @@
      "n_prefill",
      "n_conditions",
      "auto_tier",
+     "auto_closed",
      "n_todo"
     ],
     "title": "ReviewSummary",
@@ -9474,7 +9487,7 @@
       }
      },
      {
-      "description": "자동 분류 단계(RED·YELLOW·GREEN). human=RED·YELLOW",
+      "description": "자동 분류 단계(RED·YELLOW·GREEN). human=사람이 볼 것, closed=자동 처리한 것",
       "in": "query",
       "name": "tier",
       "required": false,
@@ -9488,7 +9501,7 @@
          "type": "null"
         }
        ],
-       "description": "자동 분류 단계(RED·YELLOW·GREEN). human=RED·YELLOW",
+       "description": "자동 분류 단계(RED·YELLOW·GREEN). human=사람이 볼 것, closed=자동 처리한 것",
        "title": "Tier"
       }
      },

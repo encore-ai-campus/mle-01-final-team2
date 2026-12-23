@@ -295,6 +295,8 @@ def load(root: Path = GOLD_ROOT, splits: tuple[str, ...] = ("development",), res
                                   "conversion_status": "UNCONVERTED_UNKNOWN"}
             reqs = []
             lg = logic.get(nid)
+            if row.get("verification_method") == "AUTO":  # 자동 처리(tools/auto_close.py)는 논리를 같은 행에 담는다
+                lg = {"review_status": "VERIFIED", "gold_logic_roots": row.get("gold_logic_roots") or []}
             logic_record_reviewed = bool(lg and lg.get("review_status") == "VERIFIED")
             source_roots = (lg or {}).get("gold_logic_roots", [])
             reviewed_roots = [tree for tree in source_roots

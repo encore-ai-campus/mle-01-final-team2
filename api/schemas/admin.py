@@ -257,6 +257,7 @@ class ReviewSummary(BaseModel):
     n_prefill: int = Field(description="사전 채움 후보 수")
     n_conditions: int
     auto_tier: str | None = Field(description="자동 분류: RED, YELLOW, GREEN")
+    auto_closed: bool | None = Field(description="공고 단위 자동 처리 여부. false면 사람이 볼 공고, 처리가 돌지 않았으면 null")
     n_todo: int | None = Field(description="되풀이를 묶은 뒤 사람이 볼 조건 수. 예전 큐 행은 null")
 
 
@@ -265,7 +266,7 @@ class ReviewListResponse(BaseModel):
     counts: dict[str, int] = Field(description="검수 상태별 수(전체)")
     stale: int = Field(description="검수 뒤 원문이 바뀐 공고 수")
     sort: Literal["priority", "rank", "effort"]
-    auto_tiers: dict[str, int] = Field(description="검수 전 공고의 자동 분류별 수. 분류가 없으면 키가 'None'이다")
+    auto_tiers: dict[str, int] = Field(description="검수 전 공고의 자동 분류별 수. 분류가 없으면 키가 'None', 자동 처리한 공고는 'CLOSED'다")
     items: list[ReviewSummary]
 
 

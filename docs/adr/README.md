@@ -19,6 +19,7 @@
 | [0017](0017-no-guard-lora.md) | 가드 전용 LoRA는 운영에 넣지 않는다 | 채택 |
 | [0018](0018-unattended-pipeline.md) | 수집부터 적재까지 사람 승인 없이 돌린다 | 채택 |
 | [0019](0019-model-drafts-human-samples.md) | 본문 검수의 모델 초안은 사람을 돕는 데만 쓰고 판정에는 쓰지 않는다 | 채택 |
+| [0020](0020-close-notices-automatically.md) | 사람 대신 자동으로 공고를 처리하되 "신청 가능"은 내지 않는다 | 제안(꺼져 있음) |
 
 ## 설계서에만 있는 번호
 

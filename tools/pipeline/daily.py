@@ -235,6 +235,8 @@ def load(run: Run, a, only: set[str] | None = None) -> None:
         graph_ok = run.sh("graph_export", ["tools/graphrag/build.py", "export"], timeout=1800, fatal=False) is not None
     if want("review_queue_build"):
         queue_ok = run.sh("review_queue_build", ["tools/requirement_review_queue.py", "build"], timeout=1800, fatal=False) is not None
+        if queue_ok:  # 꺼져 있으면 아무것도 하지 않는다. 실패하면 이 회차는 자동 확인 행만 쓴다
+            run.sh("auto_close", ["-m", "tools.auto_close", "--draft"], timeout=2400, fatal=False)
     # 벡터 색인(바뀐 청크만 임베딩). API는 다시 뜰 때 새 색인을 읽는다
     if want("dense_index"):
         dense_index(run, a)
