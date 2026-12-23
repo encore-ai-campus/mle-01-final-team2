@@ -14,9 +14,9 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from .meta import KST, _parse
+from .meta import KST, STATIC_SOURCES, _parse
 
-SOURCES = ("BIZINFO", "KSTARTUP", "G2B")
+SOURCES = ("BIZINFO", "KSTARTUP", "SMES24", "G2B")
 PENDING = {"UNREVIEWED", "NEEDS_REVIEW"}
 
 
@@ -64,7 +64,7 @@ def build_status(notices: list[dict], *, queue_rows: list[dict] | None, raw: dic
     sources = []
     for s in SOURCES:
         dt = latest.get(s)
-        stale = bool(stale_hours and dt and (now - dt).total_seconds() > stale_hours * 3600)
+        stale = bool(stale_hours and s not in STATIC_SOURCES and dt and (now - dt).total_seconds() > stale_hours * 3600)
         run = (runs or {}).get(s)
         if run:
             c = run.get("counts") or {}

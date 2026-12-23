@@ -79,7 +79,7 @@ def create_app() -> FastAPI:
     from .core.host_metrics import HostCollector
     from .core.metrics import DataCollector, Metrics, StateCollector, install
     from .dependencies import data_snapshot, readiness
-    from .services.meta import data_as_of
+    from .services.meta import STATIC_SOURCES, data_as_of
 
     settings = get_settings()
     _log_deploy_problems(settings)
@@ -88,7 +88,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title=settings.app_name, version="0.1.0", docs_url="/docs" if local else None,
                   redoc_url="/redoc" if local else None, openapi_url="/openapi.json" if local else None)
     app.state.metrics = Metrics(
-        DataCollector(_loaded_engine, data_snapshot, data_as_of),
+        DataCollector(_loaded_engine, data_snapshot, lambda ns: {s: v for s, v in data_as_of(ns).items() if s not in STATIC_SOURCES}),
         StateCollector(lambda: _if_built("get_llm_router"), lambda: _if_built("get_retriever"), readiness.peek), HostCollector())
     install(app, app.state.metrics, settings.metrics_token, settings.environment)
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"])

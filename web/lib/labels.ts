@@ -34,7 +34,7 @@ export const REASON: Record<string, string> = {
 export const REVIEW_PENDING_REASONS = new Set(["REQ_UNPARSED", "GOLD_REQUIREMENTS_EMPTY", "GOLD_COMPLETENESS_UNCONFIRMED", "GOLD_LOGIC_INVALID"]);
 /** 판정 사유 코드 → 화면 문구. 모르는 코드는 ""(코드를 그대로 보이지 않는다) */
 export const reasonLabel = (code: string): string => REASON[code] ?? "";
-export const SOURCE: Record<string, string> = { BIZINFO: "기업마당", KSTARTUP: "K-Startup" };
+export const SOURCE: Record<string, string> = { BIZINFO: "기업마당", KSTARTUP: "K-Startup", SMES24: "중소벤처24" };
 export const AGENT: Record<string, string> = {
   auto: "자동",
   eligibility: "자격 판정",

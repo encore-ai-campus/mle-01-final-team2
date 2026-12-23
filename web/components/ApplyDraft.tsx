@@ -840,7 +840,7 @@ export default function ApplyDraft({ id }: { id: string }) {
         {formsError && !needLogin && <ErrorBanner onRetry={() => (setFormsError(null), setTries((n) => n + 1))}>양식 목록을 불러오지 못했습니다: {formsError}</ErrorBanner>}
         {noAutoForm && (
           <p className="muted">
-            이 공고의 첨부에서 신청서·사업계획서 양식을 찾지 못했습니다{id.startsWith("KSTARTUP") ? "(K-Startup 공고는 첨부를 모으지 않습니다)" : ""}.{" "}
+            이 공고의 첨부에서 신청서·사업계획서 양식을 찾지 못했습니다{id.startsWith("KSTARTUP") ? "(K-Startup 공고는 첨부를 모으지 않습니다)" : id.startsWith("SMES24") ? "(중소벤처24 공고는 첨부를 모으지 않습니다)" : ""}.{" "}
             {detailUrl ? <a href={detailUrl} target="_blank" rel="noreferrer">공고 원문</a> : "공고 원문"}에서 양식을 받아 아래에 넣어 주세요.
           </p>
         )}

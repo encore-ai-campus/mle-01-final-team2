@@ -90,7 +90,7 @@ def export(e: Engine) -> dict:
                 node["search_region_id"] = org_region[0]["value"]["concept_id"]
         nodes.append(node)
         if n.get("org"):
-            edges.append({"type": "ANNOUNCED_BY", "from": nid, "to": org_id(n["org"]), "source_field": "jrsdInsttNm" if n["source"] == "BIZINFO" else "pbanc_ntrp_nm"})
+            edges.append({"type": "ANNOUNCED_BY", "from": nid, "to": org_id(n["org"]), "source_field": {"BIZINFO": "jrsdInsttNm", "SMES24": "sportInsttNm"}.get(n["source"], "pbanc_ntrp_nm")})
         if n.get("executor"):
             edges.append({"type": "EXECUTED_BY", "from": nid, "to": org_id(n["executor"]), "source_field": "excInsttNm"})
         if n.get("category"):

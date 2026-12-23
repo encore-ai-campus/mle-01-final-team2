@@ -83,7 +83,7 @@ CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질�
 16. "○○도 안의 시군(구)가 조건인 공고"처럼 시도 아래 지역을 묻는 질문은 (r:Region)-[:WITHIN*1..2]->(:Region {{name: '시도 정식 이름'}})로 잇는다.
 
 스키마(노드와 주요 속성):
-- Notice: notice_id, title, source_system(BIZINFO·KSTARTUP), deadline, is_open(모집 중 true), apply_status_kind, detail_url
+- Notice: notice_id, title, source_system(BIZINFO·KSTARTUP·SMES24=중소벤처24), deadline, is_open(모집 중 true), apply_status_kind, detail_url
 - Requirement: req_id, kind, logic
 - Condition: cond_id, attribute(applicant_type·business_type·certification·industry·region·founder_age·business_age 등), operator, value(JSON 문자열), strength
 - Concept: concept_id, name, scheme, full_name, level

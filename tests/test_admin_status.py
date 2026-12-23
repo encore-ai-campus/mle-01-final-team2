@@ -92,7 +92,7 @@ class AdminStatusApiTest(unittest.TestCase):
         body = r.json()
         self.assertEqual(body["notices"], 3)
         self.assertEqual(body["queues"]["review_pending"], 2)
-        self.assertEqual({s["source"] for s in body["sources"]}, {"BIZINFO", "KSTARTUP", "G2B"})
+        self.assertEqual({s["source"] for s in body["sources"]}, {"BIZINFO", "KSTARTUP", "SMES24", "G2B"})
 
 
 if __name__ == "__main__":

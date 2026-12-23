@@ -26,12 +26,12 @@ def normalize_category(raw: str | None) -> str:
 
 
 def support_fields(source: str, category: str | None, text: str = "") -> list[str]:
-    """공고 하나의 표준 지원분야 목록. 기업마당은 대분류 그대로, K-Startup은 매핑표와 공고별 나눔 규칙을 쓴다."""
+    """공고 하나의 표준 지원분야 목록. 기업마당·중소벤처24(정리층이 기업마당 대분류로 맞춘다)는 대분류 그대로, K-Startup은 매핑표와 공고별 나눔 규칙을 쓴다."""
     m = _mapping()
     cat = normalize_category(category)
     if not cat:
         return []
-    if source == "BIZINFO":
+    if source in ("BIZINFO", "SMES24"):
         return [cat] if cat in m["standard"] else ["기타"]
     split = m.get("per_notice_split", {}).get(cat)
     if split:

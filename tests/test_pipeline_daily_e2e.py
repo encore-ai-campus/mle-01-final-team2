@@ -146,6 +146,17 @@ class DailyEndToEndTests(unittest.TestCase):
         self.assertIn("tools/sync_graph_neo4j.py", self.calls)
         self.assertIn("tools/record_ingest_runs.py", self.calls)
 
+    def test_smes24_runs_once_a_day_and_failure_does_not_stop(self):
+        self.assertEqual(self.main(), D.EXIT_OK)
+        self.assertNotIn("tools/smes24_auto.py", self.calls)  # 기본은 꺼짐
+        self.rc["tools/smes24_auto.py"] = 1
+        with mock.patch.dict(D.os.environ, {"SMES24_ENABLED": "1", "SMES24_API_KEY": "x"}):
+            self.assertEqual(self.main("--if-changed", "--no-load"), D.EXIT_OK)
+            self.assertNotIn("tools/smes24_auto.py", self.calls)
+            self.assertEqual(self.main(), D.EXIT_OK)
+        self.assertLess(self.calls.index("tools/smes24_auto.py"), len(self.calls) - 1 - self.calls[::-1].index("tools/preprocess_notices.py"))
+        self.assertEqual((self.report()["status"], self.alerts), ("warn", []))
+
     def test_validation_failure_keeps_yesterday(self):
         self.report_extra = {"notice_id_duplicates": 2}
         rc = self.main()

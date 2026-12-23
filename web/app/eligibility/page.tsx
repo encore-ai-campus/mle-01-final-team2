@@ -252,6 +252,7 @@ export default function EligibilityPoc() {
               <option value="">전체</option>
               <option value="BIZINFO">기업마당</option>
               <option value="KSTARTUP">K-Startup</option>
+              <option value="SMES24">중소벤처24</option>
             </select>
           </label>
           <label>

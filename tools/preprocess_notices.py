@@ -8,6 +8,8 @@
 - 공공기관 연락처는 가리지 않는다(팀 결정). `[REDACTED…]` 같은 대체 문자열을 만들지 않는다.
 - K-Startup은 동료 정리본이 아니라 원본(data/kstartup/raw/<날짜>_full)에서 다시 정리한다.
 - 모집 중인 K-Startup 공고는 접수 시작일이 1년 이전이어도 포함한다.
+- 중소벤처24는 기업마당·K-Startup과 겹치지 않는 공고만 고른 파일(data/smes24/notices.jsonl)을 읽는다. SMES24_ENABLED=1일 때만 넣는다
+  (2026-12-23 사용자 결정·팀 검토 전). 끄면 이미 들어간 공고는 마감으로 이어진다(carry_closed).
 - 기업마당 API는 마감 안 된 공고만 준다. 이전 정리층에 있었는데 이번 수집에 없는 기업마당 공고는 지우지 않고 CLOSED로 이어 둔다
   (사용자 결정 2026-11-29, 팀 검토 전, DATA-1: 정답셋·그래프·판정 기록이 가리키는 공고가 사라지지 않게. K-Startup은 원본에 마감 공고가 있다).
 
@@ -36,6 +38,7 @@ from graphrag.regions import REPO, RegionGraph  # noqa: E402
 
 BIZ = REPO / "data" / "bizinfo"
 KST_ATT = REPO / "data" / "kstartup" / "attachment_extractions" / "manual"  # 사람이 받은 K-Startup 첨부(import_kstartup_attachments.py)
+SMES24 = REPO / "data" / "smes24" / "notices.jsonl"  # tools/collect_smes24.py select가 만든다
 TODAY = "2026-11-24"  # main()이 기업마당 수집 날짜(--today)로 바꾼다
 MIN_CHUNK, MAX_CHUNK = 20, 900
 ENTITY = re.compile(r"&(?:[a-zA-Z]{2,8}|#\d{1,5});")
@@ -117,6 +120,17 @@ def signals(title: str) -> list[str]:
     return [k for k in ("연장", "재공고", "재모집", "추가모집", "추가 모집", "정정", "변경") if k in title]
 
 
+def split_long_line(line: str) -> list[str]:
+    """MAX_CHUNK보다 긴 한 줄(줄바꿈이 사라진 중소벤처24 글)을 빈칸에서 나눈다. 그보다 짧은 줄은 그대로 둔다."""
+    parts = []
+    while len(line) >= MAX_CHUNK:
+        at = line.rfind(" ", MAX_CHUNK // 2, MAX_CHUNK - 1)
+        at = at if at > 0 else MAX_CHUNK - 1
+        parts.append(line[:at])
+        line = line[at:].lstrip()
+    return parts + [line]
+
+
 def chunk(nid: str, source: str, section: str, origin: str, text: str | None, meta: dict, span: dict | None = None) -> list[dict]:
     if not text:
         return []
@@ -132,7 +146,7 @@ def chunk(nid: str, source: str, section: str, origin: str, text: str | None, me
             out.append(c)
             i += 1
         cur = ""
-    for line in text.split("\n"):
+    for line in (part for whole in text.split("\n") for part in split_long_line(whole)):
         if len(cur) + len(line) + 1 > MAX_CHUNK and cur:
             flush()
         cur += line + "\n"
@@ -380,6 +394,71 @@ def clean_kstartup(rg: RegionGraph, kraw: Path, report: Counter, changed: Counte
     return notices, chunks, org_review
 
 
+def smes24_text(s: str | None) -> str | None:
+    """중소벤처24 글은 엔티티가 두 번 감싸져 온다(&amp;nbsp; → &nbsp; → 공백)."""
+    return clean_text(html.unescape(s)) if s else None
+
+
+# 중소벤처24 사업 유형 -> 기업마당 대분류. 대상 이름일 뿐인 '소상공인'은 분야를 알 수 없어 기타로 둔다
+SMES24_CATEGORY = {"기술": "기술", "수출": "수출"}
+# 기관 칸이 빈 공고는 연계 사이트 이름만 있다. 사이트 이름을 그 사이트를 운영하는 기관 이름으로 바꾼다
+SMES24_SITE_ORG = {"SMTECH": "중소기업기술정보진흥원"}
+
+
+def clean_smes24(path: Path, today: str, auto: Path | None = None) -> tuple[list[dict], list[dict]]:
+    """고른 중소벤처24 공고(기업마당·K-Startup과 겹치지 않는 것). 접수 기간·주소·지역은 사람이 확인한 값(checked)을 쓴다.
+
+    API의 끝나는 날(pblancEndDt)은 사업기간 끝이거나 2099-12-31인 공고가 있어 마감일로 쓰지 않는다."""
+    notices, chunks, seen = [], [], set()
+    # 사람이 고른 파일이 먼저다. 같은 번호가 자동으로 넣은 파일에도 있으면 뒤의 것은 버린다
+    files = [p for p in (path, auto) if p and p.exists()]
+    for src, r in ((p, json.loads(l)) for p in files for l in p.read_text(encoding="utf-8").split("\n") if l.strip()):
+        if r["pblancSeq"] in seen:
+            continue
+        seen.add(r["pblancSeq"])
+        sn, ck = str(r["pblancSeq"]), r["checked"]
+        nid = f"SMES24:{sn}"
+        title = re.sub(r"\s+", " ", smes24_text(r["pblancNm"]) or "").strip()
+        T = {k: smes24_text(r.get(k)) for k in ("policyCnts", "sportTrget", "sportCnts", "sportMg", "reqstRcept", "refrnc")}
+        support = "\n".join(x for x in (T["sportCnts"], T["sportMg"]) if x) or None
+        site_texts = ck.get("site_texts") or {}  # API 글이 모자라거나 옛 회차인 공고: 원래 사이트에서 사람이 옮긴 글을 대신 쓴다
+        for k, f in (("sportTrget", "eligibility_text"), ("reqstRcept", "apply_method_text"), ("refrnc", "contact_text")):
+            T[k] = clean_text(site_texts.get(f)) or T[k]
+        support, exclusion = clean_text(site_texts.get("support_text")) or support, clean_text(site_texts.get("exclusion_text"))
+        tags = ck.get("region") or None
+        start, end, close_after = ck.get("application_start"), ck.get("application_end"), ck.get("close_after")
+        last_day = end or close_after  # 마감일이 없는 공고(예산 소진 시까지)는 사업이 끝나는 날 뒤에 내린다
+        is_open = bool(last_day) and last_day >= today
+        site = clean_text(r.get("cntcInsttNm"))
+        org = split_org(clean_text(r.get("sportInsttNm")) or SMES24_SITE_ORG.get(site, site))
+        updated = (r.get("updDt") or "")[:19].replace(" ", "T")
+        n = {"notice_id": nid, "source_system": "SMES24", "source_id": sn, "title": title, "title_raw": r["pblancNm"],
+             "detail_url": ck["detail_url"], "published_at": None, "source_updated_at": f"{updated}+09:00" if updated else None,
+             "application_start": start, "application_end": end, "deadline_at": f"{end}T23:59:59+09:00" if end else None,
+             "apply_status_kind": "DATE_RANGE" if end else "UNTIL_BUDGET_EXHAUSTED", "is_open": is_open,
+             "period_status": "CLOSED" if not is_open else "OPEN_WITH_DEADLINE" if end else "OPEN_NO_DATE_DEADLINE",
+             **org, "executor_org_name": None, "executor_kind": None,
+             "category_major": SMES24_CATEGORY.get(r.get("bizType"), "기타"), "category_medium": clean_text(r.get("sportType")),
+             "region_raw": None, "region_concept_ids": [], "region_source": None,
+             "region_scope_hint": None if not tags else "ALL_SIDO_TAGGED" if tags == ["전국"] else "SPECIFIC_SIDO_TAGGED", "region_tags_hint": tags,
+             "structured": {"target_group_text": None},
+             "eligibility_text": T["sportTrget"], "exclusion_text": exclusion, "body_text": T["policyCnts"], "support_text": support, "evaluation_text": None,
+             "apply_method_text": T["reqstRcept"], "apply_url": None, "contact_text": T["refrnc"], "is_integrated": None, "program_name": None,
+             "texts_from_site": sorted(k for k in site_texts if k.endswith("_text")), "origin_site": r.get("cntcInsttNm"), "deadline_source": ck.get("deadline_source"),
+             "attachments": {"count": 1 if r.get("pblancFileUrl") else 0, "text_extracted": 0},
+             "fetched_at": r["fetched_at"], "version": 1, "is_latest": True, "raw_hash": sha(r), "source_run": src.name}
+        n["content_hash"] = sha({k: n[k] for k in ("title", "eligibility_text", "exclusion_text", "body_text", "support_text", "apply_method_text", "application_start", "application_end", "category_major")})
+        notices.append(n)
+        meta = {"is_open": is_open, "region_concept_ids": []}
+        for sec, text in (("title_summary", f"{title}\n{T['policyCnts'] or ''}"), ("eligibility_api", T["sportTrget"]),
+                          ("support_details", support), ("apply_method", T["reqstRcept"])):
+            chunks += chunk(nid, "SMES24", sec, "API", text, meta)
+        if exclusion:  # 원래 공고에 붙은 그림에서 옮긴 글이라 첨부로 둔다
+            chunks += chunk(nid, "SMES24", "att_exclusion@f0-0", "ATTACHMENT", exclusion, meta,
+                            {"file": site_texts["exclusion_file"], "start": 0, "end": len(exclusion)})
+    return notices, chunks
+
+
 def related_groups(notices: list[dict]) -> list[dict]:
     """제목이 비슷하고 기관이 같은 공고 묶음 **후보**. SUPERSEDES를 확정하지 않는다."""
     buckets: dict[str, list[dict]] = defaultdict(list)
@@ -481,6 +560,8 @@ def main() -> None:
     ap.add_argument("--out-name", help="정리층 폴더 이름(기본: 기준일 YYYYMMDD). 같은 날 다시 돌릴 때 파이프라인이 YYYYMMDD_HHMM을 준다")
     ap.add_argument("--no-latest", action="store_true", help="data/cleaned/LATEST를 바꾸지 않는다(파이프라인이 검증·마감 분리 뒤에 바꾼다)")
     ap.add_argument("--carry-closed-from", default=prev, help="이번 수집에 없는 공고(기업마당·K-Startup)를 이어 올 이전 정리층 폴더 이름(기본: 지금 LATEST). none이면 안 함")
+    ap.add_argument("--smes24", action="store_true", default=os.environ.get("SMES24_ENABLED") == "1",
+                    help="고른 중소벤처24 공고(data/smes24/notices.jsonl)를 넣는다(기본은 환경 변수 SMES24_ENABLED=1일 때만)")
     ap.add_argument("--org-llm", action="store_true", default=os.environ.get("ORG_TITLE_LLM") == "1",
                     help="기관 이름 직함 떼기에서 규칙으로 못 푼 이름을 LLM(기본 gpt-4.1-mini)에 묻는다(ORG-1). 결과는 data/ref/org_title_table.json에 저장")
     args = ap.parse_args()
@@ -491,13 +572,15 @@ def main() -> None:
     report, changed = Counter(), Counter()
     bn, bc = clean_bizinfo(rg, report, changed)
     kn, kc, org_review = clean_kstartup(rg, kraw, report, changed)
+    sn, sc = clean_smes24(SMES24, TODAY, SMES24.with_name("auto.jsonl")) if args.smes24 else ([], [])
+    report["smes24_notices"] = len(sn)
     out_name = args.out_name or TODAY.replace("-", "")
     carry_name = args.carry_closed_from if args.carry_closed_from not in (None, "none", out_name) else None
     if carry_name is None and args.carry_closed_from == out_name:  # 같은 폴더에 다시 쓰면 이전 보고서의 출처를 쓴다
         old = REPO / "data" / "cleaned" / args.carry_closed_from / "cleaning_report.json"
         carry_name = (json.loads(old.read_text(encoding="utf-8")).get("carried_closed") or {}).get("from") if old.exists() else None
-    cn, cc, carried = carry_closed(REPO / "data" / "cleaned" / carry_name if carry_name else None, bn + kn, bc + kc)
-    notices, chunks = bn + cn + kn, bc + cc + kc
+    cn, cc, carried = carry_closed(REPO / "data" / "cleaned" / carry_name if carry_name else None, bn + kn + sn, bc + kc + sc)
+    notices, chunks = bn + cn + kn + sn, bc + cc + kc + sc
     org_titles = split_org_titles(notices, rg, use_llm=args.org_llm)
     rel = related_groups(notices)
     out = REPO / "data" / "cleaned" / out_name
