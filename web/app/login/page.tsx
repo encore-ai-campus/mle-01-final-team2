@@ -100,12 +100,12 @@ export default function LoginPage() {
       {ready && enabled && session && (
         <section className="panel">
           <div>
-            <strong>{me?.email ?? session.user.email}</strong> 로 로그인했습니다. 역할: {me ? (me.role === "admin" ? "관리자" : "사용자") : "확인 실패"}
+            <strong>{me?.email ?? session.user.email}</strong> 로 로그인했습니다. 역할: {me ? (me.role === "admin" ? "관리자" : me.role === "reviewer" ? "검수자" : "사용자") : "확인 실패"}
           </div>
-          {me?.role === "admin" && (
+          {(me?.role === "admin" || me?.role === "reviewer") && (
             <div className="row">
               <Link href="/admin/reviews">요건 검수 큐</Link>
-              <Link href="/admin">시스템 상태</Link>
+              {me.role === "admin" && <Link href="/admin">시스템 상태</Link>}
             </div>
           )}
           <div className="row">

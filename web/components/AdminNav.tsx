@@ -3,19 +3,24 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { useAuth } from "@/lib/auth";
+
 const ITEMS = [
-  { href: "/admin", label: "운영 현황" },
-  { href: "/admin/monitoring", label: "모니터링" },
+  { href: "/admin", label: "운영 현황", admin: true },
+  { href: "/admin/monitoring", label: "모니터링", admin: true },
   { href: "/admin/reviews", label: "요건 검수 큐" },
   { href: "/admin/reports", label: "오류 제보" },
 ];
 
 export default function AdminNav() {
   const path = usePathname() ?? "";
+  const { me } = useAuth();
+  // 검수자에게는 쓸 수 있는 메뉴만 보인다. 권한은 서버가 확인한다
+  const items = me?.role === "reviewer" ? ITEMS.filter((x) => !x.admin) : ITEMS;
   const on = (href: string) => (href === "/admin" ? path === "/admin" : path.startsWith(href));
   return (
     <nav className="admin-nav" aria-label="운영 메뉴">
-      {ITEMS.map((x) => (
+      {items.map((x) => (
         <Link key={x.href} href={x.href} className={on(x.href) ? "on" : undefined} aria-current={on(x.href) ? "page" : undefined}>
           {x.label}
         </Link>

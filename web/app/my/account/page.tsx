@@ -15,7 +15,7 @@ export default function MyAccountPage() {
         {real ? (
           <div>
             {session?.user.email ?? "로그인됨"}
-            {me?.role === "admin" ? " (관리자)" : ""} · <Link href="/login">계정·로그아웃</Link>
+            {me?.role === "admin" ? " (관리자)" : me?.role === "reviewer" ? " (검수자)" : ""} · <Link href="/login">계정·로그아웃</Link>
           </div>
         ) : (
           <div className="muted">로컬 개발용 사용자입니다(실제 로그인 아님). 관심 공고는 이 기기에만 저장됩니다.</div>

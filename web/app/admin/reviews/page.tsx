@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { caughtMessage, errorMessage } from "@/lib/labels";
-import { apiFetch } from "@/lib/auth";
+import { apiFetch, useAuth } from "@/lib/auth";
 import AdminNav from "@/components/AdminNav";
 
 type Item = {
@@ -61,6 +61,7 @@ export default function ReviewListPage() {
   const [data, setData] = useState<ListRes | null>(null);
   const [error, setError] = useState("");
   const [ingest, setIngest] = useState("");
+  const { me } = useAuth();
 
   const load = useCallback(() => {
     const p = new URLSearchParams({ offset: String(offset), limit: String(PAGE), sort });
@@ -140,9 +141,12 @@ export default function ReviewListPage() {
           </select>
           <input placeholder="공고명·ID 검색" value={q} onChange={(e) => (setQ(e.target.value), setOffset(0))} aria-label="검색" />
           <span style={{ flex: 1 }} />
-          <button type="button" onClick={runIngest} title="검수 완료(VERIFIED) 공고를 판정 입력으로 내보냅니다">
-            판정에 반영(ingest)
-          </button>
+          {/* 판정에 반영하는 일은 관리자만 한다(검수자는 저장까지) */}
+          {me?.role !== "reviewer" && (
+            <button type="button" onClick={runIngest} title="검수 완료(VERIFIED) 공고를 판정 입력으로 내보냅니다">
+              판정에 반영(ingest)
+            </button>
+          )}
         </div>
         {ingest && <div className="banner">{ingest}</div>}
         {error && (

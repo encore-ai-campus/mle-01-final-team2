@@ -78,6 +78,8 @@ jobs:
         run: |
           ruff check tests/test_error_reports_supabase.py --select F,E9
           python -m unittest tests.test_error_reports_supabase
+          ruff check api/services/handoff.py tests/test_handoff.py --select F,E9
+          python -m unittest tests.test_handoff
       - name: API 응답 형식 문서와 실제 응답 대조 시험
         run: |
           ruff check api/schemas tests/test_api_response_docs.py --select F,E9

@@ -245,6 +245,7 @@ sequenceDiagram
 | `disclaimer` | 때에 따라 | 고지 문구 |
 | `timing` | 때에 따라 | 전체·첫 글자·단계별 시간 |
 | `llm_metrics` | 때에 따라 | 모델 호출 요약 |
+| `handoff` | 때에 따라 | API가 붙인다. 유보나 복구 실패를 사람 검수 목록에 남겼나 |
 | `run_id` | 때에 따라 | 실행 id |
 | `case_id` | 때에 따라 | 사례 id |
 | `cited` | 때에 따라 | 하위: 인용 구역 |

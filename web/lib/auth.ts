@@ -1,12 +1,12 @@
 "use client";
 // 로그인(A-01). Supabase Auth 세션은 브라우저에 두고, 우리 API를 부를 때 액세스 토큰을 Authorization 헤더로 붙인다.
 // Supabase 주소·공개 키는 API(GET /api/auth/config)에서 받는다. 비밀 키는 브라우저로 오지 않는다.
-// 역할(user/admin)은 서버가 허용 목록으로 정한다(GET /api/me). 화면의 역할 표시는 안내일 뿐 권한이 아니다.
+// 역할(user/reviewer/admin)은 서버가 허용 목록으로 정한다(GET /api/me). 화면의 역할 표시는 안내일 뿐 권한이 아니다.
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 
 type AuthConfig = { enabled: boolean; url: string | null; publishable_key: string | null; providers: string[] };
-export type Me = { user_id: string; role: "user" | "admin"; dev: boolean; email: string | null };
+export type Me = { user_id: string; role: "user" | "reviewer" | "admin"; dev: boolean; email: string | null };
 
 let clientPromise: Promise<SupabaseClient | null> | null = null;
 let providerList: string[] = [];

@@ -41,6 +41,7 @@ export default function AuthNav() {
       </div>
     );
   const admin = me?.role === "admin";
+  const staff = admin ? "관리자" : me?.role === "reviewer" ? "검수자" : "";
   const signedIn = enabled && !!session;
   // 개발용 사용자(로컬 APP_DEV_AUTH)도 메뉴를 쓸 수 있게 한다
   if (!signedIn && !me?.dev) {
@@ -56,12 +57,12 @@ export default function AuthNav() {
   const initial = (email.trim()[0] ?? "나").toUpperCase();
   return (
     <div className="nav-right nav-account" ref={box}>
-      <button type="button" className="profile-btn" aria-label={`계정 메뉴: ${email}${admin ? " (관리자)" : ""}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <button type="button" className="profile-btn" aria-label={`계정 메뉴: ${email}${staff ? ` (${staff})` : ""}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <span className="avatar" aria-hidden="true">
           {initial}
         </span>
         <span className="nav-long">{email}</span>
-        {admin && <span className="role-chip">관리자</span>}
+        {staff && <span className="role-chip">{staff}</span>}
         <span className="caret" aria-hidden="true">
           ▾
         </span>
@@ -70,7 +71,7 @@ export default function AuthNav() {
         <div className="profile-menu" role="menu" aria-label="계정 메뉴">
           <div className="profile-menu-head">
             <strong>{email}</strong>
-            <span className="muted">{admin ? "관리자 계정" : me?.dev ? "로컬 개발용" : "기업 사용자"}</span>
+            <span className="muted">{staff ? `${staff} 계정` : me?.dev ? "로컬 개발용" : "기업 사용자"}</span>
           </div>
           <Link role="menuitem" href="/my">
             마이페이지
@@ -84,11 +85,11 @@ export default function AuthNav() {
           <Link role="menuitem" href="/my/docs">
             필수 서류
           </Link>
-          {admin && (
+          {staff && (
             <>
               <hr />
-              <Link role="menuitem" href="/admin">
-                운영
+              <Link role="menuitem" href={admin ? "/admin" : "/admin/reviews"}>
+                {admin ? "운영" : "검수"}
               </Link>
             </>
           )}
