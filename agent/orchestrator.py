@@ -168,7 +168,7 @@ Runner = Callable[[dict], AsyncIterator[dict]]
 
 class OrchState(TypedDict, total=False):
     question: str
-    reply_code: str          # 고정 문구를 사유 코드와 다르게 고를 때(입력 가드 2층 장애: GUARD_UNAVAILABLE)
+    reply_code: str          # 고정 문구를 사유 코드와 다르게 고를 때(입력 가드 2층 장애 GUARD_UNAVAILABLE, 없는 값 NO_METRIC_DATA)
     profile: dict
     notice_id: str | None
     agent: str
@@ -221,11 +221,26 @@ _OFF_TOPIC = re.compile(
     r"날씨|기온|미세\s*먼지|비\s*(와|올까|오나|오니)|파이썬|자바\s*스크립트|코드\s*(좀\s*)?(짜|작성|고쳐|오류)|농담|심심|노래|"
     r"^\s*(안녕|반가|하이|hello|hi)\S*(\s*(반가\S*|안녕\S*))?\s*[.!?~]*\s*$", re.IGNORECASE)
 _COMPARE = re.compile(r"비교|차이|공통점|대조")
+# 수집하지 않는 값(선정률·경쟁률·조회수·평점·후기·인기)으로 공고를 고르거나 줄 세워 달라는 말투(2026-12-23 사용자 결정).
+# 판정이나 그래프 조회로 보내면 그 값과 무관한 공고 목록이 나와, 그 순서로 고른 것처럼 보인다.
+# 낱말만 있는 질문("조회수 높이는 마케팅 지원", "후기 창업기업 대상 공고", "이 공고 경쟁률 알려줘")은 막지 않는다
+_NO_METRIC = re.compile(
+    r"((선정|합격|경쟁|탈락|통과|채택)\s*(률|율|확률)|조회\s*수|평점|별점|만족도|후기|리뷰)\s*(이|가|은|는|도)?\s*"
+    r"((제일|가장|아주|매우|좀|더)\s*)?"
+    r"((높|낮|많|적|좋)(은|았던|던)\s*(공고|사업|지원|프로그램|곳|거|것|데|순)|(순|순서|순위|기준)(으로|대로|\s*(정렬|추천|공고)))|"
+    r"인기\s*(가|도)?\s*((제일|가장|아주|매우|좀|더)\s*)?((있는|많은|좋은|높은)\s*)?(공고|지원\s*사업)|"
+    r"인기\s*(순|순서|순위)(으로|대로|\s*(정렬|추천|공고))|"
+    r"많이\s*(신청(한|하는|했던)|찾는|본|보는|조회(한|하는))\s*(공고|지원\s*사업|사업)")
 
 
 def about_service(question: str) -> bool:
     """지원사업 주제로 볼 낱말이 하나라도 있나."""
     return bool(_SERVICE_TOPIC.search(question) or _SUPPORT_WORD.search(question))
+
+
+def asks_missing_metric(question: str) -> bool:
+    """수집하지 않는 값(선정률·조회수 등)으로 공고를 고르거나 줄 세워 달라는 질문인가."""
+    return bool(_NO_METRIC.search(question))
 
 
 def graph_part(q: str) -> str:
@@ -333,6 +348,10 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
         if forced in AGENTS:
             plan, method, intent, why = [forced], "forced", forced.upper(), "사용자가 에이전트를 골랐음"
         else:
+            if asks_missing_metric(s.get("question", "")):
+                _emit("route", plan=[], method="scope", intent="OUT_OF_SCOPE", reason="수집하지 않는 값으로 공고를 고르는 질문")
+                return {"plan": [], "route_method": "scope", "intent": "OUT_OF_SCOPE", "reason_code": "OUT_OF_SCOPE",
+                        "reply_code": "NO_METRIC_DATA", "outcome": "refused", "step": 0, "ref_ids": [], "tools_used": ["plan"]}
             plan, intent, why = rule_plan(s.get("question", ""), s.get("profile"), focus, is_term)
             method = "rule"
             if plan is None:
