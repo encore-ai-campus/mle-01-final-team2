@@ -69,6 +69,7 @@ from ..guard_check import (
     output_check_enabled,
     strip_flagged,
     suspicious_chunk,
+    worth_checking,
 )
 from ..guards import (
     CITATION,
@@ -838,16 +839,18 @@ async def model_rail_hits(router, hits: list[dict]) -> tuple[list[dict], list[st
 
 async def screen_suspicious(router, hits: list[dict]) -> tuple[list[dict], list[str], bool | None]:
     """single의 검색 레일 2층(2026-12-23): 의심 표현이 있는 청크만 모델에 묻는다. 없으면 모델을 부르지 않는다(ok=None).
-    장애·시간 초과(CHUNK_SCREEN_TIMEOUT_S)·모델 없음이면 의심 청크를 뺀다."""
-    idx = [i for i, h in enumerate(hits) if suspicious_chunk(h["chunk"]["text"])]
+    장애·시간 초과(CHUNK_SCREEN_TIMEOUT_S)·모델 없음이면 의심 청크를 뺀다. 넓은 단서(worth_checking)만 있는 청크는 이때 빼지 않는다."""
+    idx = [i for i, h in enumerate(hits) if worth_checking(h["chunk"]["text"])]
     if not idx:
         return hits, [], None
     picked = [hits[i] for i in idx]
+    unchecked = [h for h in picked if not suspicious_chunk(h["chunk"]["text"])]
+    failed = (unchecked, ["UNCHECKED-CHUNK"] * (len(picked) - len(unchecked)), False)
     try:
         kept, flags, ok = (await asyncio.wait_for(model_rail_hits(router, picked), CHUNK_SCREEN_TIMEOUT_S)
-                           if has_route_model(router) else ([], ["UNCHECKED-CHUNK"] * len(picked), False))
+                           if has_route_model(router) else failed)
     except TimeoutError:
-        kept, flags, ok = [], ["UNCHECKED-CHUNK"] * len(picked), False
+        kept, flags, ok = failed
     by_id = {h["chunk"]["chunk_id"]: h for h in kept}
     suspects = set(idx)
     out = [h if i not in suspects else by_id.get(h["chunk"]["chunk_id"]) for i, h in enumerate(hits)]
