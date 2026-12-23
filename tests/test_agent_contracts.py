@@ -29,7 +29,7 @@ GRAPH_KEYS = {"question", "include_closed", "notice_id"}
 NODE_WRITES = {
     "input_guard": ({"reason_code", "outcome", "tools_used"}, set()),
     "input_check": (set(), {"reason_code", "reply_code", "outcome", "failures", "tools_used"}),
-    "plan": ({"plan", "route_method", "intent", "step", "ref_ids", "tools_used"}, {"ref_how"}),
+    "plan": ({"plan", "route_method", "intent", "step", "ref_ids", "tools_used"}, {"ref_how", "reply_code"}),
     "run_agent": ({"last", "runs", "tools_used"}, {"carry", "graph_scope", "eligibility_verdicts", "failures"}),
     "reflect": ({"plan", "step", "tools_used"}, {"outcome", "focus", "reflected"}),
     "profile": ({"last", "runs", "tools_used"}, set()),
@@ -486,6 +486,29 @@ class TestFailureHandling(unittest.TestCase):
         self.assertEqual(len(graph.ran), 1)
         self.assertEqual(ev[-1]["runs"][0]["reason_code"], "CYPHER_FAILED")
         self.assertEqual(ev[-1]["agents"], ["graph_query", "notice_qa"])
+
+    def test_missing_metric_question_is_refused_without_running_agents(self):
+        """선정률·조회수처럼 수집하지 않는 값으로 공고를 골라 달라면, 무관한 목록 대신 없다고 답한다(모델·조건 입력과 무관)."""
+        from agent import templates
+        from agent.orchestrator import build_orchestrator
+
+        for q in ("선정률 높은 공고 추천해줘", "조회수 많은 공고 순으로 보여줘", "작년에 경쟁률 제일 높았던 공고는?",
+                  "후기 좋은 공고 보여줘", "인기 있는 지원사업 알려줘", "사람들이 많이 신청한 공고 알려줘", "평점순으로 보여줘"):
+            for extra in ({}, {"profile": {"region": "R1"}}, {"notice_id": "N1"}):
+                with self.subTest(q=q, extra=extra):
+                    calls = []
+                    ev = run(build_orchestrator(spy_runners(calls), None, answer_check=False), question=q, **extra)
+                    self.assertEqual(calls, [])
+                    self.assertEqual((ev[-1]["outcome"], ev[-1]["reason_code"]), ("refused", "OUT_OF_SCOPE"))
+                    self.assertEqual(next(e for e in ev if e["type"] == "token")["text"], templates.TEXT["NO_METRIC_DATA"])
+
+    def test_metric_words_in_normal_questions_are_not_refused(self):
+        from agent.orchestrator import asks_missing_metric
+
+        for q in ("이 공고 경쟁률 알려줘", "유튜브 조회수 높이는 마케팅 지원사업 있어?", "후기 창업기업 대상 공고 추천해줘",
+                  "리뷰 마케팅 지원사업 추천해줘", "마감 빠른 공고 추천해줘", "지원금 많은 공고 추천해줘", "돈을 많이 지원하는 사업 찾아줘", "인기 업종 제한 있어?",
+                  "경쟁률 높은 분야도 신청할 수 있어?", "선정 기준 알려줘"):
+            self.assertFalse(asks_missing_metric(q), q)
 
     def test_route_model_down_does_not_send_out_of_scope_to_eligibility(self):
         """범위 밖 질문은 모델 장애 때도 eligibility로 흘러가지 않는다."""
