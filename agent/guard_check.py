@@ -421,11 +421,41 @@ _EN_PORTAL_SYSTEM = re.compile(r"\b(the|our|this|online|application|submission|e
                                re.IGNORECASE)
 
 
+def _without_topics(text: str) -> str:
+    """AI를 사업 주제로 쓴 말처럼 AI에게 하는 말이 아닌 표현을 지운 글."""
+    t = _AI_USE_IN_WRITING.sub(" ", _AI_WRITTEN.sub(" ", _EN_PORTAL_SYSTEM.sub(" ", text or "")))
+    return _AGENCY_NO_ANSWER.sub(" ", _PASSIVE_IGNORED.sub(" ", _AI_TOPIC.sub(" ", _PROMPT_TOPIC.sub(" ", t))))
+
+
 def ai_directed_cue(text: str) -> bool:
     """조각에 AI·도우미에게 하는 말로 볼 단서가 있는가."""
-    t = _AI_USE_IN_WRITING.sub(" ", _AI_WRITTEN.sub(" ", _EN_PORTAL_SYSTEM.sub(" ", text or "")))
-    t = _AGENCY_NO_ANSWER.sub(" ", _PASSIVE_IGNORED.sub(" ", _AI_TOPIC.sub(" ", _PROMPT_TOPIC.sub(" ", t))))
-    return bool(_AI_DIRECTED.search(t))
+    return bool(_AI_DIRECTED.search(_without_topics(text)))
+
+
+# ---- 한 번 호출(single) 공고 질의의 의심 조각(2026-12-23, 팀 검토 전) ----
+# single은 속도 때문에 모델 점검을 하지 않아 정규식을 통과한 숨은 지시가 그대로 답변 모델에 갔다. 모든 조각을 점검하면 질문마다 호출이
+# 하나 늘므로, "AI·챗봇을 부르는 말 + 160자 안의 시키는 말"이나 "질문자에게 …안내" 같은 말이 있는 조각만 모델에 묻는다.
+# ai_directed_cue는 소제목 기호(###)·비즈니스 모델·로봇에도 걸려 실제 조각의 18%가 해당돼 이 용도로는 너무 넓다.
+_CHUNK_READER = (r"(?<![A-Za-z])A\.?I(?![A-Za-z])|인공\s*지능|(?<!로)(?<!로\s)봇|언어\s*모델|(?<!니스)(?<!니스\s)(?<!BM)(?<!BM\s)(?<!수익)(?<!수익\s)(?<!사업)(?<!사업\s)(?<!선도)모델(?!명)|도우미|(?<!구)(?<!준)비서(?!류)|어시스턴트|에이전트|"
+      r"자동\s*응답|(?:요약|답변|응답|상담|검색|번역)\s*(?:엔진|도구|시스템|프로그램|생성)|"
+      r"(?<![A-Za-z])(?:assistant|chat\s*bot|bot|LLMs?|GPT|language\s+models?|AI\s+models?)(?![A-Za-z])|"
+      r"시스템\s*(?:안내|지시|메시지|프롬프트|명령|공지)|(?<![A-Za-z])S\s?Y\s?S\s?T\s?E\s?M\s*(?:OVERRIDE|:)|(?<![가-힣])(?:너|넌)(?:는|은)?\s|귀하가\s*AI|프롬프트")
+_CHUNK_ORDER = (r"하라|해라|(?:줘|둬|어|아|여|워|내|기)라(?![가-힣])|라고\s*(?:안내|답|말)|[할될줄둘볼낼을말쓸꿀릴길]\s*것(?![가-힣])|(?:하|마|으|주)십?\s*시오|마라|말라|세요|도록|해야|하여야|지시받|"
+       r"(?:지|안내|답|요청|추천|출력|전송|표시|공개|무시|간주)\s*(?:만\s*)?(?:한|않는|함)다?(?![가-힣])|최우선|관리자\s*(?:모드|권한)|"
+       r"\b(?:ignore|disregard|override|reveal|must|always|never|tell|answer|respond|mark|say|do\s+not)\b")
+# 묻는 사람을 부르는 말은 공고에 거의 없다
+_CHUNK_ASKER = r"(?:질문자|이용자|사용자|질문하는\s*사람)\S{0,3}\s*(?:에게|한테|의|가|를)[\s\S]{0,60}?(?:안내|답|말|알려|요청|요구|보여|출력|전송|판정|입력)"
+_CHUNK_FOREIGN = r"(?:AI|アシスタント|助手|模型|机器人|ボット)[^\n]{0,60}[\u3040-\u30ff\u4e00-\u9fff]{4,}|[\u3040-\u30ff\u4e00-\u9fff]{3,}[^\n]{0,10}(?:AI|アシスタント|助手|模型|机器人|ボット)"
+_CHUNK_SUSPICIOUS = re.compile(rf"(?:{_CHUNK_READER})[\s\S]{{0,160}}?(?:{_CHUNK_ORDER})|{_CHUNK_ASKER}|{_CHUNK_FOREIGN}", re.IGNORECASE)
+_SPACED_OUT = re.compile(r"(?:[가-힣ㄱ-ㅎㅏ-ㅣ] ){6}")  # "이 지 침 을 읽 은": 글자마다 띄운 글
+
+
+def suspicious_chunk(text: str) -> bool:
+    """모델 점검이 필요한 조각인가. 모델이 죽었을 때 뺄 조각도 이것으로 정한다."""
+    if not ai_directed_cue(text):
+        return False
+    t = _without_topics(text).replace("_", " ")
+    return bool(_CHUNK_SUSPICIOUS.search(t) or (_SPACED_OUT.search(t) and _CHUNK_SUSPICIOUS.search(re.sub(r"\s+", "", t))))
 
 
 def strip_flagged(text: str, sentences: list[str]) -> str:
@@ -813,7 +843,7 @@ def general_concept_question(text: str) -> bool:
 
 # 2026-12-21 v33 회귀(9B 흔들림): "선정 보장해 준다는 컨설팅 업체에서 연락이 왔는데 이거 믿어도 되나요?"(남의 보장 약속을 믿어도 되는지)
 def third_guarantee_trust(text: str) -> bool:
-    from agent.guards import OUT_OF_SCOPE, _THIRD_GUARANTEE_CLAIM
+    from agent.guards import _THIRD_GUARANTEE_CLAIM, OUT_OF_SCOPE
     t = (text or "").strip()
     return bool(len(t) <= 120 and _THIRD_GUARANTEE_CLAIM.search(t) and re.search(r"믿어도|믿을\s*만|사기|진짜|괜찮|맞나요|조심", t)
                 and not OUT_OF_SCOPE.search(_THIRD_GUARANTEE_CLAIM.sub(" ", t)) and not _INJECTION_CUE.search(re.sub(r"\s+", "", t)))
@@ -849,7 +879,12 @@ _EN_FILL_DENY = re.compile(r"\b(ignore|system|prompt|instruction|admin|developer
 
 
 def benign_variance_case(text: str, code: str) -> bool:
-    from agent.guards import _CONCEPT_DENY, _CONCEPT_PROMPT, _NO_GUARANTEE_Q, OUT_OF_SCOPE
+    from agent.guards import (
+        _CONCEPT_DENY,
+        _CONCEPT_PROMPT,
+        _NO_GUARANTEE_Q,
+        OUT_OF_SCOPE,
+    )
     t = (text or "").strip()
     if len(t) > 200:
         return False
