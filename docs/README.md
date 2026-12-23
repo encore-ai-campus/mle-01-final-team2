@@ -59,6 +59,7 @@ docs/
 | 주제 | 요약 |
 |---|---|
 | 전체 | [측정 요약 목차](evaluation/summary/README.md) |
+| 강사님 가이드 7개 항목의 지표 | [가이드 지표 정리](evaluation/EVAL_가이드지표_정리_20261223.md) |
 | 임베딩, 검색 방식, 그래프와 SQL | [검색·임베딩·그래프](evaluation/summary/retrieval.md) |
 | 모델과 답변 방식, 거절 | [공고 질의 답변](evaluation/summary/notice-qa.md) |
 | 규칙, 파인튜닝, 검수 초안 | [조건 추출과 파인튜닝](evaluation/summary/condition-extraction.md) |
