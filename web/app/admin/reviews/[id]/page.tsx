@@ -9,7 +9,7 @@ import { caughtMessage, errorMessage, REVIEW_KEEP, reviewSaveError, safeUrl } fr
 import ErrorBanner from "@/components/ErrorBanner";
 import { apiFetch } from "@/lib/auth";
 import { candidateText } from "@/lib/reviewLabels";
-import { type AutoReview, type CandidateDraft, candidateToDraft, greenDrafts, hasDraft, TIER_BADGE } from "@/lib/reviewCandidates";
+import { type AutoReview, type CandidateDraft, candidateToDraft, greenDrafts, groupCandidates, hasDraft, TIER_BADGE } from "@/lib/reviewCandidates";
 
 type Segment = { chunk_id: string; section: string; label: string; condition_type: string; start: number; end: number };
 type Candidate = {
@@ -285,6 +285,43 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
   const nElig = drafts.filter((d) => d.condition_type === "ELIGIBILITY").length;
   const nGreen = greenDrafts(review.prefill_candidates, fieldMap).length;
   const nGreenNew = greenDrafts(review.prefill_candidates, fieldMap, drafts).length;
+  const groups = groupCandidates(review.prefill_candidates);
+  const candItem = (c: Candidate, k: string, repeats: Candidate[] = [], worst?: string) => {
+    const tier = TIER_BADGE[worst ?? c.auto_review?.tier ?? ""];
+    const cd = tier ? candidateToDraft(c, fieldMap) : null;
+    const added = cd ? hasDraft(drafts, cd) : false;
+    return (
+    <li key={k}>
+      <span className="badge">{c.extraction_method === "llm" ? "모델" : "규칙"}</span>{" "}
+      {tier && (
+        <span className={`badge ${tier.cls}`} title={(c.auto_review?.reasons ?? []).join(" · ")}>
+          {tier.label}
+        </span>
+      )}{" "}
+      {TYPE[c.condition_type] ?? c.condition_type} ·{" "}
+      <span title={`${c.attribute} ${c.operator} ${JSON.stringify(c.value)}${c.unit ? ` ${c.unit}` : ""}`}>{candidateText(c)}</span>
+      {c.condition_text && <div>조건 문구: <mark>{c.condition_text}</mark></div>}
+      <div className="muted">“{c.raw_text.slice(0, 80)}”{c.anchor_method === "order" && " · 위치 추정(같은 문구가 여러 번 나와 순서로 고름, 원문에서 확인)"}</div>
+      {!locked && cd && (
+        <button type="button" className="link" disabled={added} onClick={() => accept(cd)}
+          title={`${fieldMap[cd.field]?.label ?? cd.field} ${OP[cd.operator] ?? cd.operator} ${cd.value}`}>
+          {added ? "조건에 있음" : "조건으로 받아들이기"}
+        </button>
+      )}
+      {!locked && !cd && (
+        <button type="button" className="link" disabled={!c.evidence_reference} onClick={() => adopt(c)}>
+          {c.evidence_reference ? "채택" : "위치 없음"}
+        </button>
+      )}
+      {repeats.length > 0 && (
+        <details>
+          <summary>같은 조건이 {repeats.length}곳에 더 있음</summary>
+          <ul>{repeats.map((r, i) => candItem(r, `${k}-${i}`))}</ul>
+        </details>
+      )}
+    </li>
+    );
+  };
 
   return (
     <main className="review-page">
@@ -339,7 +376,7 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
         <div>
           <section className="panel">
             <div className="card-head">
-              <h2>사전 채움 후보 {review.prefill_candidates.length}개</h2>
+              <h2>확인할 후보 {groups.main.length}개 <span className="muted">(전체 {review.prefill_candidates.length}개)</span></h2>
               {!locked && nGreen > 0 && (
                 <button type="button" onClick={acceptGreen} disabled={nGreenNew === 0} title="9B·규칙이 일치한 자동 확인 후보를 모두 조건으로 넣습니다. 저장은 아래 버튼으로 하세요">
                   자동 확인 후보 모두 받아들이기({nGreenNew}/{nGreen})
@@ -349,37 +386,14 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
             <div className="muted">규칙·모델이 찾은 후보입니다. 맞는지 확인하고 채택하세요. 위치를 찾지 못한 후보({review.prefill_unanchored}개 포함)는 채택할 수 없습니다.
               &lsquo;조건으로 받아들이기&rsquo;는 속성·연산자·값·근거 위치를 채운 조건을 아래에 넣기만 하고 저장하지 않습니다.</div>
             <ul className="cand-list">
-              {review.prefill_candidates.map((c) => {
-                const tier = TIER_BADGE[c.auto_review?.tier ?? ""];
-                const cd = tier ? candidateToDraft(c, fieldMap) : null;
-                const added = cd ? hasDraft(drafts, cd) : false;
-                return (
-                <li key={c.candidate_id}>
-                  <span className="badge">{c.extraction_method === "llm" ? "모델" : "규칙"}</span>{" "}
-                  {tier && (
-                    <span className={`badge ${tier.cls}`} title={(c.auto_review?.reasons ?? []).join(" · ")}>
-                      {tier.label}
-                    </span>
-                  )}{" "}
-                  {TYPE[c.condition_type] ?? c.condition_type} ·{" "}
-                  <span title={`${c.attribute} ${c.operator} ${JSON.stringify(c.value)}${c.unit ? ` ${c.unit}` : ""}`}>{candidateText(c)}</span>
-                  {c.condition_text && <div>조건 문구: <mark>{c.condition_text}</mark></div>}
-                  <div className="muted">“{c.raw_text.slice(0, 80)}”{c.anchor_method === "order" && " · 위치 추정(같은 문구가 여러 번 나와 순서로 고름, 원문에서 확인)"}</div>
-                  {!locked && cd && (
-                    <button type="button" className="link" disabled={added} onClick={() => accept(cd)}
-                      title={`${fieldMap[cd.field]?.label ?? cd.field} ${OP[cd.operator] ?? cd.operator} ${cd.value}`}>
-                      {added ? "조건에 있음" : "조건으로 받아들이기"}
-                    </button>
-                  )}
-                  {!locked && !cd && (
-                    <button type="button" className="link" disabled={!c.evidence_reference} onClick={() => adopt(c)}>
-                      {c.evidence_reference ? "채택" : "위치 없음"}
-                    </button>
-                  )}
-                </li>
-                );
-              })}
+              {groups.main.map((g, i) => candItem(g.head, `m${i}`, g.repeats, g.tier))}
             </ul>
+            {groups.folded.length > 0 && (
+              <details>
+                <summary>접어 둔 후보 {groups.folded.length}개(모델 후보와 같은 자리를 규칙이 또 찾은 것)</summary>
+                <ul className="cand-list">{groups.folded.map((c, i) => candItem(c, `f${i}`))}</ul>
+              </details>
+            )}
           </section>
 
           <section className="panel">

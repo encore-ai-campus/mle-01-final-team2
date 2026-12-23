@@ -43,6 +43,53 @@ def test_agree_is_green_and_auto_row_passes_ingest_check():
     assert {c["verification_method"] for c in auto["gold_conditions"]} == {"AUTO"}
 
 
+def _cand(i: int, value: str, start: int, field: str = "BUSINESS_TYPE", kind: str = "ELIGIBILITY", tier: str = ar.YELLOW) -> dict:
+    return {"candidate_id": f"C{i}", "extraction_method": "llm", "condition_type": kind, "attribute": field, "operator": "EQ",
+            "value": value, "evidence_reference": {"start_char": start, "end_char": start + 3}, "auto_review": {"tier": tier}}
+
+
+def test_repeats_fold_under_first_and_keep_strictest_tier():
+    a, b, other, excl = (_cand(1, "중소기업", 50, tier=ar.RED), _cand(2, "중소기업", 5), _cand(3, "대기업", 9),
+                         _cand(4, "중소기업", 70, kind="EXCLUSION"))
+    todo = ar.mark_repeats([a, b, other, excl])
+    assert todo == {ar.RED: 1, ar.YELLOW: 2, ar.INFO: 0, "total": 3, "repeats": 1}
+    assert "fold" not in b["auto_review"]
+    assert a["auto_review"]["fold"] == "repeat" and a["auto_review"]["repeat_of"] == "C2"
+    assert "fold" not in other["auto_review"] and "fold" not in excl["auto_review"]
+
+
+def test_values_that_cannot_be_read_are_not_folded():
+    assert ar.mark_repeats([_cand(1, None, 1), _cand(2, None, 9)])["total"] == 2
+
+
+def test_folding_does_not_change_tier_or_auto_publish():
+    """되풀이를 접어도 행 단계는 그대로라 자동 반영이 늘지 않는다."""
+    text = "○ 지원대상 : 중소기업, 비영리기관\n○ 신청자격 : 중소기업, 비영리기관"
+    row = _row(text, [("BUSINESS_TYPE", "EQ", "비영리기관", "비영리기관")])
+    late = {**_llm(row)[0], "evidence_reference": {"start_char": text.rindex("비영리기관"), "end_char": len(text)}}
+    row["prefill_candidates"].append(late)
+    s = ar.triage_row(row, POLICY)
+    assert s["tier"] == ar.RED and s["todo"]["repeats"] >= 1
+    assert ar.auto_row(row) is None
+
+
+def test_info_stays_visible_and_only_covered_rule_lines_fold():
+    """판정에 쓰지 않는 후보도 사람 정답에 많이 들어간다. 같은 문구의 되풀이와, 9B가 덮은 규칙 줄만 접는다."""
+    def info(i: int, text: str, start: int, method: str = "llm") -> dict:
+        return {"candidate_id": f"I{i}", "extraction_method": method, "anchored": True, "condition_type": "EXCLUSION",
+                "attribute": "OTHER", "operator": None, "value": None, "raw_text": text,
+                "evidence_reference": {"start_char": start, "end_char": start + len(text)}}
+    text = "휴·폐업 중인 기업\n세금 체납 기업\n휴·폐업 중인 기업\n그 밖의 제외 대상"
+    row = {"notice_id": "T", "source_text": text, "prefill_candidates": [
+        info(1, "휴·폐업 중인 기업", 0), info(2, "휴·폐업 중인 기업", text.rindex("휴·폐업")),
+        info(3, "세금 체납 기업", text.index("세금")), info(4, "세금 체납 기업", text.index("세금"), "rule"),
+        info(5, "그 밖의 제외 대상", text.index("그 밖"), "rule")]}
+    s = ar.triage_row(row, POLICY)
+    assert [c["auto_review"].get("fold") for c in row["prefill_candidates"]] == [None, "repeat", None, "paired", None]
+    assert s["todo"] == {ar.RED: 0, ar.YELLOW: 0, ar.INFO: 3, "total": 3, "repeats": 1}
+    assert s["tier"] is None and s["human_needed"] is False  # 단계 계산은 그대로
+
+
 def test_rule_only_condition_needs_human():
     row = _row("○ 지원대상 : 시흥시 소재 중소기업", [("BUSINESS_LOCATION", "EQ", "시흥시", "시흥시")])
     assert ar.triage_row(row, POLICY)["tier"] == ar.YELLOW  # 규칙만 찾은 '중소기업'은 사람이 본다

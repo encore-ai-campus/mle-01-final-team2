@@ -27,8 +27,9 @@ type Item = {
   fetched_at?: string | null;
   view_count?: number | null;
   auto_tier?: string | null;
+  n_todo?: number | null;
 };
-type Sort = "priority" | "rank";
+type Sort = "priority" | "rank" | "effort";
 type ListRes = { total: number; counts: Record<string, number>; stale: number; sort?: Sort; items: Item[]; auto_tiers?: Record<string, number> };
 
 const STATUS: Record<string, string> = { UNREVIEWED: "검수 전", NEEDS_REVIEW: "작업 중", VERIFIED: "검수 완료" };
@@ -137,6 +138,7 @@ export default function ReviewListPage() {
           </select>
           <select value={sort} onChange={(e) => (setSort(e.target.value as Sort), setOffset(0))} aria-label="정렬">
             <option value="priority">검수 우선순위(마감 임박 순)</option>
+            <option value="effort">빨리 끝나는 공고부터(볼 것이 적은 순)</option>
             <option value="rank">큐 순위(만들 때 정한 순서)</option>
           </select>
           <input placeholder="공고명·ID 검색" value={q} onChange={(e) => (setQ(e.target.value), setOffset(0))} aria-label="검색" />
@@ -170,7 +172,7 @@ export default function ReviewListPage() {
                     <th title="검수 우선순위: 모집 중·마감 임박 → 조회수(있을 때) → 최근 수집">우선</th>
                     <th>공고</th>
                     <th>마감</th>
-                    <th>후보</th>
+                    <th title="되풀이를 묶은 뒤 사람이 볼 조건 수. 괄호는 전체 후보 수">볼 것</th>
                     <th>조건</th>
                     <th>상태</th>
                   </tr>
@@ -178,7 +180,7 @@ export default function ReviewListPage() {
                 <tbody>
                   {data.items.map((it) => (
                     <tr key={it.notice_id}>
-                      <td>{sort === "priority" ? (it.service_rank ?? it.priority_rank) : it.priority_rank}</td>
+                      <td>{sort !== "rank" ? (it.service_rank ?? it.priority_rank) : it.priority_rank}</td>
                       <td>
                         <Link href={`/admin/reviews/${encodeURIComponent(it.notice_id)}`}>{it.title || it.notice_id}</Link>
                         <div className="muted">
@@ -195,7 +197,7 @@ export default function ReviewListPage() {
                         })()}
                         <div className="muted">{it.deadline ? it.deadline.slice(0, 10) : ""}</div>
                       </td>
-                      <td>{it.n_prefill}</td>
+                      <td>{it.n_todo != null ? <>{it.n_todo} <span className="muted">({it.n_prefill})</span></> : it.n_prefill}</td>
                       <td>{it.n_conditions}</td>
                       <td>
                         <span className={`badge ${STATUS_CLASS[it.review_status] ?? ""}`}>{STATUS[it.review_status] ?? it.review_status}</span>

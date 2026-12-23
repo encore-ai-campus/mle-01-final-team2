@@ -7,6 +7,8 @@
 - RED    사람 검수 필수. 원문 위치가 맞지 않거나, 해석이 갈리는 표현이 붙었거나, 두 후보가 충돌한다
          (v2: 위치를 하나로 못 정함·값 해석 불가는 원문이 애매한 게 아니라 YELLOW)
 판정에 쓰지 않는 후보(정성 자격·서류·법령 인용 등)는 INFO로 두고 단계 계산에서 뺀다.
+INFO도 사람은 봐야 한다: 검수한 50공고 절반에서 사람 정답 193개 중 115개가 INFO 후보에만 있었다(2026-12-23).
+같은 공고에서 되풀이된 조건은 하나로 묶는다(mark_repeats, 2026-12-23). 화면이 접어 보일 뿐 단계·자동 반영은 그대로다.
 
 안전장치
 - 자동 확인 조건은 `verification_method=AUTO`로 사람 검수와 구분하고, 공고 전체 확인(whole_notice_conditions_complete)을
@@ -347,22 +349,75 @@ def classify(c: dict, text: str, cands: list[dict], policy: dict) -> dict:
             "carrier": True}
 
 
+def _repeat_key(c: dict) -> tuple | None:
+    """같은 조건인지 가르는 열쇠. 판정에 쓰는 조건은 값으로, 나머지는 문구로 본다. 알 수 없으면 None."""
+    kind = c.get("condition_type")
+    if c["auto_review"]["tier"] == INFO:
+        text = re.sub(r"<br\s*/?>|[\W_]", "", c.get("raw_text") or "")
+        return (INFO, kind, text) if text else None
+    op, vals = canon_op(c), canon_values(c)
+    return None if op is None or vals is None else (group(c), kind, op, vals)
+
+
+def covered(c: dict, others: list[dict], ratio: float = 0.8) -> bool:
+    """c의 근거 글자 가운데 ratio 이상을 종류가 같은 others가 함께 덮는다."""
+    sp = span(c)
+    if sp is None:
+        return False
+    hit: set[int] = set()
+    for o in others:
+        osp = span(o)
+        if osp and o.get("condition_type") == c.get("condition_type"):
+            hit.update(range(max(sp[0], osp[0]), min(sp[1], osp[1])))
+    return len(hit) >= ratio * (sp[1] - sp[0])
+
+
+def mark_repeats(shown: list[dict]) -> dict:
+    """사람이 볼 후보 가운데 같은 조건을 하나로 묶고, 묶은 뒤의 수를 돌려준다.
+
+    가장 앞에 나온 후보를 대표로 남기고 나머지에 fold="repeat"을 적는다. 값을 해석하지 못한 후보는 같은지 알 수 없어 묶지 않는다.
+    같은 값도 위치에 따라 뜻이 다를 수 있어 지우지 않는다. 묶음의 단계는 그중 가장 엄한 것으로 센다."""
+    order = {**TIER_ORDER, INFO: 3}
+    groups: dict[tuple, list[dict]] = {}
+    for i, c in enumerate(shown):
+        groups.setdefault(_repeat_key(c) or (i,), []).append(c)
+    todo = {RED: 0, YELLOW: 0, INFO: 0}
+    for members in groups.values():
+        members.sort(key=lambda c: (span(c) or (math.inf, 0))[0])
+        head, rest = members[0], members[1:]
+        for c in rest:
+            c["auto_review"].update(fold="repeat", repeat_of=head.get("candidate_id"))
+        todo[min((c["auto_review"]["tier"] for c in members), key=order.__getitem__)] += 1
+    return {**todo, "total": sum(todo.values()), "repeats": len(shown) - sum(todo.values())}
+
+
 def triage_row(row: dict, policy: dict | None = None) -> dict:
     """행의 후보에 auto_review를 붙이고 행 요약을 돌려준다(행을 바꾼다)."""
     policy = load_policy() if policy is None else policy
     text = row.get("source_text") or ""
     cands = row.get("prefill_candidates") or []
     counts = {GREEN: 0, YELLOW: 0, RED: 0, INFO: 0}
+    shown: list[dict] = []
+    llm = [c for c in cands if c.get("extraction_method") == "llm"]
     for c in cands:
         res = classify(c, text, cands, policy)
         c["auto_review"] = {**res, "policy": policy.get("version")}
         if c.get("extraction_method") == "llm" or res["tier"] in (RED, INFO):
             counts[res["tier"]] += 1
+            if res["tier"] == INFO and c.get("extraction_method") != "llm" and covered(c, llm):
+                c["auto_review"]["fold"] = "paired"  # 규칙이 줄째로 잡은 글을 9B 후보가 나눠 담았다
+            elif res["tier"] != GREEN:
+                shown.append(c)
         elif res["tier"] == YELLOW and not any(  # 규칙만 찾은 판정 조건은 사람이 볼 몫
                 o.get("extraction_method") == "llm" and overlaps(span(o), span(c)) and group(o) == group(c) for o in cands):
             counts[YELLOW] += 1
+            shown.append(c)
+        else:  # 같은 자리의 9B 후보로 본다
+            c["auto_review"]["fold"] = "paired"
+    todo = mark_repeats(shown)
     tier = RED if counts[RED] else YELLOW if counts[YELLOW] else GREEN if counts[GREEN] else None
-    summary = {"tier": tier, "counts": counts, "policy": policy.get("version"), "human_needed": tier in (RED, YELLOW)}
+    summary = {"tier": tier, "counts": counts, "policy": policy.get("version"), "human_needed": tier in (RED, YELLOW),
+               "todo": todo}
     row["auto_review"] = summary
     return summary
 
