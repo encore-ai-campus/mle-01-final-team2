@@ -157,6 +157,15 @@ class DailyEndToEndTests(unittest.TestCase):
         self.assertLess(self.calls.index("tools/smes24_auto.py"), len(self.calls) - 1 - self.calls[::-1].index("tools/preprocess_notices.py"))
         self.assertEqual((self.report()["status"], self.alerts), ("warn", []))
 
+    def test_guard_scan_is_off_by_default_and_failure_does_not_stop(self):
+        self.assertEqual(self.main(), D.EXIT_OK)
+        self.assertNotIn("tools/scan_notice_orders.py", self.calls)
+        self.rc["tools/scan_notice_orders.py"] = 1
+        with mock.patch.dict(D.os.environ, {"GUARD_SCAN_ENABLED": "1"}):
+            self.assertEqual(self.main(), D.EXIT_OK)
+        self.assertIn("tools/scan_notice_orders.py", self.calls)
+        self.assertEqual((self.report()["status"], self.alerts), ("warn", []))
+
     def test_validation_failure_keeps_yesterday(self):
         self.report_extra = {"notice_id_duplicates": 2}
         rc = self.main()
