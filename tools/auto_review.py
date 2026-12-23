@@ -72,6 +72,11 @@ OR_IN_SPAN = re.compile(r"및/또는|또는|이거나|혹은|\bor\b", re.IGNOREC
 NARROW_AREA = re.compile(r"밀집|단지|특구|지구|구역|권역|클러스터|입주|센터\s*내|캠퍼스")
 # 묶음 논리 표현. 자격 구역 어디에든 있으면 자동 확인 조건 하나로 '신청 불가'를 내지 않는다(다른 줄이 대안일 수 있다)
 OR_WORDS = re.compile(r"또는|이거나|혹은|중\s*(?:하나|어느|1개|한\s*가지)|어느\s*하나|하나\s*이상|\bor\b|택\s*1|①.*②", re.IGNORECASE | re.DOTALL)
+# 2026-12-23 사람 검수 50건에서 나온 오류 둘: 재무 기준의 예외 목록('다만 아래의 어느 하나는 예외 … ① 창업 3년 미만')을 업력 자격으로,
+# 지원금을 받아 채용할 근로자의 나이('구직등록 … 만 35세 이상의 사람')를 신청자 나이로 읽었다
+LIST_ITEM = re.compile(r"\s*(?:[①-⑳]|\(?\d{1,2}[.)]|[가-하][.)])\s*")
+EXCEPTION_INTRO = re.compile(r"예외|다만|제외하지|불구하고")
+EMPLOYEE_CONTEXT = re.compile(r"구직\s*등록|구직자|실업|피보험자|채용한|채용할|고용한|신규\s*채용|근로자")
 # 우대·가점 항목 머리(예: '□ 공통 우대사항')
 PREF_HEADER = re.compile(r"우대|가점|가산|선정\s*시|평가\s*(?:기준|항목)|우선\s*(?:선정|지원)")
 HEADER_LINE = re.compile(r"^\s*(?:[-#*>|\s]*)(?:[□■○●◦❍▶▷◆◇※<\[【]|\d+[.)]|[가-하][.)]|[IVX]+\.)")
@@ -243,6 +248,22 @@ def header_of(text: str, s: int, max_lines: int = 8) -> str:
     return ""
 
 
+def list_intro(text: str, s: int, max_lines: int = 12) -> str:
+    """후보가 번호 목록(①, 1., 가.)의 한 항목이면 그 목록을 여는 문장. 목록이 아니거나 못 찾으면 ''."""
+    pos = text.rfind("\n", 0, s)
+    if pos < 0 or not LIST_ITEM.match(text[pos + 1:]):
+        return ""
+    for _ in range(max_lines):
+        if pos < 0:
+            return ""
+        prev = text.rfind("\n", 0, pos)
+        line = text[prev + 1:pos]
+        if line.strip() and not LIST_ITEM.match(line):
+            return line
+        pos = prev
+    return ""
+
+
 def line_of(text: str, s: int, e: int) -> str:
     lo = text.rfind("\n", 0, s) + 1
     hi = text.find("\n", e)
@@ -293,6 +314,10 @@ def classify(c: dict, text: str, cands: list[dict], policy: dict) -> dict:
         return {"tier": RED, "reasons": ["같은 줄에 기준이 다른 같은 종류 조건(분야별 기준 등)"]}
     if RISK.search(risk_text(c, text, line, lo, sp, cands)):
         return {"tier": RED, "reasons": ["또는·예외·우대 등 해석이 갈리는 표현"]}
+    if EXCEPTION_INTRO.search(list_intro(text, sp[0])):
+        return {"tier": RED, "reasons": ["예외를 나열한 목록의 항목(자격 조건이 아님)"]}
+    if g == "AGE" and EMPLOYEE_CONTEXT.search(text[max(0, sp[0] - 200): hi]):
+        return {"tier": RED, "reasons": ["채용할 근로자의 나이일 수 있음(신청자 나이인지 불확실)"]}
     if PREF_HEADER.search(header_of(text, sp[0])):
         return {"tier": RED, "reasons": ["우대·가점 항목 아래의 조건(필수인지 불확실)"]}
     if g in ("LOCATION", "ADDRESS") and LOCATION_RISK.search(line):

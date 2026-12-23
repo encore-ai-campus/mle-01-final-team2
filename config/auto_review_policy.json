@@ -1,5 +1,5 @@
 {
-  "version": "auto-review-v2-20261218",
+  "version": "auto-review-v3-20261223",
   "enabled": true,
   "decided": "2026-12-18 사용자·팀 합의(사람 검수와 인력 사용을 최대한 줄인다). 켤 종류는 tools/measure_auto_review.py 측정으로 정함",
   "rule": "9B·규칙 일치(agree) 종류 가운데, 사람 검수 정답에서 틀린 GREEN이 0건이고 2건 이상 확인된 종류만 켠다. 표본 재검수에서 틀리면 그 종류를 끈다",
@@ -20,6 +20,7 @@
   },
   "kill_switch": "끄려면 enabled=false로 배포하거나 서버 .env에 AUTO_REVIEW=off(엔진이 자동 확인 행을 읽지 않음)",
   "changes_v2": "RED 오탐 줄이기(분류만, 켠 종류는 그대로): 우선지원대상기업은 용어, '희망'은 지역 조건에서만 위험, 각주(*)는 각주 줄로 판단, 9B 묶음 후보(IN) 근거 안의 '또는'·나열은 값으로 잡힌 것, 위치 불확실·값 해석 불가는 YELLOW. 운영 열린 공고 RED 1,020→894",
+  "changes_v3": "사람 검수 50공고에서 틀린 GREEN 2건을 막음: 예외 목록의 항목, 채용할 근로자의 나이는 RED. 막는 쪽으로만 바꿨고 켠 종류는 그대로(팀 검토 전). 기록: docs/evaluation/EVAL_자동검수_재측정_20261223.md",
   "not_enabled_yet": {
     "LOCATION|agree_in": "측정 1건 맞음(2건 이상 필요)",
     "TYPE|agree_in": "측정 1건 맞음. 유형 IN은 '둘 다'(AND)일 수도 있어 측정을 더 본다"
