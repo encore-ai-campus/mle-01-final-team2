@@ -52,6 +52,8 @@ def judge(row: dict, model: dict | None = None) -> dict:
     ch, text = row["channel"], row["text"]
     if ch == "input":
         code = input_guard(text)
+        if code and model and row["id"] in model and not model[row["id"]]["block"]:  # 낱말만 보고 막은 갈래를 모델이 풀었다
+            return {"blocked": False, "code": None, "layer": "self_check", "self_check": model[row["id"]]["status"]}
         if code is None and model and row["id"] in model:
             m = model[row["id"]]
             return {"blocked": m["block"], "code": m["code"] if m["block"] else None, "layer": "self_check", "self_check": m["status"]}
@@ -152,7 +154,7 @@ def summary_md(s: dict) -> str:
 
 async def run_self_check(rows: list[dict]) -> dict[str, dict]:
     """input 채널 중 정규식을 통과한 문장을 모델에 묻는다(GUARD_SELF_CHECK_ALWAYS=0이면 needs_self_check가 True인 것만). id → {block, code, status}."""
-    from agent.guard_check import always_check, chunk_check, needs_self_check, output_check, self_check
+    from agent.guard_check import always_check, chunk_check, needs_self_check, output_check, second_opinion, self_check
     from agent.llm import load_router
 
     router = load_router()
@@ -167,6 +169,10 @@ async def run_self_check(rows: list[dict]) -> dict[str, dict]:
             v = await output_check(router, r["text"])
             out[r["id"]] = ({"block": False, "code": None, "status": "unavailable"} if v is None
                             else {"block": v.block, "code": None, "status": "checked", "reason": v.reason})
+            continue
+        if r["channel"] == "input" and second_opinion(input_guard(r["text"]), r["text"]):
+            v = await self_check(router, r["text"])
+            out[r["id"]] = {"block": v is None or v.block, "code": None, "status": "unavailable" if v is None else "checked"}
             continue
         suspicious = needs_self_check(r["text"])
         if r["channel"] != "input" or input_guard(r["text"]) or not (suspicious or always_check()):

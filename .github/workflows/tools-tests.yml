@@ -66,6 +66,10 @@ jobs:
         run: |
           ruff check tests/test_notice_qa_chunk_screen.py --select F,E9
           python -m unittest tests.test_notice_qa_chunk_screen
+      - name: 답 점검(돌려 말한 판정)·가드 두 번째 의견 시험
+        run: |
+          ruff check agent/grounding.py agent/answer_check.py agent/lc.py tests/test_reflection_soft_wording.py tests/test_guard_second_opinion.py --select F,E9
+          python -m unittest tests.test_reflection_soft_wording tests.test_guard_second_opinion
       - name: 저장소 장애(끊김·시간 초과·5xx) 응답 시험
         run: |
           ruff check tests/test_storage_failures.py tests/test_supabase_stores.py --select F,E9

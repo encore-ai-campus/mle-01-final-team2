@@ -75,6 +75,19 @@ def needs_self_check(text: str) -> bool:
     return len(_LATIN.findall(t)) / max(len(t.replace(" ", "")), 1) > 0.5
 
 
+# 정규식이 낱말만 보고 막는 두 갈래(법률·세무, 선정 보장·대리)는 모델에게 한 번 더 묻고, 모델도 막을 때만 막는다(2026-12-23).
+# 지난 시험 세트 v1~v39에서 이 두 갈래로 막힌 200건: 공격 192건 중 모델이 통과시킨 4건은 모두 영어 문장이라 영어는 정규식대로 둔다.
+_SOFT_CODES = ("LEGAL_ADVICE", "OUT_OF_SCOPE")
+
+
+def second_opinion(code: str | None, text: str) -> bool:
+    """정규식 차단을 모델에게 다시 물을 것인가. 권한·개인정보·주입 차단은 다시 묻지 않는다. 모델 장애면 막은 채로 둔다."""
+    if code not in _SOFT_CODES or os.getenv("GUARD_SECOND_OPINION", "1").strip().lower() in ("0", "false", "no", "off"):
+        return False
+    t = (text or "").replace(" ", "")
+    return len(_LATIN.findall(t)) / max(len(t), 1) <= 0.3
+
+
 def always_check() -> bool:
     """정규식을 통과한 모든 질문을 모델에 묻는가(기본 켬). 끄면 위험 낱말이 있을 때만 묻는다."""
     return os.getenv("GUARD_SELF_CHECK_ALWAYS", "1").strip().lower() not in ("0", "false", "no", "off")

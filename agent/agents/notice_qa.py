@@ -60,7 +60,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from .. import templates
-from ..grounding import unsupported_uncited, verdict_conflict, weak_citation
+from ..grounding import CONDITION_RULE, restates_verdict, unsupported_uncited, verdict_conflict, weak_citation
 from ..guard_check import (
     chunk_check,
     chunk_check_enabled,
@@ -264,7 +264,7 @@ WH_QUESTION = re.compile(r"어떤|어떻게|어디|언제|얼마|몇|무엇|뭐|
 # 답 문장은 빼지 않는다. 예외로 그 항목을 "확인되지 않는다"고 한 근거 없는 문장만, 원문을 옮겨 붙일 때 함께 뺀다(원문과 모순).
 FILL_INTENT = {"period": "period", "apply_method": "apply_method", "contact": "contact", "documents": "documents",
                "evaluation": "evaluation", "benefit": "benefit", "amount_limit": "benefit", "cost_share": "benefit"}
-FILL_KEYWORD = {"cost_share": re.compile(r"자부담|본인\s*부담|자기\s*부담")}  # 지원 내용 구역 중 자부담이 적힌 청크만
+FILL_KEYWORD = {"cost_share": re.compile(r"자부담|부담(?:금|률|비율|한다|합니다|해야)|(?:본인|자기|기업|업체|점주|신청자)\S{0,2}\s*부담")}  # 지원 내용 구역 중 자부담이 적힌 청크만
 
 
 def _wh_only(question: str) -> bool:
@@ -1573,6 +1573,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     if not shown and ABSENCE_END.search(_plain(sent)) and (bad_lead or any(YES_NO_LEAD.search(p) for p in pending)):
                         return "silence"
                 why = qa_output_guard(sent, known, s.get("question", ""), s.get("eligibility_verdicts"))
+                if why == "contradiction" and single_fix and CONDITION_RULE.search(_plain(sent)):
+                    why = None  # '3개월이 지나야 신청할 수 있습니다'는 공고 조건 설명이다(2026-12-23)
                 if why is None and verdict_conflict(sent, s.get("eligibility_verdicts")):
                     why = "contradiction"  # 판정 ELIGIBLE인데 '대상이 아닙니다' 등(기존 출력 가드가 못 보던 방향): 모순과 같게 다룬다
                     verdict_dropped.append(sent)
@@ -1587,7 +1589,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     return None
                 if why:
                     return why
-                if single_fix and number_check and (cited := _cites(sent)) and _unsupported_numbers(sent, cited):
+                if single_fix and number_check and (cited := _cites(sent)) and _unsupported_numbers(sent, cited, [s.get("question", "")] if s.get("eligibility_verdicts") and "#eligibility" in sent else None):
                     unsupported.append(sent)  # 원문에 없는 숫자: 내지 않고, 근거 있는 문장으로도 세지 않는다(모두 이러면 거절)
                     return None
                 if single_fix and (kind := _ungrounded(sent)):
@@ -1657,7 +1659,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 근거 표시 없는 문장: 원문·공고명에 없는 숫자(uncited_number) 또는 원문에 없는 내용 낱말이 여럿(uncited_claim)."""
                 cited = _cites(sent)
                 if cited:
-                    if grounding_check and weak_citation(sent, [src_text.get(c, "") for c in cited]):
+                    if (grounding_check and not restates_verdict(sent, s.get("eligibility_verdicts"))
+                            and weak_citation(sent, [src_text.get(c, "") for c in cited] + [(meta(c.split("#", 1)[0]) or {}).get("title") or "" for c in cited if len({x.split("#", 1)[0] for x in cited}) > 1])):
                         return "weak_citation"
                     return None
                 if number_check and _unsupported_numbers(sent, [], extra=titles):
