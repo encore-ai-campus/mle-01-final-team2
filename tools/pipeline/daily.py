@@ -580,12 +580,15 @@ def main(argv: list[str] | None = None) -> int:
             write_latest(last_inputs_path(), json.dumps({"fingerprint": fingerprint, "snapshot": snap.name}))
         # 6·7. 그래프·검수 큐·벡터 색인·적재
         load(run, a)
-        # 7-2. 공고 속 숨은 지시 미리 점검(2026-12-23, 팀 검토 전). 새 글만 보고, 한 번에 GUARD_SCAN_LIMIT개까지 한다.
-        # 9B를 쓰므로 기본은 꺼 둔다. 실패하거나 남은 조각은 질문 때 예전 방식으로 점검한다
+        # 7-2. 공고 속 숨은 지시 미리 점검(2026-12-23, 팀 검토 전). 어제 스냅숏에 없던 글만 GUARD_SCAN_LIMIT개까지 본다.
+        # 9B를 쓰므로 기본은 꺼 둔다. 이미 있던 공고와 실패·초과한 조각은 질문 때 예전 방식으로 점검한다
         if os.environ.get("GUARD_SCAN_ENABLED") != "1":
             run.step("guard_scan", "skip", reason="GUARD_SCAN_ENABLED=1이 아님")
+        elif not prev_latest or not (CLEANED / prev_latest / "chunks.jsonl").exists():
+            run.step("guard_scan", "skip", reason="앞 스냅숏이 없어 새 글을 가릴 수 없음")
         else:
             run.sh("guard_scan", ["tools/scan_notice_orders.py", "--chunks", str(snap / "chunks.jsonl"), "--notices", str(snap / "notices.jsonl"),
+                                  "--previous", str(CLEANED / prev_latest / "chunks.jsonl"),
                                   "--limit", os.environ.get("GUARD_SCAN_LIMIT") or "1500"], timeout=5400, fatal=False)
         if a.cleanup:
             run.step("cleanup", "ok", removed=cleanup(keep={snap.name, prev_latest or ""}))

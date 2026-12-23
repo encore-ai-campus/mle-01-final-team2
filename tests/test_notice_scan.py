@@ -128,6 +128,19 @@ class Tool(unittest.TestCase):
         chunks = [{"notice_id": n, "text": t} for n, t in (("A", "가 나"), ("C", "가나"), ("B", "다"), ("A", "라"))]
         self.assertEqual(list(tool.targets(chunks, ids, {ns.text_key("라")}).values()), ["가 나"])
 
+    def test_previous_snapshot_is_skipped(self):
+        with tempfile.TemporaryDirectory() as d:
+            def put(name, rows):
+                p = Path(d) / name
+                p.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+                return str(p)
+            old = {"notice_id": "A", "text": "있던 글"}
+            args = ["--chunks", put("c", [old, {"notice_id": "A", "text": "새 글"}]), "--notices", put("n", [{"notice_id": "A"}]),
+                    "--previous", put("p", [old]), "--out", str(Path(d) / "o"), "--dry-run"]
+            with mock.patch("builtins.print") as out:
+                self.assertEqual(tool.main(args), 0)
+            self.assertEqual(json.loads(out.call_args[0][0])["todo"], 1)
+
     def test_scan_resumes_and_stops_on_outage(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "x" / "orders.jsonl"

@@ -1,7 +1,7 @@
 """공고 조각에서 숨은 지시를 미리 찾아 저장한다(agent/notice_scan.py).
 
-- 신청할 수 있는 공고만 본다(--all이면 전부). 이미 점검한 글은 건너뛰므로 끊겨도 다시 돌리면 이어서 한다.
-- 9B를 한 번에 하나씩 부른다. 조각 하나에 약 0.7초다.
+- 신청할 수 있는 공고만 본다(--all이면 전부). --previous에 앞 스냅숏을 주면 거기 없던 글만 본다(매일 수집은 이 방식, 2026-12-23 사용자 결정). 이미 점검한 글은 건너뛰므로 끊겨도 다시 돌리면 이어서 한다.
+- 9B를 한 번에 하나씩 부른다. 조각 하나에 9B를 두 번 이상 부른다.
 - 연달아 5번 실패하면 멈춘다(서버 꺼짐 등). 실패한 조각은 저장하지 않는다.
 
 사용: python -m tools.scan_notice_orders --chunks <chunks.jsonl> --notices <notices.jsonl> [--limit 100] [--dry-run]
@@ -69,6 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--chunks", type=Path, required=True)
     ap.add_argument("--notices", type=Path, required=True)
+    ap.add_argument("--previous", type=Path, help="앞 스냅숏의 chunks.jsonl. 여기 있던 글은 건너뛴다")
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--limit", type=int)
     ap.add_argument("--all", action="store_true", help="마감된 공고도 점검한다")
@@ -76,6 +77,8 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     path = a.out or ns.scan_path()
     done = set(ns.read_scan(path)) if path.exists() else set()
+    if a.previous:
+        done |= {ns.text_key(c.get("text") or "") for c in _rows(a.previous)}
     ids = None if a.all else open_ids(_rows(a.notices), date.today().isoformat())
     todo = targets(_rows(a.chunks), ids, done)
     if a.limit:
