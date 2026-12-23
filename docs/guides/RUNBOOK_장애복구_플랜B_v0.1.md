@@ -81,11 +81,23 @@ RTO는 복구에 걸리는 시간, RPO는 잃을 수 있는 데이터의 기간�
 | vLLM | 0.33.0 | 서버 `/version` |
 | 최대 길이 | 4096 | 서버 `/v1/models` |
 | 어댑터 | `qwen35-v3-r16` = 비공개 HF 저장소에서 바로 불러옴(이름은 모델 담당에게) | 서버 `/v1/models` |
-| 시작 명령의 나머지 값(`--gpu-memory-utilization`, `--max-num-seqs` 등) | **미확인** | 8절 4번 명령으로 볼 수 있다 |
+| 동시 처리·메모리 | `--max-num-seqs 8`, `--gpu-memory-utilization 0.90` | Pod의 실행 명령 |
+| 키 검사 | `--api-key` 대신 이미지에 든 `--middleware runpod_vllm_auth.BearerAuth` | 위와 같음 |
 
 모델과 어댑터를 HF에서 다시 받을 수 있어 디스크를 잃어도 새로 만들 수 있다. 비공개 저장소라 `HF_TOKEN`이 필요하다. 네트워크 볼륨을 쓴다는 정보는 없으므로, **Pod를 지우면 디스크 내용도 사라진다고 보고 준비한다.**
 
-아래 순서는 2026-12-11 평가 때 쓴 명령에 외부 접속용 값만 바꾼 것이며, 이 순서로 새 Pod를 띄워 보지는 않았다.
+운영 Pod에서 실제로 돌고 있는 명령이다(2026-12-23, 저장소 이름만 가림).
+
+```bash
+/usr/bin/python3 /usr/local/bin/vllm serve --model Qwen/Qwen3.5-9B --revision c202236235762e1c871ad0ccb60c8ee5ba337b9a \
+  --dtype bfloat16 --language-model-only --max-model-len 4096 --max-num-seqs 8 --gpu-memory-utilization 0.90 \
+  --enable-lora --max-lora-rank 16 --lora-modules qwen35-v3-r16=<비공개 HF 저장소> \
+  --middleware runpod_vllm_auth.BearerAuth --host 0.0.0.0 --port 8000
+```
+
+**같은 이미지로 만들 때는 이 명령을 쓴다.** `runpod_vllm_auth`가 키를 어느 환경 변수에서 읽는지는 **미확인**이다. 콘솔에서 지금 Pod의 환경 변수 이름(값 말고)을 보고 새 Pod에도 같게 넣는다. 띄운 뒤에는 키 없이 부르면 거절되는지 꼭 확인한다.
+
+아래 순서의 4번 명령은 다른 이미지를 쓸 때의 것이다. 2026-12-11 평가 때 쓴 명령에 외부 접속용 값만 바꾼 것이며, 두 방법 모두 새 Pod를 띄워 보지는 않았다.
 
 1. **Pod**: 위 표의 이미지와 GPU로 만들고 HTTP 포트 8000을 연다. 이 이미지에는 vLLM이 들어 있어 2번을 건너뛴다
 2. **vLLM 설치**(다른 이미지를 쓸 때만): 평가에서 쓴 버전은 0.34.0, 운영은 0.33.0이다
@@ -97,7 +109,7 @@ RTO는 복구에 걸리는 시간, RPO는 잃을 수 있는 데이터의 기간�
    sha256sum /workspace/adapters/qwen35-v3-r16/adapter_model.safetensors
    # 63b8bea408d216e4aa25f7b0eb258dbe85edcc410104b92ff0897cd43dd8016e
    ```
-4. **실행**: 키는 `VLLM_API_KEY`라는 환경 변수로 Pod에 넣어 둔다
+4. **실행**(같은 이미지면 위의 운영 명령을 쓴다): 키는 `VLLM_API_KEY`라는 환경 변수로 Pod에 넣어 둔다
    ```bash
    /workspace/venv/bin/vllm serve Qwen/Qwen3.5-9B --revision c202236235762e1c871ad0ccb60c8ee5ba337b9a \
      --host 0.0.0.0 --port 8000 --api-key "$VLLM_API_KEY" \
@@ -105,7 +117,7 @@ RTO는 복구에 걸리는 시간, RPO는 잃을 수 있는 데이터의 기간�
      --enable-lora --max-lora-rank 16 --lora-modules qwen35-v3-r16=/workspace/adapters/qwen35-v3-r16 \
      --default-chat-template-kwargs '{"enable_thinking":false}'
    ```
-   - 평가 때는 `--max-num-seqs 2`였다. 운영 값은 미확인이라 넣지 않았다. 메모리가 부족하면 2로 시작한다
+   - 평가 때는 `--max-num-seqs 2`였다. 운영은 8이다. 메모리가 부족하면 2로 시작한다
    - 최대 길이는 평가와 운영 모두 4096이다. 8192로 올리자는 제안은 적용하지 않았다
 5. **두 이름 확인**
    ```bash
@@ -355,7 +367,7 @@ docker run -d --name jiwongak-planb-web --network jiwongak-planb -p 127.0.0.1:13
 | 1 | (끝남, 2026-12-23. 매일 백업은 정하지 않음) **운영 Supabase 첫 백업 승인.** DB 비밀번호와 암호화 키를 준비하고 5-2를 실행 | 데이터 담당 | 없음(PC 보관) |
 | 2 | (끝남, 2026-12-23) 백업 하나를 로컬 빈 DB에 복원해 보기 | 데이터 담당 | 없음 |
 | 3 | AWS 콘솔에서 기존 스냅샷과 남은 크레딧 확인. 6절을 승인하고 켜기 | 서버 담당 | 월 약 $1.75 |
-| 4 | (이미지·GPU·디스크·요금은 끝남, 시작 명령 남음) **지금 9B Pod의 실제 시작 명령, 이미지, 볼륨, 요금 적기.** Pod에서 `tr '\0' ' ' < /proc/$(pgrep -of 'vllm serve')/cmdline \| sed -E 's/(--api-key[ =])[^ ]+/\1***/'`. 키가 가려졌는지 보고 4-1에 옮긴다 | 모델 담당 | 없음 |
+| 4 | (끝남, 2026-12-23. 4-1에 적음. 키를 넣는 환경 변수 이름만 남음) 지금 9B Pod의 실제 시작 명령, 이미지, 볼륨, 요금 적기 | 모델 담당 | 없음 |
 | 5 | D-3: 이 문서로 전체 연습. 역할과 연락 방법 정하기 | 상황 책임 | 없음 |
 | 6 | D-1: 로컬 플랜B 띄우기, 저장된 응답 다시 만들기 | 발표 담당 | 없음 |
 | 7 | **시연 화면 녹화**: 로그인, 조건 입력, 판정 근거, 상담 질문 2개. 화면에 "녹화"라고 표시하고 발표 PC와 USB에 둔다 | 발표 담당 | 없음 |
