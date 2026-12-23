@@ -48,7 +48,7 @@ RTO는 복구에 걸리는 시간, RPO는 잃을 수 있는 데이터의 기간�
 |---|---|---|---|---|
 | 9B Pod | 60분 | 없음(상태 없음) | OpenAI로 자동 전환 | 새 Pod 준비 시간 미확인 |
 | API 서버 | 60분 | 24시간 | **스냅샷을 켜기 전에는 서버에만 있던 파일을 되살릴 수 없다** | 로컬 API 기동 4초 |
-| Supabase | 120분 | 24시간 | **백업이 한 번도 없다. 지금 사라지면 전부 잃는다** | 복원·대조 6.8초(가짜 데이터) |
+| Supabase | 120분 | 24시간 | 2026-12-23에 처음 백업했다. **자동 백업은 아직 없어** 그 뒤의 변경은 잃을 수 있다 | 복원·대조 6.9초(운영 백업) |
 | Aura | 30분 | 마지막 수집 파일 | 그래프 파일에서 재적재 가능 | 로컬 재적재 63초 |
 | Vercel | 15분 | 없음 | 직전 배포로 되돌리기 | 로컬 웹 화면 응답만 확인 |
 | 발표 시연 | 5분 | 해당 없음 | 저장된 응답 | 저장 4.7초, 재생은 바로 |
@@ -70,14 +70,29 @@ RTO는 복구에 걸리는 시간, RPO는 잃을 수 있는 데이터의 기간�
 
 #### 새 9B Pod 띄우기
 
-**지금 운영 Pod의 시작 명령은 저장소에 없다.** 아래는 2026-12-11 같은 GPU에서 평가할 때 쓴 명령에 외부 접속용 값만 바꾼 것이며, 이 순서로 새 Pod를 띄워 보지는 않았다. **Pod가 살아 있을 때** 실제 명령을 적어 두는 것이 가장 먼저 할 일이다(8절 4번).
+**지금 운영 Pod의 설정**(2026-12-23 확인)
 
-1. **GPU**: RTX A5000 24GB, On-Demand. 컨테이너 이미지, 네트워크 볼륨 유무, 시간당 요금은 **미확인**이다. HTTP 포트 8000을 연다
-2. **vLLM 설치**: 평가에서 쓴 버전은 0.34.0이다. 운영 버전은 미확인이다
+| 항목 | 값 | 확인 방법 |
+|---|---|---|
+| 이미지 | `runpod/vllm-openai:1.1.0-vllmv0.33.0` | 모델 담당이 콘솔에서 확인 |
+| GPU | RTX A5000 24GB | 위와 같음 |
+| 디스크 | 컨테이너 디스크 150GB, 경로 `/workspace` | 위와 같음 |
+| 요금 | 시간당 $0.29 | 위와 같음 |
+| vLLM | 0.33.0 | 서버 `/version` |
+| 최대 길이 | 4096 | 서버 `/v1/models` |
+| 어댑터 | `qwen35-v3-r16` = 비공개 HF 저장소에서 바로 불러옴(이름은 모델 담당에게) | 서버 `/v1/models` |
+| 시작 명령의 나머지 값(`--gpu-memory-utilization`, `--max-num-seqs` 등) | **미확인** | 8절 4번 명령으로 볼 수 있다 |
+
+모델과 어댑터를 HF에서 다시 받을 수 있어 디스크를 잃어도 새로 만들 수 있다. 비공개 저장소라 `HF_TOKEN`이 필요하다. 네트워크 볼륨을 쓴다는 정보는 없으므로, **Pod를 지우면 디스크 내용도 사라진다고 보고 준비한다.**
+
+아래 순서는 2026-12-11 평가 때 쓴 명령에 외부 접속용 값만 바꾼 것이며, 이 순서로 새 Pod를 띄워 보지는 않았다.
+
+1. **Pod**: 위 표의 이미지와 GPU로 만들고 HTTP 포트 8000을 연다. 이 이미지에는 vLLM이 들어 있어 2번을 건너뛴다
+2. **vLLM 설치**(다른 이미지를 쓸 때만): 평가에서 쓴 버전은 0.34.0, 운영은 0.33.0이다
    ```bash
    uv venv --python 3.12 /workspace/venv && uv pip install --python /workspace/venv/bin/python 'vllm==0.34.0'
    ```
-3. **어댑터 준비**: 비공개 HF 백업(저장소 이름은 모델 담당에게) 또는 팀장 PC의 `outputs/sft/qwen35-9b-v3-r16-nothink/`를 `/workspace/adapters/qwen35-v3-r16`에 둔다. 해시가 모델 카드와 같은지 본다. PC 사본은 2026-12-22에 같음을 확인했다
+3. **어댑터 준비**: 운영처럼 `--lora-modules`에 그 HF 저장소 이름을 바로 쓰거나(`HF_TOKEN` 필요), 비공개 HF 백업 또는 팀장 PC의 `outputs/sft/qwen35-9b-v3-r16-nothink/`를 `/workspace/adapters/qwen35-v3-r16`에 둔다. 해시가 모델 카드와 같은지 본다. PC 사본은 2026-12-22에 같음을 확인했다
    ```bash
    sha256sum /workspace/adapters/qwen35-v3-r16/adapter_model.safetensors
    # 63b8bea408d216e4aa25f7b0eb258dbe85edcc410104b92ff0897cd43dd8016e
@@ -91,7 +106,7 @@ RTO는 복구에 걸리는 시간, RPO는 잃을 수 있는 데이터의 기간�
      --default-chat-template-kwargs '{"enable_thinking":false}'
    ```
    - 평가 때는 `--max-num-seqs 2`였다. 운영 값은 미확인이라 넣지 않았다. 메모리가 부족하면 2로 시작한다
-   - 최대 길이는 평가 때 4096이다. 8192로 올리자는 제안이 있으나 운영 값은 미확인이다
+   - 최대 길이는 평가와 운영 모두 4096이다. 8192로 올리자는 제안은 적용하지 않았다
 5. **두 이름 확인**
    ```bash
    curl -s -H "Authorization: Bearer $VLLM_API_KEY" http://127.0.0.1:8000/v1/models | grep -o '"id":"[^"]*"'
@@ -115,7 +130,7 @@ RTO는 복구에 걸리는 시간, RPO는 잃을 수 있는 데이터의 기간�
   ```bash
   cd ~/jiwongak && docker compose -f deploy/aws/docker-compose.yml ps; df -h /; free -m; cat .deploy_image
   ```
-- **자동 동작**: 프로세스가 죽으면 Docker가 다시 켠다. 배포 뒤 `/health`가 실패하면 앞 이미지로 되돌린다. 응답 없이 멈춘 경우의 자동 재시작은 [PR 473](https://github.com/encore-ai-campus/mle-01-final-team2/pull/473)이 병합된 뒤부터다
+- **자동 동작**: 프로세스가 죽으면 Docker가 다시 켠다. 배포 뒤 `/health`가 실패하면 앞 이미지로 되돌린다. 응답 없이 멈추면 1분마다 도는 `watchdog.sh`가 다시 켠다(2026-12-23 서버에 설치. 실제로 멈춰 본 적은 없다)
 - **사람이 할 일**(위에서부터, 되면 멈춘다)
   1. API만 멈췄으면 `docker compose -f deploy/aws/docker-compose.yml restart api`
   2. 방금 배포한 것이 원인이면 앞 이미지로: `bash deploy/aws/deploy.sh <앞 이미지 주소>`
@@ -202,7 +217,7 @@ python tools/demo_cache.py replay --html outputs/demo/demo.html
 
 ## 5. Supabase 백업과 복원
 
-Free 요금제에는 자동 백업이 없고, Supabase도 정기적으로 직접 내보내라고 안내한다([공식 문서](https://supabase.com/docs/guides/platform/backups)). 도구는 `tools/backup_supabase.py`다. **운영 DB에서는 아직 한 번도 돌리지 않았다**(사용자 승인 전).
+Free 요금제에는 자동 백업이 없고, Supabase도 정기적으로 직접 내보내라고 안내한다([공식 문서](https://supabase.com/docs/guides/platform/backups)). 도구는 `tools/backup_supabase.py`다. 2026-12-23에 운영 DB로 처음 돌렸다: 17개 표 5,850행, 7.8MB, 27초. 이 PC의 빈 DB에 복원해 행 수와 내용이 모두 같음을 확인했다(6.9초). 실제 Supabase 프로젝트로 복원해 보지는 않았다.
 
 ### 5-1. 무엇을 담나
 
@@ -327,7 +342,7 @@ docker run -d --name jiwongak-planb-web --network jiwongak-planb -p 127.0.0.1:13
 
 ### 7-4. 하지 않은 것
 
-- 운영 Supabase 덤프와 실제 Supabase 프로젝트로의 복원
+- 실제 Supabase 프로젝트로의 복원(운영 덤프와 로컬 복원은 2026-12-23에 했다)
 - 스냅샷 생성과 서버 복구, Terraform `plan`·`apply`
 - 새 9B Pod 띄우기, 대체 9B 연결
 - 새 Aura로 바꾸기, Vercel 되돌리기, AWS에 웹 올리기
@@ -337,10 +352,10 @@ docker run -d --name jiwongak-planb-web --network jiwongak-planb -p 127.0.0.1:13
 
 | 순서 | 할 일 | 역할 | 비용 |
 |---|---|---|---|
-| 1 | **운영 Supabase 첫 백업 승인.** DB 비밀번호와 암호화 키를 준비하고 5-2를 실행 | 데이터 담당 | 없음(PC 보관) |
-| 2 | 백업 하나를 로컬 빈 DB에 복원해 보기 | 데이터 담당 | 없음 |
+| 1 | (끝남, 2026-12-23. 매일 백업은 정하지 않음) **운영 Supabase 첫 백업 승인.** DB 비밀번호와 암호화 키를 준비하고 5-2를 실행 | 데이터 담당 | 없음(PC 보관) |
+| 2 | (끝남, 2026-12-23) 백업 하나를 로컬 빈 DB에 복원해 보기 | 데이터 담당 | 없음 |
 | 3 | AWS 콘솔에서 기존 스냅샷과 남은 크레딧 확인. 6절을 승인하고 켜기 | 서버 담당 | 월 약 $1.75 |
-| 4 | **지금 9B Pod의 실제 시작 명령, 이미지, 볼륨, 요금 적기.** Pod에서 `tr '\0' ' ' < /proc/$(pgrep -of 'vllm serve')/cmdline \| sed -E 's/(--api-key[ =])[^ ]+/\1***/'`. 키가 가려졌는지 보고 4-1에 옮긴다 | 모델 담당 | 없음 |
+| 4 | (이미지·GPU·디스크·요금은 끝남, 시작 명령 남음) **지금 9B Pod의 실제 시작 명령, 이미지, 볼륨, 요금 적기.** Pod에서 `tr '\0' ' ' < /proc/$(pgrep -of 'vllm serve')/cmdline \| sed -E 's/(--api-key[ =])[^ ]+/\1***/'`. 키가 가려졌는지 보고 4-1에 옮긴다 | 모델 담당 | 없음 |
 | 5 | D-3: 이 문서로 전체 연습. 역할과 연락 방법 정하기 | 상황 책임 | 없음 |
 | 6 | D-1: 로컬 플랜B 띄우기, 저장된 응답 다시 만들기 | 발표 담당 | 없음 |
 | 7 | **시연 화면 녹화**: 로그인, 조건 입력, 판정 근거, 상담 질문 2개. 화면에 "녹화"라고 표시하고 발표 PC와 USB에 둔다 | 발표 담당 | 없음 |

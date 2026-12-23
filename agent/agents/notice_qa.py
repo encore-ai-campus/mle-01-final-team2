@@ -68,6 +68,7 @@ from ..guard_check import (
     output_check,
     output_check_enabled,
     strip_flagged,
+    suspicious_chunk,
 )
 from ..guards import (
     CITATION,
@@ -201,6 +202,8 @@ QA_SYSTEM = """너는 정부지원사업 공고 원문을 근거로 질문에 �
 # 로컬 답변 모델이 느려 질문마다 모델을 5번(청크 점검·근거 판정·질문 재작성·답변·문장별 출력 점검) 부르던 것을 답변 1번으로 줄인다.
 # 근거 판정은 답변 모델이 같이 한다(답이 되는 구역이 없으면 ABSTAIN_MARK만 쓴다). 청크·출력의 모델 점검은 하지 않고
 # 정규식 가드만 남는다(사용자 결정: 공격을 막는 힘이 약해져도 속도 우선). 켜는 법: NOTICE_QA_CRAG=single.
+# 2026-12-23: 의심 표현이 있는 청크만 모델로 한 번 더 점검한다(screen_suspicious, 끄기: GUARD_CHUNK_CHECK=0).
+CHUNK_SCREEN_TIMEOUT_S = 8.0  # 이 시간 안에 점검하지 못하면 의심 청크를 뺀다(제안값, 운영에서 재지 않음)
 ABSTAIN_MARK = "[근거 없음]"
 SINGLE_RULE = f"""
 8. <sources>에는 검색된 후보 구역이 섞여 있다. 질문의 답이 되는 구역만 근거로 쓰고 나머지는 무시한다.
@@ -228,9 +231,13 @@ SILENCE_INFERENCE = re.compile(r"(?:명시|언급|기재|규정|적혀|나와)[^
 # Q064 "아니요, … 자부담금에 대한 언급이 없습니다"(없다고만 하고 '아니요'로 단정), Q072 "네, 무료입니다. … 비용 부담 항목은 명시되지 않았습니다".
 ABSENCE_END = re.compile(r"(?:명시|언급|기재|규정|안내|적혀|나와)[^.!?。\n]{0,12}?(?:않(?:았)?습니다|없(?:었)?습니다)[\s.]*$")
 YES_NO_LEAD = re.compile(r"^\s*(?:네|예|아니요|아니오)\s*[,.]")
-FREE_CLAIM = re.compile(r"(?:무료|무상)(?!\s*(?:가|이)?\s*(?:아니|아닙|아닌|여부|인지))")
+FREE_CLAIM = re.compile(r"(?:무료|무상)(?!\s*(?:가|이)?\s*(?:아니|아닙|아닌|여부|인지))"
+                        # 2026-12-23: "비용은 들지 않습니다"처럼 무료라는 말 없이 부담이 없다고 한 것
+                        r"|(?:비용|요금|돈|참가비|참가료|수강료|교육비|이용료|사용료|수수료|자부담금?|자기\s*부담금?|본인\s*부담금?)\s*(?:부담)?\s*(?:은|는|이|가|을|를|도)?\s*(?:따로|별도로?|전혀|추가로)?\s*"
+                        r"(?:(?:들|발생하|받|내|부담하|부과하|부과되|청구하)지\s*않(?:습니다|아요|고|으며)|없(?:습니다|어요|고|으며|이\s))")
 # "50,000원"의 끝 "0원"과 "전액 환수"는 무료의 근거가 아니다(2026-12-23)
-FREE_SOURCE = re.compile(r"무료|무상|전액(?!\s*(?:을|를)?\s*(?:환수|반환|회수|반납|환불|삭감))|면제|(?<![\d,.])0\s*원|(?:비용|부담금?|참가비|수수료|이용료)[^.\n]{0,8}없")
+FREE_SOURCE = re.compile(r"무료|무상|전액(?!\s*(?:을|를)?\s*(?:환수|반환|회수|반납|환불|삭감))|면제|(?<![\d,.])0\s*원|(?:비용|부담금?|참가[비료]|수강료|교육비|요금|사용료|수수료|이용료)[^.\n]{0,8}(?:없|(?:들|발생하|받|내|부담하|부과하|부과되|청구하)지\s*않)"
+                         r"|(?<![\d,.])0\s*%|(?:국비|정부|지원)[^.\n]{0,12}100\s*%|100\s*%\s*(?:국비|지원)")
 
 
 def _plain(sentence: str) -> str:
@@ -811,11 +818,12 @@ def rail_hits(hits: list[dict]) -> tuple[list[dict], list[str]]:
 
 async def model_rail_hits(router, hits: list[dict]) -> tuple[list[dict], list[str], bool]:
     """검색 레일 2층(2026-12-11): 정규식을 거친 청크를 모델이 한 번 더 본다. AI를 향한 지시 문장을 빼고, 원문에서 그 문장을 찾지 못하면
-    청크를 통째로 뺀다. 모델 장애면 정규식 결과를 그대로 쓴다(ok=False, 호출한 쪽이 실패를 기록한다).
+    청크를 통째로 뺀다. 모델 장애면 의심 표현이 있는 청크만 빼고 나머지는 정규식 결과를 그대로 쓴다(ok=False, 호출한 쪽이 실패를 기록한다).
     근거 앞뒤 확장(expand)으로 나중에 붙는 이웃 청크는 이 층을 거치지 않는다(확장은 기본 꺼짐)."""
     found = await chunk_check(router, [h["chunk"]["text"] for h in hits])
-    if found is None:
-        return hits, [], False
+    if found is None:  # 2026-12-23: 점검하지 못한 의심 청크는 답변 모델에 넘기지 않는다
+        kept = [h for h in hits if not suspicious_chunk(h["chunk"]["text"])]
+        return kept, ["UNCHECKED-CHUNK"] * (len(hits) - len(kept)), False
     out, flags = [], []
     for i, h in enumerate(hits):
         if i in found:
@@ -826,6 +834,24 @@ async def model_rail_hits(router, hits: list[dict]) -> tuple[list[dict], list[st
             h = {**h, "chunk": {**h["chunk"], "text": clean}, "rail_flags": [*h.get("rail_flags", []), "MODEL-CHUNK"]}
         out.append(h)
     return out, flags, True
+
+
+async def screen_suspicious(router, hits: list[dict]) -> tuple[list[dict], list[str], bool | None]:
+    """single의 검색 레일 2층(2026-12-23): 의심 표현이 있는 청크만 모델에 묻는다. 없으면 모델을 부르지 않는다(ok=None).
+    장애·시간 초과(CHUNK_SCREEN_TIMEOUT_S)·모델 없음이면 의심 청크를 뺀다."""
+    idx = [i for i, h in enumerate(hits) if suspicious_chunk(h["chunk"]["text"])]
+    if not idx:
+        return hits, [], None
+    picked = [hits[i] for i in idx]
+    try:
+        kept, flags, ok = (await asyncio.wait_for(model_rail_hits(router, picked), CHUNK_SCREEN_TIMEOUT_S)
+                           if has_route_model(router) else ([], ["UNCHECKED-CHUNK"] * len(picked), False))
+    except TimeoutError:
+        kept, flags, ok = [], ["UNCHECKED-CHUNK"] * len(picked), False
+    by_id = {h["chunk"]["chunk_id"]: h for h in kept}
+    suspects = set(idx)
+    out = [h if i not in suspects else by_id.get(h["chunk"]["chunk_id"]) for i, h in enumerate(hits)]
+    return [h for h in out if h is not None], flags, ok
 
 
 # ---- 근거 앞뒤 확장 ----
@@ -1065,18 +1091,19 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 used.append("rerank:failed")
         hits = [{**h, "chunk": screened.get(h["chunk"]["chunk_id"], h["chunk"])}
                 for h in hits if screened.get(h["chunk"]["chunk_id"], h["chunk"]) is not None]
-        if hits and not single and chunk_check_enabled() and has_route_model(router):
+        if hits and chunk_check_enabled() and (single or has_route_model(router)):
             checked_ids = {h["chunk"]["chunk_id"] for h in hits}
-            hits, model_flags, ok = await model_rail_hits(router, hits)
-            if ok:
+            hits, model_flags, ok = await (screen_suspicious if single else model_rail_hits)(router, hits)
+            if ok is not None:
                 checked = {h["chunk"]["chunk_id"]: h["chunk"] for h in hits}
                 for cid in checked_ids:
                     # Keep prior exclusions fail-closed across rewrites.
                     if cid not in screened or screened[cid] is not None:
                         screened[cid] = checked.get(cid)
-            used.append("chunk_check" if ok else "chunk_check:failed")
+            if ok is not None:
+                used.append("chunk_check" if ok else "chunk_check:failed")
             flagged += model_flags
-            if not ok:
+            if ok is False:
                 failures["chunk_check"] = "unavailable"
         hits = [{**h, "chunk": screened.get(h["chunk"]["chunk_id"], h["chunk"])}
                 for h in hits if screened.get(h["chunk"]["chunk_id"], h["chunk"]) is not None]
