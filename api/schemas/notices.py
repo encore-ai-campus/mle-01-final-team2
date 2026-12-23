@@ -16,7 +16,7 @@ class NoticeSummary(BaseModel):
     """목록 카드 1장."""
 
     notice_id: str = Field(description="공고 ID (예: BIZINFO:PBLN_000000000128083)")
-    source_system: str = Field(description="출처: BIZINFO / KSTARTUP")
+    source_system: str = Field(description="출처: BIZINFO / KSTARTUP / SMES24")
     title: str
     organization: str | None = Field(default=None, description="소관 기관")
     category: str | None = Field(default=None, description="지원 분야(원천 대분류)")

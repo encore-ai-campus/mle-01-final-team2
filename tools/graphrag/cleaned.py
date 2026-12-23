@@ -138,7 +138,7 @@ def load_cleaned(rg: RegionGraph | None = None, archive: Path | None = None) -> 
         elif r["source_system"] == "KSTARTUP":
             skipped["kstartup_region_unmapped"] += 1
         else:
-            skipped["bizinfo_no_region_condition"] += 1
+            skipped[f"{r['source_system'].lower()}_no_region_condition"] += 1
         if r["source_system"] == "KSTARTUP":
             ba = parse_business_age_options(st.get("business_age_raw"))
             if ba:
@@ -176,7 +176,7 @@ def load_cleaned(rg: RegionGraph | None = None, archive: Path | None = None) -> 
                         "support_amount_max": support_amount(r.get("support_text"), r.get("body_text")),
                         # 개인 신청 가능 추정(individual.py). 검색의 '개인 창업자 공고만' 거르기에만 쓰고 판정에는 쓰지 않는다
                         "individual_hint": individual_hint(r["title"], r.get("eligibility_text"), st.get("target_group_text"))
-                        if r["source_system"] == "BIZINFO" else None,
+                        if r["source_system"] in ("BIZINFO", "SMES24") else None,
                         "eligibility_sha256": fingerprint(r.get("eligibility_text")),
                         "scope_varies": varies_hit(r.get("eligibility_text"), r.get("body_text")),
                         "age_mismatch": age_mismatch_hit(st.get("business_age_raw"), r.get("eligibility_text"), r.get("body_text"))

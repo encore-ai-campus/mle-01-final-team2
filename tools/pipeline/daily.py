@@ -546,6 +546,14 @@ def main(argv: list[str] | None = None) -> int:
             run.step("forms", "skip", reason="--skip-attachments")
         else:
             update_forms(run, raw)
+        # 3-3. 중소벤처24: 새 공고를 규칙으로 판단해 확실한 것만 더한다(2026-12-23 사용자 결정, 팀 검토 전). 하루 한 번.
+        # 실패해도 어제까지 넣은 공고로 이어 가고 기업마당·K-Startup에는 영향이 없다(경고)
+        if os.environ.get("SMES24_ENABLED") != "1":
+            run.step("smes24_auto", "skip", reason="SMES24_ENABLED=1이 아님")
+        elif a.skip_collect or a.if_changed or not os.environ.get("SMES24_API_KEY", "").strip():
+            run.step("smes24_auto", "skip", reason="매일 전체 수집 때만" if a.skip_collect or a.if_changed else "SMES24_API_KEY 없음")
+        else:
+            run.sh("smes24_auto", ["tools/smes24_auto.py"], timeout=300, fatal=False)
         # 4. 정리층(LATEST는 아직 안 바꾼다)
         snap = CLEANED / snapshot_name(today, CLEANED, started)
         run.sh("preprocess", ["tools/preprocess_notices.py", "--no-latest", "--out-name", snap.name], timeout=1800)

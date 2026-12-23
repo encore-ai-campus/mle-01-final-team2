@@ -425,6 +425,44 @@ class TestReload(unittest.TestCase):
         self.assertNotIn("_text_requirements_base", notice)
 
 
+class TestReviewSourceCompare(unittest.TestCase):
+    """검수한 뒤 공고가 바뀌었는지는 검수 화면이 보여 준 글(자격 + 첨부 구역) 전체로 견준다(2026-12-23)."""
+
+    def attach(self, chunks, eligibility=ELIG):
+        from tools.graphrag import gold_bridge
+        from tools.graphrag.text_guard import fingerprint
+
+        r = row()
+        reviewed = verify(r, [cond(r, "창업 3년 이내", "ELIGIBILITY", "BUSINESS_AGE", "LTE", 3, "YEAR")])
+        with tempfile.TemporaryDirectory() as d:
+            q = Path(d) / "queue.jsonl"
+            Q.write_jsonl(q, [reviewed])
+            Q.ingest(q)
+            gold = gold_bridge.load(Path(d), ("service",), lambda x: (None,))
+        notice = {**NOTICE, "eligibility_sha256": fingerprint(eligibility)}
+        gold_bridge.attach([notice], gold, chunks)
+        return notice
+
+    def test_unchanged_notice_with_attachment_keeps_review(self):
+        self.assertNotEqual(row()["source_text"], ELIG)  # 첨부 제외 구역까지 이은 글이다
+        n = self.attach(CHUNKS)
+        self.assertNotIn("review_stale", n)
+        self.assertEqual(n["text_requirements"], "reviewed")
+
+    def test_changed_text_is_still_stale(self):
+        for section, new in (("att_exclusion", EXCL + " 휴업·폐업 중인 기업도 제외합니다."), ("eligibility_api", ELIG.replace("3년", "7년"))):
+            chunks = [{**c, "text": new} if c["section"].split("@")[0] == section else c for c in CHUNKS]
+            n = self.attach(chunks, new if section == "eligibility_api" else ELIG)
+            self.assertIn("review_stale", n, section)
+            self.assertNotIn("gold_requirements", n, section)
+        self.assertIn("review_stale", self.attach([]))  # 견줄 글이 없으면 쓰지 않는다
+
+    def test_source_field_name_matches_queue(self):
+        from tools.graphrag import gold_bridge
+
+        self.assertEqual(gold_bridge.QUEUE_SOURCE_FIELD, Q.SOURCE_FIELD)
+
+
 class ReviewedStrengthTest(unittest.TestCase):
     """Only source-anchored, reviewed strength may override legacy defaults."""
 

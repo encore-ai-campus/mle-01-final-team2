@@ -41,7 +41,7 @@ _HIDDEN = {"detail_url", "fetched_at", "text_requirements"}
 # 마감일이 없는 공고의 모집 방식(마감일이 있으면 마감일만 보인다). 날짜 범위(DATE_RANGE) 등 모르는 값은 숨긴다
 _STATUS = {"UNTIL_BUDGET_EXHAUSTED": "예산 소진 시까지", "ALWAYS_OPEN": "상시 모집", "UNTIL_FILLED": "모집 인원이 찰 때까지",
            "VARIES_OR_TBD": "마감 추후 안내", "FIRST_COME": "선착순"}
-_SOURCE = {"BIZINFO": "기업마당", "KSTARTUP": "K-Startup"}
+_SOURCE = {"BIZINFO": "기업마당", "KSTARTUP": "K-Startup", "SMES24": "중소벤처24"}
 _LABEL = {
     "deadline": "마감", "source_system": "출처", "name": "이름", "full_name": "전체 이름", "term": "용어",
     "article_no": "조항", "article_title": "조항 제목", "table_no": "별표", "attribute": "항목",

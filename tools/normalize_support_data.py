@@ -434,7 +434,7 @@ def normalized_source(row: dict[str, Any]) -> dict[str, Any]:
 def normalize_notice(row: dict[str, Any], issues: list[dict[str, Any]]) -> tuple[dict[str, Any], PrivacyReport]:
     source_system = row.get("source_system") or "UNKNOWN"
     fetched_present = "fetched_at" in row
-    published_not_provided = str(source_system).upper() == "KSTARTUP" and row.get("published_at") in (None, "")
+    published_not_provided = str(source_system).upper() in ("KSTARTUP", "SMES24") and row.get("published_at") in (None, "")
     source_updated_not_provided = str(source_system).upper() == "KSTARTUP" and row.get("source_updated_at") in (None, "")
     apply_url, apply_url_status = scrubbed_url(row.get("apply_url"))
     official_domain = {"KSTARTUP": "k-startup.go.kr", "BIZINFO": "bizinfo.go.kr", "G2B": "g2b.go.kr"}.get(str(source_system).upper())
@@ -1113,7 +1113,7 @@ def normalize_g2b_archive(g2b_dir: Path, support_dir: Path, output_dir: Path,
         input_files.extend(sorted(g2b_dir.glob("*/regions.csv")))
         counts_by_source = {source: {"notices": source_counts[f"notice:{source}"],
                                      "chunks": chunk_counts[source]}
-                            for source in ("BIZINFO", "KSTARTUP", "G2B")}
+                            for source in ("BIZINFO", "KSTARTUP", "SMES24", "G2B")}
         totals = {"notices": sum(value["notices"] for value in counts_by_source.values()),
                   "chunks": len(base_chunks), "issues": len(issues)}
         report = {

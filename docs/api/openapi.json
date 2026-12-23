@@ -1900,7 +1900,8 @@
        {
         "enum": [
          "BIZINFO",
-         "KSTARTUP"
+         "KSTARTUP",
+         "SMES24"
         ],
         "type": "string"
        },
@@ -4422,7 +4423,7 @@
       "type": "array"
      },
      "source_system": {
-      "description": "출처: BIZINFO / KSTARTUP",
+      "description": "출처: BIZINFO / KSTARTUP / SMES24",
       "title": "Source System",
       "type": "string"
      },
@@ -4924,7 +4925,7 @@
       "title": "Related Group Id"
      },
      "source_system": {
-      "description": "출처: BIZINFO / KSTARTUP",
+      "description": "출처: BIZINFO / KSTARTUP / SMES24",
       "title": "Source System",
       "type": "string"
      },
@@ -8318,6 +8319,7 @@
       "enum": [
        "BIZINFO",
        "KSTARTUP",
+       "SMES24",
        "G2B"
       ],
       "title": "Source",

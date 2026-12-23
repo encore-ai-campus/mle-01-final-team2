@@ -32,7 +32,7 @@ type Sort = "priority" | "rank";
 type ListRes = { total: number; counts: Record<string, number>; stale: number; sort?: Sort; items: Item[]; auto_tiers?: Record<string, number> };
 
 const STATUS: Record<string, string> = { UNREVIEWED: "검수 전", NEEDS_REVIEW: "작업 중", VERIFIED: "검수 완료" };
-const SOURCE_NAME: Record<string, string> = { BIZINFO: "기업마당", KSTARTUP: "K-Startup" };
+const SOURCE_NAME: Record<string, string> = { BIZINFO: "기업마당", KSTARTUP: "K-Startup", SMES24: "중소벤처24" };
 const STATUS_CLASS: Record<string, string> = { UNREVIEWED: "", NEEDS_REVIEW: "NEEDS_CHECK", VERIFIED: "ELIGIBLE" };
 const PAGE = 30;
 // 자동 분류(tools/auto_review.py). GREEN은 9B·규칙이 일치해 '자동 확인'으로 판정에 반영되며 사람이 보지 않아도 된다
@@ -122,6 +122,7 @@ export default function ReviewListPage() {
             <option value="">출처 전체</option>
             <option value="BIZINFO">기업마당</option>
             <option value="KSTARTUP">K-Startup</option>
+            <option value="SMES24">중소벤처24</option>
           </select>
           <label style={{ flexDirection: "row", alignItems: "center" }}>
             <input type="checkbox" checked={openOnly} onChange={(e) => (setOpenOnly(e.target.checked), setOffset(0))} /> 모집 중만

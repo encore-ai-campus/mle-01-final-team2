@@ -29,7 +29,7 @@ export function parseListQuery(search: string): Filter {
   const rawSort = sp.get("sort") === "recent" ? "latest" : sp.get("sort");
   return {
     q: (sp.get("q") ?? "").slice(0, 100),
-    source: src === "BIZINFO" || src === "KSTARTUP" ? src : "",
+    source: src === "BIZINFO" || src === "KSTARTUP" || src === "SMES24" ? src : "",
     region: (sp.get("region") ?? "").slice(0, 40),
     soon: sp.get("soon") === "1",
     include_closed: sp.get("closed") === "1",

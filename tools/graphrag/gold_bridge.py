@@ -27,6 +27,7 @@ from .text_guard import fingerprint
 GOLD_ROOT = Path(__file__).resolve().parents[2] / "data" / "goldsets" / "conditions" / "v1.1" / "20261126" / "final30"
 # 서비스 검수 큐(tools/requirement_review_queue.py ingest) 결과. 골든셋과 따로 두고 평가 정답으로 쓰지 않는다
 SERVICE_ROOT = Path(__file__).resolve().parents[2] / "data" / "reviews" / "requirements"
+QUEUE_SOURCE_FIELD = "service.eligibility_sections"  # requirement_review_queue.SOURCE_FIELD와 같다(시험으로 확인)
 NUMERIC = {"LT", "LTE", "GT", "GTE", "EQ"}
 FIELD_ATTR = {"BUSINESS_AGE": "business_age", "REPRESENTATIVE_AGE": "founder_age", "BUSINESS_LOCATION": "region",
               "BUSINESS_REGISTRATION": "business_registration",
@@ -423,13 +424,34 @@ def _not_refs(node: dict, inverted: bool = False) -> tuple[set[str], set[str]]:
     return odd, even
 
 
-def attach(notices: list[dict], gold: dict[str, dict]) -> int:
+def queue_source_hashes(gold: dict[str, dict], chunks: list[dict]) -> dict[str, str]:
+    """검수 큐에서 검수한 공고마다 지금 청크로 원문(자격 + 첨부 자격·제외 구역)을 다시 이어 만든 지문.
+
+    검수 화면은 이 글 전체를 보여 주므로, 자격 문구만의 지문과 견주면 첨부가 있는 공고는 바뀌지 않아도 늘 다르다(2026-12-23)."""
+    want = {nid for nid, g in gold.items() if g["review"].get("source_field") == QUEUE_SOURCE_FIELD}
+    by: dict[str, list[dict]] = {}
+    for c in chunks if want else ():
+        if c.get("notice_id") in want:
+            by.setdefault(c["notice_id"], []).append(c)
+    if not by:
+        return {}
+    try:
+        from tools.requirement_review_queue import compose_source
+    except ModuleNotFoundError:  # tools/만 경로에 있을 때(graphrag.…로 불러온 경우)
+        from requirement_review_queue import compose_source
+    out = {nid: fingerprint(compose_source(cs)[0]) for nid, cs in by.items()}
+    return {nid: h for nid, h in out.items() if h}
+
+
+def attach(notices: list[dict], gold: dict[str, dict], chunks: list[dict] | None = None) -> int:
     """정답이 있는 공고에 `gold_requirements`를 붙인다. 공고 전체 검수가 아니므로 text_requirements는 partially_reviewed다.
 
     검수 당시 원문 지문(review.source_sha256)과 지금 공고의 자격 문구 지문(eligibility_sha256)이 둘 다 있고 다르면
     공고가 바뀐 것이라 붙이지 않고 `review_stale`만 남긴다(판정 사유 REVIEW_STALE). 어느 쪽이든 지문이 없으면 비교하지 않는다.
+    검수 큐의 원문은 첨부 구역까지 이은 글이다. chunks를 주면 같은 방법으로 다시 이은 글과도 견주고, 같으면 붙인다.
     """
     n = 0
+    queue_now = queue_source_hashes(gold, chunks or [])
     for notice in notices:
         g = gold.get(notice["notice_id"])
         if not g:
@@ -447,7 +469,7 @@ def attach(notices: list[dict], gold: dict[str, dict]) -> int:
             # either fingerprint, and require the attachment citations to pass.
             g["review"]["summary_sha256_at_load"] = current
             g["review"]["summary_matches_review_text"] = not (reviewed and current and reviewed != current)
-        elif reviewed and current and reviewed != current:
+        elif reviewed and current and reviewed not in (current, queue_now.get(notice["notice_id"])):
             notice["review_stale"] = {"reviewed_sha256": reviewed, "current_sha256": current, "reviewed_at": g["review"].get("reviewed_at")}
             continue
         notice.setdefault("_text_requirements_base", notice.get("text_requirements", "unparsed"))  # detach()가 되돌릴 값

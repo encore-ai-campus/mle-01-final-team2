@@ -85,7 +85,7 @@ export default function PrivacyPage() {
           ))}
         </tbody>
       </table>
-      <p className="muted">공고 데이터(기업마당·K-Startup 등 공개 공고)를 담은 그래프 저장소(Neo4j Aura)에는 사용자 정보를 넣지 않습니다.</p>
+      <p className="muted">공고 데이터(기업마당·K-Startup·중소벤처24 등 공개 공고)를 담은 그래프 저장소(Neo4j Aura)에는 사용자 정보를 넣지 않습니다.</p>
 
       <h2>4. 메일 알림 끄기</h2>
       <p>

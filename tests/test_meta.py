@@ -36,6 +36,15 @@ class BuildMetaTest(unittest.TestCase):
         self.assertTrue(build_meta(NOTICES, stale_hours=48, now=now)["stale"])
         self.assertFalse(build_meta(NOTICES, stale_hours=24 * 7, now=now)["stale"])
 
+    def test_static_source_is_not_counted_as_stale(self):
+        from api.services.meta import KST, build_meta
+
+        now = datetime(2026, 11, 25, tzinfo=KST)
+        old = [*NOTICES, {"source": "SMES24", "fetched_at": "2026-10-01"}]  # 한 번만 넣은 출처
+        meta = build_meta(old, stale_hours=48, now=now)
+        self.assertIn("SMES24", meta["data_as_of"])
+        self.assertFalse(meta["stale"])
+
     def test_bands_are_contiguous_and_cover_spec_codes(self):
         from api.services.meta import BANDS
 
@@ -65,7 +74,7 @@ class MetaApiTest(unittest.TestCase):
         body = r.json()
         self.assertLessEqual({"data_as_of", "stale", "versions", "disclaimer", "sources", "bands"}, set(body))
         self.assertEqual(body["versions"]["model"], "m")
-        self.assertEqual({s["source"] for s in body["sources"]}, {"BIZINFO", "KSTARTUP", "G2B"})
+        self.assertEqual({s["source"] for s in body["sources"]}, {"BIZINFO", "KSTARTUP", "SMES24", "G2B"})
 
 
     def test_notice_and_eligibility_responses_carry_meta(self):

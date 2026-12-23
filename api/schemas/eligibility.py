@@ -267,7 +267,7 @@ class EligibilityRequest(BaseModel):
     question: str = Field(default="", max_length=500, description="검색어(선택). 비우면 판정만 한다")
     top: int = Field(default=10, ge=1, le=2000)  # 화면은 판정한 공고 전부를 받아 쪽 번호로 나눠 본다(2026-12-17)
     include_closed: bool = False
-    source: Literal["BIZINFO", "KSTARTUP"] | None = None
+    source: Literal["BIZINFO", "KSTARTUP", "SMES24"] | None = None
     include_other_regions: bool = Field(default=False, description="지역 검색 필터(결정 C-6 ②)를 끄고 다른 시도 공고도 결과 맨 뒤에 넣는다. "
                                         "기본은 프로필 지역과 다른 특정 시도 공고를 뺀다(판정은 그대로)")
     full_list: bool = Field(default=False, description="공고 찾기 화면용(2026-12-17): 조건 미충족 공고도 결과 맨 뒤에 넣는다(다른 시도 공고는 "

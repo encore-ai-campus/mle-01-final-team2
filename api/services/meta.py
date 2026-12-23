@@ -17,8 +17,12 @@ RULE = "0.1"
 SOURCES = [
     {"source": "BIZINFO", "name": "기업마당", "terms_url": "https://www.bizinfo.go.kr/apiDetail.do?id=bizinfoApi"},
     {"source": "KSTARTUP", "name": "K-Startup(공공데이터포털)", "terms_url": "https://www.data.go.kr"},
+    {"source": "SMES24", "name": "중소벤처24", "terms_url": "https://www.smes.go.kr"},
     {"source": "G2B", "name": "나라장터(공공데이터포털)", "terms_url": "https://www.data.go.kr"},
 ]
+
+# 새로 넣은 공고가 있을 때만 받은 날이 바뀌는 출처. 며칠째 그대로여도 정상이라 수집 지연(stale)으로 세지 않는다(2026-12-23 사용자 결정·팀 검토 전)
+STATIC_SOURCES = frozenset({"SMES24"})
 
 INF = None  # 위쪽 끝 없음
 
@@ -97,7 +101,7 @@ def build_meta(notices, *, stale_hours: float = 0, model: str | None = None, dat
                now: datetime | None = None, as_of: dict[str, str] | None = None) -> dict:
     as_of = data_as_of(notices) if as_of is None else as_of
     now = now or datetime.now(KST)
-    stale = bool(stale_hours) and any(now - datetime.fromisoformat(v) > timedelta(hours=stale_hours) for v in as_of.values())
+    stale = bool(stale_hours) and any(now - datetime.fromisoformat(v) > timedelta(hours=stale_hours) for s, v in as_of.items() if s not in STATIC_SOURCES)
     return {
         "data_as_of": as_of,
         "stale": stale,

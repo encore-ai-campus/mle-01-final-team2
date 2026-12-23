@@ -49,7 +49,7 @@ export default function NoticeBrowser() {
   const [error, setError] = useState("");
   const [tries, setTries] = useState(0);
   const baseline = useVisitBaseline();
-  // 홈 화면 숫자를 누르고 들어오면 주소의 필터로 시작한다(2026-12-08). 주소: ?q= · source=BIZINFO|KSTARTUP · region= · soon=1 · closed=1 · sort= · page=
+  // 홈 화면 숫자를 누르고 들어오면 주소의 필터로 시작한다(2026-12-08). 주소: ?q= · source=BIZINFO|KSTARTUP|SMES24 · region= · soon=1 · closed=1 · sort= · page=
   // 주소를 읽은 뒤에 처음 불러온다(필터 없는 목록을 한 번 더 부르지 않게)
   const [ready, setReady] = useState(false);
   const pushNext = useRef(false); // 다음 주소 반영을 방문 기록에 쌓을지(쪽 넘김) 덮어쓸지(필터)
@@ -162,6 +162,7 @@ export default function NoticeBrowser() {
               <option value="">전체</option>
               <option value="KSTARTUP">K-Startup</option>
               <option value="BIZINFO">기업마당</option>
+              <option value="SMES24">중소벤처24</option>
             </select>
           </label>
           <RegionSelect label="지역" emptyLabel="전체" value={draft.region} onChange={(e) => setDraft((d) => ({ ...d, region: e.target.value }))} />

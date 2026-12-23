@@ -94,7 +94,7 @@ export default function HomePage() {
       <section className="home-hero">
         <div>
           {/* 메인 카피(2026-12-17 디자인 피드백): 서비스 이름을 질문에 넣어 기억에 남게 한다. 홈 화면 글은 해요체 */}
-          <p className="home-eyebrow">기업마당 · K-Startup 공고 자격 판정</p>
+          <p className="home-eyebrow">기업마당 · K-Startup · 중소벤처24 공고 자격 판정</p>
           <h1>
             우리 회사도
             <br />
