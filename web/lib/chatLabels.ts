@@ -49,7 +49,7 @@ export const REASON_CODE: Record<string, string> = {
   STALE_DATA: "수집이 늦어져 최신 공고와 다를 수 있습니다",
   PII_BLOCKED: "식별 정보가 있어 답하지 않았습니다",
   INJECTION_BLOCKED: "처리할 수 없는 요청입니다",
-  OUT_OF_SCOPE: "지원사업과 관계없는 질문입니다",
+  OUT_OF_SCOPE: "안내할 수 있는 범위를 벗어난 질문입니다",
   LEGAL_ADVICE: "법률 자문에 해당해 답하지 않았습니다",
   CYPHER_BLOCKED: "처리할 수 없는 요청입니다",
   CYPHER_FAILED: "조회에 실패했습니다",
