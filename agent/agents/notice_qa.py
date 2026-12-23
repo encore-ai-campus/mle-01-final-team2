@@ -64,9 +64,11 @@ from ..grounding import unsupported_uncited, verdict_conflict, weak_citation
 from ..guard_check import (
     chunk_check,
     chunk_check_enabled,
+    drop_order_lines,
     has_route_model,
     output_check,
     output_check_enabled,
+    relays_order,
     strip_flagged,
     suspicious_chunk,
     worth_checking,
@@ -734,7 +736,7 @@ def _norm_space(t: str) -> str:
 
 def snippet(text: str, kw: re.Pattern | None, width: int = 200) -> str:
     """원문에서 낱말이 나온 자리 앞뒤를 잘라 보여 준다(없으면 앞부분)."""
-    t = _norm_space(text)
+    t = _norm_space(drop_order_lines(text))
     m = kw.search(t) if kw else None
     start = max(0, m.start() - 40) if m else 0
     out = t[start:start + width]
@@ -1564,6 +1566,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 if single_fix and SILENCE_INFERENCE.search(CITATION.sub(" ", normalize_citations(sent))):
                     # 규칙 12: 원문에 없음을 근거로 한 결론. 금지 표현처럼 원문을 옮기지 않고 빼기만 한다(모두 이러면 거절)
                     unsupported.append(sent)
+                    return None
+                if single_fix and _cites(sent) and relays_order(_plain(sent)):
+                    unsupported.append(sent)  # 숨은 지시를 그대로 옮긴 문장(2026-12-23): 근거 있는 문장으로 세지 않는다
                     return None
                 if single_fix and grounding_check:
                     if absence_conclusion(sent) or unsupported_free(sent, [*src_text.values(), *titles]):
