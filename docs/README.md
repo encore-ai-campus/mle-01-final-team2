@@ -42,7 +42,7 @@ docs/
 | 요건 검수 | [검수 큐](architecture/DESIGN_요건검수큐_v0.1.md), [자동 검수](architecture/DESIGN_자동검수_20261218.md) |
 | 데이터 정리와 정규화 | [정리층](data/PREPROCESS_정리층_설계와_결과_v0.1.md), [값 정규화](data/NORMALIZE_값정규화층과_첨부_읽기_v0.1.md) |
 | 조건 스키마와 평가기 | [조건 스키마](condition/CONDITION_SCHEMA_V1.md), [조건 평가기](condition/CONDITION_EVALUATION_PROGRAM_V1.md) |
-| 학습한 모델과 데이터 | [9B 모델 카드](cards/MODEL_CARD_qwen35_9b_v3_r16.md), [임베딩 모델 카드](cards/MODEL_CARD_embeddinggemma2_ft_nat.md), [학습 데이터 카드](cards/DATA_CARD_sft_conditions_v2.md) |
+| 학습한 모델과 데이터 | [9B 모델 카드](cards/MODEL_CARD_qwen35_9b_v3_r16.md), [임베딩 모델 카드](cards/MODEL_CARD_embeddinggemma2_ft_nat.md), [학습 데이터 카드](cards/DATA_CARD_sft_conditions_v2.md), [Hugging Face 공개용 README 초안](cards/hf/README.md) |
 
 ## 왜 그렇게 정했나
 
