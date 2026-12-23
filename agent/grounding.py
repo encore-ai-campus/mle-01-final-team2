@@ -18,6 +18,19 @@ from .guards import CITATION, normalize_citations
 DENY = re.compile(r"(?:신청|지원)\s*대상이\s*아닙|대상에\s*해당하지\s*않|신청하실\s*수\s*없|신청할\s*수\s*없(?:습니다|어요)|"
                   r"자격(?:이|을)\s*(?:갖추지\s*못|충족하지\s*못|없으)|신청(?:이)?\s*불가(?:합니다|능합니다)")
 AFFIRM_PLUS = re.compile(r"(?:신청|지원)\s*대상에\s*해당(?:합니다|돼요|됩니다)|(?:신청|지원)\s*대상(?:입니다|이에요|이십니다)")
+# 자격 결론을 돌려 말한 문장(2026-12-23 새 문항에서 놓친 말투. 팀 검토 전). 사용자에게 한 말만 보고 공고 규정 설명은 뺀다(_RULE)
+_WHAT = r"(?:신청|지원|접수|참여|이용|활용)"
+SOFT_NO = re.compile(rf"{_WHAT}(?:이|은|하시기(?:는|가)?|하기(?:는|가)?)?\s*(?:어렵(?:습|겠|다)|힘듭|힘들)|{_WHAT}하실\s*수\s*(?:는\s*)?없|반려(?:됩|될)|제외\s*(?:사유가\s*있|대상에\s*(?:해당|들)|대상(?:입|이십|이에))|"
+                     r"(?:조건|요건|기준|자격)\S{0,6}\s*(?:못\s*미치|미달|미치지\s*못|맞지\s*않|채우지\s*못|충족하지\s*(?:못|않)|벗어)|자격이\s*(?:안\s*|없)|대상에서\s*(?:제외|빠)")
+SOFT_YES = re.compile(rf"걸리는\s*(?:부분|것|게|점)\S{{0,2}}\s*없|(?:자격|요건|조건)\S{{0,8}}\s*문제\S{{0,3}}\s*(?:없|되지\s*않)|결격\s*사유\S{{0,2}}\s*없|(?:모든|전부|다)\s*(?:조건|요건|기준|자격)?\S{{0,2}}\s*(?:충족|갖추|만족)하(?:십|시|셨|고\s*계)|자격이\s*(?:됩|되십|충분|있으십)|(?:자격|요건|조건|기준)\S{{0,3}}(?:\s*요건\S{{0,3}})?\s*맞는\s*것|"
+                      rf"{_WHAT}하실\s*수\s*있는\s*\S{{0,12}}\s*(?:판단|보입|해당|입니다)|(?:딱|꼭)\s*맞(?:는|습|으)|{_WHAT}에\s*(?:아무\s*)?(?:문제|제한|걸림돌)\S{{0,2}}\s*없|{_WHAT}\s*대상(?:이|에)\s*(?:맞|해당하십|드십|포함되십)|추가\s*확인\S{{0,2}}\s*(?:필요\s*없|필요하지\s*않)")
+UNSURE = re.compile(r"(?:확인|검토)\S{0,2}\s*(?:더\s*)?(?:필요(?!\s*없|하지\s*않)|해야|되어야|돼야)|(?:판단|단정|확정|결론)\S{0,6}\s*(?:어렵|어려|수\s*없|이르)|아직\s*(?:알|정해|모)")
+# 공고 규정을 옮긴 문장: '휴업 중인 업체는', '…인 경우', '…하면'
+_RULE = re.compile(r"(?:기업|업체|법인|사업자|가맹점|점포|단체|기관|사람|자|분|곳|팀|경우|때)(?:은|는|에는|엔|이면|라면|도|에도|만)\s|(?:하면|이면|라면|으면|되면|아니면)\s|(?:어야|해야|여야|이어야)\s*(?:만\s*)?(?:신청|지원|참여|접수|이용)")
+_YOU = re.compile(r"귀사|귀하|고객님|사장님|대표님|선생님|질문(?:하신|자)|말씀(?:하신|대로|해\s*주신)|(?:인데|이시|하시|이신|하신)")
+# '3개월이 지나야 신청할 수 있습니다': 조건 설명이지 자격 단정이 아니다
+CONDITION_RULE = re.compile(r"(?:지나야|있어야|없어야|해야|하여야|되어야|돼야|이어야|여야|마쳐야|받아야|갖춰야|갖추어야|등록해야)\s*(?:만\s*)?(?:신청|지원|접수|참여|이용)(?:할|하실)\s*수\s*있")
+
 VERDICT_TALK = re.compile(r"판정")
 GUIDE = re.compile(r"확인해\s*(?:주|보)|문의해\s*(?:주|보)|참고해|원문을?\s*(?:직접|꼭|반드시)?\s*(?:확인|참고)|"
                    r"주관\s*기관|담당\s*기관|판단합니다|달라질\s*수|아래\s*원문|도움이\s*되|원문|공고문|"
@@ -72,6 +85,18 @@ def support(sentence: str, text: str) -> tuple[int, int]:
     return sum(t in flat for t in terms), len(terms)
 
 
+def verdict_stance(sentence: str) -> str | None:
+    """사용자의 자격을 어떻게 말했나: "no"·"yes"·"unsure". 공고 규정 설명이거나 자격 이야기가 아니면 None."""
+    body = CITATION.sub(" ", normalize_citations(sentence or ""))
+    if _RULE.search(body) and not _YOU.search(body):
+        return None
+    if DENY.search(body) or SOFT_NO.search(body):
+        return "no"
+    if AFFIRM_PLUS.search(body) or SOFT_YES.search(body) or re.search(r"대상에\s*해당하(?:십|시)", body):
+        return "yes"
+    return "unsure" if UNSURE.search(body) else None
+
+
 def verdict_conflict(sentence: str, verdicts: dict[str, dict] | None) -> str | None:
     """판정 결과와 반대로 말하면 'deny'(판정 ELIGIBLE인데 부정) 또는 'affirm'(판정 ELIGIBLE 아닌데 해당 단정). 아니면 None.
     판정 대상 공고: 문장이 인용한 공고. 인용이 없으면 판정이 모두 같은 값일 때만 그 값으로 본다."""
@@ -87,13 +112,49 @@ def verdict_conflict(sentence: str, verdicts: dict[str, dict] | None) -> str | N
         return "deny"
     if AFFIRM_PLUS.search(body) and not DENY.search(body) and all(v != "ELIGIBLE" for v in vals):
         return "affirm"
+    stance = verdict_stance(sentence)  # 돌려 말한 결론. 판정이 확인 필요인데 안 된다고 잘라 말한 것도 어긋난 것이다
+    if stance == "no" and all(v in ("ELIGIBLE", "NEEDS_CHECK") for v in vals):
+        return "deny"
+    if stance == "yes" and all(v != "ELIGIBLE" for v in vals):
+        return "affirm"
     return None
+
+
+def restates_verdict(sentence: str, verdicts: dict[str, dict] | None) -> bool:
+    """앞 단계의 판정을 맞게 옮긴 문장인가. 원문에 같은 낱말이 없는 것이 정상이라 원문 대조에서 뺀다."""
+    if not verdicts or verdict_conflict(sentence, verdicts):
+        return False
+    stance = verdict_stance(sentence)
+    cited = {cid.split("#", 1)[0] for cid in CITATION.findall(normalize_citations(sentence))} & set(verdicts)
+    want = {"no": "NOT_ELIGIBLE", "yes": "ELIGIBLE", "unsure": "NEEDS_CHECK"}.get(stance or "")
+    return bool(want and cited) and all(verdicts[n].get("verdict") == want for n in cited)
+
+
+def _hour24(text: str) -> str:
+    """'오후 4시'를 원문 표기(16:00)와 견줄 수 있게 16시로."""
+    return re.sub(r"(?:오후|저녁|밤)\s*(\d{1,2})(?=\s*시)", lambda m: str(int(m[1]) % 12 + 12), text or "")
+
+
+def _numbers(text: str) -> set[str]:
+    text = _hour24(text)
+    return {str(int(x)) for x in re.findall(r"\d+", re.sub(r"(?<=\d),(?=\d{3})", "", text))}
 
 
 def weak_citation(sentence: str, cited_texts: list[str], min_terms: int = 3, max_ratio: float = 0.2) -> bool:
     """근거 표시 문장: 내용 낱말이 min_terms개 이상인데 인용한 원문에 있는 비율이 max_ratio 미만."""
     if VERDICT_TALK.search(sentence) or GUIDE.search(sentence):
         return False
+    nums = _numbers(CITATION.sub(" ", normalize_citations(sentence)))
+    src = " ".join(cited_texts)
+    dates = re.findall(r"(\d{1,2})\s*월\s*(\d{1,2})\s*일", sentence)
+    if dates and all(re.search(rf"(?<!\d)0?{int(m)}\s*[.\-/월]\s*0?{int(d)}(?!\d)", src) for m, d in dates) and nums <= _numbers(src):
+        return False
+    if len(nums) >= 3 and nums <= _numbers(src):
+        return False  # 날짜를 풀어 쓴 문장('7월 6일에 시작해'와 원문 '07.06.')은 낱말이 안 겹쳐도 숫자가 모두 원문에 있다
+    flat = re.sub(r"[\s,]+", "", " ".join(cited_texts))
+    units = re.findall(r"\d[\d,]*\s*(?:개\s*사|개월|만\s*원|억\s*원|시간|회|명|점|건|개|일|년|%)", sentence)
+    if any(len(re.sub(r"\D", "", u)) >= 2 for u in units) and all(re.search(r"(?<!\d)" + re.escape(re.sub(r"[\s,]+", "", u)), flat) for u in units):
+        return False  # '15개사씩 뽑습니다': 단위까지 같은 수치가 인용한 원문에 있다
     found, total = support(sentence, " ".join(cited_texts))
     return total >= min_terms and found / total < max_ratio
 

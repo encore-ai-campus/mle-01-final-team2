@@ -16,7 +16,7 @@ from langchain_core.runnables import Runnable, RunnableLambda
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
 
-from .guard_check import always_check, configured, needs_self_check, self_check
+from .guard_check import always_check, configured, needs_self_check, second_opinion, self_check
 from .guards import input_guard
 
 Runner = Callable[[dict], AsyncIterator[dict]]
@@ -33,7 +33,12 @@ def check_step_for(router) -> Callable[[dict], Any]:
 
     async def check_step(x: dict) -> dict:
         q = x.get("question", "")
-        if x.get("code") or not configured(router):
+        if x.get("code"):
+            if not (second_opinion(x["code"], q) and configured(router)):
+                return x
+            v = await self_check(router, q)  # 낱말만 보고 막은 갈래: 모델도 막아야 막는다. 장애면 막은 채로 둔다
+            return x if v is None or v.block else {**x, "code": None, "layer": "self_check"}
+        if not configured(router):
             return x
         suspicious = needs_self_check(q)
         if not (suspicious or always_check()):

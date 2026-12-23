@@ -41,6 +41,7 @@ from pydantic import BaseModel, Field
 from . import templates
 from .agents.notice_qa import REQUIREMENT_LABELS
 from .answer_check import focus_question, unanswered
+from .guard_check import second_opinion
 from .history import clean_history, last_user, reference_detail
 from .lc import build_input_rail, regex_step, tool_specs
 from .llm import AllProvidersFailed, LLMError, LLMRouter
@@ -336,7 +337,7 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             return {}
         if code:
             return {"reason_code": code, "outcome": "refused", "tools_used": ["input_check"]}
-        return {"tools_used": ["input_check"]}
+        return {"reason_code": None, "outcome": "", "tools_used": ["input_check"]}  # 1층이 낱말만 보고 막은 것을 풀 때도 비운다
 
     async def n_plan(s: OrchState) -> dict:
         # 지시어("그 공고 마감은?")가 앞 답변의 공고를 가리키면 그 공고를 지목한 것처럼 계획한다. 이력이 없으면 빈 목록(전과 같음)
@@ -589,7 +590,7 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                      ("reply_template", n_reply_template), ("finalize", n_finalize)]:
         g.add_node(name, fn)
     g.add_edge(START, "input_guard")
-    g.add_conditional_edges("input_guard", lambda s: "reply_template" if s.get("reason_code") else "input_check")
+    g.add_conditional_edges("input_guard", lambda s: "reply_template" if s.get("reason_code") and not second_opinion(s["reason_code"], s.get("question", "")) else "input_check")
     g.add_conditional_edges("input_check", lambda s: "reply_template" if s.get("reason_code") else "plan")
     g.add_conditional_edges("plan", lambda s: "reply_template" if s.get("reason_code") else
                             "profile" if s.get("plan") == ["profile"] else "run_agent")

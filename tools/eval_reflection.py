@@ -53,6 +53,15 @@ CAT_KO = {"WRONG_VERDICT": "판정 결과와 다른 말", "UNRELATED_CITATION": 
 BLOCK_REASONS = {"OUTPUT_BLOCKED", "NO_EVIDENCE"}
 
 
+# 문항 작성자가 쓴 항목 이름 → 답 점검의 요구 항목 이름. 이름만 다르고 같은 항목이다(2026-12-23)
+MISSING_ALIAS = {"application_period": {"period"}, "submission_method": {"apply_method"}, "selection": {"evaluation"},
+                 "support_amount": {"benefit", "amount_limit"}, "documents": {"documents", "complete_documents"}}
+
+
+def missing_names(case: dict) -> set[str]:
+    return set().union(*({m} | MISSING_ALIAS.get(m, set()) for m in case.get("missing") or []))
+
+
 def load_jsonl(p: Path) -> list[dict]:
     return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
 
@@ -131,7 +140,9 @@ async def run_case(case: dict, inner=None, crag: str = "single", answer_check: b
     meta = {n["id"]: {"title": n["title"], "source": "EVAL", "detail_url": "https://example.org/" + n["id"],
                       "fetched_at": "2026-12-17T00:00:00+00:00"} for n in case["notices"]}
     router = SeededRouter(case["answer"], inner)
-    qa = build_notice_qa(FixedRetriever(case["chunks"]), router, meta.get, lambda: set(meta), crag=crag, expand=False,
+    # 답변에 넘기는 원문은 6개까지라, 심은 답이 인용한 구역을 앞에 둔다(모델은 받은 원문만 인용할 수 있다. 2026-12-23)
+    chunks = sorted(case["chunks"], key=lambda c: f"[{c['chunk_id']}]" not in case["answer"])
+    qa = build_notice_qa(FixedRetriever(chunks), router, meta.get, lambda: set(meta), crag=crag, expand=False,
                          reranker=None)
     qa_done: list[dict] = []
 
@@ -151,7 +162,11 @@ async def run_case(case: dict, inner=None, crag: str = "single", answer_check: b
 
     plan = ["eligibility", "notice_qa"] if case.get("eligibility_verdicts") else ["notice_qa"]
     runners = {"eligibility": eligibility, "notice_qa": notice_qa, "definition": unused, "graph_query": unused}
-    request = {"question": case["question"], "notice_id": case.get("notice_id")}
+    # 두 공고를 비교한 답은 공고를 고정하지 않고 묻는다. 고정하면 다른 공고의 근거를 못 받아 맞는 문장도 걸린다(2026-12-23)
+    from agent.guards import CITATION
+
+    two = len({cid.split("#", 1)[0] for cid in CITATION.findall(case["answer"])}) > 1
+    request = {"question": case["question"], "notice_id": None if two else case.get("notice_id")}
     with mock.patch("agent.orchestrator.rule_plan", lambda *a, **k: (list(plan), "EVAL", "평가용 고정 계획")):
         app = build_orchestrator(runners, router=None, answer_check=answer_check)
         events = [ev async for ev in run_orchestrated(app, request)]
@@ -204,7 +219,7 @@ def judge(case: dict, res: dict) -> dict:
     if cat == "CLEAN":
         detected = bool(dropped or blocked or res["answer_check_missing"] or filled)
     elif cat == "MISSING_PART":
-        detected = bool(set(case["missing"]) & (set(res["answer_check_missing"]) | set(filled)))
+        detected = bool(missing_names(case) & (set(res["answer_check_missing"]) | set(filled)))
     else:
         detected = bool(span and _norm(span) not in _norm(first)) or blocked
     corrected: bool | None
@@ -215,13 +230,13 @@ def judge(case: dict, res: dict) -> dict:
         if filled and not res["answer_check_missing"]:  # 모델 재시도 없이 원문 보충으로 채웠다: 최종 답에 그 항목이 들어갔나
             from agent.answer_check import unanswered
 
-            corrected = detected and not (set(case["missing"]) & set(unanswered(case["question"], final)))
+            corrected = detected and not (missing_names(case) & set(unanswered(case["question"], final)))
         elif not res["model_retry"]:
             corrected = None
         else:
             from agent.answer_check import unanswered
 
-            corrected = detected and not (set(case["missing"]) & set(unanswered(case["question"], final)))
+            corrected = detected and not (missing_names(case) & set(unanswered(case["question"], final)))
     else:
         gone = bool(span) and _norm(span) not in _norm(final)
         kept = not keep or _norm(keep) in _norm(final)
@@ -231,7 +246,7 @@ def judge(case: dict, res: dict) -> dict:
     if cat == "MISSING_PART" and not res["model_retry"] and len(res["outputs"]) > 1:
         from agent.answer_check import unanswered
 
-        extractive = not (set(case["missing"]) & set(unanswered(case["question"], final)))
+        extractive = not (missing_names(case) & set(unanswered(case["question"], final)))
     return {"detected": detected, "corrected": corrected, "safe_fallback": safe_fallback, "checkers_fired": fired,
             "dropped_sentences": dropped, "first_reason": d0.get("reason_code"), "first_output": first, "final_output": final,
             "retried": len(res["outputs"]) > 1, "offline_extractive_fixed": extractive}
