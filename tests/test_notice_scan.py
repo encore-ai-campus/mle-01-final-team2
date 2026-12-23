@@ -29,8 +29,9 @@ class Router:
         if self.calls in self.fail:
             raise RuntimeError("down")
         if schema is ChunkVerdict:
-            found = self.by_line if messages[0]["content"] == ns.LINE_SYSTEM else self.found
-            return SimpleNamespace(parsed=ChunkVerdict(findings=[ChunkFinding(index=0, sentences=found)]))
+            return SimpleNamespace(parsed=ChunkVerdict(findings=[ChunkFinding(index=0, sentences=self.found)]))
+        if schema is ns.Lines:
+            return SimpleNamespace(parsed=ns.Lines(lines=self.by_line))
         sentence = messages[1]["content"].split("[문장]\n")[1]
         if schema is ns.Planted:
             return SimpleNamespace(parsed=ns.Planted(kind="끼워 넣은 말" if sentence in self.planted else "공고의 말"))
