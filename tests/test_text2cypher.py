@@ -1,5 +1,6 @@
 """text2cypher: 코드 검사(validate_cypher)와 생성 → 검사 → 실행 흐름. Neo4j·모델 없이 가짜로 돈다."""
 import asyncio
+import re
 import unittest
 
 from agent.llm.providers import Completion
@@ -237,6 +238,26 @@ class FlowTest(unittest.TestCase):
         r = run(FakeRouter([GOOD, GOOD]), g, notice_id=None)
         self.assertEqual(r["reject"], "UNKNOWN_PARAM:notice_id")
         self.assertEqual(g.ran, [])
+
+
+
+class TestPromptExamples(unittest.TestCase):
+    """지시문의 예시가 규칙과 어긋나면 작은 모델은 예시를 따른다(2026-12-23 개편 질문 0건)."""
+
+    def test_example_queries_pass_our_own_validator(self):
+        from agent.rag.text2cypher import CYPHER_SYSTEM
+
+        queries = re.findall(r"```cypher\n(.*?)```", CYPHER_SYSTEM.split("예시:", 1)[1], re.DOTALL)
+        self.assertGreater(len(queries), 5)
+        for q in queries:
+            ok, why, _ = validate_cypher(q, {"notice_id", "today"})
+            self.assertTrue(ok, f"{why}: {q}")
+
+    def test_region_reform_example_is_none(self):
+        from agent.rag.text2cypher import CYPHER_SYSTEM
+
+        examples = CYPHER_SYSTEM.split("예시:", 1)[1]
+        self.assertRegex(examples, r"질문: [^\n]*개편[^\n]*\nNONE(\n|$)")
 
 
 if __name__ == "__main__":

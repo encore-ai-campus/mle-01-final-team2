@@ -26,7 +26,7 @@ from .cypher_scope import scope_current_notices
 
 log = logging.getLogger("jiwongak.text2cypher")
 
-PROMPT_VERSION = "text2cypher-v0.9"
+PROMPT_VERSION = "text2cypher-v0.10"
 MAX_ROWS = 50          # 결과 행 상한. LIMIT이 없으면 붙이고, 더 크면 거부한다
 MAX_HOPS = 3           # 가변 길이 경로 상한(*1..3). 저장소의 MAX_HOPS와 같다
 MAX_RELS = 8           # 패턴 하나(쉼표로 나뉜 한 덩어리)의 관계 개수 상한. 고정 길이 체인을 길게 늘어놓는 것 방지
@@ -38,6 +38,8 @@ MAX_ATTEMPTS = 2       # 첫 작성 + 거부 사유를 붙인 재작성 1회
 # v0.2: v0.1 평가에서 틀린 원인(값 표기·속성 과다 필터·SUCCEEDED_BY 누락)을 고쳤다. 값 목록은 Aura 적재본(2026-12-01)에서 읽었다.
 # v0.3(2026-12-02): 정의·근거 법령 경로. 정의가 상위 개념에만 붙은 개념(소기업·중기업 → 중소기업)에서 IS_A를 건너뛰어 0건,
 #   조문(LawArticle)·별표(LawAppendix) 두 갈래 중 한쪽만 찾던 오류(규칙 13, 예시 교체). 서비스 실호출에서 3회 연속 0건이 나와 고쳤다.
+# v0.10(2026-12-23): 행정구역 개편 예시. SUCCEEDED_BY를 못 쓰게 하면서(규칙 13) 예시는 WITHIN(상위 지역)으로 답하라고 해, 9B가 개편 질문마다
+#   엉뚱한 조회로 0건을 냈다. 개편 전후를 묻는 질문은 NONE으로 바꾸고 규칙 17을 더했다.
 # v0.9(2026-12-15 4차): 분야 이름 가운뎃점을 코드에서 ㆍ로 맞춤(fix_category_dots), 시도 안 시군 예시(평가에 없는 전라남도),
 #   스키마에 없는 속성 정렬 → NONE 예시(평가에 없는 '조회수'). 정답지는 손대지 않음.
 # v0.8(2026-12-15): 로컬 모델 평가 뒤 일반 규칙 보강. 지원 분야(SupportCategory)를 Concept로 찾던 오류(규칙 15, 예시 추가),
@@ -81,6 +83,7 @@ CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질�
 15. "○○ 분야 공고"의 ○○가 아래 SupportCategory 이름이면 Concept가 아니라 (n)-[:IN_SUPPORT_CATEGORY]->(:SupportCategory {{name: '…'}})로 찾는다.
     대상 유형(개념)과 분야를 함께 물으면 대상 유형은 Condition-ABOUT 경로로, 분야는 IN_SUPPORT_CATEGORY로 MATCH를 따로 쓴다.
 16. "○○도 안의 시군(구)가 조건인 공고"처럼 시도 아래 지역을 묻는 질문은 (r:Region)-[:WITHIN*1..2]->(:Region {{name: '시도 정식 이름'}})로 잇는다.
+17. 행정구역이 개편·통합·분리돼 어디로 바뀌었는지 묻는 질문은 NONE이다. 개편 전후 관계는 스키마에 없고, WITHIN은 개편이 아니라 상위 지역이다.
 
 스키마(노드와 주요 속성):
 - Notice: notice_id, title, source_system(BIZINFO·KSTARTUP·SMES24=중소벤처24), deadline, is_open(모집 중 true), apply_status_kind, detail_url
@@ -171,12 +174,8 @@ MATCH (:Concept {{name: '소상공인'}})-[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]
 RETURN DISTINCT d.term AS term, l.name AS law
 LIMIT 20
 ```
-질문: 인천 서구는 개편되면 어디가 돼?
-```cypher
-MATCH (r:Region {{full_name: '인천광역시 서구'}})-[:WITHIN]->(s:Region)
-RETURN r.full_name AS before, s.full_name AS parent
-LIMIT 20
-```"""
+질문: 인천 서구는 개편되면 어디가 돼?(개편 전후 관계는 스키마에 없다)
+NONE"""
 
 # ---------- ② 코드 검사 ----------
 # 데이터·스키마·권한을 바꾸거나 프로시저를 부르는 절. \b로 단어 단위만 잡는다(n.created_at·is_open은 통과)
