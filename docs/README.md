@@ -16,7 +16,7 @@ docs/
 │  ├─ plan/           처음 설계와 계획
 │  └─ meetings/       회의 결정표와 멘토링 기록
 ├─ 무엇을 재 봤나
-│  ├─ evaluation/     측정, 실험, 비교 보고서
+│  ├─ evaluation/     측정, 실험, 비교 보고서 (summary/에 주제별 요약)
 │  └─ reviews/        점검과 날짜별 검증 기록
 ├─ 어떻게 하나
 │  └─ guides/         안내, 절차, 점검표
@@ -54,15 +54,18 @@ docs/
 
 ## 무엇을 재 봤나
 
-| 알고 싶은 것 | 문서 |
+주제별 요약에서 결론을 먼저 보고, 필요하면 자세한 측정 문서로 들어간다. 측정 문서는 모두 요약 가운데 하나에 연결돼 있다.
+
+| 주제 | 요약 |
 |---|---|
-| 모델별 정확도·시간·오류율 | [모델 비교](evaluation/EVAL_모델별_정확도_응답시간_오류율_비교_20261216.md), [모델 × 검색 방식](evaluation/EVAL_통합비교_모델x검색방식_20261216.md) |
-| 공고 질의 답변 | [공고 지목 평가](evaluation/EVAL_공고지목_근거기준_20261215.md), [야간 측정 2](evaluation/EVAL_야간측정2_9B_20261218.md) |
-| 검색 | [RRF 전후 비교](evaluation/EVAL_RRF_전후_검색비교_20261216.md), [임베딩 비교](evaluation/ADR_001_임베딩모델_v0.8.md) |
-| 그래프의 효과 | [GraphRAG 평가](evaluation/EVAL_그래프근거_GraphRAG_20261214.md), [SQL과 그래프 비교](ontology/BASELINE_SQL_그래프_비교측정결과_v0.1.md) |
-| 조건 추출과 파인튜닝 | [실험 종합](evaluation/EXPERIMENT_모델_학습_평가_종합_20261211.md), [검수 초안 비교](evaluation/EVAL_검수초안_9B_vs_luna_20261222.md) |
-| 가드레일 | [점검표](guides/CHECKLIST_가드레일_v1.md), [가드 재학습 비교](plan/PLAN_가드9B_재학습_v0.1.md) |
-| 장애 전환 | [모델 장애 전환](evaluation/EVAL_LLM장애전환_20261222.md), [예외 처리·장애 복구 점검](reviews/REVIEW_예외처리_장애복구_점검_20261222.md) |
+| 전체 | [측정 요약 목차](evaluation/summary/README.md) |
+| 임베딩, 검색 방식, 그래프와 SQL | [검색·임베딩·그래프](evaluation/summary/retrieval.md) |
+| 모델과 답변 방식, 거절 | [공고 질의 답변](evaluation/summary/notice-qa.md) |
+| 규칙, 파인튜닝, 검수 초안 | [조건 추출과 파인튜닝](evaluation/summary/condition-extraction.md) |
+| 사람 판정과의 비교, "확인 필요" | [자격 판정](evaluation/summary/judgment.md) |
+| 공격 차단과 오차단 | [가드레일](evaluation/summary/guardrails.md) |
+| 끝까지 성공, 질문 보내기 | [에이전트와 도구 호출](evaluation/summary/agents.md) |
+| 장애 복구율, 동시 요청 | [장애 대응과 속도](evaluation/summary/resilience.md) |
 
 ## 어떻게 하나
 
@@ -79,6 +82,7 @@ docs/
 
 - `docs/` 바로 아래에는 두지 않는다. 위 폴더 중 하나에 넣는다.
 - 되돌리기 비싼 결정은 `adr/`에 한 장으로 쓴다.
-- 측정은 `evaluation/EVAL_주제_날짜.md`, 절차는 `guides/GUIDE_` 또는 `guides/RUNBOOK_`으로 시작한다.
+- 측정은 `evaluation/EVAL_주제_날짜.md`로 쓰고 `evaluation/summary/`의 해당 요약에 연결한다. 연결하지 않으면 시험이 실패한다.
+- 절차는 `guides/GUIDE_` 또는 `guides/RUNBOOK_`으로 시작한다.
 - `api/`는 손으로 고치지 않는다. `python tools/export_contracts.py`로 만든다.
 - 자주 찾을 문서만 이 목차에 한 줄 더한다.

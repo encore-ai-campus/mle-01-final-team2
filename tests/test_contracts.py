@@ -79,7 +79,7 @@ class TestDocLinks(unittest.TestCase):
         from urllib.parse import unquote
 
         docs = ROOT / "docs"
-        for page in [docs / "README.md", docs / "MOVED.md", *(docs / "adr").glob("*.md"), *(docs / "api").glob("*.md")]:
+        for page in [docs / "README.md", docs / "MOVED.md", *(docs / "adr").glob("*.md"), *(docs / "api").glob("*.md"), *(docs / "evaluation/summary").glob("*.md")]:
             text = page.read_text(encoding="utf-8")
             for link in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", text):
                 if "://" not in link:
@@ -89,6 +89,15 @@ class TestDocLinks(unittest.TestCase):
     def test_no_loose_docs(self):
         """문서는 폴더에 넣는다. docs/ 바로 아래에는 목차와 옛 경로 대조표만 둔다."""
         self.assertEqual({p.name for p in (ROOT / "docs").glob("*.md")}, {"README.md", "MOVED.md"})
+
+    def test_every_measurement_is_in_a_summary(self):
+        """측정 문서는 모두 주제별 요약에 연결돼 있다. 새 측정을 요약에서 빠뜨리면 실패한다."""
+        from urllib.parse import unquote
+
+        evaluation = ROOT / "docs/evaluation"
+        pages = [p.read_text(encoding="utf-8") for p in (evaluation / "summary").glob("*.md")]
+        linked = {unquote(name) for page in pages for name in re.findall(r"\]\(\.\./([^/)#]+\.md)", page)}
+        self.assertEqual({p.name for p in evaluation.glob("*.md")} - linked, set())
 
     def test_every_adr_is_in_the_index(self):
         adr = ROOT / "docs/adr"

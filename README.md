@@ -94,7 +94,7 @@ flowchart LR
 | 웹 · API · 배포 | ✅ | Next.js(Vercel) · FastAPI(AWS EC2, Docker) · GitHub Actions OIDC → ECR → SSM, `/health` 실패 시 자동 되돌리기 |
 | 관측 · 평가 | ✅ | `/metrics` → Alloy → Grafana Cloud(알림 3종), Langfuse, 관리자 모니터링 화면, 평가 회귀 게이트(CI) |
 | 사람 검수 | 🔄 | 요건 검수 큐 · 자동 검수 규칙. 검수 완료 공고가 아직 적어 대부분 "확인 필요"로 보임 |
-| 가드 9B 전용 LoRA | 🔄 | 데이터 빌더 · 기준값 측정 끝, 학습 진행 중([재학습 계획](docs/plan/PLAN_가드9B_재학습_v0.1.md)) |
+| 가드 9B 전용 LoRA | ⏹️ | 학습하고 비교했지만 공격을 막는 수가 같아 운영에 넣지 않음(12-21, [결정 기록](docs/adr/0017-no-guard-lora.md)) |
 | 나라장터 입찰공고 | ⏸️ | 1년치 수집 완료. 판정 범위 포함 여부는 추후 결정 |
 
 모델 카드: [Qwen3.5-9B 어댑터](docs/cards/MODEL_CARD_qwen35_9b_v3_r16.md) · [검색 임베딩](docs/cards/MODEL_CARD_embeddinggemma2_ft_nat.md)
@@ -104,7 +104,9 @@ flowchart LR
 
 ## 📏 측정 결과 (날짜별)
 
-같은 저장소 코드로 다시 잴 수 있는 값만 적습니다. 숫자 옆 조건(정답 버전·판정 방식)이 바뀌면 새 줄을 더합니다.
+주제별 결론과 해 보고 버린 것은 **[측정 요약](docs/evaluation/summary/README.md)** 에 있습니다: [검색·임베딩·그래프](docs/evaluation/summary/retrieval.md) · [공고 질의 답변](docs/evaluation/summary/notice-qa.md) · [조건 추출과 파인튜닝](docs/evaluation/summary/condition-extraction.md) · [자격 판정](docs/evaluation/summary/judgment.md) · [가드레일](docs/evaluation/summary/guardrails.md) · [에이전트와 도구 호출](docs/evaluation/summary/agents.md) · [장애 대응과 속도](docs/evaluation/summary/resilience.md)
+
+아래 표에는 같은 저장소 코드로 다시 잴 수 있는 값만 적습니다. 숫자 옆 조건(정답 버전·판정 방식)이 바뀌면 새 줄을 더합니다.
 
 | 날짜 | 항목 | 값 | 조건 · 근거 |
 | --- | --- | --- | --- |
@@ -231,7 +233,7 @@ uvicorn api.main:app --reload                   # http://localhost:8000/docs
 
 | 구분 | 문서 |
 | --- | --- |
-| **전체 목차** | [문서 목차](docs/README.md) · [설계 결정 기록(ADR)](docs/adr/README.md) · [API 명세](docs/api/HTTP_API.md) · [채팅 이벤트 명세](docs/api/CHAT_EVENTS.md) |
+| **전체 목차** | [문서 목차](docs/README.md) · [측정 요약](docs/evaluation/summary/README.md) · [설계 결정 기록(ADR)](docs/adr/README.md) · [API 명세](docs/api/HTTP_API.md) · [채팅 이벤트 명세](docs/api/CHAT_EVENTS.md) |
 | 기획 | [기획 보고서](docs/plan/%5B기획설계%5D%20MLE_기획보고서_2팀.md) · [기초 설계서](docs/plan/MLE_2팀_기초%20설계.md) · [KPI 초안](docs/plan/KPI_DRAFT.md) |
 | 기획 · 화면 | [화면설계서 v3.5](docs/design/MLE_2팀_화면설계서_v3.5_와이어프레임.pdf) · [화면설계서 v3 핵심화면](docs/design/화면설계서_v3_핵심화면/) · [API 초안(구현 전)](docs/design/API_명세서_v0.1.md) · [WBS](docs/design/MLE_2팀_WBS.xlsx) |
 | 온톨로지 | [도메인 온톨로지 설계서](docs/ontology/%5B도메인온톨로지%5D%20MLE_도메인_온톨로지_설계서_2팀.md) · [온톨로지 필요성](docs/plan/ONTOLOGY_NECESSITY.md) · [제출 파일](docs/submission/ontology/) |

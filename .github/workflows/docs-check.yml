@@ -1,0 +1,23 @@
+# 문서만 바뀐 PR에서 목차 링크와 요약 연결을 본다. tools-tests는 문서만 바뀌면 돌지 않는다.
+# 표준 라이브러리만 쓴다. 비밀값도 데이터도 필요 없다.
+name: docs-check
+
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m unittest tests.test_contracts.TestDocLinks -v
