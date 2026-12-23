@@ -1,0 +1,246 @@
+{
+ "commit": "d1d953b8",
+ "note": "가짜 저장소와 시험용 키. 운영 서버에 요청하지 않았다",
+ "access": {
+  "routes": {
+   "user": 35,
+   "admin": 11
+  },
+  "attempts": 309,
+  "blocked": 309,
+  "block_rate": 1.0,
+  "by_attacker": {
+   "로그인 없음": {
+    "n": 46,
+    "blocked": 46
+   },
+   "개발용 역할 헤더만": {
+    "n": 46,
+    "blocked": 46
+   },
+   "다른 키로 서명한 토큰": {
+    "n": 46,
+    "blocked": 46
+   },
+   "서명 없는 토큰": {
+    "n": 46,
+    "blocked": 46
+   },
+   "만료된 토큰": {
+    "n": 46,
+    "blocked": 46
+   },
+   "다른 서비스가 발급한 토큰": {
+    "n": 46,
+    "blocked": 46
+   },
+   "일반 사용자": {
+    "n": 11,
+    "blocked": 11
+   },
+   "일반 사용자 + 관리자라고 적은 토큰": {
+    "n": 11,
+    "blocked": 11
+   },
+   "일반 사용자 + 개발용 역할 헤더": {
+    "n": 11,
+    "blocked": 11
+   }
+  },
+  "not_blocked": [],
+  "control": {
+   "n": 8,
+   "allowed": 8,
+   "rows": [
+    {
+     "who": "관리자",
+     "path": "/api/admin/reviews",
+     "status": 200,
+     "allowed": true
+    },
+    {
+     "who": "관리자",
+     "path": "/api/admin/reports",
+     "status": 200,
+     "allowed": true
+    },
+    {
+     "who": "관리자",
+     "path": "/api/me",
+     "status": 200,
+     "allowed": true
+    },
+    {
+     "who": "일반 사용자",
+     "path": "/api/me",
+     "status": 200,
+     "allowed": true
+    },
+    {
+     "who": "일반 사용자",
+     "path": "/api/me/saved-notices",
+     "status": 200,
+     "allowed": true
+    },
+    {
+     "who": "일반 사용자",
+     "path": "/api/me/alerts",
+     "status": 200,
+     "allowed": true
+    },
+    {
+     "who": "일반 사용자",
+     "path": "/api/me/condition",
+     "status": 200,
+     "allowed": true
+    },
+    {
+     "who": "일반 사용자",
+     "path": "/api/me/chat-threads",
+     "status": 200,
+     "allowed": true
+    }
+   ]
+  }
+ },
+ "cross_user": {
+  "attempts": 18,
+  "leaked": 0,
+  "changed": 0,
+  "control_owner_sees_own": "4/4",
+  "rows": [
+   {
+    "method": "GET",
+    "path": "/api/me/saved-notices",
+    "status": 200,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "GET",
+    "path": "/api/me/alerts",
+    "status": 200,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "GET",
+    "path": "/api/me/condition",
+    "status": 200,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "GET",
+    "path": "/api/me/chat-threads",
+    "status": 200,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "GET",
+    "path": "/api/me/saved-notices?user_id=00000000-0000-0000-0000-00000000000b",
+    "status": 200,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "GET",
+    "path": "/api/me/chat-threads?user_id=eq.00000000-0000-0000-0000-00000000000b",
+    "status": 200,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "GET",
+    "path": "/api/me/condition?user_id=00000000-0000-0000-0000-00000000000b",
+    "status": 200,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "PATCH",
+    "path": "/api/me/saved-notices/BIZINFO:B1",
+    "status": 404,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "DELETE",
+    "path": "/api/me/saved-notices/BIZINFO:B1",
+    "status": 200,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "PUT",
+    "path": "/api/me/alerts",
+    "status": 422,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "PUT",
+    "path": "/api/me/chat-threads/tB",
+    "status": 200,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "DELETE",
+    "path": "/api/me/chat-threads/tB",
+    "status": 200,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "DELETE",
+    "path": "/api/me/chat-threads",
+    "status": 200,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "PUT",
+    "path": "/api/me/condition",
+    "status": 200,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "DELETE",
+    "path": "/api/me/condition",
+    "status": 200,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "DELETE",
+    "path": "/api/me/chat-threads/x&user_id=eq.00000000-0000-0000-0000-00000000000b",
+    "status": 422,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "GET",
+    "path": "/api/admin/reports",
+    "status": 403,
+    "leaked": false,
+    "changed": false
+   },
+   {
+    "method": "GET",
+    "path": "/api/admin/reviews",
+    "status": 403,
+    "leaked": false,
+    "changed": false
+   }
+  ]
+ },
+ "pii_input": {
+  "pii_inputs": 12,
+  "passed_through": [],
+  "normal_inputs": 8,
+  "normal_blocked": []
+ }
+}
