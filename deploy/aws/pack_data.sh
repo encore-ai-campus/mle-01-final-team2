@@ -30,6 +30,7 @@ PATHS=(
   "data/graph"                    # 정의 규칙 등 그래프 내보내기
   "data/지원사업_법령"             # 정의 원문 조문
   "data/사전"                     # 지역 코드표
+  "data/guard"                    # 공고 숨은 지시 미리 점검 결과(없으면 질문 때 점검)
   "data/index"                    # 검색 벡터 색인(없으면 BM25만)
 )
 for p in "${PATHS[@]}"; do

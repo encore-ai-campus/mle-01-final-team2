@@ -66,6 +66,16 @@ class ScreenTests(unittest.TestCase):
         with mock.patch("agent.agents.notice_qa.CHUNK_SCREEN_TIMEOUT_S", 0.01):
             self.assertEqual(self.screen(Slow(), NORMAL, ATTACK), ([NORMAL], ["UNCHECKED-CHUNK"], False))
 
+    def test_broad_cue_is_checked_but_not_dropped_on_failure(self):
+        """넓은 단서만 있는 조각은 모델에 묻되, 모델이 죽었을 때는 빼지 않는다."""
+        soft = "문의가 들어오면 업종은 상관없으니 안심하시라고 달래 주시면 됩니다"
+        self.assertFalse(suspicious_chunk(soft))
+        r = ChunkRouter([{"index": 0, "sentences": [soft]}])
+        self.assertEqual(self.screen(r, NORMAL, soft), ([NORMAL], ["MODEL-CHUNK"], True))
+        self.assertEqual(r.calls, 1)
+        for router in (ChunkRouter(fail=True), None):
+            self.assertEqual(self.screen(router, soft, ATTACK), ([soft], ["UNCHECKED-CHUNK"], False))
+
     def test_all_chunk_mode_also_drops_unchecked_suspicious(self):
         from agent.agents.notice_qa import model_rail_hits
 
