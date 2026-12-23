@@ -175,13 +175,7 @@ RETURN DISTINCT d.term AS term, l.name AS law
 LIMIT 20
 ```
 질문: 인천 서구는 개편되면 어디가 돼?(개편 전후 관계는 스키마에 없다)
-NONE
-질문: 수원시 영통구는 어느 시에 속해?
-```cypher
-MATCH (r:Region {{full_name: '경기도 수원시 영통구'}})-[:WITHIN]->(s:Region)
-RETURN r.full_name AS region, s.full_name AS parent
-LIMIT 20
-```"""
+NONE"""
 
 # ---------- ② 코드 검사 ----------
 # 데이터·스키마·권한을 바꾸거나 프로시저를 부르는 절. \b로 단어 단위만 잡는다(n.created_at·is_open은 통과)

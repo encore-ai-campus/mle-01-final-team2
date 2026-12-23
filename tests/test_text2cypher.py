@@ -257,7 +257,7 @@ class TestPromptExamples(unittest.TestCase):
         from agent.rag.text2cypher import CYPHER_SYSTEM
 
         examples = CYPHER_SYSTEM.split("예시:", 1)[1]
-        self.assertRegex(examples, r"질문: [^\n]*개편[^\n]*\nNONE\n")
+        self.assertRegex(examples, r"질문: [^\n]*개편[^\n]*\nNONE(\n|$)")
 
 
 if __name__ == "__main__":
