@@ -6,6 +6,7 @@
 
 1. gpt-6-luna가 원문 전체를 읽어 조건과 조건 사이 논리(AND/OR)의 초안을 쓴다(`tools/review_draft.py`).
 2. 초안 조건 가운데 9B나 규칙이 같은 값을 찾은 것만 값을 쓴다. 나머지는 원문 근거만 남긴 '모름'으로 둔다.
+   값이 같아도 원문의 뜻과 다르면(`tools/source_check.py`: 근로자 나이, 대출만기, 앞으로 이전할 지역 등) 역시 '모름'이다.
 3. '신청 가능'은 내지 않는다(`whole_notice_conditions_complete`는 늘 False).
 4. 초안이 없거나, 원문이 바뀌었거나, 답이 잘렸거나, 조건을 못 찾은 공고만 사람에게 남긴다.
 
@@ -30,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from tools import auto_review as ar  # noqa: E402
+from tools import source_check  # noqa: E402
 
 REVIEWER = "auto-close"
 SINGLE_VALUE = ("LOCATION", "BUSINESS_AGE", "AGE", "EMPLOYEE_COUNT")  # 값이 둘 이상이면 대상별 기준일 수 있다
@@ -106,6 +108,8 @@ def decide(row: dict, draft: dict) -> tuple[list[dict], list[dict], Counter]:
             return "값 없음"
         if not supported(c, cands):
             return "한 모델만 찾음"
+        if doubt := source_check.doubt(c, text):
+            return f"원문과 다름({doubt})"
         if partial_scope(c, text):
             return "일부 대상만"
         if ar.group(x) in SINGLE_VALUE and len(values.get(ar.group(x), ())) > 1:
