@@ -90,7 +90,9 @@ def _summary(r: dict) -> dict:
                                   "fetched_at", "view_count", "service_rank")} | {
         "n_prefill": r.get("n_prefill", len(r.get("prefill_candidates") or [])), "n_conditions": len(r.get("gold_conditions", [])),
         # 자동 분류(tools/auto_review.py): GREEN이면 사람이 보지 않아도 자동 확인으로 판정에 반영된다
-        "auto_tier": (r.get("auto_review") or {}).get("tier")}
+        "auto_tier": (r.get("auto_review") or {}).get("tier"),
+        # 되풀이를 묶은 뒤 사람이 볼 조건 수. 예전에 만든 큐 행에는 없다(None)
+        "n_todo": ((r.get("auto_review") or {}).get("todo") or {}).get("total")}
 
 
 def _notice_info(service) -> dict[str, dict] | None:
@@ -131,8 +133,9 @@ def list_reviews(status: str | None = Query(None, max_length=20, description="UN
                  source: str | None = Query(None, max_length=20), open_only: bool = False, q: str | None = Query(None, max_length=100),
                  offset: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=200),
                  tier: str | None = Query(None, max_length=10, description="자동 분류 단계(RED·YELLOW·GREEN). human=RED·YELLOW"),
-                 sort: Literal["priority", "rank"] = Query("priority", description="priority: 모집 중·마감 임박 → 조회수 → 최근 수집 순(기본). "
-                                                                                     "rank: 큐를 만들 때 정한 순위(priority_rank)"),
+                 sort: Literal["priority", "rank", "effort"] = Query("priority", description="priority: 모집 중·마감 임박 → 조회수 → 최근 수집 순(기본). "
+                                                                                     "rank: 큐를 만들 때 정한 순위(priority_rank). "
+                                                                                     "effort: 사람이 볼 조건이 적은 공고부터(같으면 기본 순서)"),
                  user: CurrentUser = Depends(require_reviewer), store: ReviewQueueStore = Depends(get_review_store),
                  service=Depends(get_eligibility_service)) -> dict:
     from tools.requirement_review_queue import service_order
@@ -146,6 +149,11 @@ def list_reviews(status: str | None = Query(None, max_length=20, description="UN
         r["service_rank"] = i
     if sort == "rank":
         ordered.sort(key=lambda r: (r.get("priority_rank") is None, r.get("priority_rank") or 0, r["notice_id"]))
+    elif sort == "effort":
+        def todo(r: dict) -> int:
+            t = ((r.get("auto_review") or {}).get("todo") or {}).get("total")
+            return t or 1_000_000  # 예전 행이거나 후보가 없으면(원문을 처음부터 읽어야 한다) 뒤로
+        ordered.sort(key=todo)
     sel = [r for r in ordered if (not status or r.get("review_status") == status) and (not source or r.get("source_system") == source)
            and (not open_only or r.get("is_open")) and (not q or q in (r.get("title") or "") or q in r["notice_id"])
            and _tier_ok(r, tier)]

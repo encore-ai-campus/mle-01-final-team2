@@ -6,7 +6,9 @@
 // 화면이 보내는 건 위치·속성·연산자·값뿐이고 근거 문장·id는 서버가 원문에서 만든다(api/routers/reviews.py build_conditions).
 
 export type Ref = { start_char: number; end_char: number };
-export type AutoReview = { tier: "GREEN" | "YELLOW" | "RED" | "INFO" | string; reasons?: string[]; class?: string; agree?: boolean; policy?: string };
+export type AutoReview = { tier: "GREEN" | "YELLOW" | "RED" | "INFO" | string; reasons?: string[]; class?: string; agree?: boolean; policy?: string;
+  /** repeat: 같은 조건이 앞에 또 있음(repeat_of가 대표). paired: 같은 자리의 모델 후보로 본다 */
+  fold?: string; repeat_of?: string | null; repeats?: number };
 export type ReviewCandidate = {
   candidate_id: string;
   extraction_method: string;
@@ -97,6 +99,36 @@ export function candidateToDraft(c: ReviewCandidate, fields: Record<string, Fiel
   const labels = [...new Set((vals as string[]).map((x) => x.trim()))];
   if (!labels.length) return null;
   return { ...base, operator: labels.length === 1 ? "EQ" : "IN", value: labels.join(", ") };
+}
+
+export type CandidateGroup<T> = { head: T; repeats: T[]; tier: string | undefined };
+const STRICT = ["RED", "YELLOW", "GREEN"];
+
+/** 화면에 먼저 보일 후보(되풀이는 대표 아래로)와 접어 둘 후보. 어느 후보도 버리지 않는다. INFO도 사람이 채택하는 조건이 많아 접지 않는다 */
+export function groupCandidates<T extends ReviewCandidate>(cands: T[]): { main: CandidateGroup<T>[]; folded: T[] } {
+  const main: CandidateGroup<T>[] = [];
+  const folded: T[] = [];
+  const repeats: T[] = [];
+  const byId = new Map<string, CandidateGroup<T>>();
+  for (const c of cands) {
+    const ar = c.auto_review;
+    if (ar?.fold === "repeat") repeats.push(c);
+    else if (ar?.fold === "paired") folded.push(c);
+    else {
+      const g = { head: c, repeats: [] as T[], tier: ar?.tier };
+      main.push(g);
+      if (!byId.has(c.candidate_id)) byId.set(c.candidate_id, g);
+    }
+  }
+  for (const c of repeats) {
+    const g = byId.get(c.auto_review?.repeat_of ?? "");
+    if (!g) main.push({ head: c, repeats: [], tier: c.auto_review?.tier }); // 대표를 못 찾으면 그대로 보인다
+    else {
+      g.repeats.push(c);
+      g.tier = STRICT.find((t) => t === g.tier || t === c.auto_review?.tier) ?? g.tier;
+    }
+  }
+  return { main, folded };
 }
 
 /** 같은 속성·같은 근거 위치의 조건이 이미 있는가 */

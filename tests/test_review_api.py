@@ -70,6 +70,13 @@ class ReviewApiTest(unittest.TestCase):
         self.assertEqual(self.c.get("/api/admin/reviews?source=KSTARTUP").json()["total"], 1)
         self.assertEqual(self.c.get("/api/admin/reviews?q=다른").json()["items"][0]["notice_id"], "KSTARTUP:2")
 
+    def test_list_sorts_by_effort(self):
+        rows = [{**self.row, "notice_id": f"BIZINFO:{n}", "auto_review": {"tier": "RED", "todo": {"total": n}} if n else {"tier": "RED"}}
+                for n in (0, 9, 2)]
+        Q.write_jsonl(self.queue, rows)
+        items = self.c.get("/api/admin/reviews?sort=effort").json()["items"]
+        self.assertEqual([(x["notice_id"], x["n_todo"]) for x in items], [("BIZINFO:2", 2), ("BIZINFO:9", 9), ("BIZINFO:0", None)])
+
     def test_list_filters_by_auto_tier(self):
         rows = [{**self.row, "notice_id": f"BIZINFO:{t}", "auto_review": {"tier": t}} for t in ("RED", "YELLOW", "GREEN")]
         Q.write_jsonl(self.queue, [*rows, {**self.row, "notice_id": "BIZINFO:NONE"}])

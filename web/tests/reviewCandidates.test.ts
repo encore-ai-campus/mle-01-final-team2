@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { candidateToDraft, greenDrafts, type FieldInfo, type ReviewCandidate } from "@/lib/reviewCandidates";
+import { candidateToDraft, greenDrafts, groupCandidates, type FieldInfo, type ReviewCandidate } from "@/lib/reviewCandidates";
 
 // api/routers/reviews.py FIELDS와 같은 종류
 const FIELDS: Record<string, FieldInfo> = Object.fromEntries(
@@ -12,6 +12,22 @@ const ref = (s: number, e: number) => ({ start_char: s, end_char: e });
 const cand = (p: Partial<ReviewCandidate>): ReviewCandidate => ({
   candidate_id: "c", extraction_method: "llm", condition_type: "ELIGIBILITY", attribute: null, operator: null, value: null,
   evidence_reference: ref(0, 10), auto_review: { tier: "YELLOW" }, ...p,
+});
+
+describe("검수 후보 묶기", () => {
+  it("되풀이는 대표 아래로, 모델과 겹친 규칙 후보는 접고, INFO는 보이고, 하나도 버리지 않는다", () => {
+    const cs = [
+      cand({ candidate_id: "a" }),
+      cand({ candidate_id: "b", auto_review: { tier: "RED", fold: "repeat", repeat_of: "a" } }),
+      cand({ candidate_id: "c", auto_review: { tier: "INFO" } }),
+      cand({ candidate_id: "d", extraction_method: "rule", auto_review: { tier: "YELLOW", fold: "paired" } }),
+      cand({ candidate_id: "e", auto_review: { tier: "RED", fold: "repeat", repeat_of: "없음" } }),
+      cand({ candidate_id: "f", auto_review: null }),
+    ];
+    const { main, folded } = groupCandidates(cs);
+    expect(main.map((g) => [g.head.candidate_id, g.repeats.map((x) => x.candidate_id), g.tier])).toEqual([["a", ["b"], "RED"], ["c", [], "INFO"], ["f", [], undefined], ["e", [], "RED"]]);
+    expect(folded.map((x) => x.candidate_id)).toEqual(["d"]);
+  });
 });
 
 describe("검수 후보 → 조건(빠른 확인)", () => {

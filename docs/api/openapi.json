@@ -7399,7 +7399,8 @@
      "sort": {
       "enum": [
        "priority",
-       "rank"
+       "rank",
+       "effort"
       ],
       "title": "Sort",
       "type": "string"
@@ -7753,6 +7754,18 @@
       "title": "N Prefill",
       "type": "integer"
      },
+     "n_todo": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "되풀이를 묶은 뒤 사람이 볼 조건 수. 예전 큐 행은 null",
+      "title": "N Todo"
+     },
      "notice_id": {
       "title": "Notice Id",
       "type": "string"
@@ -7885,7 +7898,8 @@
      "service_rank",
      "n_prefill",
      "n_conditions",
-     "auto_tier"
+     "auto_tier",
+     "n_todo"
     ],
     "title": "ReviewSummary",
     "type": "object"
@@ -9479,16 +9493,17 @@
       }
      },
      {
-      "description": "priority: 모집 중·마감 임박 → 조회수 → 최근 수집 순(기본). rank: 큐를 만들 때 정한 순위(priority_rank)",
+      "description": "priority: 모집 중·마감 임박 → 조회수 → 최근 수집 순(기본). rank: 큐를 만들 때 정한 순위(priority_rank). effort: 사람이 볼 조건이 적은 공고부터(같으면 기본 순서)",
       "in": "query",
       "name": "sort",
       "required": false,
       "schema": {
        "default": "priority",
-       "description": "priority: 모집 중·마감 임박 → 조회수 → 최근 수집 순(기본). rank: 큐를 만들 때 정한 순위(priority_rank)",
+       "description": "priority: 모집 중·마감 임박 → 조회수 → 최근 수집 순(기본). rank: 큐를 만들 때 정한 순위(priority_rank). effort: 사람이 볼 조건이 적은 공고부터(같으면 기본 순서)",
        "enum": [
         "priority",
-        "rank"
+        "rank",
+        "effort"
        ],
        "title": "Sort",
        "type": "string"
