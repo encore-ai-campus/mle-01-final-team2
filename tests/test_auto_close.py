@@ -116,9 +116,9 @@ def test_apply_skips_people_and_closed_notices(tmp_path):
     assert [r["auto_review"].get("closed") for r in rows] == [True, None, None, False, True]
 
 
-def test_switch_is_off_by_default(tmp_path, capsys):
+def test_switch_off_does_nothing(tmp_path, monkeypatch, capsys):
     assert ac.enabled(ON) and not ac.enabled({**ON, "enabled": False}) and not ac.enabled({"enabled": True})
-    assert not ac.enabled(ar.load_policy())
+    monkeypatch.setattr(ac.ar, "load_policy", lambda *a: {**ON, "auto_close": {"enabled": False}})
     assert ac.main(["--queue", str(tmp_path / "none.jsonl"), "--draft"]) == 0
     assert json.loads(capsys.readouterr().out) == {"enabled": False} and not list(tmp_path.iterdir())
 

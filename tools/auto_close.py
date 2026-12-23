@@ -9,7 +9,7 @@
 3. '신청 가능'은 내지 않는다(`whole_notice_conditions_complete`는 늘 False).
 4. 초안이 없거나, 원문이 바뀌었거나, 답이 잘렸거나, 조건을 못 찾은 공고만 사람에게 남긴다.
 
-스위치: `config/auto_review_policy.json`의 `auto_close.enabled`(기본 false). 엔진에서 바로 끄려면 `AUTO_REVIEW=off`.
+스위치: `config/auto_review_policy.json`의 `auto_close.enabled`. 엔진에서 바로 끄려면 `AUTO_REVIEW=off`.
 사람이 검수한 공고는 건드리지 않고, 판정에서도 사람 검수가 먼저다.
 
 사용:
