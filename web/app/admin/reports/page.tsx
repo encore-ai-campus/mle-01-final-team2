@@ -14,11 +14,11 @@ type Item = {
   status: string;
   notice_id: string;
   notice_title: string | null;
-  user_id: string;
+  user_id: string | null;
   kind: string;
   message: string;
   evaluation_id: string | null;
-  reason_codes: string[];
+  reason_codes?: string[] | null; // 예전 제보에는 없을 수 있다
   admin_note?: string;
   handled_by?: string;
   handled_at?: string;
@@ -126,7 +126,7 @@ export default function ReportListPage() {
       <h1>운영 · 오류 제보</h1>
       <AdminNav />
       <div className="muted">
-        사용자가 공고 화면에서 보낸 조건 해석·원문·판정 오류입니다. 저장은 임시(서버 로컬 파일)이며 받을 곳은 팀이 정한 뒤 바뀝니다.
+        사용자가 공고 화면에서 보낸 오류와, 챗봇이 답을 유보하거나 복구하지 못해 자동으로 넘긴 공고입니다. 저장은 임시(서버 로컬 파일)이며 받을 곳은 팀이 정한 뒤 바뀝니다.
       </div>
       <section className="panel">
         <div className="row" style={{ marginTop: 0 }}>
@@ -191,15 +191,21 @@ export default function ReportListPage() {
                         <div className="muted">{it.report_id}</div>
                       </td>
                       <td>
-                        <Link href={`/notices/${encodeURIComponent(it.notice_id)}?tab=source`}>{it.notice_title || it.notice_id}</Link>
-                        <div className="muted">
-                          {it.notice_id} · <Link href={`/admin/reviews/${encodeURIComponent(it.notice_id)}`}>검수 큐에서 열기</Link>
-                        </div>
+                        {it.notice_id ? (
+                          <>
+                            <Link href={`/notices/${encodeURIComponent(it.notice_id)}?tab=source`}>{it.notice_title || it.notice_id}</Link>
+                            <div className="muted">
+                              {it.notice_id} · <Link href={`/admin/reviews/${encodeURIComponent(it.notice_id)}`}>검수 큐에서 열기</Link>
+                            </div>
+                          </>
+                        ) : (
+                          <span className="muted">(공고를 지목하지 않은 질문)</span>
+                        )}
                       </td>
                       <td>{kinds[it.kind] ?? it.kind}</td>
                       <td style={{ whiteSpace: "pre-wrap" }}>
                         {it.message || <span className="muted">(내용 없음)</span>}
-                        {it.reason_codes.length > 0 && <div className="muted">사유 코드 {it.reason_codes.join(", ")}</div>}
+                        {!!it.reason_codes?.length && <div className="muted">사유 코드 {it.reason_codes.join(", ")}</div>}
                       </td>
                       <td>
                         <StatusCell
@@ -208,7 +214,7 @@ export default function ReportListPage() {
                           statuses={statuses}
                           onSaved={() => load()}
                         />
-                        <div className="muted">보낸 사람 {it.user_id}</div>
+                        {it.user_id && <div className="muted">보낸 사람 {it.user_id}</div>}
                       </td>
                     </tr>
                   ))}

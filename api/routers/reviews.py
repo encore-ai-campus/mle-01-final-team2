@@ -1,4 +1,4 @@
-"""요건 검수 큐 API(B-3 ②, 설계 docs/architecture/DESIGN_요건검수큐_v0.1.md). 관리자만 쓴다(`require_admin`).
+"""요건 검수 큐 API(B-3 ②, 설계 docs/architecture/DESIGN_요건검수큐_v0.1.md). 목록·보기·저장은 검수자와 관리자(`require_reviewer`), 판정 반영(ingest·reload)은 관리자만(`require_admin`) 쓴다.
 
   GET  /api/admin/reviews                 큐 목록(상태·출처·모집 중·검색어 필터). sort=priority(기본: 모집 중·마감 임박 →
                                           조회수 → 최근 수집) 또는 rank(큐를 만들 때 정한 priority_rank)
@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..core.errors import api_error, storage_error
 from ..dependencies import get_eligibility_service, get_review_store
-from ..dependencies.auth import CurrentUser, require_admin
+from ..dependencies.auth import CurrentUser, require_admin, require_reviewer
 from ..repositories.review_queue import ReviewQueueStore  # 같은 모양: review_queue_supabase.SupabaseReviewQueueStore
 from ..schemas.admin import EngineReloadResponse, ReviewDetailResponse, ReviewIngestResponse, ReviewListResponse, ReviewSavedResponse
 
@@ -133,7 +133,7 @@ def list_reviews(status: str | None = Query(None, max_length=20, description="UN
                  tier: str | None = Query(None, max_length=10, description="자동 분류 단계(RED·YELLOW·GREEN). human=RED·YELLOW"),
                  sort: Literal["priority", "rank"] = Query("priority", description="priority: 모집 중·마감 임박 → 조회수 → 최근 수집 순(기본). "
                                                                                      "rank: 큐를 만들 때 정한 순위(priority_rank)"),
-                 user: CurrentUser = Depends(require_admin), store: ReviewQueueStore = Depends(get_review_store),
+                 user: CurrentUser = Depends(require_reviewer), store: ReviewQueueStore = Depends(get_review_store),
                  service=Depends(get_eligibility_service)) -> dict:
     from tools.requirement_review_queue import service_order
 
@@ -159,7 +159,7 @@ def list_reviews(status: str | None = Query(None, max_length=20, description="UN
 
 
 @router.get("/{notice_id}", responses={200: {"model": ReviewDetailResponse}})
-def get_review(notice_id: str, user: CurrentUser = Depends(require_admin), store: ReviewQueueStore = Depends(get_review_store)) -> dict:
+def get_review(notice_id: str, user: CurrentUser = Depends(require_reviewer), store: ReviewQueueStore = Depends(get_review_store)) -> dict:
     r = _store(store).get(notice_id)
     if r is None:
         raise api_error(404, "NOT_FOUND", "검수 큐에 없는 공고입니다.")
@@ -238,7 +238,7 @@ def logic_roots(notice_id: str, conds: list[dict], op: str) -> list[dict]:
 
 
 @router.put("/{notice_id}", responses={200: {"model": ReviewSavedResponse}})
-def save_review(notice_id: str, body: ReviewIn, user: CurrentUser = Depends(require_admin),
+def save_review(notice_id: str, body: ReviewIn, user: CurrentUser = Depends(require_reviewer),
                 store: ReviewQueueStore = Depends(get_review_store)) -> dict:
     from tools.requirement_review_queue import check_row
 

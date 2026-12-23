@@ -76,7 +76,8 @@ $env:EMBED_BASE_URL="http://localhost:8001/v1"; .venv\Scripts\python -m agent.ra
 웹(`/login`)이 Supabase Auth로 로그인하고, 우리 API를 부를 때 `Authorization: Bearer <액세스 토큰>`을 붙인다(`web/lib/auth.ts`의 `apiFetch`).
 
 - API는 토큰을 Supabase JWKS(ES256)로 검증한다. 발급자·대상(`authenticated`)·만료를 확인한다(`api/dependencies/auth.py`). 예전 HS256 프로젝트면 `SUPABASE_JWT_SECRET`.
-- 역할은 서버 허용 목록 `ADMIN_EMAILS`·`ADMIN_USER_IDS`로 정한다. 토큰 안의 역할 값은 보지 않는다.
+- 역할은 서버 허용 목록 `ADMIN_EMAILS`·`ADMIN_USER_IDS`(관리자), `REVIEWER_USER_IDS`(검수자)로 정한다. 토큰 안의 역할 값은 보지 않는다.
+- 검수자는 검수 큐 보기·저장과 오류 제보 처리만 한다. 판정 반영(ingest·reload), 재처리, 운영 현황, 모니터링은 관리자만 한다.
 - `GET /api/auth/config`: 로그인 화면용 공개 설정(Supabase 주소, publishable 키, 켜 둔 로그인 방법). 서비스·비밀 키는 내보내지 않는다.
 - `GET /api/me`: 로그인 사용자·역할·이메일.
 - 로그인 필요: `/api/me`, `/api/notices*`, `/api/eligibility*`, `/api/chat`, `/api/graph/path`, `/api/concepts`. 공개: `/health*`, `/api/meta`, `/api/auth/config`.

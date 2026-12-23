@@ -204,9 +204,9 @@ class ErrorReport(BaseModel):
     report_id: str
     created_at: str
     status: ReportStatus
-    notice_id: str
-    user_id: str | None = Field(description="탈퇴했거나 개발용 사용자면 null일 수 있다")
-    kind: Literal["REQ_PARSE", "SOURCE_MISSING", "VERDICT_WRONG", "OTHER"]
+    notice_id: str = Field(description="공고 없이 난 장애의 자동 전환이면 빈 글자")
+    user_id: str | None = Field(description="자동 전환, 탈퇴한 사용자, 검수자가 볼 때는 null")
+    kind: Literal["REQ_PARSE", "SOURCE_MISSING", "VERDICT_WRONG", "OTHER", "AUTO_HANDOFF"]
     message: str
     evaluation_id: str | None
     reason_codes: list[str]

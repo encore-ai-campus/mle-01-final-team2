@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import uuid
@@ -12,12 +13,32 @@ from contextlib import aclosing
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
-from ..dependencies import get_orchestrator
+from ..dependencies import get_notice_service, get_orchestrator, get_report_store
 from ..dependencies.auth import CurrentUser, get_current_user
 from ..schemas.chat import STREAM_DOC, ChatRequest
+from ..services import handoff
 
 router = APIRouter(prefix="/api", tags=["chat"])
 log = logging.getLogger("jiwongak.chat")
+HANDOFF_WAIT_S = 3  # 검수 목록에 남기느라 답의 끝을 늦추는 한도
+
+
+async def _hand_off(watch: handoff.Watcher, done: dict, request: Request) -> bool:
+    """유보·복구 실패를 사람 검수 목록에 남긴다. 실패해도 채팅은 그대로 끝난다."""
+    if not handoff.enabled():
+        return False
+    try:
+        reasons = watch.reasons(done)
+        if not reasons:
+            return False
+        use = request.app.dependency_overrides  # 시험에서 바꿔 끼운 저장소를 여기서도 쓴다
+        store = use.get(get_report_store, get_report_store)()
+        notices = use.get(get_notice_service, get_notice_service)
+        job = asyncio.to_thread(handoff.hand_off, store, watch.notice_id, reasons, lambda nid: notices().get(nid) is not None)
+        return await asyncio.wait_for(job, HANDOFF_WAIT_S)
+    except Exception as e:  # noqa: BLE001 — 기록 문제로 답을 막지 않는다
+        log.warning("handoff failed: %s", type(e).__name__)
+        return False
 
 
 def sse(ev: dict) -> str:
@@ -51,6 +72,7 @@ async def chat(req: ChatRequest, request: Request, graph=Depends(get_orchestrato
                 run_id, case_id = uuid.uuid4().hex, uuid.uuid4().hex
                 run_request = {**req.model_dump(), "run_id": run_id, "case_id": case_id}
                 counted = False
+                watch = handoff.Watcher(req.notice_id)
                 async with aclosing(run_events(graph, run_request)) as events:
                     async for ev in events:
                         kinds[ev.get("type", "message")] += 1
@@ -60,10 +82,14 @@ async def chat(req: ChatRequest, request: Request, graph=Depends(get_orchestrato
                                 metrics.count_chat(ev)
                             except Exception as exc:
                                 log.warning("chat metric failed: %s", type(exc).__name__)
+                        watch.see(ev)
+                        if ev.get("type") == "done":
+                            ev = {**ev, "handoff": await _hand_off(watch, ev, request)}
                         yield sse(ev)
             except Exception as e:  # 스트림 도중 예외는 error 이벤트로 알리고 끝낸다(내용은 남기지 않음)
                 log.error("chat stream failed: %s", type(e).__name__)
                 t.update(level="ERROR", status_message=type(e).__name__)
+                await _hand_off(handoff.Watcher(req.notice_id), {"outcome": "failed"}, request)
                 yield sse({"type": "error", "code": "SERVICE_DEGRADED", "message": "일시적으로 답할 수 없습니다."})
             finally:
                 t.update(metadata={"events": dict(kinds)})

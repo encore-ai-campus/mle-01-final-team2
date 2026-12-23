@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     # 관리자 허용 목록(명세 §1 "역할은 서버 쪽 허용 목록으로 확인"). 쉼표로 구분. 비우면 관리자 없음
     admin_emails: str = Field(default="", validation_alias="ADMIN_EMAILS")
     admin_user_ids: str = Field(default="", validation_alias="ADMIN_USER_IDS")
+    # 검수자 허용 목록(Supabase 사용자 ID만, 쉼표로 구분). 검수 큐와 제보만 다룬다. 이메일로는 받지 않는다. 비우면 검수자 없음
+    reviewer_user_ids: str = Field(default="", validation_alias="REVIEWER_USER_IDS")
 
     # RunPod vLLM(OpenAI 호환 엔드포인트). 모델 크기·GPU가 정해지기 전에는 비워 둔다
     vllm_base_url: str | None = _env("VLLM_BASE_URL")  # 예: https://<pod-id>-8000.proxy.runpod.net/v1
@@ -92,6 +94,12 @@ class Settings(BaseSettings):
         ids = {x.strip() for x in self.admin_user_ids.split(",") if x.strip()}
         emails = {x.strip().lower() for x in self.admin_emails.split(",") if x.strip()}
         return user_id in ids or bool(email and email.lower() in emails)
+
+    def role_of(self, user_id: str, email: str | None) -> str:
+        """admin > reviewer > user. 둘 다 있으면 관리자다."""
+        if self.is_admin(user_id, email):
+            return "admin"
+        return "reviewer" if user_id in {x.strip() for x in self.reviewer_user_ids.split(",") if x.strip()} else "user"
 
     @property
     def vllm_configured(self) -> bool:

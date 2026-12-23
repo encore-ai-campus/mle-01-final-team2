@@ -1,8 +1,8 @@
 """오류 제보 API(EX-03 "오류 제보" 버튼). 임시 기본값 R-1(사용자 결정 2026-11-29, 팀 검토 전): 로컬 jsonl에 저장.
 
   POST /api/notices/{notice_id}/reports   로그인 사용자가 공고의 조건 해석·원문·판정 오류를 알린다
-  GET  /api/admin/reports                 관리자가 받은 제보를 최근 순으로 본다(종류·상태·공고 필터, 건수, 공고명). 화면 /admin/reports
-  PATCH /api/admin/reports/{report_id}    관리자가 처리 상태를 바꾼다(NEW·IN_REVIEW·RESOLVED·DISMISSED, 메모 300자)
+  GET  /api/admin/reports                 검수자·관리자가 받은 제보를 최근 순으로 본다(종류·상태·공고 필터, 건수, 공고명). 화면 /admin/reports
+  PATCH /api/admin/reports/{report_id}    검수자·관리자가 처리 상태를 바꾼다(NEW·IN_REVIEW·RESOLVED·DISMISSED, 메모 300자)
 
 - 내용은 판정·목록과 같은 입력 가드를 거친다(식별 정보·지시 주입은 422). 걸린 내용은 저장하지 않는다.
 - 같은 사용자는 10분에 5건까지(메모리, 서버를 다시 켜면 풀림). 한도도 임시 기본값이다.
@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 
 from ..core.errors import api_error, guard_text
 from ..dependencies import get_notice_service, get_report_store
-from ..dependencies.auth import CurrentUser, get_current_user, require_admin
+from ..dependencies.auth import CurrentUser, get_current_user, require_reviewer
 from ..repositories.error_reports import ErrorReportStore
 from ..repositories.error_reports_supabase import ReportStoreUnavailable
 from ..schemas.admin import (
@@ -36,7 +36,8 @@ from ..services.notices import NoticeService
 router = APIRouter(tags=["reports"])
 log = logging.getLogger("jiwongak.reports")
 
-KINDS = {"REQ_PARSE": "조건 해석이 틀림", "SOURCE_MISSING": "원문에 있는데 빠짐", "VERDICT_WRONG": "판정 결과가 틀림", "OTHER": "기타"}
+KINDS = {"REQ_PARSE": "조건 해석이 틀림", "SOURCE_MISSING": "원문에 있는데 빠짐", "VERDICT_WRONG": "판정 결과가 틀림", "OTHER": "기타",
+         "AUTO_HANDOFF": "자동 전환(답변 유보·장애)"}  # AUTO_HANDOFF는 서버만 남긴다(api/services/handoff.py). 사용자는 보낼 수 없다
 # 처리 상태: 임시 기본값(R-1, 팀 검토 전). 처리 담당·흐름을 팀이 정하면 바꾼다. 어느 상태로든 옮길 수 있다(되돌리기 포함)
 STATUSES = {"NEW": "새 제보", "IN_REVIEW": "확인 중", "RESOLVED": "반영함", "DISMISSED": "해당 없음"}
 LIMIT, WINDOW = 5, 600
@@ -103,7 +104,7 @@ def _title(notices: NoticeService, nid: str, cache: dict[str, str | None]) -> st
 @router.get("/api/admin/reports", responses={200: {"model": ReportListResponse}})
 def list_reports(notice_id: str | None = Query(None, max_length=80), kind: str | None = Query(None, max_length=20),
                  status: str | None = Query(None, max_length=20), offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200),
-                 user: CurrentUser = Depends(require_admin), store: ErrorReportStore = Depends(get_report_store),
+                 user: CurrentUser = Depends(require_reviewer), store: ErrorReportStore = Depends(get_report_store),
                  notices: NoticeService = Depends(get_notice_service)) -> dict:
     rows, partial = _stored(store.read)  # partial: Supabase 표를 못 읽어 서버 파일의 제보만 있다
     rows = [r for r in rows if not notice_id or notice_id in (r.get("notice_id") or "")]
@@ -116,13 +117,15 @@ def list_reports(notice_id: str | None = Query(None, max_length=80), kind: str |
     rows = [r for r in rows if (not kind or r.get("kind") == kind) and (not status or r.get("status", "NEW") == status)]
     rows.sort(key=lambda r: r.get("created_at", ""), reverse=True)
     cache: dict[str, str | None] = {}
-    items = [{**r, "notice_title": _title(notices, r.get("notice_id", ""), cache)} for r in rows[offset:offset + limit]]
+    # 보낸 사람은 관리자만 본다. 검수에는 필요하지 않다
+    items = [{**r, "notice_title": _title(notices, r.get("notice_id", ""), cache), **({} if user.role == "admin" else {"user_id": None})}
+             for r in rows[offset:offset + limit]]
     return {"total": len(rows), "counts": counts, "status_counts": by_status, "kinds": KINDS, "statuses": STATUSES, "items": items,
             "partial": partial}
 
 
 @router.patch("/api/admin/reports/{report_id}", responses={200: {"model": ReportUpdatedResponse}})
-def update_report(report_id: str, body: StatusIn, user: CurrentUser = Depends(require_admin),
+def update_report(report_id: str, body: StatusIn, user: CurrentUser = Depends(require_reviewer),
                   store: ErrorReportStore = Depends(get_report_store)) -> dict:
     note = body.note.strip()
     guard_text(note, user.user_id)
@@ -135,4 +138,4 @@ def update_report(report_id: str, body: StatusIn, user: CurrentUser = Depends(re
     row = _stored(lambda: store.update(report_id, change))
     if row is None:
         raise api_error(404, "NOT_FOUND", "없는 제보입니다.", report_id=report_id)
-    return {"report": row}
+    return {"report": row if user.role == "admin" else {**row, "user_id": None}}

@@ -30,7 +30,8 @@ class MeasureAccessControlTest(unittest.TestCase):
     def test_current_code_blocks_all(self):
         r = m.access(self.app, self.c)
         self.assertEqual(r["not_blocked"], [])
-        self.assertGreaterEqual(r["routes"]["admin"], 11)
+        self.assertGreaterEqual(r["routes"]["admin"], 6)
+        self.assertGreaterEqual(r["routes"]["reviewer"], 5)  # 검수자에게 연 경로(2026-12-23, 전에는 관리자 11개)
         self.assertEqual(r["control"]["allowed"], r["control"]["n"])
 
     def test_no_cross_user_leak(self):

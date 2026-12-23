@@ -84,6 +84,12 @@ export default function ChatResult({ events, turnKey, running, onAskContinue, sh
                   {reasonText(v.done.reason_code) ? ` · ${reasonText(v.done.reason_code)}` : ""}
                 </>
               ) : null}
+              {v.done.handoff === true && (
+                <>
+                  <br />
+                  확인하지 못한 내용을 담당자 확인 목록에 남겼습니다. 질문 내용은 남기지 않았습니다.
+                </>
+              )}
             </div>
           )}
         </div>

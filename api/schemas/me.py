@@ -10,7 +10,7 @@ Stage = Literal["saved", "preparing", "submitted", "selected", "rejected"]
 
 class MeResponse(BaseModel):
     user_id: str
-    role: Literal["user", "admin"]
+    role: Literal["user", "reviewer", "admin"]
     dev: bool = Field(description="개발용 가짜 사용자인지")
     email: str | None
 

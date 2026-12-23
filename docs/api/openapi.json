@@ -2164,7 +2164,8 @@
        "REQ_PARSE",
        "SOURCE_MISSING",
        "VERDICT_WRONG",
-       "OTHER"
+       "OTHER",
+       "AUTO_HANDOFF"
       ],
       "title": "Kind",
       "type": "string"
@@ -2174,6 +2175,7 @@
       "type": "string"
      },
      "notice_id": {
+      "description": "공고 없이 난 장애의 자동 전환이면 빈 글자",
       "title": "Notice Id",
       "type": "string"
      },
@@ -2207,7 +2209,7 @@
         "type": "null"
        }
       ],
-      "description": "탈퇴했거나 개발용 사용자면 null일 수 있다",
+      "description": "자동 전환, 탈퇴한 사용자, 검수자가 볼 때는 null",
       "title": "User Id"
      }
     },
@@ -2295,7 +2297,8 @@
        "REQ_PARSE",
        "SOURCE_MISSING",
        "VERDICT_WRONG",
-       "OTHER"
+       "OTHER",
+       "AUTO_HANDOFF"
       ],
       "title": "Kind",
       "type": "string"
@@ -2305,6 +2308,7 @@
       "type": "string"
      },
      "notice_id": {
+      "description": "공고 없이 난 장애의 자동 전환이면 빈 글자",
       "title": "Notice Id",
       "type": "string"
      },
@@ -2350,7 +2354,7 @@
         "type": "null"
        }
       ],
-      "description": "탈퇴했거나 개발용 사용자면 null일 수 있다",
+      "description": "자동 전환, 탈퇴한 사용자, 검수자가 볼 때는 null",
       "title": "User Id"
      }
     },
@@ -3910,6 +3914,7 @@
      "role": {
       "enum": [
        "user",
+       "reviewer",
        "admin"
       ],
       "title": "Role",

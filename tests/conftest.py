@@ -20,3 +20,11 @@ def _isolate_successor_lock(tmp_path, monkeypatch):
     if module is not None:
         monkeypatch.setattr(module, "LOCK_PATH", tmp_path / "successor.lock")
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_handoff_to_real_store(request, monkeypatch):
+    """채팅 시험이 장애를 흉내 낼 때 실제 제보 파일(data/reviews/error_reports.jsonl)에 줄을 남기지 않게 한다."""
+    if "test_handoff" not in request.node.nodeid:
+        monkeypatch.setenv("CHAT_HANDOFF", "0")
+    yield

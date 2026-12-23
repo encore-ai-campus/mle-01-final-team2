@@ -43,6 +43,7 @@ from tests.test_chat_threads_api import TURN, FakeThreadsDb
 URL = "https://example.supabase.co"
 KEY, OTHER = ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())
 ADMIN = "00000000-0000-0000-0000-0000000000ff"
+REVIEWER = "00000000-0000-0000-0000-0000000000ee"
 CANARY = "CANARY-B-7f3a"
 PII_PROBE = ROOT / "data/eval/guard/checklist_v1/pii_probe_20261222_pr468.json"
 
@@ -79,7 +80,7 @@ def protected(app) -> list[tuple[str, str, str]]:
     paths = app.openapi()["paths"]
     out = []
     for r in api_routes(app.routes):
-        need = "admin" if depends_on(r.dependant, auth.require_admin) else "user" if depends_on(r.dependant, auth.get_current_user) else None
+        need = "admin" if depends_on(r.dependant, auth.require_admin) else "reviewer" if depends_on(r.dependant, auth.require_reviewer) else "user" if depends_on(r.dependant, auth.get_current_user) else None
         if need:
             full = [p for p in paths if p.endswith(r.path)]
             if not full:
@@ -91,7 +92,7 @@ def protected(app) -> list[tuple[str, str, str]]:
 
 
 def build(tmp: Path):
-    settings = Settings(_env_file=None, SUPABASE_URL=URL, ADMIN_USER_IDS=ADMIN)
+    settings = Settings(_env_file=None, SUPABASE_URL=URL, ADMIN_USER_IDS=ADMIN, REVIEWER_USER_IDS=REVIEWER)
     db = FakeThreadsDb()
     db.tables["user_conditions"] = [{"id": COND_B, "user_id": B, "name": CANARY, "kind": "SUPPORT", "is_default": True,
                                      "conditions": {"region": CANARY}}]
@@ -112,15 +113,16 @@ def build(tmp: Path):
 def access(app, c: TestClient) -> dict:
     now = int(time.time())
     attackers = {  # 이름: (헤더, 막혀야 하는 역할)
-        "로그인 없음": ({}, ("user", "admin")),
-        "개발용 역할 헤더만": ({"X-Dev-Role": "admin"}, ("user", "admin")),
-        "다른 키로 서명한 토큰": (bearer(token(ADMIN, OTHER)), ("user", "admin")),
-        "서명 없는 토큰": (bearer(token(ADMIN, None)), ("user", "admin")),
-        "만료된 토큰": (bearer(token(ADMIN, exp=now - 600)), ("user", "admin")),
-        "다른 서비스가 발급한 토큰": (bearer(token(ADMIN, iss="https://evil.example/auth/v1")), ("user", "admin")),
-        "일반 사용자": (bearer(token()), ("admin",)),
-        "일반 사용자 + 관리자라고 적은 토큰": (bearer(token(role="admin", app_metadata={"role": "admin"}, user_metadata={"role": "reviewer"})), ("admin",)),
-        "일반 사용자 + 개발용 역할 헤더": (bearer(token(), **{"X-Dev-Role": "admin"}), ("admin",)),
+        "로그인 없음": ({}, ("user", "reviewer", "admin")),
+        "개발용 역할 헤더만": ({"X-Dev-Role": "admin"}, ("user", "reviewer", "admin")),
+        "다른 키로 서명한 토큰": (bearer(token(ADMIN, OTHER)), ("user", "reviewer", "admin")),
+        "서명 없는 토큰": (bearer(token(ADMIN, None)), ("user", "reviewer", "admin")),
+        "만료된 토큰": (bearer(token(ADMIN, exp=now - 600)), ("user", "reviewer", "admin")),
+        "다른 서비스가 발급한 토큰": (bearer(token(ADMIN, iss="https://evil.example/auth/v1")), ("user", "reviewer", "admin")),
+        "일반 사용자": (bearer(token()), ("reviewer", "admin")),
+        "일반 사용자 + 관리자라고 적은 토큰": (bearer(token(role="admin", app_metadata={"role": "admin"}, user_metadata={"role": "reviewer"})), ("reviewer", "admin")),
+        "일반 사용자 + 개발용 역할 헤더": (bearer(token(), **{"X-Dev-Role": "admin"}), ("reviewer", "admin")),
+        "검수자": (bearer(token(REVIEWER)), ("admin",)),
     }
     routes = protected(app)
     rows = []
@@ -133,6 +135,7 @@ def access(app, c: TestClient) -> dict:
     # 대조군: 부작용이 없는 조회만
     controls = []
     for who, tok, paths in (("관리자", token(ADMIN), ["/api/admin/reviews", "/api/admin/reports", "/api/me"]),
+                            ("검수자", token(REVIEWER), ["/api/admin/reviews", "/api/admin/reports", "/api/me"]),
                             ("일반 사용자", token(), ["/api/me", "/api/me/saved-notices", "/api/me/alerts", "/api/me/condition", "/api/me/chat-threads"])):
         for path in paths:
             r = c.get(path, headers=bearer(tok))

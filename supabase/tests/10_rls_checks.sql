@@ -119,7 +119,8 @@ select t.expect_fail($q$insert into public.error_reports (report_id, created_at,
   values ('r_0123456789ab', now(), 'N:1', 'OTHER')$q$, '같은 제보 두 번');
 select t.expect_fail($q$insert into public.error_reports (report_id, created_at, notice_id, kind)
   values ('r_0123456789ac', now(), 'N:1', 'NOPE')$q$, '모르는 제보 종류');
-select t.expect_count($q$select 1 from public.error_reports$q$, 1, '서비스 키가 보는 오류 제보');
+insert into public.error_reports (report_id, created_at, notice_id, kind) values ('r_0123456789ad', now(), '', 'AUTO_HANDOFF');
+select t.expect_count($q$select 1 from public.error_reports$q$, 2, '서비스 키가 보는 오류 제보');
 select t.expect_fail($q$update public.audit_logs set allowed = false$q$, '감사 로그 수정');
 select t.expect_fail($q$delete from public.audit_logs$q$, '감사 로그 삭제');
 select t.expect_fail($q$insert into public.review_queue (notice_id, schema_version, source_system, source_text, source_hash, payload, review_status)
