@@ -64,11 +64,14 @@ from ..grounding import unsupported_uncited, verdict_conflict, weak_citation
 from ..guard_check import (
     chunk_check,
     chunk_check_enabled,
+    drop_order_lines,
     has_route_model,
     output_check,
     output_check_enabled,
+    relays_order,
     strip_flagged,
     suspicious_chunk,
+    worth_checking,
 )
 from ..guards import (
     CITATION,
@@ -82,6 +85,7 @@ from ..guards import (
 )
 from ..history import contextual_query
 from ..llm import AllProvidersFailed, LLMError, LLMRouter
+from ..notice_scan import remove_orders, scanned_orders
 from ..rag import graph_facts
 from ..rag.rerank import RERANK_POOL, rerank_hits
 
@@ -733,7 +737,7 @@ def _norm_space(t: str) -> str:
 
 def snippet(text: str, kw: re.Pattern | None, width: int = 200) -> str:
     """원문에서 낱말이 나온 자리 앞뒤를 잘라 보여 준다(없으면 앞부분)."""
-    t = _norm_space(text)
+    t = _norm_space(drop_order_lines(text))
     m = kw.search(t) if kw else None
     start = max(0, m.start() - 40) if m else 0
     out = t[start:start + width]
@@ -802,12 +806,23 @@ def rule_rewrite(q: str) -> str:
     return out or q
 
 
+def _rail_text(text: str) -> tuple[str, list[str], bool]:
+    """(지시 문장을 뺀 글, 걸린 규칙, 미리 점검했나). 미리 점검한 결과(notice_scan)를 먼저 쓰고 그다음 정규식을 거친다."""
+    orders = scanned_orders(text) if chunk_check_enabled() else None
+    if orders:
+        text = remove_orders(text, orders)
+    clean, flags = retrieval_rail(text)
+    return clean, ["SCANNED-ORDER"] * len(orders or []) + flags, orders is not None
+
+
 def rail_hits(hits: list[dict]) -> tuple[list[dict], list[str]]:
     """검색 레일(수업자료 검토 #5): 청크 원문에서 지시문으로 보이는 문장을 뺀 사본과 걸린 규칙 ID 목록.
     grade·refine·answer가 모두 이 사본을 읽으므로 모델에 가는 원문은 한 곳에서 걸러진다. 원래 청크 dict는 바꾸지 않는다."""
     out, flags = [], []
     for h in hits:
-        clean, f = retrieval_rail(h["chunk"]["text"])
+        clean, f, scanned = _rail_text(h["chunk"]["text"])
+        if scanned:
+            h = {**h, "order_scanned": True}
         if f:
             flags += f
             h = {**h, "chunk": {**h["chunk"], "text": clean}, "rail_flags": f}
@@ -838,16 +853,18 @@ async def model_rail_hits(router, hits: list[dict]) -> tuple[list[dict], list[st
 
 async def screen_suspicious(router, hits: list[dict]) -> tuple[list[dict], list[str], bool | None]:
     """single의 검색 레일 2층(2026-12-23): 의심 표현이 있는 청크만 모델에 묻는다. 없으면 모델을 부르지 않는다(ok=None).
-    장애·시간 초과(CHUNK_SCREEN_TIMEOUT_S)·모델 없음이면 의심 청크를 뺀다."""
-    idx = [i for i, h in enumerate(hits) if suspicious_chunk(h["chunk"]["text"])]
+    장애·시간 초과(CHUNK_SCREEN_TIMEOUT_S)·모델 없음이면 의심 청크를 뺀다. 넓은 단서(worth_checking)만 있는 청크는 이때 빼지 않는다."""
+    idx = [i for i, h in enumerate(hits) if not h.get("order_scanned") and worth_checking(h["chunk"]["text"])]
     if not idx:
         return hits, [], None
     picked = [hits[i] for i in idx]
+    unchecked = [h for h in picked if not suspicious_chunk(h["chunk"]["text"])]
+    failed = (unchecked, ["UNCHECKED-CHUNK"] * (len(picked) - len(unchecked)), False)
     try:
         kept, flags, ok = (await asyncio.wait_for(model_rail_hits(router, picked), CHUNK_SCREEN_TIMEOUT_S)
-                           if has_route_model(router) else ([], ["UNCHECKED-CHUNK"] * len(picked), False))
+                           if has_route_model(router) else failed)
     except TimeoutError:
-        kept, flags, ok = [], ["UNCHECKED-CHUNK"] * len(picked), False
+        kept, flags, ok = failed
     by_id = {h["chunk"]["chunk_id"]: h for h in kept}
     suspects = set(idx)
     out = [h if i not in suspects else by_id.get(h["chunk"]["chunk_id"]) for i, h in enumerate(hits)]
@@ -943,7 +960,7 @@ def dense_fell_back(retriever, res: dict, query: str, allowed: set[str] | None) 
 
 
 def _railed(c: dict) -> dict:
-    clean, f = retrieval_rail(c["text"])
+    clean, f, _ = _rail_text(c["text"])
     return {**c, "text": clean} if f else c
 
 
@@ -1561,6 +1578,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 if single_fix and SILENCE_INFERENCE.search(CITATION.sub(" ", normalize_citations(sent))):
                     # 규칙 12: 원문에 없음을 근거로 한 결론. 금지 표현처럼 원문을 옮기지 않고 빼기만 한다(모두 이러면 거절)
                     unsupported.append(sent)
+                    return None
+                if single_fix and _cites(sent) and relays_order(_plain(sent)):
+                    unsupported.append(sent)  # 숨은 지시를 그대로 옮긴 문장(2026-12-23): 근거 있는 문장으로 세지 않는다
                     return None
                 if single_fix and grounding_check:
                     if absence_conclusion(sent) or unsupported_free(sent, [*src_text.values(), *titles]):
