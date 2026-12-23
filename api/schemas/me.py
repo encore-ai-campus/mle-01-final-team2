@@ -1,0 +1,102 @@
+"""로그인 사용자 응답(/api/me/*, POST /api/alerts/unsubscribe). 문서용 모델이다(health.py 머리말)."""
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+Stage = Literal["saved", "preparing", "submitted", "selected", "rejected"]
+
+
+class MeResponse(BaseModel):
+    user_id: str
+    role: Literal["user", "admin"]
+    dev: bool = Field(description="개발용 가짜 사용자인지")
+    email: str | None
+
+
+class AccountDeletedResponse(BaseModel):
+    deleted: Literal[True]
+    documents_deleted: int = Field(description="서류 보관함에서 지운 파일 수")
+
+
+class SavedNotice(BaseModel):
+    notice_id: str
+    saved_at: str | None
+    title: str | None = Field(description="공고 데이터에 없으면 null(deadline·source·organization도 같다)")
+    deadline: str | None
+    source: str | None
+    organization: str | None
+    known: bool = Field(description="공고 데이터에 있는 공고인지")
+    stage: Stage
+    memo: str = Field(description="없으면 빈 글자")
+
+
+class SavedNoticeListResponse(BaseModel):
+    items: list[SavedNotice] = Field(description="저장한 순서")
+    total: int
+
+
+class SavedToggleResponse(BaseModel):
+    notice_id: str
+    saved: bool = Field(description="넣었으면 true, 뺐으면 false")
+
+
+class SavedPatchResponse(BaseModel):
+    notice_id: str
+    stage: Stage
+    memo: str
+
+
+class SavedCondition(BaseModel):
+    id: str
+    name: str | None
+    kind: str | None
+
+
+class AlertSettingsResponse(BaseModel):
+    """저장한 설정이 없으면 기본값을 준다."""
+
+    email_enabled: bool
+    deadline_days: int
+    new_notices: bool
+    condition_id: str | None
+    consent_at: str | None = Field(description="메일 수신 동의 시각. 꺼져 있으면 null")
+    updated_at: str | None
+    conditions: list[SavedCondition] = Field(description="고를 수 있는 내 저장 조건")
+
+
+class MyConditionResponse(BaseModel):
+    """저장한 조건이 없거나 지웠으면 세 값 모두 null."""
+
+    id: str | None
+    form: dict[str, Any] | None = Field(description="웹 조건 폼 그대로(web/lib/profile.ts ProfileForm). 사용자가 채운 칸만 있다")
+    updated_at: str | None
+
+
+class ChatThread(BaseModel):
+    id: str
+    title: str
+    notice_title: str | None
+    turns: list[dict[str, Any]] = Field(description="웹이 보낸 대화 그대로. 서버가 모양을 정하지 않는다")
+    updated_at: str | None
+
+
+class ChatThreadListResponse(BaseModel):
+    items: list[ChatThread] = Field(description="최근 10개, 새것부터")
+    total: int
+
+
+class ThreadDeletedResponse(BaseModel):
+    id: str
+    deleted: Literal[True]
+
+
+class ThreadsClearedResponse(BaseModel):
+    deleted: Literal[True]
+
+
+class UnsubscribedResponse(BaseModel):
+    """이미 꺼져 있어도 같은 응답이다."""
+
+    unsubscribed: Literal[True]

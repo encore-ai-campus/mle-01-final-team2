@@ -11,11 +11,12 @@ from ..core.config import Settings, get_settings
 from ..core.errors import api_error, not_implemented
 from ..dependencies import cleaned_raw, data_snapshot, get_eligibility_service, get_review_store
 from ..dependencies.auth import CurrentUser, require_admin
+from ..schemas.admin import AdminStatusResponse, ReprocessJobResponse
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
-@router.get("/status")
+@router.get("/status", responses={200: {"model": AdminStatusResponse}})
 def admin_status(user: CurrentUser = Depends(require_admin), settings: Settings = Depends(get_settings),
                  service=Depends(get_eligibility_service), store=Depends(get_review_store)) -> dict:
     """M-01 운영 현황·수집 상태: 출처별 마지막 수집 시각·건수, 검수·재처리 대기열, 기간 상태. 없는 파일 항목은 null."""
@@ -75,7 +76,7 @@ def _extracted_root():
     return cleaned.REPO / "data" / "bizinfo" / "extracted"
 
 
-@router.post("/reprocess", status_code=202)
+@router.post("/reprocess", status_code=202, responses={202: {"model": ReprocessJobResponse}})
 def admin_reprocess(body: ReprocessRequest, user: CurrentUser = Depends(require_admin), jobs=Depends(get_reprocess_jobs)) -> dict:
     """M-03 실패 건 재처리. `{stage, run_id 또는 notice_ids}` → 202 `{job_id}`. 실패 건만 대상으로 잡는다.
 
@@ -98,7 +99,7 @@ def admin_reprocess(body: ReprocessRequest, user: CurrentUser = Depends(require_
     return public(job)
 
 
-@router.get("/reprocess/{job_id}")
+@router.get("/reprocess/{job_id}", responses={200: {"model": ReprocessJobResponse}})
 def admin_reprocess_status(job_id: str, user: CurrentUser = Depends(require_admin), jobs=Depends(get_reprocess_jobs)) -> dict:
     """M-03 재처리 작업 상태(QUEUED → RUNNING → DONE·FAILED)와 결과 개수."""
     from ..services.reprocess import public

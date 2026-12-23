@@ -76,3 +76,23 @@ class NoticeRelatedResponse(BaseModel):
     items: list[NoticeSummary]
     total: int
     meta: ResponseMeta | None = Field(default=None, description="명세 §2.1 공통 meta")
+
+
+class EvidenceSpan(BaseModel):
+    """found=false면 chunk_id부터 end까지는 응답에 없다."""
+
+    cond_id: str
+    text: str = Field(description="조건 근거 문구")
+    found: bool = Field(description="원문 구역에 글자 그대로 있는지")
+    chunk_id: str | None = Field(default=None, description="N-02 sections의 chunk_id")
+    section: str | None = None
+    start: int | None = Field(default=None, description="구역 글 안의 시작 위치")
+    end: int | None = None
+
+
+class NoticeSpansResponse(BaseModel):
+    """N-03 근거 위치. 문서용 모델이다(health.py 머리말)."""
+
+    notice_id: str
+    evaluation_id: str
+    spans: list[EvidenceSpan]

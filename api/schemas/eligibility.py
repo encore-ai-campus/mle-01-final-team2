@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import (
     BaseModel,
@@ -365,3 +365,124 @@ class EligibilityResponse(BaseModel):
     region_filter: dict | None = Field(default=None, description="지역 검색 필터(C-6 ②): applied, user_sido, user_sido_label, "
                                        "include_other_regions, other_region, other_region_counts, excluded_other_region")
     individual_filter: dict | None = Field(default=None, description="개인 신청자 거르기를 썼을 때: mode(strict/loose), excluded(뺀 공고 수)")
+
+
+# ---------- 문서용 응답(E-02~E-04). 라우터의 responses=에만 쓴다(health.py 머리말) ----------
+class MyValue(BaseModel):
+    value: Any = Field(description="입력한 값. source=MISSING이면 null")
+    source: Literal["INPUT", "DERIVED", "MISSING"]
+    field: str | None = Field(description="프로필 필드 이름. 입력 폼에 없는 속성이면 null")
+
+
+class CheckRequired(BaseModel):
+    label: str
+
+
+class CheckEvidence(BaseModel):
+    text: str
+
+
+class ConditionCheck(BaseModel):
+    cond_id: str
+    attribute: str
+    strength: str | None
+    required: CheckRequired = Field(description="공고가 요구하는 값(공고 근거 글)")
+    my_value: MyValue
+    result: CondStatus
+    reason: str
+    evidence: CheckEvidence
+    path: list[str] | None
+    flags: list[str]
+
+
+class EligibilityChecksResponse(BaseModel):
+    """E-02 한 공고의 조건별 검증표."""
+
+    notice_id: str
+    result: NoticeVerdict
+    checks: list[ConditionCheck]
+    by_result: dict[str, int] = Field(description="판정 결과별 조건 수. 0인 것은 키가 없다")
+    by_source: dict[str, int] = Field(description="값 출처별 조건 수. 0인 것은 키가 없다")
+    evaluation_id: str
+    meta: ResponseMeta
+
+
+class NextQuestion(BaseModel):
+    field: str
+    label: str
+    input: Literal["CONCEPT_REGION", "DATE", "BOOLEAN", "MULTI_SELECT", "SELECT", "NUMBER"]
+    cond_id: str
+
+
+class ClarifyResponse(BaseModel):
+    """E-04 답을 더해 다시 판정한 결과."""
+
+    evaluation_id: str
+    parent_evaluation_id: str
+    changed_fields: list[str]
+    before: NoticeVerdict
+    after: NoticeVerdict
+    next_questions: list[NextQuestion] = Field(description="더 물을 것(최대 3개). 두 번 물었으면 빈 목록")
+    ask_count: int
+    reason_codes: list[str] = Field(description="두 번 물어도 모르는 값이 남으면 INSUFFICIENT_PROFILE")
+    meta: ResponseMeta
+
+
+class PathInput(BaseModel):
+    field: str
+    value: Any
+
+
+class PathInputStep(BaseModel):
+    step: Literal["INPUT"]
+    items: list[PathInput]
+
+
+class ConceptPath(BaseModel):
+    cond_id: str
+    attribute: str
+    nodes: list[str]
+    hops: int
+
+
+class PathConceptStep(BaseModel):
+    step: Literal["CONCEPT"]
+    paths: list[ConceptPath]
+
+
+class PathDefinitionStep(BaseModel):
+    step: Literal["DEFINITION_LAW"]
+    chain_status: Literal["BROKEN", "GRAPH", "NOT_NEEDED"]
+    broken: list[str] = Field(description="정의 연결이 끊긴 조건 ID")
+    graph_url: str = Field(description="시각화용 노드·간선을 주는 경로(GET /api/graph/path)")
+
+
+class EvaluatedCondition(BaseModel):
+    cond_id: str
+    attribute: str
+    strength: str | None
+    result: CondStatus
+    reason: str
+
+
+class PathEvaluateStep(BaseModel):
+    step: Literal["EVALUATE"]
+    conditions: list[EvaluatedCondition]
+
+
+class PathCombineStep(BaseModel):
+    step: Literal["COMBINE"]
+    verdict: Verdict
+    reason_codes: list[str]
+    requirements: list[dict] = Field(description="NoticeVerdict.requirements와 같다")
+    rule: str
+
+
+class ReasoningPathResponse(BaseModel):
+    """E-03 추론 과정. steps는 늘 INPUT → CONCEPT → DEFINITION_LAW → EVALUATE → COMBINE 순서다."""
+
+    notice_id: str
+    steps: list[PathInputStep | PathConceptStep | PathDefinitionStep | PathEvaluateStep | PathCombineStep]
+    verdict: Verdict
+    evaluation_id: str
+    meta: ResponseMeta

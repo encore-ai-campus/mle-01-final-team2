@@ -372,6 +372,13 @@ class TestSingleCall(unittest.TestCase):
         self.assertTrue(unsupported_free("교육은 무료입니다.", ["교육을 제공한다"]))
         for src in ("참가비 무료", "교육비 전액 지원", "참가비 없음", "본인 부담금이 없다"):
             self.assertFalse(unsupported_free("교육은 무료입니다.", [src]), src)
+        # 2026-12-23: 무료라는 말 없이 부담이 없다고 한 것도 같다
+        for sent in ("비용은 들지 않습니다.", "네, 참가비는 내지 않습니다.", "자부담은 없습니다.", "비용 없이 참여합니다.", "수수료를 따로 받지 않습니다."):
+            self.assertTrue(unsupported_free(sent, ["교육을 제공한다", "참가비 50,000원", "비용은 지원하지 않는다"]), sent)
+            for src in ("수강료 무료", "자부담 없음", "참가비를 받지 않는다", "국비 100% 지원", "자부담 0%"):
+                self.assertFalse(unsupported_free(sent, [src]), (sent, src))
+        for sent in ("비용이 들 수 있습니다.", "비용이 없는지는 명시되어 있지 않습니다.", "비용은 지원하지 않습니다.", "제한은 없습니다."):
+            self.assertFalse(unsupported_free(sent, ["교육을 제공한다"]), sent)
         for sent in ("무료가 아닙니다.", "무료인지는 명시되어 있지 않습니다."):
             self.assertFalse(unsupported_free(sent, ["교육을 제공한다"]), sent)
 

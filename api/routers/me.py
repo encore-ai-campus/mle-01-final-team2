@@ -5,11 +5,13 @@ from fastapi import APIRouter, Depends
 
 from ..core.config import Settings, get_settings
 from ..dependencies.auth import CurrentUser, get_current_user
+from ..schemas.health import AuthConfigResponse
+from ..schemas.me import MeResponse
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
 
-@router.get("/me")
+@router.get("/me", responses={200: {"model": MeResponse}})
 def me(user: CurrentUser = Depends(get_current_user)) -> dict:
     return {"user_id": user.user_id, "role": user.role, "dev": user.dev, "email": user.email}
 
@@ -56,7 +58,7 @@ def providers(url: str, key: str) -> list[str]:
     return out
 
 
-@router.get("/auth/config")
+@router.get("/auth/config", responses={200: {"model": AuthConfigResponse}})
 def auth_config(settings: Settings = Depends(get_settings)) -> dict:
     """웹 로그인 화면이 Supabase Auth를 부를 때 쓰는 공개 설정. 로그인 전에 부르므로 인증이 없다."""
     key = _public_key(settings)

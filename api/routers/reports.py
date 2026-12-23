@@ -26,6 +26,11 @@ from ..dependencies import get_notice_service, get_report_store
 from ..dependencies.auth import CurrentUser, get_current_user, require_admin
 from ..repositories.error_reports import ErrorReportStore
 from ..repositories.error_reports_supabase import ReportStoreUnavailable
+from ..schemas.admin import (
+    ReportCreatedResponse,
+    ReportListResponse,
+    ReportUpdatedResponse,
+)
 from ..services.notices import NoticeService
 
 router = APIRouter(tags=["reports"])
@@ -71,7 +76,7 @@ class StatusIn(BaseModel):
     note: str = Field("", max_length=300, description="처리 메모(왜 반영·제외했는지)")
 
 
-@router.post("/api/notices/{notice_id}/reports", status_code=201)
+@router.post("/api/notices/{notice_id}/reports", status_code=201, responses={201: {"model": ReportCreatedResponse}})
 def create_report(notice_id: str, body: ReportIn, user: CurrentUser = Depends(get_current_user),
                   store: ErrorReportStore = Depends(get_report_store)) -> dict:
     if len(notice_id) > 80:
@@ -95,7 +100,7 @@ def _title(notices: NoticeService, nid: str, cache: dict[str, str | None]) -> st
     return cache[nid]
 
 
-@router.get("/api/admin/reports")
+@router.get("/api/admin/reports", responses={200: {"model": ReportListResponse}})
 def list_reports(notice_id: str | None = Query(None, max_length=80), kind: str | None = Query(None, max_length=20),
                  status: str | None = Query(None, max_length=20), offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200),
                  user: CurrentUser = Depends(require_admin), store: ErrorReportStore = Depends(get_report_store),
@@ -116,7 +121,7 @@ def list_reports(notice_id: str | None = Query(None, max_length=80), kind: str |
             "partial": partial}
 
 
-@router.patch("/api/admin/reports/{report_id}")
+@router.patch("/api/admin/reports/{report_id}", responses={200: {"model": ReportUpdatedResponse}})
 def update_report(report_id: str, body: StatusIn, user: CurrentUser = Depends(require_admin),
                   store: ErrorReportStore = Depends(get_report_store)) -> dict:
     note = body.note.strip()

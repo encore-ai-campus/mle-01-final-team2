@@ -32,6 +32,13 @@ from ..core.config import Settings, get_settings
 from ..core.errors import api_error, storage_error
 from ..dependencies.auth import CurrentUser, get_current_user
 from ..repositories.supabase_rest import SupabaseError, SupabaseRest
+from ..schemas.me import (
+    AlertSettingsResponse,
+    MyConditionResponse,
+    SavedNoticeListResponse,
+    SavedPatchResponse,
+    SavedToggleResponse,
+)
 
 router = APIRouter(prefix="/api/me", tags=["alerts"])
 log = logging.getLogger("jiwongak.alerts")
@@ -93,7 +100,7 @@ def _check_notice_id(notice_id: str) -> str:
 
 
 # ---------- 관심 공고 ----------
-@router.get("/saved-notices")
+@router.get("/saved-notices", responses={200: {"model": SavedNoticeListResponse}})
 def list_saved(user: CurrentUser = Depends(get_current_user), db: SupabaseRest = Depends(get_alert_db),
                meta: Callable[[str], dict | None] = Depends(get_notice_meta)) -> dict:
     uid = _uid(user)
@@ -107,7 +114,7 @@ def list_saved(user: CurrentUser = Depends(get_current_user), db: SupabaseRest =
     return {"items": items, "total": len(items)}
 
 
-@router.put("/saved-notices/{notice_id}")
+@router.put("/saved-notices/{notice_id}", responses={200: {"model": SavedToggleResponse}})
 def save_notice(notice_id: str = Path(..., max_length=200), user: CurrentUser = Depends(get_current_user),
                 db: SupabaseRest = Depends(get_alert_db)) -> dict:
     uid, nid = _uid(user), _check_notice_id(notice_id)
@@ -119,7 +126,7 @@ def save_notice(notice_id: str = Path(..., max_length=200), user: CurrentUser = 
     return {"notice_id": nid, "saved": True}
 
 
-@router.delete("/saved-notices/{notice_id}")
+@router.delete("/saved-notices/{notice_id}", responses={200: {"model": SavedToggleResponse}})
 def unsave_notice(notice_id: str = Path(..., max_length=200), user: CurrentUser = Depends(get_current_user),
                   db: SupabaseRest = Depends(get_alert_db)) -> dict:
     uid, nid = _uid(user), _check_notice_id(notice_id)
@@ -132,7 +139,7 @@ class SavedPatchIn(BaseModel):
     memo: str | None = Field(None, max_length=MEMO_MAX, description="메모(300자까지, 빈 글자면 지운다)")
 
 
-@router.patch("/saved-notices/{notice_id}")
+@router.patch("/saved-notices/{notice_id}", responses={200: {"model": SavedPatchResponse}})
 def patch_saved(body: SavedPatchIn, notice_id: str = Path(..., max_length=200), user: CurrentUser = Depends(get_current_user),
                 db: SupabaseRest = Depends(get_alert_db)) -> dict:
     """관심 공고의 신청 단계·메모를 바꾼다. 보낸 항목만 바꾸고, 관심 공고에 없는 공고면 404."""
@@ -174,13 +181,13 @@ def _out(row: dict | None, conditions: list[dict]) -> dict:
     return {**DEFAULTS, **{k: v for k, v in (row or {}).items() if k in DEFAULTS}, "conditions": conditions}
 
 
-@router.get("/alerts")
+@router.get("/alerts", responses={200: {"model": AlertSettingsResponse}})
 def get_alerts(user: CurrentUser = Depends(get_current_user), db: SupabaseRest = Depends(get_alert_db)) -> dict:
     uid = _uid(user)
     return _out(_current(db, uid), _conditions(db, uid))
 
 
-@router.put("/alerts")
+@router.put("/alerts", responses={200: {"model": AlertSettingsResponse}})
 def put_alerts(body: AlertSettingsIn, user: CurrentUser = Depends(get_current_user), db: SupabaseRest = Depends(get_alert_db)) -> dict:
     uid = _uid(user)
     conditions = _conditions(db, uid)
@@ -232,7 +239,7 @@ def _default_condition(db: SupabaseRest, uid: str) -> dict | None:
     return rows[0] if rows else None
 
 
-@router.get("/condition")
+@router.get("/condition", responses={200: {"model": MyConditionResponse}})
 def get_condition(user: CurrentUser = Depends(get_current_user), db: SupabaseRest = Depends(get_alert_db)) -> dict:
     """계정에 저장한 내 기업 조건. 없으면 form=null."""
     row = _default_condition(db, _uid(user))
@@ -240,7 +247,7 @@ def get_condition(user: CurrentUser = Depends(get_current_user), db: SupabaseRes
         {"id": None, "form": None, "updated_at": None}
 
 
-@router.put("/condition")
+@router.put("/condition", responses={200: {"model": MyConditionResponse}})
 def put_condition(body: ConditionIn, user: CurrentUser = Depends(get_current_user), db: SupabaseRest = Depends(get_alert_db)) -> dict:
     """내 기업 조건을 계정에 저장(있으면 덮어쓴다). 알림 설정의 '새 공고 지역' 조건으로도 고를 수 있다."""
     uid, form = _uid(user), _clean_form(body.form)
@@ -258,7 +265,7 @@ def put_condition(body: ConditionIn, user: CurrentUser = Depends(get_current_use
     return {"id": r.get("id") or (row or {}).get("id"), "form": form, "updated_at": r.get("updated_at") or now}
 
 
-@router.delete("/condition")
+@router.delete("/condition", responses={200: {"model": MyConditionResponse}})
 def delete_condition(user: CurrentUser = Depends(get_current_user), db: SupabaseRest = Depends(get_alert_db)) -> dict:
     """계정에 저장한 내 기업 조건을 지운다. 알림 설정이 이 조건을 가리키면 FK(on delete set null)로 지역 거르기만 풀린다."""
     uid = _uid(user)

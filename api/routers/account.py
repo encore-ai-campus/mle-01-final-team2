@@ -18,6 +18,7 @@ from ..core.config import Settings, get_settings
 from ..core.errors import api_error
 from ..dependencies.auth import CurrentUser, get_current_user
 from ..repositories.supabase_rest import base_url
+from ..schemas.me import AccountDeletedResponse
 from .alerts import _uid
 
 router = APIRouter(prefix="/api/me", tags=["account"])
@@ -102,7 +103,7 @@ def get_account_admin(settings: Settings = Depends(get_settings)) -> AccountAdmi
     return AccountAdmin(settings.supabase_url, settings.supabase_secret_key.get_secret_value())
 
 
-@router.delete("/account")
+@router.delete("/account", responses={200: {"model": AccountDeletedResponse}})
 def delete_account(body: DeleteRequest, user: CurrentUser = Depends(get_current_user),
                    admin: AccountAdmin = Depends(get_account_admin)) -> dict:
     if body.confirm.strip() != CONFIRM:
