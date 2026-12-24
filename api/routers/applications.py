@@ -29,6 +29,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, field_validator
 
+from ..core import cost
 from ..core.errors import api_error
 from ..dependencies import cleaned_raw, get_form_store, get_llm_router
 from ..dependencies.auth import CurrentUser, get_current_user
@@ -137,35 +138,38 @@ def get_notice_context() -> Callable[[str], dict]:
 
 
 @router.post("/api/applications/draft", responses={200: {"model": DraftResponse}})
-async def draft(req: DraftRequest, user: CurrentUser = Depends(get_current_user), store: FormStore = Depends(get_form_store),
+async def draft(req: DraftRequest, request: Request, user: CurrentUser = Depends(get_current_user), store: FormStore = Depends(get_form_store),
                 llm=Depends(get_llm_router), notice_context: Callable[[str], dict] = Depends(get_notice_context)) -> dict:
     form = _prepare(req, user, store, [])
     profile = req.profile.model_dump(mode="json", exclude_none=True)
-    return await generate_draft(notice=notice_context(req.notice_id), form=form, profile=profile, facts=req.company_facts, llm=llm,
-                                examples=req.examples, review=req.review)
+    with cost.track(request.app, "draft"):
+        return await generate_draft(notice=notice_context(req.notice_id), form=form, profile=profile, facts=req.company_facts, llm=llm,
+                                    examples=req.examples, review=req.review)
 
 
 @router.post("/api/applications/draft/polish", responses={200: {"model": PolishResponse}})
-async def polish(req: PolishRequest, user: CurrentUser = Depends(get_current_user), store: FormStore = Depends(get_form_store),
+async def polish(req: PolishRequest, request: Request, user: CurrentUser = Depends(get_current_user), store: FormStore = Depends(get_form_store),
                  llm=Depends(get_llm_router)) -> dict:
     form = _prepare(req, user, store, [req.current_text, req.instruction])
     notice = cleaned_raw().get(req.notice_id) or {}
     profile = req.profile.model_dump(mode="json", exclude_none=True)
     try:
-        return await polish_field(notice=notice, form=form, field_id=req.field_id, profile=profile, facts=req.company_facts,
-                                  current_text=req.current_text, instruction=req.instruction, llm=llm)
+        with cost.track(request.app, "draft_polish"):
+            return await polish_field(notice=notice, form=form, field_id=req.field_id, profile=profile, facts=req.company_facts,
+                                      current_text=req.current_text, instruction=req.instruction, llm=llm)
     except KeyError:
         raise api_error(404, "FIELD_NOT_FOUND", "양식에 이 항목이 없습니다.") from None
 
 
 @router.post("/api/applications/draft/example", responses={200: {"model": ExampleResponse}})
-async def example(req: ExampleRequest, user: CurrentUser = Depends(get_current_user), store: FormStore = Depends(get_form_store),
+async def example(req: ExampleRequest, request: Request, user: CurrentUser = Depends(get_current_user), store: FormStore = Depends(get_form_store),
                   llm=Depends(get_llm_router), notice_context: Callable[[str], dict] = Depends(get_notice_context)) -> dict:
     form = _prepare(req, user, store, [])
     profile = req.profile.model_dump(mode="json", exclude_none=True)
     try:
-        return await example_field(notice=notice_context(req.notice_id), form=form, field_id=req.field_id, profile=profile,
-                                   facts=req.company_facts, llm=llm)
+        with cost.track(request.app, "draft_example"):
+            return await example_field(notice=notice_context(req.notice_id), form=form, field_id=req.field_id, profile=profile,
+                                       facts=req.company_facts, llm=llm)
     except KeyError:
         raise api_error(404, "FIELD_NOT_FOUND", "양식에 이 항목이 없습니다.") from None
 

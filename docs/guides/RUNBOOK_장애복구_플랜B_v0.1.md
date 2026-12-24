@@ -148,7 +148,7 @@ RTO는 복구에 걸리는 시간, RPO는 잃을 수 있는 데이터의 기간�
   2. 방금 배포한 것이 원인이면 앞 이미지로: `bash deploy/aws/deploy.sh <앞 이미지 주소>`
   3. 접속도 안 되면 콘솔에서 인스턴스 **재부팅**. 종료(Terminate)는 하지 않는다
   4. 디스크가 깨졌으면 스냅샷으로: EC2 → Actions → Monitor and troubleshoot → **Replace root volume** → 스냅샷 선택. 자동으로 재부팅되고 IP는 그대로다([AWS 문서](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/replace-root.html)). "Delete replaced root volume"은 **선택하지 않는다**. 6절의 스냅샷을 켠 뒤에만 된다. 실습하지 않았다
-  5. 스냅샷이 없으면 [배포 안내서](GUIDE_배포점검_v0.1.md) 6절 순서로 새로 깐다. 신고 기록 `data/reviews/error_reports.jsonl`과 서버 `.env`는 되살리지 못한다
+  5. 스냅샷이 없으면 [배포 안내서](GUIDE_배포점검_v0.1.md) 6절 순서로 새로 깐다. 서버 `.env`는 되살리지 못한다. 신고 기록은 Supabase `error_reports` 표에 남아 있다(2026-12-24부터)
 - **되돌리기**: 4번은 떼어 낸 원래 볼륨을 다시 붙인다
 - **확인**: `/health`, `/api/meta`의 데이터 날짜, 판정 한 번, 크론(`crontab -l`)
 
@@ -284,7 +284,7 @@ python tools/backup_supabase.py verify D:\jiwongak-backup\<파일>.tar.gz.fernet
 
 ## 6. 서버 디스크 백업
 
-서버에만 있는 것은 `data/`, `data/reviews/error_reports.jsonl`, `.env`다. 코드는 `infra/terraform/backup.tf`에 있고 **기본은 꺼져 있다. apply하지 않았다.** 신고 기록을 Supabase에도 두는 방법은 [PR 472](https://github.com/encore-ai-campus/mle-01-final-team2/pull/472)다.
+서버에만 있는 것은 `data/`, `.env`다. 코드는 `infra/terraform/backup.tf`에 있고 **기본은 꺼져 있다. apply하지 않았다.** 신고 기록은 2026-12-24부터 Supabase `error_reports` 표에도 남는다([PR 472](https://github.com/encore-ai-campus/mle-01-final-team2/pull/472)).
 
 | 방법 | 되살리는 것 | 월 비용 | 판단 |
 |---|---|---|---|

@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import heapq
 import math
 import re
 import unicodedata
@@ -14,15 +15,19 @@ COMPACT = re.compile(r"[^가-힣A-Za-z0-9]+")
 QUERY_NORMALIZED_WEIGHT = 0.05  # 원 질의 : 공백·문장부호 정규화 질의
 
 
+def _word_tokens(w: str) -> list[str]:
+    if len(w) == 1:
+        return [w]
+    out = [w[i:i + 2] for i in range(len(w) - 1)]
+    if w.isascii():
+        out.append(w)
+    return out
+
+
 def tokenize(text: str) -> list[str]:
     out = []
     for w in TOKEN.findall(text.lower()):
-        if len(w) == 1:
-            out.append(w)
-        else:
-            out += [w[i:i + 2] for i in range(len(w) - 1)]
-            if w.isascii():
-                out.append(w)
+        out += _word_tokens(w)
     return out
 
 
@@ -32,28 +37,36 @@ class BM25:
         self.doc_positions = {id(doc): i for i, doc in enumerate(docs)}
         self.index: dict[str, list[tuple[int, int]]] = defaultdict(list)
         self.len = []
+        index, words = self.index, {}  # words: 낱말 → 토막. 공고 글은 같은 낱말이 되풀이돼 한 번만 쪼갠다(색인을 다 만들면 버린다)
         for i, d in enumerate(docs):
-            tf = Counter(tokenize(d["text"]))
-            self.len.append(sum(tf.values()))
-            for t, c in tf.items():
-                self.index[t].append((i, c))
+            tokens: list[str] = []
+            for w in TOKEN.findall(d["text"].lower()):
+                parts = words.get(w)
+                if parts is None:
+                    parts = words[w] = _word_tokens(w)
+                tokens += parts
+            self.len.append(len(tokens))
+            for t, c in Counter(tokens).items():
+                index[t].append((i, c))
         self.avg = (sum(self.len) / len(self.len)) if self.len else 0
         self.n = len(docs)
+        self._notice_of = [d.get("notice_id") for d in docs]
+        self._length_norm = [k1 * (1 - b + b * n / (self.avg or 1)) for n in self.len]
 
     def _search_one(self, query: str, allowed_notices: set[str] | None = None,
                     top: int = 20) -> list[tuple[float, dict]]:
-        scores: dict[int, float] = defaultdict(float)
-        for t in set(tokenize(query)):
+        scores: dict[int, float] = {}
+        notice_of, norm, gain = self._notice_of, self._length_norm, self.k1 + 1
+        for t in dict.fromkeys(tokenize(query)):  # set은 실행마다 순서가 달라 동점 순서가 바뀐다
             post = self.index.get(t)
             if not post:
                 continue
             idf = math.log(1 + (self.n - len(post) + 0.5) / (len(post) + 0.5))
             for i, tf in post:
-                if allowed_notices is not None and self.docs[i]["notice_id"] not in allowed_notices:
+                if allowed_notices is not None and notice_of[i] not in allowed_notices:
                     continue
-                denom = tf + self.k1 * (1 - self.b + self.b * self.len[i] / (self.avg or 1))
-                scores[i] += idf * tf * (self.k1 + 1) / denom
-        best = sorted(scores.items(), key=lambda x: -x[1])[:top]
+                scores[i] = scores.get(i, 0.0) + idf * tf * gain / (tf + norm[i])
+        best = heapq.nsmallest(top, scores.items(), key=lambda x: -x[1])  # sorted(...)[:top]과 같은 순서(동점은 먼저 나온 것)
         return [(s, self.docs[i]) for i, s in best]
 
     @staticmethod
@@ -92,7 +105,7 @@ class BM25:
     def coverage(self, query: str, allowed_notices: set[str] | None = None) -> float:
         """가장 좋은 청크 점수 ÷ 질의 낱말이 모두 한 번씩 맞을 때의 점수 상한(0~1에 가깝다). 질의 길이에 덜 휘둘리는 '얼마나 맞나' 값."""
         cap = 0.0
-        for t in set(tokenize(query)):
+        for t in dict.fromkeys(tokenize(query)):
             post = self.index.get(t)
             if post:
                 cap += math.log(1 + (self.n - len(post) + 0.5) / (len(post) + 0.5)) * (self.k1 + 1)

@@ -84,6 +84,13 @@ jobs:
           python -m unittest tests.test_error_reports_supabase
           ruff check api/services/handoff.py tests/test_handoff.py --select F,E9
           python -m unittest tests.test_handoff
+          ruff check tests/test_answer_speed_1224.py --select F,E9
+          python -m unittest tests.test_answer_speed_1224
+      - name: 요청별 비용 기록 시험
+        run: |
+          python -m pip install pytest
+          ruff check tools/request_cost.py tests/test_request_cost.py --select F,E9
+          python -m pytest -q tests/test_request_cost.py tests/test_llm_run_metrics.py tests/test_guard_output_object.py tests/test_guard_rule_question.py tests/test_reviewed_official_source_provenance.py
       - name: 자동 검수·공고 단위 자동 처리 시험
         run: |
           python -m pip install pytest

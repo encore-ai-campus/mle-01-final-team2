@@ -60,7 +60,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from .. import templates
-from ..grounding import CONDITION_RULE, restates_verdict, unsupported_uncited, verdict_conflict, weak_citation
+from ..grounding import CONDITION_RULE, restates_verdict, unsupported_uncited, verdict_conflict, from_title, weak_citation
 from ..guard_check import (
     chunk_check,
     chunk_check_enabled,
@@ -1575,6 +1575,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 if single_fix and garbled(sent):  # 깨진 글: 내지 않고 근거 있는 문장으로도 세지 않는다
                     unsupported.append(sent)
                     return None
+                if single_fix and not re.search(r"\w", CITATION.sub("", normalize_citations(sent))):
+                    return None  # 근거 표시만 있고 본문이 없다(2026-12-24): 내지 않고 근거 있는 문장으로도 세지 않는다
                 if single_fix and SILENCE_INFERENCE.search(CITATION.sub(" ", normalize_citations(sent))):
                     # 규칙 12: 원문에 없음을 근거로 한 결론. 금지 표현처럼 원문을 옮기지 않고 빼기만 한다(모두 이러면 거절)
                     unsupported.append(sent)
@@ -1680,6 +1682,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 cited = _cites(sent)
                 if cited:
                     if (grounding_check and not restates_verdict(sent, s.get("eligibility_verdicts"))
+                            and not from_title(sent, [(meta(c.split("#", 1)[0]) or {}).get("title") or "" for c in cited])
                             and weak_citation(sent, [src_text.get(c, "") for c in cited] + [(meta(c.split("#", 1)[0]) or {}).get("title") or "" for c in cited if len({x.split("#", 1)[0] for x in cited}) > 1])):
                         return "weak_citation"
                     return None
@@ -1731,7 +1734,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                                 continue  # 아직 표지인지 모른다(빈 글 포함)
                             piece, head = head, None
                         buf += piece
-                        done, buf = split_sentences(buf)
+                        done, buf = split_sentences(buf, numbered=single_fix)
                         for sent in done:
                             _start(sent)
                         if (blocked := await _drain(False)):

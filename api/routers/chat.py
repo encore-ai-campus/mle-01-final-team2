@@ -13,6 +13,7 @@ from contextlib import aclosing
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
+from ..core import cost
 from ..dependencies import get_notice_service, get_orchestrator, get_report_store
 from ..dependencies.auth import CurrentUser, get_current_user
 from ..schemas.chat import STREAM_DOC, ChatRequest
@@ -82,6 +83,8 @@ async def chat(req: ChatRequest, request: Request, graph=Depends(get_orchestrato
                                 metrics.count_chat(ev)
                             except Exception as exc:
                                 log.warning("chat metric failed: %s", type(exc).__name__)
+                        if ev.get("type") == "done":
+                            cost.record(request.app, "chat", ev.get("llm_metrics"), done=ev)
                         watch.see(ev)
                         if ev.get("type") == "done":
                             ev = {**ev, "handoff": await _hand_off(watch, ev, request)}

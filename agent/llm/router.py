@@ -89,10 +89,13 @@ _LLM_METRICS: contextvars.ContextVar[dict[str, Any] | None] = contextvars.Contex
 
 
 @contextmanager
-def capture_llm_metrics(run_id: str | None = None, case_id: str | None = None):
-    """Capture router calls for one service run; ContextVar isolates concurrent requests."""
-    metrics: dict[str, Any] = {"run_id": run_id, "case_id": case_id, "logical_calls": [],
-                               "_bad_output": {}, "_good_output": set(), "_bad_lock": asyncio.Lock()}
+def capture_llm_metrics(run_id: str | None = None, case_id: str | None = None, *, share_bad_output: bool = True):
+    """Capture router calls for one service run; ContextVar isolates concurrent requests.
+
+    share_bad_output=False: 재기만 한다(형식 오류를 요청 안에서 이어 세지 않아 모델 고르는 방식이 그대로다)."""
+    metrics: dict[str, Any] = {"run_id": run_id, "case_id": case_id, "logical_calls": []}
+    if share_bad_output:
+        metrics |= {"_bad_output": {}, "_good_output": set(), "_bad_lock": asyncio.Lock()}
     token = _LLM_METRICS.set(metrics)
     try:
         yield metrics
@@ -107,7 +110,7 @@ def _metric_call(role: str, kind: str, started: float) -> dict[str, Any] | None:
     call = {"call_id": uuid.uuid4().hex, "role": role, "kind": kind, "provider_attempts": [],
             "provider": None, "fallback_count": 0, "retry_count": 0, "elapsed_ms": None,
             "prompt_tokens": None, "completion_tokens": None, "total_tokens": None}
-    call["_started"] = started
+    call["_started"] = call["_t0"] = started
     metrics["logical_calls"].append(call)
     return call
 
@@ -117,6 +120,7 @@ def _finish_metric(call: dict[str, Any] | None, *, provider: str | None = None,
                    started: float | None = None) -> None:
     if call is None:
         return
+    call["_t1"] = time.perf_counter()
     elapsed_start = started if started is not None else call.pop("_started", None)
     if elapsed_start is not None:
         call["elapsed_ms"] = round((time.perf_counter() - elapsed_start) * 1000, 2)
@@ -135,6 +139,22 @@ def _finish_metric(call: dict[str, Any] | None, *, provider: str | None = None,
     call.pop("_started", None)
 
 
+def _busy_ms(calls: list[dict[str, Any]]) -> dict[str, float]:
+    """provider마다 호출이 하나라도 돌던 시간(ms). 겹쳐 돈 호출은 한 번만 센다(GPU 시간 계산용)."""
+    spans: dict[str, list[tuple[float, float]]] = {}
+    for c in calls:
+        if c.get("provider") and "_t0" in c and "_t1" in c:
+            spans.setdefault(c["provider"], []).append((c["_t0"], c["_t1"]))
+    out = {}
+    for name, items in spans.items():
+        total, end = 0.0, -math.inf
+        for a, b in sorted(items):
+            total += max(0.0, b - max(a, end))
+            end = max(end, b)
+        out[name] = round(total * 1000, 2)
+    return out
+
+
 def summarize_llm_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
     calls = deepcopy([{k: v for k, v in item.items() if not k.startswith("_")} for item in metrics["logical_calls"]])
     attempt_count = sum(len(call.get("provider_attempts", [])) for call in calls)
@@ -146,6 +166,7 @@ def summarize_llm_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
             "token_usage": {key: (sum(call[key] for call in calls if call.get(key) is not None)
                                    if any(call.get(key) is not None for call in calls) else None)
                             for key in token_keys},
+            "busy_ms": _busy_ms(metrics["logical_calls"]),
             "calls": calls}
 
 
@@ -405,6 +426,8 @@ class LLMRouter:
         attempts: list[dict[str, Any]] = []
         provider = None
         request = _LLM_METRICS.get() if schema is not None else None
+        if request is not None and "_bad_output" not in request:
+            request = None  # 재기만 하는 묶음
         bad: dict[str, int] = request["_bad_output"] if request is not None else {}  # 이 요청에서 연속 형식 오류 수
         good: set[str] = request["_good_output"] if request is not None else set()  # 마지막 구조화 출력이 맞았던 provider
         bad_error: LLMOutputError | None = None

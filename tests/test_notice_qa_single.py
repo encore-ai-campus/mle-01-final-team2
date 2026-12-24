@@ -102,6 +102,25 @@ class TestSingleCall(unittest.TestCase):
         self.assertNotIn("[1]", text)                         # 순번 대신 원문 id
         self.assertRegex(text, r"\[N1#[^\]]+\]")
 
+    def test_no_answer_with_only_citations(self):
+        """2026-12-24 성능 평가 600건 중 3건: 본문이 점검에서 빠지고 [근거]와 마무리 문장만 답으로 나갔다."""
+        closing = ["\n\n", "자세한 내용은 공고 원문에서 확인해 주세요."]
+        cases = {
+            # 단정이라 뺀 문장: 그 문장이 단 근거의 원문을 대신 보여 준다
+            "blocked": ("청년도 신청할 수 있어?", ["네, 청년은 신청 대상에 해당합니다.", "\n", "[1]", "[2]", *closing], "공고 원문을 그대로 옮깁니다"),
+            # 근거가 줄을 바꿔 붙은 맞는 문장: 본문이 그대로 남는다
+            "kept": ("지원 자금은 얼마인가요?", ["사업화 자금 최대 1억 원을 지원합니다.", "\n", "[1]", "[2]", *closing], "최대 1억 원을 지원합니다"),
+            # 공고명에 있는 내용: 단 근거 구역에 낱말이 없어도 틀린 근거로 보지 않는다
+            "title": ("지원 자금은 얼마인가요?", ["청년 창업을 지원하는 사업입니다.", "\n", "[2]", *closing], "청년 창업을 지원하는"),
+            # 근거 표시만 온 답: 본문이 없으니 거절한다
+            "bare": ("지원 자금은 얼마인가요?", ["[1]", "[2]", *closing], "확인되지 않았습니다"),
+        }
+        for name, (question, pieces, want) in cases.items():
+            with self.subTest(name):
+                ev = run(self.build(StreamRouter(lambda user, p=pieces: p)), question, notice_ids=["N1"])
+                text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+                self.assertIn(want, text)
+
     def test_fix_off_reproduces_pre_fix_behavior(self):
         import os
         from unittest import mock
