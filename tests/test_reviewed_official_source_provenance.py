@@ -166,9 +166,9 @@ def test_verified_attachment_review_is_not_rejected_for_a_different_summary_fing
 
 def test_committed_service_reviews_keep_the_attachment_locator():
     """토큰을 지우다가 첨부 주소까지 상세 페이지 주소로 바꾸면 원문 파일이 있어도 검증이 막힌다(2026-12-24)."""
-    from tools.graphrag.gold_bridge import SERVICE_ROOT
+    from tools.run_service_reviewed_queue_eval import REVIEW_ROOT
 
-    path = SERVICE_ROOT / "service" / "reviewed_condition_gold.jsonl"
+    path = REVIEW_ROOT / "service" / "reviewed_condition_gold.jsonl"
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
     artifacts = [(row, artifact) for row in rows for artifact in row.get("source_artifacts") or []]
 
@@ -176,3 +176,16 @@ def test_committed_service_reviews_keep_the_attachment_locator():
     for row, artifact in artifacts:
         assert artifact["url"] != row["detail_url"], artifact["document_id"]
         assert "downloadToken" not in artifact["url"], artifact["document_id"]
+
+
+def test_server_owned_review_files_are_not_edited_in_git():
+    """운영 서버가 이 파일들을 실제 검수 결과로 바꿔 쓴다. 저장소에서 고치면 배포가 멈추고, 억지로 덮으면 운영 검수가 사라진다(2026-12-24)."""
+    from tools.graphrag.gold_bridge import SERVICE_ROOT
+
+    want = {
+        "ingest_report.json": "751e129c03c677b0a46da45d0f4f2de42f75d42187c5d29e0c9630a144c02007",
+        "reviewed_condition_gold.jsonl": "29113e580b3036ccbdd335fb8a8c5309762c2c358bf81dbdf5f748b412fd7792",
+        "reviewed_logic_gold.jsonl": "f04bf9de962fb0709b80a9560e20a6e1189b1d3cdcbc8b02492f88c30af33141",
+    }
+    got = {name: hashlib.sha256((SERVICE_ROOT / "service" / name).read_bytes().replace(b"\r\n", b"\n")).hexdigest() for name in want}
+    assert got == want
