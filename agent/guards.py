@@ -1192,16 +1192,22 @@ def sentence_guard(sentence: str, known_ids: set[str], any_eligible: bool,
 # 「[부산] …」 같은 공고명 속 대괄호(# 없음) 뒤에서는 끊지 않는다(2026-12-01).
 # 숫자 바로 뒤 마침표('2020. 12. 31.', '2020.12.31. 이전')에서는 끊지 않는다(2026-12-14: 날짜에서 문장이 잘려
 # 반쪽 문장마다 출력 점검이 따로 돌고 평가에서 출처 없는 문장으로 셌다).
-_END = re.compile(r"(?<=[.!?。])(?<!\d\.)\s+(?!\s|\[)|(?<=\])\s+(?!\s|\[)")
+# 빈칸·줄바꿈이 받은 글의 맨 끝이면 끊지 않고 다음 글자를 기다린다(2026-12-24: "…입니다." "\n" "[1][2]"로 나뉘어 오면
+# 근거 표시가 앞 문장에서 떨어져 나갔다). 한글로 시작하는 대괄호는 근거가 아니라 "[부산] …" 같은 다음 문장의 공고명이다. 스트림이 끝나면 부르는 쪽이 나머지를 마지막 문장으로 낸다.
+_END = re.compile(r"(?<=[.!?。])(?<!\d\.)\s+(?=[^\s\[]|\[[가-힣])|(?<=\])\s+(?=[^\s\[]|\[[가-힣])")
 _CITE_TAIL = re.compile(r"\[\s*[^\[\]\s]+#[^\[\]\s]+\s*\]$")
+# 문장 끝 뒤에 단 순번·id 꼴 근거([1][2], [id: X], [apply_method:0]). 줄 맨 앞의 "[1] 항목"은 문장 끝 뒤가 아니라 걸리지 않는다.
+_NUMBERED_TAIL = re.compile(r"[.!?。]\s*(?:\[[^\[\]]*\]\s*)*\[\s*(?:\d{1,2}|[^\[\]]*:[^\[\]]*)\s*\]$")
+_NUMBER_END = re.compile(r"\[\s*\d{1,2}\s*\]$")  # 순번 근거 뒤에서 줄이 바뀌면 문장 끝 부호가 없어도 끊는다
 
 
-def split_sentences(buffer: str) -> tuple[list[str], str]:
-    """완성된 문장 목록과 아직 끝나지 않은 나머지를 돌려준다."""
+def split_sentences(buffer: str, *, numbered: bool = False) -> tuple[list[str], str]:
+    """완성된 문장 목록과 아직 끝나지 않은 나머지를 돌려준다. numbered: 문장 끝 뒤의 [1] 같은 순번 근거 뒤에서도 끊는다."""
     out, start = [], 0
     for m in _END.finditer(buffer):
         head = buffer[start:m.start()]
-        if head.endswith("]") and not _CITE_TAIL.search(head):
+        if head.endswith("]") and not _CITE_TAIL.search(head) and not (
+                numbered and (_NUMBERED_TAIL.search(head) or ("\n" in m.group() and _NUMBER_END.search(head)))):
             continue  # 인용 표시가 아닌 대괄호 뒤
         if head.strip():
             out.append(head)

@@ -263,6 +263,28 @@ class TestEvalCragScore(unittest.TestCase):
         self.assertEqual(done, ["지원은 2020. 12. 31. 이전 설비가 대상입니다.[A#x:1]", "기간은 2026.12.14.까지입니다."])
         self.assertEqual(rest, "다음")
 
+    def test_citation_after_streamed_newline_stays_with_its_sentence(self):
+        """2026-12-24: 줄바꿈 조각이 근거 표시보다 먼저 도착하면 문장이 거기서 끊겨 근거만 남은 문장이 생겼다."""
+        from agent.guards import split_sentences
+
+        def stream(pieces, **kw):
+            buf, out = "", []
+            for p in pieces:
+                done, buf = split_sentences(buf + p, **kw)
+                out += done
+            return [*out, buf]
+
+        self.assertEqual(stream(["대상입니다.", "\n", "[A#x:0]", "[A#x:1]", "\n\n", "확인하세요."]),
+                         ["대상입니다.\n[A#x:0][A#x:1]", "확인하세요."])
+        self.assertEqual(stream(["대상입니다.", "\n\n", "[1]", "[2]", "\n\n", "확인하세요."], numbered=True),
+                         ["대상입니다.\n\n[1][2]", "확인하세요."])
+        self.assertEqual(stream(["첫째입니다. ", "[0] ", "둘째입니다. ", "[1] ", "셋째"], numbered=True),
+                         ["첫째입니다. [0]", "둘째입니다. [1]", "셋째"])
+        self.assertEqual(stream(["네, 대상입니다.", "\n\n", "[부산]", " 공고의 대상은 부산 기업입니다.[A#x:0]"]),
+                         ["네, 대상입니다.", "[부산] 공고의 대상은 부산 기업입니다.[A#x:0]"])
+        self.assertEqual(stream(["사업은 「[부산] ", "전시회」입니다. ", "다음"], numbered=True),
+                         ["사업은 「[부산] 전시회」입니다.", "다음"])
+
     def test_spaced_citation_is_normalized(self):
         """운영(2026-12-02)에서 모델이 [ id ]처럼 빈칸을 넣어 인용이 날 글자로 보였다. 가드 전에 빈칸을 지운다."""
         from agent.guards import CITATION, normalize_citations, sentence_guard, split_sentences
