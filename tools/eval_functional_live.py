@@ -9,6 +9,7 @@ work, n = Path(sys.argv[1]), int(sys.argv[2])
 sys.path.insert(0, "/app")
 api = subprocess.Popen([sys.executable, "-m", "uvicorn", "api.main:app", "--host", "127.0.0.1", "--port", "8001", "--log-level", "warning"], cwd="/app")
 R = []
+FIELDS = ("title", "org_raw", "org_names", "executor_org_name", "category_major", "category_medium")
 def ok(area, cid, name, cond, got, sec=None):
     R.append(dict(area=area, id=cid, name=name, passed=bool(cond), got=got, seconds=sec)); print("PASS" if cond else "FAIL", cid, name, "|", str(got)[:200], flush=True)
     (work / "out" / "func.json").write_text(json.dumps(R, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -35,9 +36,13 @@ try:
     def search():
         a = L(size=100).json(); st["open"] = a["items"]; tot = a.get("total")
         ok("공고 검색", "S1", "모집 중 공고 목록", tot and all(i["is_open"] for i in a["items"]), f"전체 {tot}건, 첫 쪽 {len(a['items'])}건 모두 모집 중")
-        q = L(q="수출", size=100).json(); bad = [i["notice_id"] for i in q["items"] if "수출" not in "".join(filter(None, (i["title"], i["organization"], i["category"]))).replace(" ", "")]
+        # 화면에 없는 수행 기관·세부 분야와, 장소만 그 지역인 공고(입주 모집 등)는 응답에 없어 원본에서 본다
+        from tools.graphrag.region_filter import is_venue_notice
+        latest = Path("/app/data/cleaned/LATEST").read_text().strip()
+        N = {x["notice_id"]: x for x in map(json.loads, open(f"/app/data/cleaned/{latest}/notices.jsonl", encoding="utf-8"))}
+        q = L(q="수출", size=100).json(); bad = [i["notice_id"] for i in q["items"] if "수출" not in json.dumps({k: v for k, v in N[i["notice_id"]].items() if k in FIELDS}, ensure_ascii=False).replace(" ", "")]
         ok("공고 검색", "S2", "검색어 '수출'이 제목·기관·분야에 있음", q["items"] and not bad, f"{q.get('total')}건, 어긋남 {len(bad)}")
-        r = L(region="REGION:1100000000", size=100).json(); bad = [i["notice_id"] for i in r["items"] if i["region_scope"] == "SIDO" and "REGION:1100000000" not in i["region_sido_ids"]]
+        r = L(region="REGION:1100000000", size=100).json(); bad = [i["notice_id"] for i in r["items"] if i["region_scope"] == "SIDO" and "REGION:1100000000" not in i["region_sido_ids"] and not is_venue_notice({**N[i["notice_id"]], "title": i["title"]})]
         ok("공고 검색", "S3", "서울로 거르면 다른 시도 공고가 없음", r["items"] and not bad, f"{r.get('total')}건, 어긋남 {len(bad)}")
         d = L(deadline_within_days=7, size=100).json(); bad = [i for i in d["items"] if i["d_day"] is None or not 0 <= i["d_day"] <= 7]
         ok("공고 검색", "S4", "7일 안에 마감하는 공고만", d["items"] and not bad, f"{d.get('total')}건, 어긋남 {len(bad)}")
@@ -63,14 +68,14 @@ try:
         v = {r["notice_id"]: r["verdict"] for r in a["results"]}; st["v"] = v; ok("자격 판정", "J1", "모집 중 공고 전체 판정", len(v) > 100 and a.get("evaluation_id"), f"{len(v)}건: {dict(collections.Counter(v.values()))}", s)
         same = all({r["notice_id"]: r["verdict"] for r in J(profile=P, top=2000, full_list=True, include_other_regions=True).json()["results"]} == v for _ in range(2)); ok("자격 판정", "J2", "세 번 판정해도 결과가 같음", same, "같음" if same else "다름")
         nid = next((k for k, x in v.items() if x == "NOT_ELIGIBLE"), next(iter(v))); d = h.post(f"/api/eligibility/{nid}", json={"profile": P}).json(); st["d"] = d
-        ok("자격 판정", "J3", "'신청 불가' 공고에 어긋난 조건과 근거가 있음", d.get("verdict") == "NOT_ELIGIBLE" and "NOT_SATISFIED" in json.dumps(d), f"{nid}, 조건 {len(d.get('checks') or d.get('conditions') or [])}개")
-        g = h.get(f"/api/eligibility/{nid}", params={"evaluation_id": d["evaluation_id"]}); ok("자격 판정", "J4", "판정 번호로 다시 조회하면 같은 판정", g.status_code == 200 and g.json().get("verdict") == d.get("verdict"), g.status_code)
+        ok("자격 판정", "J3", "'신청 불가' 공고에 어긋난 조건과 근거가 있음", d["result"]["verdict"] == "NOT_ELIGIBLE" and any(x["result"] == "UNSATISFIED" and x["evidence"]["text"] for x in d["checks"]), f"{nid}: " + "; ".join(f"{x['reason']} (근거: {x['evidence']['text']})" for x in d["checks"] if x["result"] == "UNSATISFIED"))
+        g = h.get(f"/api/eligibility/{nid}", params={"evaluation_id": d["evaluation_id"]}); ok("자격 판정", "J4", "판정 번호로 다시 조회하면 같은 판정", g.status_code == 200 and g.json()["result"]["verdict"] == d["result"]["verdict"], g.json()["result"]["verdict"])
         g = h.get(f"/api/eligibility/{nid}/path", params={"evaluation_id": d["evaluation_id"]}); ok("자격 판정", "J5", "추론 과정 조회", g.status_code == 200, f"{g.status_code}, 단계 {len(g.json().get('steps') or [])}")
         g = h.get(f"/api/eligibility/{nid}", params={"evaluation_id": "ev_none"}); ok("자격 판정", "J6", "없는 판정 번호는 410", g.status_code == 410, g.status_code)
         e1 = h.post(f"/api/eligibility/{nid}", json={"profile": {}}).json(); x = h.post("/api/eligibility/clarify", json={"evaluation_id": e1["evaluation_id"], "notice_id": nid, "answers": P}); y = x.json()
-        ok("자격 판정", "J7", "되묻기에 답하면 다시 판정", x.status_code == 200 and y["after"]["verdict"] == d["verdict"], f"{(y.get('before') or {}).get('verdict')} → {(y.get('after') or {}).get('verdict')}")
-        from api.dependencies import get_eligibility_service  # noqa: F401
-        el = [k for k, x in v.items() if x == "ELIGIBLE"]; ok("자격 판정", "J8", "'신청 가능'으로 나온 공고 수(내용은 결과서에서 봄)", True, el[:20])
+        ok("자격 판정", "J7", "되묻기에 답하면 다시 판정", x.status_code == 200 and y["after"]["verdict"] == d["result"]["verdict"], f"{(y.get('before') or {}).get('verdict')} → {(y.get('after') or {}).get('verdict')}")
+        el = [k for k, x in v.items() if x == "ELIGIBLE"]; full = [k for k in el if h.post(f"/api/eligibility/{k}", json={"profile": P}).json()["result"].get("structure_ok")]
+        ok("자격 판정", "J8", "본문 검수가 끝나지 않은 공고를 '신청 가능'으로 내지 않음", len(full) == len(el), f"신청 가능 {len(el)}건")
     def explain():
         v = st["v"]; pick = [k for k, x in v.items() if x == "NOT_ELIGIBLE"][:3] + [k for k, x in v.items() if x == "NEEDS_CHECK"][:3]; bad = []; tx = []
         for k in pick:
