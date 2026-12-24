@@ -3,6 +3,7 @@
 - 지원 내용(support_text)을 먼저 본다. 없으면 본문(body_text)에서 '지원·최대·한도·이내·보조·융자·지급' 같은 낱말이 있는 줄만 본다
   (support_text가 있는 모집 중 공고는 1% 남짓이라, 본문 줄까지 보면 모집 중 공고의 약 3분의 1에서 금액을 읽는다. 2026-12-14 측정).
 - 한 줄에 매출·자본금·자부담·수수료·보험료·참가비·납부 같은 낱말이 있으면 그 줄은 건너뛴다(지원받는 돈이 아니다).
+- '1일 30만원 이내'·'1박 10만원'처럼 하루치 한도는 전체 지원 금액이 아니라 읽지 않는다(2026-12-24: 숙박비 한도가 최대 금액으로 보임).
 - 단위: 원·만원·백만원·천만원·억원, '1억 5천만원'·'1.5억원'·'3,000만원' 꼴. 펀드·총 예산 줄은 건너뛰고 100억원 이상은 총액으로 보고 버린다.
 """
 from __future__ import annotations
@@ -28,6 +29,9 @@ def _f(s: str) -> float:
     return float(s.replace(",", ""))
 
 
+# 숫자가 붙은 날짜('1월 1일')는 하루치가 아니다. 앞에 월·일 숫자가 없을 때만 본다
+_PER_DAY = re.compile(r"(?:(?<![\d월.])(?<!월\s)1\s*[일박]\s*(?:당)?|하루|일당)\s*(?:최대|한도)?\s*$")
+_PER_DAY_AFTER = re.compile(r"^\s*(?:/|씩\s*)\s*(?:1\s*)?[일박](?![가-힣])")
 _PER_MONTH = re.compile(r"(?<!개)월\s*$")
 _MONTHS = re.compile(r"(\d+)\s*개월|(\d+)\s*년\s*간")
 
@@ -38,6 +42,11 @@ def _months(line: str) -> int:
     if not m:
         return 0
     return int(m.group(1)) if m.group(1) else int(m.group(2)) * 12
+
+
+def _is_daily(line: str, m: re.Match) -> bool:
+    """줄에서 찾은 금액이 하루(1박)치인가."""
+    return bool(_PER_DAY.search(line[max(0, m.start() - 14):m.start()]) or _PER_DAY_AFTER.search(line[m.end():m.end() + 6]))
 
 
 def parse_max_won(text: str | None) -> int | None:
@@ -54,6 +63,8 @@ def parse_max_won(text: str | None) -> int | None:
         after = line.rsplit("→", 1)[1] if "→" in line else ""
         if _AMOUNT.search(after):  # '1억원 이내→1천만원 이내로 변경': 바뀐 뒤 값만 본다(2026-12-14 표본 점검)
             line = after
+        # '1일 12만원(국고 6만원) 이내': 하루치가 적힌 줄의 다른 금액도 그 내역일 수 있어, 상한 표현이 붙은 값만 읽는다
+        soft = soft or any(_is_daily(line, m) for m in _AMOUNT.finditer(line))
         for m in _AMOUNT.finditer(line):
             try:
                 if m.group(1):  # 억 단위
@@ -65,6 +76,8 @@ def parse_max_won(text: str | None) -> int | None:
             except ValueError:
                 continue
             if soft and not (_CAP_BEFORE.search(line[max(0, m.start() - 8):m.start()]) or _CAP_AFTER.search(line[m.end():m.end() + 4])):
+                continue
+            if _is_daily(line, m):
                 continue
             if _PER_MONTH.search(line[max(0, m.start() - 4):m.start()]):  # '월 60만원 x 12개월' → 12개월 치
                 v *= _months(line[m.end():]) or _months(line[:m.start()]) or 1

@@ -26,7 +26,7 @@ import {
   reasonLabel,
   STATUS_MARK,
   VALUE_SOURCE,
-  VERDICT_MARK,
+  verdictView,
   day,
   caughtMessage,
   errorMessage,
@@ -103,7 +103,7 @@ type Check = {
 type Checks = {
   notice_id: string;
   evaluation_id?: string;
-  result: { verdict: string; reasons: string[]; requirements?: { req_id: string; logic: string; status: string; cond_ids: string[] }[]; structured: string; provisional?: boolean; structure_ok?: boolean; unparsed_text?: { chunk_id: string; label: string; text: string }[] };
+  result: { verdict: string; reasons: string[]; requirements?: { req_id: string; logic: string; status: string; cond_ids: string[] }[]; structured: string; basic_met?: boolean; provisional?: boolean; structure_ok?: boolean; unparsed_text?: { chunk_id: string; label: string; text: string }[] };
   checks: Check[];
   by_result: Record<string, number>;
   by_source: Record<string, number>;
@@ -301,7 +301,8 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   }
 
   const rows = check?.checks ?? [];
-  const allMissing = check?.result.verdict === "NEEDS_CHECK" && rows.some((c) => c.result === "UNKNOWN" && c.my_value.source === "MISSING");
+  // 기본 조건을 충족한 공고에 남은 항목은 입력 칸이 없는 개별 조건이라 "값을 채우라"고 하지 않는다(2026-12-24)
+  const allMissing = check?.result.verdict === "NEEDS_CHECK" && !check.result.basic_met && rows.some((c) => c.result === "UNKNOWN" && c.my_value.source === "MISSING");
   const judgedRegion = judgedForm?.region ?? "";
   const profileChanged = judgedForm !== null && JSON.stringify(toApiProfile(form)) !== JSON.stringify(toApiProfile(judgedForm));
   // 형광펜은 원문 문장 근거만. 공고 등록 정보(supt_regin=전국 같은 필드 값)는 원문에 없는 글자라 칠하지 않는다(2026-12-17)
@@ -323,6 +324,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
     />
   );
   const verdict = check?.result.verdict;
+  const verdictShown = verdict ? verdictView(verdict, check?.result.basic_met) : null;
 
   return (
     <main>
@@ -411,9 +413,9 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
       {/* 판정 요약 막대: 판정 배지와 조건 개수. 예외 배지(.ex-badge)와 모양이 다르다 */}
       <section className="panel verdict-bar" aria-live="polite">
         {checking && <span className="muted">판정 중…</span>}
-        {!checking && check && verdict && (
+        {!checking && check && verdictShown && (
           <>
-            <span className={`badge ${verdict}`}>{VERDICT_MARK[verdict] ?? verdict}</span>{" "}
+            <span className={`badge ${verdictShown.key}`}>{verdictShown.mark}</span>{" "}
             <ProvisionalTag on={check.result.provisional} structureOk={check.result.structure_ok} />{" "}
             {rows.length === 0 ? (
               <span>
@@ -647,7 +649,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
             <li>
               <strong>최종 판정</strong>
               <div>
-                {verdict ? <span className={`badge ${verdict}`}>{VERDICT_MARK[verdict] ?? verdict}</span> : "—"}{" "}
+                {verdictShown ? <span className={`badge ${verdictShown.key}`}>{verdictShown.mark}</span> : "—"}{" "}
                 <span className="muted">
                   조건 결과를 공고의 &lsquo;모두 충족&rsquo;·&lsquo;하나만 충족&rsquo; 규칙대로 합쳤습니다.
                   {check?.result.reasons.length ? ` 사유: ${check.result.reasons.map(reasonLabel).filter(Boolean).join(", ")}` : ""}

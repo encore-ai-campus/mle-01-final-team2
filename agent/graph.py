@@ -27,6 +27,7 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
 from . import templates
+from .grounding import overall_conflict
 from .guard_check import ordered_check, output_checker
 from .guards import (
     asks_personal_eligibility,
@@ -44,6 +45,7 @@ PROMPT_VERSION = "answer-v0.5"  # v0.5(2026-12-15): 화면 조건 없이 물으�
 RECURSION_LIMIT = 20          # 노드 수(8)보다 넉넉히, 그래도 명시한다(GraphRecursionError 방지)
 MAX_ASK = 2                   # 되묻기 최대 2회
 MAX_NOTICES_IN_PROMPT = 3
+VERDICT_LABELS = {"ELIGIBLE": "조건 충족(참고)", "BASIC_MET": "기본 조건 충족", "NEEDS_CHECK": "기본 조건 확인 필요", "NOT_ELIGIBLE": "조건 미충족"}
 UNPARSED_PROMPT_CHARS = 500  # 미해석 요건 원문 한 구역당 모델에 넘길 길이(공개 공고 원문)
 STALE_HOURS = 48              # 수집 지연 경고 기준. 사용자 결정(2026-11-28, 팀 검토 전) X-3, API APP_STALE_HOURS와 같은 값
 PROFILE_FIELDS = {"region": "사업장 소재지(시군구)", "business_age_years": "업력", "pre_founder": "예비창업자 여부",
@@ -126,12 +128,20 @@ RETRY_RULE = ("방금 설명의 다음 문장이 규칙을 어겨 내보내지 �
 
 async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checker=None,
                 stats: dict | None = None, notice_verdicts: dict[str, dict] | None = None,
-                personal_eligibility_question: bool = False) -> str | None:
+                personal_eligibility_question: bool = False, judged: list[dict] | None = None) -> str | None:
     """스트림 한 번을 문장 단위로 출력 가드에 통과시키며 내보낸다. 위반 유형 또는 None. 내보낸 문장은 shown에 쌓는다.
 
     checker가 있으면 출력 2층(모델 점검, 2026-12-11)을 거친다(guard_check.ordered_check). 모델이 막은 문장과 그 뒤는
     내보내지 않는다(정규식 위반과 같다). 모델 장애면 그 문장은 정규식 결과만으로 낸다(stats["failed"]).
+    judged(판정한 공고 전체)가 있으면 "모두 조건 충족"처럼 전체를 묶어 틀리게 말한 문장만 빼고 계속한다(다시 만들지 않는다).
     """
+    dropped = False
+
+    def wrong(t: str) -> bool:
+        nonlocal dropped
+        dropped = bool(judged) and overall_conflict(t, judged, dropped)
+        return dropped
+
     async def sentences():
         buf = ""
         async with aclosing(h.tokens()) as tokens:
@@ -139,8 +149,9 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
                 buf += piece
                 done, buf = split_sentences(buf)
                 for sent in done:
-                    yield normalize_citations(sent) + " "
-            if buf.strip():
+                    if not wrong(sent):
+                        yield normalize_citations(sent) + " "
+            if buf.strip() and not wrong(buf):
                 yield normalize_citations(buf)
 
     async with aclosing(ordered_check(sentences(), lambda t: "garbled" if garbled(t) else sentence_guard(
@@ -153,6 +164,16 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
             _emit("token", text=sent)
             shown.append(sent)
     return None
+
+
+def verdict_summary(results: list[dict]) -> str:
+    """판정 건수 한 문장. 모델은 앞의 몇 건만 보므로 건수는 판정 결과에서 직접 센다(2026-12-24)."""
+    kinds = ["BASIC_MET" if r["verdict"] == "NEEDS_CHECK" and r.get("basic_met") else r["verdict"] for r in results]  # 화면 표시와 같게
+    n = {v: kinds.count(v) for v in VERDICT_LABELS}
+    text = f"공고 {len(results)}건 중 " + ", ".join(f"{VERDICT_LABELS[v]} {c}건" for v, c in n.items() if c) + "입니다. "
+    if len(results) > MAX_NOTICES_IN_PROMPT:
+        text += f"아래 설명은 앞의 {MAX_NOTICES_IN_PROMPT}건에 대한 것입니다. "
+    return text
 
 
 def _add_usage(a: dict, b: dict | None) -> dict:
@@ -357,7 +378,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                   unknown=[c["cond_id"] for c in r.get("conditions", []) if c["status"] == "UNKNOWN"],
                   source=r.get("source"), detail_url=r.get("detail_url"), fetched_at=r.get("fetched_at"),
                   deadline=r.get("deadline"), unparsed_text=r.get("unparsed_text") or [],
-                  maybe_other_region=r.get("maybe_other_region"), browse=bool(s.get("browse")))
+                  maybe_other_region=r.get("maybe_other_region"), browse=bool(s.get("browse")), basic_met=bool(r.get("basic_met")))
             for c in r.get("conditions", []):
                 _emit("requirement", notice_id=r["notice_id"], **{k: c.get(k) for k in
                       ("cond_id", "attribute", "status", "strength", "reason", "evidence", "flags")})
@@ -490,11 +511,15 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         shown_text: list[str] = []
         active_handle = h
         stats: dict[str, int] = {}
+        judged = results if len(results) > 1 and not s.get("browse") else []  # 공고 소개(browse)는 판정 말을 앞세우지 않는다
+        if judged:
+            shown_text.append(verdict_summary(judged))
+            _emit("token", text=shown_text[0])
         try:
             checker = output_checker(router, "verdict")
             checking = checker is not None
             blocked = await _pass(h, known, any_eligible, shown_text, checker, stats, notice_verdicts,
-                                  personal_eligibility_question)
+                                  personal_eligibility_question, judged)
             usage = _add_usage(usage, h.usage)
             if blocked:
                 retry = messages + [{"role": "assistant", "content": "".join(shown_text)},
@@ -508,7 +533,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                     first_block = blocked
                     active_handle = h2
                     blocked = await _pass(h2, known, any_eligible, shown_text, checker, stats, notice_verdicts,
-                                          personal_eligibility_question)
+                                          personal_eligibility_question, judged)
                     usage = _add_usage(usage, h2.usage)
                     _emit("banner", code="OUTPUT_REGENERATED", text="설명 일부를 다시 만들었습니다.")
                     s = {**s, "failures": {**s.get("failures", {}), "output_guard_first": first_block}}

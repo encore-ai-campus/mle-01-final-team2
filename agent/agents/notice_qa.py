@@ -270,6 +270,12 @@ FILL_INTENT = {"period": "period", "apply_method": "apply_method", "contact": "c
                "evaluation": "evaluation", "benefit": "benefit", "amount_limit": "benefit", "cost_share": "benefit"}
 FILL_KEYWORD = {"cost_share": re.compile(r"자부담|부담(?:금|률|비율|한다|합니다|해야)|(?:본인|자기|기업|업체|점주|신청자)\S{0,2}\s*부담")}  # 지원 내용 구역 중 자부담이 적힌 청크만
 
+# 공고마다 답하기(2026-12-24, 팀 검토 전, NOTICE_QA_FILL_MISSING=0이면 함께 끔): 대상 공고가 여럿인데 모델이 그중 일부만
+# 설명하면(운영에서 3건 중 1건) 빠진 공고의 같은 항목 원문을 옮긴다. 공고마다 답이 따로 있는 항목만 본다.
+PER_NOTICE_FILL = ("apply_method", "documents", "contact")
+# 여럿 중 하나를 고르라는 질문은 모든 공고를 답할 필요가 없다
+PICK_ONE = re.compile(r"중에|중\s*(?:에서|어느|어떤|무엇|뭐|뭘|하나)|어느\s*(?:공고|사업|것|게|거)|어떤\s*(?:공고|사업|것|게|거)|가장|제일|하나만|한\s*건만")
+
 
 def _wh_only(question: str) -> bool:
     """물음표로 나눈 질문 조각마다 무엇·얼마·어디 같은 말이 있다(예·아니요로 답할 조각이 없다)."""
@@ -1505,6 +1511,45 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         shown.append(text)
         return done
 
+    def _fill_notices(s: QAState, shown: list[str], known: set[str]) -> list[dict]:
+        """공고마다 답하기(PER_NOTICE_FILL 설명). 답이 다루지 않은 공고·항목의 원문을 덧붙이고, 새로 인용한 청크를 돌려준다."""
+        from ..answer_check import COVER, NOT_FOUND, asked
+
+        q, scope = s.get("question", ""), list(dict.fromkeys(s.get("notice_ids") or []))[:3]
+        reqs = [r for r in asked(q) if r in PER_NOTICE_FILL]
+        if len(scope) < 2 or not reqs or PICK_ONE.search(q):
+            return []
+        said: dict[str, list[str]] = {}  # 공고 → 그 공고를 인용한 문장(근거 표시는 뺀 글)
+        for sent in (x for t in shown for x in t.split("\n")):
+            norm = normalize_citations(sent)
+            for nid in {c.split("#", 1)[0] for c in CITATION.findall(norm)}:
+                said.setdefault(nid, []).append(CITATION.sub(" ", norm))
+        pool, lines, picked = _intent_pool(s), [], []
+        for nid in scope:
+            title = (meta(nid) or {}).get("title") or nid
+            for req in reqs:
+                if any(re.search(COVER[req], t, re.IGNORECASE) and not NOT_FOUND.search(t) for t in said.get(nid, [])):
+                    continue
+                label = REQUIREMENT_LABELS.get(req, req)
+                secs, kw = next((x[3], x[4]) for x in QA_INTENTS if x[0] == FILL_INTENT[req])
+                cands = [c for c in pool if c["notice_id"] == nid and c["section"].split("@")[0] in secs and kw.search(c["text"])]
+                c = min(cands, key=lambda c: secs.index(c["section"].split("@")[0])) if cands else None
+                line = f"· 「{title}」 {label} 원문: {snippet(c['text'], kw)} [{c['chunk_id']}]" if c else ""
+                if c is None or qa_output_guard(line, known | {c["chunk_id"]}, q, s.get("eligibility_verdicts")):
+                    lines.append(f"· 「{title}」 {label}: 공고 원문에서 확인해 주세요.")  # 빠진 공고가 있다는 것은 알린다
+                    continue
+                lines.append(line)
+                picked.append(c)
+        if not lines:
+            return []
+        text = "\n".join(lines)
+        new = [{"chunk": c, "score": 0.0} for c in picked if c["chunk_id"] not in known]
+        if new:  # 답변에 넘기지 않았던 청크도 화면이 인용을 보이도록 낸다(_extractive와 같음)
+            _emit("retrieval", agent="notice_qa", query=q, rewritten=False, mode="intent", scope=len(scope), chunks=[_chunk_view(h) for h in new])
+        _emit("token", agent="notice_qa", source="template", text="\n" + text + "\n")
+        shown.append(text)
+        return new
+
     async def n_answer(s: QAState) -> dict:
         rel = s.get("relevant", [])
         if evidence_validation:
@@ -1796,12 +1841,20 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             filled: list[str] = []
             if fill_missing and not blocked and cited_shown:
                 filled = _fill_missing(s.get("question", ""), shown, pending, rel, known)
+            before, added = len(shown), []
+            if fill_missing and not blocked and (cited_shown or quoted):
+                added = _fill_notices(s, shown, known)
+            by_notice = len(shown) > before
             if not blocked:
                 _flush()
             update: dict = {"answer_text": " ".join(shown), "provider": h.provider, "fallback_depth": h.fallback_depth,
                             "outcome": "answered", "tools_used": ["answer"]}
             if filled:  # 장애가 아니라 failures에 넣지 않는다(failure_log 오염 방지). 무엇을 보충했는지는 도구 이름에 남긴다
                 update["tools_used"] = [*update["tools_used"], "fill_missing:" + ",".join(filled)]
+            if by_notice:
+                update["tools_used"] = [*update["tools_used"], "fill_notices"]
+            if added:
+                update["relevant"] = [*rel, *added]
             if checking:
                 update["tools_used"] = ["answer", "output_check" if not check_failed[0] else "output_check:failed"]
                 if check_failed[0]:

@@ -199,6 +199,15 @@ class TestSupportAmount(unittest.TestCase):
         self.assertIsNone(parse_max_won("매출액 50억원 이하 기업 대상 지원"))  # 자격 기준 금액은 읽지 않는다
         self.assertIsNone(parse_max_won("참가비 10만원 납부"))  # 지원을 말하지 않으면 읽지 않는다
 
+    def test_daily_cap_is_not_total(self):
+        from tools.graphrag.amount import parse_max_won
+
+        self.assertIsNone(parse_max_won("- 사후관리 : 통역비 70% 이내, 국내체류비(숙박비) 일부(1인, 1일 30만원 이내) 등"))
+        for t in ("숙박비 1박 10만원 지원", "하루 최대 20만원 지원", "강사비 30만원/일 지원", "대체인력에게 1일 120,000원(국고 60,000원) 이내 지원"):
+            self.assertIsNone(parse_max_won(t), t)
+        self.assertEqual(parse_max_won("최대 500만원 지원(숙박비는 1일 30만원 이내)"), 5_000_000)  # 다른 금액은 그대로 읽는다
+        self.assertEqual(parse_max_won("2027년 1월 1일 300만원 지급"), 3_000_000)  # 날짜
+
     def test_body_fallback(self):
         from tools.graphrag.amount import support_amount
 
