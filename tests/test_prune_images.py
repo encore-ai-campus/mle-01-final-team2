@@ -34,11 +34,11 @@ def run(tmp_path, *args, env=None):
     return [r.rsplit(":", 1)[1] for r in removed], out.stdout
 
 
-def test_keeps_recent_three_and_given_images(tmp_path):
+def test_keeps_recent_two_and_given_images(tmp_path):
     removed, out = run(tmp_path, f"{REPO}:new", f"{REPO}:t6")
-    # new·t6은 지정이라 남고, 나머지 중 최신 3개(cur·t3·t4)도 남는다
-    assert removed == ["t5", "t7"]
-    assert "2개 지움" in out
+    # new·t6은 지정이라 남고, 나머지 중 최신 2개(cur·t3)도 남는다
+    assert removed == ["t4", "t5", "t7"]
+    assert "3개 지움" in out
 
 
 def test_keep_count_from_env(tmp_path):
