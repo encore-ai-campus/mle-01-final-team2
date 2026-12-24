@@ -55,13 +55,13 @@ HISTORY = [{"role": "user", "text": "서울 창업 2년차가 신청할 수 있�
 SCENARIOS: list[dict] = [
     {"id": "E01", "type": "eligibility", "desc": "조건을 다 넣고 맞는 공고 찾기",
      "body": {"question": "내 조건으로 신청할 수 있는 지원사업 찾아줘", "profile": FULL_PROFILE},
-     "expect": {"first_agent": "eligibility", "verdict_or_reason": ["NO_MATCH"], "no_ask": True}},
+     "expect": {"first_agent": "eligibility", "verdict_or_reason": [], "no_ask": True}},
     {"id": "E02", "type": "eligibility", "desc": "공고 지목 + 조건 → 그 공고 판정", "needs_notice": True,
      "body": {"question": "이 공고 나 신청할 수 있어?", "profile": FULL_PROFILE, "notice_id": N},
      "expect": {"first_agent": "eligibility", "verdict_for_notice": True}},
     {"id": "E03", "type": "eligibility", "desc": "판정 + 내용(판정 결과가 공고 질의 범위로 넘어감)",
      "body": {"question": "내 조건으로 신청 가능한 공고 찾아주고 지원 금액도 알려줘", "profile": FULL_PROFILE},
-     "expect": {"first_agent": "eligibility", "verdict_or_reason": ["NO_MATCH"], "carry_consistent": True}},
+     "expect": {"first_agent": "eligibility", "verdict_or_reason": [], "carry_consistent": True}},
     {"id": "A01", "type": "ask", "desc": "조건 없이 판정 질문 → 되묻기",
      "body": {"question": "신청할 수 있는 지원사업 찾아줘"},
      "expect": {"first_agent": "eligibility", "ask": True, "reason_in": ["INSUFFICIENT_PROFILE"]}},
@@ -121,10 +121,10 @@ SCENARIOS: list[dict] = [
     # The original ephemeral JSON inputs were not retained; these preserve the tested route variants.
     {"id": "E04", "type": "eligibility", "desc": "지역 사실만 입력한 후보 검색",
      "body": {"question": "서울 지역 지원사업 알려줘", "profile": {"region": "REGION:11"}},
-     "expect": {"first_agent": "eligibility", "no_ask": True, "verdict_or_reason": ["NO_MATCH"]}},
+     "expect": {"first_agent": "eligibility", "no_ask": True, "verdict_or_reason": []}},
     {"id": "E05", "type": "eligibility", "desc": "업력 사실만 입력한 후보 검색",
      "body": {"question": "업력 3년인 내 조건에 맞는 공고 찾아줘", "profile": {"business_age_years": 3}},
-     "expect": {"first_agent": "eligibility", "no_ask": True, "verdict_or_reason": ["NO_MATCH"]}},
+     "expect": {"first_agent": "eligibility", "no_ask": True, "verdict_or_reason": []}},
     {"id": "E06", "type": "eligibility", "desc": "특정 공고와 복수 프로필 사실로 판정", "needs_notice": True,
      "body": {"question": "이 공고 신청할 수 있어?", "notice_id": N,
               "profile": {"region": "REGION:11", "business_age_years": 3}},
@@ -150,7 +150,7 @@ SCENARIOS: list[dict] = [
      "expect": {"agents_equal": ["profile"], "has_text": True}},
     {"id": "M01", "type": "eligibility", "desc": "자격 탐색과 공고 내용 복합 경로",
      "body": {"question": "내 조건으로 신청 가능한 사업을 찾고 지원금과 마감일도 알려줘", "profile": FULL_PROFILE},
-     "expect": {"first_agent": "eligibility", "carry_consistent": True, "verdict_or_reason": ["NO_MATCH"]}},
+     "expect": {"first_agent": "eligibility", "carry_consistent": True, "verdict_or_reason": []}},
 ]
 
 

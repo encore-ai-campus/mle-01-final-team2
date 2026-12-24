@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 from calendar import monthrange
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from datetime import date
 
@@ -1193,6 +1194,13 @@ def evaluate_notice(notice: dict, prof: Profile, rg: RegionGraph, opts: RuleOpti
     body_scope_signatures = {_scope_signature(c) for c in _body_priority_conditions(notice)}
     overridden = [c["cond_id"] for c in notice.get("conditions", []) if c["cond_id"] not in kept_ids and _scope_signature(c) in body_scope_signatures
                   and opts.body_priority == "on"]
+    # 같은 조건 ID가 한 번만 나오면 ID로 충분하다. 여러 번 나올 때만 내용까지 견줘 다른 문맥인지 본다
+    id_counts = Counter(c["cond_id"] for g in notice.get("gold_requirements", []) for c in g["conditions"])
+
+    def gold_key(c: dict) -> tuple:
+        cid = c["cond_id"]
+        return (cid,) if id_counts[cid] == 1 else (cid, repr(sorted(c.items(), key=lambda x: x[0])))
+
     gold_cache: dict[tuple, CondResult] = {}
     gold_result_index: dict[tuple, int] = {}
     result_occurrences: dict[str, list[str]] = {}
@@ -1215,7 +1223,7 @@ def evaluate_notice(notice: dict, prof: Profile, rg: RegionGraph, opts: RuleOpti
         rs = []
         result_keys = []
         for c, late in zip(g["conditions"], phase_late, strict=True):
-            key = (c["cond_id"], repr(sorted(c.items(), key=lambda x: x[0])), tuple(refs), today)
+            key = gold_key(c)
             if key not in gold_cache:
                 gold_cache[key] = evaluate_gold_condition(c, prof, rg, opts, refs, notice, today)
             rs.append(gold_cache[key])
@@ -1226,9 +1234,8 @@ def evaluate_notice(notice: dict, prof: Profile, rg: RegionGraph, opts: RuleOpti
                 if item not in post_selection_info:
                     post_selection_info.append(item)
         context_keys_by_id: dict[str, set[tuple]] = {}
-        for c in g["conditions"]:
-            context_keys_by_id.setdefault(c["cond_id"], set()).add(
-                (c["cond_id"], repr(sorted(c.items(), key=lambda x: x[0])), tuple(refs), today))
+        for key in result_keys:
+            context_keys_by_id.setdefault(key[0], set()).add(key)
         context_conflicts = {cid for cid, keys in context_keys_by_id.items() if len(keys) > 1}
         if context_conflicts:
             rs = [replace(r, status=UNK, reason="같은 조건 ID가 서로 다른 적용 문맥을 가리킴", flags=[*r.flags, "condition_context_conflict"])

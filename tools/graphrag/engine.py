@@ -23,11 +23,8 @@ from .evaluator import (
     evaluate_notice,
 )
 from .region_filter import (
-    SIDO,
-    is_maybe_other_region,
-    is_other_region,
-    maybe_regional_sidos,
-    notice_region,
+    RegionFacts,
+    region_facts,
     short_name,
     sido_of,
 )
@@ -156,6 +153,14 @@ class Engine:
         return {"before": before, "after": self.gold_notices,
                 "reviewed": sum(1 for n in self.notices if n.get("gold_requirements") and n["text_requirements"] == "reviewed")}
 
+    def region_facts(self, n: dict) -> RegionFacts:
+        """공고 지역 정보(제목·지역 태그에서 나온다). 공고 자료는 엔진이 사는 동안 바뀌지 않아 한 번만 계산한다."""
+        cache = self.__dict__.setdefault("_region_facts", {})
+        facts = cache.get(n["notice_id"])
+        if facts is None:
+            facts = cache[n["notice_id"]] = region_facts(n, self.rg)
+        return facts
+
     def is_open(self, n: dict) -> bool:
         if not n["is_open"]:
             return False
@@ -173,7 +178,7 @@ class Engine:
 
     def query(self, prof: Profile, question: str = "", top: int = 10, include_closed: bool = False, source: str | None = None,
               search=None, match_check=None, include_other_regions: bool = False, individual: str | None = None,
-              full_list: bool = False) -> dict:
+              full_list: bool = False, memo: dict | None = None) -> dict:
         """search: (질문, 허용 공고 id 집합, top) -> [(점수, 청크)]. 비우면 BM25. 하이브리드(BM25+벡터 RRF)는 agent.rag가 준다.
 
         match_check: (질문, 허용 공고 id 집합) -> {..., "no_match": bool}. 주면 질문 주제에 맞는 공고가 없을 때 결과를 비우고
@@ -189,15 +194,24 @@ class Engine:
         None이면 거르지 않는다. 뺀 수는 `individual_filter`에 남긴다.
 
         full_list: 공고 찾기 화면용(2026-12-17 사용자 결정, 팀 검토 전). 조건 미충족 공고도 결과 맨 뒤에 넣는다(판정 사유와 함께).
-        다른 시도 공고는 위 지역 검색 필터를 그대로 따른다(C-6)."""
-        ev = self.evaluate_all(prof, include_closed)
+        다른 시도 공고는 위 지역 검색 필터를 그대로 따른다(C-6).
+
+        memo: 요청 하나 안에서 같은 조건의 판정을 다시 쓰는 그릇(relax_hints). 판정은 질문·출처·지역 필터와 상관없다.
+        요청이 끝나면 부르는 쪽이 버린다(이용자 조건을 엔진에 남기지 않는다)."""
+        key = (repr(prof), include_closed)
+        if memo is not None and key in memo:
+            ev = memo[key]
+        else:
+            ev = self.evaluate_all(prof, include_closed)
+            if memo is not None:
+                memo[key] = ev
         if source:
             ev = [e for e in ev if self.by_id[e["notice_id"]]["source"] == source]
         user_sidos = sido_of(prof.region, self.rg) if prof.region else set()
-        other = {e["notice_id"] for e in ev if is_other_region(self.by_id[e["notice_id"]], user_sidos, self.rg)}
+        region = {e["notice_id"]: self.region_facts(self.by_id[e["notice_id"]]) for e in ev} if user_sidos else {}
+        other = {nid for nid, r in region.items() if r.is_other(user_sidos)}
         # 전 시도 태그지만 다른 시도 사업일 수 있는 공고: 빼지 않고 뒤로 보내며 표시(maybe_regional_sidos, 2026-12-02 사용자 결정·팀 검토 전)
-        maybe = {e["notice_id"]: "·".join(short_name(x, self.rg) for x in sorted(maybe_regional_sidos(self.by_id[e["notice_id"]], self.rg)))
-                 for e in ev if is_maybe_other_region(self.by_id[e["notice_id"]], user_sidos, self.rg)}
+        maybe = {nid: "·".join(short_name(x, self.rg) for x in sorted(r.maybe)) for nid, r in region.items() if r.is_maybe_other(user_sidos)}
         region_filter = {"applied": bool(user_sidos), "user_sido": sorted(user_sidos), "maybe_other_region": len(maybe),
                          "user_sido_label": "·".join(short_name(s, self.rg) for s in sorted(user_sidos)) or None,
                          "include_other_regions": include_other_regions, "other_region": len(other),
@@ -211,8 +225,7 @@ class Engine:
             individual_filter = {"mode": individual, "excluded": len(ev) - len(kept)}
             ev = kept
         # 사용자 시도 전용 공고(예: [서울] …, K-Startup 지역 서울): 관련도가 충분하면 전국 공고보다 먼저 보인다(2026-12-02 사용자 결정·팀 검토 전)
-        local = {e["notice_id"] for e in ev if user_sidos and e["notice_id"] not in other
-                 and (lambda r: r[0] == SIDO and bool(r[1] & user_sidos))(notice_region(self.by_id[e["notice_id"]], self.rg))}
+        local = {e["notice_id"] for e in ev if user_sidos and region[e["notice_id"]].is_local(user_sidos)}
         counts = Counter(e["verdict"] for e in ev)
         basic_met = sum(1 for e in ev if basic_conditions_met(e))  # 확인 필요 중 '기본 조건 충족 · 개별 조건 확인'(표시용)
         # '기본 조건 확인 필요' 공고에서 비어 있는 내 조건(많은 순). 넣으면 판정할 수 있는 공고 수
@@ -241,9 +254,8 @@ class Engine:
             # 같은 지역 전용 공고는 검색 점수가 1위의 LOCAL_MIN_RATIO 이상이면 맨 앞 묶음으로 올린다(관련 적은 지역 공고는 그대로)
             top_score = max((v[0] for v in best.values()), default=0.0)
             # 앞으로 올리는 지역 공고는 결과의 절반까지(전국 핵심 공고가 밀려나지 않게)
-            near = {nid for nid, (s, _) in sorted(best.items(), key=lambda x: -x[1][0])
-                    if nid in local and top_score and s >= LOCAL_MIN_RATIO * top_score}
-            near = set(sorted(near, key=lambda nid: -best[nid][0])[:max(1, (top + 1) // 2)])
+            near = set([nid for nid, (s, _) in sorted(best.items(), key=lambda x: -x[1][0])
+                        if nid in local and top_score and s >= LOCAL_MIN_RATIO * top_score][:max(1, (top + 1) // 2)])
             order = {"PASS": 0, "UNKNOWN": 1}
             ordered = sorted(best.items(), key=lambda x: (x[0] in tail, x[0] in maybe, x[0] not in near,
                                                           order.get(cand[x[0]]["structured"], 2), -x[1][0]))[:top]
