@@ -26,7 +26,7 @@ try:
     else: raise SystemExit("API가 준비되지 않음")
     print("준비됨", time.strftime("%T"), flush=True)
     import httpx
-    h = httpx.Client(base_url="http://127.0.0.1:8001", timeout=180)
+    h = httpx.Client(base_url="http://127.0.0.1:8001", timeout=180, headers={"Connection": "close"})  # 500 뒤에 닫힌 연결을 다시 쓰지 않게
     from tools import eval_e2e as E
     from tools.eval_tool_calls import FULL_PROFILE as P, ChatClient, http_client, tool_calls
     c = ChatClient(http_client("http://127.0.0.1:8001"), pace=0.5)
