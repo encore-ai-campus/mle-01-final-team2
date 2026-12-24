@@ -46,10 +46,13 @@ def main() -> None:
                     same &= c["evidence"] == conds[c["cond_id"]]["raw_text"]
                     status[str(getattr(c["status"], "value", c["status"]))] += 1
         rows.append({**row, "judged": True, "in_engine": len(shown), "evidence_same": same, "status": dict(status), "verdicts": verdicts,
-                     "missing": sorted(conds.keys() - shown)})
+                     "stale": bool((s._engine.by_id.get(g["notice_id"]) or {}).get("review_stale")),
+                     "missing": {k: f"{conds[k]['condition_type']}/{conds[k]['field']}" for k in sorted(conds.keys() - shown)}})
     n = lambda k: sum(r.get(k) or 0 for r in rows)  # noqa: E731
     total = {"notices": len(rows), "conditions": n("conditions"), "in_source": n("in_source"), "judged_notices": sum(r["judged"] for r in rows),
              "in_engine": n("in_engine"), "evidence_same_notices": sum(bool(r.get("evidence_same")) for r in rows),
+             "stale_notices": sum(bool(r.get("stale")) for r in rows), "stale_conditions": sum(r["conditions"] for r in rows if r.get("stale")),
+             "missing_not_stale": dict(collections.Counter(v for r in rows if not r.get("stale") for v in r.get("missing", {}).values())),
              "ids_md5": hashlib.md5(",".join(sorted(ids)).encode()).hexdigest(),
              "eligible_without_complete": sum("ELIGIBLE" in r.get("verdicts", []) and not r["whole_complete"] for r in rows),
              "status": dict(sum((collections.Counter(r.get("status", {})) for r in rows), collections.Counter()))}
