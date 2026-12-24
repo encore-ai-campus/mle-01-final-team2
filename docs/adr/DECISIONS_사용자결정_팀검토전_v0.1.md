@@ -122,7 +122,7 @@ X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 
 | 항목 | 지금(임시) | 팀이 정할 것 |
 |---|---|---|
-| 받을 곳 | `data/reviews/error_reports.jsonl`(서버 디스크, git 제외). 서버를 새로 만들면 사라진다 | Supabase 표(`error_reports` 등, X-6에 추가) / 이슈 트래커 / 다른 곳 |
+| 받을 곳 | 서버 파일 `data/reviews/error_reports.jsonl`과 Supabase `error_reports` 표(2026-12-24부터) | Supabase 표(`error_reports` 등, X-6에 추가) / 이슈 트래커 / 다른 곳 |
 | 받는 내용 | 공고 ID, 로그인 ID, 종류 4개(조건 해석·원문 누락·판정 결과·기타), 내용 500자, `evaluation_id`, 사유 코드. 이메일은 남기지 않음 | 종류 목록, 첨부(캡처) 허용 여부 |
 | 입력 보호 | 판정·목록과 같은 입력 가드(식별 정보·지시 주입 422), 같은 사용자 10분에 5건(메모리) | 한도 |
 | 읽는 곳 | 관리자 화면 `/admin/reports`(최근 순, 종류별 건수·필터, 공고 ID 검색, 공고 원문·검수 큐 링크). API `GET /api/admin/reports`. 처리 상태는 줄마다 버튼으로 바꾼다(임시 4단계 `NEW` 새 제보·`IN_REVIEW` 확인 중·`RESOLVED` 반영함·`DISMISSED` 해당 없음, 되돌리기 가능, 메모 300자, 처리자·시각·이력 남김, `PATCH /api/admin/reports/{report_id}`) | 처리 담당, 검수 큐(Q-1)와 잇는 법, 상태 단계와 옮겨도 되는 순서 |
@@ -130,8 +130,9 @@ X-6에서 설계 초안과 다르게 잡은 곳(팀 확인 필요):
 
 - 반영 위치: `web/app/admin/reports/page.tsx`(관리자 목록), `api/routers/reports.py`, `api/repositories/error_reports.py`, `api/dependencies/__init__.py`(`get_report_store`), `web/components/ErrorReport.tsx`, `web/app/api/notices/[id]/reports/route.ts`, 시험 `tests/test_report_api.py`
 - 팀 결정 뒤 고칠 곳: 저장소는 `ErrorReportStore`만 바꾼다(라우터·화면은 그대로). Supabase로 가면 X-6 SQL에 표와 RLS를 더한다
-- 준비한 것(2026-12-22, 적용·팀 검토 전): `REPORT_STORE=supabase`면 서버 파일에 먼저 쓰고 Supabase `error_reports` 표에도 복사한다(`api/repositories/error_reports_supabase.py`). 표가 없거나 Supabase가 죽으면 지금처럼 파일에 남고, 나중에 올린다. 표를 못 읽으면 관리자 목록 응답에 `partial: true`가 붙는다. 탈퇴하면 표의 `user_id`만 비운다(서버 파일의 ID는 그대로)
-  켜는 순서: ① `supabase/migrations/20261222000000_error_reports.sql`을 SQL Editor에서 실행 ② 서버 `.env`에 `REPORT_STORE=supabase` ③ API 재시작(이때 예전 파일의 제보도 올라간다)
+- **운영에 켬(2026-12-24, 팀장 요청).** 운영 Supabase에 `error_reports` 표를 만들고(마이그레이션 2개, 브라우저 키로는 읽거나 쓸 수 없음) 서버 `.env`에 `REPORT_STORE=supabase`를 넣었다. 보관 기간과 처리 담당은 아직 정하지 않았다. 되돌리기: `.env`에서 그 줄을 빼고 deploy-aws를 다시 실행한다
+- 동작(2026-12-22 구현): `REPORT_STORE=supabase`면 서버 파일에 먼저 쓰고 Supabase `error_reports` 표에도 복사한다(`api/repositories/error_reports_supabase.py`). 표가 없거나 Supabase가 죽으면 지금처럼 파일에 남고, 나중에 올린다. 표를 못 읽으면 관리자 목록 응답에 `partial: true`가 붙는다. 탈퇴하면 표의 `user_id`만 비운다(서버 파일의 ID는 그대로)
+  새로 켤 때 순서: ① `supabase/migrations/20261222000000_error_reports.sql`과 `20261224000000_error_reports_handoff.sql`을 SQL Editor에서 실행 ② 서버 `.env`에 `REPORT_STORE=supabase` ③ API 재시작(이때 예전 파일의 제보도 올라간다)
 - 되돌리는 법: `NoticeDetail.tsx`의 오류 제보 버튼을 다시 `disabled`로 두고 `reports` 라우터를 뺀다
 
 ## 3. 임시 기본값 (사용자가 고르지 않음, 팀 검토 전)

@@ -84,6 +84,11 @@ jobs:
           python -m unittest tests.test_error_reports_supabase
           ruff check api/services/handoff.py tests/test_handoff.py --select F,E9
           python -m unittest tests.test_handoff
+      - name: 요청별 비용 기록 시험
+        run: |
+          python -m pip install pytest
+          ruff check tools/request_cost.py tests/test_request_cost.py --select F,E9
+          python -m pytest -q tests/test_request_cost.py tests/test_llm_run_metrics.py
       - name: 자동 검수·공고 단위 자동 처리 시험
         run: |
           python -m pip install pytest

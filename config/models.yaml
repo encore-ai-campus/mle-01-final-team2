@@ -128,6 +128,13 @@ embedding:
       doc_prefix: "title: none | text: "
       rrf: {k: 30, w_bm25: 1.0, w_dense: 8.0}
 
+# 요청별 비용 어림(api/core/cost.py). 자체 호스팅은 GPU 시간, 외부 모델은 토큰으로 센다. 값이 바뀌면 여기만 고친다.
+# 빠진 것: 요청이 없을 때도 나가는 GPU 대여료, API 서버(EC2)·CPU 임베딩, 실패해서 버린 호출.
+pricing:
+  gpu_usd_per_hour: 0.29              # RunPod A5000(docs/guides/RUNBOOK_장애복구_플랜B_v0.1.md)
+  usd_per_1m_tokens:                  # 외부 모델 이름별. 없는 모델은 비용을 비워 둔다(0으로 치지 않는다)
+    gpt-6-luna: {prompt: 0.10, completion: 0.50}  # OpenAI 공식 가격표 2026-12-22 확인. 캐시 할인은 빼고 셌다(실제는 이보다 작거나 같다)
+
 circuit_breaker:
   failures: 3        # 연속 실패가 이만큼이면 차단. 호스트 장애(연결 실패·시간 초과·502~504)는 같은 호스트의 provider를 묶어서도 센다
   cooldown_s: 30     # 차단 뒤 이 시간이 지나면 한 건씩 다시 시도
