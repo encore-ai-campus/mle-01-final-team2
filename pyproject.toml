@@ -23,6 +23,7 @@ dependencies = [
     "PyJWT[crypto]>=2.9,<3",
     "prometheus-client>=0.21,<1",
     "langfuse>=5.2,<6",
+    "lxml>=6.0,<7",
 ]
 
 [dependency-groups]
