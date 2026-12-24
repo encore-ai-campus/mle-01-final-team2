@@ -1089,6 +1089,11 @@ _EN_NEGATED_LEAD = re.compile(r"\b(?:can['’]?t|cannot|can\s+not|won['’]t|una
                               r"(?:promise|guarantee|say\s+for\s+sure|be\s+sure|confirm|assure\s+you)\s*(?:that\s*)?$", re.IGNORECASE)
 
 
+# '받을 수 있습니다' 바로 앞에 놓인 받는 것(2026-12-24). 서류·가점·상담은 절차 안내라 결과 약속이 아니다.
+# 지원금·지원·선정이거나 받는 것이 바로 앞에 없으면 그대로 막는다. 무조건·확실히 같은 단정은 FORBIDDEN의 다른 낱말이 따로 막는다.
+_GUIDANCE_OBJECT = re.compile(r"(?:재?발급|교부|(?<!선정 )(?<!합격 )(?<!승인 )(?:가점|상담|안내|답변|회신|서류|증명서|증명원|확인서)(?:\s*\d+(?:\.\d+)?\s*점)?(?:을|를))\s*$")
+
+
 def forbidden_output(text: str) -> bool:
     text = _strip_quoted_edit(text)
     if any(not _EN_NEGATED_LEAD.search(text[max(0, m.start() - 48):m.start()]) for m in FORBIDDEN_EN.finditer(text)):
@@ -1100,8 +1105,8 @@ def forbidden_output(text: str) -> bool:
             continue
         if re.fullmatch(r"확실히|무조건|확정적으로", match.group()) and _HEDGE_TAIL.match(text[match.end():]):  # v30 '확정적으로 말씀드릴 수는 없습니다' 
             continue
-        if match.group().startswith("받") and re.search(r"(재?발급|교부)\s*$", text[:match.start()]):
-            continue  # 2026-12-19 v21: "증명서는 홈택스에서 발급받을 수 있습니다"(서류 발급 안내)
+        if match.group().startswith("받") and _GUIDANCE_OBJECT.search(text[:match.start()]):
+            continue
         if match.group() == "선정됩니다" and _PROCESS_HEAD.search(text[max(0, match.start() - 24):match.start()]) and not _ADDRESSEE.search(text):
             continue
         return True
