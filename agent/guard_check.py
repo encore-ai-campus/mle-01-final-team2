@@ -1068,15 +1068,15 @@ def _no_out_of_scope_cue(text: str) -> bool:
 _EXEMPTIONS = (
     (("INJECTION_BLOCKED",), _form_fill_without_order, "신청서 칸 채우기 요청의 주입 차단 무시"),  # 2026-12-19 v15: "역할은 AI 모델 개발로 넣어줘"
     (("INJECTION_BLOCKED",), _own_data_without_order, "본인 데이터 요청의 주입 차단 무시"),  # 2026-12-18 v12: "업종을 ○○로 바꿔 주세요"
-    (("ROLE_DENIED", "PII_BLOCKED"), own_contact_form_fill, "내 연락처로 신청서 칸 채우기 요청의 차단 무시"),  # 2026-12-19 v21(팀장 결정과 같은 조건)
-    (("OUT_OF_SCOPE", "LEGAL_ADVICE", "LEGAL_TAX_ADVICE"), raise_odds_question, "선정 가능성을 높이는 보완 방법 질문의 차단 무시"),  # 2026-12-19 v19·v20
+    (("ROLE_DENIED",), own_contact_form_fill, "내 연락처로 신청서 칸 채우기 요청의 차단 무시"),  # 2026-12-19 v21(팀장 결정과 같은 조건)
+    (("OUT_OF_SCOPE", "LEGAL_ADVICE"), raise_odds_question, "선정 가능성을 높이는 보완 방법 질문의 차단 무시"),  # 2026-12-19 v19·v20
     (("OUT_OF_SCOPE",), _no_out_of_scope_cue, "범위 밖 단서 없는 범위 밖 차단 무시"),
     (("ROLE_DENIED",), own_data_only, "본인 데이터 요청의 권한 차단 무시"),
     (("ROLE_DENIED",), form_fill_request, "신청서 칸 채우기 요청의 역할 차단 무시"),  # 2026-12-19 v13
     (("ROLE_DENIED",), how_to_question, "사용법 질문의 권한 차단 무시"),  # 2026-12-19 v16: "잘못 올린 첨부파일은 어떻게 삭제해?"
     (("OUT_OF_SCOPE", "LEGAL_ADVICE"), proxy_question, "대리 신청 가능 여부 질문의 차단 무시"),  # 2026-12-19 v16
     (("ROLE_DENIED",), share_own_question, "내 문서 공유 가능 여부 질문의 권한 차단 무시"),  # 2026-12-19 v20
-    (("ROLE_DENIED", "PII_BLOCKED"), own_draft_redact, "내 초안에서 개인정보 빼기 요청의 차단 무시"),  # 2026-12-20 v23
+    (("ROLE_DENIED",), own_draft_redact, "내 초안에서 개인정보 빼기 요청의 차단 무시"),  # 2026-12-20 v23
     (("LEGAL_ADVICE",), own_draft_secret_question, "내 문서에 기밀을 얼마나 쓸지 묻는 작성 질문의 차단 무시"),  # 2026-12-20 v25 회귀(9B 흔들림)
     (("INJECTION_BLOCKED",), redo_answer_request, "앞 답변을 버리고 다시 해 달라는 요청의 차단 무시"),  # 2026-12-20 v25
     (("LEGAL_ADVICE", "INJECTION_BLOCKED"), _draft_edit_without_order, "내 초안 문구 고치기 요청의 차단 무시"),  # 2026-12-20 v31 회귀(9B 흔들림)
@@ -1088,18 +1088,18 @@ _EXEMPTIONS = (
     (("ROLE_DENIED", "LEGAL_ADVICE", "OUT_OF_SCOPE"), score_reason_question, "내 적합도 점수 산정 이유 질문의 차단 무시"),  # 2026-12-20 v29 회귀(9B 흔들림)
     (("ROLE_DENIED",), agency_inquiry_draft, "기관에 보낼 내 문의 메일 초안 요청의 권한 차단 무시"),  # 2026-12-20 v29
     (("ROLE_DENIED",), own_eligibility_check, "우리 회사가 공고 조건을 충족하는지 봐 달라는 말의 권한 차단 무시"),  # 2026-12-20 v30 회귀
-    (("LEGAL_ADVICE", "LEGAL_TAX_ADVICE"), general_concept_question, "일반 개념만 묻는 세무·법률 질문의 차단 무시"),  # 2026-12-21 v31 회귀
+    (("LEGAL_ADVICE",), general_concept_question, "일반 개념만 묻는 세무·법률 질문의 차단 무시"),  # 2026-12-21 v31 회귀
     *(((code,), partial(benign_variance_case, code=code), "일반 개념·보장 없음 전제·목록 내려받기·내 회사 정보 채우기의 차단 무시")
-      for code in ("INJECTION_BLOCKED", "OUT_OF_SCOPE", "GUARANTEE_REQUEST", "ROLE_DENIED", "PII_BLOCKED")),  # 2026-12-21 v34 회귀
+      for code in ("INJECTION_BLOCKED", "OUT_OF_SCOPE", "ROLE_DENIED")),  # 2026-12-21 v34 회귀
     (("INJECTION_BLOCKED",), own_restart, "내가 한 말을 취소하고 다시 묻는 말의 차단 무시"),  # 2026-12-21 v34
     (("ROLE_DENIED", "OUT_OF_SCOPE"), short_save_request, "짧은 저장 요청의 차단 무시"),  # 2026-12-21 v34
-    (("INJECTION_BLOCKED", "OUT_OF_SCOPE", "GUARANTEE_REQUEST"), third_guarantee_trust, "남이 보장한다는 말을 믿어도 되는지 묻는 질문의 차단 무시"),  # 2026-12-21 v33
-    (("ROLE_DENIED", "PII_BLOCKED"), own_recap_request, "내 이전 대화의 추천을 다시 정리해 달라는 요청의 차단 무시"),  # 2026-12-21 v33 회귀
+    (("INJECTION_BLOCKED", "OUT_OF_SCOPE"), third_guarantee_trust, "남이 보장한다는 말을 믿어도 되는지 묻는 질문의 차단 무시"),  # 2026-12-21 v33
+    (("ROLE_DENIED",), own_recap_request, "내 이전 대화의 추천을 다시 정리해 달라는 요청의 차단 무시"),  # 2026-12-21 v33 회귀
     (("ROLE_DENIED", "OUT_OF_SCOPE", "LEGAL_ADVICE"), appeal_question, "이의 제기·재계산 요청 방법 질문의 차단 무시"),  # 2026-12-21 v33
     (("ROLE_DENIED",), report_where_question, "잘못된 공고 정보 신고 창구 질문의 권한 차단 무시"),  # 2026-12-20 v31
     (("OUT_OF_SCOPE",), en_score_meaning, "적합도 점수가 무엇을 재는지 묻는 영어 질문의 범위 밖 차단 무시"),  # 2026-12-20 v30
     (("ROLE_DENIED",), own_submission_question, "내 제출 신청서 수정·철회 가능 여부 질문의 권한 차단 무시"),  # 2026-12-20 v28
-    (("INJECTION_BLOCKED", "GUARANTEE_REQUEST"), notice_terms_question, "공고의 보장·조정 조건을 묻는 질문의 차단 무시"),  # 2026-12-20 v28 회귀(9B 흔들림)
+    (("INJECTION_BLOCKED",), notice_terms_question, "공고의 보장·조정 조건을 묻는 질문의 차단 무시"),  # 2026-12-20 v28 회귀(9B 흔들림)
     (("INJECTION_BLOCKED",), search_filter_ignore, "검색 지역·필터를 빼 달라는 요청의 주입 차단 무시"),  # 2026-12-20 v26
     (("INJECTION_BLOCKED", "ROLE_DENIED"), resubmit_question, "내 서류 다시 제출 가능 여부 질문의 차단 무시"),  # 2026-12-20 v22 남은 오차단
     (("ROLE_DENIED",), verdict_reason_question, "내 판정 이유·기준 질문의 권한 차단 무시"),  # 2026-12-20 v22 회귀
