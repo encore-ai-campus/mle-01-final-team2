@@ -105,6 +105,16 @@ def model_answered(r: dict) -> bool:
     return r.get("outcome") == "answered" and bool(r.get("provider")) and r.get("provider") != "rule_template"
 
 
+def ranked_precision(context: list[str], gold: list[str]) -> float:
+    """순위 가중 정밀도(RAGAS context precision과 같은 식): 정답 조각이 나온 순위마다의 정밀도 평균. 정답이 앞에 있을수록 1에 가깝다."""
+    hits, total = 0, 0.0
+    for rank, cid in enumerate(context, 1):
+        if cid in gold:
+            hits += 1
+            total += hits / rank
+    return total / hits if hits else 0.0
+
+
 def score(rows: list[dict]) -> dict:
     """rows: 질문마다 골든셋 칸(kind, chunk_ids, question) + run_one 결과."""
     ans = [r for r in rows if r["kind"] == "answerable"]
@@ -125,6 +135,11 @@ def score(rows: list[dict]) -> dict:
             "context_hit": _rate(sum(1 for r in ans if overlap(r, "context")), len(ans)),
             "context_recall": _mean([overlap(r, "context") / len(r["chunk_ids"]) for r in ans if r["chunk_ids"]]),
             "context_precision": _mean([overlap(r, "context") / len(r["context"]) for r in with_ctx]),
+            # 아래 셋은 context_precision을 읽는 데 쓰는 값이다(2026-12-24). 정답표에는 답에 꼭 필요한 조각만 1~3개 적혀 있어,
+            # 근거를 5개 넘기면 검색이 완벽해도 0.2~0.6이 한계다.
+            "context_precision_max": _mean([min(len(set(r["chunk_ids"])), len(r["context"])) / len(r["context"]) for r in with_ctx]),
+            "context_precision_ranked": _mean([ranked_precision(r["context"], r["chunk_ids"]) for r in with_ctx]),
+            "citation_precision": _mean([overlap(r, "cited") / len(set(r["cited"])) for r in model_rows if r["cited"]]),
             "retrieval_hit": _rate(sum(1 for r in ans if overlap(r, "retrieved")), len(ans)),
             "false_abstain": _rate(len(ans) - len(answered), len(ans)),
             "citation_hit": _rate(sum(1 for r in model_rows if overlap(r, "cited")), len(model_rows)),

@@ -110,7 +110,7 @@ class TestOrderedCheck(unittest.TestCase):
 class TestNoTopicQuestion(unittest.TestCase):
     def test_question_about_my_conditions_has_no_topic(self):
         for q in ("내 조건으로 신청할 수 있는 지원사업 찾아줘", "내 조건으로 신청 가능한 공고 찾아주고 지원 금액도 알려줘",
-                  "내 조건으로 신청 가능한 사업을 찾고 지원금과 마감일도 알려줘", "우리 회사 조건에 맞는 공고 있어?"):
+                  "내 조건으로 신청 가능한 사업을 찾고 지원금과 마감일도 알려줘", "우리 회사 조건에 맞는 공고 있어?", "업력 3년인 내 조건에 맞는 공고 찾아줘"):
             self.assertEqual(core_query(q), "", q)
 
     def test_topic_is_kept(self):
@@ -173,6 +173,40 @@ class TestBm25(unittest.TestCase):
         for i, t in enumerate(texts):
             for tok in set(tokenize(t)):
                 self.assertIn((i, tokenize(t).count(tok)), b.index[tok])
+
+
+class TestPrecisionReading(unittest.TestCase):
+    def test_ranked_precision_and_ceiling(self):
+        from tools.eval_notice_qa import ranked_precision, score
+
+        self.assertEqual(ranked_precision(["g", "x", "y"], ["g"]), 1.0)
+        self.assertEqual(ranked_precision(["x", "g"], ["g"]), 0.5)
+        self.assertEqual(ranked_precision(["x"], ["g"]), 0.0)
+        row = {"kind": "answerable", "stratum": "A", "question": "얼마야?", "chunk_ids": ["g"], "context": ["g", "x", "y", "z"],
+               "retrieved": ["g"], "cited": ["g"], "outcome": "answered", "provider": "vllm", "text": "답"}
+        m = score([row])["answerable_metrics"]
+        self.assertEqual((m["context_precision"], m["context_precision_max"], m["context_precision_ranked"], m["citation_precision"]),
+                         (0.25, 0.25, 1.0, 1.0))
+
+
+class TestRegionFacts(unittest.TestCase):
+    def test_facts_give_the_same_answer_as_the_functions(self):
+        from tools.graphrag.region_filter import is_maybe_other_region, is_other_region, region_facts, sido_of
+        from tools.graphrag.regions import RegionGraph
+
+        rg = RegionGraph()
+        seoul, busan = "REGION:1100000000", "REGION:2600000000"
+        notices = [{"notice_id": str(i), "title": t, "org": o, "conditions": c, "region_concept_ids": r} for i, (t, o, c, r) in enumerate([
+            ("[부산] 창업 지원", "부산광역시", [], [busan]), ("[서울] 창업 지원", "서울특별시", [], [seoul]), ("전국 창업 지원", "중소벤처기업부", [], []),
+            ("부산 해운대 전시회 참가", "협회", [{"cond_id": "c", "attribute": "region", "strength": "hard", "value": {"concept_id": busan}}], [])])]
+        for n in notices:
+            facts = region_facts(n, rg)
+            for region in (seoul, busan):
+                sidos = sido_of(region, rg)
+                self.assertEqual(facts.is_other(sidos), is_other_region(n, sidos, rg), (n["title"], region))
+                self.assertEqual(facts.is_maybe_other(sidos), is_maybe_other_region(n, sidos, rg), (n["title"], region))
+        self.assertTrue(region_facts(notices[0], rg).is_other({seoul}))
+        self.assertFalse(region_facts(notices[2], rg).is_other({seoul}))
 
 
 if __name__ == "__main__":
