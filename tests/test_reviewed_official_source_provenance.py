@@ -162,3 +162,17 @@ def test_verified_attachment_review_is_not_rejected_for_a_different_summary_fing
     assert notice["text_requirements"] == "partially_reviewed"
     assert gold[notice_id]["review"]["summary_matches_review_text"] is False
     assert gold[notice_id]["review"]["summary_sha256_at_load"] == "current-summary-fingerprint"
+
+
+def test_committed_service_reviews_keep_the_attachment_locator():
+    """토큰을 지우다가 첨부 주소까지 상세 페이지 주소로 바꾸면 원문 파일이 있어도 검증이 막힌다(2026-12-24)."""
+    from tools.graphrag.gold_bridge import SERVICE_ROOT
+
+    path = SERVICE_ROOT / "service" / "reviewed_condition_gold.jsonl"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
+    artifacts = [(row, artifact) for row in rows for artifact in row.get("source_artifacts") or []]
+
+    assert artifacts
+    for row, artifact in artifacts:
+        assert artifact["url"] != row["detail_url"], artifact["document_id"]
+        assert "downloadToken" not in artifact["url"], artifact["document_id"]
