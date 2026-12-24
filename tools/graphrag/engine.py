@@ -254,9 +254,8 @@ class Engine:
             # 같은 지역 전용 공고는 검색 점수가 1위의 LOCAL_MIN_RATIO 이상이면 맨 앞 묶음으로 올린다(관련 적은 지역 공고는 그대로)
             top_score = max((v[0] for v in best.values()), default=0.0)
             # 앞으로 올리는 지역 공고는 결과의 절반까지(전국 핵심 공고가 밀려나지 않게)
-            near = {nid for nid, (s, _) in sorted(best.items(), key=lambda x: -x[1][0])
-                    if nid in local and top_score and s >= LOCAL_MIN_RATIO * top_score}
-            near = set(sorted(near, key=lambda nid: -best[nid][0])[:max(1, (top + 1) // 2)])
+            near = set([nid for nid, (s, _) in sorted(best.items(), key=lambda x: -x[1][0])
+                        if nid in local and top_score and s >= LOCAL_MIN_RATIO * top_score][:max(1, (top + 1) // 2)])
             order = {"PASS": 0, "UNKNOWN": 1}
             ordered = sorted(best.items(), key=lambda x: (x[0] in tail, x[0] in maybe, x[0] not in near,
                                                           order.get(cand[x[0]]["structured"], 2), -x[1][0]))[:top]
