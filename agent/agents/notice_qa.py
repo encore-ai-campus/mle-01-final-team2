@@ -1396,27 +1396,27 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         for nid in list(dict.fromkeys(s.get("notice_ids") or []))[:3]:
             m = meta(nid) or {}
             lines.append(f"「{m.get('title') or nid}」")
-            found = False
+            missing = False
             if "amount" in kinds:
                 got = amount_excerpt([c for c in map(_railed, notice_chunks(nid)) if c["text"].strip()])
                 line = f"· 지원 금액(원문): {drop_order_lines(got[0])} [{got[1]['chunk_id']}]" if got else ""
                 if got and not relays_order(got[0]) and not qa_output_guard(line, {got[1]["chunk_id"]}, s.get("question", ""), verdicts):
                     lines.append(line)
-                    found = True
                     picked.append(got[1])
-                else:
-                    lines.append("· 지원 금액: 모아 둔 공고 글에서 금액이 적힌 문장을 찾지 못했습니다.")
+                else:  # 문장은 있으나 출력 가드에 걸렸으면(예: "국고 100% 지원") 없다고 하지 않고 원문으로 보낸다
+                    lines.append("· 지원 금액: " + ("공고 원문에서 직접 확인해 주세요." if got else "모아 둔 공고 글에서 금액이 적힌 문장을 찾지 못했습니다."))
+                    missing = True
             if "period" in kinds:
                 sents, c = meta_sentences(m, ["deadline"]), summary_chunk(nid)
                 c = _railed(c) if c else None
                 if sents and c and c["text"].strip():
                     lines.append(f"· {' '.join(sents)} [{c['chunk_id']}]")
-                    found = True
                     if all(c["chunk_id"] != p["chunk_id"] for p in picked):
                         picked.append(c)
                 else:
                     lines.append("· 신청 기간: 공고 정보에서 날짜를 찾지 못했습니다.")
-            if not found and m.get("detail_url"):
+                    missing = True
+            if missing and m.get("detail_url"):
                 lines.append(f"  공고 원문: {m['detail_url']}")
         hits = [{"chunk": c, "score": 0.0} for c in picked]
         _emit("retrieval", agent="notice_qa", query=ask(s), rewritten=False, mode="brief",
