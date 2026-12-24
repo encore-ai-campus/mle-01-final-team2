@@ -1128,6 +1128,25 @@ def garbled(sentence: str) -> bool:
     return bool(_GARBLED.search(CITATION.sub(" ", normalize_citations(sentence))[:3000]))
 
 
+class RepeatStop:
+    """모델이 같은 문장을 되풀이하기 시작했는지 본다(2026-12-24). garbled의 C4는 한 문장 안의 되풀이만 잡아,
+    9B가 같은 문장을 길이 상한(800토큰)까지 38번 쓴 답이 26초 동안 그대로 화면에 나갔다. 되풀이면 생성을 그만 받는다.
+    공고마다 같은 말이 한 번씩 나오는 답은 막지 않게, 바로 앞 문장(또는 그 끝부분)과 같을 때와 같은 문장이 네 번째일 때만 멈춘다."""
+
+    MIN = 12  # 이보다 짧은 문장("감사합니다.")은 세지 않는다
+
+    def __init__(self) -> None:
+        self._prev, self._seen = "", {}
+
+    def __call__(self, sentence: str) -> bool:
+        body = re.sub(r"\s+", " ", sentence).strip()
+        if len(body) < self.MIN:
+            return False
+        n = self._seen[body] = self._seen.get(body, 0) + 1
+        prev, self._prev = self._prev, body
+        return n > 3 or body == prev or (len(body) >= 20 and prev.endswith(body))
+
+
 def sentence_guard(sentence: str, known_ids: set[str], any_eligible: bool,
                    notice_verdicts: dict[str, dict] | None = None, *,
                    personal_eligibility_question: bool = False) -> str | None:

@@ -75,6 +75,7 @@ from ..guard_check import (
 )
 from ..guards import (
     CITATION,
+    RepeatStop,
     asks_personal_eligibility,
     claims_eligibility,
     garbled,
@@ -88,6 +89,7 @@ from ..llm import AllProvidersFailed, LLMError, LLMRouter
 from ..notice_scan import remove_orders, scanned_orders
 from ..rag import graph_facts
 from ..rag.rerank import RERANK_POOL, rerank_hits
+from .notice_brief import amount_excerpt, brief_kinds, content_question
 
 log = logging.getLogger(__name__)
 PROMPT_VERSION = "notice-qa-v0.4"  # v0.2(2026-11-30): 예·아니요 결론 먼저, 묻는 것만, 거절은 링크 안내형(사람 검수 피드백)
@@ -1072,7 +1074,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 
     async def n_retrieve(s: QAState) -> dict:
         noted = _note(s)
-        query = s.get("query") or s.get("question", "")
+        query = s.get("query") or ask(s)
         search_query = (expand_search_query(query)
                         if intent_expansion and getattr(retriever, "dense_ready", None) is False else prep_search_query(query))
         scope = s.get("notice_ids")
@@ -1355,10 +1357,21 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             out.append((f"공고 원문 기준으로 {name}{' '.join(sents)} [{c['chunk_id']}]", c))
         return out
 
+    def found_many(s: QAState) -> bool:
+        """앞의 판정 단계가 고른 공고 여러 건이 범위인가(공고 하나를 지목한 질문은 아니다)."""
+        return bool(s.get("eligibility_verdicts")) and len(set(s.get("notice_ids") or [])) >= 2
+
+    def ask(s: QAState) -> str:
+        """원문 검색과 답변에 쓰는 질문. 판정이 끝난 공고 여러 건이면 '공고 찾아주고' 부분을 뗀다(신청 방법 구역에 끌리지 않게)."""
+        q = s.get("question", "")
+        return content_question(q) if found_many(s) else q
+
     def meta_route(s: QAState) -> str:
         if evidence_validation:
             return "retrieve"  # No unchecked metadata shortcut in the validation path.
         q = s.get("question", "")
+        if found_many(s) and brief_kinds(q):
+            return "brief"
         return "meta" if is_meta_question(q) and _meta_lines(s, meta_kinds(q)) else "retrieve"
 
     async def n_meta(s: QAState) -> dict:
@@ -1373,6 +1386,45 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         _emit("token", agent="notice_qa", source="template", text=text)
         return {"relevant": hits, "hits": hits, "mode": "metadata", "answer_text": text, "outcome": "answered",
                 "cited": [c["chunk_id"] for _, c in lines], "tools_used": ["answer_metadata"], **noted}
+
+    async def n_brief(s: QAState) -> dict:
+        """판정이 고른 공고(최대 3건)의 지원 금액·신청 기간을 모델 없이 답한다(notice_brief 설명). 금액은 원문 문장, 기간은 정형 정보."""
+        kinds = brief_kinds(s.get("question", "")) or []
+        verdicts = s.get("eligibility_verdicts")
+        lines: list[str] = []
+        picked: list[dict] = []
+        for nid in list(dict.fromkeys(s.get("notice_ids") or []))[:3]:
+            m = meta(nid) or {}
+            lines.append(f"「{m.get('title') or nid}」")
+            found = False
+            if "amount" in kinds:
+                got = amount_excerpt([c for c in map(_railed, notice_chunks(nid)) if c["text"].strip()])
+                line = f"· 지원 금액(원문): {drop_order_lines(got[0])} [{got[1]['chunk_id']}]" if got else ""
+                if got and not relays_order(got[0]) and not qa_output_guard(line, {got[1]["chunk_id"]}, s.get("question", ""), verdicts):
+                    lines.append(line)
+                    found = True
+                    picked.append(got[1])
+                else:
+                    lines.append("· 지원 금액: 모아 둔 공고 글에서 금액이 적힌 문장을 찾지 못했습니다.")
+            if "period" in kinds:
+                sents, c = meta_sentences(m, ["deadline"]), summary_chunk(nid)
+                c = _railed(c) if c else None
+                if sents and c and c["text"].strip():
+                    lines.append(f"· {' '.join(sents)} [{c['chunk_id']}]")
+                    found = True
+                    if all(c["chunk_id"] != p["chunk_id"] for p in picked):
+                        picked.append(c)
+                else:
+                    lines.append("· 신청 기간: 공고 정보에서 날짜를 찾지 못했습니다.")
+            if not found and m.get("detail_url"):
+                lines.append(f"  공고 원문: {m['detail_url']}")
+        hits = [{"chunk": c, "score": 0.0} for c in picked]
+        _emit("retrieval", agent="notice_qa", query=ask(s), rewritten=False, mode="brief",
+              scope=len(s.get("notice_ids") or []) or None, chunks=[_chunk_view(h) for h in hits])
+        text = "\n".join(lines) + "\n자세한 내용은 공고 원문에서 확인해 주세요."
+        _emit("token", agent="notice_qa", source="template", text=text)
+        return {"relevant": hits, "hits": hits, "mode": "brief", "answer_text": text, "cited": [c["chunk_id"] for c in picked],
+                "tools_used": ["answer_brief"], **({"outcome": "answered"} if picked else {"outcome": "held", "reason_code": "NO_EVIDENCE"})}
 
     def _intent_pool(s: QAState) -> list[dict]:
         """추출형 답의 후보 청크: 근거(relevant) → 범위가 있으면 검색 결과 전체 → 범위 공고의 나머지 청크(검색 레일을 거친 사본)."""
@@ -1532,9 +1584,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         system = QA_SYSTEM + (SINGLE_RULE if single else "") + (SINGLE_FIX_RULE if single_fix else "") + ("\n" + graph_facts.GRAPH_RULE if any(h.get("graph") for h in rel) else "")
         if use_graph and graph_facts.wanted_attrs(detect_intents(s.get("question", ""))):
             system += "\n" + graph_facts.OTHER_CONDITIONS_RULE  # 자격 질문: 그 밖의 자격 조건도 한 문장 덧붙임
-        sources = fit_sources(system, s.get("question", ""), sources)
+        sources = fit_sources(system, ask(s), sources)
         messages = [{"role": "system", "content": system},
-                    {"role": "user", "content": f"<sources>{json.dumps(sources, ensure_ascii=False)}</sources>\n질문: {s.get('question', '')}"}]
+                    {"role": "user", "content": f"<sources>{json.dumps(sources, ensure_ascii=False)}</sources>\n질문: {ask(s)}"}]
         try:
             # 공고 질의 답변은 기본 9B로(2026-12-18 팀장 결정, 선택지 A: 파인튜닝 LoRA의 거절 약화). config/models.yaml answer_notice
             h = await router.open_stream("answer_notice", messages)
@@ -1721,6 +1773,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             # single: 첫머리가 ABSTAIN_MARK인지 가릴 때까지 받은 글을 붙잡아 둔다(가려지면 그때부터 평소처럼 문장으로 낸다)
             head: str | None = "" if single else None
             no_evidence = False
+            repeats, repeated = RepeatStop(), False
             try:
                 async with aclosing(h.tokens()) as tokens:
                     async for piece in tokens:
@@ -1736,8 +1789,11 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                         buf += piece
                         done, buf = split_sentences(buf, numbered=single_fix)
                         for sent in done:
+                            if repeats(sent):  # 같은 문장 되풀이: 생성을 그만 받고 여기까지로 마무리한다
+                                repeated, buf = True, ""
+                                break
                             _start(sent)
-                        if (blocked := await _drain(False)):
+                        if (blocked := await _drain(False)) or repeated:
                             break
                 if head is not None:  # 빈 답이거나 표지 앞부분만 오고 끝났다: 근거 없음으로 본다
                     no_evidence = True
@@ -1800,6 +1856,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 _flush()
             update: dict = {"answer_text": " ".join(shown), "provider": h.provider, "fallback_depth": h.fallback_depth,
                             "outcome": "answered", "tools_used": ["answer"]}
+            if repeated:
+                update["tools_used"] = [*update["tools_used"], "repeat_stopped"]
             if filled:  # 장애가 아니라 failures에 넣지 않는다(failure_log 오염 방지). 무엇을 보충했는지는 도구 이름에 남긴다
                 update["tools_used"] = [*update["tools_used"], "fill_missing:" + ",".join(filled)]
             if checking:
@@ -1897,8 +1955,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
     for name, fn in nodes:
         g.add_node(name, fn)
     g.add_node("meta", n_meta)
-    g.add_conditional_edges(START, meta_route, {"meta": "meta", "retrieve": "retrieve"})
+    g.add_node("brief", n_brief)
+    g.add_conditional_edges(START, meta_route, {"meta": "meta", "brief": "brief", "retrieve": "retrieve"})
     g.add_edge("meta", "reflect")
+    g.add_edge("brief", "reflect")
     g.add_edge("retrieve", "grade")
     if single:
         g.add_edge("grade", "expand" if expand else "refine")

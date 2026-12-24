@@ -19,7 +19,7 @@ from langgraph.graph import END, START, StateGraph
 
 from .. import templates
 from ..guard_check import ordered_check, output_checker
-from ..guards import garbled, sentence_guard, split_sentences
+from ..guards import RepeatStop, garbled, sentence_guard, split_sentences
 from ..llm import LLMError, LLMRouter
 
 PROMPT_VERSION = "definition-v0.1"
@@ -259,12 +259,14 @@ def build_definition(
         stats: dict[str, int] = {}
 
         async def sentences():
-            buf = ""
+            buf, repeats = "", RepeatStop()
             async with aclosing(h.tokens()) as tokens:
                 async for piece in tokens:
                     buf += piece
                     done, buf = split_sentences(buf)
                     for sent in done:
+                        if repeats(sent):
+                            return
                         yield sent + " "
             if buf.strip():
                 yield buf

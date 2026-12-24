@@ -57,7 +57,7 @@ EVENTS: dict[str, Event] = {
                         {**_AGENT, "text": "정의 원문(용어 질문일 때)", "review_status": "검수 상태",
                          "delegated_basis": "위임된 하위 법령"}),
     "retrieval": Event("공고 질의·그래프 질의", "검색 결과. 답보다 먼저 나간다",
-                       {"agent": _AGENT["agent"], "mode": "`hybrid`·`bm25`·`graph`·`metadata`·`intent`·`error`"},
+                       {"agent": _AGENT["agent"], "mode": "`hybrid`·`bm25`·`graph`·`metadata`·`brief`·`intent`·`error`"},
                        {"query": "검색에 쓴 글", "rewritten": "질의를 다시 썼나", "chunks": "찾은 원문 구역", "scope": "좁힌 공고 수",
                         "elapsed_ms": "걸린 시간(ms)", "error": "실패한 예외 이름", "graph_applied": "그래프 신호가 순위에 들어갔나",
                         "graph_source": "그래프 신호의 출처", "graph_error": "그래프 신호 실패 이름", "timings_ms": "검색 단계별 시간",

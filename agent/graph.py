@@ -29,6 +29,7 @@ from langgraph.graph import END, START, StateGraph
 from . import templates
 from .guard_check import ordered_check, output_checker
 from .guards import (
+    RepeatStop,
     asks_personal_eligibility,
     input_guard,
     normalize_citations,
@@ -133,12 +134,16 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
     내보내지 않는다(정규식 위반과 같다). 모델 장애면 그 문장은 정규식 결과만으로 낸다(stats["failed"]).
     """
     async def sentences():
-        buf = ""
+        buf, repeats = "", RepeatStop()
         async with aclosing(h.tokens()) as tokens:
             async for piece in tokens:
                 buf += piece
                 done, buf = split_sentences(buf)
                 for sent in done:
+                    if repeats(sent):  # 같은 문장 되풀이: 여기까지만 쓰고 생성을 그만 받는다
+                        if stats is not None:
+                            stats["repeat"] = 1
+                        return
                     yield normalize_citations(sent) + " "
             if buf.strip():
                 yield normalize_citations(buf)
@@ -529,6 +534,8 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
             update["tools_used"] = ["answer", "output_check:failed" if stats.get("failed") else "output_check"]
             if stats.get("failed"):
                 update["failures"] = {**update["failures"], "output_check": f"unavailable:{stats['failed']}"}
+        if stats.get("repeat"):  # 장애가 아니라 failures에 넣지 않고 도구 이름에만 남긴다
+            update["tools_used"] = [*update["tools_used"], "repeat_stopped"]
         if blocked:
             _emit("banner", code="OUTPUT_BLOCKED", text="설명 일부를 안전 문구로 바꿨습니다.")
             _emit("token", text=templates.render("OUTPUT_BLOCKED"), source="template")
