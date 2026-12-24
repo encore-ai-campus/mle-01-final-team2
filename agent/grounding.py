@@ -159,6 +159,12 @@ def weak_citation(sentence: str, cited_texts: list[str], min_terms: int = 3, max
     return total >= min_terms and found / total < max_ratio
 
 
+def from_title(sentence: str, titles: list[str], min_ratio: float = 0.5) -> bool:
+    """내용 낱말의 절반 이상이 공고명에 있는 문장("비대면 줌으로 진행하는 무료 특강입니다"). 공고명은 모든 근거 구역에 함께 넘긴다."""
+    found, total = support(sentence, " ".join(titles))
+    return total > 0 and found / total >= min_ratio
+
+
 def unsupported_uncited(sentence: str, all_texts: list[str], min_novel: int = 3) -> bool:
     """근거 표시 없는 문장: 넘긴 원문 어디에도 없는 내용 낱말이 min_novel개 이상이고 절반 넘게 원문에 없다(안내 문장 제외)."""
     if VERDICT_TALK.search(sentence) or GUIDE.search(sentence):
