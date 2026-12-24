@@ -94,8 +94,8 @@ jobs:
       - name: 자동 검수·공고 단위 자동 처리 시험
         run: |
           python -m pip install pytest
-          ruff check tools/auto_close.py tools/source_check.py tools/measure_auto_close.py tools/auto_close_vote.py tools/auto_regions.py tools/auto_basic.py tools/auto_table.py tools/auto_table_run.py tools/try_auto_basic.py tests/test_auto_close.py tests/test_auto_close_vote.py tests/test_auto_basic.py tests/test_auto_table.py tests/test_auto_table_verdict.py api/services/auto_table_verdict.py tests/test_source_check.py --select F,E9
-          python -m pytest -q tests/test_auto_close.py tests/test_auto_close_vote.py tests/test_auto_basic.py tests/test_auto_table.py tests/test_auto_table_verdict.py tests/test_source_check.py tests/test_auto_review.py tests/test_review_draft.py
+          ruff check tools/auto_close.py tools/source_check.py tools/measure_auto_close.py tools/auto_close_vote.py tools/auto_regions.py tools/auto_basic.py tools/auto_table.py tools/auto_table_run.py tools/try_auto_basic.py tests/test_auto_close.py tests/test_auto_close_vote.py tests/test_auto_basic.py tests/test_auto_table.py tests/test_auto_table_verdict.py api/services/auto_table_verdict.py tests/test_judgment_goldset.py tests/test_source_check.py --select F,E9
+          python -m pytest -q tests/test_auto_close.py tests/test_auto_close_vote.py tests/test_auto_basic.py tests/test_auto_table.py tests/test_auto_table_verdict.py tests/test_judgment_goldset.py tests/test_source_check.py tests/test_auto_review.py tests/test_review_draft.py
       - name: API 응답 형식 문서와 실제 응답 대조 시험
         run: |
           ruff check api/schemas tests/test_api_response_docs.py --select F,E9
