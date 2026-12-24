@@ -49,15 +49,24 @@ class RegionNormalizationFloorTest(unittest.TestCase):
     def test_main_resolver_floor(self):
         r = self.rep["resolvers"]["label_eval.resolve_region"]
         self.assertEqual(r["cases"], 56)
-        self.assertGreaterEqual(r["precision"], 0.9783)  # 46개 중 45개. 틀린 1개는 '광주시'
+        self.assertGreaterEqual(r["precision"], 1.0)
         self.assertGreaterEqual(r["recall"], 1.0)
-        self.assertGreaterEqual(r["ambiguity_abstain"], 0.875)  # 모호 8건 중 7건에서 확정하지 않음
+        self.assertGreaterEqual(r["ambiguity_abstain"], 1.0)
         self.assertGreaterEqual(r["unresolved_abstain"], 1.0)
 
-    def test_known_gap_is_only_gwangju_si(self):
-        # '광주시'는 경기도 광주시(4161000000)로 확정된다. 통합 전 광주광역시를 뜻하는 공고도 있어 모호해야 한다(알려진 차이)
-        wrong = {w["surface"] for w in self.rep["resolvers"]["label_eval.resolve_region"]["wrong"]}
-        self.assertLessEqual(wrong, {"광주시"})
+    def test_gwangju_si_needs_parent(self):
+        # '광주시'만으로는 경기도 광주시인지 통합 전 광주광역시인지 모른다
+        self.assertEqual(self.rep["resolvers"]["label_eval.resolve_region"]["wrong"], [])
+        self.assertEqual(label_eval.resolve_region("광주시"), (None, True))
+        self.assertEqual(label_eval.resolve_region("경기도 광주시"), ("REGION:4161000000", False))
+        self.assertEqual(label_eval.resolve_region("광주광역시"), ("REGION_GROUP:GWANGJU_OLD", False))
+        self.assertEqual(label_eval.resolve_region("제주시"), ("REGION:5011000000", False))
+
+    def test_old_full_names(self):
+        for full, short in (("전라남도", "전남"), ("전라북도", "전북"), ("전라남도 순천시", "전남 순천시"), ("전라북도 군산시", "전북 군산시")):
+            self.assertEqual(label_eval.resolve_region(full), label_eval.resolve_region(short), full)
+            self.assertFalse(label_eval.resolve_region(full)[1], full)
+        self.assertEqual(label_eval.resolve_region("전라도"), (None, True))  # 남도인지 북도인지 모른다
 
     def test_same_name_sigungu_never_forced_without_parent(self):
         for s in ("중구", "동구", "고성군", "남구", "서구", "강서구", "고성"):

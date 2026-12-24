@@ -25,6 +25,8 @@ SAT, UNSAT, UNK = "SATISFIED", "UNSATISFIED", "UNKNOWN"
 ELIGIBLE, NOT_ELIGIBLE, NEEDS_CHECK = "ELIGIBLE", "NOT_ELIGIBLE", "NEEDS_CHECK"
 SIZE_UNDER_SME = {"소기업", "중기업"}  # 중소기업기본법 제2조 제2항: 중소기업은 소기업과 중기업으로 구분(로컬 법령 원문)
 SUFFIX = ("특별자치시", "특별자치도", "특별시", "광역시", "시", "군", "구", "도")
+# 접미사를 떼도 약칭이 되지 않는 옛 이름('충청남도'는 그래프에 정식 이름으로 있다)
+OLD_FULL_NAME = {"전라남도": "전남", "전라북도": "전북"}
 
 _RG: RegionGraph | None = None
 
@@ -58,6 +60,7 @@ def resolve_region(text: str | None) -> tuple[str | None, bool]:
         # 상위 지역과 맞지 않는 하위 이름을 단독 이름으로 다시 해석하지 않는다.
         return None, True
     for tok in reversed(tokens):
+        tok = OLD_FULL_NAME.get(tok, tok)
         cands = [tok, re.sub("(" + "|".join(SUFFIX) + ")$", "", tok)]
         for c in cands:
             if not c:
@@ -68,6 +71,9 @@ def resolve_region(text: str | None) -> tuple[str | None, bool]:
             ids = [r for r in g.find_by_name(c) if g.nodes[r].get("level") in ("SIDO", "SIGUNGU", "GU")]
             if not ids and len(c) >= 2:
                 ids = [r for s in ("시", "군", "구") for r in g.find_by_name(c + s) if g.nodes[r].get("level") in ("SIGUNGU", "GU")]
+            # '광주시'만 있으면 경기도 광주시인지 옛 광주광역시인지 모른다. '경기도 광주시'처럼 상위 지역이 있으면 위에서 정해진다
+            if len(ids) == 1 and g.nodes[ids[0]].get("level") == "SIGUNGU" and tok != cands[1] and cands[1] in g.legacy_abbr:
+                return None, True
             if len(ids) == 1:
                 return ids[0], False
             if len(ids) > 1:

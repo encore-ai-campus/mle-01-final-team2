@@ -20,6 +20,7 @@
 | [0018](0018-unattended-pipeline.md) | 수집부터 적재까지 사람 승인 없이 돌린다 | 채택 |
 | [0019](0019-model-drafts-human-samples.md) | 본문 검수의 모델 초안은 사람을 돕는 데만 쓰고 판정에는 쓰지 않는다 | 채택 |
 | [0020](0020-close-notices-automatically.md) | 사람 대신 자동으로 공고를 처리하되 "신청 가능"은 내지 않는다 | 채택 |
+| [0021](0021-automatic-four-way-verdict.md) | 새 공고를 사람 없이 네 구분으로 판정한다 | 제안 |
 
 ## 설계서에만 있는 번호
 
