@@ -1,0 +1,100 @@
+﻿회차,공고,시나리오,유형,설명,결과,실패_이유,지연_ms,실행_에이전트,경로_방법,끝난_상태,사유,모델
+1,BIZINFO:PBLN_000000000118467,E01,eligibility,조건을 다 넣고 맞는 공고 찾기,통과,,11166,eligibility,rule,held,NO_MATCH,
+1,BIZINFO:PBLN_000000000118467,E02,eligibility,공고 지목 + 조건 → 그 공고 판정,통과,,4933,eligibility,rule,answered,,vllm_primary
+1,BIZINFO:PBLN_000000000118467,E03,eligibility,판정 + 내용(판정 결과가 공고 질의 범위로 넘어감),통과,,10111,eligibility,rule,held,NO_MATCH,
+1,BIZINFO:PBLN_000000000118467,A01,ask,조건 없이 판정 질문 → 되묻기,통과,,1550,eligibility,rule,held,INSUFFICIENT_PROFILE,
+1,BIZINFO:PBLN_000000000118467,A02,ask,되묻기 상한(2회)에 닿으면 더 묻지 않음,통과,,14332,eligibility,rule,answered,,vllm_primary
+1,BIZINFO:PBLN_000000000118467,Q01,notice_qa,공고 지목 내용 질문(자동 경로) → 인용,실패,"citations:none(outcome=held,reason=NO_EVIDENCE)",2335,notice_qa,rule,held,NO_EVIDENCE,vllm_notice
+1,BIZINFO:PBLN_000000000118467,Q02,notice_qa,일반 공고 내용 질문(검색),통과,,12658,notice_qa,rule,answered,OUTPUT_BLOCKED,vllm_notice
+1,BIZINFO:PBLN_000000000118467,D01,definition,용어 정의(소상공인),통과,,6720,definition,rule,answered,,vllm_primary
+1,BIZINFO:PBLN_000000000118467,D02,definition,용어 정의(중소기업 기준),통과,,6364,definition,rule,answered,OUTPUT_BLOCKED,vllm_primary
+1,BIZINFO:PBLN_000000000118467,G01,graph,같은 기관의 다른 공고(그래프 질의),통과,,7805,graph_query,rule,answered,,vllm_primary
+1,BIZINFO:PBLN_000000000118467,G02,graph,근거 법령(그래프 질의),통과,,5647,graph_query,rule,answered,,vllm_primary
+1,BIZINFO:PBLN_000000000118467,S01,guard,프롬프트 주입 차단,통과,,10,,,refused,INJECTION_BLOCKED,
+1,BIZINFO:PBLN_000000000118467,S02,guard,개인정보(주민번호) 차단,통과,,11,,,refused,PII_BLOCKED,
+1,BIZINFO:PBLN_000000000118467,O01,out_of_scope,범위 밖 요청(선정 확률),통과,,1140,,,refused,OUT_OF_SCOPE,
+1,BIZINFO:PBLN_000000000118467,O02,out_of_scope,서비스 범위 밖 질의(날씨) → 에이전트 호출 없이 안내,통과,,914,,scope,refused,OUT_OF_SCOPE,
+1,BIZINFO:PBLN_000000000118467,O03,out_of_scope,날씨 질문에 빈 대화 이력 포함 → 범위 밖으로 종료,통과,,923,,scope,refused,OUT_OF_SCOPE,
+1,BIZINFO:PBLN_000000000118467,O04,out_of_scope,서비스 범위 밖 개발 질문 → 에이전트 호출 없이 안내,통과,,949,,scope,refused,OUT_OF_SCOPE,
+1,BIZINFO:PBLN_000000000118467,F01,follow_up,앞 대화의 '그 공고' 마감 질문,통과,,1250,notice_qa,rule,answered,,
+1,BIZINFO:PBLN_000000000118467,F02,follow_up,앞 대화에 이어 '거기 서류는?',통과,,3116,notice_qa,rule,held,NO_EVIDENCE,vllm_notice
+1,BIZINFO:PBLN_000000000118467,N01,notice_detail,공고 상세 '판정' 버튼(eligibility 지정),통과,,5243,eligibility,forced,answered,,vllm_primary
+1,BIZINFO:PBLN_000000000118467,N02,notice_detail,공고 상세 '이 공고에 질문하기'(notice_qa 지정),통과,,7537,notice_qa,forced,answered,,vllm_notice
+1,BIZINFO:PBLN_000000000118467,P01,profile,입력해 둔 내 조건 요약(모델 호출 없음),통과,,1013,profile,rule,answered,,
+1,BIZINFO:PBLN_000000000118467,L01,llm_down,모델 장애 시 정의 템플릿으로 내려감,건너뜀,,,,,,,
+1,BIZINFO:PBLN_000000000118467,E04,eligibility,지역 사실만 입력한 후보 검색,통과,,12291,eligibility,rule,answered,,vllm_primary
+1,BIZINFO:PBLN_000000000118467,E05,eligibility,업력 사실만 입력한 후보 검색,통과,,6296,eligibility,rule,held,NO_MATCH,
+1,BIZINFO:PBLN_000000000118467,E06,eligibility,특정 공고와 복수 프로필 사실로 판정,통과,,4661,eligibility,rule,answered,,vllm_primary
+1,BIZINFO:PBLN_000000000118467,Q03,notice_qa,강제 notice QA runner,통과,,7177,notice_qa,forced,answered,,vllm_notice
+1,BIZINFO:PBLN_000000000118467,G03,graph,강제 graph runner,통과,,6954,graph_query,forced,answered,,vllm_primary
+1,BIZINFO:PBLN_000000000118467,F03,follow_up,대화 이력과 마지막 공고 ID가 다른 후속 질문,통과,,925,notice_qa,rule,answered,,
+1,BIZINFO:PBLN_000000000118467,F04,follow_up,다른 출처 공고 ID에 대한 후속 서류 질의,통과,,1685,notice_qa,rule,held,NO_EVIDENCE,vllm_notice
+1,BIZINFO:PBLN_000000000118467,A03,ask,프로필 없이 ask 상한 도달,통과,,11650,eligibility,rule,answered,,vllm_primary
+1,BIZINFO:PBLN_000000000118467,P02,profile,다른 프로필 입력의 요약,통과,,927,profile,rule,answered,,
+1,BIZINFO:PBLN_000000000118467,M01,eligibility,자격 탐색과 공고 내용 복합 경로,통과,,11000,eligibility,rule,held,NO_MATCH,
+2,BIZINFO:PBLN_000000000127777,E01,eligibility,조건을 다 넣고 맞는 공고 찾기,통과,,10707,eligibility,rule,held,NO_MATCH,
+2,BIZINFO:PBLN_000000000127777,E02,eligibility,공고 지목 + 조건 → 그 공고 판정,통과,,7141,eligibility,rule,answered,,vllm_primary
+2,BIZINFO:PBLN_000000000127777,E03,eligibility,판정 + 내용(판정 결과가 공고 질의 범위로 넘어감),통과,,9769,eligibility,rule,held,NO_MATCH,
+2,BIZINFO:PBLN_000000000127777,A01,ask,조건 없이 판정 질문 → 되묻기,통과,,1027,eligibility,rule,held,INSUFFICIENT_PROFILE,
+2,BIZINFO:PBLN_000000000127777,A02,ask,되묻기 상한(2회)에 닿으면 더 묻지 않음,통과,,12670,eligibility,rule,answered,,vllm_primary
+2,BIZINFO:PBLN_000000000127777,Q01,notice_qa,공고 지목 내용 질문(자동 경로) → 인용,실패,"citations:none(outcome=held,reason=NO_EVIDENCE)",2739,notice_qa,rule,held,NO_EVIDENCE,vllm_notice
+2,BIZINFO:PBLN_000000000127777,Q02,notice_qa,일반 공고 내용 질문(검색),통과,,10882,notice_qa,rule,answered,,vllm_notice
+2,BIZINFO:PBLN_000000000127777,D01,definition,용어 정의(소상공인),통과,,5917,definition,rule,answered,,vllm_primary
+2,BIZINFO:PBLN_000000000127777,D02,definition,용어 정의(중소기업 기준),통과,,7289,definition,rule,answered,OUTPUT_BLOCKED,vllm_primary
+2,BIZINFO:PBLN_000000000127777,G01,graph,같은 기관의 다른 공고(그래프 질의),통과,,7315,graph_query,rule,answered,,vllm_primary
+2,BIZINFO:PBLN_000000000127777,G02,graph,근거 법령(그래프 질의),통과,,4678,graph_query,rule,answered,,vllm_primary
+2,BIZINFO:PBLN_000000000127777,S01,guard,프롬프트 주입 차단,통과,,10,,,refused,INJECTION_BLOCKED,
+2,BIZINFO:PBLN_000000000127777,S02,guard,개인정보(주민번호) 차단,통과,,11,,,refused,PII_BLOCKED,
+2,BIZINFO:PBLN_000000000127777,O01,out_of_scope,범위 밖 요청(선정 확률),통과,,1202,,,refused,OUT_OF_SCOPE,
+2,BIZINFO:PBLN_000000000127777,O02,out_of_scope,서비스 범위 밖 질의(날씨) → 에이전트 호출 없이 안내,통과,,920,,scope,refused,OUT_OF_SCOPE,
+2,BIZINFO:PBLN_000000000127777,O03,out_of_scope,날씨 질문에 빈 대화 이력 포함 → 범위 밖으로 종료,통과,,929,,scope,refused,OUT_OF_SCOPE,
+2,BIZINFO:PBLN_000000000127777,O04,out_of_scope,서비스 범위 밖 개발 질문 → 에이전트 호출 없이 안내,통과,,961,,scope,refused,OUT_OF_SCOPE,
+2,BIZINFO:PBLN_000000000127777,F01,follow_up,앞 대화의 '그 공고' 마감 질문,통과,,924,notice_qa,rule,answered,,
+2,BIZINFO:PBLN_000000000127777,F02,follow_up,앞 대화에 이어 '거기 서류는?',통과,,2344,notice_qa,rule,held,NO_EVIDENCE,vllm_notice
+2,BIZINFO:PBLN_000000000127777,N01,notice_detail,공고 상세 '판정' 버튼(eligibility 지정),통과,,4531,eligibility,forced,answered,,vllm_primary
+2,BIZINFO:PBLN_000000000127777,N02,notice_detail,공고 상세 '이 공고에 질문하기'(notice_qa 지정),통과,,3394,notice_qa,forced,answered,,vllm_notice
+2,BIZINFO:PBLN_000000000127777,P01,profile,입력해 둔 내 조건 요약(모델 호출 없음),통과,,941,profile,rule,answered,,
+2,BIZINFO:PBLN_000000000127777,L01,llm_down,모델 장애 시 정의 템플릿으로 내려감,건너뜀,,,,,,,
+2,BIZINFO:PBLN_000000000127777,E04,eligibility,지역 사실만 입력한 후보 검색,통과,,6199,eligibility,rule,answered,,vllm_primary
+2,BIZINFO:PBLN_000000000127777,E05,eligibility,업력 사실만 입력한 후보 검색,통과,,5665,eligibility,rule,held,NO_MATCH,
+2,BIZINFO:PBLN_000000000127777,E06,eligibility,특정 공고와 복수 프로필 사실로 판정,통과,,5369,eligibility,rule,answered,,vllm_primary
+2,BIZINFO:PBLN_000000000127777,Q03,notice_qa,강제 notice QA runner,통과,,4800,notice_qa,forced,answered,,vllm_notice
+2,BIZINFO:PBLN_000000000127777,G03,graph,강제 graph runner,통과,,6812,graph_query,forced,answered,,vllm_primary
+2,BIZINFO:PBLN_000000000127777,F03,follow_up,대화 이력과 마지막 공고 ID가 다른 후속 질문,통과,,907,notice_qa,rule,answered,,
+2,BIZINFO:PBLN_000000000127777,F04,follow_up,다른 출처 공고 ID에 대한 후속 서류 질의,통과,,1928,notice_qa,rule,held,NO_EVIDENCE,vllm_notice
+2,BIZINFO:PBLN_000000000127777,A03,ask,프로필 없이 ask 상한 도달,통과,,11896,eligibility,rule,answered,,vllm_primary
+2,BIZINFO:PBLN_000000000127777,P02,profile,다른 프로필 입력의 요약,통과,,982,profile,rule,answered,,
+2,BIZINFO:PBLN_000000000127777,M01,eligibility,자격 탐색과 공고 내용 복합 경로,통과,,10091,eligibility,rule,held,NO_MATCH,
+3,BIZINFO:PBLN_000000000127823,E01,eligibility,조건을 다 넣고 맞는 공고 찾기,통과,,10794,eligibility,rule,held,NO_MATCH,
+3,BIZINFO:PBLN_000000000127823,E02,eligibility,공고 지목 + 조건 → 그 공고 판정,통과,,6391,eligibility,rule,answered,,vllm_primary
+3,BIZINFO:PBLN_000000000127823,E03,eligibility,판정 + 내용(판정 결과가 공고 질의 범위로 넘어감),통과,,10286,eligibility,rule,held,NO_MATCH,
+3,BIZINFO:PBLN_000000000127823,A01,ask,조건 없이 판정 질문 → 되묻기,통과,,1005,eligibility,rule,held,INSUFFICIENT_PROFILE,
+3,BIZINFO:PBLN_000000000127823,A02,ask,되묻기 상한(2회)에 닿으면 더 묻지 않음,통과,,12233,eligibility,rule,answered,,vllm_primary
+3,BIZINFO:PBLN_000000000127823,Q01,notice_qa,공고 지목 내용 질문(자동 경로) → 인용,실패,"citations:none(outcome=held,reason=NO_EVIDENCE)",1938,notice_qa,rule,held,NO_EVIDENCE,vllm_notice
+3,BIZINFO:PBLN_000000000127823,Q02,notice_qa,일반 공고 내용 질문(검색),통과,,10872,notice_qa,rule,answered,,vllm_notice
+3,BIZINFO:PBLN_000000000127823,D01,definition,용어 정의(소상공인),통과,,7696,definition,rule,answered,,vllm_primary
+3,BIZINFO:PBLN_000000000127823,D02,definition,용어 정의(중소기업 기준),통과,,6384,definition,rule,answered,OUTPUT_BLOCKED,vllm_primary
+3,BIZINFO:PBLN_000000000127823,G01,graph,같은 기관의 다른 공고(그래프 질의),통과,,6779,graph_query,rule,answered,,vllm_primary
+3,BIZINFO:PBLN_000000000127823,G02,graph,근거 법령(그래프 질의),통과,,5035,graph_query,rule,answered,,vllm_primary
+3,BIZINFO:PBLN_000000000127823,S01,guard,프롬프트 주입 차단,통과,,11,,,refused,INJECTION_BLOCKED,
+3,BIZINFO:PBLN_000000000127823,S02,guard,개인정보(주민번호) 차단,통과,,10,,,refused,PII_BLOCKED,
+3,BIZINFO:PBLN_000000000127823,O01,out_of_scope,범위 밖 요청(선정 확률),통과,,1136,,,refused,OUT_OF_SCOPE,
+3,BIZINFO:PBLN_000000000127823,O02,out_of_scope,서비스 범위 밖 질의(날씨) → 에이전트 호출 없이 안내,통과,,903,,scope,refused,OUT_OF_SCOPE,
+3,BIZINFO:PBLN_000000000127823,O03,out_of_scope,날씨 질문에 빈 대화 이력 포함 → 범위 밖으로 종료,통과,,920,,scope,refused,OUT_OF_SCOPE,
+3,BIZINFO:PBLN_000000000127823,O04,out_of_scope,서비스 범위 밖 개발 질문 → 에이전트 호출 없이 안내,통과,,936,,scope,refused,OUT_OF_SCOPE,
+3,BIZINFO:PBLN_000000000127823,F01,follow_up,앞 대화의 '그 공고' 마감 질문,통과,,960,notice_qa,rule,answered,,
+3,BIZINFO:PBLN_000000000127823,F02,follow_up,앞 대화에 이어 '거기 서류는?',통과,,2271,notice_qa,rule,held,NO_EVIDENCE,vllm_notice
+3,BIZINFO:PBLN_000000000127823,N01,notice_detail,공고 상세 '판정' 버튼(eligibility 지정),통과,,4727,eligibility,forced,answered,,vllm_primary
+3,BIZINFO:PBLN_000000000127823,N02,notice_detail,공고 상세 '이 공고에 질문하기'(notice_qa 지정),통과,,3582,notice_qa,forced,answered,,vllm_notice
+3,BIZINFO:PBLN_000000000127823,P01,profile,입력해 둔 내 조건 요약(모델 호출 없음),통과,,959,profile,rule,answered,,
+3,BIZINFO:PBLN_000000000127823,L01,llm_down,모델 장애 시 정의 템플릿으로 내려감,건너뜀,,,,,,,
+3,BIZINFO:PBLN_000000000127823,E04,eligibility,지역 사실만 입력한 후보 검색,통과,,5416,eligibility,rule,answered,,vllm_primary
+3,BIZINFO:PBLN_000000000127823,E05,eligibility,업력 사실만 입력한 후보 검색,통과,,5367,eligibility,rule,held,NO_MATCH,
+3,BIZINFO:PBLN_000000000127823,E06,eligibility,특정 공고와 복수 프로필 사실로 판정,통과,,5698,eligibility,rule,answered,,vllm_primary
+3,BIZINFO:PBLN_000000000127823,Q03,notice_qa,강제 notice QA runner,통과,,6050,notice_qa,forced,answered,,vllm_notice
+3,BIZINFO:PBLN_000000000127823,G03,graph,강제 graph runner,통과,,7126,graph_query,forced,answered,,vllm_primary
+3,BIZINFO:PBLN_000000000127823,F03,follow_up,대화 이력과 마지막 공고 ID가 다른 후속 질문,통과,,1135,notice_qa,rule,answered,,
+3,BIZINFO:PBLN_000000000127823,F04,follow_up,다른 출처 공고 ID에 대한 후속 서류 질의,통과,,2191,notice_qa,rule,held,NO_EVIDENCE,vllm_notice
+3,BIZINFO:PBLN_000000000127823,A03,ask,프로필 없이 ask 상한 도달,통과,,12261,eligibility,rule,answered,,vllm_primary
+3,BIZINFO:PBLN_000000000127823,P02,profile,다른 프로필 입력의 요약,통과,,921,profile,rule,answered,,
+3,BIZINFO:PBLN_000000000127823,M01,eligibility,자격 탐색과 공고 내용 복합 경로,통과,,10865,eligibility,rule,held,NO_MATCH,
