@@ -122,9 +122,32 @@ API(FastAPI) ── /metrics(Bearer METRICS_TOKEN) ──► Alloy(같은 서버
 
 **알림 적용(사용자가 한다).** §4의 4번과 같은 방법으로 `alert-rules.json`을 넣는다. 규칙 묶음 전체를 바꾸므로 Grafana 화면에서 직접 고친 문턱이 있으면 파일에 먼저 옮긴다.
 
-## 8. 변경 이력
+## 8. 요청별 비용(2026-12-24)
+
+사용자가 챗봇에 묻거나 신청 문서 초안을 부를 때마다 모델 비용을 어림해 한 줄로 남긴다. 코드는 `api/core/cost.py`, 단가는 `config/models.yaml`의 `pricing`이다.
+
+| 항목 | 내용 |
+|---|---|
+| 남는 곳 | 서버 `data/reviews/request_cost.jsonl`(운영에서만 켜짐, 20MB를 넘으면 `.1`로 넘긴다), 지표 `jiwongak_request_cost_usd_total{feature,kind}`·`jiwongak_request_cost_requests_total{feature,priced}` |
+| 한 줄에 든 것 | 시각, 임의 번호, 기능, 에이전트, 결과, 걸린 시간, 호출 수, 토큰, GPU 초, 비용(자체 호스팅·외부) |
+| 넣지 않는 것 | 질문, 답, 공고 번호, 사용자 ID |
+| 자체 호스팅 모델 | 그 요청에서 모델이 돌던 시간 × 시간당 $0.29(A5000). 겹쳐 돈 호출은 한 번만 센다 |
+| 외부 모델(gpt-6-luna) | 토큰 × 단가. 캐시 할인은 빼지 않아 실제보다 크거나 같다 |
+| 단가나 토큰을 모를 때 | 0으로 치지 않고 `priced=false`로 표시하고 평균에서 뺀다 |
+
+보는 법(서버에서):
+
+```bash
+export API_IMAGE="$(cat .deploy_image)"
+docker compose --env-file .env -f deploy/aws/docker-compose.yml exec -T api python -m tools.request_cost
+```
+
+**이 값은 청구서가 아니다.** 요청이 없을 때도 나가는 GPU 대여료, EC2, CPU 임베딩, 실패해서 버린 호출은 들어 있지 않다. 여러 요청이 몰리면 GPU를 나눠 쓴 몫을 빼지 않아 크게 나온다. 답이 끝나기 전에 연결이 끊긴 채팅은 남지 않는다. 공고 수집에서 쓰는 모델 비용도 여기에 없다.
+
+## 9. 변경 이력
 
 | 일자 | 내용 |
 |---|---|
 | 2026-12-02 | 처음 작성. 관리자 모니터링 화면·`GET /api/admin/monitoring`·`GRAFANA_DASHBOARD_URL`/`GRAFANA_EMBED_URL` |
 | 2026-12-22 | §7 장애 복구 지표, 알림 9개, `/health/live`·`/health/ready` 추가 |
+| 2026-12-24 | §8 요청별 비용 기록 추가 |

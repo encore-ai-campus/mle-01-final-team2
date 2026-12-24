@@ -3,6 +3,7 @@
 - HTTP: 요청 수·지연(라우트 템플릿 단위, 예: `/api/eligibility/{notice_id}`. 실제 ID는 넣지 않아 라벨 수가 늘지 않는다)
 - 판정: 사용자에게 돌려준 공고별 판정 수(`jiwongak_verdicts_total{verdict}`)
 - 채팅: 응답 결과 수(`jiwongak_chat_outcomes_total{agent,outcome,reason}`). 근거 없음 거절(reason=NO_EVIDENCE) 비율을 본다(2026-12-04, 기준값 0.56 지켜보기)
+- 비용: 요청별 모델 비용 어림(`jiwongak_request_cost_usd_total{feature,kind}`, cost.py)
 - 데이터: 출처별 수집 후 지난 시간, 열린 공고 수·전체 공고 수, 정리층 스냅숏 날짜. 엔진이 이미 올라와 있을 때만 낸다(지표 때문에 엔진을 올리지 않는다)
 - 외부 의존: 모델 예비 전환·BM25 전환·Neo4j·Supabase 실패(dependency_metrics.py), 차단기·벡터 색인·준비 상태
 - 서버: 디스크·메모리·예약 작업·적재 미완료(host_metrics.py)
@@ -100,6 +101,10 @@ class Metrics:
         self.verdicts = Counter("jiwongak_verdicts_total", "응답한 공고별 판정 수", ["verdict"], registry=self.registry)
         self.chat = Counter("jiwongak_chat_outcomes_total", "채팅 응답 결과 수(마지막 에이전트·결과·사유)", ["agent", "outcome", "reason"],
                             registry=self.registry)
+        self.cost = Counter("jiwongak_request_cost_usd_total", "모델 비용 어림(USD). 단가는 config/models.yaml pricing", ["feature", "kind"],
+                            registry=self.registry)
+        self.cost_requests = Counter("jiwongak_request_cost_requests_total", "비용을 센 요청 수(priced=no: 단가나 토큰을 모르는 호출이 있음)",
+                                     ["feature", "priced"], registry=self.registry)
         for c in (*COUNTERS, *([collector] if collector is not None else []), *extra):
             self.registry.register(c)
 
@@ -116,6 +121,11 @@ class Metrics:
         agents = done.get("agents") or []
         agent = str(agents[-1]) if agents else "none"
         self.chat.labels(agent[:40], str(done.get("outcome") or "unknown")[:40], str(done.get("reason_code") or "none")[:60]).inc()
+
+    def count_cost(self, row: dict) -> None:
+        self.cost_requests.labels(row["feature"], "yes" if row["priced"] else "no").inc()
+        self.cost.labels(row["feature"], "self_hosted").inc(row["usd_self_hosted"])
+        self.cost.labels(row["feature"], "external").inc(row["usd_external"])
 
     def render(self) -> bytes:
         return generate_latest(self.registry)

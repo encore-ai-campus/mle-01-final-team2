@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     # 오류 제보 저장소: file(서버 파일만, 기본) / supabase(파일 + error_reports 표). 표를 먼저 만든다(20261222000000_error_reports.sql). 팀 검토 전
     report_store: Literal["file", "supabase"] = Field(default="file", validation_alias="REPORT_STORE")
 
+    # 요청별 비용 기록(api/core/cost.py → data/reviews/request_cost.jsonl). 비우면 운영(prod)에서만 쓴다. 질문·사용자는 남기지 않는다
+    request_cost_log: bool | None = Field(default=None, validation_alias="REQUEST_COST_LOG")
+
     # Neo4j Aura(기존 .env 이름)
     neo4j_uri: str | None = _env("NEO4J_URI")
     neo4j_user: str | None = _env("NEO4J_USERNAME", "NEO4J_USER")
@@ -76,6 +79,11 @@ class Settings(BaseSettings):
     # OpenAI API(기본 모델). 사용자 결정(2026-12-02, 팀 검토 전): 키가 있으면 기본으로 쓰고 vLLM이 연결돼 있으면 vLLM 먼저(config/models.yaml)
     openai_api_key: SecretStr | None = _env("OPENAI_API_KEY")
     openai_model: str = Field(default="gpt-6-luna", validation_alias="OPENAI_MODEL")
+
+    @field_validator("request_cost_log", mode="before")
+    @classmethod
+    def _blank_is_default(cls, v):
+        return None if isinstance(v, str) and not v.strip() else v
 
     @field_validator("supabase_url")
     @classmethod
