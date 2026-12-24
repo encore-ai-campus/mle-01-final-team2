@@ -150,6 +150,15 @@ def test_form_fields_can_only_hold_back(text, facts, verdict):
     assert r["verdict"] == verdict and not basic_conditions_met(r)
 
 
+def test_nothing_checked_is_basic_unless_a_form_field_was():
+    """글에서 확인한 조건이 없으면 기본 충족. 신청 양식 항목에서 확인한 것이 있으면 조건 충족이다."""
+    judge = Fake(at.BASIC, [at.UNCHECKED])
+    r = local.result(BASE, judge, None)
+    assert r["verdict"] == "NEEDS_CHECK" and basic_conditions_met(r) and r["individual"] == [at.UNCHECKED]
+    assert local.result(BASE, judge, None, (False, [form("SATISFIED")], []))["verdict"] == "ELIGIBLE"
+    assert not basic_conditions_met(local.result(BASE, judge, None, (False, [form("SATISFIED")], [form("UNKNOWN")])))
+
+
 def test_age_field_with_every_adult_age_is_not_a_condition():
     ages = lambda *x: {"value": {"ranges": list(x)}}  # noqa: E731
     assert local._any_adult(ages((0, 20), (20, 40), (40, 200))) and local._any_adult(ages((20, 40), (40, 200)))

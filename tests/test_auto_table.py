@@ -100,6 +100,14 @@ def test_owner_address_elsewhere_asks():
     assert verdict(text, table([c("other", text)]), "대구광역시") == "확인필요"
 
 
+def test_full_pass_needs_a_checked_condition():
+    text = "의료기기 기업 또는 의료기기 시장 진출을 희망하는 기업, 부산광역시 소재"
+    wish = [[c("other", "의료기기 기업")], [c("other", "의료기기 시장 진출을 희망하는 기업", when="future_or_wish")]]
+    assert judge(text, table(tracks=wish)) == ("기본충족", [at.UNCHECKED])
+    assert judge("기업 누구나", table([c("other", "기업 누구나", when="formality")])) == ("기본충족", [at.UNCHECKED])
+    assert verdict(text, table([BUSAN], wish)) == "충족"  # 지역을 확인했다
+
+
 def test_basic_pass_always_says_what_to_check():
     good = table([BUSAN])
     assert judge("부산광역시 소재 기업", [good, good, table()]) == ("기본충족", ["세 번 읽은 결과가 서로 달라 신청 대상을 공고에서 확인"])

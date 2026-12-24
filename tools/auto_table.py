@@ -35,6 +35,7 @@ SHORT = {"충청북도": "충북", "충청남도": "충남", "전라북도": "�
 KINDS = [*FIELD, "other"]
 HOME = re.compile("주민등록|거주|주소")
 TITLE_NOTE = "공고 제목의 지역이 사업장 지역과 다름. 지역 제한이 있는지 공고에서 확인"
+UNCHECKED = "입력한 정보로 확인한 조건이 없음. 신청 대상에 맞는지 공고에서 확인"
 WHEN = ["now", "future_or_wish", "after_selection", "formality"]
 LIVES = re.compile("주민등록|거주")
 DUE = re.compile(r"(?:협약|계약|합격|선정)[^.]{0,8}일\s*(?:현재\s*)?기준")  # '최종 합격자 협약일 기준'
@@ -286,7 +287,11 @@ class Judge:
         """(결론, 까닭, 표마다의 look 결과). 화면에 쓸 look을 다시 계산하지 않게 함께 준다."""
         done: dict = {}
         looks = [self.look(k, p, done) for k in range(len(self.reads))]
-        return (*self._vote([x[:2] for x in looks], p), looks)
+        v, why = self._vote([x[:2] for x in looks], p)
+        # '의료기기 기업 또는 진출 희망 기업'처럼 희망·예정인 갈래는 따질 조건이 없어 누구나 충족이 된다. 입력값으로 확인한 조건이 하나도 없으면 직접 확인하게 한다(사용자 결정 2026-12-24)
+        if v == OK and not any(c["status"] == ev.SAT for x in looks for c in x[2]):
+            v, why = BASIC, [UNCHECKED]
+        return v, why, looks
 
     def _vote(self, said: list[tuple[str, list[str]]], p: ev.Profile) -> tuple[str, list[str]]:
         """세 벌이 모두 같을 때만 '미충족'과 '조건 충족'을 낸다. 두 벌이 통과이고 미충족이 없으면 '기본 조건 충족'."""

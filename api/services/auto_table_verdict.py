@@ -46,6 +46,8 @@ def result(base: dict, judge, prof, facts: tuple = (False, [], [])) -> dict:
     from tools import auto_table as at
 
     v, why, looks = judge.decide(prof)
+    if why == [at.UNCHECKED] and facts[1]:  # 글에는 확인한 조건이 없어도 신청 양식 항목에서 확인했다
+        v, why = at.OK, []
     shown = next((x[2] for x in looks if x[0] == v), [])
     conds = []
     for n, c in enumerate(shown):
