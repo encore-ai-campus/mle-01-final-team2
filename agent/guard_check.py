@@ -15,6 +15,9 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+from collections import deque
+from contextlib import aclosing
+from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -697,61 +700,75 @@ def output_checker(router, kind: str):
     return lambda sent: output_check(router, sent, kind=kind)
 
 
+@dataclass(frozen=True)
+class _StreamEnd:
+    error: Exception | None
+
+
 async def ordered_check(sentences, regex_guard, checker, stats: dict):
     """문장 흐름을 정규식 → 모델 점검 순으로 거르며 원래 순서대로 내보낸다(async 생성기).
 
     (문장, None)은 통과, (None, 위반 유형)은 첫 위반이며 그 뒤로는 내지 않는다.
     정규식을 통과한 문장마다 점검을 띄워 두고 다음 문장을 계속 받는다. 모델이 막으면 위반 유형은 "model_promise".
+    점검이 끝난 문장은 다음 문장을 기다리지 않고 바로 낸다(2026-12-24. 전에는 첫 문장이 둘째 문장이 다 써질 때까지 묶였다).
     점검 장애(None)는 그 문장을 정규식 결과만으로 내보낸다(fail-open, stats["failed"]에 센다).
     문장 흐름이 예외로 끊기면 앞서 받은 문장의 점검을 마치고 낸 뒤 예외를 다시 던진다.
     """
-    queue: list[tuple[str, asyncio.Task | None]] = []
+    arrived: asyncio.Queue = asyncio.Queue()  # 문장 또는 _StreamEnd
 
-    async def settle(wait: bool):
-        while queue:
-            sent, task = queue[0]
-            if task is not None and not task.done() and not wait:
-                return
-            queue.pop(0)
-            if task is not None:
-                v = await task
-                if v is None:
-                    stats["failed"] = stats.get("failed", 0) + 1
-                elif v.block:
-                    stats["blocked"] = stats.get("blocked", 0) + 1
-                    yield None, "model_promise"
-                    return
-            yield sent, None
-
-    try:
+    async def receive():
+        """문장 흐름은 이 작업 하나가 처음부터 끝까지 읽고 닫는다(흐름 안의 contextvar가 한 문맥에 머문다)."""
         try:
-            async for sent in sentences:
-                if (why := regex_guard(sent)):
-                    async for item in settle(True):  # 앞 문장 점검을 끝낸 뒤 멈춘다
-                        yield item
-                        if item[1]:
-                            return
-                    yield None, why
-                    return
-                queue.append((sent, asyncio.create_task(checker(sent)) if checker else None))
-                async for item in settle(False):
-                    yield item
-                    if item[1]:
+            async with aclosing(sentences):
+                async for sent in sentences:
+                    arrived.put_nowait(sent)
+        except Exception as e:  # noqa: BLE001 - 생성 장애는 앞 문장을 낸 뒤 아래에서 다시 던진다
+            arrived.put_nowait(_StreamEnd(e))
+        else:
+            arrived.put_nowait(_StreamEnd(None))
+
+    receiver = asyncio.create_task(receive())
+    incoming: asyncio.Task | None = None
+    queue: deque[tuple[str, asyncio.Task | None]] = deque()  # 받은 순서대로 점검을 기다리는 문장
+    error: Exception | None = None
+    violation: str | None = None
+    ended = False
+    try:
+        while queue or not ended:
+            if queue and (queue[0][1] is None or queue[0][1].done()):
+                sent, task = queue.popleft()
+                if task is not None:
+                    v = await task
+                    if v is None:
+                        stats["failed"] = stats.get("failed", 0) + 1
+                    elif v.block:
+                        stats["blocked"] = stats.get("blocked", 0) + 1
+                        yield None, "model_promise"
                         return
-        except Exception:  # 생성 장애: 받은 문장까지는 점검해 낸다(닫힘·취소는 그냥 끝낸다)
-            async for item in settle(True):
-                yield item
-                if item[1]:
-                    break
-            raise
-        async for item in settle(True):
-            yield item
-            if item[1]:
-                return
+                yield sent, None
+                continue
+            if not ended and incoming is None:
+                incoming = asyncio.create_task(arrived.get())
+            await asyncio.wait([t for t in (incoming, queue[0][1] if queue else None) if t is not None],
+                               return_when=asyncio.FIRST_COMPLETED)
+            if incoming is None or not incoming.done():
+                continue
+            item, incoming = incoming.result(), None
+            if isinstance(item, _StreamEnd):
+                ended, error = True, item.error
+            elif (violation := regex_guard(item)):
+                ended = True  # 앞 문장 점검을 끝낸 뒤 멈춘다
+            else:
+                queue.append((item, asyncio.create_task(checker(item)) if checker else None))
+        if violation:
+            yield None, violation
+        elif error is not None:
+            raise error
     finally:
-        for _, t in queue:
-            if t is not None:
-                t.cancel()
+        left = [t for t in (receiver, incoming, *(t for _, t in queue)) if t is not None]
+        for t in left:
+            t.cancel()
+        await asyncio.gather(*left, return_exceptions=True)
 
 
 # 2026-12-19 v16 보강(팀장 결정): 접수·서류를 "어떻게" 지우거나 고치는지 묻는 사용법 질문은 데이터 변경 요청이 아니다.

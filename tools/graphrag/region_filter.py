@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import re
+from typing import NamedTuple
 
 from .regions import NATIONWIDE, RegionGraph
 
@@ -148,13 +149,38 @@ def is_venue_notice(n: dict) -> bool:
     return bool(VENUE_TITLE_RE.search(title)) and not LOCAL_TITLE_RE.search(title)
 
 
+class RegionFacts(NamedTuple):
+    """공고 하나의 지역 정보. 사용자와 상관없는 값이라 공고마다 한 번만 계산해 질문마다 다시 쓴다(Engine.region_facts)."""
+    scope: str
+    sidos: frozenset[str]
+    venue: bool
+    maybe: frozenset[str]  # maybe_regional_sidos
+
+    def is_other(self, user_sidos: set[str]) -> bool:
+        """사용자 시도와 겹치지 않는 특정 시도 공고(is_other_region)."""
+        return bool(user_sidos) and self.scope == SIDO and not (self.sidos & user_sidos) and not self.venue
+
+    def is_maybe_other(self, user_sidos: set[str]) -> bool:
+        """다른 지역 사업일 수 있는 공고(is_maybe_other_region)."""
+        return bool(user_sidos) and bool(self.maybe) and not (self.maybe & user_sidos)
+
+    def is_local(self, user_sidos: set[str]) -> bool:
+        """사용자 시도 전용 공고."""
+        return self.scope == SIDO and bool(self.sidos & user_sidos)
+
+
+def region_facts(n: dict, rg: RegionGraph) -> RegionFacts:
+    scope, sidos = notice_region(n, rg)
+    return RegionFacts(scope, frozenset(sidos), is_venue_notice(n), frozenset(maybe_regional_sidos(n, rg)))
+
+
 def is_other_region(n: dict, user_sidos: set[str], rg: RegionGraph) -> bool:
     """사용자 시도와 겹치지 않는 특정 시도 공고면 True. 사용자 시도를 모르면 늘 False(거르지 않음).
     사업 장소만 그 지역인 공고(is_venue_notice)는 False이고 is_maybe_other_region으로 표시한다."""
     if not user_sidos:
         return False
     scope, sidos = notice_region(n, rg)
-    return scope == SIDO and not (sidos & user_sidos) and not is_venue_notice(n)
+    return RegionFacts(scope, frozenset(sidos), is_venue_notice(n), frozenset()).is_other(user_sidos)
 
 
 def maybe_regional_sidos(n: dict, rg: RegionGraph) -> set[str]:
@@ -188,7 +214,4 @@ def maybe_regional_sidos(n: dict, rg: RegionGraph) -> set[str]:
 
 def is_maybe_other_region(n: dict, user_sidos: set[str], rg: RegionGraph) -> bool:
     """사용자 시도와 다른 '지역 사업일 수 있는' 전 시도 태그 공고면 True(뒤로 보내고 표시). 사용자 시도를 모르면 False."""
-    if not user_sidos:
-        return False
-    sidos = maybe_regional_sidos(n, rg)
-    return bool(sidos) and not (sidos & user_sidos)
+    return bool(user_sidos) and region_facts(n, rg).is_maybe_other(user_sidos)

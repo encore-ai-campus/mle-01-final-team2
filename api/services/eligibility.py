@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from datetime import date
-from functools import lru_cache
+from functools import lru_cache, partial
 from typing import Protocol
 
 from ..schemas.eligibility import ApplicantProfile, EligibilityRequest, EligibilityResponse
@@ -122,16 +122,19 @@ class EngineEligibilityService:
                 "checklist": items, "region_label": label, "basic_met": basic,
                 "individual_conditions": individual_conditions(r) if r.get("verdict") == "NEEDS_CHECK" else []}
 
-    def judge(self, req: EligibilityRequest) -> EligibilityResponse:
+    def judge(self, req: EligibilityRequest, *, hints: bool = True) -> EligibilityResponse:
+        """hints: 후보가 0건일 때 풀어 볼 조건(relax_hints)을 찾을지. 조건마다 판정·검색을 다시 해 몇 배 걸리므로
+        그 결과를 쓰지 않는 챗봇(judge_for_agent)은 끈다."""
         from tools.graphrag import no_match
 
         search = self.retriever.search if self.retriever is not None else None
         check = None
         if no_match.enabled():
             check = self.retriever.match_signals if self.retriever is not None else no_match.bm25_signals(self._engine.bm25)
+        memo: dict = {}
         res = self._engine.query(_profile_for_engine(req.profile), req.question, req.top, req.include_closed, req.source,
                                  search=search, match_check=check, include_other_regions=req.include_other_regions,
-                                 individual=req.individual_filter, full_list=req.full_list)
+                                 individual=req.individual_filter, full_list=req.full_list, memo=memo)
         prof = req.profile.model_dump(mode="json")
         rf = res.get("region_filter") or {}
         out = EligibilityResponse(evaluated=res["evaluated"], candidates=res["candidates"], counts=res["counts"],
@@ -147,10 +150,10 @@ class EngineEligibilityService:
         # 검토할 공고(조건 미충족 아님)가 없으면 조건을 풀어 볼 안내를 붙인다. full_list면 미충족만 있어도 결과가 비지 않는다
         if not any(r["verdict"] != "NOT_ELIGIBLE" for r in res["results"]):
             codes = ["NO_MATCH", "NO_TOPIC_MATCH"] if (res.get("no_match") or {}).get("no_match") else ["NO_MATCH"]
-            out = out.model_copy(update={"reason_codes": codes, "relax_hints": self.relax_hints(req, search, check)})
+            out = out.model_copy(update={"reason_codes": codes, "relax_hints": self.relax_hints(req, search, check, memo) if hints else []})
         return out
 
-    def relax_hints(self, req: EligibilityRequest, search=None, match_check=None) -> list[dict]:
+    def relax_hints(self, req: EligibilityRequest, search=None, match_check=None, memo: dict | None = None) -> list[dict]:
         """후보가 0건일 때(EX-01, 명세 E-01): 조건을 하나씩 풀어 다시 판정하고, 후보가 생기는 것만 알려 준다.
         조건 값은 돌려주지 않고 필드 이름과 후보 수만 준다."""
         from tools.graphrag.evaluator import Profile
@@ -170,17 +173,17 @@ class EngineEligibilityService:
         hints = []
         for field_name, label, prof, q, closed, src in tries:
             r = self._engine.query(Profile(**prof), q, 1, closed, src, search=search, match_check=match_check,  # 질문 주제 검사도 같이
-                                   include_other_regions=other, individual=req.individual_filter)
+                                   include_other_regions=other, individual=req.individual_filter, memo=memo)
             if r["results"]:
                 hints.append({"field": field_name, "label": label, "candidates": r["candidates"]})
         if not other and base.get("region"):  # 지역 검색 필터(C-6 ②)를 풀면 후보가 생기는지. 판정 조건이 아니라 검색 범위다
             r = self._engine.query(Profile(**base), req.question, 1, req.include_closed, req.source, search=search,
-                                   match_check=match_check, include_other_regions=True, individual=req.individual_filter)
+                                   match_check=match_check, include_other_regions=True, individual=req.individual_filter, memo=memo)
             if r["results"]:
                 hints.append({"field": "include_other_regions", "label": "다른 지역 공고 포함", "candidates": r["candidates"]})
         if req.individual_filter == "strict":  # 개인 신청이 확인된 공고가 없으면 '확인 필요도 보기'로 풀었을 때 후보 수
             r = self._engine.query(Profile(**base), req.question, 1, req.include_closed, req.source, search=search,
-                                   match_check=match_check, include_other_regions=other, individual="loose")
+                                   match_check=match_check, include_other_regions=other, individual="loose", memo=memo)
             if r["results"]:
                 hints.append({"field": "individual_filter", "label": "개인 신청 확인 필요 공고도 보기", "candidates": r["candidates"]})
         return hints
@@ -226,7 +229,9 @@ def region_label(region_id: str) -> str:
 
 
 def judge_for_agent(service: EligibilityService):
-    """에이전트가 쓰는 판정 함수(agent.graph.Judge). 에이전트는 api 패키지를 모르고 dict만 주고받는다."""
+    """에이전트가 쓰는 판정 함수(agent.graph.Judge). 에이전트는 api 패키지를 모르고 dict만 주고받는다.
+    답에 쓰지 않는 조건 풀기 안내(relax_hints)는 계산하지 않는다."""
+    quick_judge = partial(service.judge, hints=False) if isinstance(service, EngineEligibilityService) else service.judge
 
     def judge(profile: dict, question: str = "", top: int = 5, notice_id: str | None = None,
               include_closed: bool = False) -> dict:
@@ -236,7 +241,7 @@ def judge_for_agent(service: EligibilityService):
                 return service.judge_notice(notice_id, prof).model_dump()
             except NoticeNotFound:
                 return {"evaluated": 0, "candidates": 0, "counts": {}, "results": []}
-        res = service.judge(EligibilityRequest(profile=prof, question=question, top=top, include_closed=include_closed))
+        res = quick_judge(EligibilityRequest(profile=prof, question=question, top=top, include_closed=include_closed))
         return res.model_dump()
 
     return judge
