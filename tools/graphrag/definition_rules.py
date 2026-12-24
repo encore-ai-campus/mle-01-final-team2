@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import sys
 from pathlib import Path
@@ -229,7 +230,7 @@ def _valid_rule(rule) -> bool:
 def load_rule(def_id: str = "DEF:중소기업", path: Path = RULES_FILE) -> dict | None:
     """저장한 판정 기준(`run()`이 만든 파일)을 읽는다. 별표 원문 없이도 평가할 수 있게 파일을 쓴다. 없으면 None."""
     path = Path(path)
-    key = (str(path.resolve()), def_id)
+    key = (os.path.abspath(path), def_id)  # resolve()는 부를 때마다 디스크를 봐서 판정마다 수천 번 부르면 느리다
     try:
         stat = path.stat()
         version = (stat.st_mtime_ns, stat.st_size)

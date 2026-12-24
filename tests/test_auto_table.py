@@ -103,3 +103,20 @@ def test_owner_address_elsewhere_asks():
 def test_basic_pass_always_says_what_to_check():
     good = table([BUSAN])
     assert judge("부산광역시 소재 기업", [good, good, table()]) == ("기본충족", ["세 번 읽은 결과가 서로 달라 신청 대상을 공고에서 확인"])
+
+
+def test_batch_judges_say_the_same_as_one_by_one():
+    """서비스는 여러 공고를 한꺼번에 준비한다. 하나씩 준비한 것과 판정이 같고, 깨진 표 하나가 나머지를 막지 않는다."""
+    text = "부산광역시에 있는 기업, 창업 7년 이내"
+    base = {"when": "now", "min": None, "min_include": False, "max": None, "max_include": False, "values": []}
+    busan = {**base, "quote": "부산광역시에 있는 기업", "kind": "region", "values": ["부산광역시"]}
+    years = {**base, "quote": "창업 7년 이내", "kind": "business_age_years", "max": 7, "max_include": True}
+    table = lambda *c: {"common": list(c), "tracks": [], "exclusions": [], "complete": True}  # noqa: E731
+    rows = [{"notice_id": f"N{n}", "source_text": text, "notice_meta": {"title": "지원"}, "tables": t} for n, t in enumerate(
+        ([table(busan, years)] * 3, [table(busan), table(busan, years), table(busan, years)], [table(), table(years), None]))]
+    got, failed = at.judges([*rows, {**rows[0], "notice_id": "깨짐", "tables": [{"common": 1, "tracks": []}] * 3}], date(2026, 12, 24))
+    assert failed == 1 and list(got) == ["N0", "N1", "N2"]
+    for r in rows:
+        alone = at.Judge(r, r["tables"], date(2026, 12, 24))
+        for p in (Profile(region=resolve_region("부산광역시")[0], business_age_years=3), Profile(region=resolve_region("대구광역시")[0], business_age_years=9), Profile()):
+            assert got[r["notice_id"]].decide(p) == alone.decide(p)

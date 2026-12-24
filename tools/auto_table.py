@@ -175,15 +175,20 @@ def rows_of(row: dict, table: dict) -> tuple[list[dict], list[tuple[list[str], i
     return list(conds.values()), tracks
 
 
-def _notice(row: dict, conds: list[dict]) -> dict | None:
+def _full(row: dict, conds: list[dict]) -> dict:
+    """조건들을 정답 파일의 한 행 모양으로."""
+    return {**row, "gold_conditions": conds, "missed_condition_candidates": [], "whole_notice_conditions_complete": True, "review_status": "VERIFIED",
+            "gold_logic_roots": [{"node_type": "CONDITION_REF", "condition_id": c["gold_condition_id"]} for c in conds],
+            "adjudication_status": "REVIEWED_COMPLETE", "reviewer": "auto-table", "verification_method": "AUTO", "reviewed_at": "2026-12-24T00:00:00+09:00"}
+
+
+def _notice(row: dict, conds: list[dict], gold: dict | None = None) -> dict | None:
+    """gold: 미리 한꺼번에 바꿔 둔 엔진 입력(`judges`). 없으면 이 공고만 바꾼다."""
     if not conds:
         return None
     nid = row["notice_id"]
-    full = {**row, "gold_conditions": conds, "missed_condition_candidates": [], "whole_notice_conditions_complete": True, "review_status": "VERIFIED",
-            "gold_logic_roots": [{"node_type": "CONDITION_REF", "condition_id": c["gold_condition_id"]} for c in conds],
-            "adjudication_status": "REVIEWED_COMPLETE", "reviewer": "auto-table", "verification_method": "AUTO", "reviewed_at": "2026-12-24T00:00:00+09:00"}
     n = {"notice_id": nid, "source": "BIZINFO", "conditions": [], "text_requirements": "unparsed"}
-    gold_bridge.attach([n], {nid: mc.engine_input([full], True)[nid]})
+    gold_bridge.attach([n], {nid: gold if gold is not None else mc.engine_input([_full(row, conds)], True)[nid]})
     return n
 
 
@@ -191,28 +196,36 @@ def track_state(states: list[str]) -> str:
     return next((s for s in (ev.UNSAT, ev.UNK, GUIDE) if s in states), ev.SAT)
 
 
+def _parse(row: dict, t: dict | None) -> tuple[list[dict], list]:
+    return rows_of(row, t) if t and (t["common"] or t["tracks"]) else ([], [])
+
+
 class Judge:
     """공고 하나를 표 세 벌로 준비해 두고 신청자마다 판정한다."""
 
-    def __init__(self, row: dict, tables: list[dict | None], today: date | None = None):
+    def __init__(self, row: dict, tables: list[dict | None], today: date | None = None, ready: list[tuple] | None = None):
         self.today, self.reads = today or date.today(), []
-        for t in tables:
-            conds, tracks = rows_of(row, t) if t and (t["common"] or t["tracks"]) else ([], [])
-            self.reads.append((_notice(row, conds), tracks, any(c["field"] == "BUSINESS_LOCATION" for c in conds), bool(t and t["complete"])))
+        made: dict[tuple, dict | None] = {}  # 조건이 똑같은 표는 엔진 입력을 함께 써서 판정도 한 번만 한다(조건 번호에 자리·종류·값이 들어 있다)
+        for t, (conds, tracks, gold) in zip(tables, ready or [(*_parse(row, t), None) for t in tables]):
+            key = tuple(c["gold_condition_id"] for c in conds)
+            if key not in made:
+                made[key] = _notice(row, conds, gold)
+            self.reads.append((made[key], tracks, any(c["field"] == "BUSINESS_LOCATION" for c in conds), bool(t and t["complete"])))
         self.placed = any(c["kind"] == "region" for t in tables if t for x in [t["common"], *(k["conditions"] for k in t["tracks"])] for c in x)  # 지역을 읽은 표가 하나라도 있나
         name = next((x for x in reversed(title_regions(row)) if x), None)
         self.title = _region(name) if name and not NO_LIMIT.search(row["source_text"]) else None
 
-    def one(self, k: int, p: ev.Profile) -> tuple[str, list[str]]:
-        return self.look(k, p)[:2]
-
-    def look(self, k: int, p: ev.Profile) -> tuple[str, list[str], list[dict]]:
-        """표 하나의 (결론, 까닭, 결론을 낸 갈래의 조건별 상태). 조건별 상태는 화면에 보이는 데만 쓴다."""
+    def look(self, k: int, p: ev.Profile, done: dict | None = None) -> tuple[str, list[str], list[dict]]:
+        """표 하나의 (결론, 까닭, 결론을 낸 갈래의 조건별 상태). 조건별 상태는 화면에 보이는 데만 쓴다.
+        done은 한 번의 판정(decide) 안에서 같은 엔진 입력의 결과를 다시 쓰는 그릇이다."""
         notice, table, _, complete = self.reads[k]
         if not table:
             return ASK, ["신청 대상을 읽지 못함"], []
         tracks = [t for t, _ in table]
-        got = {c.cond_id: c for c in ev.evaluate_notice(notice, p, label_eval.rg(), today=self.today)["conditions"]} if notice else {}
+        done = {} if done is None else done
+        if id(notice) not in done:
+            done[id(notice)] = {c.cond_id: c for c in ev.evaluate_notice(notice, p, label_eval.rg(), today=self.today)["conditions"]} if notice else {}
+        got = done[id(notice)]
 
         home = {p.region, *label_eval.rg().ancestors(p.region)} if p.region else set()
 
@@ -250,8 +263,16 @@ class Judge:
         return ASK, [note(i) for t, x in zip(tracks, each) for i, y in zip(t, x) if y in (ev.UNK, GUIDE)], shown(range(len(tracks)))
 
     def verdict(self, p: ev.Profile) -> tuple[str, list[str]]:
+        return self.decide(p)[:2]
+
+    def decide(self, p: ev.Profile) -> tuple[str, list[str], list[tuple]]:
+        """(결론, 까닭, 표마다의 look 결과). 화면에 쓸 look을 다시 계산하지 않게 함께 준다."""
+        done: dict = {}
+        looks = [self.look(k, p, done) for k in range(len(self.reads))]
+        return (*self._vote([x[:2] for x in looks], p), looks)
+
+    def _vote(self, said: list[tuple[str, list[str]]], p: ev.Profile) -> tuple[str, list[str]]:
         """세 벌이 모두 같을 때만 '미충족'과 '조건 충족'을 낸다. 두 벌이 통과이고 미충족이 없으면 '기본 조건 충족'."""
-        said = [self.one(k, p) for k in range(len(self.reads))]
         v = [x for x, _ in said]
         if all(x == BAD for x in v):
             return said[0]
@@ -263,3 +284,27 @@ class Judge:
         if all(x == OK for x in v):
             return OK, []
         return BASIC, next((w for x, w in said if x == BASIC), ["세 번 읽은 결과가 서로 달라 신청 대상을 공고에서 확인"])
+
+
+def judges(rows: list[dict], today: date | None = None) -> tuple[dict[str, Judge], int]:
+    """({공고: 판정기}, 만들지 못한 수). 표를 엔진 입력으로 바꾸는 일은 임시 파일을 쓰므로 공고마다 하지 않고 읽은 차례별로 한 번에 한다."""
+    out, failed, parsed = {}, 0, {}
+    for r in rows:
+        try:
+            parsed[r["notice_id"]] = [_parse(r, t) for t in r["tables"]]
+        except Exception:  # noqa: BLE001 — 한 공고의 표가 깨져도 나머지는 쓴다
+            failed += 1
+    good = [r for r in rows if r["notice_id"] in parsed]
+    try:
+        golds = [mc.engine_input([_full(r, x[k][0]) for r in good if k < len(x := parsed[r["notice_id"]]) and x[k][0]], True)
+                 for k in range(max(map(len, parsed.values()), default=0))]
+    except Exception:  # noqa: BLE001 — 한꺼번에 못 바꾸면 공고마다 바꾼다
+        golds = []
+    for r in good:
+        nid = r["notice_id"]
+        try:
+            ready = [(*x, golds[k].get(nid) if k < len(golds) else None) for k, x in enumerate(parsed[nid])]
+            out[nid] = Judge(r, r["tables"], today, ready)
+        except Exception:  # noqa: BLE001
+            failed += 1
+    return out, failed

@@ -45,8 +45,7 @@ def result(base: dict, judge, prof, facts: tuple = (False, [], [])) -> dict:
     """기존 판정 결과 모양에 새 판정을 담는다. 신청 양식 항목(facts)에 어긋나면 글이 맞아도 통과시키지 않는다. 직접 확인할 개별 조건은 기존 표시(basic_conditions_met)가 알아보는 사유로 적는다."""
     from tools import auto_table as at
 
-    v, why = judge.verdict(prof)
-    looks = [judge.look(k, prof) for k in range(len(judge.reads))]
+    v, why, looks = judge.decide(prof)
     shown = next((x[2] for x in looks if x[0] == v), [])
     conds = []
     for n, c in enumerate(shown):
@@ -109,7 +108,7 @@ def attach(engine, path: Path | None = None) -> int:
         path = path or DEFAULT
         if not path.exists():
             return 0
-        from tools.auto_table import Judge
+        from tools.auto_table import judges as build
         from tools.requirement_review_queue import compose_source, read_jsonl, source_hash
 
         rows = {r["notice_id"]: r for r in read_jsonl(path) if r["notice_id"] in engine.by_id}
@@ -117,14 +116,8 @@ def attach(engine, path: Path | None = None) -> int:
         for c in engine.chunks:
             if c["notice_id"] in rows:
                 chunks.setdefault(c["notice_id"], []).append(c)
-        judges, failed = {}, 0
-        for nid, r in rows.items():
-            if source_hash(compose_source(chunks.get(nid, []))[0]) != r["source_hash"]:
-                continue
-            try:
-                judges[nid] = Judge(r, r["tables"], engine.reference_date)
-            except Exception:  # noqa: BLE001
-                failed += 1
+        same = [r for nid, r in rows.items() if source_hash(compose_source(chunks.get(nid, []))[0]) == r["source_hash"]]
+        judges, failed = build(same, engine.reference_date)
         log.info("auto table verdicts: %d of %d notices (failed %d)", len(judges), len(rows), failed)
     except Exception as e:  # noqa: BLE001
         log.error("auto table verdicts off: %s", type(e).__name__)

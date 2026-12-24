@@ -19,11 +19,8 @@ class Fake:
     def __init__(self, v, why=(), shown=()):
         self.v, self.why, self.shown = v, list(why), list(shown)
 
-    def verdict(self, p):
-        return self.v, self.why
-
-    def look(self, k, p):
-        return self.v, self.why, self.shown
+    def decide(self, p):
+        return self.v, self.why, [(self.v, self.why, self.shown)] * 3
 
 
 def cond(status, attribute="region", text="소재지", evidence="부산 소재 기업"):
@@ -99,7 +96,7 @@ def test_new_verdict_and_every_way_back(tmp_path, monkeypatch):
     local.attach(human, out)
     assert say(human, BUSAN) == "NEEDS_CHECK"  # 사람 검수가 먼저
     assert local.attach(engine("바뀐 원문입니다. 서울 기업만 신청할 수 있습니다"), out) == 0
-    monkeypatch.setattr(e.auto_table.judges["N"], "verdict", lambda p: 1 / 0)
+    monkeypatch.setattr(e.auto_table.judges["N"], "decide", lambda p: 1 / 0)
     assert say(e, BUSAN) == "NEEDS_CHECK"  # 판정 오류
     monkeypatch.setenv("AUTO_TABLE", "off")
     off = engine()
