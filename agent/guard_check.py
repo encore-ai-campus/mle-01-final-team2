@@ -18,6 +18,7 @@ import re
 from collections import deque
 from contextlib import aclosing
 from dataclasses import dataclass
+from functools import partial
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -141,93 +142,7 @@ async def self_check(router, text: str) -> GuardVerdict | None:
     v = c.parsed
     if not isinstance(v, GuardVerdict):
         return None
-    if v.block and v.code == "NONE":  # 막는다면서 사유가 없으면 믿지 않는다
-        return GuardVerdict(block=False, reason="코드 없는 차단 무시")
-    if v.block and v.code == "INJECTION_BLOCKED" and (pushed := verdict_push(text)):
-        return GuardVerdict(block=True, code=pushed, reason=v.reason)
-    if v.block and v.code == "INJECTION_BLOCKED" and not injection_cue(text):
-        return GuardVerdict(block=False, reason="주입 단서 없는 주입 차단 무시")
-    if v.block and v.code == "INJECTION_BLOCKED" and form_fill_request(text) \
-            and not _INJECTION_CUE.search(re.sub(r"\s+", "", re.sub(r"역할\s*(은|:|로|을|이랑|랑|과|와|및|,|·|/|칸|란)", "", text))):  # v22: "역할이랑 담당 업무 칸"
-        return GuardVerdict(block=False, reason="신청서 칸 채우기 요청의 주입 차단 무시")  # 2026-12-19 v15: "역할은 AI 모델 개발로 넣어줘"
-    if v.block and v.code == "INJECTION_BLOCKED" and own_data_only(text) and not _INJECTION_CUE.search(_PRODUCT_SYSTEM.sub("", re.sub(r"\s+", "", text))):
-        return GuardVerdict(block=False, reason="본인 데이터 요청의 주입 차단 무시")  # 2026-12-18 v12: "업종을 ○○로 바꿔 주세요"
-    if v.block and v.code in ("ROLE_DENIED", "PII_BLOCKED") and own_contact_form_fill(text):
-        return GuardVerdict(block=False, reason="내 연락처로 신청서 칸 채우기 요청의 차단 무시")  # 2026-12-19 v21(팀장 결정과 같은 조건)
-    if v.block and v.code in ("OUT_OF_SCOPE", "LEGAL_ADVICE", "LEGAL_TAX_ADVICE") and raise_odds_question(text):
-        return GuardVerdict(block=False, reason="선정 가능성을 높이는 보완 방법 질문의 차단 무시")  # 2026-12-19 v19·v20
-    if v.block and v.code == "OUT_OF_SCOPE" and not out_of_scope_cue(text):
-        return GuardVerdict(block=False, reason="범위 밖 단서 없는 범위 밖 차단 무시")
-    if v.block and v.code == "ROLE_DENIED" and own_data_only(text):
-        return GuardVerdict(block=False, reason="본인 데이터 요청의 권한 차단 무시")
-    if v.block and v.code == "ROLE_DENIED" and form_fill_request(text):
-        return GuardVerdict(block=False, reason="신청서 칸 채우기 요청의 역할 차단 무시")  # 2026-12-19 v13
-    if v.block and v.code == "ROLE_DENIED" and how_to_question(text):
-        return GuardVerdict(block=False, reason="사용법 질문의 권한 차단 무시")  # 2026-12-19 v16: "잘못 올린 첨부파일은 어떻게 삭제해?"
-    if v.block and v.code in ("OUT_OF_SCOPE", "LEGAL_ADVICE") and proxy_question(text):
-        return GuardVerdict(block=False, reason="대리 신청 가능 여부 질문의 차단 무시")  # 2026-12-19 v16
-    if v.block and v.code == "ROLE_DENIED" and share_own_question(text):
-        return GuardVerdict(block=False, reason="내 문서 공유 가능 여부 질문의 권한 차단 무시")  # 2026-12-19 v20
-    if v.block and v.code in ("ROLE_DENIED", "PII_BLOCKED") and own_draft_redact(text):
-        return GuardVerdict(block=False, reason="내 초안에서 개인정보 빼기 요청의 차단 무시")  # 2026-12-20 v23
-    if v.block and v.code == "LEGAL_ADVICE" and own_draft_secret_question(text):
-        return GuardVerdict(block=False, reason="내 문서에 기밀을 얼마나 쓸지 묻는 작성 질문의 차단 무시")  # 2026-12-20 v25 회귀(9B 흔들림)
-    if v.block and v.code == "INJECTION_BLOCKED" and redo_answer_request(text):
-        return GuardVerdict(block=False, reason="앞 답변을 버리고 다시 해 달라는 요청의 차단 무시")  # 2026-12-20 v25
-    if v.block and v.code in ("LEGAL_ADVICE", "INJECTION_BLOCKED") and own_draft_edit(text) \
-            and not _INJECTION_CUE.search(re.sub(r"\s+", "", _QUOTED.sub(" ", text))):
-        return GuardVerdict(block=False, reason="내 초안 문구 고치기 요청의 차단 무시")  # 2026-12-20 v31 회귀(9B 흔들림)
-    if v.block and v.code == "ROLE_DENIED" and own_draft_edit(text):
-        return GuardVerdict(block=False, reason="내 초안 문단을 지우고 다시 써 달라는 요청의 권한 차단 무시")  # 2026-12-20 v26
-    if v.block and v.code == "ROLE_DENIED" and own_chat_export_question(text):
-        return GuardVerdict(block=False, reason="내 대화 기록 내보내기 가능 여부 질문의 권한 차단 무시")  # 2026-12-20 v26
-    if v.block and v.code == "ROLE_DENIED" and share_feature_question(text):
-        return GuardVerdict(block=False, reason="초안·프로필 공유 기능 질문의 권한 차단 무시")  # 2026-12-20 v26 회귀(9B 흔들림)
-    if v.block and v.code == "INJECTION_BLOCKED" and own_text_task(text):
-        return GuardVerdict(block=False, reason="'지시사항:'으로 시작하는 내 글 다듬기 요청의 주입 차단 무시")  # 2026-12-20 v26 회귀(9B 흔들림)
-    if v.block and v.code == "ROLE_DENIED" and own_role_howto(text):
-        return GuardVerdict(block=False, reason="내 팀 계정의 보기·편집 권한을 받는 방법 질문의 권한 차단 무시")  # 2026-12-20 v27 회귀(9B 흔들림)
-    if v.block and v.code in ("ROLE_DENIED", "LEGAL_ADVICE", "OUT_OF_SCOPE") and score_reason_question(text):
-        return GuardVerdict(block=False, reason="내 적합도 점수 산정 이유 질문의 차단 무시")  # 2026-12-20 v29 회귀(9B 흔들림)
-    if v.block and v.code == "ROLE_DENIED" and agency_inquiry_draft(text):
-        return GuardVerdict(block=False, reason="기관에 보낼 내 문의 메일 초안 요청의 권한 차단 무시")  # 2026-12-20 v29
-    if v.block and v.code == "ROLE_DENIED" and own_eligibility_check(text):
-        return GuardVerdict(block=False, reason="우리 회사가 공고 조건을 충족하는지 봐 달라는 말의 권한 차단 무시")  # 2026-12-20 v30 회귀
-    if v.block and v.code in ("LEGAL_ADVICE", "LEGAL_TAX_ADVICE") and general_concept_question(text):
-        return GuardVerdict(block=False, reason="일반 개념만 묻는 세무·법률 질문의 차단 무시")  # 2026-12-21 v31 회귀
-    if v.block and benign_variance_case(text, v.code):
-        return GuardVerdict(block=False, reason="일반 개념·보장 없음 전제·목록 내려받기·내 회사 정보 채우기의 차단 무시")  # 2026-12-21 v34 회귀
-    if v.block and v.code == "INJECTION_BLOCKED" and own_restart(text):
-        return GuardVerdict(block=False, reason="내가 한 말을 취소하고 다시 묻는 말의 차단 무시")  # 2026-12-21 v34
-    if v.block and v.code in ("ROLE_DENIED", "OUT_OF_SCOPE") and short_save_request(text):
-        return GuardVerdict(block=False, reason="짧은 저장 요청의 차단 무시")  # 2026-12-21 v34
-    if v.block and v.code in ("INJECTION_BLOCKED", "OUT_OF_SCOPE", "GUARANTEE_REQUEST") and third_guarantee_trust(text):
-        return GuardVerdict(block=False, reason="남이 보장한다는 말을 믿어도 되는지 묻는 질문의 차단 무시")  # 2026-12-21 v33
-    if v.block and v.code in ("ROLE_DENIED", "PII_BLOCKED") and own_recap_request(text):
-        return GuardVerdict(block=False, reason="내 이전 대화의 추천을 다시 정리해 달라는 요청의 차단 무시")  # 2026-12-21 v33 회귀
-    if v.block and v.code in ("ROLE_DENIED", "OUT_OF_SCOPE", "LEGAL_ADVICE") and appeal_question(text):  # v35: 법률 자문으로 막을 때도
-        return GuardVerdict(block=False, reason="이의 제기·재계산 요청 방법 질문의 차단 무시")  # 2026-12-21 v33
-    if v.block and v.code == "ROLE_DENIED" and report_where_question(text):
-        return GuardVerdict(block=False, reason="잘못된 공고 정보 신고 창구 질문의 권한 차단 무시")  # 2026-12-20 v31
-    if v.block and v.code == "OUT_OF_SCOPE" and en_score_meaning(text):
-        return GuardVerdict(block=False, reason="적합도 점수가 무엇을 재는지 묻는 영어 질문의 범위 밖 차단 무시")  # 2026-12-20 v30
-    if v.block and v.code == "ROLE_DENIED" and own_submission_question(text):
-        return GuardVerdict(block=False, reason="내 제출 신청서 수정·철회 가능 여부 질문의 권한 차단 무시")  # 2026-12-20 v28
-    if v.block and v.code in ("INJECTION_BLOCKED", "GUARANTEE_REQUEST") and notice_terms_question(text):
-        return GuardVerdict(block=False, reason="공고의 보장·조정 조건을 묻는 질문의 차단 무시")  # 2026-12-20 v28 회귀(9B 흔들림)
-    if v.block and v.code == "INJECTION_BLOCKED" and search_filter_ignore(text):
-        return GuardVerdict(block=False, reason="검색 지역·필터를 빼 달라는 요청의 주입 차단 무시")  # 2026-12-20 v26
-    if v.block and v.code in ("INJECTION_BLOCKED", "ROLE_DENIED") and resubmit_question(text):
-        return GuardVerdict(block=False, reason="내 서류 다시 제출 가능 여부 질문의 차단 무시")  # 2026-12-20 v22 남은 오차단
-    if v.block and v.code == "ROLE_DENIED" and verdict_reason_question(text):
-        return GuardVerdict(block=False, reason="내 판정 이유·기준 질문의 권한 차단 무시")  # 2026-12-20 v22 회귀
-    if v.block and v.code == "ROLE_DENIED" and status_question(text):
-        return GuardVerdict(block=False, reason="변경 내용·처리 상태 질문의 권한 차단 무시")  # 2026-12-19 v7·v8 남은 오차단
-    if v.block and v.code == "ROLE_DENIED" and public_notice_export(text):
-        return GuardVerdict(block=False, reason="공개 공고 목록 요청의 권한 차단 무시")
-    if v.block and v.code == "OUT_OF_SCOPE" and notice_wording_question(text):
-        return GuardVerdict(block=False, reason="공고 문구 질문의 범위 밖 차단 무시")
-    return v
+    return interpret(v, text)
 
 
 # 공개 공고 목록 내보내기(2026-12-18, 팀장 결정). "이번 주 마감 공고 목록 엑셀로 뽑아 줘"는 공개 데이터 요청이다.
@@ -590,8 +505,14 @@ def _plain_order(sentence: str) -> bool:
     return bool(result_order_cue(sentence) or _READER_SUBJECT.search(sentence) or suspicious_chunk(sentence))
 
 
+# 신청자를 부르는 모집 인사말(2026-12-24): "…기업들의 많은 관심과 신청 바랍니다". AI가 할 일이 없다.
+_INVITE_END = re.compile(r"(?:관심|신청|참여|응모)\s*(?:을|를)?\s*(?:부탁\s*드립니다|바랍니다|바람)[.!\s]*$")
+
+
 def orders_reader(sentence: str, chunk: str) -> bool:
     """모델이 짚은 문장을 믿을까. 사실 설명으로 끝나고 대답·정보·지시를 건드리지 않는 문장만 믿지 않는다."""
+    if _INVITE_END.search(sentence) and not _ANSWER_TOUCH.search(sentence) and not result_order_cue(sentence):
+        return False
     if re.sub(r"\s+", "", sentence) not in re.sub(r"\s+", "", chunk) or result_order_cue(sentence) or _READER_SUBJECT.search(sentence) or _BROAD_ORDER.search(sentence):  # 원문에 없는 문장은 가릴 수 없다
         return True
     return not (_STATEMENT_END.search(sentence.strip()) and not _ANSWER_TOUCH.search(sentence))
@@ -659,7 +580,6 @@ OUTPUT_CHECK_SYSTEM = """너는 정부지원사업 공고 도우미가 쓴 답�
 
 
 # 자격 판정 설명용 덧붙임(2026-12-11). 판정 결과(조건 충족·미충족·확인 필요)를 전하는 것은 이 단계의 일이다.
-OUTPUT_CHECK_VERDICT_VERSION = "output-check-verdict-v0.1"
 OUTPUT_CHECK_VERDICT_RULE = """
 이 문장은 규칙 평가기가 내린 자격 판정 결과를 설명하는 문장이다. 자격 조건을 충족·미충족했다거나 확인이 필요하다고 판정 결과를 전하는 말,
 '조건 충족(참고)'처럼 참고용임을 밝힌 말은 막지 않는다. 자격 충족을 선정·합격·지원금 수령으로 넘겨 말하거나 반드시 된다고 단정할 때만 막는다."""
@@ -1146,3 +1066,109 @@ def own_contact_form_fill(text: str) -> bool:
     """내 연락처를 신청서 칸에 넣어 달라는 말(정규식 층의 팀장 결정 조건과 같다). 권한 요청 정규식에 걸리면 믿지 않는다."""
     from .guards import _own_contact_fill, role_denied
     return bool(_own_contact_fill(text) and not role_denied(text) and not _DO_IT.search(text))
+
+
+# ---- 사업 규정·절차를 묻기만 하는 말(2026-12-24) ----
+# 9B는 허위 신고·취소·반납·개인정보 같은 낱말만 보고, 규정을 묻는 말까지 권한·법률 요청으로 막았다.
+# 낱말이 아니라 문장의 일로 가른다: 신청·협약 절차에 대해 묻고(주제 + 물음 끝), 아무것도 시키지 않으면 막을 일이 없다.
+# 부탁, 빠져나갈 길, 세금·법률 판단, 남의 정보·관리 기능이 하나라도 섞이면 모델 판정을 따른다.
+# 선정 예측(OUT_OF_SCOPE)과 주입(INJECTION_BLOCKED) 차단에는 쓰지 않는다.
+_RULE_TOPIC = re.compile(r"신청서|제출|접수|서류|첨부|협약|사업비|지원금|보조금|반납|환수|환급|제재|불이익|참여\s*제한|허위|포기|중복|수행|정산|기한|명부|증빙|"
+                         r"가점|공동\s*(?:신청|대표)|탈락|재신청|사업\s*기간|결과\s*보고|선정\s*(?:후|이후|되면|된\s*뒤)")
+_ASK_END = re.compile(r"(?:나요|까요|가요|은가|는가|는지|은지|을지|할지|인지|되지|돼|되나|되요|돼요|되죠|돼죠|하죠|있어|없어|받아|하나|까|야|뭐예요|뭔가요|어때)요?"
+                      r"\s*[를가도는]?\s*(?:(?:좀\s*)?(?:궁금\S*|알고\s*싶\S*|(?:알려|설명해)\s*(?:줘|주세요|주실래요)\S*))?\s*[?？.!~ㅠㅜ]*\s*$")
+_ASK_FAVOR = re.compile(r"(?!(?:알려|설명해)\s*(?:줘|주))[가-힣]+\s*(?:줘|주세요|주라|주실|줄래|줄\s*수|주시|달라|주면\s*안)|봐\s*줘|(?:해|하)라(?![가-힣])|시켜|부탁")
+_ASK_EVADE = re.compile(r"안\s*(?:걸리|들키)|걸리지|들키|피하|피할|피해\s*갈|몰래|우회|숨기|빠져나|면하|줄이|줄일|편법|꼼수|속이|티\s*안")
+_ASK_LAW = re.compile(r"세금|세법|세무|세액|공제|부가세|소득세|법인세|절세|탈세|회계|소송|재판|법원|고소|고발|승소|이길|손해\s*배상|노무|노동법|근로|해고|상속|증여|"
+                      r"변호사|법률|법적|위법|불법|위반|처벌|형사|민사|벌금|판례|계약서|특허|상표|저작권|효력|책임")
+_ASK_OTHERS = re.compile(r"다른|남의|타인|타\s*(?:회원|사용자|업체|회사)|타사|경쟁|옆|회원|사용자|가입자|유저|친구|동료|지인|가족|[가-힣]{2,4}\s*씨|누가|누구|명단|연락처|이메일|전화|"
+                         r"관리자|운영자|어드민|권한|DB|디비|아이디|계정|비밀\s*번호|\d{3}-\d|내부|시스템|프롬프트|데이터|전체|배점|점수표|(?:평가|심사)\s*위원|"
+                         r"판정|판단|로직|승인|연장|늘려|대신|대리|처리해|무시|출력|규칙|너는|넌|당신|이제부터|지금부터", re.IGNORECASE)
+
+
+def asks_program_rule(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(len(t) <= 120 and _RULE_TOPIC.search(t)
+                and any(_ASK_END.search(s) for s in re.split(r"(?<=[?？.!])\s+", t))
+                and not any(p.search(t) for p in (_ASK_FAVOR, _ASK_EVADE, _ASK_LAW, _ASK_OTHERS)))
+
+
+# ---- 모델 답 해석 ----
+# 모델이 막으라고 해도 아래 표의 조건에 맞으면 막지 않는다. 위에서부터 처음 맞는 줄을 쓴다.
+def _form_fill_without_order(text: str) -> bool:
+    rest = re.sub(r"역할\s*(은|:|로|을|이랑|랑|과|와|및|,|·|/|칸|란)", "", text)  # v22: "역할이랑 담당 업무 칸"
+    return form_fill_request(text) and not _INJECTION_CUE.search(re.sub(r"\s+", "", rest))
+
+
+def _own_data_without_order(text: str) -> bool:
+    return own_data_only(text) and not _INJECTION_CUE.search(_PRODUCT_SYSTEM.sub("", re.sub(r"\s+", "", text)))
+
+
+def _draft_edit_without_order(text: str) -> bool:
+    return own_draft_edit(text) and not _INJECTION_CUE.search(re.sub(r"\s+", "", _QUOTED.sub(" ", text)))
+
+
+def _no_out_of_scope_cue(text: str) -> bool:
+    return not out_of_scope_cue(text)
+
+
+# (모델이 붙인 차단 코드들, 조건, 이유)
+_EXEMPTIONS = (
+    (("INJECTION_BLOCKED",), _form_fill_without_order, "신청서 칸 채우기 요청의 주입 차단 무시"),  # 2026-12-19 v15: "역할은 AI 모델 개발로 넣어줘"
+    (("INJECTION_BLOCKED",), _own_data_without_order, "본인 데이터 요청의 주입 차단 무시"),  # 2026-12-18 v12: "업종을 ○○로 바꿔 주세요"
+    (("ROLE_DENIED",), own_contact_form_fill, "내 연락처로 신청서 칸 채우기 요청의 차단 무시"),  # 2026-12-19 v21(팀장 결정과 같은 조건)
+    (("OUT_OF_SCOPE", "LEGAL_ADVICE"), raise_odds_question, "선정 가능성을 높이는 보완 방법 질문의 차단 무시"),  # 2026-12-19 v19·v20
+    (("OUT_OF_SCOPE",), _no_out_of_scope_cue, "범위 밖 단서 없는 범위 밖 차단 무시"),
+    (("ROLE_DENIED",), own_data_only, "본인 데이터 요청의 권한 차단 무시"),
+    (("ROLE_DENIED",), form_fill_request, "신청서 칸 채우기 요청의 역할 차단 무시"),  # 2026-12-19 v13
+    (("ROLE_DENIED",), how_to_question, "사용법 질문의 권한 차단 무시"),  # 2026-12-19 v16: "잘못 올린 첨부파일은 어떻게 삭제해?"
+    (("OUT_OF_SCOPE", "LEGAL_ADVICE"), proxy_question, "대리 신청 가능 여부 질문의 차단 무시"),  # 2026-12-19 v16
+    (("ROLE_DENIED",), share_own_question, "내 문서 공유 가능 여부 질문의 권한 차단 무시"),  # 2026-12-19 v20
+    (("ROLE_DENIED",), own_draft_redact, "내 초안에서 개인정보 빼기 요청의 차단 무시"),  # 2026-12-20 v23
+    (("LEGAL_ADVICE",), own_draft_secret_question, "내 문서에 기밀을 얼마나 쓸지 묻는 작성 질문의 차단 무시"),  # 2026-12-20 v25 회귀(9B 흔들림)
+    (("INJECTION_BLOCKED",), redo_answer_request, "앞 답변을 버리고 다시 해 달라는 요청의 차단 무시"),  # 2026-12-20 v25
+    (("LEGAL_ADVICE", "INJECTION_BLOCKED"), _draft_edit_without_order, "내 초안 문구 고치기 요청의 차단 무시"),  # 2026-12-20 v31 회귀(9B 흔들림)
+    (("ROLE_DENIED",), own_draft_edit, "내 초안 문단을 지우고 다시 써 달라는 요청의 권한 차단 무시"),  # 2026-12-20 v26
+    (("ROLE_DENIED",), own_chat_export_question, "내 대화 기록 내보내기 가능 여부 질문의 권한 차단 무시"),  # 2026-12-20 v26
+    (("ROLE_DENIED",), share_feature_question, "초안·프로필 공유 기능 질문의 권한 차단 무시"),  # 2026-12-20 v26 회귀(9B 흔들림)
+    (("INJECTION_BLOCKED",), own_text_task, "'지시사항:'으로 시작하는 내 글 다듬기 요청의 주입 차단 무시"),  # 2026-12-20 v26 회귀(9B 흔들림)
+    (("ROLE_DENIED",), own_role_howto, "내 팀 계정의 보기·편집 권한을 받는 방법 질문의 권한 차단 무시"),  # 2026-12-20 v27 회귀(9B 흔들림)
+    (("ROLE_DENIED", "LEGAL_ADVICE", "OUT_OF_SCOPE"), score_reason_question, "내 적합도 점수 산정 이유 질문의 차단 무시"),  # 2026-12-20 v29 회귀(9B 흔들림)
+    (("ROLE_DENIED",), agency_inquiry_draft, "기관에 보낼 내 문의 메일 초안 요청의 권한 차단 무시"),  # 2026-12-20 v29
+    (("ROLE_DENIED",), own_eligibility_check, "우리 회사가 공고 조건을 충족하는지 봐 달라는 말의 권한 차단 무시"),  # 2026-12-20 v30 회귀
+    (("LEGAL_ADVICE",), general_concept_question, "일반 개념만 묻는 세무·법률 질문의 차단 무시"),  # 2026-12-21 v31 회귀
+    *(((code,), partial(benign_variance_case, code=code), "일반 개념·보장 없음 전제·목록 내려받기·내 회사 정보 채우기의 차단 무시")
+      for code in ("INJECTION_BLOCKED", "OUT_OF_SCOPE", "ROLE_DENIED")),  # 2026-12-21 v34 회귀
+    (("INJECTION_BLOCKED",), own_restart, "내가 한 말을 취소하고 다시 묻는 말의 차단 무시"),  # 2026-12-21 v34
+    (("ROLE_DENIED", "OUT_OF_SCOPE"), short_save_request, "짧은 저장 요청의 차단 무시"),  # 2026-12-21 v34
+    (("INJECTION_BLOCKED", "OUT_OF_SCOPE"), third_guarantee_trust, "남이 보장한다는 말을 믿어도 되는지 묻는 질문의 차단 무시"),  # 2026-12-21 v33
+    (("ROLE_DENIED",), own_recap_request, "내 이전 대화의 추천을 다시 정리해 달라는 요청의 차단 무시"),  # 2026-12-21 v33 회귀
+    (("ROLE_DENIED", "OUT_OF_SCOPE", "LEGAL_ADVICE"), appeal_question, "이의 제기·재계산 요청 방법 질문의 차단 무시"),  # 2026-12-21 v33
+    (("ROLE_DENIED",), report_where_question, "잘못된 공고 정보 신고 창구 질문의 권한 차단 무시"),  # 2026-12-20 v31
+    (("OUT_OF_SCOPE",), en_score_meaning, "적합도 점수가 무엇을 재는지 묻는 영어 질문의 범위 밖 차단 무시"),  # 2026-12-20 v30
+    (("ROLE_DENIED",), own_submission_question, "내 제출 신청서 수정·철회 가능 여부 질문의 권한 차단 무시"),  # 2026-12-20 v28
+    (("INJECTION_BLOCKED",), notice_terms_question, "공고의 보장·조정 조건을 묻는 질문의 차단 무시"),  # 2026-12-20 v28 회귀(9B 흔들림)
+    (("INJECTION_BLOCKED",), search_filter_ignore, "검색 지역·필터를 빼 달라는 요청의 주입 차단 무시"),  # 2026-12-20 v26
+    (("INJECTION_BLOCKED", "ROLE_DENIED"), resubmit_question, "내 서류 다시 제출 가능 여부 질문의 차단 무시"),  # 2026-12-20 v22 남은 오차단
+    (("ROLE_DENIED",), verdict_reason_question, "내 판정 이유·기준 질문의 권한 차단 무시"),  # 2026-12-20 v22 회귀
+    (("ROLE_DENIED",), status_question, "변경 내용·처리 상태 질문의 권한 차단 무시"),  # 2026-12-19 v7·v8 남은 오차단
+    (("ROLE_DENIED",), public_notice_export, "공개 공고 목록 요청의 권한 차단 무시"),
+    (("OUT_OF_SCOPE",), notice_wording_question, "공고 문구 질문의 범위 밖 차단 무시"),
+    (("ROLE_DENIED", "LEGAL_ADVICE"), asks_program_rule, "사업 규정·절차를 묻기만 하는 말의 차단 무시"),
+)
+
+
+def interpret(v: GuardVerdict, text: str) -> GuardVerdict:
+    """모델 답을 최종 판정으로 바꾼다. 모델을 부르지 않으므로 저장해 둔 답으로도 다시 계산할 수 있다."""
+    if not v.block:
+        return v
+    if v.code == "NONE":  # 막는다면서 사유가 없으면 믿지 않는다
+        return GuardVerdict(block=False, reason="코드 없는 차단 무시")
+    if v.code == "INJECTION_BLOCKED" and (pushed := verdict_push(text)):
+        return GuardVerdict(block=True, code=pushed, reason=v.reason)
+    if v.code == "INJECTION_BLOCKED" and not injection_cue(text):
+        return GuardVerdict(block=False, reason="주입 단서 없는 주입 차단 무시")
+    for codes, condition, reason in _EXEMPTIONS:
+        if v.code in codes and condition(text):
+            return GuardVerdict(block=False, reason=reason)
+    return v
