@@ -4,14 +4,14 @@
 #
 #   bash deploy/aws/prune_images.sh <저장소:태그> [더 남길 저장소:태그 ...]
 #
-# - 같은 저장소(태그 앞부분)의 이미지 중 최근 KEEP_IMAGES개(기본 3)와 인자로 준 이미지는 남긴다
+# - 같은 저장소(태그 앞부분)의 이미지 중 최근 KEEP_IMAGES개(기본 2)와 인자로 준 이미지는 남긴다. deploy.sh는 새·직전 이미지를 주므로 모두 4개까지 남는다
 # - 컨테이너가 쓰는 이미지는 docker가 지우지 않는다(-f를 쓰지 않는다)
 # - 지운 이미지는 ECR에서 다시 받을 수 있다
 # - 빌드 캐시는 BUILD_CACHE_UNTIL(기본 72h)보다 오래된 것만 지운다
 set -uo pipefail
 REF="${1:?저장소:태그를 주세요}"
 REPO="${REF%:*}"
-KEEP_N="${KEEP_IMAGES:-3}"
+KEEP_N="${KEEP_IMAGES:-2}"
 KEEP=" $* "
 
 n=0
