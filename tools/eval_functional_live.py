@@ -8,11 +8,12 @@ from pathlib import Path
 work, n = Path(sys.argv[1]), int(sys.argv[2])
 sys.path.insert(0, "/app")
 api = subprocess.Popen([sys.executable, "-m", "uvicorn", "api.main:app", "--host", "127.0.0.1", "--port", "8001", "--log-level", "warning"], cwd="/app")
+TAG = os.environ.get("FUNC_TAG", "")
 R = []
 FIELDS = ("title", "org_raw", "org_names", "executor_org_name", "category_major", "category_medium")
 def ok(area, cid, name, cond, got, sec=None):
     R.append(dict(area=area, id=cid, name=name, passed=bool(cond), got=got, seconds=sec)); print("PASS" if cond else "FAIL", cid, name, "|", str(got)[:200], flush=True)
-    (work / "out" / "func.json").write_text(json.dumps(R, ensure_ascii=False, indent=1), encoding="utf-8")
+    (work / "out" / f"func{TAG}.json").write_text(json.dumps(R, ensure_ascii=False, indent=1), encoding="utf-8")
 def group(fn):
     try: fn()
     except Exception as e: ok("오류", fn.__name__, "시험 도구 오류", False, f"{type(e).__name__}: {str(e)[:300]}")
@@ -82,7 +83,7 @@ try:
             r = c.chat({"question": "이 공고 나 신청할 수 있어?", "profile": P, "notice_id": k, "agent": "eligibility"}); got = [e["verdict"] for e in r["events"] if e.get("type") == "verdict" and e.get("verdict")]; t = "".join(e.get("text") or e.get("delta") or "" for e in r["events"] if e.get("type") == "token")
             if v[k] not in got or not t: bad.append((k, v[k], got))
             tx.append({"notice_id": k, "engine": v[k], "chat": got, "text": t[:900]})
-        st["tx"] = tx; (work / "out" / "explain.json").write_text(json.dumps(tx, ensure_ascii=False, indent=1), encoding="utf-8")
+        st["tx"] = tx; (work / "out" / f"explain{TAG}.json").write_text(json.dumps(tx, ensure_ascii=False, indent=1), encoding="utf-8")
         ok("설명(보고서) 생성", "R1", "챗봇 설명의 판정이 판정 엔진과 같음", not bad, f"{len(pick) - len(bad)}/{len(pick)}" + (f" {bad}" if bad else ""))
         nid = st["open"][0]["notice_id"]; r = c.chat({"question": "이 공고 지원 내용 정리해줘", "notice_id": nid, "agent": "notice_qa"}); cit = E.cited_notices(r["events"]); t = "".join(e.get("text") or e.get("delta") or "" for e in r["events"] if e.get("type") == "token")
         ok("설명(보고서) 생성", "R2", "공고 내용 정리에 그 공고의 근거가 붙음", t and cit and set(cit) == {nid}, t[:200])
@@ -100,12 +101,16 @@ try:
             t = time.time(); x = h.post("/api/applications/draft", json={"notice_id": nid, "form_id": f["form_id"], "profile": P, "company_facts": facts})
             if x.status_code != 200: res.append((f["form_id"], x.status_code, str(errcode(x))[:100])); seen += 1; continue
             d = x.json(); vals = {k["field_id"]: k["text"] for k in d["fields"] if k["text"]}
-            y = h.post("/api/applications/draft/export", content=json.dumps({"notice_id": nid, "form_id": f["form_id"], "values": vals}, ensure_ascii=False).encode()); body = y.content; z = False; hit = None
+            try:
+                y = h.post("/api/applications/draft/export", content=json.dumps({"notice_id": nid, "form_id": f["form_id"], "values": vals}, ensure_ascii=False).encode())
+            except httpx.TransportError:  # 처리하지 못한 오류로 서버가 연결을 끊음
+                y = httpx.Response(500)
+            body = y.content; z = False; hit = None
             if y.status_code == 200:
                 try: zf = zipfile.ZipFile(io.BytesIO(body)); xml = "".join(zf.read(m).decode("utf-8", "ignore") for m in zf.namelist() if m.endswith(".xml")); z = True; hit = sum(str(v).split("\n")[0][:12] in xml for v in vals.values())
                 except Exception: pass
             res.append(dict(form=f["name"][:40], notice=nid, counts=d["counts"], review=d["review"]["status"], example=d["example"]["status"], export=y.status_code, zip=z, bytes=len(body), values=len(vals), values_in_file=hit, report=urllib.request.unquote(y.headers.get("x-fill-report", ""))[:300], sec=round(time.time() - t, 1))); seen += 1
-        (work / "out" / "draft.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+        (work / "out" / f"draft{TAG}.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
         g = [r for r in res if isinstance(r, dict)]; ok("신청서 작성", "D2", "초안 만들기(양식 3개)", len(g) == len(res) == 3 and all(sum(r["counts"][k] for k in ("AUTO", "EXAMPLE")) for r in g), [r if not isinstance(r, dict) else r["counts"] for r in res])
         ok("신청서 작성", "D3", "채운 양식 파일 내려받기", g and all(r["zip"] and r["values_in_file"] for r in g), [(r["export"], r["values"], r["values_in_file"]) for r in g])
         nid, f = forms[0]; B = {"notice_id": nid, "form_id": f["form_id"], "profile": P}
