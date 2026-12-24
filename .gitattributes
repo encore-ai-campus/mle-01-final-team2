@@ -58,3 +58,4 @@ outputs/condition_gold_normalization_candidates_20261207/followup_diagnosis/.bui
 outputs/source_condition_completeness_audit_20261207/.build/audit.py -text
 outputs/source_condition_completeness_audit_20261207/.build/build.mjs -text
 outputs/source_condition_completeness_audit_20261207/.build/verify.py -text
+data/goldsets/judgment/** text eol=lf

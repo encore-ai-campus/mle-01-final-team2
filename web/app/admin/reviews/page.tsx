@@ -41,7 +41,7 @@ const PAGE = 30;
 const TIER: Record<string, { label: string; cls: string; title: string }> = {
   RED: { label: "사람 검수", cls: "NOT_ELIGIBLE", title: "해석이 갈리는 표현·충돌·위치 불확실 등. 사람이 봐야 합니다" },
   YELLOW: { label: "빠른 확인", cls: "NEEDS_CHECK", title: "한쪽(9B·규칙)만 찾은 조건이 있습니다" },
-  GREEN: { label: "자동 확인", cls: "ELIGIBLE", title: "9B·규칙 일치 조건만 있어 자동 확인으로 판정에 반영됩니다(신청 가능은 내지 않음)" },
+  GREEN: { label: "자동 확인", cls: "ELIGIBLE", title: "9B·규칙 일치 조건만 있어 자동 확인으로 판정에 반영됩니다(이 단계는 신청 가능을 내지 않음)" },
 };
 
 /** D-day 글자와 색 구분(마감 7일 이내는 주의 배지). */
@@ -103,7 +103,7 @@ export default function ReviewListPage() {
       <AdminNav />
       <div className="muted">
         자동으로 해석하지 못한 자격 요건(REQ_UNPARSED)을 사람이 조건으로 옮깁니다. 9B·규칙이 일치한 조건만 있는 공고는 '자동 확인'으로 판정에
-        반영되고(신청 불가·확인 필요만 좁힘, 신청 가능은 내지 않음), 사람이 검수하면 사람 검수가 우선합니다.
+        반영되고(신청 불가·확인 필요만 좁힘, 이 단계는 신청 가능을 내지 않음), AI가 세 번 읽은 공고는 네 구분 자동 판정(신청 가능 포함)이 대신하며, 사람이 검수하면 사람 검수가 우선합니다.
       </div>
       <section className="panel">
         <div className="row" style={{ marginTop: 0 }}>
@@ -207,7 +207,7 @@ export default function ReviewListPage() {
                         {it.stale_source && <div className="badge NEEDS_CHECK">원문 바뀜</div>}
                         {it.reviewer && <div className="muted">{it.reviewer}</div>}
                         {it.review_status === "UNREVIEWED" && it.auto_closed && (
-                          <div className="badge ELIGIBLE" title="확실한 조건만 판정에 쓰고 나머지는 확인 필요로 남겼습니다. 신청 가능은 내지 않습니다">
+                          <div className="badge ELIGIBLE" title="확실한 조건만 판정에 쓰고 나머지는 확인 필요로 남겼습니다. AI가 세 번 읽은 공고는 네 구분 자동 판정을 대신 씁니다">
                             자동 처리
                           </div>
                         )}

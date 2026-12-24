@@ -1,0 +1,310 @@
+"""공고 원문을 판정에 바로 쓰는 표로 읽어 네 구분을 낸다. 로컬 실험, 운영에서 부르지 않는다.
+
+auto_basic은 자유롭게 적은 초안을 문구 규칙으로 다시 풀이한다. 여기서는 모델이 처음부터 정해진 표를 적는다.
+- 신청 대상을 갈래(tracks)로 나눈다. 갈래 하나의 조건을 모두 갖추면 된다.
+- 조건마다 지금 갖춰야 하는지(now), 앞으로의 일이나 희망인지, 뽑힌 뒤의 일인지, 형식 절차인지 모델이 구분한다. now만 판정에 쓴다.
+코드는 근거 문구가 원문에 있는지 확인하고, 지역·숫자·유형 비교는 기존 규칙 엔진에 맡긴다.
+"""
+from __future__ import annotations
+
+import json
+import re
+import threading
+import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date
+from pathlib import Path
+
+from tools import measure_auto_close as mc
+from tools import review_draft as rd
+from tools.auto_basic import clash
+from tools.auto_regions import NO_LIMIT, title_regions
+from tools.auto_review import _region
+from tools.graphrag import evaluator as ev
+from tools.graphrag import gold_bridge, label_eval
+from tools.requirement_review_queue import make_id
+
+BAD, OK, BASIC, ASK, GUIDE = "미충족", "충족", "기본충족", "확인필요", "GUIDE"
+TYPES = ["중소기업", "소기업", "소상공인", "중견기업", "대기업", "협동조합", "사회적협동조합", "소셜벤처기업"]
+CERTS = sorted(ev.CERTIFICATION_CHOICES)
+FIELD = {"region": "BUSINESS_LOCATION", "company_type": "BUSINESS_TYPE", "certification": "CERTIFICATION", "business_age_years": "BUSINESS_AGE",
+         "representative_age": "REPRESENTATIVE_AGE", "employees": "EMPLOYEE_COUNT", "revenue_eok": "REVENUE", "pre_founder_only": "APPLICANT_TYPE"}
+UNIT = {"business_age_years": "YEAR", "representative_age": "YEAR", "employees": "PERSON", "revenue_eok": "억원"}
+SHORT = {"충청북도": "충북", "충청남도": "충남", "전라북도": "전북", "전북특별자치도": "전북", "전라남도": "전남", "경상북도": "경북", "경상남도": "경남"}
+KINDS = [*FIELD, "other"]
+HOME = re.compile("주민등록|거주|주소")
+TITLE_NOTE = "공고 제목의 지역이 사업장 지역과 다름. 지역 제한이 있는지 공고에서 확인"
+WHEN = ["now", "future_or_wish", "after_selection", "formality"]
+
+SYSTEM = f"""너는 정부 지원사업 공고를 읽고, 어떤 기업이 지금 신청할 수 있는지 가르는 표를 만든다. 입력은 공고 제목과 자격 구역 원문이다. 원문에 적힌 것만 쓰고 추측하지 않는다.
+
+[신청자]
+이 표는 지원을 신청하는 기업(또는 예비창업자)만 다룬다. 다른 사람에게 붙은 조건은 적지 않는다. 예: 지원받을 근로자·청년의 나이와 거주지, 따로 모집하는 전문가·강사·평가위원의 자격, 수행기관·은행의 조건.
+
+[공통 common과 갈래 tracks]
+common에는 모든 신청자가 갖춰야 하는 조건을 적는다. 신청할 수 있는 대상이 여럿이면 tracks에 갈래로 나눠 적는다. common을 모두 갖추고 갈래 하나의 조건을 모두 갖추면 신청할 수 있다. '또는', '중 하나', 대상을 늘어놓은 목록은 서로 다른 갈래다. 대상이 하나뿐이면 조건을 모두 common에 적고 tracks는 비운다.
+- 지역처럼 제목이나 첫머리에서 모두에게 요구한 조건은 common이다. 아래 목록에서 다시 말하지 않아도 갈래에 흩어 놓지 않는다.
+- 어떤 대상에만 붙는 조건은 그 갈래에만 적는다. 예: 'A시 기업. 단 B시 기업은 동의서를 내면 가능' → 갈래1 [지역 A], 갈래2 [지역 B, 동의서].
+- 예외 대상('단, …은 업력 제한 없음')도 갈래로 적는다.
+- 같은 종류의 값을 늘어놓은 것('중소·중견기업', '서울·경기 소재')은 갈래를 나누지 말고 한 조건의 values에 모두 적는다. 규모가 다른 기업을 '및'으로 이어도 하나면 된다는 뜻이다.
+- 요약과 본문이 같은 내용을 되풀이하면 한 번만 적는다. 표현이 다르면 더 자세한 쪽을 쓴다.
+- 업종마다 기준이 다르면 업종별로 갈래를 나눈다. 어느 갈래에나 드는 기준은 따로 알아볼 필요가 없도록 가장 엄격한 기준만 적은 갈래를 하나 더 둔다. 예: '제조업 10명 미만, 그 밖의 업종 5명 미만' → [제조업, 10명 미만], [5명 미만].
+
+[조건 kind와 값]
+- region: 사업장이 있어야 하는 지역. values에 정식 행정구역 이름('경기도 수원시', '부산광역시 사상구')을 적는다. '도내', '관내', '우리 시'는 제목의 지역으로 푼다. '비수도권'처럼 묶은 말은 해당 시·도를 모두 적고, '광주·전남'이나 '전남광주통합특별시'는 '광주광역시', '전라남도' 둘로 적는다. 전국이면 적지 않는다. 산업단지·지구처럼 행정구역보다 좁은 곳은 행정구역을 region으로, 그 구역 안이어야 한다는 것을 other로 적는다. 대표자·근로자의 집 주소는 region이 아니라 other다.
+- company_type: {', '.join(TYPES)}. 이 목록에 있는 말만. '중소·벤처기업'은 중소기업이다.
+- certification: {', '.join(CERTS)}. 이 목록에 있는 것만. '(예비)사회적기업'은 사회적기업과 예비사회적기업 둘 다 적는다. 목록에 없는 인증은 other다.
+- business_age_years(창업한 지 몇 년, 달은 12로 나눈다), representative_age(대표자 나이), employees(기업의 상시 근로자 수), revenue_eok(연 매출, 억원): min과 max에 숫자를 적고, 그 숫자를 포함하면 include를 true로 한다. '이상·이하·이내'는 포함, '초과·미만'은 포함하지 않는다. 한쪽만 있으면 다른 쪽은 null이다.
+- pre_founder_only: 사업자등록이 없는 예비창업자만 되는 갈래.
+- other: 위로 적을 수 없는 조건. 업종, 특허·실적·등록 보유, 신용등급, 특정 사업 참여 등. 같은 뜻을 여러 문구가 되풀이하면 하나만 적는다.
+quote에는 그 조건이 적힌 원문을 글자 그대로 짧게 옮긴다.
+
+[언제 when]
+- now: 신청할 때 이미 그래야 하는 사실.
+- future_or_wish: 앞으로 할 일이나 바라는 것. 희망, 의향, 계획, 예정, 준비 중, 관심, '지원·컨설팅이 필요한', '(예비)수출기업'처럼 앞으로 할 기업도 되는 것. '수출 중이거나 수출하려는 기업'처럼 이미 했거나 앞으로 할 기업이 모두 되면 이것이다. 지역도 같다. '우리 시에 있거나 옮겨 올 예정인 기업'은 다른 지역 기업도 신청할 수 있으므로 지역 조건도 future_or_wish다.
+  다만 필요한 까닭이 지금 있는 사실이면(직원이 휴직해서 대신할 사람이 필요함) now다.
+- after_selection: 뽑힌 뒤 지킬 일. 이전 의무, 유지 의무, 결과 보고, 협약, 정산.
+- formality: 신청하면 누구나 하는 절차나 당연한 상태. 서류 제출, 사업자등록이 되어 있음, 정상 영업 중, 법에 따른 기업이라는 말, 사업 취지에 맞을 것. 여행업·공장·농업경영체 등록처럼 일부만 가진 등록은 형식이 아니라 now다.
+
+[제외 exclusions]
+'이런 기업은 제외'는 exclusions에 원문을 적는다(체납, 휴폐업, 중복 지원, 제외 업종 등). 갈래에는 적지 않는다. 다만 지역·규모·매출·인원·업력으로 제외하면 뒤집어서 common의 조건으로 적는다. 예: '매출 100억원 이상 제외' → revenue_eok max 100, 포함 안 함.
+우대·가점·우선 지원은 어디에도 적지 않는다.
+
+complete: 신청 대상을 다 읽었으면 true. 원문이 잘렸거나, 대상 목록이 '등'으로 끝나 다른 대상이 더 있거나, 대상이 적혀 있지 않으면 false."""
+
+
+def schema() -> dict:
+    num = {"type": ["number", "null"]}
+
+    def obj(p: dict) -> dict:
+        return {"type": "object", "additionalProperties": False, "properties": p, "required": list(p)}
+    cond = obj({"quote": {"type": "string"}, "when": {"enum": WHEN}, "kind": {"enum": KINDS}, "values": {"type": "array", "items": {"type": "string"}},
+                "min": num, "min_include": {"type": "boolean"}, "max": num, "max_include": {"type": "boolean"}})
+    return obj({"common": {"type": "array", "items": cond}, "tracks": {"type": "array", "items": obj({"name": {"type": "string"}, "conditions": {"type": "array", "items": cond}})},
+                "exclusions": {"type": "array", "items": {"type": "string"}}, "complete": {"type": "boolean"}})
+
+
+class Reader(rd.Client):
+    def body(self, text: str) -> dict:
+        return {"model": self.name, "reasoning_effort": self.effort, "max_completion_tokens": 32000,
+                "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
+                "response_format": {"type": "json_schema", "json_schema": {"name": "notice_table", "strict": True, "schema": schema()}}}
+
+
+def read(rows: list[dict], out: Path, key: str, mask, workers: int = 6, seconds: float | None = None) -> dict:
+    """공고마다 표 하나를 받아 out에 덧붙인다. 이미 받은 공고는 부르지 않는다. mask는 연락처를 가리는 함수. seconds가 지나면 남은 공고는 시작하지 않는다."""
+    t0 = time.time()
+    client, lock, stats = Reader("luna", {"OPENAI_API_KEY": key}), threading.Lock(), Counter()
+    done = {(r["notice_id"], r.get("source_hash")) for r in rd.read_jsonl(out) if r.get("table")}
+
+    def one(r: dict) -> None:
+        if seconds is not None and time.time() - t0 > seconds:
+            with lock:
+                stats["not_started"] += 1
+            return
+        rec = {"notice_id": r["notice_id"], "source_hash": r.get("source_hash")}
+        try:
+            raw, u = client.complete(f"제목: {(r.get('notice_meta') or {}).get('title') or r.get('title') or ''}\n\n{mask(r['source_text'])}")
+            rec.update(table=json.loads(raw), usage=u)
+        except Exception as ex:  # noqa: BLE001 — 한 공고 실패가 전체를 멈추지 않게 기록만 남긴다
+            rec["error"] = f"{type(ex).__name__}: {str(ex)[:120]}"
+        with lock:
+            stats["error" if rec.get("error") else "ok"] += 1
+            for k in ("prompt_tokens", "completion_tokens"):
+                stats[k] += (rec.get("usage") or {}).get(k, 0)
+            with out.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    with ThreadPoolExecutor(workers) as ex:
+        list(ex.map(one, [r for r in rows if (r["notice_id"], r.get("source_hash")) not in done]))
+    return {**stats, "seconds": round(time.time() - t0)}
+
+
+# ---------- 표를 엔진이 읽는 조건으로 ----------
+def _number(c: dict) -> list[tuple[str, float]]:
+    return [(("GTE" if c["min_include"] else "GT"), c["min"])] * (c["min"] is not None) + [(("LTE" if c["max_include"] else "LT"), c["max"])] * (c["max"] is not None)
+
+
+def _written(c: dict, text: str, title: str) -> bool:
+    """적은 값이 근거 문구에 있나. 지역은 제목에서 풀었을 수도 있다."""
+    if c["kind"] in UNIT:
+        said = {float(x.replace(",", "")) for x in re.findall(r"\d[\d,]*(?:\.\d+)?", c["quote"])}
+        near = .09 if c["kind"] == "business_age_years" else .02  # '3년 초과'를 37개월로 적기도 한다
+        ok = all(any(abs(v - s * k) < near for s in said for k in (1, 1 / 12, 1e4, 1e3, .1, .01)) for _, v in _number(c))
+        return ok or c["kind"] == "business_age_years" and re.search("[일이삼사오육칠]\\s*년", c["quote"]) is not None
+    if c["kind"] == "region":
+        return "수도권" in c["quote"] or all(_region(v) and (v.split()[-1][:2] in text + title or SHORT.get(v, "없음") in text + title) for v in c["values"])
+    return True
+
+
+def _anchor(text: str, quote: str) -> tuple[int, int] | None:
+    """근거 문구의 원문 자리. 뒷부분을 조금 다르게 옮겼으면 원문과 같은 앞부분(6자 이상)을 쓴다."""
+    q = quote.strip()
+    return next((at for n in range(len(q), 5, -1) if (at := rd.anchor(text, q[:n]))), None) if len(q) > 5 else rd.anchor(text, q)
+
+
+def rows_of(row: dict, table: dict) -> tuple[list[dict], list[tuple[list[str], int]]]:
+    """(엔진 조건들, 갈래마다 (조건 번호, 그 가운데 앞쪽 공통 조건 수)). 엔진이 비교할 수 없는 조건은 앞에 '?'(직접 확인), '!'(근거 없음), '@'(제목에만 있는 지역)를 붙인다."""
+    nid, text, title = row["notice_id"], row["source_text"], (row.get("notice_meta") or {}).get("title") or ""
+    conds, tracks = {}, []
+    for t in table["tracks"] or [{"conditions": []}]:
+        ids, shared = [], 0
+        for n, c in enumerate(table["common"] + t["conditions"]):
+            if n == len(table["common"]):
+                shared = len(dict.fromkeys(ids))
+            if c["when"] != "now":
+                continue
+            at = _anchor(text, c["quote"])
+            ops = _number(c) if c["kind"] in UNIT else [("IN", c["values"])] if c["values"] else [("IN", ["예비창업자"])] if c["kind"] == "pre_founder_only" else []
+            if c["kind"] == "other" or not ops:
+                ids.append("?" + c["quote"])
+            elif c["kind"] == "region" and at is None and c["quote"].strip() in title and all(map(_region, c["values"])):
+                ids.append("@" + "|".join(_region(v) for v in c["values"]))
+            elif at is None or not _written(c, text, title):
+                ids.append("!" + c["quote"])
+            else:
+                for op, v in ops:
+                    v = ["예비창업자"] if c["kind"] == "pre_founder_only" else v
+                    i = make_id(nid, "ELIGIBILITY", at[0], at[1], f"{c['kind']}|{op}|{v}")
+                    f = FIELD[c["kind"]]
+                    conds[i] = {"gold_condition_id": i, "condition_type": "ELIGIBILITY", "field": f, "category": f, "operator": op, "value": v,
+                                "unit": UNIT.get(c["kind"]), "raw_text": text[at[0]:at[1]], "evidence_reference": {"start_char": at[0], "end_char": at[1]},
+                                "review_status": "VERIFIED", "verification_method": "AUTO", "reference_date_type": "UNKNOWN", "source_field": row.get("source_field")}
+                    ids.append(i)
+        tracks.append((list(dict.fromkeys(ids)), shared))
+    return list(conds.values()), tracks
+
+
+def _full(row: dict, conds: list[dict]) -> dict:
+    """조건들을 정답 파일의 한 행 모양으로."""
+    return {**row, "gold_conditions": conds, "missed_condition_candidates": [], "whole_notice_conditions_complete": True, "review_status": "VERIFIED",
+            "gold_logic_roots": [{"node_type": "CONDITION_REF", "condition_id": c["gold_condition_id"]} for c in conds],
+            "adjudication_status": "REVIEWED_COMPLETE", "reviewer": "auto-table", "verification_method": "AUTO", "reviewed_at": "2026-12-24T00:00:00+09:00"}
+
+
+def _notice(row: dict, conds: list[dict], gold: dict | None = None) -> dict | None:
+    """gold: 미리 한꺼번에 바꿔 둔 엔진 입력(`judges`). 없으면 이 공고만 바꾼다."""
+    if not conds:
+        return None
+    nid = row["notice_id"]
+    n = {"notice_id": nid, "source": "BIZINFO", "conditions": [], "text_requirements": "unparsed"}
+    gold_bridge.attach([n], {nid: gold if gold is not None else mc.engine_input([_full(row, conds)], True)[nid]})
+    return n
+
+
+def track_state(states: list[str]) -> str:
+    return next((s for s in (ev.UNSAT, ev.UNK, GUIDE) if s in states), ev.SAT)
+
+
+def _parse(row: dict, t: dict | None) -> tuple[list[dict], list]:
+    return rows_of(row, t) if t and (t["common"] or t["tracks"]) else ([], [])
+
+
+class Judge:
+    """공고 하나를 표 세 벌로 준비해 두고 신청자마다 판정한다."""
+
+    def __init__(self, row: dict, tables: list[dict | None], today: date | None = None, ready: list[tuple] | None = None):
+        self.today, self.reads = today or date.today(), []
+        made: dict[tuple, dict | None] = {}  # 조건이 똑같은 표는 엔진 입력을 함께 써서 판정도 한 번만 한다(조건 번호에 자리·종류·값이 들어 있다)
+        for t, (conds, tracks, gold) in zip(tables, ready or [(*_parse(row, t), None) for t in tables]):
+            key = tuple(c["gold_condition_id"] for c in conds)
+            if key not in made:
+                made[key] = _notice(row, conds, gold)
+            self.reads.append((made[key], tracks, any(c["field"] == "BUSINESS_LOCATION" for c in conds), bool(t and t["complete"])))
+        self.placed = any(c["kind"] == "region" for t in tables if t for x in [t["common"], *(k["conditions"] for k in t["tracks"])] for c in x)  # 지역을 읽은 표가 하나라도 있나
+        name = next((x for x in reversed(title_regions(row)) if x), None)
+        self.title = _region(name) if name and not NO_LIMIT.search(row["source_text"]) else None
+
+    def look(self, k: int, p: ev.Profile, done: dict | None = None) -> tuple[str, list[str], list[dict]]:
+        """표 하나의 (결론, 까닭, 결론을 낸 갈래의 조건별 상태). 조건별 상태는 화면에 보이는 데만 쓴다.
+        done은 한 번의 판정(decide) 안에서 같은 엔진 입력의 결과를 다시 쓰는 그릇이다."""
+        notice, table, _, complete = self.reads[k]
+        if not table:
+            return ASK, ["신청 대상을 읽지 못함"], []
+        tracks = [t for t, _ in table]
+        done = {} if done is None else done
+        if id(notice) not in done:
+            done[id(notice)] = {c.cond_id: c for c in ev.evaluate_notice(notice, p, label_eval.rg(), today=self.today)["conditions"]} if notice else {}
+        got = done[id(notice)]
+
+        home = {p.region, *label_eval.rg().ancestors(p.region)} if p.region else set()
+
+        def note(i: str) -> str:
+            return TITLE_NOTE if i[0] == "@" else i[1:] if i[0] in "?!" else got[i].reason if i in got else i
+
+        def state(i: str) -> str:
+            if i[0] == "@":  # 본문에는 지역 제한이 없다. 다르면 탈락도 통과도 아니고 확인 필요다(사용자 결정 2026-12-24)
+                return ev.SAT if home & set(i[1:].split("|")) else ev.UNK
+            if i[0] in "?!":
+                away = HOME.search(i) and clash(ev.CondResult(i, "applicant_address", ev.UNK, "hard", "", i[1:]), p)  # 대표자 주소가 다른 지역
+                return GUIDE if i[0] == "?" and not away else ev.UNK
+            c = got.get(i)
+            if c is None:
+                return ev.UNK
+            if c.status == ev.UNSAT and c.strength != "hard" and c.attribute != "region":  # 유형·인증·인원은 입력이 덜 됐을 수 있어 탈락으로 확정하지 않는다
+                return ev.UNK
+            return GUIDE if c.status == ev.UNK and "중소기업 예정" in c.reason else c.status
+        each = [[state(i) for i in t] for t in tracks]
+        s = [track_state(x) for x in each]
+
+        def shown(ns: list[int]) -> list[dict]:
+            seen = {i: y for n in ns for i, y in zip(tracks[n], each[n])}
+            return [{"id": i, "status": ev.UNK if y == GUIDE else y, "check": y == GUIDE, "attribute": got[i].attribute if i in got else "region" if i[0] == "@" else "other",
+                     "reason": note(i), "evidence": got[i].evidence if i in got else "" if i[0] == "@" else i[1:], "path": got[i].path if i in got else None} for i, y in seen.items()]
+        if ev.SAT in s:
+            return (*((OK, []) if complete else (BASIC, ["공고 원문에서 다른 조건이 더 있는지 확인"])), shown([s.index(ev.SAT)]))
+        off = any(got[i].status == ev.UNSAT for t in tracks for i in t if i in got)  # 인원·유형처럼 탈락으로 확정하지 않은 어긋남도 센다
+        for j, ((t, n), x, v) in enumerate(zip(table, each, s)):  # 다른 갈래가 어긋났으면, 제 조건이 하나도 확인되지 않은 예외 갈래만으로는 통과시키지 않는다
+            if v == GUIDE and (ev.SAT in x[n:] or not off):
+                return BASIC, [note(i) for i, y in zip(t, x) if y == GUIDE], shown([j])
+        far = [any(y == ev.UNSAT and i in got and got[i].attribute == "region" for i, y in zip(t, x)) for t, x in zip(tracks, each)]
+        if all(v == ev.UNSAT for v in s) and (complete or all(far)):  # 대상을 다 읽지 못했으면 지역이 다를 때만 탈락으로 본다
+            return BAD, [got[i].reason for t, x in zip(tracks, each) for i, y in zip(t, x) if y == ev.UNSAT], shown(range(len(tracks)))
+        return ASK, [note(i) for t, x in zip(tracks, each) for i, y in zip(t, x) if y in (ev.UNK, GUIDE)], shown(range(len(tracks)))
+
+    def verdict(self, p: ev.Profile) -> tuple[str, list[str]]:
+        return self.decide(p)[:2]
+
+    def decide(self, p: ev.Profile) -> tuple[str, list[str], list[tuple]]:
+        """(결론, 까닭, 표마다의 look 결과). 화면에 쓸 look을 다시 계산하지 않게 함께 준다."""
+        done: dict = {}
+        looks = [self.look(k, p, done) for k in range(len(self.reads))]
+        return (*self._vote([x[:2] for x in looks], p), looks)
+
+    def _vote(self, said: list[tuple[str, list[str]]], p: ev.Profile) -> tuple[str, list[str]]:
+        """세 벌이 모두 같을 때만 '미충족'과 '조건 충족'을 낸다. 두 벌이 통과이고 미충족이 없으면 '기본 조건 충족'."""
+        v = [x for x, _ in said]
+        if all(x == BAD for x in v):
+            return said[0]
+        if BAD in v or sum(x in (OK, BASIC) for x in v) < 2:
+            return ASK, next((w for x, w in said if x == ASK), ["읽을 때마다 결과가 다름"])
+        home = {p.region, *label_eval.rg().ancestors(p.region)} if p.region else set()
+        if self.title and self.title not in home and not self.placed:
+            return ASK, [TITLE_NOTE]
+        if all(x == OK for x in v):
+            return OK, []
+        return BASIC, next((w for x, w in said if x == BASIC), ["세 번 읽은 결과가 서로 달라 신청 대상을 공고에서 확인"])
+
+
+def judges(rows: list[dict], today: date | None = None) -> tuple[dict[str, Judge], int]:
+    """({공고: 판정기}, 만들지 못한 수). 표를 엔진 입력으로 바꾸는 일은 임시 파일을 쓰므로 공고마다 하지 않고 읽은 차례별로 한 번에 한다."""
+    out, failed, parsed = {}, 0, {}
+    for r in rows:
+        try:
+            parsed[r["notice_id"]] = [_parse(r, t) for t in r["tables"]]
+        except Exception:  # noqa: BLE001 — 한 공고의 표가 깨져도 나머지는 쓴다
+            failed += 1
+    good = [r for r in rows if r["notice_id"] in parsed]
+    try:
+        golds = [mc.engine_input([_full(r, x[k][0]) for r in good if k < len(x := parsed[r["notice_id"]]) and x[k][0]], True)
+                 for k in range(max(map(len, parsed.values()), default=0))]
+    except Exception:  # noqa: BLE001 — 한꺼번에 못 바꾸면 공고마다 바꾼다
+        golds = []
+    for r in good:
+        nid = r["notice_id"]
+        try:
+            ready = [(*x, golds[k].get(nid) if k < len(golds) else None) for k, x in enumerate(parsed[nid])]
+            out[nid] = Judge(r, r["tables"], today, ready)
+        except Exception:  # noqa: BLE001
+            failed += 1
+    return out, failed

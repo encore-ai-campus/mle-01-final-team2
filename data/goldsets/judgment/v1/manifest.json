@@ -1,0 +1,103 @@
+{
+  "name": "judgment_goldset",
+  "version": "v1",
+  "created": "2026-12-24",
+  "judged_as_of": "2026-12-23",
+  "notices": 230,
+  "cases": 13800,
+  "case_columns": [
+    "region",
+    "business_age_years",
+    "pre_founder",
+    "founder_age",
+    "applicant_type",
+    "business_types",
+    "certifications",
+    "employees",
+    "revenue_krw",
+    "sme_status",
+    "expected"
+  ],
+  "expected_values": [
+    "충족",
+    "기본충족",
+    "확인필요",
+    "미충족"
+  ],
+  "sets": {
+    "human50": {
+      "split": "dev",
+      "notices": 50,
+      "expected": {
+        "기본충족": 1119,
+        "확인필요": 828,
+        "미충족": 868,
+        "충족": 185
+      }
+    },
+    "new30_0": {
+      "split": "dev",
+      "notices": 30,
+      "expected": {
+        "기본충족": 721,
+        "미충족": 419,
+        "충족": 254,
+        "확인필요": 406
+      }
+    },
+    "new30_1": {
+      "split": "dev",
+      "notices": 30,
+      "expected": {
+        "미충족": 613,
+        "충족": 103,
+        "기본충족": 680,
+        "확인필요": 404
+      }
+    },
+    "new30_2": {
+      "split": "dev",
+      "notices": 30,
+      "expected": {
+        "미충족": 554,
+        "확인필요": 497,
+        "기본충족": 580,
+        "충족": 169
+      }
+    },
+    "new30_3": {
+      "split": "dev",
+      "notices": 30,
+      "expected": {
+        "미충족": 503,
+        "확인필요": 633,
+        "기본충족": 527,
+        "충족": 137
+      }
+    },
+    "new30_4": {
+      "split": "dev",
+      "notices": 30,
+      "expected": {
+        "미충족": 437,
+        "충족": 102,
+        "확인필요": 534,
+        "기본충족": 727
+      }
+    },
+    "new30_5": {
+      "split": "check",
+      "notices": 30,
+      "expected": {
+        "기본충족": 702,
+        "충족": 90,
+        "미충족": 520,
+        "확인필요": 488
+      }
+    }
+  },
+  "sha256": {
+    "notices.jsonl": "956c1eeac7612a03557223986375f2cdc25e2d121301bc17c84e837187d49b97",
+    "cases.jsonl": "5ec7dedb6c4f26c8efe5b0921e784d99dddaa8698b70146f480725da3fd61919"
+  }
+}

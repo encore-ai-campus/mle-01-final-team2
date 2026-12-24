@@ -81,6 +81,9 @@ class EngineEligibilityService:
         self._engine = Engine(use_cleaned=use_cleaned, **engine_options)
         self.retriever = retriever  # agent.rag.HybridRetriever. None이면 엔진의 BM25만 쓴다(attach_retriever로 붙인다)
         self._chunks_by: dict[str, list[dict]] | None = None
+        from .auto_table_verdict import attach
+
+        attach(self._engine)  # 네 구분 자동 판정(ADR-0021). 꺼져 있거나 파일이 없으면 아무것도 바꾸지 않는다
 
     def attach_retriever(self, retriever) -> None:
         self.retriever = retriever
@@ -117,10 +120,10 @@ class EngineEligibilityService:
             conds = [{**c, "evidence": "", "path": None, "flags": [],
                       "reason": c["reason"] if c["status"] == "UNSATISFIED" or (c["status"] == "UNKNOWN" and c["strength"] == "hard") else ""}
                      for c in conds]
-        return {**{k: v for k, v in r.items() if k not in ("conditions", "chunks", *(("requirements",) if compact else ()))},
+        return {**{k: v for k, v in r.items() if k not in ("conditions", "chunks", "filter_conditions", "individual", *(("requirements",) if compact else ()))},
                 **{k: n.get(k) for k in META}, "organization": n.get("org"), **{k: n.get(k) for k in SORT_META}, "conditions": conds, "unparsed_text": unparsed,
                 "checklist": items, "region_label": label, "basic_met": basic,
-                "individual_conditions": individual_conditions(r) if r.get("verdict") == "NEEDS_CHECK" else []}
+                "individual_conditions": (r.get("individual") or individual_conditions(r)) if r.get("verdict") == "NEEDS_CHECK" else []}
 
     def judge(self, req: EligibilityRequest, *, hints: bool = True) -> EligibilityResponse:
         """hints: 후보가 0건일 때 풀어 볼 조건(relax_hints)을 찾을지. 조건마다 판정·검색을 다시 해 몇 배 걸리므로
@@ -199,6 +202,8 @@ class EngineEligibilityService:
             raise NoticeNotFound(notice_id)
         r = provisional.apply(evaluate_notice(n, _profile_for_engine(profile), self._engine.rg,
                                               today=getattr(self._engine, "reference_date", None) or today_kst()))
+        if getattr(self._engine, "auto_table", None):
+            r = self._engine.auto_table.apply(r, _profile_for_engine(profile))
         row = self._row(r, profile.model_dump(mode="json"))
         return EligibilityResponse(evaluated=1, candidates=int(r["verdict"] != "NOT_ELIGIBLE"), counts={r["verdict"]: 1},
                                    basic_met_count=int(row["basic_met"]), results=[row], input_layer=self._engine.input_layer)

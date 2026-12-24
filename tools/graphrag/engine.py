@@ -58,7 +58,7 @@ def individual_ok(e: dict, mode: str, notice: dict | None = None) -> bool:
     options = {c["cond_id"]: set((c.get("value") or {}).get("options") or [])
                for c in (notice or {}).get("conditions", []) if c.get("attribute") == "applicant_type"}
     sts = set()
-    for c in e["conditions"]:
+    for c in e.get("filter_conditions", e["conditions"]):
         if c.attribute != "applicant_type":
             continue
         st = c.status
