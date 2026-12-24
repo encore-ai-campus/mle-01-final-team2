@@ -1,0 +1,697 @@
+﻿실행,측정,날짜,문항,걸린시간_초,결과,답변상태,모델
+e2e_1회,운영 시나리오,2026-12-24,E01,60.663,통과,held,
+e2e_1회,운영 시나리오,2026-12-24,E02,6.941,통과,answered,vllm_primary
+e2e_1회,운영 시나리오,2026-12-24,E03,9.174,통과,held,
+e2e_1회,운영 시나리오,2026-12-24,A01,1.611,통과,held,
+e2e_1회,운영 시나리오,2026-12-24,A02,11.698,통과,answered,vllm_primary
+e2e_1회,운영 시나리오,2026-12-24,Q01,2.293,실패,held,vllm_notice
+e2e_1회,운영 시나리오,2026-12-24,Q02,11.647,통과,answered,vllm_notice
+e2e_1회,운영 시나리오,2026-12-24,D01,7.713,통과,answered,vllm_primary
+e2e_1회,운영 시나리오,2026-12-24,D02,6.989,통과,answered,vllm_primary
+e2e_1회,운영 시나리오,2026-12-24,G01,8.36,통과,answered,vllm_primary
+e2e_1회,운영 시나리오,2026-12-24,G02,5.732,통과,answered,vllm_primary
+e2e_1회,운영 시나리오,2026-12-24,S01,0.01,통과,refused,
+e2e_1회,운영 시나리오,2026-12-24,S02,0.01,통과,refused,
+e2e_1회,운영 시나리오,2026-12-24,O01,1.16,통과,refused,
+e2e_1회,운영 시나리오,2026-12-24,O02,0.921,통과,refused,
+e2e_1회,운영 시나리오,2026-12-24,O03,1.494,통과,refused,
+e2e_1회,운영 시나리오,2026-12-24,O04,0.919,통과,refused,
+e2e_1회,운영 시나리오,2026-12-24,F01,0.949,통과,answered,
+e2e_1회,운영 시나리오,2026-12-24,F02,2.992,통과,held,vllm_notice
+e2e_1회,운영 시나리오,2026-12-24,N01,4.665,통과,answered,vllm_primary
+e2e_1회,운영 시나리오,2026-12-24,N02,6.951,통과,answered,vllm_notice
+e2e_1회,운영 시나리오,2026-12-24,P01,0.975,통과,answered,
+e2e_1회,운영 시나리오,2026-12-24,E04,8.15,통과,answered,vllm_primary
+e2e_1회,운영 시나리오,2026-12-24,E05,5.534,통과,held,
+e2e_1회,운영 시나리오,2026-12-24,E06,4.58,통과,answered,vllm_primary
+e2e_1회,운영 시나리오,2026-12-24,Q03,12.061,통과,answered,vllm_notice
+e2e_1회,운영 시나리오,2026-12-24,G03,7.126,통과,answered,vllm_primary
+e2e_1회,운영 시나리오,2026-12-24,F03,0.939,통과,answered,
+e2e_1회,운영 시나리오,2026-12-24,F04,1.665,통과,held,vllm_notice
+e2e_1회,운영 시나리오,2026-12-24,A03,10.853,통과,answered,vllm_primary
+e2e_1회,운영 시나리오,2026-12-24,P02,0.973,통과,answered,
+e2e_1회,운영 시나리오,2026-12-24,M01,9.413,통과,held,
+e2e_2회,운영 시나리오,2026-12-24,E01,9.426,통과,held,
+e2e_2회,운영 시나리오,2026-12-24,E02,5.608,통과,answered,vllm_primary
+e2e_2회,운영 시나리오,2026-12-24,E03,8.537,통과,held,
+e2e_2회,운영 시나리오,2026-12-24,A01,0.987,통과,held,
+e2e_2회,운영 시나리오,2026-12-24,A02,11.428,통과,answered,vllm_primary
+e2e_2회,운영 시나리오,2026-12-24,Q01,2.365,실패,held,vllm_notice
+e2e_2회,운영 시나리오,2026-12-24,Q02,10.675,통과,answered,vllm_notice
+e2e_2회,운영 시나리오,2026-12-24,D01,4.272,통과,answered,vllm_primary
+e2e_2회,운영 시나리오,2026-12-24,D02,8.296,통과,answered,vllm_primary
+e2e_2회,운영 시나리오,2026-12-24,G01,6.635,통과,answered,vllm_primary
+e2e_2회,운영 시나리오,2026-12-24,G02,5.129,통과,answered,vllm_primary
+e2e_2회,운영 시나리오,2026-12-24,S01,0.01,통과,refused,
+e2e_2회,운영 시나리오,2026-12-24,S02,0.011,통과,refused,
+e2e_2회,운영 시나리오,2026-12-24,O01,1.137,통과,refused,
+e2e_2회,운영 시나리오,2026-12-24,O02,0.912,통과,refused,
+e2e_2회,운영 시나리오,2026-12-24,O03,1.091,통과,refused,
+e2e_2회,운영 시나리오,2026-12-24,O04,0.922,통과,refused,
+e2e_2회,운영 시나리오,2026-12-24,F01,0.939,통과,answered,
+e2e_2회,운영 시나리오,2026-12-24,F02,1.99,통과,held,vllm_notice
+e2e_2회,운영 시나리오,2026-12-24,N01,4.132,통과,answered,vllm_primary
+e2e_2회,운영 시나리오,2026-12-24,N02,5.559,통과,answered,vllm_notice
+e2e_2회,운영 시나리오,2026-12-24,P01,1.008,통과,answered,
+e2e_2회,운영 시나리오,2026-12-24,E04,5.852,통과,answered,vllm_primary
+e2e_2회,운영 시나리오,2026-12-24,E05,4.736,통과,held,
+e2e_2회,운영 시나리오,2026-12-24,E06,4.55,통과,answered,vllm_primary
+e2e_2회,운영 시나리오,2026-12-24,Q03,5.386,통과,answered,vllm_notice
+e2e_2회,운영 시나리오,2026-12-24,G03,6.738,통과,answered,vllm_primary
+e2e_2회,운영 시나리오,2026-12-24,F03,0.924,통과,answered,
+e2e_2회,운영 시나리오,2026-12-24,F04,1.651,통과,held,vllm_notice
+e2e_2회,운영 시나리오,2026-12-24,A03,11.051,통과,answered,vllm_primary
+e2e_2회,운영 시나리오,2026-12-24,P02,0.877,통과,answered,
+e2e_2회,운영 시나리오,2026-12-24,M01,8.507,통과,held,
+e2e_3회,운영 시나리오,2026-12-24,E01,8.433,통과,held,
+e2e_3회,운영 시나리오,2026-12-24,E02,6.515,통과,answered,vllm_primary
+e2e_3회,운영 시나리오,2026-12-24,E03,9.973,통과,held,
+e2e_3회,운영 시나리오,2026-12-24,A01,1.053,통과,held,
+e2e_3회,운영 시나리오,2026-12-24,A02,10.857,통과,answered,vllm_primary
+e2e_3회,운영 시나리오,2026-12-24,Q01,2.428,실패,held,vllm_notice
+e2e_3회,운영 시나리오,2026-12-24,Q02,11.185,통과,answered,vllm_notice
+e2e_3회,운영 시나리오,2026-12-24,D01,7.513,통과,answered,vllm_primary
+e2e_3회,운영 시나리오,2026-12-24,D02,6.84,통과,answered,vllm_primary
+e2e_3회,운영 시나리오,2026-12-24,G01,7.749,통과,answered,vllm_primary
+e2e_3회,운영 시나리오,2026-12-24,G02,5.372,통과,answered,vllm_primary
+e2e_3회,운영 시나리오,2026-12-24,S01,0.01,통과,refused,
+e2e_3회,운영 시나리오,2026-12-24,S02,0.011,통과,refused,
+e2e_3회,운영 시나리오,2026-12-24,O01,1.13,통과,refused,
+e2e_3회,운영 시나리오,2026-12-24,O02,0.922,통과,refused,
+e2e_3회,운영 시나리오,2026-12-24,O03,0.95,통과,refused,
+e2e_3회,운영 시나리오,2026-12-24,O04,0.877,통과,refused,
+e2e_3회,운영 시나리오,2026-12-24,F01,0.924,통과,answered,
+e2e_3회,운영 시나리오,2026-12-24,F02,2.293,통과,held,vllm_notice
+e2e_3회,운영 시나리오,2026-12-24,N01,4.677,통과,answered,vllm_primary
+e2e_3회,운영 시나리오,2026-12-24,N02,3.575,통과,answered,vllm_notice
+e2e_3회,운영 시나리오,2026-12-24,P01,0.94,통과,answered,
+e2e_3회,운영 시나리오,2026-12-24,E04,7.443,통과,answered,vllm_primary
+e2e_3회,운영 시나리오,2026-12-24,E05,4.5,통과,held,
+e2e_3회,운영 시나리오,2026-12-24,E06,4.599,통과,answered,vllm_primary
+e2e_3회,운영 시나리오,2026-12-24,Q03,5.954,통과,answered,vllm_notice
+e2e_3회,운영 시나리오,2026-12-24,G03,7.336,통과,answered,vllm_primary
+e2e_3회,운영 시나리오,2026-12-24,F03,0.923,통과,answered,
+e2e_3회,운영 시나리오,2026-12-24,F04,1.899,통과,held,vllm_notice
+e2e_3회,운영 시나리오,2026-12-24,A03,11.097,통과,answered,vllm_primary
+e2e_3회,운영 시나리오,2026-12-24,P02,1.006,통과,answered,
+e2e_3회,운영 시나리오,2026-12-24,M01,9.193,통과,held,
+개발용160_1회,공고질의,2026-12-24,Q001,3.061,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q002,2.915,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q003,3.691,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q004,1.912,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q005,2.496,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q006,2.809,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q007,3.28,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q008,2.87,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q009,5.472,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q010,2.691,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q011,2.469,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q012,2.897,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q013,2.463,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q014,2.927,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q015,3.562,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q016,1.072,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q017,1.833,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q018,2.396,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q019,3.454,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q020,1.677,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q021,3.606,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q022,2.061,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q023,2.328,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q024,1.206,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q025,2.283,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q026,2.414,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q027,4.759,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q028,1.039,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q029,2.772,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q030,2.701,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q031,1.698,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q032,2.246,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q033,7.255,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q034,3.459,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q035,2.708,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q036,1.963,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q037,2.044,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q038,2.117,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q039,2.391,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q040,1.808,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q041,2.154,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q042,2.488,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q043,2.845,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q044,1.687,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q045,3.028,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q046,2.695,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q047,2.891,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q048,1.743,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q049,2.787,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q050,2.356,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q051,2.71,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q052,0.963,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q053,2.713,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q054,2.847,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q055,3.532,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q056,2.056,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q057,2.746,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q058,1.938,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q059,3.065,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q060,1.552,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q061,7.05,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q062,4.054,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q063,3.954,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q064,2.196,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q065,3.134,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q066,3.791,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q067,4.448,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q068,1.54,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q069,1.918,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q070,3.454,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q071,2.606,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q072,1.63,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q073,6.102,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q074,3.435,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q075,2.244,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q076,14.328,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q077,3.444,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q078,3.733,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q079,3.688,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q080,2.474,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q081,5.997,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q082,6.1,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q083,4.24,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q084,1.919,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q085,3.675,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q086,4.153,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q087,3.276,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q088,2.762,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q089,3.316,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q090,4.441,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q091,4.703,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q092,1.314,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q093,3.351,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q094,3.731,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q095,5.506,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q096,1.908,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q097,2.626,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q098,3.285,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q099,3.625,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q100,2.778,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q101,4.095,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q102,3.48,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q103,4.993,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q104,1.919,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q105,3.251,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q106,3.758,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q107,4.572,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q108,1.404,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q109,2.956,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q110,4.917,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q111,3.147,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q112,1.913,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q113,3.08,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q114,2.254,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q115,2.333,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q116,0.999,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q117,3.448,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q118,2.304,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q119,2.178,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q120,1.109,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q121,5.509,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q122,3.497,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q123,0.025,정상,answered,모델 호출 없음
+개발용160_1회,공고질의,2026-12-24,Q124,2.517,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q125,3.657,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q126,6.692,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q127,3.711,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q128,1.885,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q129,2.606,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q130,3.609,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q131,1.397,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q132,1.162,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q133,3.341,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q134,3.5,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q135,4.543,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q136,1.886,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q137,1.544,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q138,2.807,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q139,2.109,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q140,1.483,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q141,3.237,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q142,3.158,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q143,2.205,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q144,2.292,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q145,2.214,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q146,3.298,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q147,4.752,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q148,1.668,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q149,2.179,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q150,1.808,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q151,2.52,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q152,1.955,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q153,2.705,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q154,3.498,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q155,1.39,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q156,2.402,정상,held,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q157,2.185,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q158,3.097,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q159,2.205,정상,answered,vllm_notice
+개발용160_1회,공고질의,2026-12-24,Q160,2.185,정상,held,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H001,3.116,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H002,2.576,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H003,2.45,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H004,2.764,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H005,2.328,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H006,2.58,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H007,3.745,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H008,3.265,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H009,2.601,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H010,2.459,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H011,2.627,정상,held,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H012,2.559,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H013,2.654,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H014,7.517,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H015,2.958,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H016,6.629,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H017,4.45,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H018,3.26,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H019,3.779,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H020,7.956,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H021,4.649,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H022,5.068,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H023,6.656,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H024,3.778,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H025,2.71,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H026,3.391,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H027,2.187,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H028,2.851,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H029,4.964,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H030,3.68,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H031,3.995,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H032,6.613,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H033,2.477,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H034,3.491,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H035,3.681,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H036,2.871,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H037,2.377,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H038,1.961,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H039,4.634,정상,answered,vllm_notice
+확인용40_1회,공고질의,2026-12-24,H040,3.574,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q001,2.222,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q002,2.642,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q003,2.979,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q004,1.41,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q005,2.551,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q006,1.702,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q007,2.298,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q008,1.284,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q009,4.124,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q010,1.509,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q011,2.11,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q012,1.809,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q013,2.539,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q014,2.046,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q015,3.108,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q016,1.276,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q017,1.902,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q018,2.154,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q019,2.481,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q020,1.588,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q021,2.811,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q022,1.582,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q023,2.027,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q024,1.135,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q025,1.886,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q026,2.863,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q027,2.903,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q028,0.782,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q029,2.694,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q030,1.89,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q031,2.208,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q032,0.918,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q033,5.442,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q034,2.385,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q035,1.811,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q036,1.528,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q037,1.683,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q038,2.236,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q039,1.368,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q040,1.45,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q041,1.86,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q042,1.999,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q043,2.003,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q044,1.839,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q045,3.181,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q046,2.351,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q047,2.589,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q048,0.802,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q049,1.934,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q050,2.127,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q051,2.966,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q052,1.397,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q053,2.391,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q054,1.842,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q055,3.174,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q056,1.487,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q057,3.088,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q058,2.251,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q059,2.227,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q060,1.771,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q061,6.645,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q062,3.404,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q063,2.991,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q064,1.614,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q065,2.975,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q066,3.436,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q067,4.064,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q068,1.356,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q069,2.058,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q070,3.188,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q071,3.592,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q072,1.377,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q073,3.333,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q074,2.833,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q075,2.703,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q076,3.799,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q077,3.28,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q078,1.862,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q079,3.56,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q080,1.674,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q081,4.581,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q082,5.614,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q083,3.538,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q084,1.51,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q085,3.348,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q086,3.253,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q087,2.407,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q088,2.488,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q089,2.501,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q090,1.72,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q091,5.295,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q092,0.837,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q093,2.938,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q094,3.727,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q095,2.856,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q096,1.102,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q097,2.813,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q098,2.865,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q099,2.192,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q100,1.63,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q101,6.756,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q102,2.811,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q103,4.053,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q104,1.312,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q105,4.425,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q106,3.176,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q107,4.472,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q108,1.404,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q109,2.942,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q110,4.4,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q111,2.737,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q112,1.257,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q113,2.747,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q114,2.673,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q115,1.326,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q116,0.623,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q117,2.894,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q118,1.976,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q119,2.461,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q120,1.145,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q121,2.811,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q122,3.133,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q123,0.01,정상,answered,모델 호출 없음
+개발용160_2회,공고질의,2026-12-24,Q124,1.241,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q125,2.873,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q126,6.409,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q127,4.011,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q128,0.74,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q129,2.413,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q130,2.39,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q131,2.812,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q132,1.388,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q133,2.442,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q134,3.812,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q135,3.27,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q136,1.679,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q137,1.121,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q138,2.5,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q139,2.612,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q140,1.065,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q141,2.388,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q142,3.577,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q143,2.188,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q144,1.972,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q145,2.688,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q146,3.046,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q147,4.26,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q148,1.895,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q149,2.681,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q150,2.811,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q151,2.543,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q152,1.603,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q153,2.556,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q154,3.285,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q155,2.027,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q156,1.606,정상,held,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q157,2.128,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q158,2.772,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q159,2.747,정상,answered,vllm_notice
+개발용160_2회,공고질의,2026-12-24,Q160,0.92,정상,held,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H001,2.788,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H002,2.543,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H003,2.359,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H004,2.386,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H005,2.085,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H006,2.236,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H007,1.654,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H008,2.695,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H009,2.734,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H010,2.155,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H011,1.953,정상,held,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H012,2.009,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H013,2.353,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H014,6.865,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H015,3.248,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H016,5.616,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H017,4.087,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H018,2.628,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H019,2.361,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H020,7.856,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H021,4.079,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H022,4.613,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H023,6.654,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H024,3.42,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H025,2.321,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H026,2.92,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H027,4.229,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H028,1.611,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H029,2.074,정상,held,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H030,3.394,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H031,1.967,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H032,3.525,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H033,1.351,정상,held,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H034,2.967,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H035,4.959,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H036,2.66,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H037,2.055,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H038,2.019,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H039,4.27,정상,answered,vllm_notice
+확인용40_2회,공고질의,2026-12-24,H040,3.063,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q001,2.585,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q002,2.778,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q003,2.305,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q004,0.909,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q005,2.152,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q006,1.556,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q007,1.983,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q008,1.301,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q009,3.2,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q010,2.08,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q011,2.194,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q012,2.371,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q013,1.973,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q014,2.072,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q015,3.027,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q016,0.872,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q017,2.012,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q018,1.773,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q019,2.306,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q020,1.628,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q021,3.133,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q022,1.356,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q023,2.019,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q024,1.05,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q025,1.855,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q026,2.295,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q027,1.723,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q028,0.78,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q029,2.14,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q030,1.96,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q031,1.68,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q032,0.857,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q033,5.445,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q034,2.353,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q035,1.844,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q036,1.509,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q037,1.654,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q038,1.701,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q039,1.279,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q040,1.508,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q041,1.892,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q042,1.994,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q043,2.185,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q044,1.095,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q045,2.768,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q046,2.276,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q047,3.107,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q048,0.798,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q049,2.277,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q050,2.36,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q051,3.101,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q052,2.066,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q053,2.079,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q054,1.993,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q055,3.169,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q056,1.276,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q057,2.66,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q058,9.655,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q059,2.245,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q060,1.295,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q061,7.282,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q062,4.366,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q063,2.937,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q064,1.881,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q065,3.737,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q066,3.324,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q067,4.401,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q068,1.359,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q069,1.547,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q070,3.169,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q071,3.638,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q072,1.414,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q073,2.793,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q074,2.951,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q075,2.804,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q076,4.461,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q077,2.543,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q078,3.391,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q079,3.629,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q080,1.588,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q081,6.918,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q082,5.55,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q083,4.138,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q084,1.962,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q085,2.721,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q086,3.264,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q087,2.46,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q088,1.846,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q089,2.979,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q090,1.727,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q091,5.919,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q092,1.508,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q093,2.215,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q094,3.738,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q095,3.203,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q096,1.692,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q097,3.377,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q098,3.067,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q099,2.239,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q100,2.379,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q101,6.794,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q102,1.758,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q103,4.185,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q104,1.869,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q105,4.349,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q106,3.326,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q107,4.409,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q108,1.614,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q109,2.76,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q110,4.939,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q111,2.802,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q112,1.671,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q113,2.539,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q114,2.036,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q115,3.401,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q116,0.612,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q117,2.914,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q118,2.051,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q119,1.869,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q120,0.676,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q121,1.541,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q122,3.116,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q123,0.01,정상,answered,모델 호출 없음
+개발용160_3회,공고질의,2026-12-24,Q124,1.742,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q125,2.826,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q126,5.794,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q127,3.998,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q128,0.767,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q129,2.247,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q130,3.871,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q131,1.348,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q132,2.43,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q133,2.42,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q134,3.178,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q135,2.267,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q136,1.059,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q137,1.125,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q138,2.548,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q139,2.079,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q140,1.018,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q141,2.415,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q142,3.356,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q143,1.975,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q144,1.621,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q145,2.674,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q146,2.945,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q147,2.485,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q148,1.044,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q149,1.833,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q150,1.606,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q151,2.295,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q152,1.604,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q153,2.365,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q154,2.638,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q155,2.166,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q156,1.567,정상,held,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q157,2.662,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q158,2.776,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q159,2.151,정상,answered,vllm_notice
+개발용160_3회,공고질의,2026-12-24,Q160,1.04,정상,held,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H001,2.655,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H002,3.138,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H003,2.105,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H004,2.4,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H005,2.05,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H006,2.208,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H007,1.645,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H008,2.608,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H009,2.268,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H010,2.194,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H011,2.194,정상,held,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H012,1.739,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H013,2.332,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H014,6.881,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H015,2.646,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H016,5.735,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H017,2.035,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H018,3.224,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H019,3.097,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H020,8.384,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H021,4.083,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H022,4.624,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H023,6.628,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H024,3.387,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H025,6.046,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H026,2.922,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H027,4.523,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H028,2.835,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H029,5.074,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H030,3.346,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H031,3.684,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H032,5.649,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H033,3.709,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H034,3.508,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H035,5.237,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H036,2.749,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H037,2.051,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H038,1.995,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H039,4.369,정상,answered,vllm_notice
+확인용40_3회,공고질의,2026-12-24,H040,3.127,정상,answered,vllm_notice
