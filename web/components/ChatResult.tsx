@@ -9,7 +9,7 @@ import type { AgentEvent } from "@/lib/sse";
 import { answerTokens, buildTurn, lawArticleLabel, UNPARSED, type Chunk, type NoticeView, type TurnView } from "@/lib/chat";
 import { OUTCOME, reasonText, sectionLabel } from "@/lib/chatLabels";
 import { DdayBadge, MaybeRegionNote } from "@/components/NoticeBits";
-import { AGENT, ATTR, day, reasonLabel, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, VERDICT } from "@/lib/labels";
+import { AGENT, ATTR, day, reasonLabel, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, verdictView } from "@/lib/labels";
 import EvidenceCell from "@/components/EvidenceCell";
 
 type Props = {
@@ -334,12 +334,13 @@ type CardProps = { n: NoticeView; showLink?: boolean; turnKey?: string; hit?: st
 
 export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null, onAsk }: CardProps) {
   const browse = !!n.verdict?.browse;
+  const shown = verdictView(s(n.verdict?.verdict), n.verdict?.basic_met);
   return (
     <section className="panel">
       <div className="card-head">
         <h2>{s(n.verdict?.title) || n.id}</h2>
         {/* 조건 없이 물은 소개 모드(browse)에서는 판정 배지를 달지 않는다(2026-12-15) */}
-        {n.verdict && !browse && <span className={`badge ${s(n.verdict.verdict)}`}>{VERDICT[s(n.verdict.verdict)] ?? s(n.verdict.verdict)}</span>}
+        {n.verdict && !browse && <span className={`badge ${shown.key}`}>{shown.text}</span>}
         {!browse && <ProvisionalTag on={n.verdict?.provisional} structureOk={n.verdict?.structure_ok} />}
       </div>
       <div className="meta">

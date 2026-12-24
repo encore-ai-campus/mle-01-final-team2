@@ -15,7 +15,7 @@ import ProfileFields from "@/components/ProfileFields";
 import ProfileMeter from "@/components/ProfileMeter";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch, useAuth } from "@/lib/auth";
-import { ATTR, REVIEW_PENDING_REASONS, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, isOutage, reasonLabel, safeUrl } from "@/lib/labels";
+import { ATTR, REVIEW_PENDING_REASONS, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, isOutage, reasonLabel, safeUrl, verdictView } from "@/lib/labels";
 import { hintText, isGarbled, reasonParts } from "@/lib/reason";
 import { staleText } from "@/lib/stale";
 import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
@@ -125,8 +125,6 @@ const objParticle = (word: string) => {
   const ch = word.charCodeAt(word.length - 1);
   return ch >= 0xac00 && ch <= 0xd7a3 && (ch - 0xac00) % 28 !== 0 ? "을" : "를";
 };
-const BASIC_MET_MARK = "◐ 기본 조건 충족 · 개별 조건 확인";
-const NEEDS_CHECK_MARK = "? 기본 조건 확인 필요";
 /** 결과가 탭에 들어가는지. 확인 필요는 기본 조건 충족 여부로 둘로 나눈다(판정은 그대로) */
 function inTab(r: Result, tab: Tab): boolean {
   if (tab === "ALL") return true;
@@ -134,7 +132,6 @@ function inTab(r: Result, tab: Tab): boolean {
   if (tab === "NEEDS_CHECK") return r.verdict === "NEEDS_CHECK" && !r.basic_met;
   return r.verdict === tab;
 }
-const verdictMark = (r: Result) => (r.verdict === "NEEDS_CHECK" ? (r.basic_met ? BASIC_MET_MARK : NEEDS_CHECK_MARK) : VERDICT_MARK[r.verdict] ?? r.verdict);
 
 function CheckLine({ x, noticeId }: { x: CheckItem; noticeId: string }) {
   return (
@@ -720,7 +717,7 @@ export default function FindPage() {
           return (
             <section className={`panel notice-card v-${r.verdict}`} key={r.notice_id}>
               <div className="card-verdict">
-                <span className={`badge stamp ${r.verdict === "NEEDS_CHECK" && r.basic_met ? "BASIC_MET" : r.verdict}`}>{verdictMark(r)}</span>
+                <span className={`badge stamp ${verdictView(r.verdict, r.basic_met).key}`}>{verdictView(r.verdict, r.basic_met).mark}</span>
                 <ProvisionalTag on={r.provisional} structureOk={r.structure_ok} />
                 {r.deadline ? <DdayBadge deadline={r.deadline} dDay={r.d_day} /> : <span className="dday later">상시·미정</span>}
               </div>

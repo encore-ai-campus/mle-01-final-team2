@@ -3,6 +3,16 @@ export const VERDICT: Record<string, string> = { ELIGIBLE: "조건 충족(참고
 export const STATUS: Record<string, string> = { SATISFIED: "충족", UNSATISFIED: "미충족", UNKNOWN: "모름" };
 // 색만으로 구분하지 않도록 기호와 글자를 같이 쓴다(화면설계서 §6 접근성)
 export const VERDICT_MARK: Record<string, string> = { ELIGIBLE: "✓ 조건 충족(참고)", NOT_ELIGIBLE: "✕ 조건 미충족", NEEDS_CHECK: "? 확인 필요" };
+/** 회사가 보는 판정 표시. 확인 필요는 기본 조건 충족 여부(basic_met)로 나눈다. 목록·상세·챗봇이 함께 쓴다(2026-12-24).
+ *  key는 배지 색(css 클래스), text는 글자, mark는 기호를 붙인 글자. 판정 값 자체는 그대로다. */
+export function verdictView(verdict: string, basicMet?: unknown): { key: string; text: string; mark: string } {
+  if (verdict === "NEEDS_CHECK") {
+    return basicMet
+      ? { key: "BASIC_MET", text: "기본 조건 충족 · 개별 조건 확인", mark: "◐ 기본 조건 충족 · 개별 조건 확인" }
+      : { key: verdict, text: "기본 조건 확인 필요", mark: "? 기본 조건 확인 필요" };
+  }
+  return { key: verdict, text: VERDICT[verdict] ?? verdict, mark: VERDICT_MARK[verdict] ?? verdict };
+}
 export const STATUS_MARK: Record<string, string> = { SATISFIED: "✓ 충족", UNSATISFIED: "✕ 미충족", UNKNOWN: "? 모름" };
 export const VALUE_SOURCE: Record<string, string> = { INPUT: "입력", DERIVED: "도출", MISSING: "미입력" };
 export const ATTR: Record<string, string> = {
