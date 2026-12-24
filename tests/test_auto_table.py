@@ -120,3 +120,24 @@ def test_batch_judges_say_the_same_as_one_by_one():
         alone = at.Judge(r, r["tables"], date(2026, 12, 24))
         for p in (Profile(region=resolve_region("부산광역시")[0], business_age_years=3), Profile(region=resolve_region("대구광역시")[0], business_age_years=9), Profile()):
             assert got[r["notice_id"]].decide(p) == alone.decide(p)
+
+
+def test_company_size_called_a_formality_still_counts():
+    text = "부산광역시 소재 「소상공인기본법」에 따른 소상공인"
+    t = table([BUSAN, c("company_type", "「소상공인기본법」에 따른 소상공인", ["소상공인"], when="formality")])
+    assert verdict(text, t, business_types=["소상공인"]) == "충족"
+    assert verdict(text, t, business_types=[], sme_status=None) == "확인필요"
+
+
+def test_age_and_address_on_the_agreement_date_are_requirements():
+    text = "주민등록상 주소지가 경주시 (협약일 기준) / 19세 이상 39세 이하 (협약일 기준)"
+    home = c("region", "주민등록상 주소지가 경주시 (협약일 기준)", ["경상북도 경주시"], when="after_selection")
+    age = c("representative_age", "19세 이상 39세 이하 (협약일 기준)", low=19, high=39, when="after_selection")
+    assert verdict(text, table([age]), founder_age=45) == "확인필요"
+    assert verdict(text, table([age]), founder_age=30) == "충족"
+    assert verdict(text, table([home])) == "확인필요"  # 사업장이 부산이라고 탈락시키지 않는다
+
+
+def test_moving_after_selection_is_still_not_a_requirement():
+    text = "선정 후 협약일 기준 3개월 안에 부산광역시로 이전"
+    assert verdict(text, table([c("region", text, ["부산광역시"], when="after_selection")]), "대구광역시") != "미충족"

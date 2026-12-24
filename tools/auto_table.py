@@ -36,6 +36,8 @@ KINDS = [*FIELD, "other"]
 HOME = re.compile("주민등록|거주|주소")
 TITLE_NOTE = "공고 제목의 지역이 사업장 지역과 다름. 지역 제한이 있는지 공고에서 확인"
 WHEN = ["now", "future_or_wish", "after_selection", "formality"]
+LIVES = re.compile("주민등록|거주")
+DUE = re.compile(r"(?:협약|계약|합격|선정)[^.]{0,8}일\s*(?:현재\s*)?기준")  # '최종 합격자 협약일 기준'
 
 SYSTEM = f"""너는 정부 지원사업 공고를 읽고, 어떤 기업이 지금 신청할 수 있는지 가르는 표를 만든다. 입력은 공고 제목과 자격 구역 원문이다. 원문에 적힌 것만 쓰고 추측하지 않는다.
 
@@ -143,6 +145,20 @@ def _anchor(text: str, quote: str) -> tuple[int, int] | None:
     return next((at for n in range(len(q), 5, -1) if (at := rd.anchor(text, q[:n]))), None) if len(q) > 5 else rd.anchor(text, q)
 
 
+def _now(c: dict) -> dict | None:
+    """지금 따질 조건이면 그 조건, 아니면 None. 모델이 언제(when)를 잘못 고른 것이 뚜렷한 두 가지는 바로잡는다.
+    - '「소상공인기본법」에 따른 소상공인'은 누구나 갖춘 형식(formality)이 아니라 규모 조건이다.
+    - '협약일 기준'으로 보는 대표자 나이·주소는 뽑힌 뒤의 일이 아니라 그날 갖춰야 하는 자격이다. 주소는 사업장 지역이 아니므로 직접 확인할 조건(other)으로 둔다."""
+    if c["when"] == "now" or c["kind"] == "company_type" and c["when"] == "formality" and c["values"]:
+        return c
+    if DUE.search(c["quote"]):
+        if c["kind"] == "representative_age":
+            return c
+        if c["kind"] == "region" and LIVES.search(c["quote"]):
+            return {**c, "kind": "other"}
+    return None
+
+
 def rows_of(row: dict, table: dict) -> tuple[list[dict], list[tuple[list[str], int]]]:
     """(엔진 조건들, 갈래마다 (조건 번호, 그 가운데 앞쪽 공통 조건 수)). 엔진이 비교할 수 없는 조건은 앞에 '?'(직접 확인), '!'(근거 없음), '@'(제목에만 있는 지역)를 붙인다."""
     nid, text, title = row["notice_id"], row["source_text"], (row.get("notice_meta") or {}).get("title") or ""
@@ -152,7 +168,8 @@ def rows_of(row: dict, table: dict) -> tuple[list[dict], list[tuple[list[str], i
         for n, c in enumerate(table["common"] + t["conditions"]):
             if n == len(table["common"]):
                 shared = len(dict.fromkeys(ids))
-            if c["when"] != "now":
+            c = _now(c)
+            if c is None:
                 continue
             at = _anchor(text, c["quote"])
             ops = _number(c) if c["kind"] in UNIT else [("IN", c["values"])] if c["values"] else [("IN", ["예비창업자"])] if c["kind"] == "pre_founder_only" else []
