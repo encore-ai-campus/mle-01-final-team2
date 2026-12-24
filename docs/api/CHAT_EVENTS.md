@@ -156,7 +156,7 @@ sequenceDiagram
 | 필드 | 늘 있나 | 뜻 |
 |---|---|---|
 | `agent` | 예 | 보낸 에이전트. 하위 에이전트가 비우면 오케스트레이터가 채운다 |
-| `mode` | 예 | `hybrid`·`bm25`·`graph`·`metadata`·`intent`·`error` |
+| `mode` | 예 | `hybrid`·`bm25`·`graph`·`metadata`·`brief`·`intent`·`error` |
 | `query` | 때에 따라 | 검색에 쓴 글 |
 | `rewritten` | 때에 따라 | 질의를 다시 썼나 |
 | `chunks` | 때에 따라 | 찾은 원문 구역 |
