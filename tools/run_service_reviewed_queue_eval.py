@@ -16,7 +16,8 @@ from tools.run_service_eval_v2 import FIXED_INPUT_SHA256, LABELS
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ROOT / "data/evaluations/core_goldset_baseline_20261215/frozen_profile_labels_47_fixed.jsonl"
-REVIEW_ROOT = ROOT / "data/reviews/requirements"
+# data/reviews/requirements/service는 운영 서버가 검수 결과로 덮어쓰는 자리다. 저장소에서 고치면 배포의 git checkout이 멈추므로 평가용 사본을 따로 둔다
+REVIEW_ROOT = ROOT / "data/evaluations/core_goldset_47_reviews_20261224"
 BASELINE = ROOT / "outputs/service_eval_v2_47_20261217_history.json"
 OUT = ROOT / "outputs/service_eval_v2_47_with_operational_review_20261217.json"
 ENGINE_FILES = (
@@ -110,7 +111,7 @@ def main() -> None:
     output = {"case_count": len(cases), "profile_input_sha256": FIXED_INPUT_SHA256,
               **engine_metadata(),
               "reference_date": "2026-12-04", "evaluation_mode": "isolated_operational_review_copy",
-              "operational_review_source": "data/reviews/requirements/service",
+              "operational_review_source": source.relative_to(ROOT).as_posix(),
               "operational_review_files_sha256": {
                   name: sha256(source / name) for name in
                   ("reviewed_condition_gold.jsonl", "reviewed_logic_gold.jsonl", "ingest_report.json")},
