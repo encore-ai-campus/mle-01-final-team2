@@ -113,6 +113,26 @@ class TestNoTopicQuestion(unittest.TestCase):
                   "내 조건으로 신청 가능한 사업을 찾고 지원금과 마감일도 알려줘", "우리 회사 조건에 맞는 공고 있어?", "업력 3년인 내 조건에 맞는 공고 찾아줘"):
             self.assertEqual(core_query(q), "", q)
 
+    def test_follow_up_item_is_not_a_topic(self):
+        """찾은 공고에 이어서 묻는 항목(신청 방법·서류·문의처)은 주제가 아니다."""
+        for item in ("신청 방법도", "신청방법도", "제출 서류도", "필요한 서류도", "신청 절차도", "접수처도", "문의처도", "담당 기관도", "지원 내용도",
+                     "지원 대상도", "어떻게 신청하는지도", "어디서 신청하는지도", "언제까지인지도", "지원금이 얼마인지도", "신청서 양식도", "접수 기간이랑 신청 방법도"):
+            q = f"내 조건으로 신청 가능한 공고 찾아주고 {item} 알려줘"
+            self.assertEqual(core_query(q), "", q)
+
+    def test_topic_next_to_follow_up_item_is_kept(self):
+        for q, topic in (("내 조건에 맞는 수출 지원사업 찾고 신청 방법도 알려줘", "수출"), ("고양이 분양 상담 방법 알려줘", "고양이"),
+                         ("양식장 지원사업 찾아줘", "양식장"), ("내용증명 지원", "내용증명"), ("방법론 교육", "방법론")):
+            self.assertIn(topic, core_query(q), q)
+
+    def test_request_sentence_keeps_only_the_topic(self):
+        """부탁하는 문장은 주제 낱말로만 덮음을 잰다. 낱말만 적은 질의는 그대로 둔다."""
+        self.assertEqual(core_query("내 조건에 맞는 수출 지원사업 찾고 신청 방법도 알려줘"), "수출")
+        self.assertEqual(core_query("마케팅 지원사업 찾아주고 제출 서류도 알려줘"), "마케팅")
+        self.assertEqual(core_query("스마트공장 구축 신청 방법"), "스마트공장 구축 신청 방법")
+        check = bm25_signals(BM25([{"notice_id": "N:1", "text": "수출 물류비를 지원합니다"}]))
+        self.assertFalse(check("내 조건에 맞는 수출 지원사업 찾고 신청 방법도 알려줘")["no_match"])
+
     def test_topic_is_kept(self):
         self.assertIn("수출", core_query("내 조건에 맞는 수출 지원사업 찾아줘"))
         self.assertEqual(core_query("개인 이사 비용 지원"), "개인 이사 비용 지원")
@@ -120,7 +140,9 @@ class TestNoTopicQuestion(unittest.TestCase):
     def test_only_off_topic_question_is_blocked(self):
         check = bm25_signals(BM25([{"notice_id": "N:1", "text": "스마트공장 구축 비용을 지원합니다"}]))
         self.assertFalse(check("내 조건으로 신청할 수 있는 지원사업 찾아줘")["no_match"])
+        self.assertFalse(check("내 조건으로 신청 가능한 공고 찾아주고 신청 방법도 알려줘")["no_match"])
         self.assertTrue(check("고양이 분양 상담 알려줘")["no_match"])
+        self.assertTrue(check("고양이 분양 상담 찾고 신청 방법도 알려줘")["no_match"])
 
 
 class TestJudgeWork(unittest.TestCase):
