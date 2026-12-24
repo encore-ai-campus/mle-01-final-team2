@@ -150,6 +150,35 @@ class TestSingleModeIntegration(unittest.TestCase):
         self.assertNotIn("원문:", _text(ev))
         self.assertFalse(any(t.startswith("fill_missing") for t in ev[-1]["tools_used"]))
 
+    ONE_OF_TWO = ["「청년 창업 지원」은 누리집에서 온라인으로 접수합니다 [N1#apply_method:0]. ", "자세한 내용은 공고 원문에서 확인해 주세요."]
+
+    def ask_both(self, question, pieces=None):
+        return _run(self.build(StreamRouter(lambda u: pieces or self.ONE_OF_TWO)), {"question": question, "notice_ids": ["N1", "N2"]})
+
+    def test_skipped_notice_filled_from_source(self):
+        """2026-12-24 운영: 공고 3건의 신청 방법을 물었는데 1건만 설명했다. 빠진 공고는 원문을 옮긴다."""
+        ev = self.ask_both("내 조건으로 신청 가능한 공고 찾아주고 신청 방법도 알려줘")
+        text = _text(ev)
+        self.assertIn("「소상공인 지원」 접수 방법 원문: 우편 또는 방문 접수", text)
+        self.assertIn("[N2#apply_method:0]", text)
+        self.assertNotIn("「청년 창업 지원」 접수 방법 원문", text)  # 이미 답한 공고는 되풀이하지 않는다
+        self.assertLess(text.index("「소상공인 지원」"), text.index("자세한 내용은"))
+        self.assertIn("fill_notices", ev[-1]["tools_used"])
+        self.assertIn("N2#apply_method:0", ev[-1]["cited"])
+        self.assertEqual(ev[-1]["outcome"], "answered")
+
+    def test_missing_source_is_said(self):
+        """원문에서 그 항목을 찾지 못하면 지어내지 않고 원문 확인을 안내한다."""
+        text = _text(self.ask_both("신청 방법과 문의처 알려줘"))
+        self.assertIn("「소상공인 지원」 접수 방법 원문:", text)
+        self.assertRegex(text, r"「소상공인 지원」 [^\n]*: 공고 원문에서 확인해 주세요")
+
+    def test_all_notices_answered_or_pick_one_untouched(self):
+        both = [self.ONE_OF_TWO[0], "「소상공인 지원」은 우편 또는 방문 접수입니다 [N2#apply_method:0]. "]
+        for q, pieces in (("신청 방법 알려줘", both), ("어느 공고가 온라인 접수야?", None), ("지원 금액 알려줘", None)):
+            ev = self.ask_both(q, pieces)
+            self.assertNotIn("fill_notices", ev[-1]["tools_used"], q)
+
     def test_embedding_down_recorded_as_bm25_fallback(self):
         pieces = ["누리집에서 온라인으로 접수합니다 [N1#apply_method:0]."]
         ev = _run(self.build(StreamRouter(lambda u: pieces), fail=True), {"question": "신청 방법 알려줘", "notice_ids": ["N1"]})

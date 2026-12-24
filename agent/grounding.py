@@ -120,6 +120,31 @@ def verdict_conflict(sentence: str, verdicts: dict[str, dict] | None) -> str | N
     return None
 
 
+# 판정한 공고 전체를 두고 한 말(2026-12-24). 공고 하나를 두고 "조건을 모두 충족"이라 한 문장은 걸지 않는다
+_ALL_NOTICES = re.compile(r"(?:모든|전체)\s*공고|공고(?:들)?(?:은|는|이|가)?\s*(?:모두|전부|다)\s|\d+\s*건(?:은|이)?\s*(?:모두|전부|다)\s|각\s*공고")
+_NO_CHECK_LEFT = re.compile(r"확인(?:이|할|해야\s*할)?\s*(?:더\s*)?(?:필요한\s*)?(?:조건|공고|항목|사항|것)\S{0,2}\s*(?:따로\s*|별도로\s*)?없")
+_SAID = (("NOT_ELIGIBLE", re.compile(r"미충족|충족하지\s*(?:못|않)")), ("NEEDS_CHECK", re.compile(r"확인\s*필요|확인이\s*필요(?!한)")), ("ELIGIBLE", re.compile(r"충족")))
+
+
+def overall_conflict(sentence: str, results: list[dict], follows: bool = False) -> bool:
+    """판정한 공고 전체를 한데 묶어 말했는데 실제 판정과 다른 문장인가. 공고명이나 근거로 한 공고를 짚은 문장은 보지 않는다.
+    follows: 바로 앞 문장이 이 점검에서 빠졌는가. 이어지는 "확인할 조건은 없습니다"도 전체를 두고 한 말로 본다."""
+    if len(results) < 2 or CITATION.search(normalize_citations(sentence)):
+        return False
+    flat = _flat(sentence)
+    if any(_flat(r.get("title")) and _flat(r.get("title")) in flat for r in results):
+        return False
+    if not _ALL_NOTICES.search(sentence) and not (follows and _NO_CHECK_LEFT.search(sentence)):
+        return False
+    if re.search(r"(?:것|건)은\s*아(?:니|닙|닌)|일부", sentence):  # "모두 충족한 것은 아닙니다"
+        return False
+    verdicts = {r["verdict"] for r in results}
+    if _NO_CHECK_LEFT.search(sentence):
+        return "NEEDS_CHECK" in verdicts
+    said = next((v for v, pat in _SAID if pat.search(sentence)), None)
+    return said is not None and bool(re.search(r"모두|전부|모든|다\s", sentence)) and verdicts != {said}
+
+
 def restates_verdict(sentence: str, verdicts: dict[str, dict] | None) -> bool:
     """앞 단계의 판정을 맞게 옮긴 문장인가. 원문에 같은 낱말이 없는 것이 정상이라 원문 대조에서 뺀다."""
     if not verdicts or verdict_conflict(sentence, verdicts):

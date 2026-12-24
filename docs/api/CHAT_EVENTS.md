@@ -102,6 +102,7 @@ sequenceDiagram
 | `unparsed_text` | 예 | 자동으로 해석하지 못한 요건 원문 구역 |
 | `maybe_other_region` | 예 | 다른 지역 공고일 수 있음 |
 | `browse` | 예 | 조건 없이 둘러보는 목록인가 |
+| `basic_met` | 예 | 확인 필요 중 기본 조건은 모두 충족했나 |
 
 ### requirement
 

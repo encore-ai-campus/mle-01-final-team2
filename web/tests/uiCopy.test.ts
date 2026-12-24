@@ -1,6 +1,6 @@
 // 2026-12-15 화면 문구 정리: 내부 코드가 화면에 보이지 않는지, 반복 문구·중복 줄이 빠지는지
 import { describe, expect, it } from "vitest";
-import { REVIEW_PENDING_REASONS, dDayText, reasonLabel } from "@/lib/labels";
+import { REVIEW_PENDING_REASONS, dDayText, reasonLabel, verdictView } from "@/lib/labels";
 import { hintText, isGarbled, reasonParts } from "@/lib/reason";
 import { dedupeRelated } from "@/lib/related";
 import { groupRegions } from "@/lib/regions";
@@ -16,6 +16,18 @@ describe("reasonLabel", () => {
   it("검수 전 사유 묶음에 GOLD_REQUIREMENTS_EMPTY가 들어 있다", () => {
     expect(REVIEW_PENDING_REASONS.has("GOLD_REQUIREMENTS_EMPTY")).toBe(true);
     expect(REVIEW_PENDING_REASONS.has("UNKNOWN_CONDITION")).toBe(false);
+  });
+});
+
+describe("verdictView", () => {
+  it("확인 필요를 기본 조건 충족 여부로 나눈다(목록·상세·챗봇이 같은 글자)", () => {
+    expect(verdictView("NEEDS_CHECK", true)).toMatchObject({ key: "BASIC_MET", mark: "◐ 기본 조건 충족 · 개별 조건 확인" });
+    expect(verdictView("NEEDS_CHECK", false)).toMatchObject({ key: "NEEDS_CHECK", mark: "? 기본 조건 확인 필요" });
+    expect(verdictView("NEEDS_CHECK").text).toBe("기본 조건 확인 필요"); // 예전 대화 기록에는 basic_met가 없다
+  });
+  it("충족·미충족은 basic_met와 상관없이 그대로다", () => {
+    expect(verdictView("ELIGIBLE", true)).toMatchObject({ key: "ELIGIBLE", mark: "✓ 조건 충족(참고)" });
+    expect(verdictView("NOT_ELIGIBLE", true).text).toBe("조건 미충족");
   });
 });
 

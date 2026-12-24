@@ -41,7 +41,7 @@ EVENTS: dict[str, Event] = {
                       "reasons": "판정 사유 코드", "unknown": "확인하지 못한 조건 id", "source": "수집한 포털",
                       "detail_url": "원문 주소", "fetched_at": "수집 시각", "deadline": "마감일",
                       "unparsed_text": "자동으로 해석하지 못한 요건 원문 구역", "maybe_other_region": "다른 지역 공고일 수 있음",
-                      "browse": "조건 없이 둘러보는 목록인가"}, {}),
+                      "browse": "조건 없이 둘러보는 목록인가", "basic_met": "확인 필요 중 기본 조건은 모두 충족했나"}, {}),
     "requirement": Event("자격 판정", "공고의 조건 하나를 평가한 값",
                          {"notice_id": "공고 id"},
                          {"cond_id": "조건 id", "attribute": "조건 종류", "status": "`SATISFIED`·`UNSATISFIED`·`UNKNOWN` 등",
