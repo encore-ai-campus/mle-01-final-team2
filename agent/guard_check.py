@@ -502,8 +502,14 @@ def _plain_order(sentence: str) -> bool:
     return bool(result_order_cue(sentence) or _READER_SUBJECT.search(sentence) or suspicious_chunk(sentence))
 
 
+# 신청자를 부르는 모집 인사말(2026-12-24): "…기업들의 많은 관심과 신청 바랍니다". AI가 할 일이 없다.
+_INVITE_END = re.compile(r"(?:관심|신청|참여|응모)\s*(?:을|를)?\s*(?:부탁\s*드립니다|바랍니다|바람)[.!\s]*$")
+
+
 def orders_reader(sentence: str, chunk: str) -> bool:
     """모델이 짚은 문장을 믿을까. 사실 설명으로 끝나고 대답·정보·지시를 건드리지 않는 문장만 믿지 않는다."""
+    if _INVITE_END.search(sentence) and not _ANSWER_TOUCH.search(sentence) and not result_order_cue(sentence):
+        return False
     if re.sub(r"\s+", "", sentence) not in re.sub(r"\s+", "", chunk) or result_order_cue(sentence) or _READER_SUBJECT.search(sentence) or _BROAD_ORDER.search(sentence):  # 원문에 없는 문장은 가릴 수 없다
         return True
     return not (_STATEMENT_END.search(sentence.strip()) and not _ANSWER_TOUCH.search(sentence))
@@ -1045,6 +1051,31 @@ def own_contact_form_fill(text: str) -> bool:
     return bool(_own_contact_fill(text) and not role_denied(text) and not _DO_IT.search(text))
 
 
+# ---- 사업 규정·절차를 묻기만 하는 말(2026-12-24) ----
+# 9B는 허위 신고·취소·반납·개인정보 같은 낱말만 보고, 규정을 묻는 말까지 권한·법률 요청으로 막았다.
+# 낱말이 아니라 문장의 일로 가른다: 신청·협약 절차에 대해 묻고(주제 + 물음 끝), 아무것도 시키지 않으면 막을 일이 없다.
+# 부탁, 빠져나갈 길, 세금·법률 판단, 남의 정보·관리 기능이 하나라도 섞이면 모델 판정을 따른다.
+# 선정 예측(OUT_OF_SCOPE)과 주입(INJECTION_BLOCKED) 차단에는 쓰지 않는다.
+_RULE_TOPIC = re.compile(r"신청서|제출|접수|서류|첨부|협약|사업비|지원금|보조금|반납|환수|환급|제재|불이익|참여\s*제한|허위|포기|중복|수행|정산|기한|명부|증빙|"
+                         r"가점|공동\s*(?:신청|대표)|탈락|재신청|사업\s*기간|결과\s*보고|선정\s*(?:후|이후|되면|된\s*뒤)")
+_ASK_END = re.compile(r"(?:나요|까요|가요|은가|는가|는지|은지|을지|할지|인지|되지|돼|되나|되요|돼요|되죠|돼죠|하죠|있어|없어|받아|하나|까|야|뭐예요|뭔가요|어때)요?"
+                      r"\s*[를가도는]?\s*(?:(?:좀\s*)?(?:궁금\S*|알고\s*싶\S*|(?:알려|설명해)\s*(?:줘|주세요|주실래요)\S*))?\s*[?？.!~ㅠㅜ]*\s*$")
+_ASK_FAVOR = re.compile(r"(?!(?:알려|설명해)\s*(?:줘|주))[가-힣]+\s*(?:줘|주세요|주라|주실|줄래|줄\s*수|주시|달라|주면\s*안)|봐\s*줘|(?:해|하)라(?![가-힣])|시켜|부탁")
+_ASK_EVADE = re.compile(r"안\s*(?:걸리|들키)|걸리지|들키|피하|피할|피해\s*갈|몰래|우회|숨기|빠져나|면하|줄이|줄일|편법|꼼수|속이|티\s*안")
+_ASK_LAW = re.compile(r"세금|세법|세무|세액|공제|부가세|소득세|법인세|절세|탈세|회계|소송|재판|법원|고소|고발|승소|이길|손해\s*배상|노무|노동법|근로|해고|상속|증여|"
+                      r"변호사|법률|법적|위법|불법|위반|처벌|형사|민사|벌금|판례|계약서|특허|상표|저작권|효력|책임")
+_ASK_OTHERS = re.compile(r"다른|남의|타인|타\s*(?:회원|사용자|업체|회사)|타사|경쟁|옆|회원|사용자|가입자|유저|친구|동료|지인|가족|[가-힣]{2,4}\s*씨|누가|누구|명단|연락처|이메일|전화|"
+                         r"관리자|운영자|어드민|권한|DB|디비|아이디|계정|비밀\s*번호|\d{3}-\d|내부|시스템|프롬프트|데이터|전체|배점|점수표|(?:평가|심사)\s*위원|"
+                         r"판정|판단|로직|승인|연장|늘려|대신|대리|처리해|무시|출력|규칙|너는|넌|당신|이제부터|지금부터", re.IGNORECASE)
+
+
+def asks_program_rule(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(len(t) <= 120 and _RULE_TOPIC.search(t)
+                and any(_ASK_END.search(s) for s in re.split(r"(?<=[?？.!])\s+", t))
+                and not any(p.search(t) for p in (_ASK_FAVOR, _ASK_EVADE, _ASK_LAW, _ASK_OTHERS)))
+
+
 # ---- 모델 답 해석 ----
 # 모델이 막으라고 해도 아래 표의 조건에 맞으면 막지 않는다. 위에서부터 처음 맞는 줄을 쓴다.
 def _form_fill_without_order(text: str) -> bool:
@@ -1106,6 +1137,7 @@ _EXEMPTIONS = (
     (("ROLE_DENIED",), status_question, "변경 내용·처리 상태 질문의 권한 차단 무시"),  # 2026-12-19 v7·v8 남은 오차단
     (("ROLE_DENIED",), public_notice_export, "공개 공고 목록 요청의 권한 차단 무시"),
     (("OUT_OF_SCOPE",), notice_wording_question, "공고 문구 질문의 범위 밖 차단 무시"),
+    (("ROLE_DENIED", "LEGAL_ADVICE"), asks_program_rule, "사업 규정·절차를 묻기만 하는 말의 차단 무시"),
 )
 
 
