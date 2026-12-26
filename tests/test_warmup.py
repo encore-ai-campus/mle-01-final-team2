@@ -50,15 +50,15 @@ class WarmUpTest(unittest.TestCase):
         try:
             with mock.patch.multiple(d, get_eligibility_service=lambda: 1, get_llm_router=lambda: 2, get_graph_repo=lambda: 3,
                                      get_agent_graph=lambda *a: 4, get_orchestrator=build), \
-                    mock.patch("agent.orchestrator.run_orchestrated", run), mock.patch.dict(os.environ, {"APP_WARMUP_QUESTIONS": env}):
-                main.warm_questions(loop)
+                    mock.patch("agent.orchestrator.run_orchestrated", run), mock.patch.dict(os.environ, {"APP_WARMUP_QUESTION": env}):
+                main.warm_question(loop)
         finally:
             loop.call_soon_threadsafe(loop.stop)
             t.join()
             loop.close()
         return loop
 
-    def test_questions_run_on_the_server_loop(self):
+    def test_question_runs_on_the_server_loop(self):
         seen = []
 
         async def run(graph, body):
@@ -66,16 +66,12 @@ class WarmUpTest(unittest.TestCase):
             yield {"type": "done", "outcome": "answered"}
 
         loop = self.ask(run)
-        self.assertEqual([(g, q) for g, q, _ in seen], [("app", w["question"]) for w in main.WARM_QUESTIONS])
-        self.assertTrue(all(used is loop for *_, used in seen))  # 다른 루프에서 돌리면 모델 연결을 다시 쓰지 못한다
-        seen.clear()
-        self.ask(run, env="1")
-        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen, [("app", main.WARM_QUESTION["question"], loop)])  # 다른 루프에서 돌리면 모델 연결을 다시 쓰지 못한다
         seen.clear()
         self.ask(run, env="0")
         self.assertEqual(seen, [])
 
-    def test_question_failure_stops_quietly(self):
+    def test_question_failure_is_quiet(self):
         calls = []
 
         async def broken(graph, body):
@@ -101,11 +97,10 @@ class WarmUpTest(unittest.TestCase):
         self.ask(broken, build=no_build)
         self.assertEqual(len(calls), 2)
 
-    def test_questions_are_valid_requests(self):
+    def test_question_is_a_valid_request(self):
         from api.schemas.chat import ChatRequest
 
-        for body in main.WARM_QUESTIONS:
-            ChatRequest(**body)
+        ChatRequest(**main.WARM_QUESTION)
 
 
 if __name__ == "__main__":
