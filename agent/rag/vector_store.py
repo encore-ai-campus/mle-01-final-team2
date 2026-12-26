@@ -2,8 +2,10 @@
 
 - push: 서버 파일 색인(build_index 결과)을 dense_vectors 표에 맞춘다. 내용 해시(sha)가 같은 청크는 건너뛰고,
   색인에서 빠진 청크는 지운다. 표: supabase/migrations/20261211000000_dense_vectors.sql
-- pull: API가 시작할 때(VECTOR_STORE=supabase) 지금 모델의 벡터를 모두 내려받아, 쓰기 가능한 캐시 폴더에
-  파일 색인 모양으로 쓴다. 그 뒤 검증·검색은 파일 색인과 똑같다. 실패하면 서버 파일 색인을 쓴다(hybrid.from_env).
+- pull: API가 시작할 때(VECTOR_STORE=supabase) 표와 서버 파일 색인의 지문(모든 청크 ID·sha)을 비교한다.
+  같으면 내려받지 않고 파일 색인을 쓴다. 다르면 다른 청크만 받아 캐시 폴더에 파일 색인 모양으로 쓴다.
+  전에는 시작할 때마다 전부(약 60MB) 받아 Supabase 무료 전송량(월 5GB)을 넘겼다(2026-12-27).
+  실패하면 서버 파일 색인을 쓴다(hybrid.from_env).
 - 키는 SUPABASE_URL·SUPABASE_SECRET_KEY(서비스 키). 키·주소는 로그·오류에 남기지 않는다.
 
     python -m agent.rag.vector_store push     # 파일 색인 → Supabase
@@ -14,6 +16,7 @@ from __future__ import annotations
 import argparse
 import base64
 import dataclasses
+import hashlib
 import json
 import logging
 import os
@@ -39,6 +42,8 @@ PAGE_FN = "dense_vectors_page"
 PUSH_BATCH = 200
 PULL_PAGE = 1000  # PostgREST max-rows(기본 1000)가 함수 결과도 자른다
 READ_PAGE = 1000
+DELTA_BATCH = 50  # 청크 ID로 골라 받을 때 한 번에(주소 길이)
+DELTA_MAX = 0.2  # 다른 청크가 이보다 많으면 전부 받는다(골라 받는 글자 벡터가 이진보다 몇 배 크다)
 
 
 class VectorStoreError(RuntimeError):
@@ -74,6 +79,7 @@ class Rest:
         return r
 
     def select_all(self, table: str, params: Mapping[str, str]) -> list[dict]:
+        """1,000행씩 나눠 모두 읽는다. 여러 쪽이면 params에 order를 준다(없으면 쪽 사이에 행이 빠지거나 겹친다)."""
         out: list[dict] = []
         start = 0
         while True:
@@ -119,6 +125,20 @@ def _in(values: list[str]) -> str:
     return "in.(" + ",".join('"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"' for v in values) + ")"
 
 
+def _fingerprint(ids: list[str], shas: list[str], dim: int, meta: Mapping[str, Any]) -> str:
+    """색인 내용의 지문. 모델·차원·만드는 설정과 모든 청크의 ID·sha가 같으면 같다(순서는 상관없다)."""
+    head = [meta.get("model"), int(dim), meta.get("doc_prefix") or "", int(meta.get("max_chars") or 0)]
+    h = hashlib.sha256(json.dumps(head, ensure_ascii=False).encode())
+    for cid, s in sorted(zip(ids, shas, strict=True)):
+        h.update(f"{cid}\0{s}\n".encode())
+    return h.hexdigest()
+
+
+def _shas(model: str, rest: Rest) -> dict[str, str]:
+    rows = rest.select_all(VECTORS, {"select": "chunk_id,sha", "model": f"eq.{model}", "order": "chunk_id.asc"})
+    return {r["chunk_id"]: r["sha"] for r in rows}
+
+
 def push(cfg: EmbedConfig, rest: Rest, say: Callable[[str], None] = print) -> dict:
     """파일 색인을 Supabase에 맞춘다. 바뀐 청크만 올리고 빠진 청크는 지운다."""
     snap = _load_snapshot(cfg.index_path, require_sha=True)
@@ -129,16 +149,20 @@ def push(cfg: EmbedConfig, rest: Rest, say: Callable[[str], None] = print) -> di
     dim = int(vecs.shape[1])
     set_row = {
         "model": model, "dim": dim, "doc_prefix": meta.get("doc_prefix", ""), "max_chars": int(meta.get("max_chars") or 0),
-        "built_at": meta.get("built_at"), "meta": {k: v for k, v in meta.items() if k != "file_hashes"},
+        "built_at": meta.get("built_at"), "meta": {k: v for k, v in meta.items() if k not in ("file_hashes", "fingerprint")},
         "updated_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
+    fp = _fingerprint(ids, shas, dim, {**meta, "model": model})
+    old = rest.select_all(SETS, {"select": "dim,chunks,meta", "model": f"eq.{model}"})
+    if old and (old[0].get("meta") or {}).get("fingerprint") == fp:  # 지난번에 끝까지 올린 것과 같다
+        return {"model": model, "dim": dim, "chunks": len(ids), "uploaded": 0, "deleted": 0, "unchanged": len(ids)}
     # 차원이 바뀐 모델(같은 이름)은 옛 벡터를 모두 지운다
-    old = rest.select_all(SETS, {"select": "dim", "model": f"eq.{model}"})
     if old and int(old[0]["dim"]) != dim:
         rest.delete(VECTORS, {"model": f"eq.{model}"})
+    # 지문은 끝까지 올린 뒤에 적는다. 중간에 끊기면 지문이 없어 다음 올리기·내려받기가 표를 다시 비교한다
     rest.upsert(SETS, [{**set_row, "chunks": len(ids)}], "model")
 
-    existing = {r["chunk_id"]: r["sha"] for r in rest.select_all(VECTORS, {"select": "chunk_id,sha", "model": f"eq.{model}"})}
+    existing = _shas(model, rest)
     todo = [i for i, (cid, s) in enumerate(zip(ids, shas, strict=True)) if existing.get(cid) != s]
     for n in range(0, len(todo), PUSH_BATCH):
         part = todo[n:n + PUSH_BATCH]
@@ -148,16 +172,28 @@ def push(cfg: EmbedConfig, rest: Rest, say: Callable[[str], None] = print) -> di
     stale = sorted(set(existing) - set(ids))
     for n in range(0, len(stale), 100):
         rest.delete(VECTORS, {"model": f"eq.{model}", "chunk_id": _in(stale[n:n + 100])})
+    rest.upsert(SETS, [{**set_row, "chunks": len(ids), "meta": {**set_row["meta"], "fingerprint": fp}}], "model")
     return {"model": model, "dim": dim, "chunks": len(ids), "uploaded": len(todo), "deleted": len(stale),
             "unchanged": len(ids) - len(todo)}
 
 
-def fetch(model: str, rest: Rest) -> tuple[list[str], np.ndarray, dict, list[str]]:
-    """Supabase에서 모델의 벡터를 모두 읽는다: (ids, float16 행렬, meta, shas)."""
+def _set_row(model: str, rest: Rest) -> dict:
     sets = rest.select_all(SETS, {"select": "*", "model": f"eq.{model}"})
     if not sets:
         raise VectorStoreError("NO_INDEX_SET")
-    s = sets[0]
+    return sets[0]
+
+
+def _pulled_meta(s: Mapping[str, Any], model: str, n: int) -> dict:
+    if n != int(s.get("chunks") or 0):
+        log.warning("vector store: %d vectors, set says %s (update in progress?)", n, s.get("chunks"))
+    return {**(s.get("meta") or {}), "model": model, "dim": int(s["dim"]), "doc_prefix": s.get("doc_prefix") or "",
+            "max_chars": int(s["max_chars"]), "chunks": n, "source": "supabase"}
+
+
+def fetch(model: str, rest: Rest) -> tuple[list[str], np.ndarray, dict, list[str]]:
+    """Supabase에서 모델의 벡터를 모두 읽는다: (ids, float16 행렬, meta, shas)."""
+    s = _set_row(model, rest)
     ids: list[str] = []
     shas: list[str] = []
     rows: list[np.ndarray] = []
@@ -177,16 +213,44 @@ def fetch(model: str, rest: Rest) -> tuple[list[str], np.ndarray, dict, list[str
         after = page[-1]["chunk_id"]
     if not ids:
         raise VectorStoreError("NO_VECTORS")
-    meta = {**(s.get("meta") or {}), "model": model, "dim": int(s["dim"]), "doc_prefix": s.get("doc_prefix") or "",
-            "max_chars": int(s["max_chars"]), "chunks": len(ids), "source": "supabase"}
-    if len(ids) != int(s.get("chunks") or 0):
-        log.warning("vector store: %d vectors, set says %s (update in progress?)", len(ids), s.get("chunks"))
-    return ids, np.stack(rows), meta, shas
+    return ids, np.stack(rows), _pulled_meta(s, model, len(ids)), shas
+
+
+def _fetch_changed(s: dict, model: str, rest: Rest, base: tuple) -> tuple[list[str], np.ndarray, dict, list[str]] | None:
+    """base(파일 색인)에 없거나 sha가 다른 청크만 받아 합친다. 다른 청크가 많으면 None(전부 받는 편이 작다)."""
+    b_ids, b_vecs, _, b_shas = base
+    remote = _shas(model, rest)
+    if not remote:
+        raise VectorStoreError("NO_VECTORS")
+    have = {c: i for i, c in enumerate(b_ids) if remote.get(c) == b_shas[i]}
+    need = [c for c in remote if c not in have]
+    if len(need) > DELTA_MAX * len(remote):
+        return None
+    got: dict[str, tuple[str, np.ndarray]] = {}
+    for n in range(0, len(need), DELTA_BATCH):
+        for r in rest.select_all(VECTORS, {"select": "chunk_id,sha,embedding", "model": f"eq.{model}",
+                                           "chunk_id": _in(need[n:n + DELTA_BATCH]), "order": "chunk_id.asc"}):
+            v = np.array(json.loads(r["embedding"]), dtype=np.float64).astype(np.float16)
+            if v.shape[0] != int(s["dim"]):
+                raise VectorStoreError("DIM_MISMATCH")
+            got[r["chunk_id"]] = (r["sha"], v)
+    ids = [c for c in remote if c in have or c in got]  # 그 사이 지워진 청크는 뺀다
+    shas = [got[c][0] if c in got else remote[c] for c in ids]
+    mat = np.stack([got[c][1] if c in got else b_vecs[have[c]].astype(np.float16) for c in ids])
+    log.info("vector store: fetched %d changed vectors of %d", len(got), len(ids))
+    return ids, mat, _pulled_meta(s, model, len(ids)), shas
 
 
 def pull(cfg: EmbedConfig, rest: Rest, cache_dir: Path) -> EmbedConfig:
-    """내려받아 cache_dir에 파일 색인으로 쓰고, 그 폴더를 가리키는 설정을 돌려준다."""
-    ids, mat, meta, shas = fetch(cfg.model, rest)
+    """표와 같은 색인을 가리키는 설정을 돌려준다. 파일 색인이 표와 같으면 그대로 쓰고, 아니면 cache_dir에 만든다."""
+    s = _set_row(cfg.model, rest)
+    base = _load_snapshot(cfg.index_path, require_sha=True)
+    if base is not None and (base[2].get("model") != cfg.model or base[1].shape[1] != int(s["dim"])):
+        base = None
+    if base is not None and (s.get("meta") or {}).get("fingerprint") == _fingerprint(base[0], base[3], base[1].shape[1], base[2]):
+        log.info("vector store: file index matches supabase; nothing to download")
+        return cfg
+    ids, mat, meta, shas = (_fetch_changed(s, cfg.model, rest, base) if base is not None else None) or fetch(cfg.model, rest)
     new = dataclasses.replace(cfg, index_dir=cache_dir)
     shutil.rmtree(new.index_path, ignore_errors=True)  # 끊긴 이전 저장의 표시(marker)를 남기지 않는다
     _save_index(new.index_path, mat, ids, shas, meta)
@@ -206,7 +270,7 @@ def pull_to_cache(cfg: EmbedConfig, env: Mapping[str, str] | None = None) -> Emb
     except Exception as e:  # noqa: BLE001 — 저장소 장애로 검색을 멈추지 않는다
         log.warning("vector store pull failed (%s: %s); using file index", type(e).__name__, str(e)[:80])
         return None
-    log.info("vector store: loaded from supabase into %s", new.index_path)
+    log.info("vector store: using %s", new.index_path)
     return new
 
 

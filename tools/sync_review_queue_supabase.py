@@ -72,7 +72,8 @@ def main(argv: list[str] | None = None) -> int:
         print("SUPABASE_URL·SUPABASE_SECRET_KEY가 없다")
         return 1
     rows = read_jsonl(a.queue)
-    existing = db.select(TABLE, "notice_id,review_status,source_hash,stale_source")
+    existing = db.select(TABLE, "notice_id,review_status,source_hash,stale_source",
+                         order="notice_id.asc")  # 정렬이 없으면 1,000행씩 나눠 읽을 때 행이 빠진다
     p = plan(rows, existing)
     summary = {"file_rows": len(rows), "table_rows": len(existing), **{k: (len(v) if isinstance(v, list) else v) for k, v in p.items()}}
     print(json.dumps(summary, ensure_ascii=False))

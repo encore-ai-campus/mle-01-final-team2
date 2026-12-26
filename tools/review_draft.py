@@ -110,7 +110,7 @@ def export(out: Path = DRAFT_DIR / "targets.jsonl", tiers: tuple[str, ...] = ("R
     if db is None:
         raise SystemExit("SUPABASE_URL·SUPABASE_SECRET_KEY가 없다")
     rows = db.select("review_queue", "notice_id,req_id,source_system,source_text,source_hash,notice_meta,payload->auto_review",
-                     {"review_status": "eq.UNREVIEWED"})
+                     {"review_status": "eq.UNREVIEWED"}, order="notice_id.asc")  # 정렬이 없으면 1,000행씩 나눠 읽을 때 행이 빠진다
     keep = []
     for r in rows:
         meta, ar = r.get("notice_meta") or {}, r.get("auto_review") or {}
@@ -530,7 +530,7 @@ def fetch_verified(ids: list[str]) -> list[dict]:
     from api.repositories.supabase_rest import SupabaseRest
     db = SupabaseRest.from_env(env())
     rows = db.select("review_queue", "notice_id,review_status,gold_conditions,missed_condition_candidates,gold_logic_roots,"
-                     "whole_notice_conditions_complete", {"review_status": "eq.VERIFIED"})
+                     "whole_notice_conditions_complete", {"review_status": "eq.VERIFIED"}, order="notice_id.asc")
     want = set(ids)
     return [r for r in rows if r["notice_id"] in want]
 
