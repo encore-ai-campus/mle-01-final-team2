@@ -17,9 +17,9 @@ variable "ami_id" {
 }
 
 variable "root_volume_gb" {
-  description = "루트 디스크(gp3) 크기. 늘리기만 할 수 있다"
+  description = "루트 디스크(gp3) 크기. 늘리기만 할 수 있다(2026-12-26에 20 → 30)"
   type        = number
-  default     = 20
+  default     = 30
 }
 
 variable "enable_ebs_backup" {

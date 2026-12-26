@@ -7,7 +7,7 @@
 | 파일 | 리소스 | 비고 |
 |---|---|---|
 | `network.tf` | VPC `jiwongak-vpc`, 서브넷 `jiwongak-public-2a`, 인터넷 게이트웨이, 라우팅 표·연결, 보안 그룹 `jiwongak-api`(80·443만) | VPC 기본 보안 그룹·기본 라우팅 표는 관리하지 않는다 |
-| `compute.tf` | EC2 `jiwongak-api`(t3.small, gp3 20GB 암호화, IMDSv2), 탄력적 IP `52.78.78.0`·연결, ECR `jiwongak/api`·수명 주기(최근 10개) | EC2·탄력적 IP·ECR은 `prevent_destroy`. EC2는 AMI·user_data가 바뀌어도 다시 만들지 않는다 |
+| `compute.tf` | EC2 `jiwongak-api`(t3.small, gp3 30GB 암호화, IMDSv2), 탄력적 IP `52.78.78.0`·연결, ECR `jiwongak/api`·수명 주기(최근 10개) | EC2·탄력적 IP·ECR은 `prevent_destroy`. EC2는 AMI·user_data가 바뀌어도 다시 만들지 않는다 |
 | `iam.tf` | 서버 역할 `jiwongak-ec2-ssm`, 배포 역할 `jiwongak-gha-deploy`, GitHub OIDC 공급자 | **읽기만**. 권한 변경은 사용자가 콘솔에서 한다(정책 원본 `deploy/aws/iam/`) |
 | `backup.tf` | 서버 디스크 매일 스냅샷(DLM), Supabase 덤프 보관 버킷(S3) | **기본 꺼짐**. 아래 "백업" |
 | `imports.tf` | 위 리소스의 기존 ID | 한 번 가져온 뒤에는 아무 일도 하지 않는다 |
@@ -56,7 +56,7 @@
 
 ## 바꿀 때
 
-- 예: 서버 크기 `instance_type = "t3.medium"`(`variables.tf` 또는 `-var`), 디스크 늘리기 `root_volume_gb = 30`
+- 예: 서버 크기 `instance_type = "t3.medium"`(`variables.tf` 또는 `-var`), 디스크 늘리기 `root_volume_gb = 40`
 - 항상 `terraform plan`을 먼저 보고, **replace(다시 만들기)·destroy가 있으면 멈춘다**
 - 서버 크기 변경은 서버가 잠깐 멈췄다 켜진다(공인 IP는 탄력적 IP라 그대로)
 
