@@ -190,12 +190,14 @@ class StateTests(unittest.TestCase):
             (data / "pipeline/status").mkdir(parents=True)
             (data / "pipeline/status/daily.ok").write_text("1000\n")
             (data / "pipeline/status/daily.last").write_text("2 1500\n")
+            (data / "pipeline/status/collect_30min.fails").write_text("3\n")
             (data / "pipeline/status/send_alerts.ok").write_text("깨짐", encoding="utf-8")
             (data / "pipeline/pending_load.json").write_text(json.dumps({"steps": ["aura_sync", "모르는 값"], "blocked": []}), encoding="utf-8")
             (data / "meminfo").write_text("MemTotal: 2000 kB\nMemAvailable: 500 kB\n")
             text = Metrics(None, HostCollector(data, data / "meminfo")).render().decode()
         self.assertIn('jiwongak_task_last_success_timestamp_seconds{task="daily"} 1000.0', text)
         self.assertIn('jiwongak_task_last_exit_code{task="daily"} 2.0', text)
+        self.assertIn('jiwongak_task_consecutive_failures{task="collect_30min"} 3.0', text)
         self.assertNotIn('timestamp_seconds{task="send_alerts"}', text)
         self.assertIn('jiwongak_load_pending{step="aura_sync"} 1.0', text)
         self.assertIn('jiwongak_load_pending{step="graph_export"} 0.0', text)
@@ -280,6 +282,8 @@ class AlertRuleTests(unittest.TestCase):
                 self.assertIn(f'"{name}"', src, r["uid"])
             if "increase(" in expr:  # 비율 알림은 최소 건수가 있어야 한두 건으로 울리지 않는다
                 self.assertRegex(expr, r">= \d+\)$", r["uid"])
+            else:  # 상태 알림은 API가 멈춰 지표가 끊겨도 "해결됨"으로 바뀌면 안 된다(2026-12-26)
+                self.assertIn(r["noDataState"], ("OK",) if r["uid"] == "jiwongak-5xx" else ("KeepLast", "Alerting"), r["uid"])
         self.assertEqual(len({r["uid"] for r in rules}), len(rules))
 
 

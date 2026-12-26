@@ -8,6 +8,7 @@
 # - unhealthy가 되기까지 약 4분(30초 간격 5번 + 응답 제한 20초)
 # - 상한: 1시간 3번, 24시간 6번. 닿으면 재시작을 멈추고 관리자에게 한 번 알린다. 스스로 healthy가 되면(배포 등) 다시 지켜본다
 # - 배포(deploy.sh) 중이면 건너뛴다. 사람이 멈춘(exited) 컨테이너는 건드리지 않는다
+# - 디스크 여유가 DISK_MIN_PCT(기본 15)% 아래면 하루 한 번 메일을 보낸다(2026-12-26 디스크가 가득 차 API가 10시간 넘게 멈췄다)
 # - 임베딩 서버는 재시작하지 않는다. 색인을 만드는 동안 응답이 늦을 수 있고, 없어도 검색은 BM25로 이어진다
 set -uo pipefail
 cd "$(dirname "$0")/../.."
@@ -33,6 +34,17 @@ exec 7>"${WATCHDOG_LOCK:-/tmp/jiwongak-watchdog.lock}"
 flock -n 7 || exit 0
 exec 8>"${DEPLOY_LOCK:-/tmp/jiwongak-deploy.lock}"
 flock -n 8 || exit 0
+
+# 디스크. API가 멈춰도 알릴 수 있게 상태 확인보다 먼저 본다
+USED="$(df -P . 2>/dev/null | awk 'NR==2 {gsub("%", "", $5); print $5}')"
+if [ -n "$USED" ] && [ "$((100 - USED))" -lt "${DISK_MIN_PCT:-15}" ]; then
+  echo "!! $(date -Is) 디스크 여유 $((100 - USED))%"
+  exec 8>&-  # 메일을 보내는 동안 배포를 막지 않는다
+  notify_every disk_low 1440 "[지원각 서버] 디스크 여유 $((100 - USED))%" \
+    "가득 차면 공고 수집, 배포, API가 차례로 멈춘다. 할 일: 1) 서버에서 du -xh --max-depth=2 data | sort -h | tail 로 큰 폴더를 찾는다. 2) data/cleaned에서 LATEST가 가리키지 않는 옛 스냅숏을 지운다. 3) docker image prune으로 쓰지 않는 이미지를 지운다. 자세한 순서는 RUNBOOK_장애복구_플랜B 4-9."
+  exec 8>"${DEPLOY_LOCK:-/tmp/jiwongak-deploy.lock}"
+  flock -n 8 || exit 0
+fi
 
 CID="$(docker ps -q --filter label=com.docker.compose.project=jiwongak-prod --filter label=com.docker.compose.service=api \
        --filter label=com.docker.compose.oneoff=False 2>/dev/null | head -1)"

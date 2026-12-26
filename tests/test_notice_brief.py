@@ -2,7 +2,7 @@
 import asyncio
 import unittest
 
-from agent.agents.notice_brief import amount_excerpt, brief_kinds, content_question
+from agent.agents.notice_brief import amount_excerpt, brief_kinds, content_question, documents_excerpt, method_excerpt
 from agent.guards import RepeatStop
 from tests.test_notice_qa_crag import HAS_DEPS
 
@@ -21,10 +21,37 @@ class TestRules(unittest.TestCase):
         self.assertEqual(brief_kinds("맞는 공고 찾아주고 마감일 알려줘"), ["period"])
 
     def test_other_content_goes_to_model(self):
-        for q in ("신청 가능한 공고 찾아주고 제출 서류도 알려줘", "신청 가능한 공고 찾고 신청 방법이랑 지원 금액 알려줘",
+        for q in ("신청 가능한 공고 찾아주고 서류 양식도 알려줘", "신청 가능한 공고 찾고 온라인 접수 가능한지 알려줘",
+                  "맞는 공고 찾아주고 사업계획서 쓰는 법 알려줘", "맞는 공고 찾아주고 서류 심사 기준 알려줘",
                   "맞는 공고 찾아주고 자부담 얼마인지 알려줘", "맞는 공고 추천해주고 지원금은 언제 나오는지 알려줘",
                   "맞는 공고 찾아서 지원금 비교해줘", "신청 가능한 공고 찾아주고 결과 발표일도 알려줘", "신청 가능한 공고 찾아주고 지원 내용이랑 마감일 알려줘"):
             self.assertIsNone(brief_kinds(q), q)
+
+    def test_method_and_documents(self):
+        for q, want in (("신청 가능한 공고 찾아주고 제출 서류도 알려줘", ["documents"]), ("맞는 공고 찾아주고 신청 서류가 뭐야?", ["documents"]),
+                        ("맞는 공고 추천해주고 신청 방법도 알려줘", ["method"]), ("맞는 공고 찾아주고 어디에 신청해?", ["method"]),
+                        ("신청 가능한 공고 찾고 신청 방법이랑 지원 금액 알려줘", ["amount", "method"]),
+                        ("맞는 공고 찾아주고 제출 서류랑 마감일 알려줘", ["period", "documents"])):
+            self.assertEqual(brief_kinds(q), want, q)
+
+    def test_method_excerpt(self):
+        att = chunk("N1", "att_method", "3. 신청 방법\n- 이메일 접수 (help@example.com)")
+        self.assertEqual(method_excerpt([att, chunk("N1", "apply_method", "방문 접수\n- 접수처 : 읍사무소")])[0], "방문 접수 / 접수처 : 읍사무소")
+        self.assertEqual(method_excerpt([chunk("N1", "apply_method", "※ 공고문 참조"), att])[1], att)  # 내용 없는 칸은 건너뛴다
+        self.assertIsNone(method_excerpt([chunk("N1", "apply_method", "※ 공고문 참조")]))
+
+    def test_documents_excerpt(self):
+        got = documents_excerpt([chunk("N1", "att_method", "=== p.2 ===\n| 제출서류 | ① 신청서<br>② 사업자등록증 사본 |\n| --- | --- |\n평가 기준\n확인서 5점")])
+        self.assertEqual(got[0], "제출서류 ① 신청서 / ② 사업자등록증 사본")  # 다음 항목(평가 기준)에서 끊는다
+        long = "제출서류\n" + "\n".join(f"{i}번 신청서와 확인서 사본을 원본대조필로 준비" for i in range(12))
+        self.assertTrue(documents_excerpt([chunk("N1", "att_method", long)])[0].endswith("…"))
+        one = "참가신청서와 사업자등록증 사본을 이메일로 제출"
+        self.assertEqual(documents_excerpt([chunk("N1", "apply_method", one)])[0], one)
+
+    def test_not_a_document_list(self):
+        for text in ("제출서류는 일체 반환하지 않습니다.\n신청서와 계획서를 검토합니다", "신청서류 접수 → 1차 심사\n사업계획서와 확인서 검토",
+                     "정산 시 제출서류\n확인서\n계약서", "제출서류\n공고문 참조", "7. 사업자등록증 및 신청서 1부 제출"):
+            self.assertIsNone(documents_excerpt([chunk("N1", "att_method", text)]), text)
 
     def test_content_question(self):
         self.assertEqual(content_question("신청 가능한 공고 찾아주고 제출 서류도 알려줘"), "제출 서류도 알려줘")
@@ -142,10 +169,19 @@ class TestNoticeQaBrief(unittest.TestCase):
         self.ask(E03, verdicts=False)
         self.assertEqual((self.router.calls, self.seen), (["answer_notice"], [E03]))
 
+    def test_method_and_documents_without_model(self):
+        ev, text = self.ask("신청 가능한 공고 찾아주고 신청 방법이랑 제출 서류 알려줘",
+                            chunks=[*self.CHUNKS, chunk("N1", "att_method", "구비서류 : 신청서, 사업자등록증")])
+        self.assertEqual((self.router.calls, self.seen), ([], []))
+        self.assertIn("· 신청 방법(원문): 이메일 접수 [N1#apply_method:0]", text)
+        self.assertIn("· 제출 서류(원문): 구비서류 : 신청서, 사업자등록증 [N1#att_method:0]", text)
+        self.assertIn("제출 서류 목록을 찾지 못했습니다.\n  공고 원문: https://example.com/2", text)
+        self.assertEqual(ev[-1]["outcome"], "answered")
+
     def test_other_question_searches_only_content_part(self):
-        self.ask("신청 가능한 공고 찾아주고 제출 서류도 알려줘")
-        self.assertEqual(self.seen, ["제출 서류도 알려줘"])
-        self.assertTrue(self.user[0].endswith("질문: 제출 서류도 알려줘"))
+        self.ask("신청 가능한 공고 찾아주고 서류 양식도 알려줘")
+        self.assertEqual(self.seen, ["서류 양식도 알려줘"])
+        self.assertTrue(self.user[0].endswith("질문: 서류 양식도 알려줘"))
 
     def test_repeating_answer_stops(self):
         line = "접수는 이메일로 하는 공고입니다 [N1#apply_method:0]. "

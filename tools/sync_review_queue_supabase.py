@@ -7,6 +7,8 @@
 - 표에 있고 작업 중·검수 완료(NEEDS_REVIEW·VERIFIED): 검수 내용은 두고 화면 정보·우선순위만 바꾼다.
   원문 해시가 달라졌으면 `stale_source=true`로 표시한다(원문이 바뀌어 다시 봐야 함)
 - 파일에 없는 공고는 표에서 지우지 않는다(검수 기록 보존). 건수만 알려 준다
+- `--changed`(30분 실행): 지난번에 쓴 내용과 같은 행은 건너뛴다(2026-12-27). 쓴 내용의 해시를 `notice_meta.sync_sha`에 둔다.
+  순위(priority_rank)는 공고 하나만 늘어도 모두 밀리므로 비교에서 뺀다. 매일 실행이 전체를 다시 써서 순위까지 맞춘다
 
 사용:
   python tools/sync_review_queue_supabase.py           # 바꿀 건수만 보여 준다(쓰지 않음)
@@ -15,6 +17,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -30,22 +33,34 @@ from tools.requirement_review_queue import QUEUE, read_jsonl
 BATCH = 200
 
 
-def plan(file_rows: list[dict], existing: list[dict]) -> dict:
+def _signed(vals: dict) -> dict:
+    """쓸 값에 내용 해시를 붙인다. 순위는 뺀다."""
+    body = json.dumps({k: v for k, v in vals.items() if k != "priority_rank"}, ensure_ascii=False, sort_keys=True, default=str)
+    return {**vals, "notice_meta": {**vals["notice_meta"], "sync_sha": hashlib.sha256(body.encode()).hexdigest()[:16]}}
+
+
+def plan(file_rows: list[dict], existing: list[dict], changed_only: bool = False) -> dict:
     have = {r["notice_id"]: r for r in existing}
-    insert, replace, touch = [], [], []
+    insert, replace, touch, same = [], [], [], 0
     for r in file_rows:
         cur = have.get(r["notice_id"])
         if cur is None:
-            insert.append(to_db(r))
-        elif cur.get("review_status", "UNREVIEWED") == "UNREVIEWED":
-            replace.append(to_db(r))
+            insert.append(_signed(to_db(r)))
+            continue
+        if cur.get("review_status", "UNREVIEWED") == "UNREVIEWED":
+            out, vals = replace, to_db(r)
         else:
             d = to_db(r)
-            touch.append({"notice_id": r["notice_id"], "notice_meta": d["notice_meta"], "priority_rank": d["priority_rank"],
-                          "priority_reasons": d["priority_reasons"],
-                          "stale_source": bool(cur.get("stale_source")) or cur.get("source_hash") != d["source_hash"]})
+            out, vals = touch, {"notice_id": r["notice_id"], "notice_meta": d["notice_meta"], "priority_rank": d["priority_rank"],
+                                "priority_reasons": d["priority_reasons"],
+                                "stale_source": bool(cur.get("stale_source")) or cur.get("source_hash") != d["source_hash"]}
+        vals = _signed(vals)
+        if changed_only and cur.get("sync_sha") == vals["notice_meta"]["sync_sha"]:
+            same += 1
+        else:
+            out.append(vals)
     in_file = {r["notice_id"] for r in file_rows}
-    return {"insert": insert, "replace": replace, "touch": touch, "only_in_table": sum(1 for k in have if k not in in_file)}
+    return {"insert": insert, "replace": replace, "touch": touch, "same": same, "only_in_table": sum(1 for k in have if k not in in_file)}
 
 
 def apply(p: dict, db) -> dict:
@@ -63,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--queue", type=Path, default=QUEUE)
     ap.add_argument("--push", action="store_true")
+    ap.add_argument("--changed", action="store_true", help="지난번에 쓴 내용과 같은 행은 건너뛴다")
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     from dotenv import dotenv_values
@@ -72,9 +88,9 @@ def main(argv: list[str] | None = None) -> int:
         print("SUPABASE_URL·SUPABASE_SECRET_KEY가 없다")
         return 1
     rows = read_jsonl(a.queue)
-    existing = db.select(TABLE, "notice_id,review_status,source_hash,stale_source",
+    existing = db.select(TABLE, "notice_id,review_status,source_hash,stale_source,notice_meta->>sync_sha",
                          order="notice_id.asc")  # 정렬이 없으면 1,000행씩 나눠 읽을 때 행이 빠진다
-    p = plan(rows, existing)
+    p = plan(rows, existing, a.changed)
     summary = {"file_rows": len(rows), "table_rows": len(existing), **{k: (len(v) if isinstance(v, list) else v) for k, v in p.items()}}
     print(json.dumps(summary, ensure_ascii=False))
     if not a.push:

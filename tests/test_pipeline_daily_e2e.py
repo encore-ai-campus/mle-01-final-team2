@@ -409,8 +409,25 @@ class ThirtyMinuteTests(DailyEndToEndTests):
         self.assertEqual(self.main(), D.EXIT_OK)
         D.last_inputs_path().write_text('{"fingerprint": "old", "failed": "x"}', encoding="utf-8")
         self.rc["tools/graphrag/build.py"] = RuntimeError("boom")
-        self.assertEqual(self.main("--if-changed"), D.EXIT_FAIL)
+        self.assertEqual(self.main(), D.EXIT_FAIL)
         self.assertEqual(len(self.alerts), 1)
+
+    def test_repeated_30min_failure_mails_once_with_help(self):
+        self.report_extra = {"notice_id_duplicates": 2}
+        status = D.DATA / "pipeline" / "status"
+        status.mkdir(parents=True, exist_ok=True)
+        for before, mails in ((0, 0), (1, 0), (2, 1), (3, 1), (60, 1)):  # 앞 실행까지의 연속 실패 수(record_task가 남긴다)
+            (status / "collect_30min.fails").write_text(f"{before}\n", encoding="utf-8")
+            self.assertEqual(self.main("--if-changed"), D.EXIT_FAIL)
+            self.assertEqual(len(self.alerts), mails, before)
+        self.assertIn("할 일:", self.alerts[0][1])
+        self.main()  # 매일 실행은 하루 한 번 다시 알린다
+        self.assertEqual(len(self.alerts), 2)
+
+    def test_failure_help(self):
+        self.assertIn("디스크", D.failure_help("validate 실패(rc=1)", "OSError: [Errno 28] No space left on device"))
+        self.assertIn("사이트", D.failure_help("collect_bizinfo 실패(rc=1)", ""))
+        self.assertIn("KeyError: '1'", D.failure_help("validate 실패(rc=1)", "Traceback\nKeyError: '1'\n[00:00:00] 끝"))
 
     def test_state_files_are_replaced_atomically(self):
         with mock.patch.object(D.os, "replace", wraps=os.replace) as rep:

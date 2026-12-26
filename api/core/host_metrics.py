@@ -56,13 +56,17 @@ class HostCollector:
         # 라벨 이름을 job으로 하면 Prometheus 수집 라벨과 겹친다
         ok = GaugeMetricFamily("jiwongak_task_last_success_timestamp_seconds", "예약 작업이 마지막으로 성공한 시각", labels=["task"])
         rc = GaugeMetricFamily("jiwongak_task_last_exit_code", "예약 작업의 마지막 종료 코드", labels=["task"])
+        fails = GaugeMetricFamily("jiwongak_task_consecutive_failures", "예약 작업이 연달아 실패한 횟수(성공하면 0)", labels=["task"])
         for t in TASKS:
+            if v := _numbers(self.data / "pipeline" / "status" / f"{t}.fails", 1):
+                fails.add_metric([t], v[0])
             if v := _numbers(self.data / "pipeline" / "status" / f"{t}.ok", 1):
                 ok.add_metric([t], v[0])
             if v := _numbers(self.data / "pipeline" / "status" / f"{t}.last", 2):
                 rc.add_metric([t], v[0])
         yield ok
         yield rc
+        yield fails
         try:
             p = json.loads((self.data / "pipeline" / "pending_load.json").read_text(encoding="utf-8"))
             pending = {*(p.get("steps") or []), *(p.get("blocked") or [])}
