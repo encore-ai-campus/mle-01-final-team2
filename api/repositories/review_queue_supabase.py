@@ -62,7 +62,8 @@ def from_db(rec: dict) -> dict:
     """표 행 → 큐 행(파일 모양). 표에 없는 키는 그대로 둔다."""
     payload = dict(rec.get("payload") or {})
     label = payload.pop("reviewer_label", None) or rec.get("reviewer_label")
-    row = {**payload, **{k: v for k, v in (rec.get("notice_meta") or {}).items()}}
+    # sync_sha는 동기화 도구의 표시다. 여기서 빼 두면 사람이 저장할 때 사라져 다음 동기화가 그 행을 다시 맞춘다
+    row = {**payload, **{k: v for k, v in (rec.get("notice_meta") or {}).items() if k != "sync_sha"}}
     for k in COLUMNS:
         if k in rec:
             row[k] = rec[k]

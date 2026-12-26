@@ -239,6 +239,22 @@ class SyncQueueTests(unittest.TestCase):
         self.assertNotIn("gold_conditions", p["touch"][0])  # 검수 내용은 건드리지 않는다
         self.assertEqual(p["only_in_table"], 1)
 
+    def test_changed_only_skips_rows_already_written(self):
+        a, b = row(), {**row(), "notice_id": "KSTARTUP:2"}
+        written = SQ.plan([a, b], [])["insert"]
+        have = [{"notice_id": r["notice_id"], "review_status": "UNREVIEWED", "source_hash": r["source_hash"],
+                 "sync_sha": r["notice_meta"]["sync_sha"]} for r in written]
+        moved = [{**a, "priority_rank": 7}, {**b, "title": "바뀐 제목"}]  # 순위만 밀린 행은 쓰지 않는다
+        p = SQ.plan(moved, have, changed_only=True)
+        self.assertEqual((p["same"], [r["notice_id"] for r in p["replace"]]), (1, ["KSTARTUP:2"]))
+        self.assertEqual(len(SQ.plan(moved, have)["replace"]), 2)  # 매일 실행은 전부 다시 쓴다
+
+    def test_manual_edit_clears_sync_mark(self):
+        rec = SQ.plan([row()], [])["insert"][0]
+        self.assertIn("sync_sha", rec["notice_meta"])
+        again = RQ.to_db(RQ.from_db(rec))
+        self.assertNotIn("sync_sha", {**again["notice_meta"], **again["payload"]})
+
 
 if __name__ == "__main__":
     unittest.main()
