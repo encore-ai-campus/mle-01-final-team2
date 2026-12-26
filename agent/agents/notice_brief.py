@@ -153,6 +153,20 @@ def documents_excerpt(chunks: list[dict]) -> tuple[str, dict] | None:
     return best and (best[1], best[2])
 
 
+FORM_FILES_MAX = 4
+
+
+def form_files_text(names: list[str]) -> str:
+    """신청 양식 파일 이름을 한 줄로. 대괄호는 인용 표시([공고#구역])로 읽힐 수 있어 소괄호로 바꾼다."""
+    shown = []
+    for n in names[:FORM_FILES_MAX]:
+        stem, dot, ext = re.sub(r"\s+", " ", n.replace("+", " ").translate(str.maketrans("[]", "()"))).strip().rpartition(".")
+        stem, ext = (stem, dot + ext) if dot and len(ext) <= 5 else (stem + dot + ext, "")
+        shown.append((stem if len(stem) <= 70 else stem[:70] + "…") + ext)
+    more = len(names) - len(shown)
+    return ", ".join(shown) + (f" 외 {more}개" if more > 0 else "")
+
+
 def content_question(question: str) -> str:
     """'내 조건으로 신청 가능한 공고 찾아주고 제출 서류도 알려줘' → '제출 서류도 알려줘'. 공고 찾기는 앞 단계가 끝냈으므로
     원문 검색과 답변에는 내용을 묻는 부분만 쓴다. 나눌 수 없으면 그대로."""

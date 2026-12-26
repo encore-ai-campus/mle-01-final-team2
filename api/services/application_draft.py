@@ -51,6 +51,26 @@ def default_forms_path() -> Path:
     return done[-1] if done else path
 
 
+FORM_LABELS = {"APPLICATION", "BUSINESS_PLAN", "CONSENT", "GENERIC_FORM"}
+
+
+def form_file_names(path: Path | None = None) -> dict[str, list[str]]:
+    """공고 ID → 첨부된 신청 양식의 파일 이름(신청서·계획서·동의서·서식). 챗봇이 제출 서류를 물으면 함께 보여 준다.
+    양식 분류 결과(form_candidates.jsonl)는 내용을 읽지 못한 파일도 담고 있어 FormStore보다 공고가 많다. 없거나 깨졌으면 비어 있다."""
+    path = path or default_forms_path().with_name("form_candidates.jsonl")
+    out: dict[str, list[str]] = {}
+    try:
+        with path.open(encoding="utf-8") as f:
+            for r in map(json.loads, filter(str.strip, f)):
+                if not r.get("is_example") and FORM_LABELS & set(r.get("labels") or []) and r.get("file_name"):
+                    names = out.setdefault(r["notice_id"], [])
+                    if r["file_name"] not in names:
+                        names.append(r["file_name"])
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        log.warning("form file names not loaded: %s", type(e).__name__)
+    return out
+
+
 class FormStore:
     """공고 ID → 양식 목록. 파일이 없으면 비어 있다(N-04가 FORM_CHECK_NEEDED를 돌려준다)."""
 
