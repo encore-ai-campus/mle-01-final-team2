@@ -18,6 +18,7 @@
 # - 끝날 때마다 결과를 data/pipeline/status/에 남긴다. 메일을 못 보내도(.env 없음, SES 장애) 지표 알림이 울린다
 # - 관리자 메일은 deploy/aws/lib.sh의 admin_notify(python -m tools.pipeline.notify)가 보낸다
 # - 실패·부분 실패는 관리자 메일(.env PIPELINE_ALERT_TO, SES 보내는 주소 ALERT_EMAIL_FROM)로 바로 알린다. 없으면 로그만
+# - 30분 실행이 계속 실패하면 3번째에 한 번만 메일을 보내고, 그 뒤로는 매일 실행 때 하루 한 번 다시 알린다(daily.py)
 # - 같은 시각에 두 번 돌지 않게 잠근다(flock). 로그는 data/pipeline/cron.log(크론)·data/pipeline/runs/<시각>/
 # - 비밀 값은 .env에서 컨테이너로만 들어간다. 이 스크립트는 값을 출력하지 않는다
 set -uo pipefail
@@ -56,7 +57,8 @@ IMAGE="$(cat .deploy_image 2>/dev/null || echo jiwongak-api:latest)"
 COMPOSE=(docker compose --env-file .env -f deploy/aws/docker-compose.yml)
 exec 9>"${PIPELINE_LOCK:-/tmp/jiwongak-pipeline.lock}"
 if ! flock -n 9; then
-  [ "$TASK" = "daily" ] || { echo "!! 다른 파이프라인이 돌고 있다"; exit 1; }
+  # 겹쳐서 건너뛴 30분 실행은 실패로 세지 않는다(매일 실행이 길면 연속 실패 알림이 잘못 울린다)
+  [ "$TASK" = "daily" ] || { echo "!! 다른 파이프라인이 돌고 있다"; TASK=""; exit 1; }
   echo "== $(date -Is) 다른 파이프라인이 끝나기를 기다린다(최대 ${PIPELINE_LOCK_WAIT:-3600}초)"
   if ! flock -w "${PIPELINE_LOCK_WAIT:-3600}" 9; then
     echo "!! 기다려도 끝나지 않아 매일 실행을 건너뛴다"
@@ -109,7 +111,7 @@ NOW="$(latest)"
 if [ "$RC" -ne 0 ] && [ "$RC" -ne 2 ] && [ "$RC" -ne 3 ]; then
   HANDLED=""  # daily.py가 알리고 데이터를 되돌린 실패. 메모리 부족으로 죽거나(137) 알리기 전에 죽으면(1) 비어 있다
   if reported && { [ "$RC" -eq 1 ] || [ "$RC" -eq 75 ]; }; then HANDLED=1; fi
-  [ -n "$HANDLED" ] || admin_notify "[지원각 파이프라인] 비정상 종료(rc=$RC)" "파이프라인이 실패 보고서를 남기지 못하고 끝났다. 스냅숏 ${PREV} → ${NOW}(같으면 데이터 그대로). data/pipeline/cron.log와 서버 디스크·메모리를 본다."
+  [ -n "$HANDLED" ] || notify_every pipeline_crash 720 "[지원각 파이프라인] 비정상 종료(rc=$RC)" "파이프라인이 실패 보고서를 남기지 못하고 끝났다. 스냅숏 ${PREV} → ${NOW}(같으면 데이터 그대로). data/pipeline/cron.log와 서버 디스크·메모리를 본다."
   if [ -n "$HANDLED" ] || [ "$NOW" = "$PREV" ]; then
     echo "!! 파이프라인 실패(rc=$RC). 서비스 데이터 ${PREV} 그대로, API는 그대로 둔다"
     exit "$RC"

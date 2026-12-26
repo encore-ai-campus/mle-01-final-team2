@@ -83,7 +83,7 @@ class ScriptCase(unittest.TestCase):
         r = subprocess.run([BASH, f"deploy/aws/{script}", *args], cwd=self.repo, capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=120, check=False,
                            env={**os.environ, "PATH": path, "FAKE_STATE": self.state.as_posix(), "FAKE_SECRET": SECRET,
-                                "HEALTH_WAIT": "0", "HEALTH_POLL": "0", "PIPELINE_RETRY_DELAY": "0", **locks, **env})
+                                "HEALTH_WAIT": "0", "HEALTH_POLL": "0", "PIPELINE_RETRY_DELAY": "0", "DISK_MIN_PCT": "0", **locks, **env})
         self.assertNotIn(SECRET, r.stdout + r.stderr)  # 어떤 경우에도 .env 값이 로그에 나오지 않는다
         return r
 
@@ -210,6 +210,14 @@ class WatchdogTests(ScriptCase):
         self.sh("watchdog.sh")
         self.assertFalse((self.repo / "data/pipeline/watchdog/gave_up").exists())
 
+    def test_low_disk_mails_once_a_day(self):
+        self.write(self.state / "health", "healthy\n")
+        self.sh("watchdog.sh", DISK_MIN_PCT="0")
+        self.assertEqual(self.mails(), 0)
+        for _ in range(2):
+            self.sh("watchdog.sh", DISK_MIN_PCT="101")  # 어떤 디스크든 모자라게
+        self.assertEqual(self.mails(), 1)
+
     def test_daily_cap(self):
         now = int(time.time())
         d = self.repo / "data" / "pipeline" / "watchdog"
@@ -317,6 +325,18 @@ class PipelineScriptTests(ScriptCase):
         self.write(self.state / "alerts_rc", "0")
         self.assertEqual(self.sh("send_alerts.sh", "--send", ALERT_SKIP_FRESHNESS_CHECK="1").returncode, 0)
         self.assertTrue(self.record("send_alerts.ok"))
+
+    def test_consecutive_failures_are_counted(self):
+        for _ in range(2):
+            self.pipe(1, "--", "--if-changed")
+        self.assertEqual(self.record("collect_30min.fails"), ["2"])
+        self.write(self.state / "lock_busy", "")  # 겹쳐서 건너뛴 실행은 실패가 아니다
+        self.sh("pipeline.sh", "--", "--if-changed")
+        self.assertEqual(self.record("collect_30min.fails"), ["2"])
+        (self.state / "lock_busy").unlink()
+        self.assertEqual(len(self.st("mails").splitlines()), 1)  # 보고서 없이 죽은 실행도 12시간에 한 통
+        self.pipe(0, "--", "--if-changed")
+        self.assertEqual(self.record("collect_30min.fails"), ["0"])
 
     def test_dry_run_is_not_recorded(self):
         self.write(self.state / "alerts_rc", "1")

@@ -12,13 +12,29 @@ admin_notify() {  # $1 제목, $2 본문
 }
 
 # 예약 작업 결과를 data/pipeline/status/에 남긴다. API가 읽어 지표로 낸다(api/core/host_metrics.py).
-#   <작업>.last = "<종료 코드> <끝난 시각>", <작업>.ok = "<마지막 성공 시각>"
+#   <작업>.last = "<종료 코드> <끝난 시각>", <작업>.ok = "<마지막 성공 시각>", <작업>.fails = "<연속 실패 횟수>"
 record_task() {  # $1 작업 이름, $2 종료 코드, $3 성공으로 볼 종료 코드들(공백으로 나눔)
-  local dir=data/pipeline/status now
+  local dir=data/pipeline/status now fails
   now="$(date +%s)"
   mkdir -p "$dir" 2>/dev/null || return 0
   { printf '%s %s\n' "$2" "$now" > "$dir/$1.last.tmp" && mv -f "$dir/$1.last.tmp" "$dir/$1.last"; } 2>/dev/null || true
   case " ${3:-0} " in *" $2 "*)
-    { printf '%s\n' "$now" > "$dir/$1.ok.tmp" && mv -f "$dir/$1.ok.tmp" "$dir/$1.ok"; } 2>/dev/null || true ;;
+    { printf '%s\n' "$now" > "$dir/$1.ok.tmp" && mv -f "$dir/$1.ok.tmp" "$dir/$1.ok"; } 2>/dev/null || true
+      fails=0 ;;
+    *)
+      fails="$(cat "$dir/$1.fails" 2>/dev/null)"
+      case "$fails" in ''|*[!0-9]*) fails=0 ;; esac
+      fails=$((fails + 1)) ;;
   esac
+  { printf '%s\n' "$fails" > "$dir/$1.fails.tmp" && mv -f "$dir/$1.fails.tmp" "$dir/$1.fails"; } 2>/dev/null || true
+}
+
+# 같은 일로 메일이 되풀이되지 않게 마지막으로 보낸 뒤 정한 시간이 지났을 때만 보낸다.
+# 기록은 메일보다 먼저 남긴다. 디스크가 차도 이미 있는 파일의 시각은 바꿀 수 있다
+notify_every() {  # $1 이름, $2 간격(분), $3 제목, $4 본문
+  local mark="data/pipeline/status/$1.notified"
+  [ -z "$(find "$mark" -mmin "-$2" 2>/dev/null)" ] || return 0
+  mkdir -p data/pipeline/status 2>/dev/null
+  touch "$mark" 2>/dev/null || true
+  admin_notify "$3" "$4"
 }

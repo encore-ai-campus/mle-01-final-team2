@@ -50,6 +50,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -255,7 +256,7 @@ def load(run: Run, a, only: set[str] | None = None) -> None:
         else:
             run.step("aura_sync", "warn", reason="그래프 내보내기 실패" if not graph_ok else "NEO4J_URI 없음")
     if want("review_queue_supabase") and queue_ok:
-        run.sh("review_queue_supabase", ["tools/sync_review_queue_supabase.py", "--push"], timeout=1800, fatal=False)
+        run.sh("review_queue_supabase", ["tools/sync_review_queue_supabase.py", "--push", *(["--changed"] if a.if_changed else [])], timeout=1800, fatal=False)
     if want("ingest_runs_supabase"):
         run.sh("ingest_runs_supabase", ["tools/record_ingest_runs.py", "--push"], timeout=600, fatal=False)
 
@@ -460,11 +461,34 @@ def degraded_steps(steps: list[dict]) -> list[str]:
     return [s["step"] for s in steps if s["step"] in DEGRADE_STEPS and s.get("status") in ("fail", "warn")]
 
 
-def alert(run: Run, status: str, summary: dict) -> None:
+REPEAT_ALERT_AT = 3  # 30분 실행은 이만큼 연달아 실패했을 때 한 번만 메일을 보낸다
+
+
+def failure_count() -> int:
+    """이번 실패를 포함한 30분 실행의 연속 실패 횟수. 앞 실행까지의 수는 deploy/aws/lib.sh의 record_task가 남긴다."""
+    try:
+        return int(_read(DATA / "pipeline" / "status" / "collect_30min.fails") or 0) + 1
+    except ValueError:
+        return 1
+
+
+def failure_help(error: str, log: str) -> str:
+    """실패 메일 첫머리: 원인(어림)과 할 일. 로그에서는 마지막 예외 한 줄만 옮긴다."""
+    last = next((x.strip() for x in reversed(log.splitlines()) if re.match(r"\s*(?:\w+\.)*\w*(?:Error|Exception)\b", x)), "")
+    if "No space left" in log or "Errno 28" in log:
+        cause, todo = "서버 디스크가 가득 찼다.", "RUNBOOK_장애복구_플랜B 4-9 순서로 디스크를 비운다. 곧 API도 멈출 수 있다."
+    elif error.startswith(("collect_", "기업마당 수집", "K-Startup 수집")):
+        cause, todo = "공고 사이트에 접속하지 못했거나 응답이 불완전하다.", "기업마당·K-Startup 사이트가 열리는지 본다. 열리는데도 계속 실패하면 응답 모양이 바뀐 것이다."
+    else:
+        cause, todo = "새 공고를 정리·검증하는 단계에서 멈췄다.", "저절로 낫지 않는 경우가 많다. 아래 로그에서 멈춘 단계를 보고 코드나 데이터를 고친다."
+    return f"원인(어림): {cause}\n할 일: {todo}\n지금 서비스: 마지막으로 성공한 데이터로 계속된다. 새 공고와 마감 변경만 늦는다.\n" + (f"마지막 오류: {last[:200]}\n" if last else "")
+
+
+def alert(run: Run, status: str, summary: dict, head: str = "") -> None:
     """실패·부분 실패를 관리자에게 바로 알린다(notify.send_alert). 보내지 못해도 파이프라인 결과는 그대로다."""
     title = {"fail": "실패(서비스 데이터 그대로)", "degraded": "부분 실패(degraded, 데이터는 바뀜·그래프 등 확인 필요)",
              "recovered": "적재 복구(다시 시도 성공)", "retry_exhausted": "적재 다시 시도 중단(사람 확인 필요)"}.get(status, status)
-    body = (f"일일 데이터 파이프라인 {title}\n실행: {run.out.name}\n"
+    body = (f"일일 데이터 파이프라인 {title}\n{head}실행: {run.out.name}\n"
             f"로그: data/pipeline/runs/{run.out.name}/pipeline.log · report.json\n\n"
             + json.dumps(summary, ensure_ascii=False, indent=1))
     try:
@@ -647,8 +671,11 @@ def main(argv: list[str] | None = None) -> int:
         run.say("요약 " + json.dumps(summary, ensure_ascii=False))
         if transient and a.retry_pending:
             run.say("수집 일시 실패: 알림은 미루고 pipeline.sh가 한 번 다시 돌린다")
+        elif a.if_changed and (n := failure_count()) != REPEAT_ALERT_AT:
+            run.step("alert", "skip", reason=f"30분 실행 연속 실패 {n}번째. {REPEAT_ALERT_AT}번째에 한 번, 그 뒤로는 매일 실행이 알린다")
         else:
-            alert(run, "fail", summary)
+            head = f"30분마다 도는 수집이 {REPEAT_ALERT_AT}번 연달아 실패했다.\n" if a.if_changed else ""
+            alert(run, "fail", summary, head + failure_help(str(e), _read(run.out / "pipeline.log") or ""))
         run.report(status="fail", error=str(e), transient=transient, **result)
         return EXIT_TRANSIENT if transient else EXIT_FAIL
 

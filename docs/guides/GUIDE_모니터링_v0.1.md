@@ -102,6 +102,7 @@ API(FastAPI) ── /metrics(Bearer METRICS_TOKEN) ──► Alloy(같은 서버
 | API 준비 안 됨 | 10분 계속 | `/health/ready`의 `reason`, API 로그 |
 | 디스크 / 메모리 | 여유 15% 미만 10분 / 5% 미만 15분 | docker 이미지, `data/`, 컨테이너 메모리 |
 | 예약 작업이 제때 성공하지 못함 | 30분 수집 3시간, 매일 수집·알림 메일 26시간 넘게 성공 없음 | `data/pipeline/cron.log`·`alerts.log` |
+| 공고 수집 3번 연속 실패 | 30분 수집이 연달아 3번 실패(2026-12-27 추가) | 마지막 실행의 `pipeline.log`에서 멈춘 단계 |
 | 적재 미완료 | 3시간 계속 | 마지막 실행의 `report.json` |
 
 - 처음부터 외부 모델이 먼저인 역할(`draft_example`·`form_fields`)은 전환으로 세지 않는다
@@ -109,7 +110,8 @@ API(FastAPI) ── /metrics(Bearer METRICS_TOKEN) ──► Alloy(같은 서버
 - 차단기 지표(`jiwongak_llm_breaker_open`)는 30초 뒤 닫힌 것으로 바뀌므로 알림에 쓰지 않고 보기만 한다
 - 예약 작업·적재 지표는 배포 스크립트가 `data/pipeline/`에 남긴 기록을 읽는다. 기록이 아직 없으면 알림도 없다. 적용한 뒤 `data/pipeline/status/`에 파일 세 쌍이 생겼는지 한 번 확인한다
 - 디스크·메모리는 API가 읽는 서버 전체 값이다. 서버나 API가 완전히 멈추면 "API 지표 수집 끊김"이 대신 울린다
-- **API가 멈추면 다른 알림이 "해결됨"으로 바뀔 수 있다.** 지표가 끊겨서지 고쳐져서가 아니다. 2026-12-26 장애 때 디스크·예약 작업 알림이 이렇게 "해결됨"으로 왔다. "API 지표 수집 끊김"이 같이 왔는지 본다
+- **지표가 끊기면 상태 알림은 끊기기 전 상태를 유지한다(`noDataState: KeepLast`, 2026-12-27).** 2026-12-26 장애 때는 API가 멈춰 지표가 끊기자 디스크·예약 작업 알림이 "해결됨"으로 왔다. 비율 알림은 요청이 적으면 값이 없는 것이 정상이라 그대로 "정상"으로 본다. 새 규칙은 아래 "알림 적용"을 해야 듣는다
+- 관리자 메일은 따로 온다(서버 `.env`의 `PIPELINE_ALERT_TO`가 있어야 한다). 30분 수집은 3번째 연속 실패에 한 통, 그 뒤로는 매일 실행이 하루 한 통. 디스크 여유가 15% 아래면 하루 한 통. 메일 첫머리에 원인(어림)과 할 일이 있다
 
 **상태 주소 셋의 차이**
 
@@ -121,7 +123,17 @@ API(FastAPI) ── /metrics(Bearer METRICS_TOKEN) ──► Alloy(같은 서버
 
 셋 다 Neo4j·Supabase·모델에 접속하지 않는다. 외부 장애로 정상 서버를 재시작하거나 배포를 막지 않기 위해서다.
 
-**알림 적용(사용자가 한다).** §4의 4번과 같은 방법으로 `alert-rules.json`을 넣는다. 규칙 묶음 전체를 바꾸므로 Grafana 화면에서 직접 고친 문턱이 있으면 파일에 먼저 옮긴다.
+**알림 적용(사용자가 한다).** §4의 4번과 같은 방법으로 `alert-rules.json`을 넣는다. PowerShell에서는 아래처럼 한다(토큰은 화면에 보이지 않게 입력한다. Grafana → Administration → Service accounts에서 Editor 토큰을 만든다).
+
+```powershell
+$stack = Read-Host "Grafana 주소(https://...grafana.net)"
+$t = Read-Host "토큰" -AsSecureString
+$t = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($t))
+$body = [IO.File]::ReadAllBytes("$PWD\deploy\aws\grafana\alert-rules.json")
+Invoke-RestMethod -Method Put -Uri "$stack/api/v1/provisioning/folder/jiwongak/rule-groups/jiwongak-api" -Headers @{Authorization="Bearer $t"; "X-Disable-Provenance"="true"} -ContentType "application/json; charset=utf-8" -Body $body
+```
+
+규칙 묶음 전체를 바꾸므로 Grafana 화면에서 직접 고친 문턱이 있으면 파일에 먼저 옮긴다.
 
 ## 8. 요청별 비용(2026-12-24)
 

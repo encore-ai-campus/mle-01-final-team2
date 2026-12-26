@@ -1,5 +1,5 @@
 {
-  "_note": "Grafana 알림 규칙 그룹(2026-11-30, 사용자 결정·팀 검토 전). 넣기: PUT /api/v1/provisioning/folder/jiwongak/rule-groups/jiwongak-api (헤더 X-Disable-Provenance: true). datasourceUid는 Grafana Cloud 기본 Prometheus(grafanacloud-prom) · 2026-12-21 모델·데이터 알림 3개 추가(degraded·refused·ELIGIBLE 비율, labels.kind=model). 문턱은 운영 분포를 읽지 못해 정한 초기값이다(사용자 결정·팀 검토 전) · 2026-12-22 장애 복구 알림 9개 추가(예비 모델·검색 전환, 저장소 실패, 준비 상태, 디스크·메모리, 예약 작업, 적재 미완료). 문턱은 초기값",
+  "_note": "Grafana 알림 규칙 그룹(2026-11-30, 사용자 결정·팀 검토 전). 넣기: PUT /api/v1/provisioning/folder/jiwongak/rule-groups/jiwongak-api (헤더 X-Disable-Provenance: true). datasourceUid는 Grafana Cloud 기본 Prometheus(grafanacloud-prom) · 2026-12-21 모델·데이터 알림 3개 추가(degraded·refused·ELIGIBLE 비율, labels.kind=model). 문턱은 운영 분포를 읽지 못해 정한 초기값이다(사용자 결정·팀 검토 전) · 2026-12-22 장애 복구 알림 9개 추가(예비 모델·검색 전환, 저장소 실패, 준비 상태, 디스크·메모리, 예약 작업, 적재 미완료). 문턱은 초기값 · 2026-12-27 '공고 수집 3번 연속 실패' 추가. 서버·데이터 상태 알림은 지표가 끊기면 앞 상태를 유지한다(KeepLast). 비율 알림은 요청이 적으면 값이 없는 것이 정상이라 OK로 둔다",
   "title": "jiwongak-api",
   "folderUid": "jiwongak",
   "interval": 60,
@@ -9,7 +9,7 @@
       "title": "수집 데이터 48시간 넘게 갱신 안 됨",
       "condition": "C",
       "for": "30m",
-      "noDataState": "OK",
+      "noDataState": "KeepLast",
       "execErrState": "Error",
       "labels": {
         "service": "jiwongak"
@@ -139,7 +139,7 @@
         "service": "jiwongak"
       },
       "annotations": {
-        "summary": "Alloy가 api:8000/metrics를 읽지 못합니다(서버·API·Alloy 확인).",
+        "summary": "API가 멈췄거나 지표를 읽지 못합니다. 할 일: https://api.jiwongak.site/health/live 가 열리는지 보고, 안 열리면 서버 디스크와 컨테이너를 확인하세요. 이 알림이 떠 있는 동안에는 다른 알림의 '해결됨'을 믿지 마세요.",
         "dashboardUId": "jiwongak-api"
       },
       "data": [
@@ -510,7 +510,7 @@
       "title": "벡터 색인 없음",
       "condition": "C",
       "for": "30m",
-      "noDataState": "OK",
+      "noDataState": "KeepLast",
       "execErrState": "Error",
       "labels": {
         "service": "jiwongak",
@@ -636,7 +636,7 @@
       "title": "API 준비 안 됨(판정 엔진·데이터)",
       "condition": "C",
       "for": "10m",
-      "noDataState": "OK",
+      "noDataState": "KeepLast",
       "execErrState": "Error",
       "labels": {
         "service": "jiwongak",
@@ -699,14 +699,14 @@
       "title": "서버 디스크 15% 미만",
       "condition": "C",
       "for": "10m",
-      "noDataState": "OK",
+      "noDataState": "KeepLast",
       "execErrState": "Error",
       "labels": {
         "service": "jiwongak",
         "kind": "infra"
       },
       "annotations": {
-        "summary": "서버 디스크 여유가 15% 아래입니다. 가득 차면 배포와 수집이 멈춥니다. docker 이미지와 data/를 정리하세요.",
+        "summary": "서버 디스크 여유가 15% 아래입니다. 가득 차면 수집·배포·API가 차례로 멈춥니다. 할 일: data/cleaned의 옛 스냅숏과 쓰지 않는 docker 이미지를 지우세요(RUNBOOK_장애복구_플랜B 4-9).",
         "dashboardUId": "jiwongak-api"
       },
       "data": [
@@ -762,7 +762,7 @@
       "title": "서버 메모리 5% 미만",
       "condition": "C",
       "for": "15m",
-      "noDataState": "OK",
+      "noDataState": "KeepLast",
       "execErrState": "Error",
       "labels": {
         "service": "jiwongak",
@@ -821,11 +821,74 @@
       ]
     },
     {
+      "uid": "jiwongak-collect-failing",
+      "title": "공고 수집 3번 연속 실패",
+      "condition": "C",
+      "for": "0s",
+      "noDataState": "KeepLast",
+      "execErrState": "Error",
+      "labels": {
+        "service": "jiwongak",
+        "kind": "infra"
+      },
+      "annotations": {
+        "summary": "{{ $labels.task }} 작업이 3번 이상 연달아 실패했습니다. 새 공고가 들어오지 않고 서비스는 옛 데이터로 돌고 있습니다. 할 일: data/pipeline/runs/의 마지막 pipeline.log에서 멈춘 단계를 보세요. 사이트 접속 문제가 아니면 저절로 낫지 않습니다.",
+        "dashboardUId": "jiwongak-api"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "max by (task) (jiwongak_task_consecutive_failures{task=\"collect_30min\"})",
+            "instant": true
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last",
+            "settings": {
+              "mode": "dropNN"
+            }
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    2.5
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "uid": "jiwongak-task-stale",
       "title": "예약 작업이 제때 성공하지 못함",
       "condition": "C",
       "for": "10m",
-      "noDataState": "OK",
+      "noDataState": "KeepLast",
       "execErrState": "Error",
       "labels": {
         "service": "jiwongak",
@@ -888,7 +951,7 @@
       "title": "그래프·검수 큐·Supabase 적재 미완료 3시간 넘음",
       "condition": "C",
       "for": "3h",
-      "noDataState": "OK",
+      "noDataState": "KeepLast",
       "execErrState": "Error",
       "labels": {
         "service": "jiwongak",
