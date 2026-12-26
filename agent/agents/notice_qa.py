@@ -89,7 +89,7 @@ from ..llm import AllProvidersFailed, LLMError, LLMRouter
 from ..notice_scan import remove_orders, scanned_orders
 from ..rag import graph_facts
 from ..rag.rerank import RERANK_POOL, rerank_hits
-from .notice_brief import amount_excerpt, brief_kinds, content_question
+from .notice_brief import amount_excerpt, brief_kinds, content_question, documents_excerpt, method_excerpt
 
 log = logging.getLogger(__name__)
 PROMPT_VERSION = "notice-qa-v0.4"  # v0.2(2026-11-30): 예·아니요 결론 먼저, 묻는 것만, 거절은 링크 안내형(사람 검수 피드백)
@@ -1394,7 +1394,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 "cited": [c["chunk_id"] for _, c in lines], "tools_used": ["answer_metadata"], **noted}
 
     async def n_brief(s: QAState) -> dict:
-        """판정이 고른 공고(최대 3건)의 지원 금액·신청 기간을 모델 없이 답한다(notice_brief 설명). 금액은 원문 문장, 기간은 정형 정보."""
+        """판정이 고른 공고(최대 3건)의 지원 금액·신청 기간·신청 방법·제출 서류를 모델 없이 답한다(notice_brief 설명). 기간은 정형 정보, 나머지는 원문."""
         kinds = brief_kinds(s.get("question", "")) or []
         verdicts = s.get("eligibility_verdicts")
         lines: list[str] = []
@@ -1403,14 +1403,19 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             m = meta(nid) or {}
             lines.append(f"「{m.get('title') or nid}」")
             missing = False
-            if "amount" in kinds:
-                got = amount_excerpt([c for c in map(_railed, notice_chunks(nid)) if c["text"].strip()])
-                line = f"· 지원 금액(원문): {drop_order_lines(got[0])} [{got[1]['chunk_id']}]" if got else ""
+            for kind, label, find, what in (("amount", "지원 금액", amount_excerpt, "금액이 적힌 문장을"),
+                                            ("method", "신청 방법", method_excerpt, "신청 방법이 적힌 부분을"),
+                                            ("documents", "제출 서류", documents_excerpt, "제출 서류 목록을")):
+                if kind not in kinds:
+                    continue
+                got = find([c for c in map(_railed, notice_chunks(nid)) if c["text"].strip()])
+                line = f"· {label}(원문): {drop_order_lines(got[0])} [{got[1]['chunk_id']}]" if got else ""
                 if got and not relays_order(got[0]) and not qa_output_guard(line, {got[1]["chunk_id"]}, s.get("question", ""), verdicts):
                     lines.append(line)
-                    picked.append(got[1])
+                    if all(got[1]["chunk_id"] != p["chunk_id"] for p in picked):
+                        picked.append(got[1])
                 else:  # 문장은 있으나 출력 가드에 걸렸으면(예: "국고 100% 지원") 없다고 하지 않고 원문으로 보낸다
-                    lines.append("· 지원 금액: " + ("공고 원문에서 직접 확인해 주세요." if got else "모아 둔 공고 글에서 금액이 적힌 문장을 찾지 못했습니다."))
+                    lines.append(f"· {label}: " + ("공고 원문에서 직접 확인해 주세요." if got else f"모아 둔 공고 글에서 {what} 찾지 못했습니다."))
                     missing = True
             if "period" in kinds:
                 sents, c = meta_sentences(m, ["deadline"]), summary_chunk(nid)
