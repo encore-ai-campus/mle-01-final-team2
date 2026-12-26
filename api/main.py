@@ -4,6 +4,11 @@
 """
 from __future__ import annotations
 
+import asyncio
+import logging
+import os
+import time
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -13,8 +18,6 @@ from .routers import account, admin, alerts, applications, chat, chat_threads, e
 
 def _log_deploy_problems(settings) -> None:
     """배포 설정 문제를 시작할 때 알린다(값은 남기지 않는다). 점검 내용은 api/core/deploy_check.py."""
-    import logging
-
     from .core.deploy_check import problems
 
     log = logging.getLogger("jiwongak.deploy")
@@ -39,13 +42,64 @@ def _if_built(name: str):
     return fn() if fn.cache_info().currsize else None
 
 
-def warm_up() -> None:
-    """무거운 의존성(판정 엔진·검색기·공고 서비스·원본 공고)을 미리 만든다. 실패해도 첫 요청 때 다시 만든다.
+# 시작할 때 미리 던져 보는 질문(실제 이용자 정보가 아니다). 순서대로 자격 판정+공고 내용, 공고 검색+모델 답변, 용어 정의 경로를 지난다
+WARM_QUESTIONS = (
+    {"question": "내 조건으로 신청 가능한 공고 찾아주고 지원 금액도 알려줘",
+     "profile": {"region": "REGION:11", "business_age_years": 3}},
+    {"question": "창업 지원사업 신청 방법이 보통 어떻게 돼?"},
+    {"question": "소상공인이 뭐야?"},
+)
+WARM_QUESTION_WAIT_S = 60
+
+
+def _warm_count() -> int:
+    """미리 던질 질문 수(APP_WARMUP_QUESTIONS, 기본 전부, 0이면 던지지 않는다)."""
+    raw = os.environ.get("APP_WARMUP_QUESTIONS", "").strip()
+    return min(int(raw), len(WARM_QUESTIONS)) if raw.isdigit() else len(WARM_QUESTIONS)
+
+
+async def _ask_once(graph, body: dict) -> str | None:
+    from agent.orchestrator import run_orchestrated
+
+    outcome = None
+    async for ev in run_orchestrated(graph, body):
+        if ev.get("type") == "done":
+            outcome = ev.get("outcome")
+    return outcome
+
+
+def warm_questions(loop) -> None:
+    """질문을 실제로 던져 첫 질문에서야 올라오는 것(에이전트 모듈·모델 연결·규칙·용어)을 미리 올린다.
+
+    모델 클라이언트의 연결은 처음 쓴 이벤트 루프에 묶인다. 그래서 새 루프를 만들지 않고 서버의 루프(loop)에서 돌린다.
+    대화·지표·비용 기록에는 남기지 않는다(이용자 요청이 아니다). 실패하거나 오래 걸리면 그만두고 서비스는 그대로 뜬다."""
+    count = _warm_count()
+    if not count:
+        return
+    from . import dependencies as d
+
+    log = logging.getLogger("uvicorn.error")
+    try:  # 만드는 일은 이 스레드에서 끝내 서버의 루프를 막지 않는다
+        service, router, graph = d.get_eligibility_service(), d.get_llm_router(), d.get_graph_repo()
+        app = d.get_orchestrator(d.get_agent_graph(service, router, graph), router, service, graph)
+    except Exception as e:  # noqa: BLE001
+        log.warning("warm-up orchestrator failed: %s", type(e).__name__)
+        return
+    for i, body in enumerate(WARM_QUESTIONS[:count], 1):
+        t = time.monotonic()
+        job = asyncio.run_coroutine_threadsafe(_ask_once(app, body), loop)
+        try:
+            log.info("warm-up question %d: %s in %.1fs", i, job.result(WARM_QUESTION_WAIT_S), time.monotonic() - t)
+        except Exception as e:  # noqa: BLE001 — 모델·그래프가 죽어 있으면 남은 질문도 기다리지 않는다
+            job.cancel()
+            log.warning("warm-up question %d failed: %s", i, type(e).__name__)
+            return
+
+
+def warm_up(loop=None) -> None:
+    """무거운 의존성(판정 엔진·검색기·공고 서비스·원본 공고)을 미리 만들고 질문을 던져 본다. 실패해도 첫 요청 때 다시 만든다.
 
     재시작 직후 첫 사용자가 엔진 로딩(6~9초)을 기다리지 않게 한다. 동시 요청과 겹쳐도 의존성은 한 번만 만든다(dependencies._once)."""
-    import logging
-    import time
-
     from . import dependencies as d
 
     log = logging.getLogger("uvicorn.error")  # 컨테이너 로그에 보이게(uvicorn이 설정한 로거)
@@ -55,6 +109,8 @@ def warm_up() -> None:
             getattr(d, name)()
         except Exception as e:  # noqa: BLE001 — 데이터가 없는 환경 등. 요청 때 원래 오류가 난다
             log.warning("warm-up %s failed: %s", name, type(e).__name__)
+    if loop is not None:  # 채팅이 먼저다. 검수 대기열(약 17초)은 그 뒤에 읽는다
+        warm_questions(loop)
     try:  # 검수 대기열 요약(Supabase 5천여 행). 운영 현황·검수 큐 첫 화면이 이걸 기다리지 않게
         d.get_review_store().available()
     except Exception as e:  # noqa: BLE001
@@ -67,8 +123,6 @@ def warm_up() -> None:
 
 def _should_warm_up(settings) -> bool:
     """배포 환경(APP_ENV가 local이 아님)에서만 미리 올린다. 로컬·시험은 APP_WARMUP=1일 때만. APP_WARMUP=0이면 끈다."""
-    import os
-
     flag = os.environ.get("APP_WARMUP", "").strip()
     if flag in ("0", "1"):
         return flag == "1"
@@ -129,11 +183,11 @@ def create_app() -> FastAPI:
     app.include_router(unsubscribe.router)
 
     @app.on_event("startup")
-    def _warm_up() -> None:  # 요청을 막지 않게 뒤에서 올린다(/health는 바로 응답)
+    async def _warm_up() -> None:  # 요청을 막지 않게 뒤에서 올린다(/health는 바로 응답)
         if _should_warm_up(settings):
             import threading
 
-            threading.Thread(target=warm_up, name="warm-up", daemon=True).start()
+            threading.Thread(target=warm_up, args=(asyncio.get_running_loop(),), name="warm-up", daemon=True).start()
 
     @app.on_event("shutdown")
     def _flush_langfuse() -> None:  # 남은 관측을 보내고 닫는다(키가 없으면 아무것도 안 함)
