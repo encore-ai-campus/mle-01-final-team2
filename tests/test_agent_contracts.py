@@ -336,7 +336,7 @@ class TestStateHandoff(unittest.TestCase):
         calls = []
         dfn = spy_runner("definition", calls, outcome="held", reason="NO_DEFINITION")
         ev = run(build_orchestrator(spy_runners(calls, definition=dfn), answer_check=False),
-                 question="벤처기업 뜻이 뭐야?", agent="definition")
+                 question="벤처기업이 뭐야?", agent="definition")
         self.assertEqual(set(calls[0][1]), DEF_KEYS)
         self.assertEqual([c[0] for c in calls], ["definition", "notice_qa"])
         self.assertIsNone(calls[1][1]["notice_ids"])         # 범위 없음 = 모집 중 전체(notice_qa가 정함)

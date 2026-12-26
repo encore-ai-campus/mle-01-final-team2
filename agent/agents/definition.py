@@ -1,6 +1,6 @@
 """용어 정의 에이전트. 법령 원문 정의를 근거로 답한다.
 
-- 수집된 법령 원문만 사용한다.
+- 수집된 법령 원문만 사용한다. 법령에 없는 흔한 말(업력·자부담 등)은 쉬운 풀이집(plain_terms)으로 모델 없이 답한다.
 - 검수 전 정의는 검수 상태를 함께 전달한다.
 - 특정 기업의 자격 충족 여부를 판단하지 않는다.
 - 모델 장애와 출력 가드 위반을 구분한다.
@@ -21,6 +21,7 @@ from .. import templates
 from ..guard_check import ordered_check, output_checker
 from ..guards import RepeatStop, garbled, sentence_guard, split_sentences
 from ..llm import LLMError, LLMRouter
+from . import plain_terms
 
 PROMPT_VERSION = "definition-v0.1"
 
@@ -133,13 +134,21 @@ def build_definition(
     terms: Callable[[], dict[str, dict]],
 ):
     async def n_lookup(s: DefState) -> dict:
-        table = terms()
-        term = find_term(
-            s.get("question", ""),
-            table,
-        )
+        q = s.get("question", "")
+        plain = plain_terms.asked(q)
+        table = {} if plain else terms()
+        term = find_term(q, table)
 
         if term is None:
+            plain = plain or plain_terms.find(q)
+            if plain:  # 법령 정의가 없는 흔한 말: 사람이 쓴 풀이를 그대로 보인다(모델 없음)
+                _emit("token", agent="definition", source="template", text=plain_terms.render(plain))
+                return {
+                    "term": ", ".join(e["term"] for e in plain),
+                    "entry": None,
+                    "outcome": "answered",
+                    "tools_used": ["lookup_definition", "plain_term"],
+                }
             return {
                 "term": None,
                 "entry": None,
