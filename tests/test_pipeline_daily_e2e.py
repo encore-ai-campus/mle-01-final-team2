@@ -176,6 +176,16 @@ class DailyEndToEndTests(unittest.TestCase):
         self.assertFalse(self.report()["transient"])  # 검증 실패는 다시 돌리지 않는다
         self.assertEqual(len(self.alerts), 1)
 
+    def test_failed_run_still_cleans_old_snapshots(self):
+        for h in range(10, 18):  # 앞서 실패한 실행이 남긴 스냅숏
+            write_snapshot(self.cleaned / f"20261203_{h}00", ["K:0"])
+        self.report_extra = {"chunk_id_duplicates": 1}
+        self.assertEqual(self.main("--cleanup"), 1)
+        left = sorted(p.name for p in self.cleaned.iterdir() if p.is_dir())
+        self.assertIn(PREV, left)  # 서비스 중인 스냅숏은 남긴다
+        self.assertLessEqual(len(left), D.RETAIN["cleaned"] + 1)
+        self.assertEqual((self.cleaned / "LATEST").read_text(encoding="utf-8"), PREV)
+
     def test_graph_failure_is_degraded_and_alerts(self):
         self.rc["tools/graphrag/build.py"] = 1
         rc = self.main()

@@ -427,12 +427,13 @@ def snapshot_name(today: str, cleaned: Path, now: datetime) -> str:
 RETAIN = {"kstartup/raw": 3, "bizinfo/raw": 14, "bizinfo/parsed": 14, "cleaned": 5, "pipeline/runs": 60}
 
 
-def cleanup(keep: set[str], retain: dict[str, int] = RETAIN, root: Path = DATA) -> dict[str, int]:
+def cleanup(keep: set[str], retain: dict[str, int] = RETAIN, root: Path | None = None) -> dict[str, int]:
     """오래된 실행 폴더를 지운다(서버 디스크 20GB, K-Startup 원본은 하루 72MB). 폴더마다 최근 N개만 둔다.
     지금·앞 스냅숏(keep), 날짜 이름이 아닌 폴더(예: 00_manual_), 각 폴더의 LATEST가 가리키는 실행은 지우지 않는다.
     수집 기록(ingest_runs)은 이미 Supabase에 있어 원본을 지워도 운영 화면은 그대로다."""
     import shutil
 
+    root = root or DATA  # 부를 때 정한다(시험이 실제 data/를 지우지 않게)
     out = {}
     for rel, n in retain.items():
         d = root / rel
@@ -633,6 +634,11 @@ def main(argv: list[str] | None = None) -> int:
             failed = failed + 1 if type(failed) is int else 1
             if failed <= MAX_LOAD_RETRIES:
                 write_latest(last_inputs_path(), json.dumps({**prev_inputs, "failed": failed}))
+        if a.cleanup:  # 실패해도 치운다. 안 그러면 30분마다 쓰지 않는 스냅숏이 쌓여 디스크가 찬다(2026-12-26 운영 API 중단)
+            try:
+                run.step("cleanup", "ok", removed=cleanup(keep={prev_latest or ""}))
+            except Exception as ce:  # noqa: BLE001 — 원래 실패의 보고를 막지 않는다
+                run.step("cleanup", "warn", error=type(ce).__name__)
         summary = {"status": "fail", "error": str(e)[:300], "transient": transient,
                    "snapshot": {"previous": prev_latest, "now": prev_latest},
                    "warn_steps": [s["step"] for s in run.steps if s.get("status") in ("fail", "warn")]}
