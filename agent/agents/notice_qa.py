@@ -89,7 +89,7 @@ from ..llm import AllProvidersFailed, LLMError, LLMRouter
 from ..notice_scan import remove_orders, scanned_orders
 from ..rag import graph_facts
 from ..rag.rerank import RERANK_POOL, rerank_hits
-from .notice_brief import amount_excerpt, brief_kinds, content_question, documents_excerpt, method_excerpt
+from .notice_brief import amount_excerpt, brief_kinds, content_question, documents_excerpt, form_files_text, method_excerpt
 
 log = logging.getLogger(__name__)
 PROMPT_VERSION = "notice-qa-v0.4"  # v0.2(2026-11-30): 예·아니요 결론 먼저, 묻는 것만, 거절은 링크 안내형(사람 검수 피드백)
@@ -1010,7 +1010,8 @@ _NO_RERANKER = object()
 
 def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: Callable[[], set[str]], crag: str | None = None,
                     expand: bool | None = None, reranker=_NO_RERANKER, *, intent_expansion: bool = False,
-                    evidence_validation: bool = False, graph=None, graph_context: bool | None = None):
+                    evidence_validation: bool = False, graph=None, graph_context: bool | None = None,
+                    form_files: Callable[[str], list[str]] | None = None):
     """retriever: agent.rag.HybridRetriever. meta(notice_id) -> {title, source, detail_url, fetched_at} 또는 None.
     crag: "v1"(규칙 grade, 기본) 또는 "v2"(모델 3단계 grade·모호 경로·지식 정제). 비우면 NOTICE_QA_CRAG 환경변수.
     expand: 근거 앞뒤 확장. None이면 NOTICE_QA_EXPAND 환경변수(없으면 EXPAND_DEFAULT).
@@ -1018,7 +1019,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
     intent_expansion: 명시적 BM25 검증 옵션. Dense 준비 상태가 False일 때만 E1 적용(기본 끔).
     evidence_validation: 요구 항목별 명시적 사실을 확인하는 보수적 검증 경로(기본 끔).
     graph: notice_facts(공고 id들, 조건 종류들)를 가진 그래프 저장소(Neo4jGraphRepository). None이면 그래프 근거 없음.
-    graph_context: 그래프 근거를 켤지. None이면 NOTICE_QA_GRAPH 환경변수(기본 끔)."""
+    graph_context: 그래프 근거를 켤지. None이면 NOTICE_QA_GRAPH 환경변수(기본 끔).
+    form_files: 공고 id → 첨부된 신청 양식 파일 이름들. 찾은 공고의 제출 서류를 물으면 함께 보여 준다. None이면 보이지 않는다."""
     crag = (crag or os.environ.get("NOTICE_QA_CRAG") or "v1").strip().lower()
     if crag not in ("v1", "v2", "single"):
         raise ValueError(f"crag must be v1, v2 or single: {crag}")
@@ -1417,6 +1419,16 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 else:  # 문장은 있으나 출력 가드에 걸렸으면(예: "국고 100% 지원") 없다고 하지 않고 원문으로 보낸다
                     lines.append(f"· {label}: " + ("공고 원문에서 직접 확인해 주세요." if got else f"모아 둔 공고 글에서 {what} 찾지 못했습니다."))
                     missing = True
+            if "documents" in kinds and form_files and (names := form_files(nid)):
+                # 파일 이름은 공고 정형 정보다. 메타 답과 같이 그 공고의 요약 청크를 근거로 붙인다. 이름도 밖에서 온 글이라 가드를 거친다
+                c, files = summary_chunk(nid), _rail_text(form_files_text(names))[0].strip()
+                c = _railed(c) if c else None
+                line = f"· 첨부된 신청 양식: {files} [{c['chunk_id']}]" if c and c["text"].strip() and files else ""
+                if line and not relays_order(files) and not qa_output_guard(line, {c["chunk_id"]}, s.get("question", ""), verdicts):
+                    lines.append(line)
+                    missing = True  # 양식을 받을 수 있게 원문 링크를 함께 준다
+                    if all(c["chunk_id"] != p["chunk_id"] for p in picked):
+                        picked.append(c)
             if "period" in kinds:
                 sents, c = meta_sentences(m, ["deadline"]), summary_chunk(nid)
                 c = _railed(c) if c else None
