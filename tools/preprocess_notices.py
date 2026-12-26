@@ -502,11 +502,14 @@ def validate(notices: list[dict], chunks: list[dict], kraw: Path, report: dict) 
     # 원본 충실도: 공백·엔티티 차이를 무시하면 원본과 같아야 한다
     allr = {str(json.loads(l)["pbanc_sn"]): json.loads(l) for l in (kraw / "announcements_all.jsonl").read_text(encoding="utf-8").split("\n") if l.strip()}
     mapping = {"eligibility_text": "aply_trgt_ctnt", "body_text": "pbanc_ctnt", "support_text": "support_ctnt", "evaluation_text": "eval_method", "preferred_text": "prfn_matr", "exclusion_text": "aply_excl_trgt_ctnt"}
-    fid_bad = fid_all = 0
+    fid_bad = fid_all = gone = 0
     for n in notices:
         if n["source_system"] != "KSTARTUP":
             continue
-        raw = allr[n["source_id"]]
+        raw = allr.get(n["source_id"])
+        if raw is None:  # 앞 스냅숏에서 이어 온 공고(carry_closed)는 이번 원본에 없는 것이 정상이다(2026-12-25: 여기서 멈춰 수집이 하루 넘게 실패)
+            gone += 1
+            continue
         for f, rf in mapping.items():
             fid_all += 1
             if norm_for_fidelity(n.get(f)) != norm_for_fidelity(raw.get(rf)):
@@ -515,6 +518,7 @@ def validate(notices: list[dict], chunks: list[dict], kraw: Path, report: dict) 
         fid_bad += (n["detail_url"] != raw.get("detl_pg_url")) + (n["guide_url"] != raw.get("biz_gdnc_url"))
     v["kstartup_fidelity_fields_checked"] = fid_all
     v["kstartup_fidelity_mismatch"] = fid_bad
+    v["kstartup_not_in_raw"] = gone
     v["notices_by_source"] = dict(Counter(n["source_system"] for n in notices))
     v["open_by_source"] = dict(Counter(n["source_system"] for n in notices if n["is_open"]))
     v["start_after_end"] = sum(1 for n in notices if n["application_start"] and n["application_end"] and n["application_start"] > n["application_end"])

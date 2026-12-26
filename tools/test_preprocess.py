@@ -95,6 +95,21 @@ class CarryClosedTests(unittest.TestCase):
         self.assertEqual([(c["chunk_id"], c["is_open"]) for c in cchunks], [("B:1#t:0", False)])
         self.assertEqual(info, {"from": prev.name, "notices": 2, "chunks": 1})
 
+    def test_validate_accepts_kstartup_notice_gone_from_raw(self):
+        import json
+        import tempfile
+        from collections import Counter
+
+        from preprocess_notices import validate
+
+        raw = Path(tempfile.mkdtemp())
+        (raw / "announcements_all.jsonl").write_text(json.dumps({"pbanc_sn": "1"}) + "\n", encoding="utf-8")
+        ns = [{"notice_id": f"KSTARTUP:{i}", "source_system": "KSTARTUP", "source_id": i, "is_open": False, "title": "공고",
+               "application_start": None, "application_end": None, "detail_url": None, "guide_url": None} for i in ("1", "2")]
+        cs = [{"chunk_id": f"c{i}", "notice_id": f"KSTARTUP:{i}", "source_system": "KSTARTUP", "section": "body", "text": "본문 " * 20} for i in ("1", "2")]
+        v = validate(ns, cs, raw, Counter())
+        self.assertEqual((v["notice_count"], v["kstartup_not_in_raw"], v["kstartup_fidelity_mismatch"]), (2, 1, 0))
+
     def test_no_previous_snapshot(self):
         self.assertEqual(carry_closed(None, [], [])[2], {"from": None, "notices": 0})
 
