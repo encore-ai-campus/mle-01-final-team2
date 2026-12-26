@@ -22,12 +22,20 @@ class FakeRest:
 
     def __init__(self):
         self.sets, self.vecs, self.upserts, self.max_rows = {}, {}, 0, 10**9
+        self.reads = []  # 벡터 표를 읽은 방식(listing·picked·page)
 
     def select_all(self, table, params):
         model = params["model"].removeprefix("eq.")
         if table == vs.SETS:
             return [dict(self.sets[model])] if model in self.sets else []
-        return [{"chunk_id": c, "sha": r["sha"]} for (m, c), r in self.vecs.items() if m == model]
+        assert params["order"] == "chunk_id.asc"  # 정렬 없이 나눠 읽으면 행이 빠진다
+        rows = sorted((c, r) for (m, c), r in self.vecs.items() if m == model)
+        if "chunk_id" not in params:
+            self.reads.append("listing")
+            return [{"chunk_id": c, "sha": r["sha"]} for c, r in rows]
+        ids = set(re.findall(r'"([^"]*)"', params["chunk_id"]))
+        self.reads.append(("picked", sorted(ids)))
+        return [{"chunk_id": c, "sha": r["sha"], "embedding": vs._vec_text(r["vec"])} for c, r in rows if c in ids]
 
     def upsert(self, table, rows, on_conflict):
         if table == vs.SETS:
@@ -46,6 +54,7 @@ class FakeRest:
         self.vecs = {k: v for k, v in self.vecs.items() if not (k[0] == model and (ids is None or k[1] in ids))}
 
     def rpc(self, fn, args):
+        self.reads.append("page")
         rows = sorted((c, r) for (m, c), r in self.vecs.items() if m == args["p_model"] and c > args["p_after"])
         cap = min(args["p_limit"], self.max_rows)  # PostgREST max-rows가 함수 결과도 자른다
         return [{"chunk_id": c, "sha": r["sha"], "vec": _send(r["vec"])} for c, r in rows[:cap]]
@@ -106,7 +115,7 @@ def test_pull_rebuilds_identical_index_across_pages(tmp_path, monkeypatch):
     ids, texts = ["a", "b", "c", "d", "e"], list("ABCDE")
     mat = _write(cfg, ids, texts)
     vs.push(cfg, rest, say=lambda _: None)
-    new = vs.pull(cfg, rest, tmp_path / "cache")
+    new = vs.pull(_cfg(tmp_path / "empty"), rest, tmp_path / "cache")  # 파일 색인이 없는 서버
     got = dense.DenseIndex.load(new.index_path)
     assert got is not None and got.ids == ids
     assert np.array_equal(got.vectors.astype(np.float16), mat)
@@ -121,6 +130,77 @@ def test_pull_reads_all_when_server_caps_rows(tmp_path):
     _write(cfg, ids, ids)
     vs.push(cfg, rest, say=lambda _: None)
     assert vs._verify(cfg, rest)["identical"] is True
+
+
+def test_pull_downloads_nothing_when_file_index_matches(tmp_path):
+    cfg, rest = _cfg(tmp_path), FakeRest()
+    _write(cfg, ["a", "b", "c"], ["A", "B", "C"])
+    vs.push(cfg, rest, say=lambda _: None)
+    rest.reads.clear()
+    assert vs.pull(cfg, rest, tmp_path / "cache") is cfg
+    assert rest.reads == [] and not (tmp_path / "cache").exists()
+    # 바뀐 것이 없으면 올리기도 목록조차 읽지 않는다
+    assert vs.push(cfg, rest, say=lambda _: None)["unchanged"] == 3 and rest.reads == [] and rest.upserts == 3
+
+
+def test_pull_downloads_only_changed_vectors(tmp_path):
+    ids = [f"c{i:02}" for i in range(20)]
+    old, new, rest = _cfg(tmp_path / "old"), _cfg(tmp_path / "new"), FakeRest()
+    _write(old, [*ids[:-1], "gone"], [*ids[:-1], "gone"])
+    mat = _write(new, ids, ["changed", *ids[1:]])  # c00 본문이 바뀌고 c19가 새로 들어오고 gone은 빠졌다
+    vs.push(new, rest, say=lambda _: None)
+    rest.reads.clear()
+    got = dense.DenseIndex.load(vs.pull(old, rest, tmp_path / "cache").index_path)
+    assert rest.reads == ["listing", ("picked", ["c00", "c19"])]
+    assert got.ids == ids and np.array_equal(got.vectors.astype(np.float16), mat)
+
+
+def test_pull_downloads_all_when_most_changed(tmp_path):
+    old, new, rest = _cfg(tmp_path / "old"), _cfg(tmp_path / "new"), FakeRest()
+    _write(old, ["a", "b", "c"], ["A", "B", "C"])
+    mat = _write(new, ["a", "b", "c"], ["A2", "B2", "C"], seed=1)
+    vs.push(new, rest, say=lambda _: None)
+    got = dense.DenseIndex.load(vs.pull(old, rest, tmp_path / "cache").index_path)
+    assert "page" in rest.reads and np.array_equal(got.vectors.astype(np.float16), mat)
+
+
+def test_interrupted_push_leaves_no_fingerprint(tmp_path, monkeypatch):
+    cfg, rest = _cfg(tmp_path), FakeRest()
+    _write(cfg, ["a", "b"], ["A", "B"])
+    vs.push(cfg, rest, say=lambda _: None)
+    _write(cfg, ["a", "b", "c"], ["A", "B", "C"])
+
+    def boom(*a, **k):
+        raise vs.VectorStoreError("down")
+
+    with monkeypatch.context() as m:
+        m.setattr(vs, "_shas", boom)
+        with pytest.raises(vs.VectorStoreError):
+            vs.push(cfg, rest, say=lambda _: None)
+    assert "fingerprint" not in rest.sets["m"]["meta"]
+    assert vs.push(cfg, rest, say=lambda _: None)["uploaded"] == 1  # 다시 돌리면 빠진 것만 올린다
+
+
+def test_select_all_sends_order_on_every_page(monkeypatch):
+    monkeypatch.setattr(vs, "READ_PAGE", 2)
+    seen = []
+
+    class Resp:
+        status_code = 200
+
+        def __init__(self, rows):
+            self.rows = rows
+
+        def json(self):
+            return self.rows
+
+    class Client:
+        def get(self, url, params, headers):
+            seen.append((params["order"], headers["Range"]))
+            return Resp([{"chunk_id": "x", "sha": "s"}] * (2 if len(seen) == 1 else 1))
+
+    vs._shas("m", vs.Rest("https://x.invalid", "k", client=Client()))
+    assert seen == [("chunk_id.asc", "0-1"), ("chunk_id.asc", "2-3")]
 
 
 def test_pull_missing_model_fails(tmp_path):
@@ -149,6 +229,6 @@ def test_from_env_uses_supabase_then_falls_back_to_file(tmp_path, monkeypatch):
     def boom(*a, **k):
         raise vs.VectorStoreError("down")
 
-    monkeypatch.setattr(vs, "fetch", boom)
+    monkeypatch.setattr(rest, "select_all", boom)
     r = hybrid.from_env(chunks, None, cfg)
     assert r.status()["source"] == "file" and r.status()["dense"] is True

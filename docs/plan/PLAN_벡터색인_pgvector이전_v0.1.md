@@ -99,7 +99,8 @@
 - 표: `supabase/migrations/20261211000000_dense_vectors.sql` — `dense_index_sets`(모델별 정보), `dense_vectors`(모델·청크 ID·sha·벡터), 내려받기 함수 `dense_vectors_page()`(벡터를 이진 base64로, 글자보다 약 3배 작다). RLS 켜고 정책 없음 = 서버 서비스 키로만 읽고 쓴다
 - 코드: `agent/rag/vector_store.py` — `push`(파일 색인 → 표, 바뀐 청크만 올리고 빠진 청크는 지움), `verify`(내려받아 파일과 같은지 비교), API 시작 때 `pull`
 - 매일 파이프라인: 색인 단계 뒤 `vector_push` 단계(Supabase 키가 있을 때). 그래서 서버 파일 색인은 **만드는 곳**, Supabase는 **원본**이 된다
-- 상태 확인: `GET /health/index`의 `source`가 `supabase`면 표에서 읽은 것, `file`이면 파일 색인(내려받기 실패 포함)
+- **전송량 줄이기(2026-12-27):** 전에는 API가 시작할 때마다 벡터를 모두(약 60MB) 받아 Supabase 무료 한도(월 5GB)를 넘겼다. 이제 표에 적어 둔 지문과 서버 파일 색인의 지문이 같으면 받지 않고 파일 색인을 쓴다. 다르면 다른 청크만 받고, 20%보다 많이 다르면 전부 받는다. 올리기도 지문이 같으면 건너뛴다
+- 상태 확인: `GET /health/index`의 `source`가 `supabase`면 표와 같다고 확인했거나 표에서 읽은 것, `file`이면 파일 색인(내려받기 실패 포함)
 - 되돌리기: 서버 `.env`에서 `VECTOR_STORE`를 비우고 배포 워크플로를 다시 돌린다(백업 `.env.bak-20261211-vector`)
 
 ### 운영 적용 결과(2026-12-11)

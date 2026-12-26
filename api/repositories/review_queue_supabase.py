@@ -161,4 +161,4 @@ class SupabaseReviewQueueStore:
 
     def export_rows(self) -> list[dict]:
         """판정 반영(ingest)용: 검수 완료 행 전체."""
-        return [from_db(r) for r in self.db.select(TABLE, "*", filters={"review_status": "eq.VERIFIED"})]
+        return [from_db(r) for r in self.db.select(TABLE, "*", filters={"review_status": "eq.VERIFIED"}, order="notice_id.asc")]
