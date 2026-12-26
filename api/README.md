@@ -14,7 +14,7 @@
 | `api/repositories/` | Neo4j·Supabase 접근 | Neo4j 읽기 전용(`graph.py`): 지역 목록·경로·정의·판정 서브그래프. Supabase는 아직 |
 | `agent/orchestrator.py` | **감독 오케스트레이터**(LangGraph): 입력 가드 → 계획(규칙 → 모호하면 모델 `route` 역할 구조화 출력 → 기본 판정) → 에이전트 실행 → 반성(다시 계획·다음·멈춤, 최대 3단계) → 마무리(`done` 1개). 판정 후보 상위 3개를 공고 질의 범위로 넘긴다 | 있음 |
 | `agent/agents/notice_qa.py` | **공고 질의 에이전트**(CRAG): 검색 → 근거 채점 → (질의 재작성 1회) → 근거 없으면 보류(`NO_EVIDENCE`) → 답변(`[청크id]` 인용) → 인용 검증 | 있음 |
-| `agent/agents/definition.py` | **용어 정의 에이전트**: 법령 원문 정의(`[def#용어]` 인용). 사전에 없으면 공고 질의로 다시 계획 | 있음 |
+| `agent/agents/definition.py` | **용어 정의 에이전트**: 법령 원문 정의(`[def#용어]` 인용). 사전에 없는 흔한 말은 쉬운 풀이집(`config/plain_terms.yaml`)으로 모델 없이 답하고, 둘 다 없으면 공고 질의로 다시 계획(뜻을 콕 집어 물으면 모른다고 답함) | 있음 |
 | `agent/rag/` | 하이브리드 검색: BM25(`tools/graphrag/search.py`) + 밀집 벡터(numpy 색인) → RRF 결합. 색인·임베딩이 없으면 BM25만 | 있음 |
 | `agent/graph.py` | 자격 판정 에이전트(§7.1): 입력 가드 → 의도·조건 → 후보·규칙 평가 → 경로(`trace_path`) → 정의(`fetch_definition`) → 부족 조건 → 근거 검증 → 설명(문장 단위 출력 가드) | 있음 |
 | `agent/llm/` | provider 어댑터(OpenAI 호환·템플릿), 역할별 폴백, 서킷브레이커, 데이터 정책 게이트(§3) | 있음 |
