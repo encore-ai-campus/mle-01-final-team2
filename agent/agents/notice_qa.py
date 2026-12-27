@@ -1723,6 +1723,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             buf, shown, blocked = "", [], None
             pending: list[str] = []   # 아직 내보내지 않은 근거 없는 문장
             dropped: list[str] = []   # 금지 표현으로 뺀 문장
+            bad_cite: list[str] = []  # 없는 구역 번호를 달아 뺀 문장
             unsupported: list[str] = []  # single 3차: 인용 원문에 없는 숫자를 쓴 문장
             grounded_out: dict[str, int] = {}  # 2026-12-17 규칙 대조로 뺀 문장 수(유형별): failures["answer_grounding"]
             verdict_dropped: list[str] = []  # 판정 결과와 반대로 말한 문장(grounding.verdict_conflict)
@@ -1777,6 +1778,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 if why == "contradiction" and single_fix:
                     # 공고 질의에는 판정 결과가 없어 '신청할 수 있습니다'가 늘 모순으로 잡힌다. 답 전체 대신 그 문장만 뺀다(2026-12-15)
                     why = "forbidden"
+                if why == "citation" and answer_facts:
+                    # 없는 구역 번호를 단 문장(2026-12-27): 그 문장만 내지 않고 이어서 받는다. 번호 하나 때문에 맞는 문장까지 모두 버렸다
+                    bad_cite.append(sent)
+                    return None
                 if why == "forbidden":
                     dropped.append(sent)
                     return None
@@ -1956,6 +1961,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 return {**out, "provider": h.provider, "fallback_depth": h.fallback_depth,
                         "failures": {**s.get("failures", {}), "answer": "absence_as_abstain"},
                         "tools_used": ["answer", *out.get("tools_used", [])]}
+            if bad_cite and not dropped and not cited_shown and not blocked:
+                blocked = "citation"  # 남은 답이 없다: 아래에서 원문으로 바꾸고, 옮길 원문도 없으면 예전처럼 안전 문구
             if single_fix and not blocked and not dropped and not cited_shown:
                 # single: 근거 표시가 붙은 문장이 하나도 없다 = 답이 되는 원문이 없다(모델이 표지 대신 얼버무린 경우). 거절한다.
                 # 근거 없는 문장은 근거 있는 문장이 나올 때까지 잡아 두므로 아직 화면에 나간 것이 없다.
@@ -1998,6 +2005,18 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     shown.append(text)
                 else:
                     blocked = "forbidden"  # 옮길 원문이 없다: 예전처럼 안전 문구
+            elif answer_facts and not blocked and dropped and cited_shown:
+                # 일부 문장만 빠졌다("기업당 최대 3회까지 받을 수 있습니다"): 그 문장이 인용한 원문을 덧붙여 내용이 사라지지 않게 한다.
+                # 남은 답이 이미 그 구역을 거의 다 옮겼으면 붙이지 않는다
+                said = _plain(" ".join([*shown, *pending]))
+                gone = {c: src_text.get(c, "") for x in dropped for c in _cites(x)}
+                more = facts.uncovered(said, gone, QUOTE_WIDTH)
+                if more:
+                    line = f"· {display_section(more[0].split('#', 1)[-1].rsplit(':', 1)[0])} 원문: {snippet(more[1], None, QUOTE_WIDTH)} [{more[0]}]"
+                    if qa_output_guard(line, known, s.get("question", ""), None) is None:
+                        quoted.append(line)
+                        _emit("token", agent="notice_qa", source="template", text="\n" + line + "\n")
+                        shown.append(line)
             filled: list[str] = []
             if fill_missing and not blocked and cited_shown:
                 filled = _fill_missing(s.get("question", ""), shown, pending, rel, known)
@@ -2047,6 +2066,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 # 2026-12-17 규칙 대조로 뺀 문장: 답은 남은 문장으로 내고, 몇 문장을 왜 뺐는지 failures에 남긴다(관측용)
                 parts = [f"{k}:{v}" for k, v in sorted(grounded_out.items())] + ([f"verdict_conflict:{len(verdict_dropped)}"] if verdict_dropped else [])
                 update["failures"] = {**s.get("failures", {}), **update.get("failures", {}), "answer_grounding": ",".join(parts)}
+            if bad_cite and not blocked:
+                update["failures"] = {**s.get("failures", {}), **update.get("failures", {}), "answer_citation": f"unknown_id_dropped:{len(bad_cite)}"}
             if dropped and not blocked:
                 _emit("banner", code="OUTPUT_BLOCKED",
                       text="단정으로 보일 수 있는 문장을 빼고 보여 드립니다." + (" 해당 내용은 공고 원문 그대로 옮겼습니다." if quoted else ""))
@@ -2059,6 +2080,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 _emit("token", agent="notice_qa", source="template",
                       text="자세한 내용은 아래 원문 구역과 공고 원문을 직접 확인해 주세요. 신청 가능 여부와 선정은 주관 기관이 판단합니다.")
                 update.update(reason_code="OUTPUT_BLOCKED", failures={**s.get("failures", {}), **update.get("failures", {}), "output_guard": blocked})
+                if answer_facts and not cited_shown:
+                    update["outcome"] = "degraded"  # 근거가 하나도 없는 안내 문구를 답한 것으로 세지 않는다(2026-12-27)
             return update
         finally:
             tasks = [task for _, task in queue if task is not None]

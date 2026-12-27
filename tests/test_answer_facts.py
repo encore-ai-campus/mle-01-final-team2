@@ -115,6 +115,19 @@ class TestInAnswer(unittest.TestCase):
             self.assertNotIn("없는#id", text)
             self.assertEqual(done["reason_code"], "OUTPUT_BLOCKED")
 
+    def test_one_unknown_citation_does_not_discard_the_answer(self):
+        _, done, text = self.ask("지원 자금은 얼마인가요?", "사업화 자금을 지원합니다 [없는#id:0]. ", "사업화 자금 최대 1억 원을 지원합니다 [1].")
+        self.assertIn("최대 1억 원", text)
+        self.assertNotIn("없는#id", text)
+        self.assertNotIn("주관 기관이 판단", text)
+        self.assertTrue(done["cited"])
+
+    def test_answer_without_any_source_is_not_answered(self):
+        _, done, text = self.ask("이거 괜찮은 사업이야?", "무조건 선정됩니다.")
+        self.assertIn("주관 기관이 판단", text)
+        self.assertNotIn("무조건", text)
+        self.assertEqual((done["outcome"], done["cited"]), ("degraded", []))
+
     def test_switch_off_restores_old_behavior(self):
         with mock.patch.dict(os.environ, {"NOTICE_QA_ANSWER_FACTS": "0"}):
             r, _, _ = self.ask("사업화 지원 자금의 대출 금리는 얼마야?", "사업화 자금 최대 1억 원을 지원합니다 [1].")

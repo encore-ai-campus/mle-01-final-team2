@@ -188,7 +188,7 @@ def uncovered_condition(question: str, answer: str, cited: dict[str, str], limit
     한 조건이 맞는다고 다 된 것처럼 읽히지 않게 한다. cited에는 자격 구역만 넘긴다."""
     if not _CAN_Q.search(question or "") or re.search(r"온라인|오프라인|방문|우편|이메일|메일|팩스|앱|어디|언제|서류", question):  # 뒤의 것은 자격이 아니라 신청 방법을 물은 것이다
         return None
-    return _rest(answer, cited, limit)
+    return uncovered(answer, cited, limit)
 
 
 _STEP_Q = re.compile(r"(?:신청|접수|계약|상담|선정|심사|평가|순서|절차)[^?]{0,14}(?:어떻게|어디|어떤\s*(?:절차|순서)|절차)|(?:어떻게|어디)[^?]{0,10}(?:신청|접수|선정|계약|가)|순서")
@@ -202,10 +202,11 @@ def asks_step(question: str) -> bool:
 def uncovered_step(question: str, answer: str, cited: dict[str, str], limit: int = 200) -> tuple[str, str] | None:
     """신청 방법·선정 절차를 물었는데, 인용한 짧은 구역에 답이 옮기지 않은 안내(예약 필요, 사전 상담, 단계별 일정)가 남아 있으면 (id, 원문).
     cited에는 신청 방법·선정 구역만 넘긴다."""
-    return _rest(answer, cited, limit) if asks_step(question) else None
+    return uncovered(answer, cited, limit) if asks_step(question) else None
 
 
-def _rest(answer: str, cited: dict[str, str], limit: int) -> tuple[str, str] | None:
+def uncovered(answer: str, cited: dict[str, str], limit: int) -> tuple[str, str] | None:
+    """cited(id → 원문) 가운데 limit자 이하이면서 답이 옮기지 않은 내용이 남은 첫 구역."""
     said = re.sub(r"\W", "", answer)
     for cid, text in cited.items():
         t = re.sub(r"\W", "", text or "")
