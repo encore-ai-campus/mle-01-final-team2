@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from ..core.errors import api_error, guard_text
-from ..dependencies import get_notice_service, get_report_store
+from ..dependencies import get_audit_log, get_notice_service, get_report_store
 from ..dependencies.auth import CurrentUser, get_current_user, require_reviewer
 from ..repositories.error_reports import ErrorReportStore
 from ..repositories.error_reports_supabase import ReportStoreUnavailable
@@ -126,7 +126,7 @@ def list_reports(notice_id: str | None = Query(None, max_length=80), kind: str |
 
 @router.patch("/api/admin/reports/{report_id}", responses={200: {"model": ReportUpdatedResponse}})
 def update_report(report_id: str, body: StatusIn, user: CurrentUser = Depends(require_reviewer),
-                  store: ErrorReportStore = Depends(get_report_store)) -> dict:
+                  store: ErrorReportStore = Depends(get_report_store), audit=Depends(get_audit_log)) -> dict:
     note = body.note.strip()
     guard_text(note, user.user_id)
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -138,4 +138,5 @@ def update_report(report_id: str, body: StatusIn, user: CurrentUser = Depends(re
     row = _stored(lambda: store.update(report_id, change))
     if row is None:
         raise api_error(404, "NOT_FOUND", "없는 제보입니다.", report_id=report_id)
+    audit.record(user.user_id, "report.update", "report", report_id)
     return {"report": row if user.role == "admin" else {**row, "user_id": None}}

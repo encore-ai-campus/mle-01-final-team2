@@ -503,6 +503,111 @@
     "title": "AppliedFix",
     "type": "object"
    },
+   "AuditLogItem": {
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "actor_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "사용자 ID. 개발용 가짜 사용자면 null",
+      "title": "Actor Id"
+     },
+     "allowed": {
+      "description": "false면 권한이 없어 거절한 접근",
+      "title": "Allowed",
+      "type": "boolean"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "target_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "공고·제보·작업 ID나 접근한 경로 틀",
+      "title": "Target Id"
+     },
+     "target_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Type"
+     }
+    },
+    "required": [
+     "id",
+     "actor_id",
+     "action",
+     "target_type",
+     "target_id",
+     "allowed",
+     "created_at"
+    ],
+    "title": "AuditLogItem",
+    "type": "object"
+   },
+   "AuditLogResponse": {
+    "properties": {
+     "actions": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "행동 코드 → 화면 이름",
+      "title": "Actions",
+      "type": "object"
+     },
+     "items": {
+      "description": "최근 순",
+      "items": {
+       "$ref": "#/components/schemas/AuditLogItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "persistent": {
+      "description": "false면 서버 메모리에만 있다(로컬 개발). 서버를 끄면 사라진다",
+      "title": "Persistent",
+      "type": "boolean"
+     },
+     "total": {
+      "description": "필터를 적용한 수",
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "items",
+     "actions",
+     "persistent"
+    ],
+    "title": "AuditLogResponse",
+    "type": "object"
+   },
    "AuthConfigResponse": {
     "properties": {
      "enabled": {
@@ -607,6 +712,256 @@
      "max"
     ],
     "title": "Band",
+    "type": "object"
+   },
+   "ChangeBasis": {
+    "properties": {
+     "new": {
+      "title": "New",
+      "type": "string"
+     },
+     "old": {
+      "title": "Old",
+      "type": "string"
+     }
+    },
+    "required": [
+     "old",
+     "new"
+    ],
+    "title": "ChangeBasis",
+    "type": "object"
+   },
+   "ChangeCondition": {
+    "properties": {
+     "change": {
+      "enum": [
+       "SAME",
+       "CHANGED",
+       "REMOVED",
+       "ADDED",
+       "NOT_COMPARED"
+      ],
+      "title": "Change",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "layer": {
+      "description": "form 신청 양식 항목, body 본문에서 읽은 조건",
+      "enum": [
+       "form",
+       "body"
+      ],
+      "title": "Layer",
+      "type": "string"
+     },
+     "new": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ChangeConditionCell"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "old": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ChangeConditionCell"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "change",
+     "label",
+     "layer",
+     "old",
+     "new"
+    ],
+    "title": "ChangeCondition",
+    "type": "object"
+   },
+   "ChangeConditionCell": {
+    "properties": {
+     "evidence": {
+      "title": "Evidence",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text",
+     "evidence"
+    ],
+    "title": "ChangeConditionCell",
+    "type": "object"
+   },
+   "ChangeField": {
+    "properties": {
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "new": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "New"
+     },
+     "old": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Old"
+     }
+    },
+    "required": [
+     "label",
+     "old",
+     "new"
+    ],
+    "title": "ChangeField",
+    "type": "object"
+   },
+   "ChangeImpact": {
+    "properties": {
+     "changed": {
+      "title": "Changed",
+      "type": "boolean"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "name": {
+      "description": "지어낸 대표 프로필 이름",
+      "title": "Name",
+      "type": "string"
+     },
+     "new": {
+      "$ref": "#/components/schemas/ChangeVerdict"
+     },
+     "old": {
+      "$ref": "#/components/schemas/ChangeVerdict"
+     }
+    },
+    "required": [
+     "name",
+     "description",
+     "old",
+     "new",
+     "changed"
+    ],
+    "title": "ChangeImpact",
+    "type": "object"
+   },
+   "ChangeTextLine": {
+    "properties": {
+     "count": {
+      "description": "skip이면 줄인 줄 수, 아니면 1",
+      "title": "Count",
+      "type": "integer"
+     },
+     "op": {
+      "enum": [
+       "same",
+       "removed",
+       "added",
+       "skip"
+      ],
+      "title": "Op",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "op",
+     "text",
+     "count"
+    ],
+    "title": "ChangeTextLine",
+    "type": "object"
+   },
+   "ChangeVerdict": {
+    "properties": {
+     "basic_met": {
+      "title": "Basic Met",
+      "type": "boolean"
+     },
+     "reasons": {
+      "description": "어긋나거나 모르는 조건의 이유. 두 개까지",
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "verdict": {
+      "enum": [
+       "ELIGIBLE",
+       "NOT_ELIGIBLE",
+       "NEEDS_CHECK"
+      ],
+      "title": "Verdict",
+      "type": "string"
+     }
+    },
+    "required": [
+     "verdict",
+     "basic_met",
+     "reasons"
+    ],
+    "title": "ChangeVerdict",
+    "type": "object"
+   },
+   "ChangeVersion": {
+    "properties": {
+     "changed": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Changed",
+      "type": "array"
+     },
+     "detected_at": {
+      "title": "Detected At",
+      "type": "string"
+     },
+     "version_id": {
+      "title": "Version Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version_id",
+     "detected_at",
+     "changed"
+    ],
+    "title": "ChangeVersion",
     "type": "object"
    },
    "ChatRequest": {
@@ -4183,6 +4538,303 @@
      "cond_id"
     ],
     "title": "NextQuestion",
+    "type": "object"
+   },
+   "NoticeChangeDetail": {
+    "properties": {
+     "as_of": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "두 판을 판정한 기준일",
+      "title": "As Of"
+     },
+     "basis": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ChangeBasis"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "본문 조건의 출처"
+     },
+     "conditions": {
+      "items": {
+       "$ref": "#/components/schemas/ChangeCondition"
+      },
+      "title": "Conditions",
+      "type": "array"
+     },
+     "detail_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail Url"
+     },
+     "detected_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detected At"
+     },
+     "fields": {
+      "items": {
+       "$ref": "#/components/schemas/ChangeField"
+      },
+      "title": "Fields",
+      "type": "array"
+     },
+     "impact": {
+      "description": "견줄 수 없으면 빈 목록",
+      "items": {
+       "$ref": "#/components/schemas/ChangeImpact"
+      },
+      "title": "Impact",
+      "type": "array"
+     },
+     "newer": {
+      "description": "새 판이 무엇인지(지금 공고 또는 그다음 판)",
+      "title": "Newer",
+      "type": "string"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "source_system": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source System"
+     },
+     "state": {
+      "enum": [
+       "STORED",
+       "REVIEW_ONLY",
+       "NONE"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "text": {
+      "items": {
+       "$ref": "#/components/schemas/ChangeTextLine"
+      },
+      "title": "Text",
+      "type": "array"
+     },
+     "text_compared": {
+      "description": "false면 견줄 원문이 없다",
+      "title": "Text Compared",
+      "type": "boolean"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "version_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version Id"
+     },
+     "versions": {
+      "description": "최근 순",
+      "items": {
+       "$ref": "#/components/schemas/ChangeVersion"
+      },
+      "title": "Versions",
+      "type": "array"
+     }
+    },
+    "required": [
+     "notice_id",
+     "title",
+     "source_system",
+     "detail_url",
+     "state",
+     "detected_at",
+     "version_id",
+     "newer",
+     "versions",
+     "fields",
+     "conditions",
+     "text",
+     "text_compared",
+     "impact",
+     "as_of",
+     "basis",
+     "notes"
+    ],
+    "title": "NoticeChangeDetail",
+    "type": "object"
+   },
+   "NoticeChangeItem": {
+    "properties": {
+     "changed": {
+      "description": "바뀐 항목의 화면 이름. 모르면 빈 목록",
+      "items": {
+       "type": "string"
+      },
+      "title": "Changed",
+      "type": "array"
+     },
+     "detected_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "바뀐 것을 안 시각. 모르면 null",
+      "title": "Detected At"
+     },
+     "is_open": {
+      "title": "Is Open",
+      "type": "boolean"
+     },
+     "notice_id": {
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "source_system": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source System"
+     },
+     "state": {
+      "description": "STORED 이전 판 있음, REVIEW_ONLY 검수 당시 원문만 있음, NONE 이전 판 없음",
+      "enum": [
+       "STORED",
+       "REVIEW_ONLY",
+       "NONE"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "versions": {
+      "description": "남아 있는 이전 판 수",
+      "title": "Versions",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "notice_id",
+     "title",
+     "source_system",
+     "state",
+     "detected_at",
+     "versions",
+     "changed",
+     "is_open"
+    ],
+    "title": "NoticeChangeItem",
+    "type": "object"
+   },
+   "NoticeChangeListResponse": {
+    "properties": {
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "상태별 수. 상태 필터는 적용하지 않는다",
+      "title": "Counts",
+      "type": "object"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/NoticeChangeItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "partial": {
+      "description": "true면 검수 큐를 읽지 못해 REVIEW_ONLY가 빠져 있다",
+      "title": "Partial",
+      "type": "boolean"
+     },
+     "states": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "상태 코드 → 화면 이름",
+      "title": "States",
+      "type": "object"
+     },
+     "total": {
+      "description": "필터를 적용한 수",
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "counts",
+     "states",
+     "items",
+     "partial"
+    ],
+    "title": "NoticeChangeListResponse",
     "type": "object"
    },
    "NoticeCheckRequest": {
@@ -8962,6 +9614,436 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/api/admin/audit-logs": {
+   "get": {
+    "description": "M-06 감사 로그. 관리자만 본다. 최근 순. 사용자 ID·행동·대상 ID만 있고 이메일이나 내용은 없다.",
+    "operationId": "audit_logs_api_admin_audit_logs_get",
+    "parameters": [
+     {
+      "description": "이 날부터(한국 날짜)",
+      "in": "query",
+      "name": "from",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "이 날부터(한국 날짜)",
+       "title": "From"
+      }
+     },
+     {
+      "description": "이 날까지(한국 날짜, 그날 포함)",
+      "in": "query",
+      "name": "to",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "이 날까지(한국 날짜, 그날 포함)",
+       "title": "To"
+      }
+     },
+     {
+      "in": "query",
+      "name": "action",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 40,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Action"
+      }
+     },
+     {
+      "description": "true 허용, false 거절",
+      "in": "query",
+      "name": "allowed",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "true 허용, false 거절",
+       "title": "Allowed"
+      }
+     },
+     {
+      "description": "사용자 ID",
+      "in": "query",
+      "name": "actor",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "사용자 ID",
+       "title": "Actor"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuditLogResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Audit Logs",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/admin/changes": {
+   "get": {
+    "operationId": "list_changes_api_admin_changes_get",
+    "parameters": [
+     {
+      "description": "이전 판이 있는지",
+      "in": "query",
+      "name": "state",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "STORED",
+          "REVIEW_ONLY",
+          "NONE"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "이전 판이 있는지",
+       "title": "State"
+      }
+     },
+     {
+      "in": "query",
+      "name": "source",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 20,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Source"
+      }
+     },
+     {
+      "in": "query",
+      "name": "open_only",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Open Only",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 100,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NoticeChangeListResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Changes",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/admin/changes/{notice_id}": {
+   "get": {
+    "operationId": "compare_change_api_admin_changes__notice_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "notice_id",
+      "required": true,
+      "schema": {
+       "title": "Notice Id",
+       "type": "string"
+      }
+     },
+     {
+      "description": "비교할 이전 판. 없으면 가장 최근 판",
+      "in": "query",
+      "name": "version",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 60,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "비교할 이전 판. 없으면 가장 최근 판",
+       "title": "Version"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NoticeChangeDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Compare Change",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
   "/api/admin/monitoring": {
    "get": {
     "description": "요청 수·오류율·라우트별 지연(p50·p95)·판정 수·데이터 신선도·LLM 차단기·Grafana 링크. 값은 프로세스 시작 뒤 누적.",

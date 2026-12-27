@@ -268,6 +268,25 @@ def get_review_store():
 
 
 @_once
+def get_audit_log():
+    """감사 로그(FR-N12). 배포 환경에서만 Supabase `audit_logs`에 쓴다. 로컬·시험은 메모리에만 둔다(운영 표에 줄을 남기지 않게).
+
+    서버 저장 설정이 없어도 예외를 올리지 않는다. 감사 로그 때문에 관리자 화면이 막히면 안 된다."""
+    from ..repositories.audit_logs import MemoryAuditStore, SupabaseAuditStore
+    from ..services.audit import AuditLog, log
+
+    s = get_settings()
+    if s.environment == "local":
+        return AuditLog(MemoryAuditStore())
+    if not (s.supabase_url and s.supabase_secret_key):
+        log.error("SUPABASE_URL/SUPABASE_SECRET_KEY missing; audit log is kept in memory only")
+        return AuditLog(MemoryAuditStore())
+    from ..repositories.supabase_rest import SupabaseRest
+
+    return AuditLog(SupabaseAuditStore(SupabaseRest(s.supabase_url, s.supabase_secret_key.get_secret_value(), timeout=5)))
+
+
+@_once
 def get_report_store():
     """오류 제보(EX-03). 임시 기본값 R-1: 로컬 jsonl(data/reviews/error_reports.jsonl). 팀이 받을 곳을 정하면 바꾼다.
     `REPORT_STORE=supabase`면 파일에 쓴 뒤 Supabase `error_reports` 표에도 복사한다. 키가 없으면 파일만 쓴다(제보를 막지 않는다)."""
