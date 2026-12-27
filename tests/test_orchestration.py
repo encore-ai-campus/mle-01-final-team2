@@ -249,7 +249,7 @@ class TestOrchestrator(unittest.TestCase):
         ev = self.run_req(question="중소기업이 뭐야?")
         self.assertEqual(ev[0]["plan"], ["definition"])
         self.assertTrue(any(e["type"] == "definition" and e["term"] == "중소기업" for e in ev))
-        ev = self.run_req(question="벤처기업 뜻이 뭐야?", agent="definition")
+        ev = self.run_req(question="벤처기업이 뭐야?", agent="definition")
         routes = [e for e in ev if e["type"] == "route"]
         self.assertEqual(routes[-1]["method"], "replan")
         self.assertEqual(ev[-1]["agents"], ["definition", "notice_qa"])

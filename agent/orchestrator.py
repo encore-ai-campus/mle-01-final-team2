@@ -40,6 +40,7 @@ from pydantic import BaseModel, Field
 
 from . import templates
 from .agents.notice_qa import REQUIREMENT_LABELS
+from .agents.plain_terms import asked as asked_plain_term
 from .answer_check import focus_question, unanswered
 from .guard_check import second_opinion
 from .history import clean_history, last_user, reference_detail
@@ -110,6 +111,9 @@ DEF_WINDOW = 20  # 용어 뜻 말투 앞 이 글자 수 안에 용어가 있어�
 # 흔한 낱말이라 용어가 바로 앞(DEF_NEAR_WINDOW 글자 안)에 있을 때만 본다.
 _DEF_NEAR = re.compile(r"(범위|의미|뜻|정의|개념)|설명해|이란\s|란\s")
 DEF_NEAR_WINDOW = 8
+# 뜻을 콕 집어 묻는 말투. 사전에도 풀이집에도 없으면 공고에서 찾지 않고 모른다고 답한다(공고의 조건을 뜻처럼 답하지 않게, 2026-12-27).
+# '뭐야'만 있으면 사업 이름("초기창업패키지가 뭐야")일 수 있어 공고에서 찾는다
+_MEANING = re.compile(r"뜻|의미|정의|개념|무슨\s*말")
 
 
 def _definition_span(q: str, is_term: Callable[[str], bool]) -> tuple[int, int] | None:
@@ -265,6 +269,10 @@ def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_ter
         if _QA.search(q):
             return ["graph_query", "notice_qa"], "GRAPH_AND_QA", "관계로 공고를 찾고 그 공고의 내용을 묻는 질문"
         return ["graph_query"], "GRAPH", "공고 사이 관계·근거 법령·조건 조합을 묻는 질문"
+    if asked_plain_term(q):  # 풀이집 용어의 뜻만 묻는 질문(2026-12-27). 공고를 보며 '자부담이 뭐야'라고 하면 그 공고 내용도 잇는다
+        if notice_id and _QA.search(q) and not _MEANING.search(q):
+            return ["definition", "notice_qa"], "TERM_AND_QA", "용어 뜻과 지목한 공고의 내용을 묻는 질문"
+        return ["definition"], "DEFINITION", "자주 쓰는 용어의 뜻을 묻는 질문"
     span = _definition_span(q, is_term)
     if span:
         # 용어 뜻만 물으면 정의만. 판정·내용도 같이 물으면 그 계획 뒤에 정의를 붙인다(v0.2)
@@ -528,8 +536,10 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             any(r.get("name") == "eligibility" for r in s.get("runs", []))
             and not (s.get("carry") or s.get("notice_id") or s.get("ref_ids"))
         )
-        if not stop and not qa_scope_blocked and last.get("name") == "definition" and last.get("reason_code") == "NO_DEFINITION" and "notice_qa" not in plan \
-                and len(plan) < MAX_STEPS:
+        no_def = not stop and last.get("name") == "definition" and last.get("reason_code") == "NO_DEFINITION" and "notice_qa" not in plan
+        if no_def and _MEANING.search(s.get("question", "")) and not (s.get("notice_id") or s.get("ref_ids")):
+            _emit("token", text=templates.render("NO_DEFINITION"), source="template", agent="definition")
+        elif no_def and not qa_scope_blocked and len(plan) < MAX_STEPS:
             plan.append("notice_qa")
             _emit("route", plan=plan, method="replan", intent=s.get("intent"), reason="정의 사전에 없는 용어라 공고 원문에서 찾음")
             stop = False
