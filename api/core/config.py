@@ -71,6 +71,9 @@ class Settings(BaseSettings):
     # 검수자 허용 목록(Supabase 사용자 ID만, 쉼표로 구분). 검수 큐와 제보만 다룬다. 이메일로는 받지 않는다. 비우면 검수자 없음
     reviewer_user_ids: str = Field(default="", validation_alias="REVIEWER_USER_IDS")
 
+    # 회사명으로 조건 채우기(api/services/company_info.py). 공공데이터포털에서 금융위원회 기업기본정보를 활용신청한 키. 비우면 화면에서 숨긴다
+    corp_info_api_key: SecretStr | None = _env("CORP_INFO_API_KEY")
+
     # RunPod vLLM(OpenAI 호환 엔드포인트). 모델 크기·GPU가 정해지기 전에는 비워 둔다
     vllm_base_url: str | None = _env("VLLM_BASE_URL")  # 예: https://<pod-id>-8000.proxy.runpod.net/v1
     vllm_api_key: SecretStr | None = _env("VLLM_API_KEY")
@@ -83,6 +86,11 @@ class Settings(BaseSettings):
     @field_validator("request_cost_log", mode="before")
     @classmethod
     def _blank_is_default(cls, v):
+        return None if isinstance(v, str) and not v.strip() else v
+
+    @field_validator("corp_info_api_key", mode="before")
+    @classmethod
+    def _blank_key_is_off(cls, v):
         return None if isinstance(v, str) and not v.strip() else v
 
     @field_validator("supabase_url")

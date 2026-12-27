@@ -43,6 +43,8 @@ import { noticeSummary } from "@/lib/summary";
 import { amountLabel } from "@/lib/noticeQuery";
 import { dedupeRelated } from "@/lib/related";
 import { NoticeLinks, type Links } from "./NoticeLinks";
+import MailSubmit from "./MailSubmit";
+import { mailSubmit } from "@/lib/mailSubmit";
 import { staleText } from "@/lib/stale";
 import type { AgentEvent } from "@/lib/sse";
 import { highlightPhrases } from "@/lib/evidence";
@@ -310,6 +312,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   const profileChanged = judgedForm !== null && JSON.stringify(toApiProfile(form)) !== JSON.stringify(toApiProfile(judgedForm));
   // 형광펜은 원문 문장 근거만. 공고 등록 정보(supt_regin=전국 같은 필드 값)는 원문에 없는 글자라 칠하지 않는다(2026-12-17)
   const evidence = highlightPhrases(rows.map((c) => c.evidence.text));
+  const mail = detail ? mailSubmit(detail) : null; // 메일로 접수하는 공고
   const unparsed = detail?.requirements_status === "unparsed" || check?.result.reasons.includes("REQ_UNPARSED");
   // EX-03 버튼: 공고 원문(원본 사이트, 없으면 원문 탭), 오류 제보(임시 저장 R-1: 서버 로컬 파일. 받을 곳은 팀 결정 뒤 바꾼다)
   const unparsedActions = (
@@ -400,6 +403,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
       )}
 
       {detail && links && <NoticeLinks links={links} detailUrl={detail.detail_url} />}
+      {detail && mail && <MailSubmit key={detail.notice_id} notice={detail} info={mail} />}
       {detail && <AtAGlance detail={detail} />}
       {detail && (
         <DocChecklist

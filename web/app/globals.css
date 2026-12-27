@@ -1309,3 +1309,15 @@ details.q-more .q-row.q-row-wide { grid-template-columns: 1fr; }
 .consent .consent-item > span > .muted { display: block; margin-top: 2px; font-weight: 400; }
 .consent .consent-actions { justify-content: flex-end; }
 .consent .consent-foot { margin-bottom: 0; }
+
+/* ---------- 메일 접수 초안 · 회사명으로 채우기(2026-12-27) ---------- */
+.mail-submit > *:not(summary) { margin-top: 10px; }
+.mail-submit label { display: block; }
+.mail-submit label > input, .mail-submit label > select, .mail-submit label > textarea { display: block; width: 100%; margin-top: 4px; }
+.mail-submit .mail-method { white-space: pre-wrap; overflow-wrap: anywhere; }
+.company-lookup { margin: 12px 0; }
+.company-lookup > *:not(summary) { margin-top: 8px; }
+.company-lookup > summary { cursor: pointer; font-weight: 600; }
+.company-lookup .check { display: flex; align-items: flex-start; gap: 8px; }
+.company-list { list-style: none; padding: 0; display: grid; gap: 6px; }
+.company-list button { width: 100%; height: auto; text-align: left; white-space: normal; padding: 8px 12px; }

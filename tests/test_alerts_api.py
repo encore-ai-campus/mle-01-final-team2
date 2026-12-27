@@ -6,6 +6,7 @@ import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -124,6 +125,31 @@ class AlertsApiTest(unittest.TestCase):
         for op, table, f in self.db.calls:  # 서비스 키라 RLS가 없다: 읽기·지우기는 늘 내 ID로 거른다
             if op in ("select", "delete") and table == "saved_notices":
                 self.assertEqual(f.get("user_id"), f"eq.{A}")
+
+    def test_new_notice_frequency(self):
+        self.assertEqual(self.c.get("/api/me/alerts").json()["new_notice_frequency"], "daily")
+        self.assertEqual(self.c.put("/api/me/alerts", json={"new_notice_frequency": "weekly"}).json()["new_notice_frequency"], "weekly")
+        self.assertEqual(self.c.put("/api/me/alerts", json={"deadline_days": 5}).json()["new_notice_frequency"], "weekly")  # 안 보내면 그대로
+        self.assertEqual(self.c.put("/api/me/alerts", json={"new_notice_frequency": "hourly"}).status_code, 422)
+
+    def test_frequency_before_migration(self):
+        """칸을 만들기 전 DB: 설정은 전처럼 저장되고, 주 1회만 분명히 거절한다."""
+        real, wrote = self.db.select, []
+
+        def select(table, columns="*", *a, **k):
+            if alerts.FREQUENCY in columns:
+                raise SupabaseError(400, "42703", table)
+            return real(table, columns, *a, **k)
+
+        upsert = self.db.upsert
+        with mock.patch.object(self.db, "select", select), \
+                mock.patch.object(self.db, "upsert", lambda t, rows, *a, **k: (wrote.extend(rows), upsert(t, rows, *a, **k))[1]):
+            self.assertIsNone(self.c.get("/api/me/alerts").json()["new_notice_frequency"])
+            r = self.c.put("/api/me/alerts", json={"deadline_days": 7, "new_notice_frequency": "daily"})
+            self.assertEqual((r.status_code, r.json()["deadline_days"], r.json()["new_notice_frequency"]), (200, 7, None))
+            self.assertNotIn(alerts.FREQUENCY, wrote[-1])
+            r = self.c.put("/api/me/alerts", json={"new_notice_frequency": "weekly"})
+            self.assertEqual((r.status_code, r.json()["detail"]["error"]["code"]), (503, "FREQUENCY_NOT_READY"))
 
     def test_saved_stage_and_memo(self):
         """신청 단계·메모(2026-12-16): 보낸 항목만 바꾸고, 내 행만, 관심 공고에 없으면 404, 'saved'·빈 메모는 NULL로 둔다."""

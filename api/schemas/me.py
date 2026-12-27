@@ -73,6 +73,7 @@ class AlertSettingsResponse(BaseModel):
     email_enabled: bool
     deadline_days: int
     new_notices: bool
+    new_notice_frequency: Literal["daily", "weekly"] | None = Field(description="새 공고 알림 주기: 매일 / 주 1회(월요일). null이면 아직 고를 수 없다(매일 보낸다)")
     condition_id: str | None
     consent_at: str | None = Field(description="메일 수신 동의 시각. 꺼져 있으면 null")
     updated_at: str | None

@@ -6,6 +6,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import CompanyLookup from "@/components/CompanyLookup";
+import PeerNotices from "@/components/PeerNotices";
 import ProfileFields from "@/components/ProfileFields";
 import { apiFetch, useAuth } from "@/lib/auth";
 import { caughtMessage, day, errorMessage } from "@/lib/labels";
@@ -100,12 +102,14 @@ export default function MyProfile() {
   }
 
   return (
+    <>
     <section className="panel">
       <div className="muted">
         공고 찾기와 공고 상세 판정에 쓰는 조건입니다. 비워 둔 칸은 &lsquo;모름&rsquo;으로 보고 &lsquo;확인 필요&rsquo;로 남깁니다.
         {savedAt ? ` 이 기기에 ${day(savedAt)} 저장한 조건이 있습니다.` : " 이 기기에 저장한 조건은 없습니다."}
         {account.ok && (account.updatedAt ? ` 계정에 ${day(account.updatedAt)} 저장한 조건이 있습니다.` : " 계정에 저장한 조건은 없습니다.")}
       </div>
+      <CompanyLookup form={form} onApply={(patch) => setForm((f) => ({ ...f, ...patch }))} />
       <ProfileFields form={form} onChange={setForm} />
       {isIndividual(form) && (
         <div className="muted" style={{ marginTop: 6 }}>
@@ -155,5 +159,7 @@ export default function MyProfile() {
         </div>
       )}
     </section>
+    <PeerNotices region={form.region} />
+    </>
   );
 }
