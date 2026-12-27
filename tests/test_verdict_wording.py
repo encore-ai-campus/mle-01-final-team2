@@ -64,6 +64,9 @@ def test_last_check_on_the_sentence(raw, clean):
     ("울주군 공고는 참여기업 모집을 합니다 [id: BIZINFO:PBLN_000000000119038].", "울주군 공고는 참여기업 모집을 합니다."),
     ("김해시 공고는 수혜기업을 모집합니다[BIZINFO:PBLN_000000000120418].", "김해시 공고는 수혜기업을 모집합니다."),
     ("창업 3년 이내 기업 [KSTARTUP:179985]", "창업 3년 이내 기업"),
+    ("[서울] 폐업지원 공고는 [id: BIZINFO:PBLN_000000000123842]로, 서울시 소상공인을 대상으로 합니다.",
+     "[서울] 폐업지원 공고는 서울시 소상공인을 대상으로 합니다."),
+    ("이 공고는 [BIZINFO:PBLN_000000000123842]으로 소상공인이 대상입니다.", "이 공고는 소상공인이 대상입니다."),
 ])
 def test_bare_notice_numbers_are_removed(raw, clean):
     assert clean_sentence(raw) == clean

@@ -1378,11 +1378,17 @@
       "title": "Filled",
       "type": "integer"
      },
+     "left": {
+      "default": 0,
+      "title": "Left",
+      "type": "integer"
+     },
      "status": {
       "enum": [
        "NOT_RUN",
        "NONE",
        "OK",
+       "EMPTY",
        "UNAVAILABLE"
       ],
       "title": "Status",

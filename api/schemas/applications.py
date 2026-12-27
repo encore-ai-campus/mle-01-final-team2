@@ -96,8 +96,9 @@ class DraftReview(BaseModel):
 
 
 class DraftExample(BaseModel):
-    status: Literal["NOT_RUN", "NONE", "OK", "UNAVAILABLE"]
+    status: Literal["NOT_RUN", "NONE", "OK", "EMPTY", "UNAVAILABLE"]  # EMPTY = 모델이 답했지만 쓴 예시가 없음
     filled: int
+    left: int = 0  # 예시를 부탁했지만 비어 있는 칸 수
 
 
 class DraftCounts(BaseModel):

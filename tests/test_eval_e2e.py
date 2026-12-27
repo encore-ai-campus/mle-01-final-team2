@@ -143,6 +143,15 @@ def test_percentile_nearest_rank():
     assert e2e.pct(xs, 50) == 10 and e2e.pct(xs, 95) == 19 and e2e.pct([7], 95) == 7 and e2e.pct([], 50) is None
 
 
+def test_scenario_regions_exist():
+    """없는 지역 코드를 보내면 지역 거르기가 조용히 꺼져 결과를 잘못 읽는다(REGION:11, 2026-12-27)."""
+    from tools.graphrag.regions import RegionGraph
+
+    nodes = RegionGraph().nodes
+    used = {r for s in e2e.SCENARIOS if (r := (s["body"].get("profile") or {}).get("region"))}
+    assert used and used <= set(nodes)
+
+
 def test_main_needs_token(monkeypatch, tmp_path, capsys):
     monkeypatch.delenv("JIWONGAK_EVAL_TOKEN", raising=False)
     assert e2e.main(["--out", str(tmp_path / "o.json")]) == 2

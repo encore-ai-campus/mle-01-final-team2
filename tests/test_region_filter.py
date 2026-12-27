@@ -6,6 +6,7 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -146,6 +147,45 @@ class TestEngineQuery(unittest.TestCase):
     def test_no_region_no_filter(self):
         res = self.e.query(self.P(), "", top=50)
         self.assertEqual((len(res["results"]), res["region_filter"]["applied"]), (len(NOTICES), False))
+
+
+class TestRegionOnlyQuestion(unittest.TestCase):
+    """"서울 지역 지원사업 알려줘"처럼 지역 말고 주제가 없는 질문은 그 지역 공고를 먼저 보인다(2026-12-27)."""
+
+    def setUp(self):
+        from tools.graphrag.evaluator import Profile
+
+        nation = [notice(f"N:{i}", "2026년 지역 지원사업 지역 지원사업 공고", [], "ALL_SIDO_TAGGED") for i in range(6)]
+        seoul = [notice(f"S:{i}", f"[서울] {t}", [SEOUL], "SPECIFIC_SIDO_TAGGED", ["서울"]) for i, t in
+                 enumerate(["강남구 온라인 홍보관 모집", "디지털 전환", "판로 개척", "물류비"])]
+        self.e, self.P = fake_engine(nation + seoul + NOTICES[:1]), Profile
+
+    def ids(self, question, top=5, region=SEOUL):
+        return [r["notice_id"] for r in self.e.query(self.P(region=region), question, top=top)["results"]]
+
+    def test_named_region_comes_first(self):
+        for q in ("서울 지역 지원사업 알려줘", "서울 지원사업 추천해줘", "서울시 공고 보여줘"):
+            with self.subTest(q=q):
+                got = self.ids(q)
+                self.assertEqual(set(got[:4]), {"S:0", "S:1", "S:2", "S:3"})
+                self.assertTrue(got[4].startswith("N:"))  # 남는 자리는 전국 공고
+                self.assertNotIn("B:1", self.ids(q, top=50))  # 다른 시도 공고는 그대로 뺀다
+
+    def test_title_with_the_region_goes_before_tag_only(self):
+        """지역 태그만 서울인 공고보다 제목에 서울이 적힌 공고가 먼저다."""
+        for n in self.e.notices:
+            if n["notice_id"] in ("N:0", "N:1"):
+                n.update(region_concept_ids=[SEOUL], region_scope_hint="SPECIFIC_SIDO_TAGGED", region_tags_hint=["서울"])
+        self.e.by_id = {n["notice_id"]: n for n in self.e.notices}
+        got = self.ids("서울 지역 지원사업 알려줘", top=6)
+        self.assertEqual((set(got[:4]), set(got[4:])), ({"S:0", "S:1", "S:2", "S:3"}, {"N:0", "N:1"}))
+
+    def test_other_questions_keep_old_order(self):
+        # 지역을 말하지 않은 질문과 주제가 있는 질문은 예전 규칙(관련도 하한·절반까지) 그대로다
+        qs = ("지역 지원사업 알려줘", "서울 창업 지원사업 알려줘", "내 조건에 맞는 공고 찾아줘", "부산 지역 지원사업 알려줘", "")
+        now = [self.ids(q) for q in qs]
+        with mock.patch("tools.graphrag.engine.sidos_in_text", return_value=set()):  # 새 규칙을 끈 순서
+            self.assertEqual(now, [self.ids(q) for q in qs])
 
 
 class TestEligibilityService(unittest.TestCase):
