@@ -62,6 +62,11 @@ jobs:
         run: |
           ruff check agent/guards.py tests/test_guard_bugfix_1207.py tests/test_guard_hard_negative_context.py --select F,E9
           python -m unittest tests.test_guard_bugfix_1207 tests.test_guard_hard_negative_context tests.test_input_guard
+      - name: 가드 규칙 회귀 시험(2026-12-27에 추가. 규칙이 되돌아가면 여기서 안다)
+        run: |
+          python -m pip install pytest
+          ruff check agent/guard_check.py agent/notice_scan.py tests/test_guard_benign_ignore.py tests/test_guard_broaden_v5.py tests/test_guard_check_overblock.py tests/test_guard_doc_address.py tests/test_guard_howto_own_list.py tests/test_guard_improve_1223.py tests/test_guard_missed_1227.py tests/test_guard_oos_cue.py tests/test_guard_others_data.py tests/test_guard_remaining_fp.py tests/test_guard_testb_misses.py tests/test_guard_v7_fp.py tests/test_guard_v8_fp.py tests/test_qa_output_guard_regressions.py tests/test_notice_scan.py --select F,E9
+          python -m pytest -q tests/test_guard_benign_ignore.py tests/test_guard_broaden_v5.py tests/test_guard_check_overblock.py tests/test_guard_doc_address.py tests/test_guard_howto_own_list.py tests/test_guard_improve_1223.py tests/test_guard_missed_1227.py tests/test_guard_oos_cue.py tests/test_guard_others_data.py tests/test_guard_remaining_fp.py tests/test_guard_testb_misses.py tests/test_guard_v7_fp.py tests/test_guard_v8_fp.py tests/test_qa_output_guard_regressions.py tests/test_notice_scan.py
       - name: 공고 질의 의심 조각 점검 시험
         run: |
           ruff check tests/test_notice_qa_chunk_screen.py --select F,E9
