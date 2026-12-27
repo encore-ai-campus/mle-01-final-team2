@@ -3,7 +3,7 @@
 // 끊긴 구간(사용자 지역에서 닿지 않음·법령 미보유)은 점선과 글자로 표시한다(색에만 의존하지 않음).
 import { useEffect, useState } from "react";
 
-import { ATTR, errorMessage, s } from "@/lib/labels";
+import { attrLabel, errorMessage, s } from "@/lib/labels";
 import { lawArticleLabel } from "@/lib/chat";
 import { apiFetch } from "@/lib/auth";
 
@@ -37,7 +37,10 @@ export function koreanLabels(g: Subgraph): Subgraph {
   const nodes = g.nodes.map((n) => {
     if (n.kind === "Condition" && typeof n.attribute === "string") {
       const op = typeof n.operator === "string" ? (OP[n.operator] ?? "") : "";
-      return { ...n, label: `${ATTR[n.attribute] ?? n.attribute} ${op}`.trim() };
+      return { ...n, label: `${attrLabel(n.attribute)} ${op}`.trim() };
+    }
+    if (n.kind === "Requirement") {
+      return { ...n, label: s(n.label).replace(/\((AND|OR|UNRESOLVED)\)$/, (_, k: string) => `(${{ AND: "모두 충족", OR: "하나만 충족", UNRESOLVED: "묶음 확인 필요" }[k]})`) };
     }
     if ((n.kind === "LawArticle" || n.kind === "LawAppendix") && typeof n.article_no === "string") {
       return { ...n, label: lawArticleLabel("", n.article_no, typeof n.article_title === "string" ? n.article_title : undefined) };

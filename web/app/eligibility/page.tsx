@@ -6,7 +6,7 @@ import { useState } from "react";
 import { ProvisionalTag } from "@/components/ProvisionalTag";
 import ErrorBanner from "@/components/ErrorBanner";
 import { apiFetch } from "@/lib/auth";
-import { caughtMessage, safeUrl, errorMessage } from "@/lib/labels";
+import { caughtMessage, condReason, safeUrl, errorMessage } from "@/lib/labels";
 import RegionSelect from "@/components/RegionSelect";
 import EvidenceCell from "@/components/EvidenceCell";
 
@@ -341,7 +341,7 @@ export default function EligibilityPoc() {
                     <td>
                       <span className={`badge ${c.status}`}>{STATUS[c.status] ?? c.status}</span>
                     </td>
-                    <td>{c.reason}</td>
+                    <td>{condReason(c.reason)}</td>
                     <td className="muted">
                       <EvidenceCell text={c.evidence} />
                     </td>

@@ -145,7 +145,7 @@ def _from_gold(c: dict) -> dict:
     known = attribute in ATTR and value not in (None, "", []) and not isinstance(value, bool)
     unit = str(c.get("unit") or "")
     return _condition("body", attribute if attribute in ATTR else "other",
-                      _value_text(c.get("operator"), value, UNIT.get(unit.upper(), unit)) if known else evidence, evidence,
+                      _value_text(c.get("operator"), value, "세" if attribute == "founder_age" and unit else UNIT.get(unit.upper(), unit)) if known else evidence, evidence,
                       bool(c.get("negate") or c.get("condition_type") == "EXCLUSION"))
 
 
@@ -188,6 +188,18 @@ def conditions(side: Side) -> tuple[list[dict], str]:
     return out, "NONE"
 
 
+SAME_NAME = {"중구", "동구", "서구", "남구", "북구", "강서구", "고성군", "광주시"}  # 여러 시도에 있어 이름만으로는 같은 곳인지 모른다
+
+
+def _same_text(a: dict, b: dict) -> bool:
+    """같은 조건인가. 지역은 '당진시'와 '충청남도 당진시'처럼 시도를 적었는지만 다르면 같다."""
+    x, y = a["text"], b["text"]
+    if _key(x) == _key(y):
+        return True
+    short, long = sorted((x.split(), y.split()), key=len)
+    return a["attribute"] == "region" and len(short) == 1 and len(long) == 2 and short[0] == long[1] and short[0] not in SAME_NAME
+
+
 def _key(text: str) -> str:
     return re.sub(r"[\s,.·ㆍ:;()「」\[\]-]+", "", text)
 
@@ -203,7 +215,7 @@ def diff_conditions(old: list[dict], new: list[dict], body: bool = True) -> list
         pairs += [("NOT_COMPARED", c, None) for c in old if c["layer"] == "body"] + [("NOT_COMPARED", None, c) for c in new if c["layer"] == "body"]
         left, right = ([c for c in x if c["layer"] != "body"] for x in (left, right))
     for c in list(left):
-        same = next((d for d in right if group(d) == group(c) and _key(d["text"]) == _key(c["text"])), None)
+        same = next((d for d in right if group(d) == group(c) and _same_text(c, d)), None)
         if same:
             left.remove(c)
             right.remove(same)

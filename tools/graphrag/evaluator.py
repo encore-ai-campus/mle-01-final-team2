@@ -195,7 +195,7 @@ def parse_applicant_options(raw: str | None) -> list[str] | None:
     return opts if opts and all(o in APPLICANT_OPTIONS for o in opts) else None
 
 
-H3_REASON = "입력한 지역이 조건 지역보다 상위라 충족 여부를 알 수 없음(H3). 시군구까지 입력하면 확인할 수 있음"
+H3_REASON = "입력한 지역이 공고의 지역보다 넓어 알 수 없음. 시·군·구까지 입력하면 확인할 수 있음"
 
 
 def _base(cond: dict, attribute: str | None = None, **extra) -> dict:
@@ -592,7 +592,13 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
         elif status == UNSAT:
             reason = f"{rg.name(prof.region)}은(는) {', '.join(v['labels'])}에 속하지 않음"
         else:
-            reason = '지역 미입력·미해소 표기·미검수 묶음 또는 상위 지역 입력으로 확정할 수 없음'
+            # 까닭마다 이용자가 할 일이 다르다. 한 문장으로 묶었더니 카드에서 알아듣기 어려웠다(2026-12-28)
+            if prof.region is None:
+                reason = '사업장 소재지 미입력'
+            elif any(prof.region in rg.ancestors(t) for t in v['concept_ids'] if t in rg.nodes and t != prof.region):
+                reason = H3_REASON
+            else:
+                reason = '공고에 적힌 지역을 자동으로 확정하지 못함. 공고 원문에서 지역 조건을 확인'
         if hit and prof.region in rg.nodes:
             path = rg.path(prof.region, hit)
         if v.get('exclude'):
@@ -1418,7 +1424,7 @@ def missing_inputs(result: dict) -> set[str]:
             if c is None or c.status != UNK:
                 continue
             r = c.reason
-            if r.startswith(H3_REASON[:12]) or (c.attribute == "region" and "상위 지역" in r):
+            if H3_REASON[:12] in r:  # 제외 지역이면 앞에 말이 붙는다
                 out.add("region_detail")
             elif "다른 기준일" in r:
                 out.add("business_start_date" if c.attribute == "business_age" else "birth_date")

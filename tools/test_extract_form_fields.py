@@ -85,6 +85,12 @@ class ExtractTests(unittest.TestCase):
         self.assertEqual(by["지원분야"]["kind"], "short")  # 바로 옆 칸이 비어 있으면 short
         self.assertEqual(by["성명"].get("group"), "담당자")  # 세로 글자 묶음 이름을 붙인다
 
+    def test_unit_of_the_next_field_is_not_taken(self):
+        """2026-12-28 운영 화면: '사업자등록번호 (명)', '희망 투자 단계 (백만원)'."""
+        md = "| 사업자등록번호 |  | 임직원 수 | (명) |\n| --- | --- | --- | --- |\n| 희망 투자 단계 |  | 희망 유치 규모 | (백만원) |\n| 매출액 |  |  | 백만원 |"
+        got = {f["label"]: f.get("unit") or "" for f in eff.extract_fields("참가 신청서\n\n" + md)["parts"][0]["fields"]}
+        self.assertEqual(got, {"사업자등록번호": "", "임직원 수": "명", "희망 투자 단계": "", "희망 유치 규모": "백만원", "매출액": "백만원"})
+
     def test_required_docs_and_declaration_skipped(self):
         r = eff.extract_fields(APP_AND_PLAN)
         self.assertIn("사업자등록증 1부", r["required_docs"])
