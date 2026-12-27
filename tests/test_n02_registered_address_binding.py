@@ -57,7 +57,7 @@ def test_general_site_region_does_not_substitute_for_registered_address():
     result, condition = _condition(_profile())
 
     assert condition["status"] == "UNKNOWN"
-    assert "fact" in condition["reason"].lower()
+    assert "profile_fact_missing_or_ambiguous" in condition["flags"]  # 사업장 지역으로 본점 주소를 대신하지 않았다
     assert result["verdict"] == "NEEDS_CHECK"
 
 

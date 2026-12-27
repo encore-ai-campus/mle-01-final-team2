@@ -30,6 +30,18 @@ describe("쪽 구분 표시", () => {
   });
 });
 
+describe("지원 규모", () => {
+  const line = (text: string) => noticeSummary([{ section: "support_details", text }]).benefitLine;
+  it("구역 제목 줄은 지원 규모로 보이지 않는다", () => {
+    expect(line("□ 멘토링 개요\n전문가 매칭 후 멘토링 최대 3회 지원")).toBe("전문가 매칭 후 멘토링 최대 3회 지원");
+    expect(line("1. 지원 내용\n사무공간 무상 제공")).toBe("사무공간 무상 제공");
+    expect(line("멘토링 개요")).toBeNull();
+  });
+  it("내용이 있는 줄은 그대로 둔다", () => {
+    for (const t of ["사무공간과 공용 장비 제공", "전시회 참가비와 통역 지원", "컨설팅 최대 3회, 시제품 제작 지원 내용 포함 안내"]) expect(line(t)).toBe(t);
+  });
+});
+
 describe("추천 이유", () => {
   const base = { verdict: "NEEDS_CHECK", conditions: [], region_label: "서울" };
   it("시도만 맞으면 내 지역이라 단정하지 않는다", () => {

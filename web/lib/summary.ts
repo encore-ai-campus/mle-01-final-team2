@@ -51,6 +51,9 @@ export const METHOD = new Set(["apply_method", "att_method"]);
 // 구역 제목 줄('4 신청 방법 및 제출서류', '신청방법')은 내용이 아니라 건너뛴다(2026-12-05 운영 시험)
 const METHOD_HEADING = /^(\d{1,2}\s*[.)]?\s*)?(신청|접수|제출)\s*(방법|절차|서류)[\s및·,/]*((신청|접수|제출)?\s*(방법|절차|서류))?\s*[:：]?$/;
 
+// '멘토링 개요', '지원 내용' 같은 구역 제목 줄은 지원 규모가 아니다(2026-12-27 브라우저 시험). 낱말 몇 개 뒤에 제목 말로 끝나는 짧은 줄만 건너뛴다
+const BENEFIT_HEADING = /^(\d{1,2}\s*[.)]?\s*)?[<\[【(]?\s*([가-힣A-Za-z·/]+\s*(및\s*)?){0,3}(개요|내용|사항|안내|규모|혜택|목적|구성)\s*[>\]】)]?\s*[:：]?$/;
+
 export function noticeSummary(sections: Sec[]) {
   const pick = (keys: Set<string>) => sections.filter((s) => keys.has(base(s.section))).map((s) => s.text).join("\n");
   const benefit = pick(BENEFIT);
@@ -58,7 +61,7 @@ export function noticeSummary(sections: Sec[]) {
   return {
     amount: maxAmount(benefit) ?? null,
     selfPay: selfPay(benefit) ?? selfPay(all),
-    benefitLine: firstLine(benefit),
+    benefitLine: firstLine(benefit, 90, BENEFIT_HEADING),
     method: firstLine(pick(METHOD), 90, METHOD_HEADING),
   };
 }
