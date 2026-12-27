@@ -427,6 +427,7 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
         base["flags"] += ["invalid_reviewed_strength"]
     elif cond.get("profile_fact_binding") or cond.get("cond_id") in _reviewed_profile_binding_ids():
         status, reason, fact_flags = evaluate_profile_fact_binding(cond, prof, profile_date)
+        reason = fact_reason_ko(status, reason)
         base["flags"] += fact_flags
     elif cond.get("track_id"):
         if prof.selected_track is None:
@@ -599,6 +600,15 @@ def evaluate_gold_condition(cond: dict, prof: Profile, rg: RegionGraph, opts: Ru
     if cond.get("negate"):
         status, reason = INVERT[status], "제외 조건: " + reason
     return CondResult(**base, status=status, reason=reason, path=path)
+
+
+FACT_REASON = {SAT: "입력한 값이 이 조건에 해당함", UNSAT: "입력한 값이 이 조건에 해당하지 않음",
+               UNK: "입력한 조건으로는 알 수 없어 직접 확인"}
+
+
+def fact_reason_ko(status: str, reason: str) -> str:
+    """사실 비교의 사유는 개발용 영어다. 사용자 화면에 그대로 나오던 것을 상태에 맞는 우리말로 바꾼다(2026-12-27). 자세한 까닭은 flags에 남는다."""
+    return reason if re.search(r"[가-힣]", reason or "") else FACT_REASON[status]
 
 
 def evaluate_profile_fact_binding(cond: dict, prof: Profile, profile_date: date | None) -> tuple[str, str, list[str]]:

@@ -102,6 +102,7 @@ export default function AdminPage() {
     return { app: init, llm: init, graph: init, index: init };
   });
   const [checkedAt, setCheckedAt] = useState("");
+  const [allowed, setAllowed] = useState(false);
 
   const refresh = useCallback(() => {
     setCheckedAt(new Date().toLocaleString("ko-KR"));
@@ -116,64 +117,69 @@ export default function AdminPage() {
     }
   }, []);
 
-  useEffect(() => refresh(), [refresh]);
+  useEffect(() => {
+    if (allowed) refresh(); // 권한이 없으면 부르지도 보이지도 않는다
+  }, [allowed, refresh]);
 
   return (
     <main>
       <h1>운영 현황</h1>
       <AdminNav />
-      <OpsStatus />
-      <h2 className="sub">시스템 상태</h2>
-      <div className="muted">
-        주소·키는 보이지 않고 이름과 상태만 보입니다. 확인 시각 {checkedAt || "-"}{" "}
-        <button type="button" className="link" onClick={refresh}>
-          다시 확인
-        </button>
-      </div>
-      <div className="status-grid">
-        {KINDS.map(({ kind, title, desc }) => {
-          const r = res[kind];
-          const j = r.loading ? null : judge(kind, r);
-          return (
-            <section className="panel" key={kind}>
-              <div className="card-head">
-                <h2>{title}</h2>
-                {r.loading ? (
-                  <span className="badge">확인 중</span>
-                ) : (
-                  <span className={`badge ${LEVEL_CLASS[j!.level]}`}>
-                    {LEVEL_TEXT[j!.level]}
-                    {j!.note ? `(${j!.note})` : ""}
-                  </span>
-                )}
-              </div>
-              <div className="meta">{desc}</div>
-              {j && (
-                <table>
-                  <tbody>
-                    {j.facts.map((f, i) => (
-                      <tr key={i}>
-                        <th>{f.label}</th>
-                        <td>
-                          {f.ok === undefined ? null : <span className={f.ok ? "st-ok" : "st-bad"}>{f.ok ? "● " : "○ "}</span>}
-                          {f.value}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              {r.data && (
-                <details>
-                  <summary className="muted">응답 원문(JSON)</summary>
-                  <pre>{JSON.stringify(r.data, null, 2)}</pre>
-                </details>
-              )}
-            </section>
-          );
-        })}
-      </div>
-      <div className="muted">공고 업데이트 실행(M-02)·감사 로그(M-03)는 수집 실행 기록·감사 표가 정해진 뒤 붙습니다.</div>
+      <OpsStatus onAccess={setAllowed} />
+      {allowed && (
+        <>
+          <h2 className="sub">시스템 상태</h2>
+          <div className="muted">
+            주소·키는 보이지 않고 이름과 상태만 보입니다. 확인 시각 {checkedAt || "-"}{" "}
+            <button type="button" className="link" onClick={refresh}>
+              다시 확인
+            </button>
+          </div>
+          <div className="status-grid">
+            {KINDS.map(({ kind, title, desc }) => {
+              const r = res[kind];
+              const j = r.loading ? null : judge(kind, r);
+              return (
+                <section className="panel" key={kind}>
+                  <div className="card-head">
+                    <h2>{title}</h2>
+                    {r.loading ? (
+                      <span className="badge">확인 중</span>
+                    ) : (
+                      <span className={`badge ${LEVEL_CLASS[j!.level]}`}>
+                        {LEVEL_TEXT[j!.level]}
+                        {j!.note ? `(${j!.note})` : ""}
+                      </span>
+                    )}
+                  </div>
+                  <div className="meta">{desc}</div>
+                  {j && (
+                    <table>
+                      <tbody>
+                        {j.facts.map((f, i) => (
+                          <tr key={i}>
+                            <th>{f.label}</th>
+                            <td>
+                              {f.ok === undefined ? null : <span className={f.ok ? "st-ok" : "st-bad"}>{f.ok ? "● " : "○ "}</span>}
+                              {f.value}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                  {r.data && (
+                    <details>
+                      <summary className="muted">응답 원문(JSON)</summary>
+                      <pre>{JSON.stringify(r.data, null, 2)}</pre>
+                    </details>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </>
+      )}
     </main>
   );
 }

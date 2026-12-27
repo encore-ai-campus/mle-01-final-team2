@@ -23,7 +23,7 @@ PROGRAM_LIMIT = 10  # 같은 통합공고 사업에서 보여 줄 모집 중 공
 # 정리층 원본에서 API가 실제로 쓰는 필드만 남긴다(공고 상세·운영 현황·알림). 원본 행 전체(본문·구조화 원문 등)를 들고 있으면
 # 메모리를 150MB 넘게 더 써서 t3.small(2GB)이 스왑을 쓰고 응답이 수십 초 멈췄다(2026-12-05 운영 측정). 새 필드가 필요하면 여기에 더한다
 RAW_FIELDS = ("application_start", "application_end", "period_status", "apply_url", "contact_text", "attachments",
-              "title", "source_system", "org_names", "is_integrated", "program_name", "source_updated_at")
+              "title", "source_system", "org_names", "is_integrated", "program_name", "source_updated_at", "version")
 
 
 def load_cleaned_raw() -> dict[str, dict]:

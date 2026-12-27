@@ -1,0 +1,21 @@
+/* 감사 로그와 공고 변경 화면에서만 쓰는 모양. 나머지는 globals.css를 그대로 쓴다. */
+.audit-filters { align-items: flex-end; }
+.audit-id { font-size: var(--fs-xs); overflow-wrap: anywhere; text-align: left; }
+button.link.audit-id { font-size: var(--fs-xs); }
+.change-title { margin-top: 16px; }
+.change-table td { overflow-wrap: anywhere; min-width: 90px; }
+.change-table td:nth-child(2), .change-table td:nth-child(3) { min-width: 180px; }
+.change-table .change-long { white-space: pre-wrap; }
+.diff { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; font-size: 14px; }
+.diff-line { display: grid; grid-template-columns: 24px minmax(0, 1fr); padding: 4px 10px; overflow-wrap: anywhere; }
+.diff-mark { font-weight: 700; }
+.diff-removed { background: var(--bad-bg); }
+.diff-removed .diff-mark { color: var(--bad); }
+.diff-added { background: var(--ok-bg); }
+.diff-added .diff-mark { color: var(--ok); }
+.diff-skip { background: var(--bg-soft); color: var(--muted); font-size: var(--fs-sm); }
+@media (max-width: 640px) {
+  .table-wrap .change-table td, .table-wrap .change-list td:nth-child(1), .table-wrap .change-list td:nth-child(2) { white-space: normal; }
+  .table-wrap .change-table .change-long { white-space: pre-wrap; }
+  .table-wrap .change-list td:nth-child(1) { min-width: 200px; }
+}

@@ -54,3 +54,6 @@ data/sft/conditions_v3/eval_goldv2_chunks.jsonl
 # 중소벤처24 자동 판단 결과(tools/smes24_auto.py, 서버에서 매일 쓴다)
 data/smes24/auto.jsonl
 data/smes24/auto_report.json
+
+# 정정 공고의 예전 판(tools/pipeline/notice_changes.py, 첨부에서 읽은 글이 들어 있어 로컬·서버 전용)
+data/archive/changes/

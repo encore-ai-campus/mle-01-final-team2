@@ -1,5 +1,5 @@
 "use client";
-// 운영 화면 하위 메뉴(운영 현황·모니터링·요건 검수 큐·오류 제보). 페이지마다 흩어져 있던 이동 링크를 한 줄로 모은다(2026-12-03 사용자 결정, 팀 검토 전).
+// 운영 화면 하위 메뉴(운영 현황·모니터링·요건 검수 큐·공고 변경·오류 제보·감사 로그). 페이지마다 흩어져 있던 이동 링크를 한 줄로 모은다(2026-12-03 사용자 결정, 팀 검토 전).
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -9,7 +9,9 @@ const ITEMS = [
   { href: "/admin", label: "운영 현황", admin: true },
   { href: "/admin/monitoring", label: "모니터링", admin: true },
   { href: "/admin/reviews", label: "요건 검수 큐" },
+  { href: "/admin/changes", label: "공고 변경" },
   { href: "/admin/reports", label: "오류 제보" },
+  { href: "/admin/audit", label: "감사 로그", admin: true },
 ];
 
 export default function AdminNav() {

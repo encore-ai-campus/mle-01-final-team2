@@ -53,7 +53,8 @@ const EXTRACT_STATUS: Record<string, string> = {
 const inService = (x: boolean | number | null | undefined) =>
   typeof x === "number" ? (x > 0 ? `예 (${x.toLocaleString()}건)` : "아니오") : x ? "예" : "아니오";
 
-export default function OpsStatus() {
+/** onAccess: 관리자로 확인됐는지 알린다. 거절이면 부모가 아래 시스템 상태를 숨긴다 */
+export default function OpsStatus({ onAccess }: { onAccess?: (ok: boolean) => void }) {
   const [st, setSt] = useState<Status | null>(null);
   const [code, setCode] = useState(0);
   const [err, setErr] = useState("");
@@ -64,11 +65,15 @@ export default function OpsStatus() {
       .then(async (r) => {
         const d = await r.json().catch(() => null);
         setCode(r.status);
+        onAccess?.(r.status !== 401 && r.status !== 403);
         if (r.ok) setSt(d as Status);
         else setErr(errorMessage(d, r.status));
       })
-      .catch((e) => setErr(caughtMessage(e)));
-  }, []);
+      .catch((e) => {
+        setErr(caughtMessage(e));
+        onAccess?.(true); // 서버가 답하지 않을 때는 상태 카드가 장애를 알리는 유일한 길이다
+      });
+  }, [onAccess]);
   useEffect(() => load(), [load]);
 
   if (code === 401 || code === 403) return <StatusScreen code="ROLE_DENIED" />;
