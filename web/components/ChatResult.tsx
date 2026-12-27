@@ -9,7 +9,7 @@ import type { AgentEvent } from "@/lib/sse";
 import { answerTokens, buildTurn, lawArticleLabel, UNPARSED, type Chunk, type NoticeView, type TurnView } from "@/lib/chat";
 import { OUTCOME, reasonText, sectionLabel } from "@/lib/chatLabels";
 import { DdayBadge, MaybeRegionNote } from "@/components/NoticeBits";
-import { AGENT, ATTR, day, reasonLabel, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, verdictView } from "@/lib/labels";
+import { AGENT, ATTR, condReason, day, reasonLabel, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, verdictView } from "@/lib/labels";
 import EvidenceCell from "@/components/EvidenceCell";
 
 type Props = {
@@ -449,7 +449,7 @@ export function RequirementTable({ rows }: { rows: AgentEvent[] }) {
             <td>
               <span className={`badge ${s(r.status)}`}>{STATUS[s(r.status)] ?? s(r.status)}</span>
             </td>
-            <td>{s(r.reason)}</td>
+            <td>{condReason(r.reason)}</td>
             <td className="muted">
               <EvidenceCell text={s(r.evidence)} empty="원문 근거 없음" />
             </td>

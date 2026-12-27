@@ -33,7 +33,7 @@ def unknown_kind(reason: str) -> str:
         return "PROFILE_DATE_REQUIRED"
     if "기준일을 확인하거나 계산" in reason:
         return "NOTICE_REFERENCE_DATE_UNRESOLVED"
-    if any(s in reason for s in ("검수 전", "사전에서 확인", "지역 코드", "상위 지역")):
+    if any(s in reason for s in ("검수 전", "사전에서 확인", "지역 코드", "상위 지역", "공고의 지역보다", "자동으로 확정하지 못함")):
         return "REGION_RESOLUTION_OR_REVIEW"
     if any(s in reason for s in ("유효기간", "신청 전에", "확인서를 받아")):
         return "CERTIFICATE_CHECK"

@@ -60,7 +60,22 @@ export const PII_WARNING = "사업자번호·주민번호·연락처 같은 식�
 export const s = (v: unknown) => (v == null ? "" : String(v));
 /** 수집 데이터·답변에서 온 외부 링크는 http(s)만 쓴다(javascript: 등은 막는다, 보안 점검 2026-12-02). 아니면 undefined(링크 없음). */
 export const safeUrl = (v: unknown): string | undefined => (/^https?:\/\//i.test(s(v).trim()) ? s(v).trim() : undefined);
-export const day = (v: unknown) => s(v).slice(0, 16).replace("T", " ");
+/** 날짜·시각을 'YYYY-MM-DD HH:MM'으로. 시간대가 적힌 값(Z, +00:00)은 한국 시각으로 바꾼다(상담 이력이 9시간 늦게 보였다, 2026-12-28) */
+export const day = (v: unknown) => {
+  const t = s(v);
+  const at = /T.*(?:Z|[+-]\d{2}:?\d{2})$/.test(t) ? new Date(t).getTime() : NaN;
+  return (Number.isNaN(at) ? t : new Date(at + 9 * 3_600_000).toISOString()).slice(0, 16).replace("T", " ");
+};
+/** 조건 하나의 판정 이유. 엔진 안쪽 말('평가 규칙 없는 속성 …')은 이용자가 할 일로 바꾼다 */
+export const condReason = (v: unknown) => {
+  const t = s(v);
+  if (t.startsWith("평가 규칙 없는 속성")) return "입력한 조건으로는 알 수 없어 직접 확인";
+  const m = t.match(/^(.+?) (LTE|LT|GTE|GT|EQ) ([\d,.]+): (?:불충족|충족)$/); // '4 LT 7: 충족'
+  return m ? `내 값 ${m[1]}, 공고 기준 ${m[3]} ${{ LT: "미만", LTE: "이하", GT: "초과", GTE: "이상", EQ: "" }[m[2]]}`.trim() : t;
+};
+const OTHER_ATTR: Record<string, string> = { industry: "업종", company_size: "기업 규모", business_registration: "사업자 등록" };
+/** 조건 이름. 공고를 읽은 모델이 붙인 영어 이름(qualitative_condition 등)은 보이지 않고 '직접 확인할 조건'으로 묶는다 */
+export const attrLabel = (a: unknown) => ATTR[s(a)] ?? OTHER_ATTR[s(a)] ?? (/^[a-z][a-z0-9_]*$/.test(s(a)) ? "직접 확인할 조건" : s(a));
 export const num = (v: string) => (v.trim() === "" ? null : Number(v));
 
 /** API 서버(또는 그 앞단)가 답하지 못한 상태 코드인지. 내 입력을 고쳐도 풀리지 않는다 */

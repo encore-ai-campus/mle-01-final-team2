@@ -278,7 +278,11 @@ def take_table(rows: list[list[str]], col: Collector, section: str) -> None:
                 kind = "narrative" if (NARR_LABEL.search(c) or len(nxt) > 25) else "short"
                 col.add(c, kind, group=group, section=section, hint=nxt[:200])
             elif nk in ("empty", "unit"):
-                unit = next((x for x in dedup[i + 1:i + 4] if cell_kind(x) == "unit"), "")
+                unit = ""
+                for x in dedup[i + 1:i + 4]:  # 다음 항목 이름이 나오면 멈춘다. 옆 항목의 단위가 '사업자등록번호 (명)'처럼 붙었다(2026-12-28)
+                    if cell_kind(x) != "empty":
+                        unit = x if cell_kind(x) == "unit" else ""
+                        break
                 kind = "narrative" if NARR_LABEL.search(c) and len(squash(c)) >= 4 else "short"
                 col.add(c, kind, group=group, section=section, unit=unit.strip("() "))
             elif nk == "text" and len(nxt) > 40:

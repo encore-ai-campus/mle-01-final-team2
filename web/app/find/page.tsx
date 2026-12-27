@@ -15,7 +15,7 @@ import ProfileFields from "@/components/ProfileFields";
 import ProfileMeter from "@/components/ProfileMeter";
 import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch, useAuth } from "@/lib/auth";
-import { ATTR, REVIEW_PENDING_REASONS, SOURCE, VERDICT_MARK, day, daysLeft, errorMessage, isOutage, reasonLabel, safeUrl, verdictView } from "@/lib/labels";
+import { ATTR, REVIEW_PENDING_REASONS, SOURCE, VERDICT_MARK, condReason, day, daysLeft, errorMessage, isOutage, reasonLabel, safeUrl, verdictView } from "@/lib/labels";
 import { hintText, isGarbled, reasonParts } from "@/lib/reason";
 import { staleText } from "@/lib/stale";
 import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
@@ -152,8 +152,8 @@ function CheckLine({ x, noticeId }: { x: CheckItem; noticeId: string }) {
 
 /** 판정을 가른 사유: 미충족 조건 → 모르는 조건 → 공고 단위 사유 순 */
 function decisive(r: Result): string[] {
-  const bad = r.conditions.filter((c) => c.status === "UNSATISFIED").map((c) => `${ATTR[c.attribute] ?? c.attribute}: ${c.reason}`);
-  const unknown = r.conditions.filter((c) => c.status === "UNKNOWN" && c.strength === "hard").map((c) => `${ATTR[c.attribute] ?? c.attribute}: ${c.reason}`);
+  const bad = r.conditions.filter((c) => c.status === "UNSATISFIED").map((c) => `${ATTR[c.attribute] ?? c.attribute}: ${condReason(c.reason)}`);
+  const unknown = r.conditions.filter((c) => c.status === "UNKNOWN" && c.strength === "hard").map((c) => `${ATTR[c.attribute] ?? c.attribute}: ${condReason(c.reason)}`);
   // '검수 전' 사유는 거의 모든 공고에 붙어 결과 위에 한 번만 알린다(카드마다 반복하지 않음). 모르는 코드는 보이지 않는다
   const why = r.reasons.filter((x) => !REVIEW_PENDING_REASONS.has(x)).map(reasonLabel).filter(Boolean);
   return [...bad, ...unknown, ...why].slice(0, 3);
