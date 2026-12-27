@@ -2065,7 +2065,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 parts = [f"{k}:{v}" for k, v in sorted(grounded_out.items())] + ([f"verdict_conflict:{len(verdict_dropped)}"] if verdict_dropped else [])
                 update["failures"] = {**s.get("failures", {}), **update.get("failures", {}), "answer_grounding": ",".join(parts)}
             if bad_cite and not blocked:
-                update["failures"] = {**s.get("failures", {}), **update.get("failures", {}), "answer_citation": f"unknown_id_dropped:{len(bad_cite)}"}
+                update["failures"] = {**s.get("failures", {}), **update.get("failures", {}), "output_guard": f"citation:dropped:{len(bad_cite)}"}
             if dropped and not blocked:
                 _emit("banner", code="OUTPUT_BLOCKED",
                       text="단정으로 보일 수 있는 문장을 빼고 보여 드립니다." + (" 해당 내용은 공고 원문 그대로 옮겼습니다." if quoted else ""))
