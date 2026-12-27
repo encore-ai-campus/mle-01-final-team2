@@ -65,8 +65,7 @@ def _explain(ctx: dict) -> str:
         line = f"「{title}」은(는) {VERDICT_KO.get(n.get('verdict'), '판정을 확인해야 합니다')}."
         gaps = [c for c in n.get("conditions", []) if c.get("status") != "SATISFIED"][:3]
         if gaps:
-            line += " " + " ".join(f"{c.get('attribute')} 조건은 {c.get('reason') or c.get('status')}입니다 [{c.get('cond_id')}]."
-                                   for c in gaps)
+            line += " " + " ".join(f"'{c.get('공고 문구')}' 조건은 {c.get('사유') or c.get('status')}입니다." for c in gaps)
         out.append(line)
     if not out:
         return "평가 결과가 비어 있어 설명할 내용이 없습니다."

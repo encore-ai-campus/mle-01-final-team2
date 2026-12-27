@@ -294,6 +294,8 @@ def _condition_view(c: dict) -> dict:
     reason = plain_reason(c.get("reason")) or ""
     if reason.startswith("직접 확인 — ") or reason.startswith("평가 규칙 없는 속성"):
         reason = "입력한 조건으로는 알 수 없어 직접 확인"
+    if words and words == " ".join((c.get("reason") or "").split()):
+        words = ""  # 제목 지역 안내처럼 사유가 근거 칸에도 든 것: 공고에 적힌 말이 아니다
     return {"종류": c["attribute"], "status": c["status"], "공고 문구": words, "사유": retrieval_rail(reason)[0]}
 
 

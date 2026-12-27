@@ -45,7 +45,7 @@ def ask(question, chunks, ids=("N1",)):
 
 def test_asked_section_is_added_and_answered():
     ev, seen = ask("지원 내용이 뭐야?", [*PERIODS, BENEFIT])
-    assert BENEFIT["chunk_id"] in seen
+    assert seen[0] == BENEFIT["chunk_id"]  # 뒤에 붙이면 앞의 상관없는 구역에 밀려 또 보류했다
     assert ev[-1]["outcome"] == "answered" and "add_asked_section" in ev[-1]["tools_used"]
     shown = [c["chunk_id"] for e in ev if e["type"] == "retrieval" for c in e["chunks"]]
     assert BENEFIT["chunk_id"] in shown  # 화면이 근거를 보일 수 있다

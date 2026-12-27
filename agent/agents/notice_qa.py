@@ -1272,12 +1272,12 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         """single: 모델 판정 없이 검색 결과를 답변 모델에 넘긴다(공고 다양성은 v2와 같게). 판정은 답변 모델이 한다."""
         rel = _diverse(list(s.get("hits", [])), MAX_CONTEXT)
         new = await _asked_sections(s, rel)
-        return {"relevant": rel + new, "grade_method": "answer_model", "tools_used": ["pass_hits", *(["add_asked_section"] if new else [])]}
+        return {"relevant": new + rel, "grade_method": "answer_model", "tools_used": ["pass_hits", *(["add_asked_section"] if new else [])]}
 
     async def _asked_sections(s: QAState, rel: list[dict]) -> list[dict]:
         """공고 하나를 지목해 '지원 내용이 뭐야?'처럼 물었는데 그 구역이 검색 상위에 없으면 공고에서 찾아 더한다(최대 2개, 2026-12-27).
         짧은 질문은 '지원'·'접수'가 되풀이되는 기간·선정 구역에 밀려, 답이 있는 구역을 못 본 모델이 답을 보류했다."""
-        if len(set(s.get("notice_ids") or [])) != 1:
+        if not rel or len(set(s.get("notice_ids") or [])) != 1:  # 검색 장애·0건은 기존 대체 경로가 맡는다
             return []
         have, pool, new = [c for h in rel for c in context_chunks(h)], None, []
         for it in detect_intents(s.get("question", "")):
