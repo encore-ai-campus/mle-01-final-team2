@@ -56,3 +56,23 @@ def test_reason_says_whose_value_it_is(raw, plain):
 ])
 def test_last_check_on_the_sentence(raw, clean):
     assert clean_sentence(raw) == clean
+
+
+# 조건 없이 공고를 찾는 답에서 모델이 원문 번호 자리에 쓴 표시(2026-12-27 운영 시나리오 A02·A03·E05)
+@pytest.mark.parametrize("raw, clean", [
+    ("[id]\n김해시 공고는 창업기업을 대상으로 합니다.", "\n김해시 공고는 창업기업을 대상으로 합니다."),
+    ("울주군 공고는 참여기업 모집을 합니다 [id: BIZINFO:PBLN_000000000119038].", "울주군 공고는 참여기업 모집을 합니다."),
+    ("김해시 공고는 수혜기업을 모집합니다[BIZINFO:PBLN_000000000120418].", "김해시 공고는 수혜기업을 모집합니다."),
+    ("창업 3년 이내 기업 [KSTARTUP:179985]", "창업 3년 이내 기업"),
+])
+def test_bare_notice_numbers_are_removed(raw, clean):
+    assert clean_sentence(raw) == clean
+
+
+@pytest.mark.parametrize("text", [
+    "식품 기업이 대상입니다 [BIZINFO:PBLN_000000000128424#att_benefit@f0-1718:0].",
+    "[서울] 2026년 물류지원금 공고입니다.",
+    "[울주군 2026년 판로지원사업 모집 공고]는 참여기업을 모집합니다.",
+])
+def test_real_citations_and_title_brackets_stay(text):
+    assert clean_sentence(text) == text
