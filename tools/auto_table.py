@@ -38,6 +38,11 @@ HOME = re.compile("주민등록|거주|주소")
 TITLE_NOTE = "공고 제목의 지역이 사업장 지역과 다름. 지역 제한이 있는지 공고에서 확인"
 WHEN = ["now", "future_or_wish", "after_selection", "formality"]
 LIVES = re.compile("주민등록|거주")
+_HQ, _SITE = r"(?:본사|본점|주사무소|주된 ?사업장|주사업장)", r"(?:공장|지사|지점|분점|연구소|사업장|사업소|영업소|사무소)"
+# '본점이 도 외 지역이라도 지점이 도내면 인정', '본사를 두거나, 본사가 (서울 등)에 있으면서 도내에 공장이 있는': 본사가 다른 지역이어도 된다고 밝힌 공고
+BRANCH = re.compile(rf"(?:{_HQ}[^.]{{0,30}}?(?:타|다른|외) ?(?:지역|시[·ㆍ]?도)[^.]{{0,20}}?(?:라도|어도|경우|위치한|소재한|있는|두고|있으면서)|(?:거나|또는|혹은),? ?{_HQ}[^.]{{0,60}}?있(?:으면서|더라도|어도))"
+                    rf"[^.]{{0,60}}?{_SITE}(?![^.]{{0,25}}(?:제외|불가|불인정|수 없))")
+BRANCH_NOTE = "본사가 다른 지역이어도 이 지역에 공장·지점·연구소 등이 있으면 신청할 수 있는 공고. 공고에서 확인"
 DUE = re.compile(r"(?:협약|계약|합격|선정)[^.]{0,8}일\s*(?:현재\s*)?기준")  # '최종 합격자 협약일 기준'
 
 SYSTEM = f"""너는 정부 지원사업 공고를 읽고, 어떤 기업이 지금 신청할 수 있는지 가르는 표를 만든다. 입력은 공고 제목과 자격 구역 원문이다. 원문에 적힌 것만 쓰고 추측하지 않는다.
@@ -233,6 +238,7 @@ class Judge:
             self.reads.append((made[key], tracks, any(c["field"] == "BUSINESS_LOCATION" for c in conds), bool(t and t["complete"])))
         self.placed = any(c["kind"] == "region" for t in tables if t for x in [t["common"], *(k["conditions"] for k in t["tracks"])] for c in x)  # 지역을 읽은 표가 하나라도 있나
         name = next((x for x in reversed(title_regions(row)) if x), None)
+        self.branch = BRANCH.search(" ".join(row["source_text"].split())) is not None
         self.title = _region(name) if name and not NO_LIMIT.search(row["source_text"]) else None
 
     def look(self, k: int, p: ev.Profile, done: dict | None = None) -> tuple[str, list[str], list[dict]]:
@@ -249,8 +255,11 @@ class Judge:
 
         home = {p.region, *label_eval.rg().ancestors(p.region)} if p.region else set()
 
+        def away(i: str) -> bool:  # 신청자는 소재지를 하나만 적으므로 다른 지역에 공장이 있는지 모른다(사용자 결정 2026-12-27)
+            return self.branch and got[i].attribute == "region" and got[i].status == ev.UNSAT
+
         def note(i: str) -> str:
-            return TITLE_NOTE if i[0] == "@" else i[1:] if i[0] in "?!~" else got[i].reason if i in got else i
+            return BRANCH_NOTE if i in got and away(i) else TITLE_NOTE if i[0] == "@" else i[1:] if i[0] in "?!~" else got[i].reason if i in got else i
 
         def state(i: str) -> str:
             if i[0] == "~":
@@ -258,12 +267,12 @@ class Judge:
             if i[0] == "@":  # 본문에는 지역 제한이 없다. 다르면 탈락도 통과도 아니고 확인 필요다(사용자 결정 2026-12-24)
                 return ev.SAT if home & set(i[1:].split("|")) else ev.UNK
             if i[0] in "?!":
-                away = HOME.search(i) and clash(ev.CondResult(i, "applicant_address", ev.UNK, "hard", "", i[1:]), p)  # 대표자 주소가 다른 지역
-                return GUIDE if i[0] == "?" and not away else ev.UNK
+                moved = HOME.search(i) and clash(ev.CondResult(i, "applicant_address", ev.UNK, "hard", "", i[1:]), p)  # 대표자 주소가 다른 지역
+                return GUIDE if i[0] == "?" and not moved else ev.UNK
             c = got.get(i)
             if c is None:
                 return ev.UNK
-            if c.status == ev.UNSAT and c.strength != "hard" and c.attribute != "region":  # 유형·인증·인원은 입력이 덜 됐을 수 있어 탈락으로 확정하지 않는다
+            if away(i) or c.status == ev.UNSAT and c.strength != "hard" and c.attribute != "region":  # 유형·인증·인원은 입력이 덜 됐을 수 있어 탈락으로 확정하지 않는다
                 return ev.UNK
             return GUIDE if c.status == ev.UNK and "중소기업 예정" in c.reason else c.status
         each = [[state(i) for i in t] for t in tracks]
