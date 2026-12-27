@@ -23,8 +23,8 @@ Python,tests/test_auto_basic,67,0,0
 Python,tests/test_auto_close,14,0,0
 Python,tests/test_auto_close_vote,8,0,0
 Python,tests/test_auto_review,24,0,0
-Python,tests/test_auto_table,18,0,0
-Python,tests/test_auto_table_verdict,23,0,0
+Python,tests/test_auto_table,20,0,0
+Python,tests/test_auto_table_verdict,24,0,0
 Python,tests/test_basic_conditions_met,7,0,0
 Python,tests/test_bm25_query_fusion,3,0,0
 Python,tests/test_browse_mode,4,0,0
@@ -140,6 +140,7 @@ Python,tests/test_new_evalset_schema_adapter,13,0,0
 Python,tests/test_normalize_reviewed_condition_semantics,10,2,0
 Python,tests/test_normalize_support_data,12,0,0
 Python,tests/test_notice_brief,26,0,0
+Python,tests/test_notice_qa_asked_section,4,0,0
 Python,tests/test_notice_qa_chunk_screen,12,0,0
 Python,tests/test_notice_qa_crag,22,0,0
 Python,tests/test_notice_qa_expand,12,0,0
@@ -214,6 +215,7 @@ Python,tests/test_v4_track_execution,0,28,0
 Python,tests/test_vector_store,14,0,0
 Python,tests/test_verdict_oracle_check,11,0,0
 Python,tests/test_verdict_summary,8,0,0
+Python,tests/test_verdict_wording,26,0,0
 Python,tests/test_warmup,6,0,0
 Python,tools/test_backup_supabase,14,0,0
 Python,tools/test_build_guard_sft,5,0,0
