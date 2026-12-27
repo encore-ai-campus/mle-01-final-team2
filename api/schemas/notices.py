@@ -68,13 +68,36 @@ class NoticeDetail(NoticeSummary):
     sections: list[NoticeSection]
 
 
+class LinkedNotice(NoticeSummary):
+    kind: Literal["CORRECTED", "EXTENDED", "REPOSTED", "ADDITIONAL", "DUPLICATE", "UMBRELLA"] = Field(
+        description="뒤 공고 제목에 적힌 표시: 정정·변경 / 기간 연장 / 재공고 / 추가 모집. DUPLICATE=같은 공고를 다시 올림, UMBRELLA=통합 공고")
+
+
+class NoticeLinksOut(BaseModel):
+    """통합공고(F6.3)와 앞뒤 공고(F6.4). 포털이 준 연결이 아니라 데이터에 적힌 값으로 이은 것이다(api/services/notice_links.py)."""
+
+    mark: str | None = Field(description="이 공고 제목에 적힌 표시(kind와 같은 값). 없으면 null")
+    previous: LinkedNotice | None = Field(description="이 공고가 고치거나 이어받은 바로 앞 공고")
+    following: LinkedNotice | None = Field(description="이 공고 뒤에 나온 정정·연장·재공고·추가 모집 공고")
+    same_as: LinkedNotice | None = Field(description="같은 공고가 다른 번호로 다시 올라왔을 때 지금 목록에 보이는 쪽")
+    is_umbrella: bool = Field(description="제목에 '통합 공고'라고 적혀 세부사업 여러 개를 담은 공고인지")
+    parent: LinkedNotice | None = Field(description="제목 괄호에 이름이 적힌 상위 통합 공고")
+    children: list[NoticeSummary] = Field(description="이 통합 공고 이름을 제목에 적은 모집 중 세부사업 공고")
+    program_name: str | None = Field(description="K-Startup이 준 통합공고 사업 이름")
+    program_total: int = Field(description="같은 통합공고 사업의 다른 공고 수(마감 포함)")
+    program_open: int = Field(description="그중 모집 중인 공고 수")
+    program_items: list[NoticeSummary] = Field(description="그중 모집 중인 공고. 마감 가까운 순 10건까지")
+    edited_on: str | None = Field(description="포털에 올린 날보다 뒤에 고친 기록이 있으면 그 날짜(기업마당만)")
+
+
 class NoticeRelatedResponse(BaseModel):
-    """N-04 비슷한 공고(같은 related_group_id). 묶음이 없으면 items=[]·related_group_id=null."""
+    """N-04 관련 공고. items는 이름이 비슷한 묶음(related_group_id)일 뿐이고, 근거가 있는 연결은 links에 있다."""
 
     notice_id: str
     related_group_id: str | None
     items: list[NoticeSummary]
     total: int
+    links: NoticeLinksOut | None = Field(default=None, description="통합공고·앞뒤 공고")
     meta: ResponseMeta | None = Field(default=None, description="명세 §2.1 공통 meta")
 
 

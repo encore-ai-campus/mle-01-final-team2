@@ -174,7 +174,8 @@ function upload(t: ChatThread): Promise<Response | null> {
 /** 서버가 못 받았을 때: 같은 변경을 그 사용자(uid) 대기열에 적용해 다음 맞추기에서 다시 올린다.
  * 로그인이 풀렸거나(401) 서버 저장을 못 쓰면(503·연결 실패) 그 사용자 대기열 보기로 바꾼다. 익명 저장소에는 쓰지 않는다 */
 function serverFailed(status: number, uid: string, apply: (cur: ChatThread[]) => ChatThread[]) {
-  if (!(status === 0 || status === 401 || status >= 500)) return;
+  // 403: 상담 이력 저장(선택)에 동의하지 않았거나 필수 동의 전이다. 계정에는 못 올리고 이 브라우저의 그 사용자 자리에만 둔다
+  if (!(status === 0 || status === 401 || status === 403 || status >= 500)) return;
   setPending(uid, apply(loadPending(uid)));
   if (serverUser === uid && (status === 0 || status === 401 || status === 503)) toOffline(uid);
   else notify();

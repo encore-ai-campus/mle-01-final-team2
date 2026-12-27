@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import AuthNav from "@/components/AuthNav";
 import ChatWidget from "@/components/ChatWidget";
+import ConsentGate from "@/components/ConsentGate";
 import MetaFooter from "@/components/MetaFooter";
 import SiteNav from "@/components/SiteNav";
 import "./globals.css";
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <MetaFooter />
         <ChatWidget />
+        <ConsentGate />
       </body>
     </html>
   );
