@@ -269,7 +269,7 @@ def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_ter
         if _QA.search(q):
             return ["graph_query", "notice_qa"], "GRAPH_AND_QA", "관계로 공고를 찾고 그 공고의 내용을 묻는 질문"
         return ["graph_query"], "GRAPH", "공고 사이 관계·근거 법령·조건 조합을 묻는 질문"
-    if asked_plain_term(q):  # 풀이집 용어의 뜻만 묻는 질문(2026-12-27). 공고를 보며 '자부담이 뭐야'라고 하면 그 공고 내용도 잇는다
+    if asked_plain_term(q):  # 풀이집 용어(흔한 말·법령 용어)의 뜻만 묻는 질문(2026-12-27). 공고를 보며 '자부담이 뭐야'라고 하면 그 공고 내용도 잇는다
         if notice_id and _QA.search(q) and not _MEANING.search(q):
             return ["definition", "notice_qa"], "TERM_AND_QA", "용어 뜻과 지목한 공고의 내용을 묻는 질문"
         return ["definition"], "DEFINITION", "자주 쓰는 용어의 뜻을 묻는 질문"
