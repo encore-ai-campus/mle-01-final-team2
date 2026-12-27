@@ -1,17 +1,20 @@
-"""쉬운 용어 풀이집(config/plain_terms.yaml). 법령 용어 사전에 없는 '업력·자부담·바우처' 같은 말을 모델 없이 풀어 준다.
+"""쉬운 용어 풀이집(config/plain_terms.yaml). '업력·자부담·바우처' 같은 말과 법령 용어 23개를 모델 없이 풀어 준다.
 
 공고 원문에는 이런 말이 조건으로만 쓰여, 공고에서 뜻을 찾으면 보류되거나 한 공고의 조건을 뜻처럼 답했다(2026-12-27 확인).
 - asked(): 질문 전체가 용어 뜻만 묻는가. 규칙 라우팅에 쓰므로 좁게 본다("바우처 신청 방법이 뭐야"는 아니다).
+- 법령 용어는 원문 카드와 함께 보인다. 원문이 풀이를 쓸 때와 달라졌으면(fresh) 풀이를 쓰지 않고 모델이 원문으로 설명한다.
 - find(): 이미 정의 에이전트로 온 질문에서 용어를 찾는다. 낱말 경계를 지켜 '보증금'을 '보증'으로 보지 않는다.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 from functools import lru_cache
 from pathlib import Path
 
 PATH = Path(__file__).resolve().parents[2] / "config" / "plain_terms.yaml"
 FOOTER = "일반적인 뜻을 쉽게 풀어 쓴 것이며 법령 정의가 아닙니다. 정확한 기준은 신청하려는 공고문에서 확인해 주세요."
+LAW_FOOTER = "법령 원문을 쉽게 풀어 쓴 안내입니다. 해당 여부는 판단하지 않으며, 신청하려는 공고문과 주관 기관에서 확인해 주세요."
 
 # 앞에 붙는 군말. 특정 공고를 가리키는 말("이 공고에서")은 넣지 않는다: 그 공고의 기준을 묻는 질문이다
 _LEAD = r"(?:(?:그럼|그러면|그런데|근데|혹시|여기서|공고에서|공고에|공고문에서|공고문에|지원\s*사업에서|지원\s*사업에)\s+)*(?:(?:말하는|나오는|쓰는|적힌)\s+)?"
@@ -38,18 +41,26 @@ def load_plain_terms() -> dict[str, dict]:
     import yaml
 
     out: dict[str, dict] = {}
-    for e in yaml.safe_load(PATH.read_text(encoding="utf-8"))["terms"]:
+    d = yaml.safe_load(PATH.read_text(encoding="utf-8"))
+    for e in [*d["terms"], *({**x, "law": True} for x in d["law_terms"])]:
         for name in (e["term"], *e.get("aliases", [])):
             out[re.sub(r"\s+", "", name).lower()] = e
     return out
 
 
 @lru_cache(maxsize=1)
-def _patterns() -> tuple[re.Pattern, re.Pattern, re.Pattern]:
-    t = "|".join(_loose(n) for n in sorted(load_plain_terms(), key=len, reverse=True))
+def _patterns() -> tuple[re.Pattern, re.Pattern, re.Pattern, re.Pattern]:
+    table = load_plain_terms()
+
+    def names(keep) -> str:
+        return "|".join(_loose(n) for n in sorted((n for n, e in table.items() if keep(e)), key=len, reverse=True))
+
+    t, law, common = names(lambda e: True), names(lambda e: e.get("law")), names(lambda e: not e.get("law"))
     one = re.compile(rf"{_LEAD}[\"'‘“]?(?P<a>{t})[\"'’”]?\s*(?:{_JOSA}\s*{_ASK}|이?란)", re.IGNORECASE)
     two = re.compile(rf"{_LEAD}(?P<a>{t})\s*(?:이랑|랑|하고|과|와)\s*(?P<b>{t})\s*{_DIFF}", re.IGNORECASE)
-    return one, two, re.compile(rf"(?<![가-힣A-Za-z0-9])(?:{t}){_AFTER}", re.IGNORECASE)
+    # 법령 용어는 '기준·범위'를 물어도 뜻이다("중소기업 기준이 뭐야"). 흔한 말의 기준("매출액 기준")은 공고마다 달라 받지 않는다
+    std = re.compile(rf"{_LEAD}(?P<a>{law})\s*(?:의|은|는)?\s*(?:기준|범위)(?:이|가|은|는|을|를)?\s*(?:{_WHAT})?\s*(?:{_TELL})?", re.IGNORECASE)
+    return one, two, std, re.compile(rf"(?<![가-힣A-Za-z0-9])(?:{common}){_AFTER}", re.IGNORECASE)
 
 
 def _entry(text: str) -> dict:
@@ -59,8 +70,8 @@ def _entry(text: str) -> dict:
 def asked(question: str) -> list[dict]:
     """질문 전체가 풀이집 용어의 뜻(또는 두 용어의 차이)만 물으면 그 항목들. 아니면 빈 목록."""
     q = re.sub(r"[\s?!.~]+$", "", (question or "").strip())
-    one, two, _ = _patterns()
-    m = one.fullmatch(q)
+    one, two, std, _ = _patterns()
+    m = one.fullmatch(q) or std.fullmatch(q)
     if m:
         return [_entry(m["a"])]
     m = two.fullmatch(q)
@@ -71,11 +82,29 @@ def asked(question: str) -> list[dict]:
 
 
 def find(question: str) -> list[dict]:
-    """질문 속 풀이집 용어 가운데 가장 긴 것 하나."""
-    hits = [m.group(0) for m in _patterns()[2].finditer(question or "")]
+    """질문 속 흔한 말(법령 용어 제외) 가운데 가장 긴 것 하나."""
+    hits = [m.group(0) for m in _patterns()[3].finditer(question or "")]
     return [_entry(max(hits, key=len))] if hits else []
 
 
 def render(entries: list[dict]) -> str:
     parts = [e["text"] + (f" {e['note']}" if e.get("note") else "") for e in entries]
-    return "\n\n".join([*parts, FOOTER])
+    return "\n\n".join([*parts, LAW_FOOTER if any(e.get("law") for e in entries) else FOOTER])
+
+
+def text_hash(text: str) -> str:
+    """법령 원문의 지문(공백은 무시)."""
+    return hashlib.sha256(re.sub(r"\s+", "", text or "").encode("utf-8")).hexdigest()[:12]
+
+
+def fresh(entries: list[dict], laws: dict[str, dict]) -> bool:
+    """법령 용어 풀이가 지금 원문을 보고 쓴 것인가. 사전에 없거나 원문이 바뀌었으면 False."""
+    return all(e["term"] in laws and text_hash(laws[e["term"]]["text"]) == e["text_hash"] for e in entries if e.get("law"))
+
+
+if __name__ == "__main__":  # 원문이 바뀐 용어와 새 지문을 찍는다
+    from agent.agents.definition import load_terms
+
+    for name, d in load_terms().items():
+        e = load_plain_terms().get(re.sub(r"\s+", "", name).lower(), {})
+        print(name, text_hash(d["text"]), "같음" if e.get("text_hash") == text_hash(d["text"]) else "다름: 풀이를 다시 확인")

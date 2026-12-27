@@ -1,6 +1,6 @@
 """용어 정의 에이전트. 법령 원문 정의를 근거로 답한다.
 
-- 수집된 법령 원문만 사용한다. 법령에 없는 흔한 말(업력·자부담 등)은 쉬운 풀이집(plain_terms)으로 모델 없이 답한다.
+- 수집된 법령 원문만 사용한다. 뜻만 묻는 질문은 미리 써 둔 쉬운 풀이집(plain_terms)으로 모델 없이 답한다.
 - 검수 전 정의는 검수 상태를 함께 전달한다.
 - 특정 기업의 자격 충족 여부를 판단하지 않는다.
 - 모델 장애와 출력 가드 위반을 구분한다.
@@ -133,32 +133,7 @@ def build_definition(
     router: LLMRouter | None,
     terms: Callable[[], dict[str, dict]],
 ):
-    async def n_lookup(s: DefState) -> dict:
-        q = s.get("question", "")
-        plain = plain_terms.asked(q)
-        table = {} if plain else terms()
-        term = find_term(q, table)
-
-        if term is None:
-            plain = plain or plain_terms.find(q)
-            if plain:  # 법령 정의가 없는 흔한 말: 사람이 쓴 풀이를 그대로 보인다(모델 없음)
-                _emit("token", agent="definition", source="template", text=plain_terms.render(plain))
-                return {
-                    "term": ", ".join(e["term"] for e in plain),
-                    "entry": None,
-                    "outcome": "answered",
-                    "tools_used": ["lookup_definition", "plain_term"],
-                }
-            return {
-                "term": None,
-                "entry": None,
-                "outcome": "held",
-                "reason_code": "NO_DEFINITION",
-                "tools_used": ["lookup_definition"],
-            }
-
-        e = table[term]
-
+    def emit_law(term: str, e: dict) -> None:
         _emit(
             "definition",
             agent="definition",
@@ -176,6 +151,45 @@ def build_definition(
             text=e["text"][:1500],
             broken=False,
         )
+
+    def plain_answer(plain: list[dict]) -> dict:
+        """사람이 쓴 풀이를 그대로 보인다(모델 없음)."""
+        _emit("token", agent="definition", source="template", text=plain_terms.render(plain))
+        return {
+            "term": ", ".join(e["term"] for e in plain),
+            "entry": None,
+            "outcome": "answered",
+            "tools_used": ["lookup_definition", "plain_term"],
+        }
+
+    async def n_lookup(s: DefState) -> dict:
+        q = s.get("question", "")
+        plain = plain_terms.asked(q)
+        table = terms() if not plain or any(e.get("law") for e in plain) else {}
+        if plain and not plain_terms.fresh(plain, table):
+            plain = []  # 법령 원문이 없거나 풀이를 쓴 뒤 바뀌었다: 원문으로 설명한다
+        if plain:
+            for e in plain:
+                if e.get("law"):
+                    emit_law(e["term"], table[e["term"]])
+            return plain_answer(plain)
+        term = find_term(q, table)
+
+        if term is None:
+            plain = plain_terms.find(q)
+            if plain:
+                return plain_answer(plain)
+            return {
+                "term": None,
+                "entry": None,
+                "outcome": "held",
+                "reason_code": "NO_DEFINITION",
+                "tools_used": ["lookup_definition"],
+            }
+
+        e = table[term]
+
+        emit_law(term, e)
 
         return {
             "term": term,
