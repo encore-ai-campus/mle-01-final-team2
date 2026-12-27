@@ -3,6 +3,8 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { GET as audit } from "@/app/api/admin/audit-logs/route";
+import { GET as changes } from "@/app/api/admin/changes/route";
 import { GET as reports } from "@/app/api/admin/reports/route";
 import { GET as reviews } from "@/app/api/admin/reviews/route";
 
@@ -26,6 +28,8 @@ describe("관리자 목록 필터 전달", () => {
   it.each([
     ["요건 검수 큐", "app/admin/reviews/page.tsx", reviews, "tier"],
     ["오류 제보", "app/admin/reports/page.tsx", reports, "status"],
+    ["감사 로그", "app/admin/audit/page.tsx", audit, "allowed"],
+    ["공고 변경", "app/admin/changes/page.tsx", changes, "state"],
   ] as const)("%s: 화면이 보내는 필터를 모두 API로 넘긴다", async (_name, file, get, must) => {
     const keys = sentByPage(file);
     expect(keys).toContain(must);

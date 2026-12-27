@@ -234,6 +234,117 @@ class ReportUpdatedResponse(BaseModel):
     report: ErrorReport
 
 
+# ---------- 감사 로그(GET /api/admin/audit-logs) ----------
+class AuditLogItem(BaseModel):
+    id: str
+    actor_id: str | None = Field(description="사용자 ID. 개발용 가짜 사용자면 null")
+    action: str
+    target_type: str | None
+    target_id: str | None = Field(description="공고·제보·작업 ID나 접근한 경로 틀")
+    allowed: bool = Field(description="false면 권한이 없어 거절한 접근")
+    created_at: str
+
+
+class AuditLogResponse(BaseModel):
+    total: int = Field(description="필터를 적용한 수")
+    items: list[AuditLogItem] = Field(description="최근 순")
+    actions: dict[str, str] = Field(description="행동 코드 → 화면 이름")
+    persistent: bool = Field(description="false면 서버 메모리에만 있다(로컬 개발). 서버를 끄면 사라진다")
+
+
+# ---------- 정정 공고 비교(GET /api/admin/changes) ----------
+ChangeState = Literal["STORED", "REVIEW_ONLY", "NONE"]
+
+
+class NoticeChangeItem(BaseModel):
+    notice_id: str
+    title: str | None
+    source_system: str | None
+    state: ChangeState = Field(description="STORED 이전 판 있음, REVIEW_ONLY 검수 당시 원문만 있음, NONE 이전 판 없음")
+    detected_at: str | None = Field(description="바뀐 것을 안 시각. 모르면 null")
+    versions: int = Field(description="남아 있는 이전 판 수")
+    changed: list[str] = Field(description="바뀐 항목의 화면 이름. 모르면 빈 목록")
+    is_open: bool
+
+
+class NoticeChangeListResponse(BaseModel):
+    total: int = Field(description="필터를 적용한 수")
+    counts: dict[str, int] = Field(description="상태별 수. 상태 필터는 적용하지 않는다")
+    states: dict[str, str] = Field(description="상태 코드 → 화면 이름")
+    items: list[NoticeChangeItem]
+    partial: bool = Field(description="true면 검수 큐를 읽지 못해 REVIEW_ONLY가 빠져 있다")
+
+
+class ChangeVersion(BaseModel):
+    version_id: str
+    detected_at: str
+    changed: list[str]
+
+
+class ChangeField(BaseModel):
+    label: str
+    old: str | None
+    new: str | None
+
+
+class ChangeConditionCell(BaseModel):
+    text: str
+    evidence: str
+
+
+class ChangeCondition(BaseModel):
+    change: Literal["SAME", "CHANGED", "REMOVED", "ADDED", "NOT_COMPARED"]
+    label: str
+    layer: Literal["form", "body"] = Field(description="form 신청 양식 항목, body 본문에서 읽은 조건")
+    old: ChangeConditionCell | None
+    new: ChangeConditionCell | None
+
+
+class ChangeTextLine(BaseModel):
+    op: Literal["same", "removed", "added", "skip"]
+    text: str
+    count: int = Field(description="skip이면 줄인 줄 수, 아니면 1")
+
+
+class ChangeVerdict(BaseModel):
+    verdict: Literal["ELIGIBLE", "NOT_ELIGIBLE", "NEEDS_CHECK"]
+    basic_met: bool
+    reasons: list[str] = Field(description="어긋나거나 모르는 조건의 이유. 두 개까지")
+
+
+class ChangeImpact(BaseModel):
+    name: str = Field(description="지어낸 대표 프로필 이름")
+    description: str
+    old: ChangeVerdict
+    new: ChangeVerdict
+    changed: bool
+
+
+class ChangeBasis(BaseModel):
+    old: str
+    new: str
+
+
+class NoticeChangeDetail(BaseModel):
+    notice_id: str
+    title: str | None
+    source_system: str | None
+    detail_url: str | None
+    state: ChangeState
+    detected_at: str | None
+    version_id: str | None
+    newer: str = Field(description="새 판이 무엇인지(지금 공고 또는 그다음 판)")
+    versions: list[ChangeVersion] = Field(description="최근 순")
+    fields: list[ChangeField]
+    conditions: list[ChangeCondition]
+    text: list[ChangeTextLine]
+    text_compared: bool = Field(description="false면 견줄 원문이 없다")
+    impact: list[ChangeImpact] = Field(description="견줄 수 없으면 빈 목록")
+    as_of: str | None = Field(description="두 판을 판정한 기준일")
+    basis: ChangeBasis | None = Field(description="본문 조건의 출처")
+    notes: list[str]
+
+
 # ---------- 요건 검수 큐 ----------
 class ReviewSummary(BaseModel):
     """목록 한 줄. 큐 행에 값이 없으면 null."""

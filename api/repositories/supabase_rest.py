@@ -99,6 +99,22 @@ class SupabaseRest:
                 return out
             start = end + 1
 
+    def page(self, table: str, columns: str = "*", filters: Mapping[str, str] | None = None, order: str | None = None,
+             offset: int = 0, limit: int = 50) -> tuple[list[dict], int]:
+        """한 쪽과 전체 건수. 필요한 만큼만 받는다(건수는 Content-Range로 온다)."""
+        params = {"select": columns, **(filters or {}), "offset": str(offset), "limit": str(limit)}
+        if order:
+            params["order"] = order
+        try:
+            r = self._send("get", table, params=params, headers={**self._h, "Prefer": "count=exact"})
+        except SupabaseError as e:
+            if e.status != 416 or offset == 0:
+                raise
+            return [], self.page(table, columns, filters, offset=0, limit=1)[1]  # 끝을 넘긴 쪽. 건수만 다시 받는다
+        rows = self._json(r, table)
+        total = (r.headers.get("content-range") or "").rpartition("/")[2]
+        return rows, int(total) if total.isdigit() else offset + len(rows)
+
     def insert(self, table: str, rows: list[dict], returning: bool = False) -> list[dict]:
         if not rows:
             return []

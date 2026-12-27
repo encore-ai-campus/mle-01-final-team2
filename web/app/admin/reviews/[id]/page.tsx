@@ -342,7 +342,12 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
           </>
         )}
       </div>
-      {review.stale_source && <div className="banner">검수한 뒤 원문이 바뀌었습니다. 근거를 다시 확인하고 검수 완료를 다시 눌러야 반영됩니다.</div>}
+      {review.stale_source && (
+        <div className="banner">
+          검수한 뒤 원문이 바뀌었습니다. 근거를 다시 확인하고 검수 완료를 다시 눌러야 반영됩니다.{" "}
+          <Link href={`/admin/changes/${encodeURIComponent(review.notice_id)}`}>바뀐 내용 비교하기</Link>
+        </div>
+      )}
 
       <div className="review-grid">
         <section className="panel">
