@@ -26,6 +26,7 @@ from tools.graphrag import gold_bridge, label_eval
 from tools.requirement_review_queue import make_id
 
 BAD, OK, BASIC, ASK, GUIDE = "미충족", "충족", "기본충족", "확인필요", "GUIDE"
+WISH = "WISH"  # 앞으로의 일·희망. 판정을 막지 않지만, 확인한 조건이 하나도 없으면 이것만으로 '충족'이라 하지 않는다
 TYPES = ["중소기업", "소기업", "소상공인", "중견기업", "대기업", "협동조합", "사회적협동조합", "소셜벤처기업"]
 CERTS = sorted(ev.CERTIFICATION_CHOICES)
 FIELD = {"region": "BUSINESS_LOCATION", "company_type": "BUSINESS_TYPE", "certification": "CERTIFICATION", "business_age_years": "BUSINESS_AGE",
@@ -160,7 +161,7 @@ def _now(c: dict) -> dict | None:
 
 
 def rows_of(row: dict, table: dict) -> tuple[list[dict], list[tuple[list[str], int]]]:
-    """(엔진 조건들, 갈래마다 (조건 번호, 그 가운데 앞쪽 공통 조건 수)). 엔진이 비교할 수 없는 조건은 앞에 '?'(직접 확인), '!'(근거 없음), '@'(제목에만 있는 지역)를 붙인다."""
+    """(엔진 조건들, 갈래마다 (조건 번호, 그 가운데 앞쪽 공통 조건 수)). 엔진이 비교할 수 없는 조건은 앞에 '?'(직접 확인), '!'(근거 없음), '@'(제목에만 있는 지역), '~'(앞으로의 일·희망)를 붙인다."""
     nid, text, title = row["notice_id"], row["source_text"], (row.get("notice_meta") or {}).get("title") or ""
     conds, tracks = {}, []
     for t in table["tracks"] or [{"conditions": []}]:
@@ -168,8 +169,10 @@ def rows_of(row: dict, table: dict) -> tuple[list[dict], list[tuple[list[str], i
         for n, c in enumerate(table["common"] + t["conditions"]):
             if n == len(table["common"]):
                 shared = len(dict.fromkeys(ids))
+            wish = "~" + c["quote"] if c["when"] == "future_or_wish" else None
             c = _now(c)
             if c is None:
+                ids += [wish] if wish else []
                 continue
             at = _anchor(text, c["quote"])
             ops = _number(c) if c["kind"] in UNIT else [("IN", c["values"])] if c["values"] else [("IN", ["예비창업자"])] if c["kind"] == "pre_founder_only" else []
@@ -247,9 +250,11 @@ class Judge:
         home = {p.region, *label_eval.rg().ancestors(p.region)} if p.region else set()
 
         def note(i: str) -> str:
-            return TITLE_NOTE if i[0] == "@" else i[1:] if i[0] in "?!" else got[i].reason if i in got else i
+            return TITLE_NOTE if i[0] == "@" else i[1:] if i[0] in "?!~" else got[i].reason if i in got else i
 
         def state(i: str) -> str:
+            if i[0] == "~":
+                return WISH
             if i[0] == "@":  # 본문에는 지역 제한이 없다. 다르면 탈락도 통과도 아니고 확인 필요다(사용자 결정 2026-12-24)
                 return ev.SAT if home & set(i[1:].split("|")) else ev.UNK
             if i[0] in "?!":
@@ -262,14 +267,20 @@ class Judge:
                 return ev.UNK
             return GUIDE if c.status == ev.UNK and "중소기업 예정" in c.reason else c.status
         each = [[state(i) for i in t] for t in tracks]
+        wished = False
         s = [track_state(x) for x in each]
 
         def shown(ns: list[int]) -> list[dict]:
-            seen = {i: y for n in ns for i, y in zip(tracks[n], each[n])}
-            return [{"id": i, "status": ev.UNK if y == GUIDE else y, "check": y == GUIDE, "attribute": got[i].attribute if i in got else "region" if i[0] == "@" else "other",
+            seen = {i: y for n in ns for i, y in zip(tracks[n], each[n]) if y != WISH or wished}
+            return [{"id": i, "status": ev.UNK if y in (GUIDE, WISH) else y, "check": y in (GUIDE, WISH), "attribute": got[i].attribute if i in got else "region" if i[0] == "@" else "other",
                      "reason": note(i), "evidence": got[i].evidence if i in got else "" if i[0] == "@" else i[1:], "path": got[i].path if i in got else None} for i, y in seen.items()]
         if ev.SAT in s:
-            return (*((OK, []) if complete else (BASIC, ["공고 원문에서 다른 조건이 더 있는지 확인"])), shown([s.index(ev.SAT)]))
+            passed = [n for n, v in enumerate(s) if v == ev.SAT]
+            best = next((n for n in passed if ev.SAT in each[n] or WISH not in each[n]), None)
+            if best is None:  # '~ 부품 관련 수요기업'처럼 앞으로의 일만 적힌 갈래: 확인한 것이 없으므로 그 문구를 직접 확인하게 한다(2026-12-27)
+                wished = True
+                return BASIC, [note(i) for i in tracks[passed[0]]], shown(passed[:1])
+            return (*((OK, []) if complete else (BASIC, ["공고 원문에서 다른 조건이 더 있는지 확인"])), shown([best]))
         off = any(got[i].status == ev.UNSAT for t in tracks for i in t if i in got)  # 인원·유형처럼 탈락으로 확정하지 않은 어긋남도 센다
         for j, ((t, n), x, v) in enumerate(zip(table, each, s)):  # 다른 갈래가 어긋났으면, 제 조건이 하나도 확인되지 않은 예외 갈래만으로는 통과시키지 않는다
             if v == GUIDE and (ev.SAT in x[n:] or not off):

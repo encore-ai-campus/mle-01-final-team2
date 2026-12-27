@@ -222,7 +222,8 @@ class TestAgent(unittest.TestCase):
         self.assertLess(k.index("verdict"), k.index("token"))
         self.assertLess(k.index("requirement"), k.index("token"))
         text = "".join(e["text"] for e in ev if e["type"] == "token")
-        self.assertIn("[KSTARTUP:1#age]", text)  # 평가 결과에 있는 조건 id만 인용
+        self.assertIn("만 39세 이하", text)  # 공고 문구로 설명하고
+        self.assertNotIn("KSTARTUP:1#age", text)  # 내부 조건 번호는 보이지 않는다
         done = ev[-1]
         self.assertEqual(done["type"], "done")
         self.assertEqual(done["outcome"], "answered")

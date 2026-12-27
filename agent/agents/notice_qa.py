@@ -1271,7 +1271,30 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
     async def n_pass_hits(s: QAState) -> dict:
         """single: 모델 판정 없이 검색 결과를 답변 모델에 넘긴다(공고 다양성은 v2와 같게). 판정은 답변 모델이 한다."""
         rel = _diverse(list(s.get("hits", [])), MAX_CONTEXT)
-        return {"relevant": rel, "grade_method": "answer_model", "tools_used": ["pass_hits"]}
+        new = await _asked_sections(s, rel)
+        return {"relevant": new + rel, "grade_method": "answer_model", "tools_used": ["pass_hits", *(["add_asked_section"] if new else [])]}
+
+    async def _asked_sections(s: QAState, rel: list[dict]) -> list[dict]:
+        """공고 하나를 지목해 '지원 내용이 뭐야?'처럼 물었는데 그 구역이 검색 상위에 없으면 공고에서 찾아 더한다(최대 2개, 2026-12-27).
+        짧은 질문은 '지원'·'접수'가 되풀이되는 기간·선정 구역에 밀려, 답이 있는 구역을 못 본 모델이 답을 보류했다."""
+        if not rel or len(set(s.get("notice_ids") or [])) != 1:  # 검색 장애·0건은 기존 대체 경로가 맡는다
+            return []
+        have, pool, new = [c for h in rel for c in context_chunks(h)], None, []
+        for it in detect_intents(s.get("question", "")):
+            secs, kw = next((x[3], x[4]) for x in QA_INTENTS if x[0] == it)
+            fits = lambda c: c["section"].split("@")[0] in secs and kw.search(c.get("text") or "")  # noqa: B023, E731
+            if len(new) == 2 or any(map(fits, [*have, *new])):
+                continue
+            pool = _intent_pool(s) if pool is None else pool
+            cands = [c for c in pool if fits(c)]
+            if cands:
+                new.append(min(cands, key=lambda c: secs.index(c["section"].split("@")[0])))  # noqa: B023
+        hits = [{"chunk": c, "score": 0.0} for c in new]
+        if hits and chunk_check_enabled():
+            hits, _, _ = await screen_suspicious(router, hits)
+        if hits:  # 검색 결과 밖의 구역도 화면이 인용을 보이도록 낸다
+            _emit("retrieval", agent="notice_qa", query=s.get("question", ""), rewritten=False, mode="intent", scope=1, chunks=[_chunk_view(h) for h in hits])
+        return hits
 
     async def n_use_ambiguous(s: QAState) -> dict:
         _emit("banner", code="EVIDENCE_WEAK", text="질문에 딱 맞는 원문 구역을 찾지 못해 관련성이 일부 있는 구역으로 답합니다.")
