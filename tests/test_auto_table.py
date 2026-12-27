@@ -158,3 +158,29 @@ def test_checked_condition_or_no_condition_keeps_full_pass():
     assert verdict(text, table(tracks=[[wish], [BUSAN]])) == "충족"  # 확인한 갈래가 있으면 그 갈래로 통과
     assert verdict(text, table(tracks=[[wish], [BUSAN]]), "대구광역시") == "기본충족"
     assert verdict("사업자등록을 한 기업", table([c("other", "사업자등록을 한 기업", when="formality")])) == "충족"
+
+
+# ---------- 본사가 다른 지역이어도 공장·지점이 있으면 되는 공고(128401, 2026-12-27) ----------
+BRANCH = ["강원특별자치도에 본사를 두거나, 본사가 미 운용중인 지역(서울, 세종)에 있으면서 강원특별자치도에 연구소 또는 공장이 있는 기업",
+          "강원특별자치도 소재 기업 ※ 본점이 강원특별자치도 외 지역이라도 분점, 지점이 강원특별자치도 소재이면 인정",
+          "강원특별자치도 소재 기업 (단, 본사가 타 지역에 위치한 강원 관내 '종된 사업장' 포함)"]
+
+
+@pytest.mark.parametrize("text", BRANCH)
+def test_head_office_elsewhere_with_a_local_site_asks(text):
+    t = table([c("region", "강원특별자치도", ["강원특별자치도"])])
+    v, why = judge(text, t, "서울특별시")
+    assert v == "확인필요" and "공장" in why[0]
+    assert verdict(text, t, "강원특별자치도") == "충족"
+
+
+def test_local_site_exception_does_not_excuse_business_age():
+    text = BRANCH[0] + ". 업력 7년 이하"
+    t = table([c("region", "강원특별자치도", ["강원특별자치도"]), c("business_age_years", "업력 7년 이하", high=7)])
+    assert verdict(text, t, "서울특별시", business_age_years=12) == "미충족"
+
+
+@pytest.mark.parametrize("text", ["부산광역시 소재 기업. 본사가 타 지역인 경우 지점이 있어도 제외", "부산광역시에 본사 또는 공장이 있는 기업",
+                                  "부산광역시 소재 기업. 선정 뒤 본사를 다른 지역으로 옮기면 지원금 환수"])
+def test_other_region_still_rejected_without_the_exception(text):
+    assert verdict(text, table([c("region", "부산광역시", ["부산광역시"])]), "서울특별시") == "미충족"

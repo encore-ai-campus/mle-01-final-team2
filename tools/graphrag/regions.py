@@ -3,7 +3,8 @@
 - 간선은 하위 -> 상위 방향이다(성동구 -> 서울 -> 전국, H1).
 - 행정 계층은 `WITHIN`(N:1, 일반구 -> 시 -> 시도 -> 전국)만 쓴다. 묶음·권역 소속은 `MEMBER_OF`(N:M, 구성 지역 -> 묶음)로 나눈다(H13).
   행정개편으로 사라진 명칭과 공고가 정의한 권역은 '중간 묶음 개념'으로 둔다(H11, H12).
-  묶음 구성원은 data/ref/region_groups.json에 있고 reviewed=false이면 미검수 값이다.
+  묶음 구성원은 data/ref/region_groups.json에 있고 reviewed=false이면 미검수 값이다. 다만 행정개편 묶음(전남(구)·광주(구))은
+  구성원이 코드표의 폐지된 시도에 속했던 시·군·구와 정확히 같으면 검수한 것으로 본다(`_matches_old_sido`, 2026-12-27 팀장 결정).
 - 지역 코드표는 data/사전/지역_코드표.csv(318행: 팀 234 + 누락 12 + 일반구 39 + 폐지 33)를 쓴다. 파일의 ID는 `KR:REGION:{코드}`이므로
   팀 형식 `REGION:{코드}`로 바꿔 읽는다. 폐지 지역은 계층·이름 조회에 쓰지 않고 `retired`와 `successors`(SUCCEEDED_BY 후보)로만 둔다(H14).
 - 예전 팀 코드표(data/ref/regions_jscode20260701.json, 234개)도 경로를 직접 주면 읽을 수 있다.
@@ -80,13 +81,23 @@ class RegionGraph:
                 taken = {m for o in self.groups.values() if o["members"] != "__REST__" and o["parent"] == g["parent"] for m in o["members"]}
                 members = [c for c in children_of_parent.get(g["parent"], []) if c not in taken]
                 g["members"] = members
-            self.nodes[gid] = {"region_id": gid, "level": "GROUP", "name": g["label"], "reviewed": g["reviewed"], "kind": g["kind"]}
+            self.nodes[gid] = {"region_id": gid, "level": "GROUP", "name": g["label"], "reviewed": g["reviewed"] or self._matches_old_sido(g), "kind": g["kind"]}
             self._link(gid, g["parent"], MEMBER, "GROUP_PARENT")
             for m in members:
                 self._link(m, gid, MEMBER, "GROUP_MEMBER")
         self.sido_abbr: dict[str, str] = groups["sido_abbreviations"]
         self.legacy_abbr: dict[str, str] = groups["legacy_abbreviations"]
         self._closure: dict[str, dict[str, int]] = {}
+
+    def _matches_old_sido(self, group: dict) -> bool:
+        """행정개편 묶음의 구성원이 폐지된 시도 하나의 시·군·구가 지금 이어진 코드와 모두 같은가."""
+        if group["kind"] != "ADMIN_REORG":
+            return False
+        old: dict[str, set[str]] = {}
+        for r in self.retired.values():
+            if r["level"] == "SIGUNGU" and r["parent_region_id"] in self.retired:
+                old.setdefault(r["parent_region_id"], set()).update(r["successor_ids"])
+        return set(group["members"]) in old.values()
 
     def _link(self, child: str, parent: str, relation: str, basis: str) -> None:
         self.parents.setdefault(child, []).append((parent, relation))

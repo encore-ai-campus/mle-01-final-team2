@@ -250,10 +250,10 @@ class ConditionTests(unittest.TestCase):
     def test_region_nationwide(self):
         self.assertEqual(evaluate_condition(region_cond("REGION:NATIONWIDE"), Profile(), RG).status, SAT)
 
-    def test_legacy_gwangju_unreviewed_group_is_unknown(self):
+    def test_legacy_gwangju_reviewed_group_decides(self):
         r = evaluate_condition(region_cond("REGION_GROUP:GWANGJU_OLD"), Profile(region="REGION:1227000000"), RG)
-        self.assertEqual(r.status, UNK)  # A-6 ②: 미검수 묶음은 검수 전 UNKNOWN
-        self.assertIn("unreviewed_group", r.flags)
+        self.assertEqual(r.status, SAT)  # 2026-12-27 옛 행정 코드로 구성원 검수
+        self.assertNotIn("unreviewed_group", r.flags)
         r2 = evaluate_condition(region_cond("REGION_GROUP:GWANGJU_OLD"), Profile(region="REGION:1211000000"), RG)  # 목포시
         self.assertEqual(r2.status, UNSAT)
 
@@ -718,8 +718,8 @@ class RuleOptionTests(unittest.TestCase):
         n = self.n(age_cond("예비창업자,1년미만,3년미만"))
         self.assertEqual(self.ev(n, Profile(business_age_years=8))["verdict"], NOT_ELIGIBLE)
         self.assertEqual(self.ev(n, Profile(business_age_years=8), a3_pre_founder_missing_with_age="unknown")["verdict"], NEEDS_CHECK)
-        g = self.n(region_cond("REGION_GROUP:GWANGJU_OLD"))
-        south = Profile(region="REGION:1227000000")
+        g = self.n(region_cond("REGION_GROUP:GYEONGSANG"))  # 아직 검수하지 않은 묶음
+        south = Profile(region="REGION:2600000000")
         self.assertEqual(self.ev(g, south)["conditions"][0].status, UNK)  # A-6 ② 기본값
         self.assertEqual(self.ev(g, south, a6_unreviewed_group="flag")["conditions"][0].status, SAT)
 
