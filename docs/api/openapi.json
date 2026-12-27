@@ -103,6 +103,22 @@
       "title": "Email Enabled",
       "type": "boolean"
      },
+     "new_notice_frequency": {
+      "anyOf": [
+       {
+        "enum": [
+         "daily",
+         "weekly"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "새 공고 알림 주기. 보내지 않으면 지금 값을 둔다",
+      "title": "New Notice Frequency"
+     },
      "new_notices": {
       "default": false,
       "title": "New Notices",
@@ -154,6 +170,22 @@
       "title": "Email Enabled",
       "type": "boolean"
      },
+     "new_notice_frequency": {
+      "anyOf": [
+       {
+        "enum": [
+         "daily",
+         "weekly"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "새 공고 알림 주기: 매일 / 주 1회(월요일). null이면 아직 고를 수 없다(매일 보낸다)",
+      "title": "New Notice Frequency"
+     },
      "new_notices": {
       "title": "New Notices",
       "type": "boolean"
@@ -174,6 +206,7 @@
      "email_enabled",
      "deadline_days",
      "new_notices",
+     "new_notice_frequency",
      "condition_id",
      "consent_at",
      "updated_at",
@@ -1001,6 +1034,154 @@
      "meta"
     ],
     "title": "ClarifyResponse",
+    "type": "object"
+   },
+   "Company": {
+    "properties": {
+     "address": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "시·군·구까지",
+      "title": "Address"
+     },
+     "as_of": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "이 값이 마지막으로 공개된 날",
+      "title": "As Of"
+     },
+     "employees": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Employees"
+     },
+     "established_on": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "법인 설립일. 사업 개시일과 다를 수 있다",
+      "title": "Established On"
+     },
+     "industry": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Industry"
+     },
+     "is_sme": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "중소기업 여부. 중소기업확인서가 있다는 뜻은 아니다",
+      "title": "Is Sme"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "region": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "지역 개념 ID. 주소로 정하지 못하면 null",
+      "title": "Region"
+     }
+    },
+    "required": [
+     "name",
+     "address",
+     "region",
+     "established_on",
+     "employees",
+     "is_sme",
+     "industry",
+     "as_of"
+    ],
+    "title": "Company",
+    "type": "object"
+   },
+   "CompanySearchIn": {
+    "properties": {
+     "name": {
+      "description": "법인 이름",
+      "maxLength": 50,
+      "minLength": 2,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "CompanySearchIn",
+    "type": "object"
+   },
+   "CompanySearchOut": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Company"
+      },
+      "title": "Items",
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "CompanySearchOut",
+    "type": "object"
+   },
+   "CompanyStatus": {
+    "properties": {
+     "enabled": {
+      "description": "키(CORP_INFO_API_KEY)가 있어 쓸 수 있는지. 아니면 화면에서 숨긴다",
+      "title": "Enabled",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "CompanyStatus",
     "type": "object"
    },
    "ConceptListResponse": {
@@ -6119,6 +6300,134 @@
     "title": "PathInputStep",
     "type": "object"
    },
+   "PeerCategory": {
+    "properties": {
+     "industry_total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "그중 고른 업종이 적힌 공고 수. 업종을 고르지 않으면 null",
+      "title": "Industry Total"
+     },
+     "name": {
+      "description": "지원 분야(원천 대분류)",
+      "title": "Name",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "total",
+     "industry_total"
+    ],
+    "title": "PeerCategory",
+    "type": "object"
+   },
+   "PeerIndustry": {
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "label"
+    ],
+    "title": "PeerIndustry",
+    "type": "object"
+   },
+   "PeerNoticesResponse": {
+    "description": "같은 업종·지역 기업이 볼 만한 모집 중 공고. 공고 수만 센다. 신청·선정 실적이 아니다.",
+    "properties": {
+     "categories": {
+      "items": {
+       "$ref": "#/components/schemas/PeerCategory"
+      },
+      "title": "Categories",
+      "type": "array"
+     },
+     "industries": {
+      "description": "고를 수 있는 업종",
+      "items": {
+       "$ref": "#/components/schemas/PeerIndustry"
+      },
+      "title": "Industries",
+      "type": "array"
+     },
+     "industry_total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "그중 제목이나 대상에 고른 업종이 적힌 공고 수",
+      "title": "Industry Total"
+     },
+     "region_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "거른 시도 이름. 지역을 주지 않으면 null",
+      "title": "Region Label"
+     },
+     "soon": {
+      "description": "그중 마감이 가까운 몇 건",
+      "items": {
+       "$ref": "#/components/schemas/NoticeSummary"
+      },
+      "title": "Soon",
+      "type": "array"
+     },
+     "soon_days": {
+      "title": "Soon Days",
+      "type": "integer"
+     },
+     "soon_total": {
+      "description": "soon_days일 안에 마감하는 공고 수(업종을 골랐으면 그 업종만)",
+      "title": "Soon Total",
+      "type": "integer"
+     },
+     "total": {
+      "description": "지역으로 거른 모집 중 공고 수(전국·지역 모름 포함)",
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "region_label",
+     "industries",
+     "total",
+     "industry_total",
+     "categories",
+     "soon_days",
+     "soon_total",
+     "soon"
+    ],
+    "title": "PeerNoticesResponse",
+    "type": "object"
+   },
    "PeriodStatus": {
     "properties": {
      "closed": {
@@ -10979,6 +11288,147 @@
     ]
    }
   },
+  "/api/company-info": {
+   "get": {
+    "operationId": "status_api_company_info_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CompanyStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Status",
+    "tags": [
+     "company"
+    ]
+   }
+  },
+  "/api/company-info/search": {
+   "post": {
+    "description": "회사명으로 후보를 찾는다(최대 10곳). 없으면 items=[].",
+    "operationId": "search_company_api_company_info_search_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CompanySearchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CompanySearchOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Search Company",
+    "tags": [
+     "company"
+    ]
+   }
+  },
   "/api/concepts": {
    "get": {
     "description": "입력 폼용 지역 목록. 그래프가 없거나 닿지 않으면 내장 지역 사전을 쓴다.",
@@ -12970,6 +13420,110 @@
      }
     },
     "summary": "List Notices",
+    "tags": [
+     "notices"
+    ]
+   }
+  },
+  "/api/notices/peers": {
+   "get": {
+    "description": "같은 업종·지역 기업이 볼 만한 모집 중 공고의 분야별 개수와 마감 임박 공고. 신청·선정 실적이 아니다.",
+    "operationId": "get_peer_notices_api_notices_peers_get",
+    "parameters": [
+     {
+      "description": "지역 개념 ID",
+      "in": "query",
+      "name": "region",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 40,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "지역 개념 ID",
+       "title": "Region"
+      }
+     },
+     {
+      "description": "업종 열쇠(응답의 industries). 저장하지 않는다",
+      "in": "query",
+      "name": "industry",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 20,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "업종 열쇠(응답의 industries). 저장하지 않는다",
+       "title": "Industry"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PeerNoticesResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Peer Notices",
     "tags": [
      "notices"
     ]

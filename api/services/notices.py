@@ -147,6 +147,18 @@ class NoticeService:
             score += 3
         return score
 
+    def _in_region(self, rows, region: str | None) -> tuple:
+        """그 시도에서 볼 수 있는 공고와 뺀 수. 모르는 지역 ID면 InvalidRegion."""
+        if not region:
+            return rows, 0
+        from tools.graphrag.region_filter import is_other_region, sido_of
+
+        if self._rg is None or (region not in self._rg.nodes and region != "REGION:NATIONWIDE"):
+            raise InvalidRegion(region)
+        sidos = sido_of(region, self._rg)
+        kept = [n for n in rows if not is_other_region(n, sidos, self._rg)]
+        return kept, len(rows) - len(kept)
+
     def list(self, q: str | None, source: str | None, include_closed: bool, page: int, size: int, region: str | None = None,
              deadline_within_days: int | None = None, sort: str = "deadline", include_text: bool = False) -> NoticeListResponse:
         rows = self._engine.notices
@@ -155,15 +167,7 @@ class NoticeService:
             rows = [n for n in rows if getattr(self._engine, "is_listed", self._engine.is_open)(n)]  # 같은 공고 중복 등록은 하나만
         if source:                                                 # ② 출처
             rows = [n for n in rows if n["source"] == source.upper()]
-        excluded = 0
-        if region:                                                 # ③ 지역: 그 시도 공고 + 전국·지역 모름 공고(결정 C-6 ②)
-            from tools.graphrag.region_filter import is_other_region, sido_of
-
-            if self._rg is None or (region not in self._rg.nodes and region != "REGION:NATIONWIDE"):
-                raise InvalidRegion(region)
-            sidos = sido_of(region, self._rg)
-            kept = [n for n in rows if not is_other_region(n, sidos, self._rg)]
-            excluded, rows = len(rows) - len(kept), kept
+        rows, excluded = self._in_region(rows, region)             # ③ 지역: 그 시도 공고 + 전국·지역 모름 공고(결정 C-6 ②)
         if deadline_within_days is not None:                       # ④ 마감 임박: 오늘~N일 안에 마감
             rows = [n for n in rows if (d := self._d_day(n.get("deadline"))) is not None and 0 <= d <= deadline_within_days]
         scores: dict[str, int] = {}
@@ -199,6 +203,19 @@ class NoticeService:
         start = (page - 1) * size                                  # ⑦ 페이지
         items = [self._summary(n) for n in rows[start:start + size]]
         return NoticeListResponse(items=items, page=page, size=size, total=len(rows), excluded_other_region=excluded)
+
+    def peers(self, region: str | None, industry: str | None) -> dict:
+        """같은 업종·지역 기업이 볼 만한 모집 중 공고: 분야별 개수와 마감 임박(api/services/industry_board.py)."""
+        from tools.graphrag.region_filter import short_name, sido_of
+
+        from .industry_board import INDUSTRIES, SOON_DAYS, board
+
+        rows = [n for n in self._engine.notices if getattr(self._engine, "is_listed", self._engine.is_open)(n)]
+        rows, _ = self._in_region(rows, region)
+        label = "·".join(short_name(x, self._rg) for x in sorted(sido_of(region, self._rg))) if region and region != "REGION:NATIONWIDE" else None
+        out = board(rows, industry, self._d_day)
+        return {**out, "region_label": label, "soon_days": SOON_DAYS, "soon": [self._summary(n) for n in out["soon"]],
+                "industries": [{"key": k, "label": name} for k, (name, _) in INDUSTRIES.items()]}
 
     def _sections_of(self, notice_id: str) -> list[dict]:
         if self._chunks is None:  # 청크 3만여 개를 공고별로 한 번만 묶어 둔다

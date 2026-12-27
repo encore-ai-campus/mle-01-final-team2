@@ -92,6 +92,13 @@ class TestNotices(unittest.TestCase):
     def test_detail_closed_notice_still_viewable(self):
         self.assertFalse(self.c.get("/api/notices/KSTARTUP:4").json()["is_open"])
 
+    def test_peers(self):
+        d = self.c.get("/api/notices/peers", params={"industry": "manufacturing"}).json()
+        self.assertEqual((d["total"], d["industry_total"], d["region_label"], d["soon"]), (3, 0, None, []))  # 마감 공고는 세지 않는다
+        self.assertIn("manufacturing", [x["key"] for x in d["industries"]])
+        r = self.c.get("/api/notices/peers", params={"industry": "없음"})
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]["code"]), (422, "INVALID_INDUSTRY"))
+
     def test_detail_not_found(self):
         r = self.c.get("/api/notices/X:1")
         self.assertEqual((r.status_code, r.json()["detail"]["error"]["code"]), (404, "NOT_FOUND"))

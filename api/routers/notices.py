@@ -11,8 +11,9 @@ from ..core.errors import api_error, guard_text
 from ..dependencies import get_eligibility_service, get_notice_service, get_response_meta
 from ..dependencies.auth import CurrentUser, get_current_user
 from ..schemas.common import ResponseMeta
-from ..schemas.notices import NoticeDetail, NoticeListResponse, NoticeRelatedResponse, NoticeSpansResponse
+from ..schemas.notices import NoticeDetail, NoticeListResponse, NoticeRelatedResponse, NoticeSpansResponse, PeerNoticesResponse
 from ..services.eligibility import EligibilityService
+from ..services.industry_board import INDUSTRIES
 from ..services.notices import InvalidRegion, NoticeService
 
 router = APIRouter(prefix="/api", tags=["notices"])
@@ -38,6 +39,19 @@ def list_notices(q: str | None = Query(default=None, max_length=100), source: st
     except InvalidRegion:
         raise api_error(422, "INVALID_REGION", "알 수 없는 지역 ID입니다.", region=region) from None
     return res.model_copy(update={"meta": meta})
+
+
+@router.get("/notices/peers", response_model=PeerNoticesResponse)
+def get_peer_notices(region: str | None = Query(default=None, max_length=40, description="지역 개념 ID"),
+                     industry: str | None = Query(default=None, max_length=20, description="업종 열쇠(응답의 industries). 저장하지 않는다"),
+                     user: CurrentUser = Depends(get_current_user), service: NoticeService = Depends(get_notice_service)) -> dict:
+    """같은 업종·지역 기업이 볼 만한 모집 중 공고의 분야별 개수와 마감 임박 공고. 신청·선정 실적이 아니다."""
+    if industry and industry not in INDUSTRIES:
+        raise api_error(422, "INVALID_INDUSTRY", "고를 수 없는 업종입니다.")
+    try:
+        return service.peers(region or None, industry or None)
+    except InvalidRegion:
+        raise api_error(422, "INVALID_REGION", "알 수 없는 지역 ID입니다.", region=region) from None
 
 
 @router.get("/notices/{notice_id}", response_model=NoticeDetail)
