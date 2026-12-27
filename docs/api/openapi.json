@@ -1235,6 +1235,105 @@
     "title": "ConfiguredStores",
     "type": "object"
    },
+   "ConsentIn": {
+    "properties": {
+     "privacy": {
+      "description": "[필수] 개인정보 수집·이용",
+      "title": "Privacy",
+      "type": "boolean"
+     },
+     "store_conversations": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "[선택] 상담 이력을 계정에 저장. 보내지 않으면 그대로 둔다",
+      "title": "Store Conversations"
+     },
+     "terms": {
+      "description": "[필수] 서비스 이용 안내",
+      "title": "Terms",
+      "type": "boolean"
+     },
+     "version": {
+      "description": "화면에 보여 준 글의 판. 지금 판과 다르면 409",
+      "maxLength": 40,
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "terms",
+     "privacy",
+     "version"
+    ],
+    "title": "ConsentIn",
+    "type": "object"
+   },
+   "ConsentResponse": {
+    "description": "동의한 적이 없으면 모두 false, agreed_version은 null.",
+    "properties": {
+     "agreed_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "마지막으로 동의한 글의 판",
+      "title": "Agreed Version"
+     },
+     "current_version": {
+      "description": "지금 안내 글의 판",
+      "title": "Current Version",
+      "type": "string"
+     },
+     "privacy": {
+      "title": "Privacy",
+      "type": "boolean"
+     },
+     "required": {
+      "description": "필수 동의를 받아야 하는지(동의 전이거나 안내 글이 바뀜)",
+      "title": "Required",
+      "type": "boolean"
+     },
+     "store_conditions": {
+      "title": "Store Conditions",
+      "type": "boolean"
+     },
+     "store_conversations": {
+      "description": "상담 이력을 계정에 저장할지",
+      "title": "Store Conversations",
+      "type": "boolean"
+     },
+     "store_documents": {
+      "title": "Store Documents",
+      "type": "boolean"
+     },
+     "terms": {
+      "title": "Terms",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "required",
+     "current_version",
+     "agreed_version",
+     "terms",
+     "privacy",
+     "store_conditions",
+     "store_conversations",
+     "store_documents"
+    ],
+    "title": "ConsentResponse",
+    "type": "object"
+   },
    "DataFreshness": {
     "properties": {
      "loaded": {
@@ -3772,6 +3871,209 @@
     "title": "LastRun",
     "type": "object"
    },
+   "LinkedNotice": {
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "지원 분야(원천 대분류)",
+      "title": "Category"
+     },
+     "d_day": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "마감까지 남은 날(기준일=판정 기준일). 0=오늘 마감, 음수=지남, 마감일 없으면 null",
+      "title": "D Day"
+     },
+     "deadline": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "마감일 YYYY-MM-DD. 없으면 상시·예산 소진 시 등",
+      "title": "Deadline"
+     },
+     "detail_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "원천 상세 페이지",
+      "title": "Detail Url"
+     },
+     "fetched_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "수집 시각",
+      "title": "Fetched At"
+     },
+     "is_open": {
+      "description": "모집 중 여부(기준일 기준)",
+      "title": "Is Open",
+      "type": "boolean"
+     },
+     "kind": {
+      "description": "뒤 공고 제목에 적힌 표시: 정정·변경 / 기간 연장 / 재공고 / 추가 모집. DUPLICATE=같은 공고를 다시 올림, UMBRELLA=통합 공고",
+      "enum": [
+       "CORRECTED",
+       "EXTENDED",
+       "REPOSTED",
+       "ADDITIONAL",
+       "DUPLICATE",
+       "UMBRELLA"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "notice_id": {
+      "description": "공고 ID (예: BIZINFO:PBLN_000000000128083)",
+      "title": "Notice Id",
+      "type": "string"
+     },
+     "organization": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "소관 기관",
+      "title": "Organization"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "게시 시각(기업마당). K-Startup은 없어 null",
+      "title": "Published At"
+     },
+     "region_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "공고 지역 표시 이름: 전국 / 서울 / 대구·경북 …. 모르면 null",
+      "title": "Region Label"
+     },
+     "region_scope": {
+      "anyOf": [
+       {
+        "enum": [
+         "NATIONWIDE",
+         "SIDO",
+         "UNKNOWN"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "NATIONWIDE=전국(전 시도 태그), SIDO=특정 시도, UNKNOWN=지역 정보 없음",
+      "title": "Region Scope"
+     },
+     "region_sido_ids": {
+      "default": [],
+      "description": "공고 시도 개념 ID(region_scope=SIDO일 때)",
+      "items": {
+       "type": "string"
+      },
+      "title": "Region Sido Ids",
+      "type": "array"
+     },
+     "related_group_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "비슷한 공고 묶음 ID(차수·추가 모집 등). GET /api/notices/{id}/related",
+      "title": "Related Group Id"
+     },
+     "source_system": {
+      "description": "출처: BIZINFO / KSTARTUP / SMES24",
+      "title": "Source System",
+      "type": "string"
+     },
+     "support_amount_max": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "지원 내용 글에서 어림한 최대 지원 금액(원). 못 읽으면 null. 정렬·표시용, 판정에 안 씀",
+      "title": "Support Amount Max"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "지원 대상 원문(기업마당 지원 대상 분류 / K-Startup 신청 대상 목록)",
+      "title": "Target"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "notice_id",
+     "source_system",
+     "title",
+     "is_open",
+     "kind"
+    ],
+    "title": "LinkedNotice",
+    "type": "object"
+   },
    "LiveResponse": {
     "properties": {
      "status": {
@@ -4584,6 +4886,138 @@
     "title": "NoticeFormsResponse",
     "type": "object"
    },
+   "NoticeLinksOut": {
+    "description": "통합공고(F6.3)와 앞뒤 공고(F6.4). 포털이 준 연결이 아니라 데이터에 적힌 값으로 이은 것이다(api/services/notice_links.py).",
+    "properties": {
+     "children": {
+      "description": "이 통합 공고 이름을 제목에 적은 모집 중 세부사업 공고",
+      "items": {
+       "$ref": "#/components/schemas/NoticeSummary"
+      },
+      "title": "Children",
+      "type": "array"
+     },
+     "edited_on": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "포털에 올린 날보다 뒤에 고친 기록이 있으면 그 날짜(기업마당만)",
+      "title": "Edited On"
+     },
+     "following": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LinkedNotice"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "이 공고 뒤에 나온 정정·연장·재공고·추가 모집 공고"
+     },
+     "is_umbrella": {
+      "description": "제목에 '통합 공고'라고 적혀 세부사업 여러 개를 담은 공고인지",
+      "title": "Is Umbrella",
+      "type": "boolean"
+     },
+     "mark": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "이 공고 제목에 적힌 표시(kind와 같은 값). 없으면 null",
+      "title": "Mark"
+     },
+     "parent": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LinkedNotice"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "제목 괄호에 이름이 적힌 상위 통합 공고"
+     },
+     "previous": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LinkedNotice"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "이 공고가 고치거나 이어받은 바로 앞 공고"
+     },
+     "program_items": {
+      "description": "그중 모집 중인 공고. 마감 가까운 순 10건까지",
+      "items": {
+       "$ref": "#/components/schemas/NoticeSummary"
+      },
+      "title": "Program Items",
+      "type": "array"
+     },
+     "program_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "K-Startup이 준 통합공고 사업 이름",
+      "title": "Program Name"
+     },
+     "program_open": {
+      "description": "그중 모집 중인 공고 수",
+      "title": "Program Open",
+      "type": "integer"
+     },
+     "program_total": {
+      "description": "같은 통합공고 사업의 다른 공고 수(마감 포함)",
+      "title": "Program Total",
+      "type": "integer"
+     },
+     "same_as": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LinkedNotice"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "같은 공고가 다른 번호로 다시 올라왔을 때 지금 목록에 보이는 쪽"
+     }
+    },
+    "required": [
+     "mark",
+     "previous",
+     "following",
+     "same_as",
+     "is_umbrella",
+     "parent",
+     "children",
+     "program_name",
+     "program_total",
+     "program_open",
+     "program_items",
+     "edited_on"
+    ],
+    "title": "NoticeLinksOut",
+    "type": "object"
+   },
    "NoticeListResponse": {
     "properties": {
      "excluded_other_region": {
@@ -4664,7 +5098,7 @@
     "type": "object"
    },
    "NoticeRelatedResponse": {
-    "description": "N-04 비슷한 공고(같은 related_group_id). 묶음이 없으면 items=[]·related_group_id=null.",
+    "description": "N-04 관련 공고. items는 이름이 비슷한 묶음(related_group_id)일 뿐이고, 근거가 있는 연결은 links에 있다.",
     "properties": {
      "items": {
       "items": {
@@ -4672,6 +5106,17 @@
       },
       "title": "Items",
       "type": "array"
+     },
+     "links": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/NoticeLinksOut"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "통합공고·앞뒤 공고"
      },
      "meta": {
       "anyOf": [
@@ -11873,6 +12318,144 @@
     "summary": "Put Condition",
     "tags": [
      "alerts"
+    ]
+   }
+  },
+  "/api/me/consents": {
+   "get": {
+    "operationId": "get_consents_api_me_consents_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsentResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Consents",
+    "tags": [
+     "consents"
+    ]
+   },
+   "put": {
+    "operationId": "put_consents_api_me_consents_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConsentIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsentResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Consents",
+    "tags": [
+     "consents"
     ]
    }
   },

@@ -17,12 +17,13 @@ from ..schemas.notices import NoticeDetail, NoticeListResponse, NoticeSection, N
 # latest = recent(웹 이름). amount=지원 금액 큰 순(어림값, 없는 공고는 뒤), organization=기관명 가나다순, title=공고명 가나다순,
 # closing_last=마감 늦은 순. 모르는 값은 deadline으로
 SORTS = ("deadline", "recent", "latest", "relevance", "amount", "organization", "title", "closing_last")
+PROGRAM_LIMIT = 10  # 같은 통합공고 사업에서 보여 줄 모집 중 공고 수
 
 
 # 정리층 원본에서 API가 실제로 쓰는 필드만 남긴다(공고 상세·운영 현황·알림). 원본 행 전체(본문·구조화 원문 등)를 들고 있으면
 # 메모리를 150MB 넘게 더 써서 t3.small(2GB)이 스왑을 쓰고 응답이 수십 초 멈췄다(2026-12-05 운영 측정). 새 필드가 필요하면 여기에 더한다
 RAW_FIELDS = ("application_start", "application_end", "period_status", "apply_url", "contact_text", "attachments",
-              "title", "source_system", "org_names")
+              "title", "source_system", "org_names", "is_integrated", "program_name", "source_updated_at")
 
 
 def load_cleaned_raw() -> dict[str, dict]:
@@ -70,6 +71,7 @@ class NoticeService:
         self._raw = raw        # 정리층 원본. None이면 처음 상세를 볼 때 읽는다
         self._raw_loader = raw_loader or load_cleaned_raw  # 운영에서는 dependencies.cleaned_raw(한 벌을 같이 쓴다)
         self._chunks = None    # 공고 ID → 원문 구역 목록. 처음 상세를 볼 때 만든다
+        self._links = None     # 통합공고·앞뒤 공고 색인(notice_links.py). 처음 관련 공고를 볼 때 만든다
         self._groups = None    # related_group_id → 공고 목록. 처음 비슷한 공고를 볼 때 만든다
         self._elig = None      # 공고 ID → 신청 자격 요약(eligibility_api) 글. include_text 검색 때 만든다
         self._fixed_today = date.fromisoformat(today) if today is not None else None
@@ -246,4 +248,40 @@ class NoticeService:
         gid = n.get("related_group_id")
         sib = [m for m in self._group(gid) if m["notice_id"] != notice_id]
         sib.sort(key=lambda m: (not self._engine.is_open(m), m.get("deadline") is None, m.get("deadline") or "", m["notice_id"]))
-        return {"notice_id": notice_id, "related_group_id": gid, "items": [self._summary(m) for m in sib], "total": len(sib)}
+        links = self._notice_links(n)
+        linked = {x["notice_id"] for x in (links["previous"], links["following"], links["same_as"], links["parent"]) if x} | {x.notice_id for x in links["children"]}
+        sib = [m for m in sib if m["notice_id"] not in linked]  # 확실히 이어진 공고는 '비슷한 이름'에 되풀이하지 않는다
+        return {"notice_id": notice_id, "related_group_id": gid, "items": [self._summary(m) for m in sib], "total": len(sib), "links": links}
+
+    def _notice_links(self, n: dict) -> dict:
+        """이 공고의 통합공고 사업·통합 공고·앞뒤 공고(근거와 한계는 notice_links.py 머리말)."""
+        from .notice_links import UMBRELLA, NoticeLinks, mark_of
+
+        if self._raw is None:
+            self._raw = self._raw_loader()
+        dup = getattr(self._engine, "duplicate_of", {})
+        if self._links is None:
+            from tools.graphrag.orgs import org_key
+
+            self._links = NoticeLinks(self._engine.notices, self._raw, org_key, dup)
+        ln, nid, by_id = self._links, n["notice_id"], self._engine.by_id
+
+        def one(link: tuple[str, str] | None) -> dict | None:
+            m = by_id.get(link[0]) if link else None
+            return {**self._summary(m).model_dump(), "kind": link[1]} if m else None
+
+        def many(ids) -> list[NoticeSummary]:  # 모집 중인 것만, 마감 가까운 순
+            ms = [m for i in ids if i != nid and (m := by_id.get(i)) and self._engine.is_open(m)]
+            return [self._summary(m) for m in sorted(ms, key=lambda m: (m.get("deadline") is None, m.get("deadline") or "", m["notice_id"]))]
+
+        program = ln.program_of(nid)
+        members = many(ln.programs.get(program, [])) if program else []
+        edited = (self._raw.get(nid) or {}).get("source_updated_at") or ""
+        return {"mark": mark_of(n.get("title")), "previous": one(ln.previous.get(nid)), "following": one(ln.following.get(nid)),
+                "same_as": one((dup[nid], "DUPLICATE")) if nid in dup else None,
+                "is_umbrella": bool(UMBRELLA.search(n.get("title") or "")) and nid not in ln.parent,
+                "parent": one((ln.parent[nid], "UMBRELLA")) if nid in ln.parent else None, "children": many(ln.children.get(nid, [])),
+                "program_name": program, "program_total": max(len(ln.programs.get(program, [])) - 1, 0) if program else 0,
+                "program_open": len(members), "program_items": members[:PROGRAM_LIMIT],
+                # 올린 날 안에 고친 것은 흔해 알리지 않는다
+                "edited_on": edited[:10] if edited and n.get("published_at") and edited[:10] > n["published_at"][:10] else None}

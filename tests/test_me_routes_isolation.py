@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 from fastapi.testclient import TestClient  # noqa: E402
 
 from api.dependencies.auth import CurrentUser, get_current_user  # noqa: E402
+from api.dependencies.consent import CONSENT_VERSION  # noqa: E402
 from api.main import create_app  # noqa: E402
 from api.routers import account, alerts  # noqa: E402
 from tests.test_account_delete import FakeHttp  # noqa: E402
@@ -82,6 +83,8 @@ class MeRoutesIsolationTest(unittest.TestCase):
     COVERED = {
         ("GET", "/api/me"): "case_get_me",
         ("DELETE", "/api/me/account"): "case_delete_account",
+        ("GET", "/api/me/consents"): "case_get_consents",
+        ("PUT", "/api/me/consents"): "case_put_consents",
         ("GET", "/api/me/saved-notices"): "case_list_saved",
         ("PUT", "/api/me/saved-notices/{notice_id}"): "case_save_a_notice",
         ("PATCH", "/api/me/saved-notices/{notice_id}"): "case_patch_a_saved_notice",
@@ -106,7 +109,7 @@ class MeRoutesIsolationTest(unittest.TestCase):
         t["saved_notices"].append({"user_id": A, "notice_id": NOTICE_A, "created_at": "2026-12-01T00:00:00+00:00"})
         t["alert_settings"].append({"user_id": A, "email_enabled": True, "deadline_days": 9, "new_notices": True,
                                     "condition_id": COND_A, "consent_at": "2026-12-01T00:00:00+00:00"})
-        t["consents"].append({"user_id": A, "store_conditions": True})
+        next(c for c in t["consents"] if c["user_id"] == A).update(store_conditions=True, store_documents=True)
         t["chat_threads"].append({"user_id": A, "id": THREAD_A, "title": SECRET, "notice_title": SECRET,
                                   "turns": [{**TURN, "question": SECRET}], "updated_at": "2026-12-01T00:00:00"})
         self.http = FakeHttp()
@@ -150,6 +153,16 @@ class MeRoutesIsolationTest(unittest.TestCase):
         self.assertTrue(self.http.deleted_paths and all(p.startswith(f"{B}/") for p in self.http.deleted_paths))
         self.assertEqual(sorted(p for p in self.http.paths if p.startswith(f"{A}/")), sorted([f"{A}/1-{SECRET}.pdf", f"{A}/sub/2.pdf"]))
         self.assertEqual(self.http.audit[0]["target_id"], B)
+        return [r]
+
+    def case_get_consents(self):
+        r = self.c.get("/api/me/consents")
+        self.assertEqual((r.status_code, r.json()["store_documents"]), (200, False))  # A의 선택 동의가 아니라 B의 것
+        return [r]
+
+    def case_put_consents(self):
+        r = self.c.put("/api/me/consents", json={"terms": True, "privacy": True, "version": CONSENT_VERSION, "store_conversations": False})
+        self.assertEqual((r.status_code, r.json()["store_conversations"]), (200, False), r.text)
         return [r]
 
     def case_list_saved(self):

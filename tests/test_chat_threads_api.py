@@ -26,9 +26,13 @@ class FakeThreadsDb(FakeDb):
     def __init__(self):
         super().__init__()
         self.tables["chat_threads"] = []
+        for c in self.tables["consents"]:  # 상담 이력 저장(선택 동의)을 켠 사용자
+            c["store_conversations"] = True
         self.clock = itertools.count(1)
 
     def upsert(self, table, rows, on_conflict, ignore_duplicates=False, returning=False):
+        if table != "chat_threads":
+            return super().upsert(table, rows, on_conflict, ignore_duplicates, returning)
         self._guard("upsert", table)
         out = []
         for row in rows:

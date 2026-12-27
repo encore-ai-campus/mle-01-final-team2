@@ -15,6 +15,19 @@ class MeResponse(BaseModel):
     email: str | None
 
 
+class ConsentResponse(BaseModel):
+    """동의한 적이 없으면 모두 false, agreed_version은 null."""
+
+    required: bool = Field(description="필수 동의를 받아야 하는지(동의 전이거나 안내 글이 바뀜)")
+    current_version: str = Field(description="지금 안내 글의 판")
+    agreed_version: str | None = Field(description="마지막으로 동의한 글의 판")
+    terms: bool
+    privacy: bool
+    store_conditions: bool
+    store_conversations: bool = Field(description="상담 이력을 계정에 저장할지")
+    store_documents: bool
+
+
 class AccountDeletedResponse(BaseModel):
     deleted: Literal[True]
     documents_deleted: int = Field(description="서류 보관함에서 지운 파일 수")

@@ -23,6 +23,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from api import dependencies as deps  # noqa: E402
 from api.core.config import Settings, get_settings  # noqa: E402
 from api.dependencies.auth import CurrentUser, get_current_user  # noqa: E402
+from api.dependencies.consent import agreed  # noqa: E402
 from api.main import create_app  # noqa: E402
 from api.repositories.review_queue_supabase import SupabaseReviewQueueStore, to_db  # noqa: E402
 from api.repositories.supabase_rest import SupabaseError, SupabaseRest  # noqa: E402
@@ -80,6 +81,9 @@ def fail_on(method, handler):
 class Base(unittest.TestCase):
     def setUp(self):
         self.app = create_app()
+        agreed.clear()
+        agreed.add(A)  # 필수 동의를 이미 확인한 사용자. 동의 확인 자체의 장애는 test_consents_api가 본다
+        self.addCleanup(agreed.clear)
         self.server = Server(OUTAGES["connect"])
         self.app.dependency_overrides[get_current_user] = lambda: CurrentUser(A, "admin")
         self.app.dependency_overrides[alerts.get_alert_db] = self.server.rest

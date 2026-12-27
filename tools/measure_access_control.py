@@ -37,7 +37,7 @@ from api.main import create_app
 from api.repositories.error_reports import ErrorReportStore
 from api.repositories.review_queue import ReviewQueueStore
 from api.routers import alerts
-from tests.test_alerts_api import COND_B, A, B
+from tests.test_alerts_api import COND_B, A, B, _agreed
 from tests.test_chat_threads_api import TURN, FakeThreadsDb
 
 URL = "https://example.supabase.co"
@@ -99,7 +99,8 @@ def build(tmp: Path):
     db.tables["saved_notices"] = [{"user_id": B, "notice_id": "BIZINFO:B1", "created_at": "x", "stage": "saved", "memo": CANARY}]
     db.tables["alert_settings"] = [{"user_id": B, "email_enabled": True, "deadline_days": 7, "new_notices": True, "condition_id": COND_B,
                                     "consent_at": CANARY}]
-    db.tables["consents"] = [{"user_id": B, "store_conditions": True}]
+    # 두 사용자 모두 필수 동의를 마친 상태(동의 확인에서 막혀 유출 시험이 비는 것을 거른다)
+    db.tables["consents"] = [_agreed(A), {**_agreed(B), "store_conditions": True}]
     db.tables["chat_threads"] = [{"user_id": B, "id": "tB", "title": CANARY, "turns": [{**TURN, "question": CANARY}], "updated_at": "9"}]
     app = create_app()
     queue = tmp / "queue.jsonl"

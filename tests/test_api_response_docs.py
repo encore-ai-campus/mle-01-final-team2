@@ -22,7 +22,7 @@ REPLAY = (
     "test_agent.TestChatApi.test_chat_streams_sse_events", "test_account_delete.AccountDeleteTest", "test_admin_monitoring.EndpointTest", "test_admin_status.AdminStatusApiTest",
     "test_alerts_api.AlertsApiTest", "test_application_draft.ApiTests", "test_application_draft.UploadTests",
     "test_application_draft.ExportApiTests", "test_auth.AuthTest", "test_auth.AuthConfigTest", "test_chat_threads_api.ChatThreadsApiTest",
-    "test_condition_checks.ChecksApiTest", "test_condition_checks.EvaluationIdTest", "test_meta.MetaApiTest", "test_notices.TestNotices",
+    "test_consents_api.ConsentsApiTest", "test_condition_checks.ChecksApiTest", "test_condition_checks.EvaluationIdTest", "test_meta.MetaApiTest", "test_notices.TestNotices",
     "test_report_api.ReportApiTest", "test_reprocess.ReprocessApiTest", "test_review_api.ReviewApiTest",
     "test_security_hardening.ChatLimiterTest", "test_security_hardening.HealthLlmCacheTest", "test_unsubscribe.ApiTest",
 )

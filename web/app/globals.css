@@ -1288,3 +1288,24 @@ details.q-more .q-row.q-row-wide { grid-template-columns: 1fr; }
 .scroll-top:hover { color: var(--accent); border-color: var(--accent-line); }
 .scroll-top:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 640px) { .scroll-top { right: 18px; bottom: 76px; width: 42px; height: 42px; } }
+
+/* ---------- 첫 이용 동의 창(SCR-00-1) ---------- */
+.consent {
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  margin: auto;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+.consent::backdrop { background: rgba(15, 20, 30, 0.55); }
+.consent h2 { margin-top: 0; }
+.consent .consent-item { display: flex; align-items: flex-start; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.consent .consent-item > input { flex: none; margin-top: 4px; }
+.consent .consent-item > span > .muted { display: block; margin-top: 2px; font-weight: 400; }
+.consent .consent-actions { justify-content: flex-end; }
+.consent .consent-foot { margin-bottom: 0; }

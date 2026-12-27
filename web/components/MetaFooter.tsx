@@ -24,7 +24,7 @@ export default function MetaFooter() {
     <footer className="site-foot" role="contentinfo">
       <div>
         ※ {meta?.disclaimer ?? DISCLAIMER} 선정을 보장하지 않습니다. 교육용 프로젝트(팀 근거 it). ·{" "}
-        <Link href="/privacy">개인정보 처리방침(초안)</Link>
+        <Link href="/terms">서비스 이용 안내(초안)</Link> · <Link href="/privacy">개인정보 처리방침(초안)</Link>
       </div>
       {asOf.length > 0 && (
         <div className="data-asof">
