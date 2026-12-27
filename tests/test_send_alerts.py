@@ -91,6 +91,40 @@ class PlanTest(unittest.TestCase):
         p = S.plan(state(deliveries=deliveries), NOTICES, self.rg, NOW)
         self.assertIn("N:seoul", [n["notice_id"] for n in p[0]["NEW_NOTICE"]])  # 실패한 것은 다시 보낸다
 
+    def test_weekly_new_notices(self):
+        """주 1회: 월요일(KST)에만 지난 7일 새 공고를 보낸다. 관심 공고 마감 알림은 매일 그대로다."""
+        def run(day, deliveries=()):
+            st = state(deliveries=list(deliveries))
+            st["settings"][0]["new_notice_frequency"] = "weekly"
+            p = S.plan(st, NOTICES, self.rg, datetime(2026, 12, day, tzinfo=timezone.utc))
+            return ([n["notice_id"] for n in p[0]["DEADLINE"]], [n["notice_id"] for n in p[0]["NEW_NOTICE"]]) if p else ([], [])
+
+        self.assertEqual(run(2), (["N:soon"], []))  # 수요일
+        self.assertEqual(run(7)[1], ["N:seoul"])  # 월요일: 12-02 공고도 들어온다. 11-20 공고는 빠진다
+        sent = {"user_id": A, "kind": "NEW_NOTICE", "notice_id": "N:x", "status": "SENT", "sent_at": "2026-11-30T00:00:00Z"}
+        self.assertEqual(run(7, [sent])[1], ["N:seoul"])
+        self.assertEqual(run(8, [sent])[1], ["N:seoul"])  # 월요일 실행이 빠졌으면 다음 날 보낸다
+        failed = {**sent, "notice_id": "N:seoul", "status": "FAILED", "sent_at": "2026-12-07T00:00:00Z"}
+        self.assertEqual(run(8, [failed])[1], ["N:seoul"])  # 월요일에 실패한 메일은 다음 날 다시
+        self.assertEqual(run(9, [{**sent, "sent_at": "2026-12-07T00:00:00Z"}])[1], [])
+
+    def test_state_without_frequency_column(self):
+        from api.repositories.supabase_rest import SupabaseError
+
+        class OldDb(FakeDb):
+            code = "42703"
+
+            def select(self, table, columns="*", *a, **k):
+                if "new_notice_frequency" in columns:
+                    raise SupabaseError(400, self.code, table)
+                return super().select(table, columns, *a, **k)
+
+        db = OldDb({"alert_settings": [{"user_id": A, "email_enabled": True, "consent_at": "x"}]})
+        self.assertEqual(len(S.fetch_state(db)["settings"]), 1)
+        db.code = "57014"  # 다른 오류까지 '칸이 없다'로 읽지 않는다
+        with self.assertRaises(SupabaseError):
+            S.fetch_state(db)
+
     def test_no_region_cap_and_off(self):
         many = {f"N:{i}": notice(f"N:{i}", end="2026-12-31", region=BUSAN) for i in range(15)}
         st = state(saved=[], conditions={})

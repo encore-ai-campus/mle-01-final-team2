@@ -48,11 +48,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from api.repositories.supabase_rest import SupabaseRest, base_url  # noqa: E402
+from api.repositories.supabase_rest import SupabaseError, SupabaseRest, base_url  # noqa: E402
 
 KST = timezone(timedelta(hours=9))
 NEW_CAP = 10
 NEW_LOOKBACK = timedelta(days=1)
+WEEK = timedelta(days=7)
+WEEKLY_DAY = 0  # 주 1회 새 공고 알림을 보내는 요일(KST 월요일)
 DONE = {"SENT", "SKIPPED"}  # FAILED는 다음 실행에서 다시 보낸다(첫 실패부터 MAX_FAIL_DAYS일까지)
 KINDS = ("DEADLINE", "NEW_NOTICE")
 MAX_FAIL_DAYS = 3  # 첫 실패 날(KST)부터 이 날수가 지나면 FAILED를 다시 보내지 않는다(하루 1번 → 최대 3번)
@@ -68,8 +70,14 @@ def _in(ids) -> str:
 
 def fetch_state(db) -> dict:
     """메일을 켠 사용자의 설정·관심 공고·발송 기록·고른 조건. 다른 사용자 것은 읽지 않는다."""
-    settings = [s for s in db.select("alert_settings", "user_id,deadline_days,new_notices,condition_id,consent_at",
-                                     {"email_enabled": "eq.true"}) if s.get("consent_at")]
+    cols, on = "user_id,deadline_days,new_notices,condition_id,consent_at", {"email_enabled": "eq.true"}
+    try:
+        rows = db.select("alert_settings", f"{cols},new_notice_frequency", on)
+    except SupabaseError as e:
+        if e.code != "42703":
+            raise
+        rows = db.select("alert_settings", cols, on)  # 주기 칸을 아직 만들지 않은 DB(20261227000000_alert_frequency.sql): 모두 매일
+    settings = [s for s in rows if s.get("consent_at")]
     uids = {s["user_id"] for s in settings}
     if not uids:
         return {"settings": [], "saved": [], "deliveries": [], "conditions": {}}
@@ -218,6 +226,11 @@ def order_new(cand: list[dict], pref: str | None) -> list[dict]:
     return latest
 
 
+def weekly_due(today: date, last: datetime | None, retry: bool) -> bool:
+    """주 1회로 고른 사용자에게 오늘 새 공고를 보낼지: 월요일, 못 보낸 것을 다시 보낼 때, 월요일 실행이 빠져 마지막 발송 뒤 7일이 넘었을 때."""
+    return today.weekday() == WEEKLY_DAY or retry or (last is not None and today - last.astimezone(KST).date() > WEEK)
+
+
 def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
          judge: Callable[[dict, dict], str | None] | None = None) -> list[dict]:
     """사용자별 보낼 알림: [{user_id, DEADLINE: [공고 dict], NEW_NOTICE: [공고 dict]}]. 보낼 것이 없는 사용자는 뺀다.
@@ -256,8 +269,10 @@ def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
                 deadline.append(n)
         deadline.sort(key=lambda n: (n.get("application_end") or "", n["notice_id"]))
         new = []
-        if st.get("new_notices"):
-            since = (last_new.get(uid) or (now - NEW_LOOKBACK)).astimezone(KST).date().isoformat()
+        weekly = st.get("new_notice_frequency") == "weekly"
+        retry = any(u == uid and k == "NEW_NOTICE" for u, k, _ in first_failed)
+        if st.get("new_notices") and (not weekly or weekly_due(today, last_new.get(uid), retry)):
+            since = (last_new.get(uid) or (now - (WEEK if weekly else NEW_LOOKBACK))).astimezone(KST).date().isoformat()
             cond = state["conditions"].get(st.get("condition_id"))
             sidos = _user_sidos(cond, rg)
             prof = profile_from_form((cond or {}).get("conditions")) if judge is not None else None

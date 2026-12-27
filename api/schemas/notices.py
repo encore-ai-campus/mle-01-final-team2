@@ -43,6 +43,30 @@ class NoticeListResponse(BaseModel):
     excluded_other_region: int = Field(default=0, description="region을 줬을 때 다른 시도 공고라 뺀 수")
     meta: ResponseMeta | None = Field(default=None, description="명세 §2.1 공통 meta")
 
+class PeerCategory(BaseModel):
+    name: str = Field(description="지원 분야(원천 대분류)")
+    total: int
+    industry_total: int | None = Field(description="그중 고른 업종이 적힌 공고 수. 업종을 고르지 않으면 null")
+
+
+class PeerIndustry(BaseModel):
+    key: str
+    label: str
+
+
+class PeerNoticesResponse(BaseModel):
+    """같은 업종·지역 기업이 볼 만한 모집 중 공고. 공고 수만 센다. 신청·선정 실적이 아니다."""
+
+    region_label: str | None = Field(description="거른 시도 이름. 지역을 주지 않으면 null")
+    industries: list[PeerIndustry] = Field(description="고를 수 있는 업종")
+    total: int = Field(description="지역으로 거른 모집 중 공고 수(전국·지역 모름 포함)")
+    industry_total: int | None = Field(description="그중 제목이나 대상에 고른 업종이 적힌 공고 수")
+    categories: list[PeerCategory]
+    soon_days: int
+    soon_total: int = Field(description="soon_days일 안에 마감하는 공고 수(업종을 골랐으면 그 업종만)")
+    soon: list[NoticeSummary] = Field(description="그중 마감이 가까운 몇 건")
+
+
 class NoticeSection(BaseModel):
     """원문 구역 1개(정리층 청크). N-03 근거 위치가 source_span을 쓴다."""
 
