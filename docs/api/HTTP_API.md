@@ -2,9 +2,9 @@
 
 # HTTP API 목록
 
-경로 60개. 인자와 본문의 자세한 형식은 [openapi.json](openapi.json)에 있다. 채팅 응답은 [CHAT_EVENTS.md](CHAT_EVENTS.md)를 본다.
+경로 63개. 인자와 본문의 자세한 형식은 [openapi.json](openapi.json)에 있다. 채팅 응답은 [CHAT_EVENTS.md](CHAT_EVENTS.md)를 본다.
 
-성공 응답 형식을 적은 것은 60개다. 모델 이름은 openapi.json의 `components.schemas`에 있고, JSON이 아니면 내용 종류를 적었다. 라우터에 `response_model`이 있는 경로만 서버가 나가는 값을 모델로 거르고, 나머지는 문서용이다. 실제 응답과 맞는지는 `tests/test_api_response_docs.py`가 본다.
+성공 응답 형식을 적은 것은 63개다. 모델 이름은 openapi.json의 `components.schemas`에 있고, JSON이 아니면 내용 종류를 적었다. 라우터에 `response_model`이 있는 경로만 서버가 나가는 값을 모델로 거르고, 나머지는 문서용이다. 실제 응답과 맞는지는 `tests/test_api_response_docs.py`가 본다.
 
 ## health
 
@@ -102,12 +102,15 @@
 | `GET /api/admin/status` | M-01 운영 현황·수집 상태: 출처별 마지막 수집 시각·건수, 검수·재처리 대기열, 기간 상태. 없는 파일 항목은 null. | - | AdminStatusResponse |
 | `POST /api/admin/reprocess` | M-03 실패 건 재처리. `{stage, run_id 또는 notice_ids}` → 202 `{job_id}`. 실패 건만 대상으로 잡는다. | ReprocessRequest | ReprocessJobResponse |
 | `GET /api/admin/reprocess/{job_id}` | M-03 재처리 작업 상태(QUEUED → RUNNING → DONE·FAILED)와 결과 개수. | - | ReprocessJobResponse |
+| `GET /api/admin/audit-logs` | M-06 감사 로그. 관리자만 본다. 최근 순. 사용자 ID·행동·대상 ID만 있고 이메일이나 내용은 없다. | - | AuditLogResponse |
 | `GET /api/admin/monitoring` | 요청 수·오류율·라우트별 지연(p50·p95)·판정 수·데이터 신선도·LLM 차단기·Grafana 링크. 값은 프로세스 시작 뒤 누적. | - | MonitoringResponse |
 | `GET /api/admin/reviews` | List Reviews | - | ReviewListResponse |
 | `GET /api/admin/reviews/{notice_id}` | Get Review | - | ReviewDetailResponse |
 | `PUT /api/admin/reviews/{notice_id}` | Save Review | ReviewIn | ReviewSavedResponse |
 | `POST /api/admin/reviews/ingest` | Ingest Reviews | - | ReviewIngestResponse |
 | `POST /api/admin/reviews/reload` | 반영 파일(service/reviewed_*.jsonl)을 판정 엔진이 다시 읽는다. ingest 없이 파일을 바꿨을 때 쓴다. | - | EngineReloadResponse |
+| `GET /api/admin/changes` | List Changes | - | NoticeChangeListResponse |
+| `GET /api/admin/changes/{notice_id}` | Compare Change | - | NoticeChangeDetail |
 
 ## reports
 

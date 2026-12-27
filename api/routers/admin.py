@@ -1,17 +1,19 @@
-"""운영자 API(명세 §9, 화면 SCR-06). 관리자만 쓴다(`require_admin`). M-01·M-03(EXTRACT 단계) 구현."""
+"""운영자 API(명세 §9, 화면 SCR-06). 관리자만 쓴다(`require_admin`). M-01·M-03(EXTRACT 단계)·M-06(감사 로그) 구현."""
 from __future__ import annotations
 
+from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Literal
+from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from ..core.config import Settings, get_settings
 from ..core.errors import api_error, not_implemented
-from ..dependencies import cleaned_raw, data_snapshot, get_eligibility_service, get_review_store
+from ..dependencies import cleaned_raw, data_snapshot, get_audit_log, get_eligibility_service, get_review_store
 from ..dependencies.auth import CurrentUser, require_admin
-from ..schemas.admin import AdminStatusResponse, ReprocessJobResponse
+from ..schemas.admin import AdminStatusResponse, AuditLogResponse, ReprocessJobResponse
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -77,7 +79,8 @@ def _extracted_root():
 
 
 @router.post("/reprocess", status_code=202, responses={202: {"model": ReprocessJobResponse}})
-def admin_reprocess(body: ReprocessRequest, user: CurrentUser = Depends(require_admin), jobs=Depends(get_reprocess_jobs)) -> dict:
+def admin_reprocess(body: ReprocessRequest, user: CurrentUser = Depends(require_admin), jobs=Depends(get_reprocess_jobs),
+                    audit=Depends(get_audit_log)) -> dict:
     """M-03 실패 건 재처리. `{stage, run_id 또는 notice_ids}` → 202 `{job_id}`. 실패 건만 대상으로 잡는다.
 
     EXTRACT: 첨부 추출 보고서에서 OK가 아닌 파일. 처리는 수집 PC의 `tools/run_reprocess_jobs.py`가 한다(서버에는 원본·추출 도구가 없다).
@@ -96,6 +99,7 @@ def admin_reprocess(body: ReprocessRequest, user: CurrentUser = Depends(require_
     if job is None:
         active = jobs.active(body.stage)
         raise api_error(409, "CONFLICT", "같은 단계의 재처리가 이미 대기·진행 중입니다.", job_id=active["job_id"] if active else None)
+    audit.record(user.user_id, "reprocess.create", "job", job["job_id"])
     return public(job)
 
 
@@ -108,3 +112,30 @@ def admin_reprocess_status(job_id: str, user: CurrentUser = Depends(require_admi
     if job is None:
         raise api_error(404, "NOT_FOUND", "재처리 작업을 찾지 못했습니다.")
     return public(job)
+
+
+KST = timezone(timedelta(hours=9))
+
+
+@router.get("/audit-logs", responses={200: {"model": AuditLogResponse}})
+def audit_logs(date_from: date | None = Query(None, alias="from", description="이 날부터(한국 날짜)"),
+               date_to: date | None = Query(None, alias="to", description="이 날까지(한국 날짜, 그날 포함)"),
+               action: str | None = Query(None, max_length=40), allowed: bool | None = Query(None, description="true 허용, false 거절"),
+               actor: UUID | None = Query(None, description="사용자 ID"), offset: int = Query(0, ge=0, le=100_000), limit: int = Query(50, ge=1, le=100),
+               user: CurrentUser = Depends(require_admin), audit=Depends(get_audit_log)) -> dict:
+    """M-06 감사 로그. 관리자만 본다. 최근 순. 사용자 ID·행동·대상 ID만 있고 이메일이나 내용은 없다."""
+    from ..services.audit import ACTIONS
+
+    if date_from and date_to and date_from > date_to:
+        raise api_error(422, "INVALID_INPUT", "시작 날짜가 끝 날짜보다 늦습니다.")
+
+    def midnight(d: date | None, plus: int = 0) -> datetime | None:
+        return None if d is None else datetime(d.year, d.month, d.day, tzinfo=KST) + timedelta(days=plus)
+
+    try:
+        since, until = midnight(date_from), midnight(date_to, 1)
+    except OverflowError:
+        raise api_error(422, "INVALID_INPUT", "날짜를 확인하세요.") from None
+    items, total = audit.store.page(since=since, until=until, action=action or None, allowed=allowed, actor=str(actor) if actor else None,
+                                    offset=offset, limit=limit)
+    return {"total": total, "items": items, "actions": ACTIONS, "persistent": audit.store.persistent}

@@ -593,6 +593,10 @@ def main(argv: list[str] | None = None) -> int:
             run.step("validate", "fail", problems=problems)
             raise Stop("정리층 검증 실패: " + "; ".join(problems))
         run.step("validate", "ok", notices=rep["validation"]["notice_count"], open=rep["validation"].get("open_by_source"))
+        # 4-1. 내용이 바뀐 공고의 예전 판을 남긴다(운영자 화면 '공고 변경'). 마감 분리와 교체보다 먼저여야 예전 판을 읽을 수 있다. 실패해도 계속
+        if prev_latest and prev_latest != snap.name:
+            run.sh("notice_changes", ["tools/pipeline/notice_changes.py", "--old", prev_latest, "--new", snap.name, "--today", today],
+                   timeout=600, fatal=False)
         # 5. 마감 공고 분리 → 지금 데이터 교체
         split = archive.split(snap, today)
         run.step("archive_closed", "ok", **{k: split[k] for k in ("open", "newly_archived", "reopened", "archive_total", "by_reason")})
