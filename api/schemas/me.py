@@ -15,6 +15,19 @@ class MeResponse(BaseModel):
     email: str | None
 
 
+class ConsentResponse(BaseModel):
+    """동의한 적이 없으면 모두 false, agreed_version은 null."""
+
+    required: bool = Field(description="필수 동의를 받아야 하는지(동의 전이거나 안내 글이 바뀜)")
+    current_version: str = Field(description="지금 안내 글의 판")
+    agreed_version: str | None = Field(description="마지막으로 동의한 글의 판")
+    terms: bool
+    privacy: bool
+    store_conditions: bool
+    store_conversations: bool = Field(description="상담 이력을 계정에 저장할지")
+    store_documents: bool
+
+
 class AccountDeletedResponse(BaseModel):
     deleted: Literal[True]
     documents_deleted: int = Field(description="서류 보관함에서 지운 파일 수")
@@ -60,6 +73,7 @@ class AlertSettingsResponse(BaseModel):
     email_enabled: bool
     deadline_days: int
     new_notices: bool
+    new_notice_frequency: Literal["daily", "weekly"] | None = Field(description="새 공고 알림 주기: 매일 / 주 1회(월요일). null이면 아직 고를 수 없다(매일 보낸다)")
     condition_id: str | None
     consent_at: str | None = Field(description="메일 수신 동의 시각. 꺼져 있으면 null")
     updated_at: str | None

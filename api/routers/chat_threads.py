@@ -7,6 +7,7 @@
 
 - 표: supabase/migrations/20261203100000_chat_threads.sql. 서비스 키로 부르므로 모든 읽기·쓰기를 로그인 사용자 ID로 거른다.
 - Supabase 설정이 없거나 개발용 가짜 사용자면 503(alerts와 같다). 웹은 이때 브라우저 저장(localStorage)으로 돌아간다.
+- 상담 이력 저장(선택 동의, consents.store_conversations)을 켠 사용자만 저장한다. 아니면 403 CHAT_STORE_OFF. 읽기·지우기는 된다.
 - 대화 내용·사용자 ID를 로그에 남기지 않는다.
 """
 from __future__ import annotations
@@ -27,9 +28,10 @@ from ..schemas.me import (
     ThreadDeletedResponse,
     ThreadsClearedResponse,
 )
-from .alerts import _db_call, _uid, get_alert_db
+from ..dependencies.consent import read_consents
+from .alerts import _db_call, _uid, get_alert_db, require_consent
 
-router = APIRouter(prefix="/api/me", tags=["chat-threads"])
+router = APIRouter(prefix="/api/me", tags=["chat-threads"], dependencies=[Depends(require_consent)])
 
 TABLE = "chat_threads"
 THREAD_LIMIT = 10  # 사용자당 상담 이력 수(웹 브라우저 저장과 같다)
@@ -68,6 +70,8 @@ def list_threads(user: CurrentUser = Depends(get_current_user), db: SupabaseRest
 def save_thread(body: ThreadIn, thread_id: str = Path(..., max_length=100), user: CurrentUser = Depends(get_current_user),
                 db: SupabaseRest = Depends(get_alert_db)) -> dict:
     uid, tid = _uid(user), _check_id(thread_id)
+    if not (read_consents(db, uid) or {}).get("store_conversations"):  # 선택 동의(2026-12-27). 거절해도 챗봇은 그대로 쓴다
+        raise api_error(403, "CHAT_STORE_OFF", "상담 이력 저장에 동의하지 않아 계정에 저장하지 않았습니다. 마이페이지 상담 이력에서 바꿀 수 있습니다.")
     if len(json.dumps(body.turns, ensure_ascii=False)) > MAX_BYTES:
         raise api_error(413, "THREAD_TOO_LARGE", "대화가 너무 길어 저장하지 못했습니다.")
     row = {"user_id": uid, "id": tid, "title": body.title, "notice_title": body.notice_title, "turns": body.turns}

@@ -14,12 +14,13 @@ type Alerts = {
   email_enabled: boolean;
   deadline_days: number;
   new_notices: boolean;
+  new_notice_frequency?: "daily" | "weekly" | null; // null이면 서버가 아직 고를 수 없다(매일)
   condition_id: string | null;
   consent_at: string | null;
   updated_at: string | null;
   conditions: Cond[];
 };
-type Draft = Pick<Alerts, "email_enabled" | "deadline_days" | "new_notices" | "condition_id">;
+type Draft = Pick<Alerts, "email_enabled" | "deadline_days" | "new_notices" | "new_notice_frequency" | "condition_id">;
 
 const DAYS = [1, 2, 3, 5, 7, 14, 30];
 
@@ -44,7 +45,7 @@ export default function AlertSettings() {
         if (!r.ok) setError(errorMessage(d, r.status));
         else {
           setCur(d as Alerts);
-          setDraft({ email_enabled: d.email_enabled, deadline_days: d.deadline_days, new_notices: d.new_notices, condition_id: d.condition_id });
+          setDraft({ email_enabled: d.email_enabled, deadline_days: d.deadline_days, new_notices: d.new_notices, new_notice_frequency: d.new_notice_frequency ?? null, condition_id: d.condition_id });
         }
       })
       .catch((e) => alive && setError(caughtMessage(e)));
@@ -129,6 +130,19 @@ export default function AlertSettings() {
           <input type="checkbox" checked={draft.new_notices} onChange={(e) => set({ new_notices: e.target.checked })} disabled={!draft.email_enabled} />
           새 공고 알림(한 번에 최대 10건)
         </label>
+        {draft.new_notices && cur.new_notice_frequency && (
+          <label>
+            새 공고 알림 주기
+            <select
+              value={draft.new_notice_frequency ?? "daily"}
+              onChange={(e) => set({ new_notice_frequency: e.target.value as "daily" | "weekly" })}
+              disabled={!draft.email_enabled}
+            >
+              <option value="daily">매일</option>
+              <option value="weekly">주 1회(월요일)</option>
+            </select>
+          </label>
+        )}
         {draft.new_notices &&
           (cur.conditions.length > 0 ? (
             <label>
@@ -152,7 +166,7 @@ export default function AlertSettings() {
         </button>
         {msg && <span className="muted">{msg}</span>}
       </div>
-      <div className="muted">알림은 공고 데이터가 바뀌는 대로 하루 한 번 정도 보냅니다. 자격 판정은 공고 원문을 기준으로 직접 확인하세요.</div>
+      <div className="muted">알림은 하루 한 번, 보낼 공고가 있을 때만 보냅니다. 새 공고 알림을 주 1회로 골라도 관심 공고 마감 알림은 날짜를 놓치지 않게 매일 확인해 보냅니다. 주 1회도 한 번에 최대 10건이라 매일 받을 때보다 빠지는 공고가 많을 수 있습니다. 자격 판정은 공고 원문을 기준으로 직접 확인하세요.</div>
     </section>
   );
 }

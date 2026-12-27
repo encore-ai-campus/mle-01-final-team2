@@ -6,6 +6,7 @@ import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -14,6 +15,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from api.core.config import get_settings  # noqa: E402
 from api.dependencies.auth import CurrentUser, get_current_user  # noqa: E402
+from api.dependencies.consent import CONSENT_VERSION  # noqa: E402
 from api.main import create_app  # noqa: E402
 from api.repositories.supabase_rest import SupabaseError  # noqa: E402
 from api.routers import alerts  # noqa: E402
@@ -22,6 +24,11 @@ A = "00000000-0000-0000-0000-00000000000a"
 B = "00000000-0000-0000-0000-00000000000b"
 COND_A = "00000000-0000-0000-0000-0000000000d1"
 COND_B = "00000000-0000-0000-0000-0000000000d2"
+
+
+def _agreed(uid: str) -> dict:
+    """필수 동의를 마친 사용자의 consents 행."""
+    return {"user_id": uid, "terms": True, "privacy": True, "terms_version": CONSENT_VERSION}
 
 
 def _match(row: dict, filters: dict) -> bool:
@@ -38,7 +45,7 @@ class FakeDb:
     """SupabaseRest와 같은 메서드만 흉내 낸다. 호출한 필터를 남겨 사용자 ID로 걸렀는지 본다."""
 
     def __init__(self):
-        self.tables = {"saved_notices": [], "alert_settings": [], "consents": [],
+        self.tables = {"saved_notices": [], "alert_settings": [], "consents": [_agreed(A), _agreed(B)],
                        "user_conditions": [{"id": COND_A, "user_id": A, "name": "내 조건", "kind": "SUPPORT"},
                                            {"id": COND_B, "user_id": B, "name": "남의 조건", "kind": "SUPPORT"}]}
         self.calls: list[tuple] = []
@@ -119,6 +126,31 @@ class AlertsApiTest(unittest.TestCase):
             if op in ("select", "delete") and table == "saved_notices":
                 self.assertEqual(f.get("user_id"), f"eq.{A}")
 
+    def test_new_notice_frequency(self):
+        self.assertEqual(self.c.get("/api/me/alerts").json()["new_notice_frequency"], "daily")
+        self.assertEqual(self.c.put("/api/me/alerts", json={"new_notice_frequency": "weekly"}).json()["new_notice_frequency"], "weekly")
+        self.assertEqual(self.c.put("/api/me/alerts", json={"deadline_days": 5}).json()["new_notice_frequency"], "weekly")  # 안 보내면 그대로
+        self.assertEqual(self.c.put("/api/me/alerts", json={"new_notice_frequency": "hourly"}).status_code, 422)
+
+    def test_frequency_before_migration(self):
+        """칸을 만들기 전 DB: 설정은 전처럼 저장되고, 주 1회만 분명히 거절한다."""
+        real, wrote = self.db.select, []
+
+        def select(table, columns="*", *a, **k):
+            if alerts.FREQUENCY in columns:
+                raise SupabaseError(400, "42703", table)
+            return real(table, columns, *a, **k)
+
+        upsert = self.db.upsert
+        with mock.patch.object(self.db, "select", select), \
+                mock.patch.object(self.db, "upsert", lambda t, rows, *a, **k: (wrote.extend(rows), upsert(t, rows, *a, **k))[1]):
+            self.assertIsNone(self.c.get("/api/me/alerts").json()["new_notice_frequency"])
+            r = self.c.put("/api/me/alerts", json={"deadline_days": 7, "new_notice_frequency": "daily"})
+            self.assertEqual((r.status_code, r.json()["deadline_days"], r.json()["new_notice_frequency"]), (200, 7, None))
+            self.assertNotIn(alerts.FREQUENCY, wrote[-1])
+            r = self.c.put("/api/me/alerts", json={"new_notice_frequency": "weekly"})
+            self.assertEqual((r.status_code, r.json()["detail"]["error"]["code"]), (503, "FREQUENCY_NOT_READY"))
+
     def test_saved_stage_and_memo(self):
         """신청 단계·메모(2026-12-16): 보낸 항목만 바꾸고, 내 행만, 관심 공고에 없으면 404, 'saved'·빈 메모는 NULL로 둔다."""
         self.c.put("/api/me/saved-notices/BIZINFO:PBLN_1")
@@ -196,7 +228,7 @@ class AlertsApiTest(unittest.TestCase):
         rows = [r for r in self.db.tables["user_conditions"] if r.get("is_default")]
         self.assertEqual((len(rows), rows[0]["user_id"], rows[0]["kind"]), (1, A, "SUPPORT"))
         self.assertTrue(rows[0]["consent_at"])
-        self.assertEqual([(c["user_id"], c["store_conditions"]) for c in self.db.tables["consents"]], [(A, True)])  # 저장 동의도 남긴다
+        self.assertEqual([c["user_id"] for c in self.db.tables["consents"] if c.get("store_conditions")], [A])  # 저장 동의도 남긴다
         self.c.put("/api/me/condition", json={"form": {**form, "pre_founder": "no"}})  # 덮어쓴다(새 행 아님)
         self.assertEqual(len([r for r in self.db.tables["user_conditions"] if r.get("is_default")]), 1)
         self.assertEqual(self.c.get("/api/me/condition").json()["form"]["pre_founder"], "no")
@@ -215,7 +247,7 @@ class AlertsApiTest(unittest.TestCase):
             r = self.c.put("/api/me/condition", json={"form": bad})
             self.assertEqual(r.status_code, 422, bad)
         self.assertFalse(any(r.get("is_default") for r in self.db.tables["user_conditions"]))
-        self.assertEqual(self.db.tables["consents"], [])  # 거부되면 동의도 남기지 않는다
+        self.assertFalse([c for c in self.db.tables["consents"] if c.get("store_conditions")])  # 거부되면 동의도 남기지 않는다
 
     def test_not_configured(self):
         del self.app.dependency_overrides[alerts.get_alert_db]

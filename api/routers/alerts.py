@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field
 from ..core.config import Settings, get_settings
 from ..core.errors import api_error, storage_error
 from ..dependencies.auth import CurrentUser, get_current_user
+from ..dependencies.consent import make_require_consent
 from ..repositories.supabase_rest import SupabaseError, SupabaseRest
 from ..schemas.me import (
     AlertSettingsResponse,
@@ -40,7 +41,6 @@ from ..schemas.me import (
     SavedToggleResponse,
 )
 
-router = APIRouter(prefix="/api/me", tags=["alerts"])
 log = logging.getLogger("jiwongak.alerts")
 
 SAVED, SETTINGS, CONDITIONS, CONSENTS = "saved_notices", "alert_settings", "user_conditions", "consents"
@@ -48,6 +48,8 @@ SAVED_LIMIT = 500  # 한 사용자의 관심 공고 상한(임시 기본값)
 STAGES = ("saved", "preparing", "submitted", "selected", "rejected")  # DB check 제약과 같다. NULL은 saved로 본다
 MEMO_MAX = 300
 NOTICE_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_:.\-]{0,199}$")
+FREQUENCY = "new_notice_frequency"  # 20261227000000_alert_frequency.sql. 적용 전 DB에서는 없는 칸이라 '매일'로만 돈다
+NO_COLUMN = ("42703", "PGRST204")  # PostgREST: 없는 칸을 읽을 때 / 쓸 때
 DEFAULTS = {"email_enabled": False, "deadline_days": 3, "new_notices": False, "condition_id": None, "consent_at": None, "updated_at": None}
 
 
@@ -56,6 +58,11 @@ def get_alert_db(settings: Settings = Depends(get_settings)) -> SupabaseRest:
     if not (settings.supabase_url and settings.supabase_secret_key):
         raise api_error(503, "ALERTS_NOT_CONFIGURED", "서버 저장(Supabase) 설정이 없어 관심 공고·알림을 서버에 둘 수 없습니다. 이 기기 브라우저에만 저장됩니다.")
     return SupabaseRest(settings.supabase_url, settings.supabase_secret_key.get_secret_value(), timeout=10)
+
+
+# 필수 동의(F1.3)를 받은 사용자만 쓴다. 지우기(DELETE)는 동의와 관계없이 열어 둔다
+require_consent = make_require_consent(get_alert_db)
+router = APIRouter(prefix="/api/me", tags=["alerts"], dependencies=[Depends(require_consent)])
 
 
 def get_notice_meta() -> Callable[[str], dict | None]:
@@ -163,6 +170,7 @@ class AlertSettingsIn(BaseModel):
     email_enabled: bool = False
     deadline_days: int = Field(3, ge=1, le=30, description="관심 공고 마감 며칠 전부터 알릴지(1~30)")
     new_notices: bool = False
+    new_notice_frequency: Literal["daily", "weekly"] | None = Field(None, description="새 공고 알림 주기. 보내지 않으면 지금 값을 둔다")
     condition_id: uuid.UUID | None = Field(None, description="새 공고 알림을 거를 저장 조건(user_conditions.id): 다른 시도·신청 불가 공고를 뺀다. 없으면 거르지 않는다")
 
 
@@ -171,20 +179,31 @@ def _conditions(db: SupabaseRest, uid: str) -> list[dict]:
     return [{"id": r["id"], "name": r.get("name"), "kind": r.get("kind")} for r in rows]
 
 
-def _current(db: SupabaseRest, uid: str) -> dict | None:
-    rows = _db_call(lambda: db.select(SETTINGS, "email_enabled,deadline_days,new_notices,condition_id,consent_at,updated_at",
-                                      {"user_id": f"eq.{uid}"}, limit=1))
-    return rows[0] if rows else None
+def _current(db: SupabaseRest, uid: str) -> tuple[dict, bool]:
+    """(저장한 설정, 알림 주기 칸이 DB에 있는지)."""
+    cols, mine = "email_enabled,deadline_days,new_notices,condition_id,consent_at,updated_at", {"user_id": f"eq.{uid}"}
+
+    def read() -> tuple[list[dict], bool]:
+        try:
+            return db.select(SETTINGS, f"{cols},{FREQUENCY}", mine, limit=1), True
+        except SupabaseError as e:
+            if e.code not in NO_COLUMN:
+                raise
+            return db.select(SETTINGS, cols, mine, limit=1), False
+
+    rows, has_frequency = _db_call(read)
+    return (rows[0] if rows else {}), has_frequency
 
 
-def _out(row: dict | None, conditions: list[dict]) -> dict:
-    return {**DEFAULTS, **{k: v for k, v in (row or {}).items() if k in DEFAULTS}, "conditions": conditions}
+def _out(row: dict, has_frequency: bool, conditions: list[dict]) -> dict:
+    return {**DEFAULTS, **{k: v for k, v in row.items() if k in DEFAULTS}, FREQUENCY: (row.get(FREQUENCY) or "daily") if has_frequency else None,
+            "conditions": conditions}
 
 
 @router.get("/alerts", responses={200: {"model": AlertSettingsResponse}})
 def get_alerts(user: CurrentUser = Depends(get_current_user), db: SupabaseRest = Depends(get_alert_db)) -> dict:
     uid = _uid(user)
-    return _out(_current(db, uid), _conditions(db, uid))
+    return _out(*_current(db, uid), _conditions(db, uid))
 
 
 @router.put("/alerts", responses={200: {"model": AlertSettingsResponse}})
@@ -194,15 +213,19 @@ def put_alerts(body: AlertSettingsIn, user: CurrentUser = Depends(get_current_us
     cid = str(body.condition_id) if body.condition_id else None
     if cid and cid not in {c["id"] for c in conditions}:  # 서비스 키는 RLS를 건너뛰므로 자기 조건인지 여기서 본다
         raise api_error(422, "INVALID_CONDITION", "내가 저장한 조건만 고를 수 있습니다.")
-    cur = _current(db, uid) or {}
+    cur, has_frequency = _current(db, uid)
+    if body.new_notice_frequency == "weekly" and not has_frequency:  # 저장하지 못한 것을 저장했다고 하지 않는다
+        raise api_error(503, "FREQUENCY_NOT_READY", "알림 주기는 아직 바꿀 수 없습니다. 지금은 매일 보냅니다.")
     if body.email_enabled:  # 메일을 새로 켤 때 동의 시각을 남긴다(이미 켜 있으면 처음 동의 시각을 둔다)
         consent_at = cur.get("consent_at") if cur.get("email_enabled") and cur.get("consent_at") else datetime.now(timezone.utc).isoformat()
     else:  # 끄면 동의도 거둔 것으로 본다
         consent_at = None
     row = {"user_id": uid, "email_enabled": body.email_enabled, "deadline_days": body.deadline_days, "new_notices": body.new_notices,
            "condition_id": cid, "consent_at": consent_at}
+    if has_frequency:
+        row[FREQUENCY] = body.new_notice_frequency or cur.get(FREQUENCY) or "daily"
     saved = _db_call(lambda: db.upsert(SETTINGS, [row], on_conflict="user_id", returning=True))
-    return _out(saved[0] if saved else row, conditions)
+    return _out(saved[0] if saved else row, has_frequency, conditions)
 
 
 # ---------- 내 기업 조건(계정 저장) ----------

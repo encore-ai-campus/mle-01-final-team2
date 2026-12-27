@@ -42,6 +42,9 @@ import { DOC_LABEL, latestByType, listDocs, requiredDocs, staleDays, submitSecti
 import { noticeSummary } from "@/lib/summary";
 import { amountLabel } from "@/lib/noticeQuery";
 import { dedupeRelated } from "@/lib/related";
+import { NoticeLinks, type Links } from "./NoticeLinks";
+import MailSubmit from "./MailSubmit";
+import { mailSubmit } from "@/lib/mailSubmit";
 import { staleText } from "@/lib/stale";
 import type { AgentEvent } from "@/lib/sse";
 import { highlightPhrases } from "@/lib/evidence";
@@ -74,7 +77,7 @@ type Detail = {
   related_group_id?: string | null;
   support_amount_max?: number | null; // 목록 카드의 '최대 …만원'과 같은 값(지원 내용 글에서 어림)
 };
-// GET /api/notices/{id}/related(백엔드 추가 예정). 모양이 정해지기 전이라 칸 이름을 넓게 받는다
+// GET /api/notices/{id}/related. items=이름이 비슷한 묶음, links=근거가 있는 연결(통합공고·앞뒤 공고)
 type Related = {
   notice_id: string;
   title?: string | null;
@@ -188,6 +191,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   const explain = useChatRun(id, "eligibility");
   const qa = useChatRun(id, "notice_qa");
   const [related, setRelated] = useState<Related[] | null>(null);
+  const [links, setLinks] = useState<Links | null>(null);
   const [focusChunk, setFocusChunk] = useState("");
   const [regions, setRegions] = useState<Region[]>([]);
   const { ready, session } = useAuth();
@@ -225,6 +229,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
         if (!r.ok) return setRelated(null);
         const d = (await r.json().catch(() => null)) as unknown;
         const list = Array.isArray(d) ? d : ((d as { items?: unknown; related?: unknown } | null)?.items ?? (d as { related?: unknown } | null)?.related);
+        setLinks((d as { links?: Links | null } | null)?.links ?? null);
         setRelated(Array.isArray(list) ? dedupeRelated((list as Related[]).filter((x) => x && typeof x.notice_id === "string" && x.notice_id !== id)) : null);
       })
       .catch(() => setRelated(null));
@@ -307,6 +312,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   const profileChanged = judgedForm !== null && JSON.stringify(toApiProfile(form)) !== JSON.stringify(toApiProfile(judgedForm));
   // 형광펜은 원문 문장 근거만. 공고 등록 정보(supt_regin=전국 같은 필드 값)는 원문에 없는 글자라 칠하지 않는다(2026-12-17)
   const evidence = highlightPhrases(rows.map((c) => c.evidence.text));
+  const mail = detail ? mailSubmit(detail) : null; // 메일로 접수하는 공고
   const unparsed = detail?.requirements_status === "unparsed" || check?.result.reasons.includes("REQ_UNPARSED");
   // EX-03 버튼: 공고 원문(원본 사이트, 없으면 원문 탭), 오류 제보(임시 저장 R-1: 서버 로컬 파일. 받을 곳은 팀 결정 뒤 바꾼다)
   const unparsedActions = (
@@ -396,6 +402,8 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
         </section>
       )}
 
+      {detail && links && <NoticeLinks links={links} detailUrl={detail.detail_url} />}
+      {detail && mail && <MailSubmit key={detail.notice_id} notice={detail} info={mail} />}
       {detail && <AtAGlance detail={detail} />}
       {detail && (
         <DocChecklist
@@ -691,8 +699,8 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
 
       {related && related.length > 0 && (
         <section className="panel">
-          <h2>관련 공고</h2>
-          <div className="muted">제목·기관이 비슷한 공고 묶음 후보입니다. 같은 사업의 다른 차수이거나 지역판일 수 있으니 원문으로 확인하세요.</div>
+          <h2>비슷한 이름의 공고</h2>
+          <div className="muted">제목과 기관이 비슷해 묶은 것일 뿐, 이어진 공고라고 확인된 것은 아닙니다. 같은 사업의 다른 차수이거나 지역판일 수 있으니 원문으로 확인하세요.</div>
           <div className="table-wrap">
             <table className="compare">
               <thead>

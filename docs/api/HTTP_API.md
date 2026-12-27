@@ -2,9 +2,9 @@
 
 # HTTP API 목록
 
-경로 55개. 인자와 본문의 자세한 형식은 [openapi.json](openapi.json)에 있다. 채팅 응답은 [CHAT_EVENTS.md](CHAT_EVENTS.md)를 본다.
+경로 60개. 인자와 본문의 자세한 형식은 [openapi.json](openapi.json)에 있다. 채팅 응답은 [CHAT_EVENTS.md](CHAT_EVENTS.md)를 본다.
 
-성공 응답 형식을 적은 것은 55개다. 모델 이름은 openapi.json의 `components.schemas`에 있고, JSON이 아니면 내용 종류를 적었다. 라우터에 `response_model`이 있는 경로만 서버가 나가는 값을 모델로 거르고, 나머지는 문서용이다. 실제 응답과 맞는지는 `tests/test_api_response_docs.py`가 본다.
+성공 응답 형식을 적은 것은 60개다. 모델 이름은 openapi.json의 `components.schemas`에 있고, JSON이 아니면 내용 종류를 적었다. 라우터에 `response_model`이 있는 경로만 서버가 나가는 값을 모델로 거르고, 나머지는 문서용이다. 실제 응답과 맞는지는 `tests/test_api_response_docs.py`가 본다.
 
 ## health
 
@@ -53,11 +53,26 @@
 |---|---|---|---|
 | `DELETE /api/me/account` | Delete Account | DeleteRequest | AccountDeletedResponse |
 
+## consents
+
+| 경로 | 하는 일 | 본문 | 응답 |
+|---|---|---|---|
+| `GET /api/me/consents` | Get Consents | - | ConsentResponse |
+| `PUT /api/me/consents` | Put Consents | ConsentIn | ConsentResponse |
+
+## company
+
+| 경로 | 하는 일 | 본문 | 응답 |
+|---|---|---|---|
+| `GET /api/company-info` | Status | - | CompanyStatus |
+| `POST /api/company-info/search` | 회사명으로 후보를 찾는다(최대 10곳). 없으면 items=[]. | CompanySearchIn | CompanySearchOut |
+
 ## notices
 
 | 경로 | 하는 일 | 본문 | 응답 |
 |---|---|---|---|
 | `GET /api/notices` | N-01 공고 목록·검색. 판정은 하지 않는다(판정은 E-01). 페이지는 page/size. q는 낱말 AND(띄어쓰기 무시)로 제목·기관·분야에서 찾는다. sort=relevance는 q가 있을 때 관련도 순. | - | NoticeListResponse |
+| `GET /api/notices/peers` | 같은 업종·지역 기업이 볼 만한 모집 중 공고의 분야별 개수와 마감 임박 공고. 신청·선정 실적이 아니다. | - | PeerNoticesResponse |
 | `GET /api/notices/{notice_id}` | N-02 공고 상세·원문 구역·첨부 상태. 없으면 404 NOT_FOUND. | - | NoticeDetail |
 | `GET /api/notices/{notice_id}/related` | N-04 비슷한 공고: 같은 묶음(related_group_id, 차수·추가 모집 등)의 다른 공고. 모집 중·마감 가까운 순. 없으면 404. | - | NoticeRelatedResponse |
 | `GET /api/notices/{notice_id}/spans` | N-03 판정에 쓴 원문 위치. evaluation_id의 조건 근거 문구가 원문 구역에 글자 그대로 있을 때만 위치를 준다. 구조화 필드 값(예: supt_regin=경기)처럼 원문에 없는 근거는 found=false로 돌려준다. | - | NoticeSpansResponse |
