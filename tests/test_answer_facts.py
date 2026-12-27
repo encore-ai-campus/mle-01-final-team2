@@ -1,0 +1,100 @@
+"""답변 사실 규칙(2026-12-27): 나이·업력 비교, 물은 값이 원문에 있는지, 짧은 단정, 빠진 접수처. 모델 없이 돈다."""
+import os
+import unittest
+from unittest import mock
+
+from agent import answer_facts as F
+from tests.test_notice_qa_crag import HAS_DEPS, run
+from tests.test_notice_qa_single import StreamRouter
+
+AGE = {"N#a:0": "전국 만 19 ~ 39세 저신용, 저소득 청년사업자"}
+
+
+class TestRanges(unittest.TestCase):
+    def inside(self, q, text):
+        return [f.inside for f in F.range_facts(q, {"N#a:0": text})]
+
+    def test_age_boundaries(self):
+        for age, ok in ((18, False), (19, True), (35, True), (39, True), (40, False)):
+            self.assertEqual(self.inside(f"만 {age}세인데 신청할 수 있어?", AGE["N#a:0"]), [ok], age)
+        self.assertEqual(self.inside("39세인데 돼?", "만 19세 이상 39세 미만"), [False])
+        self.assertEqual(self.inside("60살도 돼?", "만 60세 이상 구직자"), [True])
+        self.assertEqual(self.inside("만 45세인데 돼?", "만 45세 초과자"), [False])
+
+    def test_lines_with_other_meaning_are_skipped(self):
+        self.assertEqual(self.inside("만 35세인데 돼?", "만 34세 이하 청년 우대"), [])
+        self.assertEqual(self.inside("만 35세인데 돼?", "단, 병역 이행자는 만 42세 이하"), [])
+        self.assertEqual(self.inside("만 35세 이하만 되는 거야?", "만 39세 이하"), [])  # 사용자의 나이가 아니다
+
+    def test_business_age(self):
+        self.assertEqual(self.inside("창업한 지 8년 됐는데 돼?", "창업 7년 이내 기업"), [False])
+        self.assertEqual(self.inside("창업한 지 5년 된 회사도 돼?", "업력 7년 이내"), [True])
+        self.assertEqual(self.inside("창업한 지 7년 됐는데 돼?", "업력 7년 이내"), [])  # 날짜를 봐야 안다
+        self.assertEqual(self.inside("창업한 지 4년 됐는데 돼?", "최근 3년 이내 지원 사업 수혜 기업"), [])
+
+    def test_wrong_conclusion_is_replaced(self):
+        fs = F.range_facts("저 만 35세 저신용 개인사업자인데 신청할 수 있어?", AGE)
+        out = F.fix_range("아니요, 지원 대상은 만 19~39세 저신용 청년사업자입니다 [N#a:0].", fs)
+        self.assertTrue(out.startswith("공고의 나이 조건 '만 19 ~ 39세'에 만 35세는 들어갑니다. [N#a:0]"), out)
+        self.assertIn("저신용 청년사업자입니다", out)
+        self.assertNotIn("아니요", out)
+
+    def test_right_or_other_reason_is_kept(self):
+        fs = F.range_facts("만 35세인데 돼?", AGE)
+        for s in ("네, 만 19~39세가 대상입니다 [N#a:0].", "아니요, 전남에 있는 기업만 대상입니다 [N#a:0]."):
+            self.assertEqual(F.fix_range(s, fs), s)
+        fs = F.range_facts("만 45세인데 돼?", AGE)
+        self.assertIn("들어가지 않습니다", F.fix_range("네, 만 19~39세 청년사업자가 대상입니다 [N#a:0].", fs))
+
+
+class TestAsked(unittest.TestCase):
+    def test_asked_value_absent(self):
+        for q, text, want in (
+                ("대출 금리는 몇 %야?", "보증 수수료 연 0.8% 고정. 이차보전 지원사업과 중복 가능", "interest"),
+                ("대출 금리는 몇 %야?", "대출금리 연 2.5%", None),
+                ("평가 점수는 어떤 항목으로 매겨?", "평가점수 60점 이상 기업에 한해 지원", "score_items"),
+                ("평가 항목이 뭐야?", "사업성(40), 기술성(30)", None),
+                ("입주하면 임대료 내야 해?", "사무공간 무상 제공", None),
+                ("임대료는 얼마야? 신청은 어떻게 해?", "이메일 접수", None)):  # 물음이 둘이면 거절하지 않는다
+            self.assertEqual(F.asked_value_absent(q, [text]), want, q)
+
+    def test_amount(self):
+        self.assertTrue(F.amount_unanswered("창업자금은 최대 얼마까지 지원돼?", "이 사업은 창업자금을 지원합니다."))
+        self.assertFalse(F.amount_unanswered("얼마까지 지원돼?", "최대 1억원을 지원합니다."))
+        self.assertFalse(F.amount_unanswered("선정까지 얼마나 걸려?", "선정 결과는 개별 안내합니다."))
+
+    def test_bare_claim(self):
+        for s in ("가능합니다.", "네, 신청 대상에 해당합니다.", "아니요, 신청 대상이 아닙니다."):
+            self.assertTrue(F.bare_claim(s), s)
+        self.assertFalse(F.bare_claim("네, 창업 7년 이내 기업이 대상입니다."))
+
+    def test_missing_contacts(self):
+        src = {"N#m:0": "접수: 이메일(apply@example.org), 문의 02-123-4567"}
+        self.assertEqual(F.missing_contacts("어떻게 신청해?", "이메일로 접수합니다.", src), ["· 이메일: apply@example.org [N#m:0]"])
+        self.assertEqual(F.missing_contacts("어떻게 신청해?", "apply@example.org 이메일로 접수합니다.", src), [])
+        self.assertEqual(F.missing_contacts("지원 대상이 누구야?", "이메일로 접수합니다.", src), [])
+
+
+@unittest.skipUnless(HAS_DEPS, "openai·langgraph·pyyaml·numpy가 필요하다")
+class TestInAnswer(unittest.TestCase):
+    def ask(self, q, *pieces):
+        from agent.agents import build_notice_qa
+        from tests.test_orchestration import META, retriever
+
+        r = StreamRouter(lambda user: list(pieces))
+        ev = run(build_notice_qa(retriever(), r, META.get, lambda: {"N1", "N2"}, crag="single"), q, notice_ids=["N1"])
+        return r, ev[-1], "".join(e.get("text", "") for e in ev if e["type"] == "token")
+
+    def test_value_not_in_notice_abstains_without_model_call(self):
+        r, done, _ = self.ask("사업화 지원 자금의 대출 금리는 얼마야?", "사업화 자금 최대 1억 원을 지원합니다 [1].")
+        self.assertEqual((r.calls, done["reason_code"]), ([], "NO_EVIDENCE"))
+
+    def test_switch_off_restores_old_behavior(self):
+        with mock.patch.dict(os.environ, {"NOTICE_QA_ANSWER_FACTS": "0"}):
+            r, _, _ = self.ask("사업화 지원 자금의 대출 금리는 얼마야?", "사업화 자금 최대 1억 원을 지원합니다 [1].")
+        self.assertEqual(r.calls, ["answer_notice"])
+        self.assertNotIn("13. 답이 되는", r.prompts[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
