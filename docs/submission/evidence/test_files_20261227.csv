@@ -14,7 +14,7 @@ Python,tests/test_answer_speed_1224,17,0,0
 Python,tests/test_api,10,0,0
 Python,tests/test_api_response_docs,3,0,0
 Python,tests/test_api_skeleton,4,0,0
-Python,tests/test_application_draft,52,0,0
+Python,tests/test_application_draft,55,0,0
 Python,tests/test_archive_attachment_backfill,2,0,0
 Python,tests/test_audit_needs_check,7,0,0
 Python,tests/test_audit_verdict_evidence,2,0,0
@@ -77,7 +77,7 @@ Python,tests/test_engine_safety_1_4a,18,1,0
 Python,tests/test_entity_rule_audit,20,0,0
 Python,tests/test_error_reports_supabase,20,0,0
 Python,tests/test_eval_dense_api,19,0,0
-Python,tests/test_eval_e2e,11,0,0
+Python,tests/test_eval_e2e,12,0,0
 Python,tests/test_eval_graph_fusion,7,0,0
 Python,tests/test_eval_planner,5,0,0
 Python,tests/test_eval_reflection,4,0,0
@@ -172,7 +172,7 @@ Python,tests/test_qa_output_guard_regressions,16,0,0
 Python,tests/test_rag_embed_compare,14,0,0
 Python,tests/test_reflection_rule_checks,24,0,0
 Python,tests/test_reflection_soft_wording,6,0,0
-Python,tests/test_region_filter,22,0,0
+Python,tests/test_region_filter,25,0,0
 Python,tests/test_region_location_strength,5,0,0
 Python,tests/test_region_normalization_eval,14,0,0
 Python,tests/test_reindex_local_embed,4,0,0
@@ -215,7 +215,7 @@ Python,tests/test_v4_track_execution,0,28,0
 Python,tests/test_vector_store,14,0,0
 Python,tests/test_verdict_oracle_check,11,0,0
 Python,tests/test_verdict_summary,8,0,0
-Python,tests/test_verdict_wording,26,0,0
+Python,tests/test_verdict_wording,28,0,0
 Python,tests/test_warmup,6,0,0
 Python,tools/test_backup_supabase,14,0,0
 Python,tools/test_build_guard_sft,5,0,0
