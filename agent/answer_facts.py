@@ -117,6 +117,50 @@ def fix_range(sentence: str, facts: list[RangeFact]) -> str:
     return sentence
 
 
+# "못 신청해?", "안 돼?"는 "아니요"가 된다는 뜻인지 안 된다는 뜻인지 갈린다
+_ASKS_DENIED = re.compile(r"(?:못\s*(?:해|하|받|넣)|안\s*(?:돼|되)|불가)[가-힣]*\s*[?？.!]*\s*$")
+_EXCLUDES = re.compile(r"제외|불가|못\s*(?:합|하|해)|수\s*없|대상이\s*아닙|해당(?:하지|되지)\s*않|아닌\s*자|해야\s*(?:합|하)|만\s*(?:신청|지원|가능|해당|대상)")
+_INCLUDES = re.compile(r"도\s*(?:신청|지원|참여)?\s*(?:대상(?:입니다|에\s*(?:해당|포함))|가능합니다)")
+_TARGET = re.compile(r"(?:신청|지원|모집|참여)?\s*(?:대상|자격)(?:은|는|이|자는)")
+_Q_NEG = re.compile(r"말고|아닌|아니|이외|외에|밖|없|않|못|안\s")
+_ALTERNATIVE = re.compile(r"예정(?:인|이|\s*기업|\s*자)|(?:예비|준비)\s*창업")
+_Q_COMMON = re.compile(r"신청|지원|가능|기업|업체|회사|사업|대상|공고|우리|저희|혹시|창업|준비|분야|사람|경우|있어|있는|하는|인데|있으|되나|돼|받을")
+
+
+def _topic_words(question: str) -> list[str]:
+    """질문이 든 처지를 나타내는 말. 어느 공고에나 나오는 말과 조사는 뺀다."""
+    out = []
+    for w in re.findall(r"[가-힣A-Za-z]{2,}", question):
+        w = re.sub(r"(?:으로|에서|에게|인데|이고|이면|이랑|하고|라도|이나|은|는|이|가|을|를|도|의|에|로|과|와|만)$", "", w)
+        if len(w) >= 2 and not _Q_COMMON.search(w):
+            out.append(w)
+    return out
+
+
+def unclear_lead(question: str, sentence: str) -> bool:
+    """첫머리 "네/아니요"가 뒤에 옮긴 조건과 어긋나거나 어긋날 수 있는지. 그렇다면 결론을 떼고 조건만 보인다(반대로 바꾸지는 않는다).
+    작은 모델은 조건을 맞게 옮기고도 "아니요, 신청 대상은 (질문자가 드는 조건)입니다"처럼 답한다."""
+    lead = _LEAD.match(sentence)
+    if not lead:
+        return False
+    rest, no, neg = CITATION.sub(" ", sentence[lead.end():]), lead[1].startswith("아니"), bool(_Q_NEG.search(question))
+    if _ASKS_DENIED.search(question):
+        return no or not _EXCLUDES.search(rest)  # "네, 신청 대상이 아닙니다"는 뜻이 뚜렷하다
+    if not no or _EXCLUDES.search(rest):
+        return False
+    if _INCLUDES.search(rest):
+        return True  # "아니요, …도 신청 대상입니다"
+    if not _TARGET.search(rest) or re.search(r"\d", question):
+        return False  # 숫자 조건은 fix_range가 본다
+    if neg:
+        return bool(_ALTERNATIVE.search(rest))  # "없는데 돼?"에 "이전 예정인 기업"처럼 다른 길이 적혀 있다
+    return any(w in rest for w in _topic_words(question))  # 질문이 든 처지가 대상 조건에 그대로 나온다
+
+
+def drop_unclear_lead(question: str, sentence: str) -> str:
+    return _LEAD.sub("", sentence) if unclear_lead(question, sentence) else sentence
+
+
 # (이름, 질문이 묻는 말, 원문에 있어야 하는 말). 낱말이 뚜렷한 값만 둔다. 넓은 말(지원 내용·자격)은 넣지 않는다
 ASKED_VALUES: list[tuple[str, re.Pattern, re.Pattern]] = [(n, re.compile(q), re.compile(s)) for n, q, s in (
     ("interest", r"금리|이자율|이율|이자(?:는|가)?\s*(?:얼마|몇)", r"금리|이율|이자(?!비)|이차보전(?!\s*지원)"),

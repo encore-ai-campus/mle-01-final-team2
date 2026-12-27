@@ -51,6 +51,28 @@ class TestRanges(unittest.TestCase):
         self.assertIn("들어가지 않습니다", F.fix_range("네, 만 19~39세 청년사업자가 대상입니다 [N#a:0].", fs))
 
 
+class TestLead(unittest.TestCase):
+    def drop(self, q, s):
+        return F.drop_unclear_lead(q, s) != s
+
+    def test_conclusion_against_the_quoted_condition_is_removed(self):
+        self.assertTrue(self.drop("수산물 가공업체도 신청할 수 있어?", "아니요, 신청 대상은 수산물 가공·유통업체입니다 [N#a:0]."))
+        self.assertTrue(self.drop("아직 전북에 사무실이 없는데 돼?", "아니요, 신청 대상은 전북 소재 기업 또는 이전 예정인 기업입니다 [N#a:0]."))
+        self.assertTrue(self.drop("중견기업도 돼?", "아니요, 중견기업도 신청 대상입니다 [N#a:0]."))
+
+    def test_question_asked_in_the_negative(self):
+        self.assertTrue(self.drop("세금 밀리면 신청 못 해?", "아니요, 체납 업체는 지원 대상에서 제외됩니다 [N#a:0]."))
+        self.assertFalse(self.drop("세금 밀리면 신청 못 해?", "네, 체납 업체는 지원 대상에서 제외됩니다 [N#a:0]."))
+
+    def test_clear_conclusions_are_kept(self):
+        for q, s in (("시흥 말고 다른 지역도 돼?", "아니요, 지원 대상은 시흥시 소재 중소기업입니다 [N#a:0]."),
+                     ("프랜차이즈 가맹점도 돼?", "아니요, 프랜차이즈 가맹점은 제외됩니다 [N#a:0]."),
+                     ("사업자등록 안 돼 있어도 가능해?", "아니요, 신청 대상은 사업자등록증이 있는 업체입니다 [N#a:0]."),
+                     ("창업한 지 8년 됐는데 돼?", "아니요, 신청 대상은 업력 7년 이내 기업입니다 [N#a:0]."),
+                     ("수산물 가공업체도 돼?", "네, 신청 대상은 수산물 가공업체입니다 [N#a:0].")):
+            self.assertFalse(self.drop(q, s), s)
+
+
 class TestAsked(unittest.TestCase):
     def test_asked_value_absent(self):
         for q, text, want in (

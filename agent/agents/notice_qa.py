@@ -93,7 +93,7 @@ from ..rag.rerank import RERANK_POOL, rerank_hits
 from .notice_brief import amount_excerpt, brief_kinds, content_question, documents_excerpt, form_files_text, method_excerpt
 
 log = logging.getLogger(__name__)
-PROMPT_VERSION = "notice-qa-v0.5"  # v0.5(2026-12-27): 나이·업력 계산 결과를 넘기고, 같은 구역의 딸린 조건까지 답하게 함(규칙 13)
+PROMPT_VERSION = "notice-qa-v0.5"  # v0.5(2026-12-27): 나이·업력 계산 결과를 넘기고, 답을 코드로 점검함(agent/answer_facts.py)
 # v0.2(2026-11-30): 예·아니요 결론 먼저, 묻는 것만, 거절은 링크 안내형(사람 검수 피드백)
 # v0.3a(2026-12-01, 오현탁): 결론 문장을 포함해 공고 내용을 말한 모든 문장에 [id]를 붙이게 함(근거 표시 문장 비율 개선)
 # v0.3b(2026-12-01, 송진명): 목록은 빠짐없이, 1~4문장 제한 해제, 화면에서 막히는 표현 대신 쓸 말
@@ -233,13 +233,8 @@ SINGLE_FIX_RULE = f"""
 # Q124 "공고 원문에서 사업주 가족에 대한 제한을 명시하지 않았으므로 … 지원 대상에 해당합니다"(없음을 근거로 한 결론),
 # Q044 임대료 질문에 "네, … 많은 신청 바랍니다"(관계없는 원문 문장). 앞의 것은 아래 SILENCE_INFERENCE로 문장을 빼고(남는 근거 문장이 없으면 거절),
 # 뒤의 것은 프롬프트로만 줄인다(관계없음을 정규식으로 가릴 수 없다). 무엇·얼마를 묻는데 "네,"로 시작하는 버릇(Q076·Q152)은 첫머리에서 뗀다.
-# 답변 사실 규칙(2026-12-27, 팀 검토 전, NOTICE_QA_ANSWER_FACTS=0이면 끔): agent/answer_facts.py와 규칙 13·14
-FACTS_RULE = f"""
-13. 답이 되는 원문 구역에 그 답에 딸린 조건이 적혀 있으면 함께 말한다: 대상의 지역·업력·규모 조건과 예외, 항목별 금액·비율·한도, 기간·횟수,
-    접수할 이메일·누리집 주소·전화번호. "이메일로 접수합니다"처럼 주소를 빼고 끝내지 않는다.
-    절차·순서를 물으면 단계마다 적힌 내용(누가·언제·무엇을)을 함께 말한다. 조건을 갖추면 되는 예외가 있으면(예: "이전 예정 기업도 가능") 그 예외를 결론에 넣는다. 묻지 않은 다른 주제는 여전히 덧붙이지 않는다.
-14. 질문이 묻는 값(금리, 임대료, 평가 항목, 금액 등)과 이름이 다른 값으로 대신 답하지 않는다(금리를 물었는데 보증 수수료로 답하지 않는다). 그 값이 원문에 없으면 {ABSTAIN_MARK}만 쓴다.
-    "가능합니다", "대상에 해당합니다"로만 끝내지 말고 그렇게 본 공고 조건을 같은 문장에 쓴다."""
+# 답변 사실 규칙(2026-12-27, 팀 검토 전, NOTICE_QA_ANSWER_FACTS=0이면 끔): agent/answer_facts.py. 지시문은 더하지 않는다:
+# "딸린 조건까지 말하라"는 규칙 13·14를 넣어 보니 정답 점수는 거의 그대로이고 틀린 답이 늘었다(12-28 개발용 160문항 3회, EVAL_답변품질_개선_20261227)
 CLOSING = "자세한 내용은 공고 원문에서 확인해 주세요."
 
 
@@ -1699,7 +1694,6 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             if absent and facts.asked_value_absent(s.get("question", ""), [c.get("text") or "" for c in _intent_pool(s)]):
                 out = await n_abstain_v2(s)
                 return {**out, "failures": {**s.get("failures", {}), "answer": f"asked_value_absent:{absent}"}}
-            system += FACTS_RULE
             if len({c.split("#", 1)[0] for c in texts}) == 1:  # 공고가 여럿이면 어느 공고의 범위인지 섞인다
                 ranges = facts.range_facts(s.get("question", ""), texts)
         sources = fit_sources(system, ask(s), sources)
@@ -1728,6 +1722,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             grounded_out: dict[str, int] = {}  # 2026-12-17 규칙 대조로 뺀 문장 수(유형별): failures["answer_grounding"]
             verdict_dropped: list[str] = []  # 판정 결과와 반대로 말한 문장(grounding.verdict_conflict)
             cited_shown = False
+            lead_dropped = [False]  # 조건과 어긋난 "네/아니요"를 뗐다: 아래에서 자격 원문을 붙인다
 
             def _cites(sent: str) -> list[str]:
                 return [c for c in CITATION.findall(normalize_citations(sent)) if c in known]
@@ -1803,6 +1798,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     if facts.bare_claim(body) and not any(_states_target(c, src_text.get(c, "")) for c in _cites(sent)):
                         pending.append(sent)  # 자격 구역이 아닌 원문을 달고 "가능합니다"라고만 했다: 조건을 말한 문장이 나올 때만 함께 낸다
                         return None
+                if answer_facts and not shown and facts.unclear_lead(s.get("question", ""), sent):
+                    sent = facts.drop_unclear_lead(s.get("question", ""), sent)  # 점검이 모두 끝난 뒤에 뗀다(위 규칙들이 첫머리를 본다)
+                    lead_dropped[0] = True
                 if _cites(sent):
                     _flush()
                     _emit("token", agent="notice_qa", text=sent + " ")
@@ -2026,7 +2024,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 if facts.bare_claim(_plain(said).replace(CLOSING, "")):  # "네, 신청 대상에 해당합니다."뿐이다: 그렇게 본 조건을 원문으로 붙인다
                     cid = _cites(said)[0]
                     lines.append(f"· 공고의 조건: {snippet(src_text.get(cid, ''), None, 400)} [{cid}]")
-                elif YES_NO_LEAD.search(said) or ranges:
+                elif YES_NO_LEAD.search(said) or ranges or lead_dropped[0]:
                     more = facts.uncovered_condition(s.get("question", ""), _plain(said), {c: src_text[c] for c in dict.fromkeys(_cites(said))
                                                      if c in src_text and c.split("#", 1)[-1].startswith(("eligibility", "att_eligibility"))})
                     if more:
