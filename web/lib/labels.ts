@@ -25,6 +25,7 @@ export const ATTR: Record<string, string> = {
   certification: "보유 인증",
   employee_count: "상시 근로자 수",
   revenue: "매출액",
+  profile_fact: "추가 확인 조건",
 };
 // 판정 사유 코드(tools/graphrag/evaluator.py) → 화면 문구. 여기 없는 코드는 reasonLabel이 빈 문자열을 돌려 화면에 코드가 그대로 보이지 않게 한다
 export const REASON: Record<string, string> = {

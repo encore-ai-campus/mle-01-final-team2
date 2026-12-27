@@ -53,7 +53,7 @@ export default function MyLayout({ children }: { children: ReactNode }) {
               로그인
             </Link>
             <Link href="/find" className="btn">
-              로그인 없이 공고 찾기
+              공고 찾기 화면 보기
             </Link>
           </div>
         </section>
