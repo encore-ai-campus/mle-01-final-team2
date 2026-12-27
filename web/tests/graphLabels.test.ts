@@ -11,10 +11,12 @@ describe("그래프 노드 이름", () => {
         { id: "a1", kind: "LawArticle", label: "2 정의", article_no: "2", article_title: "정의" },
         { id: "a2", kind: "LawAppendix", label: "[별표 1] 범위", article_no: "[별표 1]", article_title: "범위" },
         { id: "k", kind: "Concept", label: "서울특별시" },
+        { id: "r", kind: "Requirement", label: "요건 G1 (AND)" },
+        { id: "q", kind: "Condition", label: "x", attribute: "qualitative_condition", operator: "EXISTS" },
       ],
       edges: [],
     });
-    expect(g.nodes.map((n) => n.label)).toEqual(["지역 포함", "업력 미만", "제2조(정의)", "별표 1(범위)", "서울특별시"]);
+    expect(g.nodes.map((n) => n.label)).toEqual(["지역 포함", "업력 미만", "제2조(정의)", "별표 1(범위)", "서울특별시", "요건 G1 (모두 충족)", "직접 확인할 조건"]);
   });
 });
 

@@ -18,7 +18,6 @@ import StatusScreen, { StatusActions } from "@/components/StatusScreen";
 import { apiFetch, useAuth } from "@/lib/auth";
 import { streamChat, type AgentMode, type ChatProfile } from "@/lib/chat";
 import {
-  ATTR,
   DISCLAIMER,
   PII_WARNING,
   REVIEW_PENDING_REASONS,
@@ -27,6 +26,8 @@ import {
   STATUS_MARK,
   VALUE_SOURCE,
   verdictView,
+  attrLabel,
+  condReason,
   day,
   caughtMessage,
   errorMessage,
@@ -577,7 +578,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
                     {rows.map((c) => (
                       <tr key={c.cond_id}>
                         <td>
-                          {ATTR[c.attribute] ?? c.attribute}
+                          {attrLabel(c.attribute)}
                           {c.strength === "soft" && <span className="muted"> (참고)</span>}
                           {c.flags?.includes("auto") && (
                             <span className="muted" title="사람 검수 전, 9B 모델과 규칙이 같은 조건을 찾아 자동으로 확인했습니다">
@@ -596,7 +597,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
                         <td>
                           <span className={`badge ${c.result}`}>{STATUS_MARK[c.result] ?? c.result}</span>
                         </td>
-                        <td className="ev">{c.reason || "—"}</td>
+                        <td className="ev">{condReason(c.reason) || "—"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -630,7 +631,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
               <ul className="why">
                 {rows.filter((c) => c.path?.length).map((c) => (
                   <li key={c.cond_id}>
-                    {ATTR[c.attribute] ?? c.attribute}: {c.path!.join(" → ")}
+                    {attrLabel(c.attribute)}: {c.path!.join(" → ")}
                   </li>
                 ))}
                 {!rows.some((c) => c.path?.length) && <li className="muted">맞출 조건이 없습니다.</li>}
@@ -649,7 +650,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
               <ul className="why">
                 {rows.map((c) => (
                   <li key={c.cond_id}>
-                    {STATUS_MARK[c.result] ?? c.result} {ATTR[c.attribute] ?? c.attribute}: {c.required.label} — {c.reason}
+                    {STATUS_MARK[c.result] ?? c.result} {attrLabel(c.attribute)}: {c.required.label} — {condReason(c.reason)}
                   </li>
                 ))}
               </ul>
@@ -669,7 +670,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
                     <li key={req.req_id}>
                       요건 {index + 1} ({LOGIC_LABEL[req.logic] ?? req.logic}): {STATUS_MARK[req.status] ?? req.status}
                       <div className="muted">
-                        포함 조건: {req.cond_ids.map((id) => ATTR[rows.find((c) => c.cond_id === id)?.attribute ?? ""] ?? id).join(", ")}
+                        포함 조건: {[...new Set(req.cond_ids.map((id) => attrLabel(rows.find((c) => c.cond_id === id)?.attribute ?? "other")))].join(", ")}
                       </div>
                     </li>
                   ))}

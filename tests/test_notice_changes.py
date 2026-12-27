@@ -237,8 +237,16 @@ class CompareTest(Base):
         t["tables"][0]["common"].append(cond("other", "한 번만 읽힌 조건"))
         self.assertNotIn("한 번만 읽힌 조건", [c["text"] for c in svc._from_table(t)])
 
+    def test_region_with_and_without_province_is_the_same(self):
+        def change(a, b):
+            return svc.diff_conditions([svc._condition("body", "region", a)], [svc._condition("body", "region", b)])[0]["change"]
+        self.assertEqual(change("당진시", "충청남도 당진시"), "SAME")
+        self.assertEqual(change("충청남도", "충청남도 당진시"), "CHANGED")
+        self.assertEqual(change("중구", "부산광역시 중구"), "CHANGED")
+
     def test_human_reviewed_condition_text(self):
-        for c, text in (({"attribute": "employee_count", "operator": "BETWEEN", "raw_value": [5, 50], "unit": "PERSON"}, "5~50명"),
+        for c, text in (({"attribute": "founder_age", "operator": "LTE", "raw_value": 39, "unit": "YEAR"}, "39세 이하"),
+                        ({"attribute": "employee_count", "operator": "BETWEEN", "raw_value": [5, 50], "unit": "PERSON"}, "5~50명"),
                         ({"attribute": "region", "operator": "NOT_IN", "raw_value": ["서울특별시"]}, "서울특별시 제외"),
                         ({"attribute": "quality", "operator": "EXISTS", "raw_value": True, "evidence": "수출 실적 보유"}, "수출 실적 보유")):
             self.assertEqual(svc._from_gold(c)["text"], text)

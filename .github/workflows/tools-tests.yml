@@ -103,8 +103,8 @@ jobs:
           python -m pytest -q tests/test_auto_close.py tests/test_auto_close_vote.py tests/test_auto_basic.py tests/test_auto_table.py tests/test_auto_table_verdict.py tests/test_judgment_goldset.py tests/test_source_check.py tests/test_auto_review.py tests/test_review_draft.py
       - name: 동의·감사 로그·공고 변경·회사명·업종 모아 보기 시험(2026-12-27)
         run: |
-          ruff check tests/test_audit_logs.py tests/test_notice_changes.py tests/test_consents_api.py tests/test_notice_links.py tests/test_company_api.py tests/test_industry_board.py tests/test_auto_table_eval.py tests/test_fact_reason_korean.py --select F,E9
-          python -m pytest -q tests/test_audit_logs.py tests/test_notice_changes.py tests/test_consents_api.py tests/test_notice_links.py tests/test_company_api.py tests/test_industry_board.py tests/test_auto_table_eval.py tests/test_fact_reason_korean.py
+          ruff check tests/test_audit_logs.py tests/test_notice_changes.py tests/test_consents_api.py tests/test_notice_links.py tests/test_company_api.py tests/test_industry_board.py tests/test_auto_table_eval.py tests/test_fact_reason_korean.py tests/test_region_reason_1228.py --select F,E9
+          python -m pytest -q tests/test_audit_logs.py tests/test_notice_changes.py tests/test_consents_api.py tests/test_notice_links.py tests/test_company_api.py tests/test_industry_board.py tests/test_auto_table_eval.py tests/test_fact_reason_korean.py tests/test_region_reason_1228.py
       - name: API 응답 형식 문서와 실제 응답 대조 시험
         run: |
           ruff check api/schemas tests/test_api_response_docs.py --select F,E9
