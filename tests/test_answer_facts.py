@@ -32,6 +32,10 @@ class TestRanges(unittest.TestCase):
         self.assertEqual(self.inside("창업한 지 7년 됐는데 돼?", "업력 7년 이내"), [])  # 날짜를 봐야 안다
         self.assertEqual(self.inside("창업한 지 4년 됐는데 돼?", "최근 3년 이내 지원 사업 수혜 기업"), [])
 
+    def test_mixed_results_say_nothing(self):
+        self.assertEqual(self.inside("창업한 지 8년 됐는데 돼?", "창업 7년 이내 창업기업\n- 신산업 분야 10년 이내 가능"), [])
+        self.assertEqual(self.inside("만 40세인데 돼?", "만 39세 이하\n단, 병역 이행자는 만 42세 이하"), [])
+
     def test_wrong_conclusion_is_replaced(self):
         fs = F.range_facts("저 만 35세 저신용 개인사업자인데 신청할 수 있어?", AGE)
         out = F.fix_range("아니요, 지원 대상은 만 19~39세 저신용 청년사업자입니다 [N#a:0].", fs)
@@ -72,7 +76,20 @@ class TestAsked(unittest.TestCase):
         src = {"N#m:0": "접수: 이메일(apply@example.org), 문의 02-123-4567"}
         self.assertEqual(F.missing_contacts("어떻게 신청해?", "이메일로 접수합니다.", src), ["· 이메일: apply@example.org [N#m:0]"])
         self.assertEqual(F.missing_contacts("어떻게 신청해?", "apply@example.org 이메일로 접수합니다.", src), [])
+        src = {"N#m:0": "전화 : 1600-1572\n팩스 : 053-289-4999"}
+        self.assertEqual(F.missing_contacts("어떻게 신청해?", "전화와 팩스로 접수합니다.", src),
+                         ["· 전화: 1600-1572 [N#m:0]", "· 팩스: 053-289-4999 [N#m:0]"])
         self.assertEqual(F.missing_contacts("지원 대상이 누구야?", "이메일로 접수합니다.", src), [])
+
+
+    def test_uncovered_condition(self):
+        src = {"N#e:0": "용산구에 6개월 이상 거주하고 용산구에 사업자등록을 한 39세 이하 청년"}
+        self.assertEqual(F.uncovered_condition("신청할 수 있어?", "아니요, 6개월 이상 거주해야 합니다.", src), ("N#e:0", src["N#e:0"]))
+        self.assertIsNone(F.uncovered_condition("신청할 수 있어?", "네, " + src["N#e:0"] + "이 대상입니다.", src))
+        step = {"N#apply_method:0": "방문 접수: 2층 고객상담실 (방문 전 전화 문의 필수)"}
+        self.assertEqual(F.uncovered_step("신청은 어디로 가서 해?", "2층 고객상담실에서 합니다.", step), ("N#apply_method:0", step["N#apply_method:0"]))
+        self.assertIsNone(F.uncovered_step("지원 금액이 얼마야?", "1억원입니다.", step))
+        self.assertIsNone(F.uncovered_condition("나이 제한이 얼마야?", "39세 이하입니다.", src))
 
 
 @unittest.skipUnless(HAS_DEPS, "openai·langgraph·pyyaml·numpy가 필요하다")

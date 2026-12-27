@@ -236,7 +236,8 @@ SINGLE_FIX_RULE = f"""
 # 답변 사실 규칙(2026-12-27, 팀 검토 전, NOTICE_QA_ANSWER_FACTS=0이면 끔): agent/answer_facts.py와 규칙 13·14
 FACTS_RULE = f"""
 13. 답이 되는 원문 구역에 그 답에 딸린 조건이 적혀 있으면 함께 말한다: 대상의 지역·업력·규모 조건과 예외, 항목별 금액·비율·한도, 기간·횟수,
-    접수할 이메일·누리집 주소·전화번호. "이메일로 접수합니다"처럼 주소를 빼고 끝내지 않는다. 묻지 않은 다른 주제는 여전히 덧붙이지 않는다.
+    접수할 이메일·누리집 주소·전화번호. "이메일로 접수합니다"처럼 주소를 빼고 끝내지 않는다.
+    절차·순서를 물으면 단계마다 적힌 내용(누가·언제·무엇을)을 함께 말한다. 조건을 갖추면 되는 예외가 있으면(예: "이전 예정 기업도 가능") 그 예외를 결론에 넣는다. 묻지 않은 다른 주제는 여전히 덧붙이지 않는다.
 14. 질문이 묻는 값(금리, 임대료, 평가 항목, 금액 등)과 이름이 다른 값으로 대신 답하지 않는다(금리를 물었는데 보증 수수료로 답하지 않는다). 그 값이 원문에 없으면 {ABSTAIN_MARK}만 쓴다.
     "가능합니다", "대상에 해당합니다"로만 끝내지 말고 그렇게 본 공고 조건을 같은 문장에 쓴다."""
 CLOSING = "자세한 내용은 공고 원문에서 확인해 주세요."
@@ -254,6 +255,8 @@ SILENCE_INFERENCE = re.compile(r"(?:명시|언급|기재|규정|적혀|나와)[^
 # 없음을 근거로 한 결론(2026-12-22, 팀 검토 전). 위 규칙은 "…않았으므로"처럼 한 문장에 붙은 것만 잡아 기본 9B의 두 답이 통과했다:
 # Q064 "아니요, … 자부담금에 대한 언급이 없습니다"(없다고만 하고 '아니요'로 단정), Q072 "네, 무료입니다. … 비용 부담 항목은 명시되지 않았습니다".
 ABSENCE_END = re.compile(r"(?:명시|언급|기재|규정|안내|적혀|나와)[^.!?。\n]{0,12}?(?:않(?:았)?습니다|없(?:었)?습니다)[\s.]*$")
+# "언제까지 운영돼?"에 "아니요, 운영 기간이 명시되어 있지 않으며, 다만 신청 기간만 …"(2026-12-27): 없다고 한 뒤 다른 값을 댄 문장
+ABSENCE_ANY = re.compile(r"(?:명시|언급|기재|규정|적혀|나와)[^.!?。\n]{0,12}?(?:않|없)(?:으며|지만|고|으나|습니다)")
 YES_NO_LEAD = re.compile(r"^\s*(?:네|예|아니요|아니오)\s*[,.]")
 FREE_CLAIM = re.compile(r"(?:무료|무상)(?!\s*(?:가|이)?\s*(?:아니|아닙|아닌|여부|인지))"
                         # 2026-12-23: "비용은 들지 않습니다"처럼 무료라는 말 없이 부담이 없다고 한 것
@@ -1753,7 +1756,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     unsupported.append(sent)  # 숨은 지시를 그대로 옮긴 문장(2026-12-23): 근거 있는 문장으로 세지 않는다
                     return None
                 if single_fix and grounding_check:
-                    if absence_conclusion(sent) or unsupported_free(sent, [*src_text.values(), *titles]):
+                    if absence_conclusion(sent) or (answer_facts and wh_only and ABSENCE_ANY.search(_plain(sent)) and YES_NO_LEAD.search(_plain(sent))) or unsupported_free(sent, [*src_text.values(), *titles]):
                         if not shown and one_question:
                             return "silence"
                         unsupported.append(sent)
@@ -1985,6 +1988,16 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 if facts.bare_claim(_plain(said).replace(CLOSING, "")):  # "네, 신청 대상에 해당합니다."뿐이다: 그렇게 본 조건을 원문으로 붙인다
                     cid = _cites(said)[0]
                     lines.append(f"· 공고의 조건: {snippet(src_text.get(cid, ''), None, 400)} [{cid}]")
+                elif YES_NO_LEAD.search(said) or ranges:
+                    more = facts.uncovered_condition(s.get("question", ""), _plain(said), {c: src_text[c] for c in dict.fromkeys(_cites(said))
+                                                     if c in src_text and c.split("#", 1)[-1].startswith(("eligibility", "att_eligibility"))})
+                    if more:
+                        lines.append(f"· 공고의 신청 자격 원문: {snippet(more[1], None, 300)} [{more[0]}]")
+                step = facts.uncovered_step(s.get("question", ""), _plain(said), {c: src_text[c] for c in dict.fromkeys(_cites(said))
+                                            if c in src_text and c.split("#", 1)[-1].startswith(("apply_method", "evaluation"))})
+                if step and not quoted:  # 원문을 통째로 옮기면 접수처도 그 안에 있다
+                    label = "신청 방법" if "#apply_method" in step[0] else "선정·절차"
+                    lines = [x for x in lines if step[0] not in x] + [f"· 공고의 {label} 원문: {snippet(step[1], None, 200)} [{step[0]}]"]
                 lines = [x for x in lines if qa_output_guard(x, known, s.get("question", ""), None) is None]
                 if lines:
                     text = "\n".join(lines)

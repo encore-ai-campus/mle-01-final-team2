@@ -17,7 +17,8 @@ _YEAR_Q = re.compile(r"(?:업력|창업|개업|설립|사업)[^.?!\d]{0,14}(\d{1
                      r"|(?<!\d)(\d{1,2})\s*년\s*(?:된|됐)\s*(?:회사|기업|업체|법인|사업자|스타트업)")
 _TILDE = r"[~∼～\-–]"
 _UP, _DOWN = r"이상|초과|부터", r"이하|미만|이내|까지"
-_NOT_COND = re.compile(r"제외|불가|우대|가점|가산|예외|다만|단,")
+_NOT_COND = re.compile(r"제외|불가|우대|가점|가산")
+_EXCEPT = re.compile(r"예외|다만|단,|단\s")  # 뜻은 같지만 일부에게만 맞는 조건
 _BIZ = re.compile(r"업력|창업|개업|설립|사업\s*개시")
 
 
@@ -66,8 +67,9 @@ def _ranges(text: str, unit: str):
 
 
 def range_facts(question: str, sources: dict[str, str]) -> list[RangeFact]:
-    """질문의 나이·업력을 원문(청크 id → 글)의 범위와 견준 결과. 예외·우대·제외 문장의 범위는 뜻이 달라 쓰지 않는다."""
-    vals, out, seen = user_values(question), [], set()
+    """질문의 나이·업력을 원문(청크 id → 글)의 범위와 견준 결과. 우대·제외 문장의 범위는 뜻이 달라 쓰지 않는다.
+    범위마다 결과가 다르면("창업 7년 이내", "신산업 분야 10년 이내 가능") 누구에게 맞는 조건인지 코드로 알 수 없어 그 종류는 아무 말도 하지 않는다."""
+    vals, out, seen, results = user_values(question), [], set(), {}
     for kind, v in vals.items():
         unit = "세" if kind == "age" else "년"
         for cid, text in sources.items():
@@ -76,15 +78,18 @@ def range_facts(question: str, sources: dict[str, str]) -> list[RangeFact]:
                     continue
                 for quote, lo, lo_in, hi, hi_in, at in _ranges(line, unit):
                     around = line[max(0, at - 20): at + len(quote) + 8]
-                    if kind == "business_age" and (not _BIZ.search(around) or re.search(r"최근|지원\s*기간|입주", around)):
+                    if kind == "business_age" and re.search(r"최근|기간|입주|상환|거치|보증", around):
                         continue
                     if kind == "business_age" and v in (lo, hi) and not (v == hi and not hi_in):
                         continue  # 업력 7년과 '7년 이내'는 날짜까지 봐야 안다
                     ok = (lo is None or v > lo or (v == lo and lo_in)) and (hi is None or v < hi or (v == hi and hi_in))
+                    results.setdefault(kind, set()).add(ok)
+                    if _EXCEPT.search(line) or (kind == "business_age" and not _BIZ.search(around)):
+                        continue  # 결과가 갈리는지만 본다
                     if (kind, quote) not in seen:
                         seen.add((kind, quote))
                         out.append(RangeFact(kind, v, quote, ok, cid))
-    return out
+    return [f for f in out if len(results[f.kind]) == 1]
 
 
 _LEAD = re.compile(r"^\s*(네|예|아니요|아니오)\s*[,.]\s*")
@@ -148,8 +153,10 @@ def bare_claim(body: str) -> bool:
     return bool(_BARE.match(body.strip()))
 
 
+_TEL = r"(?<!\d)(?:0\d{1,2}[-).\s]{1,2}\d{3,4}[-.\s]\d{4}|1[568]\d{2}-\d{4}|(?<=☎)\s*\d{3,4}-\d{4})(?!\d)"
 _CONTACT = {"이메일": (re.compile(r"이메일|전자우편|e-?mail", re.I), re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")),
-            "전화": (re.compile(r"전화|유선|문의"), re.compile(r"(?<!\d)0\d{1,2}[-).\s]{1,2}\d{3,4}[-.\s]\d{4}(?!\d)")),
+            "전화": (re.compile(r"전화|유선|문의|방문"), re.compile(_TEL)),
+            "팩스": (re.compile(r"팩스|fax", re.I), re.compile(r"(?:팩스|FAX|Fax|fax)[^\d\n]{0,8}(" + _TEL + ")")),
             "누리집": (re.compile(r"홈페이지|누리집|온라인|웹사이트|사이트"), re.compile(r"(?:https?://|www\.)[^\s)\]>,\"'가-힣]+"))}
 _HOW_Q = re.compile(r"어디|어떻게|방법|문의|연락|접수|제출")
 
@@ -163,8 +170,42 @@ def missing_contacts(question: str, answer: str, cited: dict[str, str]) -> list[
         if not word.search(answer) or value.search(answer):
             continue
         for cid, text in cited.items():
-            got = list(dict.fromkeys(value.findall(text or "")))
+            text = text or ""
+            if name == "전화":  # 팩스 번호를 전화번호로 옮기지 않는다
+                text = _CONTACT["팩스"][1].sub(" ", text)
+            got = list(dict.fromkeys(value.findall(text)))
             if got:
                 out.append(f"· {name}: {', '.join(got[:2])} [{cid}]")
                 break
     return out
+
+
+_CAN_Q = re.compile(r"(?:신청|지원|참여|참가|이용|상담|들을|받을)[^?]{0,12}(?:수\s*있|가능|돼|되나|되는|못)|해도\s*(?:돼|되)|대상이야|대상인가")
+
+
+def uncovered_condition(question: str, answer: str, cited: dict[str, str], limit: int = 300) -> tuple[str, str] | None:
+    """"나 신청할 수 있어?"에 한 조건만 견줘 네·아니요로 답했다: 인용한 짧은 자격 구역에 말하지 않은 조건이 더 있으면 (id, 원문).
+    한 조건이 맞는다고 다 된 것처럼 읽히지 않게 한다. cited에는 자격 구역만 넘긴다."""
+    if not _CAN_Q.search(question or "") or re.search(r"온라인|오프라인|방문|우편|이메일|메일|팩스|앱|어디|언제|서류", question):  # 뒤의 것은 자격이 아니라 신청 방법을 물은 것이다
+        return None
+    return _rest(answer, cited, limit)
+
+
+_STEP_Q = re.compile(r"(?:신청|접수|계약|상담|선정|심사|평가|순서|절차)[^?]{0,14}(?:어떻게|어디|어떤\s*(?:절차|순서)|절차)|(?:어떻게|어디)[^?]{0,10}(?:신청|접수|선정|계약|가)|순서")
+
+
+def uncovered_step(question: str, answer: str, cited: dict[str, str], limit: int = 200) -> tuple[str, str] | None:
+    """신청 방법·선정 절차를 물었는데, 인용한 짧은 구역에 답이 옮기지 않은 안내(예약 필요, 사전 상담, 단계별 일정)가 남아 있으면 (id, 원문).
+    cited에는 신청 방법·선정 구역만 넘긴다."""
+    return _rest(answer, cited, limit) if _STEP_Q.search(question or "") else None
+
+
+def _rest(answer: str, cited: dict[str, str], limit: int) -> tuple[str, str] | None:
+    said = re.sub(r"\W", "", answer)
+    for cid, text in cited.items():
+        t = re.sub(r"\W", "", text or "")
+        grams = {t[i:i + 3] for i in range(len(t) - 2)}
+        rest = sum(g not in said for g in grams)
+        if grams and len(text) <= limit and rest >= 12 and rest / len(grams) > 0.3:  # 낱말 한둘만 남았으면 같은 말을 두 번 보이지 않는다
+            return cid, text
+    return None
