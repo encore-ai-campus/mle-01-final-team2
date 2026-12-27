@@ -43,6 +43,12 @@ _HQ, _SITE = r"(?:본사|본점|주사무소|주된 ?사업장|주사업장)", r
 BRANCH = re.compile(rf"(?:{_HQ}[^.]{{0,30}}?(?:타|다른|외) ?(?:지역|시[·ㆍ]?도)[^.]{{0,20}}?(?:라도|어도|경우|위치한|소재한|있는|두고|있으면서)|(?:거나|또는|혹은),? ?{_HQ}[^.]{{0,60}}?있(?:으면서|더라도|어도))"
                     rf"[^.]{{0,60}}?{_SITE}(?![^.]{{0,25}}(?:제외|불가|불인정|수 없))")
 BRANCH_NOTE = "본사가 다른 지역이어도 이 지역에 공장·지점·연구소 등이 있으면 신청할 수 있는 공고. 공고에서 확인"
+# '사업자등록을 완료한 기업': 사업자등록이 없는 예비창업자는 안 된다. 부정·선택·앞으로의 일이 섞인 문구는 세지 않는다
+REGISTERED = re.compile(r"사업자\s*등록(?:증)?(?:을|이|를)?\s*(?:한\s|한$|완료(?:한|된|하고)|마친|필한|되어\s*있는|된\s|된$|하고|보유|발급받은)")
+NOT_REGISTERED = re.compile(r"않|없|미등록|폐업|전인|전까지|또는|혹은|거나|/|농업|고유번호|예정|가능|예비")
+FOUNDER_OK = re.compile(r"예비\s*(?:창업|\(|초기|·)|창업\s*(?:예정|준비|희망)|창업을?\s*(?:희망|준비|하려|하고자)|등록\s*(?:예정|가능)")  # 공고 어디든 예비창업자를 말하면 규칙을 쓰지 않는다
+REGISTERED_NOTE = "사업자등록을 마친 기업만 신청할 수 있어 예비창업자는 해당하지 않음"
+SKIP = "SKIP"  # 판정에 아무 영향이 없는 조건
 DUE = re.compile(r"(?:협약|계약|합격|선정)[^.]{0,8}일\s*(?:현재\s*)?기준")  # '최종 합격자 협약일 기준'
 
 SYSTEM = f"""너는 정부 지원사업 공고를 읽고, 어떤 기업이 지금 신청할 수 있는지 가르는 표를 만든다. 입력은 공고 제목과 자격 구역 원문이다. 원문에 적힌 것만 쓰고 추측하지 않는다.
@@ -166,8 +172,9 @@ def _now(c: dict) -> dict | None:
 
 
 def rows_of(row: dict, table: dict) -> tuple[list[dict], list[tuple[list[str], int]]]:
-    """(엔진 조건들, 갈래마다 (조건 번호, 그 가운데 앞쪽 공통 조건 수)). 엔진이 비교할 수 없는 조건은 앞에 '?'(직접 확인), '!'(근거 없음), '@'(제목에만 있는 지역), '~'(앞으로의 일·희망)를 붙인다."""
+    """(엔진 조건들, 갈래마다 (조건 번호, 그 가운데 앞쪽 공통 조건 수)). 엔진이 비교할 수 없는 조건은 앞에 '?'(직접 확인), '!'(근거 없음), '@'(제목에만 있는 지역), '~'(앞으로의 일·희망), '#'(예비창업자만 걸리는 사업자등록 조건)를 붙인다."""
     nid, text, title = row["notice_id"], row["source_text"], (row.get("notice_meta") or {}).get("title") or ""
+    founders = FOUNDER_OK.search(text + " " + title) is not None
     conds, tracks = {}, []
     for t in table["tracks"] or [{"conditions": []}]:
         ids, shared = [], 0
@@ -175,6 +182,8 @@ def rows_of(row: dict, table: dict) -> tuple[list[dict], list[tuple[list[str], i
             if n == len(table["common"]):
                 shared = len(dict.fromkeys(ids))
             wish = "~" + c["quote"] if c["when"] == "future_or_wish" else None
+            if not founders and c["when"] in ("now", "formality") and REGISTERED.search(c["quote"]) and not NOT_REGISTERED.search(c["quote"]) and _anchor(text, c["quote"]):
+                ids.append("#" + c["quote"])
             c = _now(c)
             if c is None:
                 ids += [wish] if wish else []
@@ -221,6 +230,32 @@ def track_state(states: list[str]) -> str:
     return next((s for s in (ev.UNSAT, ev.UNK, GUIDE) if s in states), ev.SAT)
 
 
+def _share_region(row: dict, tables: list[dict | None]) -> list[dict | None]:
+    """한 번은 지역을 제목에서 옮겼지만 나머지 두 번은 모두에게 요구하는 같은 지역을 본문에서 찾았으면, 그 본문 문구를 근거로 쓴다.
+    두 문구가 다 '광양시'처럼 지역 이름뿐이면 문의처일 수도 있어 쓰지 않는다."""
+    text, title = row["source_text"], (row.get("notice_meta") or {}).get("title") or ""
+
+    def codes(c: dict) -> frozenset:
+        return frozenset(map(_region, c["values"]))
+
+    def found(t: dict | None) -> dict:
+        return {codes(c): c["quote"] for c in (t or {}).get("common", []) if c["kind"] == "region" and c["when"] == "now" and c["values"]
+                and _anchor(text, c["quote"]) and _written(c, text, title)}
+    seen, out = [found(t) for t in tables], []
+    for k, t in enumerate(tables):
+        rest = [s for j, s in enumerate(seen) if j != k]
+
+        def fix(c: dict) -> dict:
+            if len(rest) < 2 or c["kind"] != "region" or c["when"] != "now" or not c["values"] or c["quote"].strip() not in title or _anchor(text, c["quote"]):
+                return c
+            key = codes(c)
+            said = [s[key] for s in rest if key in s] if None not in key else []
+            full = [q for q in said if _region(q.strip()) is None and not any(q.strip() in v for v in c["values"])]
+            return {**c, "quote": full[0]} if len(said) == len(rest) and full else c
+        out.append(t and {**t, "common": [fix(c) for c in t["common"]], "tracks": [{**x, "conditions": [fix(c) for c in x["conditions"]]} for x in t["tracks"]]})
+    return out
+
+
 def _parse(row: dict, t: dict | None) -> tuple[list[dict], list]:
     return rows_of(row, t) if t and (t["common"] or t["tracks"]) else ([], [])
 
@@ -231,7 +266,7 @@ class Judge:
     def __init__(self, row: dict, tables: list[dict | None], today: date | None = None, ready: list[tuple] | None = None):
         self.today, self.reads = today or date.today(), []
         made: dict[tuple, dict | None] = {}  # 조건이 똑같은 표는 엔진 입력을 함께 써서 판정도 한 번만 한다(조건 번호에 자리·종류·값이 들어 있다)
-        for t, (conds, tracks, gold) in zip(tables, ready or [(*_parse(row, t), None) for t in tables]):
+        for t, (conds, tracks, gold) in zip(tables, ready or [(*_parse(row, t), None) for t in _share_region(row, tables)]):
             key = tuple(c["gold_condition_id"] for c in conds)
             if key not in made:
                 made[key] = _notice(row, conds, gold)
@@ -259,11 +294,15 @@ class Judge:
             return self.branch and got[i].attribute == "region" and got[i].status == ev.UNSAT
 
         def note(i: str) -> str:
+            if i[0] == "#":
+                return REGISTERED_NOTE
             return BRANCH_NOTE if i in got and away(i) else TITLE_NOTE if i[0] == "@" else i[1:] if i[0] in "?!~" else got[i].reason if i in got else i
 
         def state(i: str) -> str:
             if i[0] == "~":
                 return WISH
+            if i[0] == "#":
+                return ev.UNSAT if p.pre_founder is True else SKIP
             if i[0] == "@":  # 본문에는 지역 제한이 없다. 다르면 탈락도 통과도 아니고 확인 필요다(사용자 결정 2026-12-24)
                 return ev.SAT if home & set(i[1:].split("|")) else ev.UNK
             if i[0] in "?!":
@@ -280,7 +319,7 @@ class Judge:
         s = [track_state(x) for x in each]
 
         def shown(ns: list[int]) -> list[dict]:
-            seen = {i: y for n in ns for i, y in zip(tracks[n], each[n]) if y != WISH or wished}
+            seen = {i: y for n in ns for i, y in zip(tracks[n], each[n]) if y != SKIP and (y != WISH or wished)}
             return [{"id": i, "status": ev.UNK if y in (GUIDE, WISH) else y, "check": y in (GUIDE, WISH), "attribute": got[i].attribute if i in got else "region" if i[0] == "@" else "other",
                      "reason": note(i), "evidence": got[i].evidence if i in got else "" if i[0] == "@" else i[1:], "path": got[i].path if i in got else None} for i, y in seen.items()]
         if ev.SAT in s:
@@ -288,15 +327,15 @@ class Judge:
             best = next((n for n in passed if ev.SAT in each[n] or WISH not in each[n]), None)
             if best is None:  # '~ 부품 관련 수요기업'처럼 앞으로의 일만 적힌 갈래: 확인한 것이 없으므로 그 문구를 직접 확인하게 한다(2026-12-27)
                 wished = True
-                return BASIC, [note(i) for i in tracks[passed[0]]], shown(passed[:1])
+                return BASIC, [note(i) for i, y in zip(tracks[passed[0]], each[passed[0]]) if y != SKIP], shown(passed[:1])
             return (*((OK, []) if complete else (BASIC, ["공고 원문에서 다른 조건이 더 있는지 확인"])), shown([best]))
-        off = any(got[i].status == ev.UNSAT for t in tracks for i in t if i in got)  # 인원·유형처럼 탈락으로 확정하지 않은 어긋남도 센다
+        off = any(got[i].status == ev.UNSAT for t in tracks for i in t if i in got) or any(i[0] == "#" and y == ev.UNSAT for t, x in zip(tracks, each) for i, y in zip(t, x))  # 인원·유형처럼 탈락으로 확정하지 않은 어긋남도 센다
         for j, ((t, n), x, v) in enumerate(zip(table, each, s)):  # 다른 갈래가 어긋났으면, 제 조건이 하나도 확인되지 않은 예외 갈래만으로는 통과시키지 않는다
             if v == GUIDE and (ev.SAT in x[n:] or not off):
                 return BASIC, [note(i) for i, y in zip(t, x) if y == GUIDE], shown([j])
         far = [any(y == ev.UNSAT and i in got and got[i].attribute == "region" for i, y in zip(t, x)) for t, x in zip(tracks, each)]
         if all(v == ev.UNSAT for v in s) and (complete or all(far)):  # 대상을 다 읽지 못했으면 지역이 다를 때만 탈락으로 본다
-            return BAD, [got[i].reason for t, x in zip(tracks, each) for i, y in zip(t, x) if y == ev.UNSAT], shown(range(len(tracks)))
+            return BAD, [note(i) for t, x in zip(tracks, each) for i, y in zip(t, x) if y == ev.UNSAT], shown(range(len(tracks)))
         return ASK, [note(i) for t, x in zip(tracks, each) for i, y in zip(t, x) if y in (ev.UNK, GUIDE)], shown(range(len(tracks)))
 
     def verdict(self, p: ev.Profile) -> tuple[str, list[str]]:
@@ -328,7 +367,7 @@ def judges(rows: list[dict], today: date | None = None) -> tuple[dict[str, Judge
     out, failed, parsed = {}, 0, {}
     for r in rows:
         try:
-            parsed[r["notice_id"]] = [_parse(r, t) for t in r["tables"]]
+            parsed[r["notice_id"]] = [_parse(r, t) for t in _share_region(r, r["tables"])]
         except Exception:  # noqa: BLE001 — 한 공고의 표가 깨져도 나머지는 쓴다
             failed += 1
     good = [r for r in rows if r["notice_id"] in parsed]

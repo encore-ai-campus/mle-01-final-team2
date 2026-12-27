@@ -184,3 +184,52 @@ def test_local_site_exception_does_not_excuse_business_age():
                                   "부산광역시 소재 기업. 선정 뒤 본사를 다른 지역으로 옮기면 지원금 환수"])
 def test_other_region_still_rejected_without_the_exception(text):
     assert verdict(text, table([c("region", "부산광역시", ["부산광역시"])]), "서울특별시") == "미충족"
+
+
+def test_title_region_uses_body_evidence_found_by_the_other_reads():
+    """같은 지역을 두 번은 본문에서, 한 번은 제목에서 옮겼으면 본문 근거를 쓴다. 본문 근거가 하나뿐이거나 지역이 다르면 그대로 확인 필요다."""
+    text, title = "부산광역시 소재 기업", "[부산] 2026년 지원사업"
+    body, head = table([BUSAN]), table([c("region", "[부산]", ["부산광역시"])])
+    assert verdict(text, [body, head, body], "대구광역시", title) == "미충족"
+    assert verdict(text, [body, head, body], title=title) == "충족"
+    assert verdict(text, [body, head, head], "대구광역시", title) == "확인필요"
+    assert verdict(text, [head] * 3, "대구광역시", title) == "확인필요"
+    other = table([c("region", "부산광역시 소재", ["부산광역시 사상구"])])
+    assert verdict(text, [other, head, other], "대구광역시", title) == "확인필요"
+
+
+def test_bare_region_name_in_the_body_is_not_evidence():
+    """본문에 지역 이름만 있으면(문의처 등) 소재지를 요구한 문구가 아니다."""
+    text, title = "음식점 영업주. 문의: 광양시 식품위생과", "[전남] 광양시 2026년 지원사업"
+    bare, head = table([c("region", "광양시", ["전라남도 광양시"])]), table([c("region", "[전남] 광양시", ["전라남도 광양시"])])
+    assert verdict(text, [bare, head, bare], "대구광역시", title) == "확인필요"
+
+
+def test_title_region_is_not_filled_from_a_single_track():
+    text, title = "부산광역시 소재 기업 또는 특허 보유 기업", "[부산] 2026년 지원사업"
+    part, head = table(tracks=[[BUSAN], [c("other", "특허 보유 기업")]]), table([c("region", "[부산]", ["부산광역시"])])
+    assert verdict(text, [part, head, part], "대구광역시", title) != "미충족"
+
+
+@pytest.mark.parametrize("when", ["formality", "now"])
+def test_registered_business_only_rejects_a_pre_founder(when):
+    text = "부산광역시 소재 기업으로 공고일 기준 사업자등록을 완료한 기업"
+    t = table([BUSAN, c("other", "사업자등록을 완료한 기업", when=when)])
+    v, why = judge(text, t, pre_founder=True, business_age_years=None)
+    assert v == "미충족" and "예비창업자" in why[0]
+    same = "충족" if when == "formality" else "기본충족"
+    assert verdict(text, t, pre_founder=False) == verdict(text, t, pre_founder=None) == same
+    assert verdict(text, [t, t, table([BUSAN])], pre_founder=True) == "확인필요"  # 한 번이라도 못 읽었으면 확정하지 않는다
+    assert verdict(text, {**t, "complete": False}, pre_founder=True) == "확인필요"
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("예비창업자 또는 사업자등록을 한 기업", "사업자등록을 한 기업"),
+    ("창업을 희망하거나 사업자등록을 한 기업", "사업자등록을 한 기업"),
+    ("사업자등록을 하지 않은 자", "사업자등록을 하지 않은 자"),
+    ("사업자등록을 한 적이 없는 자", "사업자등록을 한 적이 없는 자"),
+    ("사업자등록증 또는 고유번호증을 보유한 단체", "사업자등록증 또는 고유번호증을 보유한"),
+    ("협약 전까지 사업자등록을 완료하고 입주할 기업", "협약 전까지 사업자등록을 완료하고"),
+])
+def test_registration_wording_that_leaves_room_never_rejects_a_pre_founder(text, quote):
+    assert verdict(text, table([c("other", quote, when="formality")]), pre_founder=True) != "미충족"

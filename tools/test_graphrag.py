@@ -853,6 +853,9 @@ class MeetingDecisionTests(unittest.TestCase):
         from graphrag.text_guard import age_mismatch_hit
         self.assertEqual(age_mismatch_hit("7년미만", "예비창업자 또는 창업 7년 미만의 기업"), "예비창업자")
         self.assertEqual(age_mismatch_hit("2년미만,7년미만", "- 업력 만 1년 이상"), "업력 만 1년 이상")
+        self.assertIsNone(age_mismatch_hit("7년미만,10년미만", "창업 7년 이내 법인기업\n※ 예비창업자, 개인사업자 및 법인설립 예정 기업은 신청 불가"))
+        self.assertEqual(age_mismatch_hit("7년미만", "예비창업자 및 신규 기업은 본사업 지원 불가(준비 과정 지원 가능)"), "예비창업자")
+        self.assertEqual(age_mismatch_hit("7년미만", "예비창업자 신청 가능, 단 체납자는 신청 불가"), "예비창업자")
         self.assertEqual(age_mismatch_hit("3년미만", "창업 10년 이내 기업"), "창업 10년 이내")
         self.assertIsNone(age_mismatch_hit("예비창업자,3년미만", "예비창업자 또는 창업 3년 이내 기업"))  # 선택지와 맞으면 없음
         self.assertIsNone(age_mismatch_hit("3년미만", "예비창업자 제외"))
