@@ -300,7 +300,9 @@ def _condition_view(c: dict) -> dict:
 
 
 # 설명 문장의 마지막 손질: 내부 조건 번호([조건id: auto:0], [auto:note])를 빼고, 확인할 것이 없다는 말은 원문 확인 안내로 바꾼다.
-_COND_ID = re.compile(r"\s*\[\s*(?:조건\s*id\s*:?\s*[^\[\]]*|auto:\w+)\s*\](?:\s*에\s*(?:따라|따르면))?|\s*\(?조건\s*id\s*:\s*auto:\w+\)?")
+_COND_ID = re.compile(r"\s*\[\s*(?:조건\s*id\s*:?\s*[^\[\]]*|auto:\w+)\s*\](?:\s*에\s*(?:따라|따르면))?|\s*\(?조건\s*id\s*:\s*auto:\w+\)?"
+                      # 원문 구역 번호(…#…, 화면에서 번호 단추가 됨)가 아닌 [id], [id: 공고 번호], [공고 번호]
+                      r"|\s*\[\s*id\s*(?::[^\[\]#]*)?\]|\s*\[\s*[A-Z][A-Z0-9_]*:\w+\s*\]")
 _NO_CHECK = re.compile(r"(?:추가(?:적인|로)?|별도(?:의|로)?|더\s*이상)\s*(?:직접\s*)?확인(?:할|이|은|해야)?\s*(?:할\s*)?(?:(?:사항|내용|것|조건|점)(?:이|은|도)?\s*)?"
                        r"(?:필요(?:하지\s*않|는?\s*없|가\s*없)|없)[^.!?]*")
 
@@ -308,7 +310,7 @@ _NO_CHECK = re.compile(r"(?:추가(?:적인|로)?|별도(?:의|로)?|더\s*이�
 def clean_sentence(sentence: str) -> str:
     text = _COND_ID.sub(" ", sentence) if _COND_ID.search(sentence) else sentence
     if text is not sentence:
-        text = re.sub(r"\s+([.,!?])", r"\1", re.sub(r"[ \t]{2,}", " ", text)).strip()
+        text = re.sub(r"\s+([.,!?])", r"\1", re.sub(r"[ \t]{2,}", " ", text)).strip(" \t")
     return _NO_CHECK.sub("제외 대상 등은 공고 원문에서 확인해 주세요", text)
 
 
