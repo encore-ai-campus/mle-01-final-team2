@@ -141,3 +141,20 @@ def test_age_and_address_on_the_agreement_date_are_requirements():
 def test_moving_after_selection_is_still_not_a_requirement():
     text = "선정 후 협약일 기준 3개월 안에 부산광역시로 이전"
     assert verdict(text, table([c("region", text, ["부산광역시"], when="after_selection")]), "대구광역시") != "미충족"
+
+
+def test_nothing_checked_is_not_a_full_pass():
+    """'~ 관련 수요기업', '~ 수출(예정)업체'를 앞으로의 일로 읽으면 확인한 조건이 하나도 없다. 업종을 모르는 회사에 '조건 충족'이라고 하지 않는다."""
+    text = "다이캐스팅 부품 관련 수요기업"
+    t = table([c("other", text, when="future_or_wish")])
+    assert judge(text, t) == ("기본충족", [text])
+    assert judge(text, table(tracks=[[c("other", text, when="future_or_wish")]])) == ("기본충족", [text])
+
+
+def test_checked_condition_or_no_condition_keeps_full_pass():
+    text = "부산광역시 소재 기업 또는 다이캐스팅 부품 관련 수요기업"
+    wish = c("other", "다이캐스팅 부품 관련 수요기업", when="future_or_wish")
+    assert verdict(text, table([BUSAN, wish])) == "충족"
+    assert verdict(text, table(tracks=[[wish], [BUSAN]])) == "충족"  # 확인한 갈래가 있으면 그 갈래로 통과
+    assert verdict(text, table(tracks=[[wish], [BUSAN]]), "대구광역시") == "기본충족"
+    assert verdict("사업자등록을 한 기업", table([c("other", "사업자등록을 한 기업", when="formality")])) == "충족"

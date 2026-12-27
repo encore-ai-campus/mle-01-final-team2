@@ -154,3 +154,12 @@ def test_age_field_with_every_adult_age_is_not_a_condition():
     ages = lambda *x: {"value": {"ranges": list(x)}}  # noqa: E731
     assert local._any_adult(ages((0, 20), (20, 40), (40, 200))) and local._any_adult(ages((20, 40), (40, 200)))
     assert not local._any_adult(ages((20, 40))) and not local._any_adult(ages((0, 20), (40, 200))) and not local._any_adult({})
+
+
+def test_unchecked_wish_is_shown_as_a_thing_to_check():
+    text = "다이캐스팅 부품 관련 수요기업"
+    t = {"common": [{"kind": "other", "quote": text, "values": [], "min": None, "max": None, "min_include": True, "max_include": True, "when": "future_or_wish"}],
+         "tracks": [], "exclusions": [], "complete": True}
+    row = {"notice_id": "N", "source_text": text, "source_hash": source_hash(text), "source_field": "target", "notice_meta": {"title": "공고"}}
+    r = local.result(BASE, at.Judge(row, [t] * 3, date(2026, 12, 27)), Profile())
+    assert (r["verdict"], basic_conditions_met(r), r["individual"]) == ("NEEDS_CHECK", True, [text])
