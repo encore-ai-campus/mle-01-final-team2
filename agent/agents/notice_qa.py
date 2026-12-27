@@ -1966,7 +1966,26 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                                         if grounded_out else {})},
                         "tools_used": ["answer", *out.get("tools_used", [])]}
             quoted: list[str] = []
-            if not blocked and dropped and not cited_shown:
+            if answer_facts and not shown and (blocked == "citation" or (dropped and not blocked and not any(_cites(x) for x in dropped))):
+                # 내보낸 문장이 없고 빠진 문장에 근거 번호도 없다("네, 신청할 수 있습니다."뿐): 빈 안내 문구 대신,
+                # 질문이 물은 구역이면서 그 낱말이 든 원문이 있으면 옮긴다(2026-12-27). 모델 문장은 내지 않는다
+                pool = [c for h_ in rel for c in context_chunks(h_)]
+                q_ = s.get("question", "")
+                for it in detect_intents(q_) or (["apply_method"] if re.search(r"신청|접수", q_) and facts.asks_step(q_) else []):
+                    got = pick_for_intent(it, pool)
+                    spec = next(x for x in QA_INTENTS if x[0] == it)
+                    if got and got[1] and got[0]["section"].split("@")[0] in spec[3]:
+                        line = f"· {display_section(got[0]['section'])} 원문: {snippet(got[0]['text'], None, QUOTE_WIDTH)} [{got[0]['chunk_id']}]"
+                        if line not in quoted and qa_output_guard(line, known, s.get("question", ""), None) is None:
+                            quoted.append(line)
+                if quoted:
+                    blocked = None
+                    dropped = dropped or ["citation"]
+                    pending.clear()
+                    text = "공고 원문을 그대로 옮깁니다.\n" + "\n".join(quoted)
+                    _emit("token", agent="notice_qa", source="template", text=text + "\n")
+                    shown.append(text)
+            if not blocked and dropped and not cited_shown and not quoted:
                 # 근거 있는 문장이 모두 빠졌다: 빠진 문장이 인용한 원문 구역을 모델 표현 없이 그대로 보여 준다
                 by_id = {c["chunk_id"]: c for h_ in rel for c in context_chunks(h_)}
                 for cid in dict.fromkeys(c for sent in dropped for c in _cites(sent)):

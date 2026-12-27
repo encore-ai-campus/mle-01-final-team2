@@ -194,10 +194,15 @@ def uncovered_condition(question: str, answer: str, cited: dict[str, str], limit
 _STEP_Q = re.compile(r"(?:신청|접수|계약|상담|선정|심사|평가|순서|절차)[^?]{0,14}(?:어떻게|어디|어떤\s*(?:절차|순서)|절차)|(?:어떻게|어디)[^?]{0,10}(?:신청|접수|선정|계약|가)|순서")
 
 
+def asks_step(question: str) -> bool:
+    """신청 방법·장소나 선정 절차를 물었나."""
+    return bool(_STEP_Q.search(question or ""))
+
+
 def uncovered_step(question: str, answer: str, cited: dict[str, str], limit: int = 200) -> tuple[str, str] | None:
     """신청 방법·선정 절차를 물었는데, 인용한 짧은 구역에 답이 옮기지 않은 안내(예약 필요, 사전 상담, 단계별 일정)가 남아 있으면 (id, 원문).
     cited에는 신청 방법·선정 구역만 넘긴다."""
-    return _rest(answer, cited, limit) if _STEP_Q.search(question or "") else None
+    return _rest(answer, cited, limit) if asks_step(question) else None
 
 
 def _rest(answer: str, cited: dict[str, str], limit: int) -> tuple[str, str] | None:

@@ -106,6 +106,15 @@ class TestInAnswer(unittest.TestCase):
         r, done, _ = self.ask("사업화 지원 자금의 대출 금리는 얼마야?", "사업화 자금 최대 1억 원을 지원합니다 [1].")
         self.assertEqual((r.calls, done["reason_code"]), ([], "NO_EVIDENCE"))
 
+    def test_promise_without_citation_shows_source_instead_of_empty_text(self):
+        for piece in ("네, 지원받을 수 있습니다.", "사업화 자금을 지원합니다 [없는#id:0]."):
+            _, done, text = self.ask("지원 자금은 얼마인가요?", piece)
+            self.assertIn("공고 원문을 그대로 옮깁니다", text, piece)
+            self.assertIn("1억 원", text)
+            self.assertNotIn("지원받을 수 있습니다", text)
+            self.assertNotIn("없는#id", text)
+            self.assertEqual(done["reason_code"], "OUTPUT_BLOCKED")
+
     def test_switch_off_restores_old_behavior(self):
         with mock.patch.dict(os.environ, {"NOTICE_QA_ANSWER_FACTS": "0"}):
             r, _, _ = self.ask("사업화 지원 자금의 대출 금리는 얼마야?", "사업화 자금 최대 1억 원을 지원합니다 [1].")
