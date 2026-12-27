@@ -73,7 +73,13 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
   if (!token) return fetch(input, init);
   const headers = new Headers(init.headers);
   headers.set("authorization", `Bearer ${token}`);
-  return fetch(input, { ...init, headers });
+  const r = await fetch(input, { ...init, headers });
+  if (r.status === 403 && typeof window !== "undefined") {
+    // 필수 동의 전이라 막혔으면 동의 창을 띄운다(components/ConsentGate.tsx의 CONSENT_EVENT와 같은 이름)
+    const d = (await r.clone().json().catch(() => null)) as { detail?: { error?: { code?: string } } } | null;
+    if (d?.detail?.error?.code === "CONSENT_REQUIRED") window.dispatchEvent(new Event("jiwongak:consent-required"));
+  }
+  return r;
 }
 
 // 같은 토큰의 /api/me는 한 번만 부른다. 화면 조각마다 useAuth를 써서 마이페이지 한 번에 6번 가던 문제(2026-12-05 운영 시험).

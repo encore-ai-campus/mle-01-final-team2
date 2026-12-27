@@ -2,9 +2,9 @@
 
 # HTTP API 목록
 
-경로 55개. 인자와 본문의 자세한 형식은 [openapi.json](openapi.json)에 있다. 채팅 응답은 [CHAT_EVENTS.md](CHAT_EVENTS.md)를 본다.
+경로 57개. 인자와 본문의 자세한 형식은 [openapi.json](openapi.json)에 있다. 채팅 응답은 [CHAT_EVENTS.md](CHAT_EVENTS.md)를 본다.
 
-성공 응답 형식을 적은 것은 55개다. 모델 이름은 openapi.json의 `components.schemas`에 있고, JSON이 아니면 내용 종류를 적었다. 라우터에 `response_model`이 있는 경로만 서버가 나가는 값을 모델로 거르고, 나머지는 문서용이다. 실제 응답과 맞는지는 `tests/test_api_response_docs.py`가 본다.
+성공 응답 형식을 적은 것은 57개다. 모델 이름은 openapi.json의 `components.schemas`에 있고, JSON이 아니면 내용 종류를 적었다. 라우터에 `response_model`이 있는 경로만 서버가 나가는 값을 모델로 거르고, 나머지는 문서용이다. 실제 응답과 맞는지는 `tests/test_api_response_docs.py`가 본다.
 
 ## health
 
@@ -52,6 +52,13 @@
 | 경로 | 하는 일 | 본문 | 응답 |
 |---|---|---|---|
 | `DELETE /api/me/account` | Delete Account | DeleteRequest | AccountDeletedResponse |
+
+## consents
+
+| 경로 | 하는 일 | 본문 | 응답 |
+|---|---|---|---|
+| `GET /api/me/consents` | Get Consents | - | ConsentResponse |
+| `PUT /api/me/consents` | Put Consents | ConsentIn | ConsentResponse |
 
 ## notices
 

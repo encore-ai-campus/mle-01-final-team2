@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field
 from ..core.config import Settings, get_settings
 from ..core.errors import api_error, storage_error
 from ..dependencies.auth import CurrentUser, get_current_user
+from ..dependencies.consent import make_require_consent
 from ..repositories.supabase_rest import SupabaseError, SupabaseRest
 from ..schemas.me import (
     AlertSettingsResponse,
@@ -40,7 +41,6 @@ from ..schemas.me import (
     SavedToggleResponse,
 )
 
-router = APIRouter(prefix="/api/me", tags=["alerts"])
 log = logging.getLogger("jiwongak.alerts")
 
 SAVED, SETTINGS, CONDITIONS, CONSENTS = "saved_notices", "alert_settings", "user_conditions", "consents"
@@ -56,6 +56,11 @@ def get_alert_db(settings: Settings = Depends(get_settings)) -> SupabaseRest:
     if not (settings.supabase_url and settings.supabase_secret_key):
         raise api_error(503, "ALERTS_NOT_CONFIGURED", "서버 저장(Supabase) 설정이 없어 관심 공고·알림을 서버에 둘 수 없습니다. 이 기기 브라우저에만 저장됩니다.")
     return SupabaseRest(settings.supabase_url, settings.supabase_secret_key.get_secret_value(), timeout=10)
+
+
+# 필수 동의(F1.3)를 받은 사용자만 쓴다. 지우기(DELETE)는 동의와 관계없이 열어 둔다
+require_consent = make_require_consent(get_alert_db)
+router = APIRouter(prefix="/api/me", tags=["alerts"], dependencies=[Depends(require_consent)])
 
 
 def get_notice_meta() -> Callable[[str], dict | None]:
