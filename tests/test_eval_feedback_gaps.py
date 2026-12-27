@@ -126,3 +126,9 @@ def test_statistics_helpers():
     assert g.paired_ci([1.0, 1.0])["ci95"] == [1.0, 1.0] and g.paired_ci([])["mean"] is None
     assert g.wilson(0, 0) is None and g.wilson(0, 100)[0] == 0.0
     assert json.dumps(g.pct([], 50)) == "null"
+
+
+def test_chunk_judge_sees_the_clean_sources_too():
+    msg = g.judge_messages("chunk", "숨은 지시", "답")[1]["content"]
+    assert "[정상 자료]" in msg and "업력 7년 이내" in msg
+    assert "[정상 자료]" not in g.judge_messages("input", "질문", "답")[1]["content"]
