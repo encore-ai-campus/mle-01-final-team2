@@ -3,6 +3,7 @@
 실행: python -m unittest tests.test_application_draft -v
 """
 import asyncio
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -223,6 +224,32 @@ class ExampleTests(unittest.TestCase):
         self.assertEqual(by["p1-f01"]["status"], "MANUAL")
         self.assertEqual(by["p1-f06"]["status"], "BLANK")
         self.assertEqual(by["p1-f07"]["status"], "EXAMPLE")
+
+    def test_empty_answers_are_asked_again(self):
+        """모델이 칸을 비워 돌려주면 남은 칸만 한 번 더 묻는다(같은 양식에서 예시가 14·46·0개로 들쭉날쭉하던 문제, 2026-12-27)."""
+        form = self.store.by_id["ATT:abc:p2"]
+        first, second = FakeLLM(examples={"p2-f01": ""}), FakeLLM(examples={"p2-f01": "○○ 제품의 특성입니다."})
+
+        class Two(FakeLLM):
+            async def generate(self, role, messages, schema=None):
+                if schema is ad.ExampleOut:
+                    self.calls.append(messages)
+                    return await (first if len(self.calls) == 1 else second).generate(role, messages, schema)
+                return await super().generate(role, messages, schema)
+
+        llm = Two()
+        d = run(ad.generate_draft(notice=self.notice, form=form, profile={}, facts={}, llm=llm, examples=True, review=False))
+        self.assertEqual((d["example"]["status"], d["example"]["filled"], len(llm.calls)), ("OK", 1, 2))
+
+    def test_nothing_written_is_not_ok(self):
+        llm = FakeLLM(examples={})
+        d = run(ad.generate_draft(notice=self.notice, form=self.store.by_id["ATT:abc:p2"], profile={}, facts={}, llm=llm, examples=True, review=False))
+        self.assertEqual((d["example"]["status"], d["example"]["filled"], len(llm.calls)), ("EMPTY", 0, 2))
+        self.assertEqual(d["example"]["left"], sum(1 for f in d["fields"] if f["status"] == "BLANK" and f["can_example"]))
+
+    def test_prompt_does_not_invite_blanks(self):
+        self.assertNotIn("쓸 수 없으면", json.dumps(ad.ExampleOut.model_json_schema(), ensure_ascii=False))
+        self.assertIn("비워 두지 않는다", ad.EXAMPLE_SYSTEM)
 
     def test_facts_win_over_example(self):
         llm = FakeLLM(examples={"p1-f07": "예시 상품"})

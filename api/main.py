@@ -45,7 +45,7 @@ def _if_built(name: str):
 # 시작할 때 미리 던져 보는 질문(실제 이용자 정보가 아니다). 자격 판정과 공고 내용 경로를 함께 지난다.
 # 1개면 충분하다: 준비 뒤 첫 질문이 11.2초 → 1개 6.8초·3개 5.8초인데, 3개는 준비 시간이 44초 → 73초로 는다(2026-12-27 운영 서버)
 WARM_QUESTION = {"question": "내 조건으로 신청 가능한 공고 찾아주고 지원 금액도 알려줘",
-                 "profile": {"region": "REGION:11", "business_age_years": 3}}
+                 "profile": {"region": "REGION:1100000000", "business_age_years": 3}}
 WARM_QUESTION_WAIT_S = 60
 
 

@@ -26,9 +26,11 @@ from .region_filter import (
     RegionFacts,
     region_facts,
     short_name,
+    sidos_in_text,
     sido_of,
 )
 
+PLACE_WORDS = {"지역", "지방", "소재", "관내", "전체"}  # 지역명 옆에 붙는 말. 이 말만 남으면 주제가 없는 질문이다
 LOCAL_MIN_RATIO = 0.5  # 같은 지역 공고를 앞으로 올리는 관련도 하한(가장 높은 검색 점수 대비). 2026-12-02 사용자 결정(팀 검토 전)
 from .search import BM25
 
@@ -244,20 +246,27 @@ class Engine:
             # "서울 소재"를 되풀이하는 무관한 공고를 끌어올리던 것을 막는다. 지역은 위 거르기가 맡는다. 2026-12-02 사용자 결정(팀 검토 전)
             from .no_match import core_query
 
-            hits = (search or self.bm25.search)(core_query(question) or question, set(cand), top=top * 20)
+            core = core_query(question)
+            hits = (search or self.bm25.search)(core or question, set(cand), top=top * 20)
             best: dict[str, tuple[float, list]] = {}
             for s, c in hits:
                 b = best.setdefault(c["notice_id"], (s, []))
                 if len(b[1]) < 3:
                     b[1].append(c)
+            # "서울 지역 지원사업 알려줘"처럼 지역 말고 주제가 없는 질문은 그 지역 공고를 물은 것이다. 검색 점수로는 낱말만 겹치는
+            # 전국 공고가 앞서므로 그 지역 전용 공고를 먼저 채우고 남는 자리에 전국 공고를 둔다(2026-12-27)
+            named = local if set(core.split()) <= PLACE_WORDS and user_sidos & sidos_in_text(question, self.rg) else set()
+            for nid in named & set(cand):
+                best.setdefault(nid, (0.0, []))
+            titled = {nid for nid in named if user_sidos & sidos_in_text(self.by_id[nid].get("title"), self.rg)}  # 태그만 그 지역인 공고보다 먼저
             # 구조 조건을 통과(PASS)한 공고를 먼저, 그다음 UNKNOWN. 같은 그룹 안에서는 검색 점수 순. 다른 지역 공고(포함할 때만)는 맨 뒤.
             # 같은 지역 전용 공고는 검색 점수가 1위의 LOCAL_MIN_RATIO 이상이면 맨 앞 묶음으로 올린다(관련 적은 지역 공고는 그대로)
             top_score = max((v[0] for v in best.values()), default=0.0)
             # 앞으로 올리는 지역 공고는 결과의 절반까지(전국 핵심 공고가 밀려나지 않게)
             near = set([nid for nid, (s, _) in sorted(best.items(), key=lambda x: -x[1][0])
-                        if nid in local and top_score and s >= LOCAL_MIN_RATIO * top_score][:max(1, (top + 1) // 2)])
+                        if nid in local and top_score and s >= LOCAL_MIN_RATIO * top_score][:max(1, (top + 1) // 2)]) | named
             order = {"PASS": 0, "UNKNOWN": 1}
-            ordered = sorted(best.items(), key=lambda x: (x[0] in tail, x[0] in maybe, x[0] not in near,
+            ordered = sorted(best.items(), key=lambda x: (x[0] in tail, x[0] in maybe, x[0] not in near, x[0] not in titled,
                                                           order.get(cand[x[0]]["structured"], 2), -x[1][0]))[:top]
             for nid, (s, cs) in ordered:
                 ranked.append({"score": round(s, 2), "chunks": cs, **cand[nid], "other_region": nid in other,
