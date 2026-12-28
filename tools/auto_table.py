@@ -39,6 +39,8 @@ TITLE_NOTE = "공고 제목의 지역이 사업장 지역과 다름. 지역 제�
 TITLE_REGION = "공고 제목의 지역"  # 제목 지역 때문에 남은 확인 필요의 사유는 모두 이 말을 담는다
 WHEN = ["now", "future_or_wish", "after_selection", "formality"]
 LIVES = re.compile("주민등록|거주")
+LAND = re.compile(r"농지|경작지|경지|과수원|어장|임야|산지(?!유통)")  # 사업장이 아니라 땅이 있어야 하는 곳
+_WORKPLACE = re.compile("사업장|사업체|사업자|본사|본점|지사|지점|공장|연구소|사무소|소재지|기업|업체|법인")
 _HQ, _SITE = r"(?:본사|본점|주사무소|주된 ?사업장|주사업장)", r"(?:공장|지사|지점|분점|연구소|사업장|사업소|영업소|사무소)"
 # '본점이 도 외 지역이라도 지점이 도내면 인정', '본사를 두거나, 본사가 (서울 등)에 있으면서 도내에 공장이 있는': 본사가 다른 지역이어도 된다고 밝힌 공고
 BRANCH = re.compile(rf"(?:{_HQ}[^.]{{0,30}}?(?:타|다른|외) ?(?:지역|시[·ㆍ]?도)[^.]{{0,20}}?(?:라도|어도|경우|위치한|소재한|있는|두고|있으면서)|(?:거나|또는|혹은),? ?{_HQ}[^.]{{0,60}}?있(?:으면서|더라도|어도))"
@@ -170,13 +172,19 @@ def _written(c: dict, text: str, title: str) -> bool:
 def _anchor(text: str, quote: str) -> tuple[int, int] | None:
     """근거 문구의 원문 자리. 뒷부분을 조금 다르게 옮겼으면 원문과 같은 앞부분(6자 이상)을 쓴다."""
     q = quote.strip()
+    if "\\" in text and "\\" not in q and rd.anchor(text, q) is None:  # 원문의 '도내\\*'를 '도내*'로 옮긴다. 역슬래시는 화면에 보이지 않는 표시다
+        m = re.search(r"[\s\\]*".join(re.escape(x) for x in q if not x.isspace()), text) if q else None
+        if m:
+            return m.span()
     return next((at for n in range(len(q), 5, -1) if (at := rd.anchor(text, q[:n]))), None) if len(q) > 5 else rd.anchor(text, q)
 
 
 def _now(c: dict) -> dict | None:
-    """지금 따질 조건이면 그 조건, 아니면 None. 모델이 언제(when)를 잘못 고른 것이 뚜렷한 두 가지는 바로잡는다.
+    """지금 따질 조건이면 그 조건, 아니면 None. 모델이 언제(when)를 잘못 고른 것이 뚜렷한 두 가지는 바로잡는다. 종류(kind)를 잘못 고른 집 주소와 농지도 직접 확인할 조건(other)으로 돌린다.
     - '「소상공인기본법」에 따른 소상공인'은 누구나 갖춘 형식(formality)이 아니라 규모 조건이다.
     - '협약일 기준'으로 보는 대표자 나이·주소는 뽑힌 뒤의 일이 아니라 그날 갖춰야 하는 자격이다. 주소는 사업장 지역이 아니므로 직접 확인할 조건(other)으로 둔다."""
+    if c["when"] == "now" and c["kind"] == "region" and (LIVES.search(c["quote"]) or LAND.search(c["quote"])) and not _WORKPLACE.search(c["quote"]):
+        return {**c, "kind": "other"}  # 사람이 사는 곳이나 농지의 자리를 사업장 지역으로 읽어 다른 지역 기업을 미충족으로 내지 않는다(2026-12-28)
     if c["when"] == "now" or c["kind"] == "company_type" and c["when"] == "formality" and c["values"]:
         return c
     if DUE.search(c["quote"]):
