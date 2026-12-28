@@ -85,6 +85,20 @@ def llm_request_scope():
         _SCOPE.reset(token)
 
 
+_OWN_ONLY: contextvars.ContextVar[bool] = contextvars.ContextVar("jiwongak_own_models_only", default=False)
+
+
+@contextmanager
+def own_models_only(on: bool = True):
+    """'우리 모델만 쓰기'(2026-12-28 팀장 결정): 켠 요청 안에서는 어떤 역할도 외부 모델(data_policy=external)을 부르지 않는다.
+    끈 값을 넣어도 바깥에서 켠 것을 풀지 않는다. 라우터는 요청끼리 같이 쓰므로 라우터가 아니라 요청(컨텍스트)에 둔다."""
+    token = _OWN_ONLY.set(bool(on) or _OWN_ONLY.get())
+    try:
+        yield
+    finally:
+        _OWN_ONLY.reset(token)
+
+
 _LLM_METRICS: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("jiwongak_llm_metrics", default=None)
 
 
@@ -275,10 +289,13 @@ class LLMRouter:
     # ---------- 선택 ----------
     def chain(self, role: str) -> list[Provider]:
         out = []
+        own_only = _OWN_ONLY.get()
         for name in self.roles.get(role, []):
             p = self.providers.get(name)
             if p is None:
                 continue  # 설정에서 꺼진 provider(환경변수 없음)
+            if own_only and p.data_policy == "external":
+                continue  # 사용자가 '우리 모델만 쓰기'를 켰다
             if p.data_policy == "external" and role in EXTERNAL_FORBIDDEN_ROLES and role not in self.allow_external_roles:
                 continue  # 사용자 조건·판정 결과는 외부로 보내지 않는다
             out.append(p)

@@ -103,6 +103,8 @@ async function chat(body, res) {
   res.write(sse({ type: "route", plan: ["notice_qa"], method: "rule", intent: "NOTICE_QA", reason: "지목한 공고의 내용을 묻는 질문" }));
   res.write(sse(agent("start")));
   res.write(sse({ type: "retrieval", agent: "notice_qa", query: body.question, rewritten: false, mode: "hybrid", scope: 1, chunks: [c] }));
+  // 우리 모델이 답하지 못한 경우. 켠 값을 그대로 돌려준다
+  if (String(body.question).includes("모델 장애")) return void res.end(sse({ type: "done", outcome: "degraded", reason_code: "SERVICE_DEGRADED", tools_used: [], agents: ["notice_qa"], plan: ["notice_qa"], runs: [], own_model_only: body.own_model_only === true }));
   res.write(token("사업화 자금을 최대 3천만원 "));
   await new Promise((r) => setTimeout(r, 200)); // 글이 나뉘어 와도 이어 붙는지
   if (String(body.question).includes("끊김")) return void res.destroy(); // 답변 도중 서버가 끊긴다

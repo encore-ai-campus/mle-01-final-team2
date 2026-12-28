@@ -1054,6 +1054,12 @@
       "description": "특정 공고를 지목하면 검색 없이 그 공고만 판정",
       "title": "Notice Id"
      },
+     "own_model_only": {
+      "default": false,
+      "description": "우리 모델만 쓰기. 켜면 우리 모델이 답하지 못해도 외부 모델(OpenAI)로 보내지 않는다",
+      "title": "Own Model Only",
+      "type": "boolean"
+     },
      "profile": {
       "$ref": "#/components/schemas/ApplicantProfile",
       "description": "조건 폼 입력(범주형)"
@@ -2313,6 +2319,12 @@
       "title": "Notice Id",
       "type": "string"
      },
+     "own_model_only": {
+      "default": false,
+      "description": "우리 모델만 쓰기. 켜면 외부 모델(OpenAI)로 보내지 않는다",
+      "title": "Own Model Only",
+      "type": "boolean"
+     },
      "profile": {
       "$ref": "#/components/schemas/ApplicantProfile"
      },
@@ -3183,6 +3195,12 @@
       "maxLength": 80,
       "title": "Notice Id",
       "type": "string"
+     },
+     "own_model_only": {
+      "default": false,
+      "description": "우리 모델만 쓰기. 켜면 외부 모델(OpenAI)로 보내지 않는다",
+      "title": "Own Model Only",
+      "type": "boolean"
      },
      "profile": {
       "$ref": "#/components/schemas/ApplicantProfile"
@@ -7239,6 +7257,12 @@
       "maxLength": 80,
       "title": "Notice Id",
       "type": "string"
+     },
+     "own_model_only": {
+      "default": false,
+      "description": "우리 모델만 쓰기. 켜면 외부 모델(OpenAI)로 보내지 않는다",
+      "title": "Own Model Only",
+      "type": "boolean"
      },
      "profile": {
       "$ref": "#/components/schemas/ApplicantProfile"

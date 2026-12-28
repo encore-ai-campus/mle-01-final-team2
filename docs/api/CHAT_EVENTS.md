@@ -249,6 +249,7 @@ sequenceDiagram
 | `handoff` | 때에 따라 | API가 붙인다. 유보나 복구 실패를 사람 검수 목록에 남겼나 |
 | `run_id` | 때에 따라 | 실행 id |
 | `case_id` | 때에 따라 | 사례 id |
+| `own_model_only` | 때에 따라 | `우리 모델만 쓰기`를 켠 요청인가 |
 | `cited` | 때에 따라 | 하위: 인용 구역 |
 | `notice_ids` | 때에 따라 | 하위: 다음 단계로 넘길 공고 |
 | `context` | 때에 따라 | 하위: 모델에 넘긴 구역 |

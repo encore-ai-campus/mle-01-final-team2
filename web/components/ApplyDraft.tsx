@@ -11,8 +11,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { caughtMessage } from "@/lib/labels";
 import ErrorBanner from "@/components/ErrorBanner";
+import OwnModelSwitch from "@/components/OwnModelSwitch";
 import { apiFetch } from "@/lib/auth";
 import { matchesExtension, SNIFF_BYTES } from "@/lib/fileMagic";
+import { OWN_MODEL_ON_NOTE, ownModelOnly } from "@/lib/ownModel";
 import { loadProfile, toApiProfile, isEmptyProfile } from "@/lib/profile";
 
 type FormInfo = { form_id: string; name: string; file_name: string; document_type: string; format: string; source: string; fields_detected: number };
@@ -56,6 +58,8 @@ const EXAMPLE_MSG: Record<string, string> = {
   EMPTY: "AI가 이 칸의 예시를 만들지 못했습니다. 다시 눌러 보거나 직접 써 주세요.",
   UNAVAILABLE: "지금은 AI 예시를 쓸 수 없습니다. 잠시 뒤 다시 시도해 주세요.",
 };
+/** 모델을 못 쓴 까닭이 '우리 모델만 쓰기'일 수 있으면 함께 알린다 */
+const withOwnNote = (code: string | undefined, msg: string) => (code === "UNAVAILABLE" && ownModelOnly() ? OWN_MODEL_ON_NOTE : msg);
 const EXAMPLE_OK = "AI가 공고에 맞춰 쓴 예시입니다. 우리 회사 내용으로 바꿔 쓰고, '○○'는 직접 채우세요.";
 
 // ── 작성 중인 내용 임시 저장(2026-12-16 사용자 결정): 이 브라우저에만, 공고·파일마다, 30일 ──
@@ -360,6 +364,7 @@ export default function ApplyDraft({ id }: { id: string }) {
       ...(up ? { form: inlineForm(up) } : { form_id: formId }),
       profile: p ? toApiProfile(p) : {},
       company_facts: {},
+      own_model_only: ownModelOnly(),
       examples: false, // 예시는 칸마다 사용자가 누를 때만 쓴다(2026-12-16)
       ...(extras.length ? { extra_fields: extras.map(toUploaded) } : {}),
     };
@@ -535,7 +540,7 @@ export default function ApplyDraft({ id }: { id: string }) {
         setFieldMsg((m) => ({ ...m, [f.field_id]: EXAMPLE_OK }));
         return true;
       }
-      setFieldMsg((m) => ({ ...m, [f.field_id]: EXAMPLE_MSG[d.example ?? ""] ?? "AI 예시를 만들지 못했습니다." }));
+      setFieldMsg((m) => ({ ...m, [f.field_id]: withOwnNote(d.example, EXAMPLE_MSG[d.example ?? ""] ?? "AI 예시를 만들지 못했습니다.") }));
     } catch (e) {
       setFieldMsg((m) => ({ ...m, [f.field_id]: caughtMessage(e) }));
       return null;
@@ -571,7 +576,7 @@ export default function ApplyDraft({ id }: { id: string }) {
         setTexts((t) => ({ ...t, [f.field_id]: d.text }));
         setFieldMsg((m) => ({ ...m, [f.field_id]: "다듬었습니다. 숫자·사실이 맞는지 확인하세요. '[입력 필요]'는 직접 채우세요." }));
       } else {
-        setFieldMsg((m) => ({ ...m, [f.field_id]: POLISH_MSG[d.polish ?? ""] ?? "다듬지 못했습니다." }));
+        setFieldMsg((m) => ({ ...m, [f.field_id]: withOwnNote(d.polish, POLISH_MSG[d.polish ?? ""] ?? "다듬지 못했습니다.") }));
       }
     } catch (e) {
       setFieldMsg((m) => ({ ...m, [f.field_id]: caughtMessage(e) }));
@@ -907,6 +912,7 @@ export default function ApplyDraft({ id }: { id: string }) {
             아래 칸은 모두 받은 한글 파일에 그대로 들어갑니다. 직접 쓰거나 <strong>AI 예시로 채우기</strong>로 공고에 맞춘 예시를 받아 우리 회사 내용으로 고치세요.
             {loaded.length > 1 && " 같은 파일 안의 서식을 함께 채워 한 파일로 받습니다."}
           </p>
+          <OwnModelSwitch note="쓴 글과 기업 조건을 OpenAI로 보내지 않습니다. AI 예시의 품질은 떨어질 수 있습니다" />
           {aiTargets.length > 0 && (
             <div className="row" style={{ marginTop: 4 }}>
               <button type="button" className="btn" disabled={working !== null || bulk !== null} onClick={() => exampleAll(aiTargets)}>

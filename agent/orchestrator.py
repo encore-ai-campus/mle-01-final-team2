@@ -736,16 +736,19 @@ async def run_orchestrated(graph, request: dict) -> AsyncIterator[dict]:
     if ids:
         state["last_notice_ids"] = ids
     clock = _Timing()
-    from .llm.router import capture_llm_metrics, llm_request_scope, summarize_llm_metrics
+    from .llm.router import capture_llm_metrics, llm_request_scope, own_models_only, summarize_llm_metrics
 
     # llm_request_scope: 이 요청 안에서 죽은 모델 호스트를 다시 기다리지 않고, 모델 호출에 요청 시간 상한을 건다(2026-12-22)
-    with capture_llm_metrics(request.get("run_id"), request.get("case_id")) as metrics, llm_request_scope():
+    # own_models_only: 사용자가 '우리 모델만 쓰기'를 켰으면 이 요청의 어떤 단계도 외부 모델을 부르지 않는다(2026-12-28)
+    own_only = bool(request.get("own_model_only"))
+    with capture_llm_metrics(request.get("run_id"), request.get("case_id")) as metrics, llm_request_scope(), own_models_only(own_only):
         async with _closing(graph.astream(state, stream_mode="custom", config={"recursion_limit": RECURSION_LIMIT})) as events:
             async for ev in events:
                 clock.see(ev)
                 if ev.get("type") == "done":
                     ev = {**ev, "timing": clock.result(), "llm_metrics": summarize_llm_metrics(metrics),
-                          "run_id": request.get("run_id"), "case_id": request.get("case_id")}
+                          "run_id": request.get("run_id"), "case_id": request.get("case_id"),
+                          "own_model_only": own_only}
                 yield ev
 
 

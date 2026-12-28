@@ -10,6 +10,7 @@ import { answerTokens, buildTurn, lawArticleLabel, UNPARSED, type Chunk, type No
 import { OUTCOME, reasonText, sectionLabel } from "@/lib/chatLabels";
 import { DdayBadge, MaybeRegionNote } from "@/components/NoticeBits";
 import { AGENT, ATTR, condReason, day, reasonLabel, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, verdictView } from "@/lib/labels";
+import { OWN_MODEL_ON_NOTE } from "@/lib/ownModel";
 import EvidenceCell from "@/components/EvidenceCell";
 
 type Props = {
@@ -84,6 +85,12 @@ export default function ChatResult({ events, turnKey, running, onAskContinue, sh
                   {reasonText(v.done.reason_code) ? ` · ${reasonText(v.done.reason_code)}` : ""}
                 </>
               ) : null}
+              {v.done.own_model_only === true && ["degraded", "failed"].includes(s(v.done.outcome)) && (
+                <>
+                  <br />
+                  {OWN_MODEL_ON_NOTE}
+                </>
+              )}
               {v.done.handoff === true && (
                 <>
                   <br />
