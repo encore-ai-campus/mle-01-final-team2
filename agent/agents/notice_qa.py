@@ -90,7 +90,7 @@ from ..llm import AllProvidersFailed, LLMError, LLMRouter
 from ..notice_scan import remove_orders, scanned_orders
 from ..rag import graph_facts
 from ..rag.rerank import RERANK_POOL, rerank_hits
-from .notice_brief import amount_excerpt, brief_kinds, content_question, documents_excerpt, form_files_text, method_excerpt
+from .notice_brief import SUPPORT_ASK, amount_excerpt, brief_kinds, content_question, documents_excerpt, form_files_text, method_excerpt
 
 log = logging.getLogger(__name__)
 PROMPT_VERSION = "notice-qa-v0.4"  # v0.2(2026-11-30): 예·아니요 결론 먼저, 묻는 것만, 거절은 링크 안내형(사람 검수 피드백)
@@ -144,7 +144,7 @@ QA_INTENTS: list[tuple[str, str, re.Pattern, tuple[str, ...], re.Pattern]] = [
     ("period", "신청 기간", re.compile(APPLY_PERIOD),
      ("att_period", "apply_method", "title_body"),
      re.compile(r"\d{4}\s*[.\-년]\s*\d{1,2}|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\.\s*\d{1,2}\.?\s*\(|기간|까지|마감")),
-    ("benefit", "지원 내용", re.compile(r"지원\s*(내용|금액|규모|한도|범위|항목)|얼마|금액|자금|지원\s*받|혜택|보조(금|율)|무엇을\s*지원|뭘\s*지원|뭐\s*지원"),
+    ("benefit", "지원 내용", re.compile(r"지원\s*(내용|금액|규모|한도|범위|항목)|얼마|금액|자금|지원\s*받|혜택|보조(금|율)|무엇을\s*지원|뭘\s*지원|뭐\s*지원|" + SUPPORT_ASK.pattern),
      ("support_details", "att_benefit"), re.compile(r"\d[\d,]*\s*(만|억|천)?\s*원|지원|보조|한도|\d+\s*%")),
     ("evaluation", "평가·선정", re.compile(r"평가|심사|선정\s*(절차|기준|방법)|배점|가점|선발"),
      ("evaluation", "att_criterion", "att_evaluation"), re.compile(r"평가|심사|배점|선정|가점")),

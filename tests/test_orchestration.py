@@ -134,6 +134,14 @@ class TestRulePlan(unittest.TestCase):
         self.assertEqual(rule_plan("서울 창업 2년차인데 신청할 수 있는 사업과 제출 서류 알려줘", {}, None, term)[0],
                          ["eligibility", "notice_qa"])
         self.assertEqual(rule_plan("맞는 공고 추천해줘", {}, None, term)[0], ["notice_qa"])
+        # 지목한 공고가 무엇을 주는지 묻는 말은 자격 판정이 아니다(2026-12-28)
+        for q in ("어떤 지원을 받을 수 있는지 설명해줘", "이 공고에서 어떤 지원을 받을 수 있나요?", "뭘 받을 수 있어?", "무슨 도움을 받을 수 있어?"):
+            for prof in ({}, {"region": "서울"}):
+                self.assertEqual(rule_plan(q, prof, "N1", term)[0], ["notice_qa"], q)
+        self.assertEqual(rule_plan("우리 회사는 어떤 지원을 받을 수 있어?", {}, "N1", term)[0], ["eligibility", "notice_qa"])
+        self.assertEqual(rule_plan("어떤 지원을 받을 수 있고 신청 자격은 뭐야?", {}, "N1", term)[0], ["eligibility", "notice_qa"])
+        self.assertEqual(rule_plan("나도 지원받을 수 있어?", {}, "N1", term)[0], ["eligibility"])
+        self.assertEqual(rule_plan("어떤 지원을 받을 수 있어?", {"region": "서울"}, None, term)[0], ["eligibility"])
         self.assertEqual(rule_plan("창업 지원사업 목록 알려줘", {}, None, term)[:2],
                          (["notice_qa"], "NOTICE_QA"))
         self.assertEqual(rule_plan("기업 대출 지원사업 찾아줘", {}, None, term)[0], ["notice_qa"])

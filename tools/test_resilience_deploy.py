@@ -326,6 +326,38 @@ class PipelineScriptTests(ScriptCase):
         self.assertEqual(self.sh("send_alerts.sh", "--send", ALERT_SKIP_FRESHNESS_CHECK="1").returncode, 0)
         self.assertTrue(self.record("send_alerts.ok"))
 
+    def test_send_alerts_retries_only_after_failure(self):
+        run = lambda *a: self.sh("send_alerts.sh", *a, ALERT_SKIP_FRESHNESS_CHECK="1").returncode  # noqa: E731
+        sends = lambda: [c for c in self.st("calls").splitlines() if "tools/send_alerts.py" in c]  # noqa: E731
+        self.write(self.state / "alerts_rc", "1")
+        self.assertEqual((run("--send"), run("--retry")), (1, 1))
+        self.assertIn("--send --resend", sends()[-1])
+        self.assertEqual(len(self.st("mails").splitlines()), 1)  # 다음 시도가 남은 실패는 메일을 또 보내지 않는다
+        self.assertEqual(self.record("send_alerts.fails"), ["1"])
+        self.assertEqual(run("--retry", "last"), 1)
+        self.assertEqual(len(self.st("mails").splitlines()), 2)
+        self.write(self.state / "alerts_rc", "0")
+        self.assertEqual(run("--retry"), 0)
+        self.assertEqual((self.record("send_alerts.last")[0], self.record("send_alerts.fails")), ("0", ["0"]))
+        self.assertIn("성공", self.st("mails"))
+        n = len(sends())
+        self.assertEqual((run("--retry"), run("--retry", "last")), (0, 0))  # 오늘 성공했으면 아무 일도 하지 않는다
+        self.assertEqual(len(sends()), n)
+        self.write(self.repo / "data/pipeline/status/send_alerts.last", "0 1000\n")  # 09:00 실행이 빠진 날
+        self.assertEqual(run("--retry"), 0)
+        self.assertEqual(len(sends()), n + 1)
+
+    def test_send_alerts_installs_cron_once(self):
+        self.write(self.bin / "crontab", '#!/usr/bin/env bash\nif [ "$1" = -l ]; then cat "$FAKE_STATE/cron" 2>/dev/null; else cat > "$FAKE_STATE/cron.new"; mv "$FAKE_STATE/cron.new" "$FAKE_STATE/cron"; fi\n')
+        (self.bin / "crontab").chmod(0o755)
+        self.write(self.state / "cron", "0 0 * * * old --send  # jiwongak-alerts (UTC 00:00 = KST 09:00)\n")
+        for _ in range(2):
+            self.assertEqual(self.sh("send_alerts.sh", "--install-cron").returncode, 0)
+        lines = self.st("cron").splitlines()
+        self.assertEqual(len(lines), 3)
+        self.assertTrue(lines[0].startswith("0 0 * * * old"))
+        self.assertEqual([x[:14] for x in lines[1:]], ["30 0,1,3 * * *", "30 5 * * * cd "])
+
     def test_consecutive_failures_are_counted(self):
         for _ in range(2):
             self.pipe(1, "--", "--if-changed")
