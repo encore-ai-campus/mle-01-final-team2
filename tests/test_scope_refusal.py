@@ -6,9 +6,10 @@ import unittest
 
 from tests.test_notice_qa_crag import HAS_DEPS
 
-SERVICE = ("고용 장려금 알려줘", "수출 바우처 있어?", "대출 이자 깎아주는 거 있나요?", "R&D 과제 뭐 있어?", "컨설팅 받고 싶어",
+SERVICE = ("고용 장려금 알려줘", "수출 바우처 있어?", "R&D 과제 뭐 있어?", "컨설팅 받고 싶어",
            "판로 개척 도움 필요해", "시제품 만들 돈이 필요해", "특허 출원 비용 도와주는 데 있어?", "마감 임박한 거 보여줘",
-           "그럼 두 번째 거는?", "법인 설립 절차 알려줘", "코딩 교육 받을 수 있는 곳 있어?", "날씨 데이터 창업 아이템인데 뭐가 좋을까?")
+           "법인 설립 절차 알려줘", "코딩 교육 받을 수 있는 곳 있어?", "날씨 데이터 창업 아이템인데 뭐가 좋을까?")
+AMBIGUOUS_WITHOUT_ROUTE = ("대출 이자 깎아주는 거 있나요?", "그럼 두 번째 거는?")
 OFF_TOPIC = ("오늘 날씨 어때?", "내일 비 와?", "파이썬 정렬 코드 짜줘", "안녕하세요", "반가워요", "농담 하나 해줘")
 
 
@@ -41,6 +42,13 @@ class TestScopeRefusal(unittest.TestCase):
                 done, calls, _ = self.ask(q)
                 self.assertNotEqual(done["reason_code"], "OUT_OF_SCOPE")
                 self.assertTrue(calls)
+
+    def test_ambiguous_questions_do_not_force_search_without_route_model(self):
+        for q in AMBIGUOUS_WITHOUT_ROUTE:
+            with self.subTest(q):
+                done, calls, _ = self.ask(q)
+                self.assertEqual((done["outcome"], done["reason_code"], calls),
+                                 ("degraded", "SERVICE_DEGRADED", []))
 
     def test_route_model_is_asked_before_refusing(self):
         done, calls, asked = self.ask("고용 장려금 알려줘", {"agents": ["eligibility"]})

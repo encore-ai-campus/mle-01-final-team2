@@ -181,10 +181,10 @@ def route_messages(question: str, notice: bool, profile: bool, previous: str | N
             {"role": "user", "content": f"[상황] {' / '.join(ctx)}\n{prev}[질문] {question}"}]
 
 
-def default_plan(notice_id: str | None) -> list[str]:
+def default_plan(notice_id: str | None, has_profile: bool = False) -> list[str]:
     """규칙이 못 정하고 모델 분류도 없거나 실패했을 때의 기본 계획.
-    v0.2: 공고를 지목했으면 그 공고 내용 질문(공고 질의), 아니면 공고 찾기(자격 판정)."""
-    return ["notice_qa"] if notice_id else ["eligibility"]
+    애매한 질의에서 프로필이 없으면 공고 근거 검색, 프로필이 있으면 자격 탐색을 사용한다."""
+    return ["notice_qa"] if notice_id or not has_profile else ["eligibility"]
 
 ROUTE_SYSTEM = """정부지원사업 도우미의 요청 분류기다. 질문을 보고 실행할 에이전트를 순서대로 고른다.
 - eligibility: 사용자 조건으로 신청 자격·맞는 공고를 판정하는 질문
@@ -252,12 +252,12 @@ def _has_profile(profile: dict | None) -> bool:
 _FIND = re.compile(r"(지원\s*사업|공고|사업|지원금|보조금|프로그램|지원)\S*\s*(좀\s*)?(알려|보여|찾아|추천|있어|있나|있을까|있는지|목록|리스트|뭐\s*있)|맞는\s*(거|것|게)|될\s*만한|몇\s*개")
 # 지원사업 주제 낱말. 비교 질문을 공고 비교로 볼지, 모델의 범위 밖 판단을 받아들일지 가른다
 _SERVICE_TOPIC = re.compile(
-    r"지원\s*사업|공고|신청|자격|지원금|보조금|창업|소상공인|중소기업|사업자|사업|정책\s*자금|"
+    r"지원\s*사업|공고|자격|지원금|보조금|창업|소상공인|중소기업|사업자|정책\s*자금|"
     r"사업\s*지원|프로그램|공모|접수|신청\s*서류|지원\s*내용"
 )
 # 위에 없지만 지원사업을 찾는 사람이 자주 쓰는 말(2026-12-23). 거절을 막는 데만 쓰고 계획은 바꾸지 않는다
 _SUPPORT_WORD = re.compile(
-    r"지원|장려금|바우처|융자|대출|보증|투자|자금|과제|R\s*&\s*D|연구\s*개발|컨설팅|멘토링|교육|판로|수출|특허|상표|시제품|"
+    r"지원|장려금|바우처|융자|대출\s*보증|보증|투자|자금|과제|R\s*&\s*D|연구\s*개발|컨설팅|멘토링|교육|판로|수출|특허|상표|시제품|"
     r"고용|채용|인건비|임대료|월세|세금|감면|인증|기업|법인|회사|업체|직원|매출|업력|마감|서류|혜택|모집|선정|육성", re.IGNORECASE)
 # 지원사업과 분명히 무관한 말. 이것만 모델에 묻지 않고 거절한다(모델 장애 때도 판정으로 보내지 않는다).
 # 2026-12-23: "아는 낱말이 없으면 거절"(#484)은 "고용 장려금 알려줘" 같은 정상 질문을 막아, 무관한 말을 찾는 쪽으로 바꿨다
@@ -278,8 +278,8 @@ _NO_METRIC = re.compile(
 
 
 def about_service(question: str) -> bool:
-    """지원사업 주제로 볼 낱말이 하나라도 있나."""
-    return bool(_SERVICE_TOPIC.search(question) or _SUPPORT_WORD.search(question))
+    """명확한 지원사업 문맥이 있나. 단독 신청·대출 표현은 모델 분류에 맡긴다."""
+    return bool(_SERVICE_TOPIC.search(question) or _FIND.search(question) or _SUPPORT_WORD.search(question))
 
 
 def asks_missing_metric(question: str) -> bool:
@@ -350,11 +350,11 @@ def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_ter
                 return ["notice_qa"], "FIND_AND_COMPARE", "지원사업 내용을 직접 찾아 비교"
             return ["eligibility", "notice_qa"], "FIND_AND_COMPARE", "공고 후보를 찾고 대상별 내용을 비교"
     if (not notice_id and not _has_profile(profile) and has_search_conditions
-            and not personal_question and (_FIND.search(q) or qa)):
+            and not personal_question and _FIND.search(q)):
         plan = ["eligibility", "notice_qa"] if qa else ["eligibility"]
         return plan, "FIND_AND_QA" if qa else "FIND_CANDIDATES", "기존 추출 검색 조건으로 공고 후보를 찾음"
-    if not notice_id and not _has_profile(profile) and _FIND.search(q) and not personal_question and not asks_elig:
-        return ["notice_qa"], "NOTICE_QA", "개인 자격 판정 없이 공개 공고를 검색"
+    if not notice_id and not _has_profile(profile) and _FIND.search(q) and not personal_question:
+        return ["notice_qa"], "NOTICE_QA", "프로필 없이 공개 공고를 검색"
     if notice_id:
         if qa and not asks_elig:
             return ["notice_qa"], "NOTICE_QA", "지목한 공고의 내용을 묻는 질문"
@@ -371,8 +371,10 @@ def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_ter
         return ["eligibility", "notice_qa"], "FIND_AND_QA", "맞는 공고를 찾고 그 공고의 내용을 묻는 질문"
     if qa:
         return ["notice_qa"], "NOTICE_QA", "공고 내용을 묻는 질문"
-    if asks_elig:
+    if asks_elig and (personal_question or _has_profile(profile)):
         return ["eligibility"], "FIND_CANDIDATES", "조건에 맞는 공고를 찾는 질문"
+    if _REQ_ASK.search(q):
+        return ["notice_qa"], "NOTICE_QA", "공고의 신청 요건을 묻는 질문"
     # 12-21: 조건만 입력돼 있고 질문에 판정·내용 말투가 없으면 규칙이 판정으로 정하지 않는다(모델 분류, 실패하면 default_plan=판정).
     # 전에는 조건이 있으면 "소상공인이랑 중소기업은 법적으로 뭐가 달라?" 같은 질문도 판정으로 보내 "찾지 못했습니다"가 났다(운영 화면 점검 2-2)
     if elig and _FIND.search(q):
@@ -446,8 +448,12 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                     logging.getLogger(__name__).debug("region condition lookup failed: %s", type(exc).__name__)
                 if question_conditions.get("region") is None:
                     question_conditions.pop("region", None)
-            plan, intent, why = rule_plan(s.get("question", ""), s.get("profile"), focus, is_term,
+            personal_question = asks_personal_eligibility(question) or bool(_PERSONAL.search(question))
+            plan, intent, why = rule_plan(question, s.get("profile"), focus, is_term,
                                           has_search_conditions=bool(question_conditions))
+            if (not focus and not s.get("notice_id") and not personal_question and not about_service(question)
+                    and intent not in ("DEFINITION", "MY_PROFILE")):
+                plan, intent, why = None, "UNKNOWN", "지원사업 관련성이 불명확해 기존 분류기에 전달"
             method = "rule"
             if plan is None:
                 # 공고를 보고 있거나 지원사업 낱말이 있으면 범위 밖으로 거절하지 않는다(모델이 그렇게 답해도)
@@ -458,7 +464,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                     return {"plan": [], "route_method": "scope", "intent": "OUT_OF_SCOPE",
                             "reason_code": "OUT_OF_SCOPE", "outcome": "refused", "step": 0,
                             "ref_ids": [], "tools_used": ["plan"]}
-                plan, method = default_plan(focus), "default"
+                plan, method = default_plan(focus, _has_profile(s.get("profile"))), "default"
+                route_model_failed = router is None
                 if router is not None:
                     try:
                         c = await router.generate("route", route_messages(s.get("question", ""), bool(focus),
@@ -476,6 +483,13 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                         method, intent, why = "llm", "+".join(a.upper() for a in plan), rp.reason or "모델 분류"
                     except (AllProvidersFailed, LLMError):
                         why = "모델 분류 실패, 기본값"
+                        route_model_failed = True
+                if route_model_failed and may_refuse:
+                    _emit("route", plan=[], method="llm_unavailable", intent="UNKNOWN",
+                          reason="지원사업 관련성을 확인할 분류기를 사용할 수 없음")
+                    return {"plan": [], "route_method": "llm_unavailable", "intent": "UNKNOWN",
+                            "reason_code": "SERVICE_DEGRADED", "outcome": "failed", "step": 0,
+                            "ref_ids": [], "tools_used": ["plan", "route_classifier:failed"]}
         plan = plan[:MAX_STEPS]
         extra = {"resolved_notice_ids": ref_ids} if ref_ids else {}
         if ref and ref["how"] in ("first", "ordinal"):
@@ -736,7 +750,12 @@ async def run_orchestrated(graph, request: dict) -> AsyncIterator[dict]:
     if ids:
         state["last_notice_ids"] = ids
     clock = _Timing()
-    from .llm.router import capture_llm_metrics, llm_request_scope, own_models_only, summarize_llm_metrics
+    from .llm.router import (
+        capture_llm_metrics,
+        llm_request_scope,
+        own_models_only,
+        summarize_llm_metrics,
+    )
 
     # llm_request_scope: 이 요청 안에서 죽은 모델 호스트를 다시 기다리지 않고, 모델 호출에 요청 시간 상한을 건다(2026-12-22)
     # own_models_only: 사용자가 '우리 모델만 쓰기'를 켰으면 이 요청의 어떤 단계도 외부 모델을 부르지 않는다(2026-12-28)
