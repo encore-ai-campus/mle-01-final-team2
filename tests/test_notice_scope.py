@@ -18,7 +18,7 @@ ON = {"notice_scope": {"enabled": True}}
 def rank(scopes, hits, q="내 조건에 맞는 수출 공고 알려줘", judged=None, **kw):
     titles = ["수출 멘토링 참여기업 모집", "수출 바우처", "안전 교육"]
     e = Engine.__new__(Engine)
-    e.rg, e.scopes = label_eval.rg(), scopes
+    e.rg, e.scopes, e._live = label_eval.rg(), scopes, True
     e.by_id = {f"N{i}": {"notice_id": f"N{i}", "source": "BIZINFO", "title": t} for i, t in enumerate(titles)}
     words = [(s, {"notice_id": f"N{i}"}) for i, s in hits]
     with patch.object(Engine, "evaluate_all", return_value=judged or [ev(i) for i in range(3)]):
