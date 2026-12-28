@@ -235,7 +235,7 @@ COND_NAME = "내 기업 조건"
 FORM_TEXT = {"region", "business_start_date", "business_age_years", "birth_date", "founder_age", "pre_founder", "sme_status",
              "sme_cert_valid_until", "employees", "revenue_million", "sort_pref"}
 SORT_PREFS = {"", "relevance", "relevance_amount", "deadline", "latest", "amount"}  # 결과·알림 정렬 선호(2026-12-16, 팀 검토 전)
-FORM_LIST = {"applicant_type", "business_types", "certifications"}
+FORM_LIST = {"applicant_type", "industry_sectors", "business_types", "certifications"}
 
 
 class ConditionIn(BaseModel):

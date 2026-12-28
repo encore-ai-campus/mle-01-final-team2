@@ -111,6 +111,7 @@ function profileSummary(f: ProfileForm, sido: string | null | undefined): string
   if (f.employees) out.push(`근로자 ${f.employees}명`);
   if (f.revenue_million) out.push(`매출 ${f.revenue_million}백만원`);
   const n = f.applicant_type.length + f.business_types.length + f.certifications.length;
+  if (f.industry_sectors.length) out.push(`업종 ${f.industry_sectors.join(", ")}`);
   if (n) out.push(`유형·인증 ${n}개`);
   return out.length ? out.join(" · ") : "입력한 조건 없음(모두 모름)";
 }
@@ -120,7 +121,7 @@ function profileSummary(f: ProfileForm, sido: string | null | undefined): string
 const MISSING_LABEL: Record<string, string> = {
   region: "사업장 지역", region_detail: "시·군·구", business_age: "업력", business_start_date: "사업 개시일", founder_age: "대표 나이",
   birth_date: "대표 생년월일", applicant_type: "신청 대상", pre_founder: "창업 단계", sme_status: "중소기업 여부",
-  business_type: "기업 형태", certification: "보유 인증", employee_count: "상시 근로자 수", revenue: "매출액",
+  business_type: "기업 형태", certification: "보유 인증", employee_count: "상시 근로자 수", revenue: "매출액", industry: "업종",
 };
 /** '기본 조건 확인 필요' 건수(확인 필요에서 기본 조건 충족을 뺀 것) */
 const undecidedCount = (r: Resp) => Math.max((r.counts.NEEDS_CHECK ?? 0) - (r.basic_met_count ?? 0), 0);

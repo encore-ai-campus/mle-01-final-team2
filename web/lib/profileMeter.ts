@@ -5,7 +5,7 @@ export type MeterItem = { key: string; label: string; value: string | null };
 
 const SME: Record<string, string> = { certified: "확인서 있음", expected: "확인서 예정" };
 
-/** 조건 묶음 8개. value가 null이면 아직 비어 있음(= 모름) */
+/** 조건 묶음 9개. value가 null이면 아직 비어 있음(= 모름) */
 export function profileChecks(f: ProfileForm, regionLabel?: string | null): MeterItem[] {
   const age = f.business_age_years.trim() ? `${f.business_age_years}년` : f.business_start_date ? `${f.business_start_date} 개시` : null;
   const founder = f.founder_age.trim() ? `${f.founder_age}세` : f.birth_date ? "생년월일 입력" : null;
@@ -17,6 +17,7 @@ export function profileChecks(f: ProfileForm, regionLabel?: string | null): Mete
     { key: "age", label: "업력", value: f.pre_founder === "yes" && !age ? "창업 전" : age },
     { key: "founder", label: "대표 나이", value: founder },
     { key: "applicant", label: "신청 대상", value: f.applicant_type.length ? f.applicant_type.join(", ") : null },
+    { key: "industry", label: "업종", value: f.industry_sectors.length ? f.industry_sectors.join(", ") : null },
     { key: "sme", label: "중소기업", value: SME[f.sme_status] ?? null },
     { key: "size", label: "규모", value: size || null },
     { key: "kinds", label: "기업 형태·인증", value: kinds ? `${kinds}개 고름` : null },

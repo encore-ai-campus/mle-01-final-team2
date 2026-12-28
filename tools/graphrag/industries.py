@@ -33,6 +33,8 @@ _NOT_KIND = re.compile(r"제외|불가|우대|가점|우선|이외|아닌|무관
 _KSIC = {"manufacturing": ("C", range(10, 35)), "ict": ("J", range(58, 64)), "construction": ("F", range(41, 43)),
          "retail": ("G", range(45, 48)), "restaurant": ("I", range(56, 57)), "food": ("A", [*range(1, 4), 10, 11])}
 
+_MAKER_ALONE = re.compile(r"(?:^|[,·ㆍ/('‘“\"]|또는|및|이나)\s*제조업")
+
 
 def required(quote: str | None) -> bool:
     """자격 조건 문구가 특정 업종의 기업만 받는다는 말인가. 서버 .env에 INDUSTRY_UNKNOWN=basic이면 늘 아니라고 한다(2026-12-28 전의 판정)."""
@@ -44,12 +46,19 @@ def required(quote: str | None) -> bool:
 
 def fits(code: str | None, sectors: list[str] | None, quote: str) -> bool:
     """입력한 업종 코드나 업종 이름이 문구의 업종에 드는 것이 분명한가. 분명하지 않으면 False(확인 필요)."""
-    if named(" ".join(sectors or [])) & named(quote):
+    asked = _asked(quote)
+    if named(" ".join(sectors or [])) & asked:
         return True
     m = re.match(r"\s*([A-Ua-u])?\s*(\d{2})?", str(code or ""))
     letter, two = (m[1] or "").upper(), int(m[2]) if m[2] else None
     return any(two in codes if two is not None else letter == big and key != "food"
-               for key in named(quote) if key in _KSIC for big, codes in [_KSIC[key]])
+               for key in asked if key in _KSIC for big, codes in [_KSIC[key]])
+
+
+def _asked(quote: str) -> set[str]:
+    """문구가 요구하는 업종. '식품 제조기업'의 제조는 식품을 꾸미는 말이라 제조업만 고른 회사에 맞지 않는다. '제조업, 건설업'처럼 나란히 적은 제조업은 센다."""
+    found = named(quote)
+    return found if len(found) == 1 or _MAKER_ALONE.search(quote) else found - {"manufacturing"}
 
 
 def named(text: str | None) -> set[str]:

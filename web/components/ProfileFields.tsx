@@ -6,7 +6,7 @@
 import { useId, useState } from "react";
 
 import RegionSelect from "@/components/RegionSelect";
-import { APPLICANT_TYPES, BUSINESS_TYPES, CERTIFICATIONS, INDIVIDUAL_TYPES, NONE, type ProfileForm, SORT_PREFS } from "@/lib/profile";
+import { APPLICANT_TYPES, BUSINESS_TYPES, CERTIFICATIONS, INDIVIDUAL_TYPES, INDUSTRY_SECTORS, NONE, type ProfileForm, SORT_PREFS } from "@/lib/profile";
 
 type Opt = { v: string; t: string };
 
@@ -71,6 +71,12 @@ const ICONS: Record<string, React.ReactNode> = {
     </>
   ),
   chart: <path d="M5 20V12M10 20V8M15 20v-5M20 20V5" />,
+  trade: (
+    <>
+      <path d="M4 20V10l5 3v-3l5 3V6h6v14z" />
+      <path d="M3 20h18M8 16.5v.01M12 16.5v.01M16.5 16.5v.01" />
+    </>
+  ),
   sort: <path d="M7 5v14M4 16l3 3 3-3M17 19V5M14 8l3-3 3 3" />,
 };
 
@@ -95,8 +101,8 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
   // 날짜로 넣은 값이 있으면 날짜 칸을 연다
   const [ageByDate, setAgeByDate] = useState(!!form.business_start_date && !form.business_age_years);
   const [founderByDate, setFounderByDate] = useState(!!form.birth_date && !form.founder_age);
-  const toggle = (t: string) =>
-    onChange({ ...form, applicant_type: form.applicant_type.includes(t) ? form.applicant_type.filter((x) => x !== t) : [...form.applicant_type, t] });
+  const toggle = (t: string, k: "applicant_type" | "industry_sectors" = "applicant_type") =>
+    onChange({ ...form, [k]: form[k].includes(t) ? form[k].filter((x) => x !== t) : [...form[k], t] });
   // '해당 없음'은 다른 항목과 함께 고를 수 없다
   const pick = (k: "business_types" | "certifications", t: string) => {
     const cur = form[k];
@@ -204,6 +210,18 @@ export default function ProfileFields({ form, onChange, compact = false }: { for
               {otherTypes.map((t, i) => chip("applicant-o", i, t, form.applicant_type.includes(t), () => toggle(t), `신청 대상: ${t}`))}
             </div>
             <span className="q-hint">회사라면 &lsquo;일반기업&rsquo; · 여러 개 고르면 하나라도 맞을 때 충족</span>
+          </div>
+        </fieldset>
+
+        <fieldset className="plain q-row">
+          <legend className="q-label">
+            <QTitle icon="trade">업종</QTitle>
+          </legend>
+          <div className="q-input">
+            <div className="choice-chips">
+              {INDUSTRY_SECTORS.map((t, i) => chip("industry", i, t, form.industry_sectors.includes(t), () => toggle(t, "industry_sectors"), `업종: ${t}`))}
+            </div>
+            <span className="q-hint">맞는 것을 모두 고르세요(식품을 만들면 제조업과 농림수산·식품) · 목록에 없으면 비워 두세요</span>
           </div>
         </fieldset>
       </div>

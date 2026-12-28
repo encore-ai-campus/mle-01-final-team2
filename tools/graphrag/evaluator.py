@@ -1405,7 +1405,7 @@ def individual_conditions(result: dict, limit: int = 8) -> list[str]:
 
 
 # '기본 조건 확인 필요' 공고에서 사용자가 더 넣으면 판정할 수 있는 입력(사용자 결정 2026-12-17, 팀 검토 전). 표시용
-_MISSING_BY_TEXT = (("보유 인증", "certification"), ("기업 유형", "business_type"), ("예비창업자 여부", "pre_founder"),
+_MISSING_BY_TEXT = (("업종 미입력", "industry"), ("보유 인증", "certification"), ("기업 유형", "business_type"), ("예비창업자 여부", "pre_founder"),
                     ("신청자 유형", "applicant_type"), ("대표자 연령", "founder_age"), ("업력", "business_age"),
                     ("소재지", "region"), ("상시 근로자", "employee_count"), ("매출", "revenue"), ("중소기업", "sme_status"))
 

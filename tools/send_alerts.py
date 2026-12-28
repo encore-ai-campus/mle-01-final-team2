@@ -135,8 +135,9 @@ def profile_from_form(form: dict | None) -> dict | None:
     out["pre_founder"] = None if pf in (None, "") else (pf is True or pf == "yes")
     vu = form.get("sme_cert_valid_until")
     out["sme_cert_valid_until"] = vu if out["sme_status"] == "certified" and isinstance(vu, str) and vu else None
-    at = form.get("applicant_type")
-    out["applicant_type"] = list(at) if isinstance(at, list) and at else None
+    for k in ("applicant_type", "industry_sectors"):
+        at = form.get(k)
+        out[k] = list(at) if isinstance(at, list) and at else None
     for k in ("business_types", "certifications"):
         xs = form.get(k)
         out[k] = [x for x in xs if x != _NONE] if isinstance(xs, list) and xs else None

@@ -11,6 +11,7 @@ export type ProfileForm = {
   sme_status: string;
   sme_cert_valid_until: string; // 중소기업확인서 유효기간 끝나는 날(선택). 기준이 해마다 바뀌어 보통 다음 해 3월 31일까지
   applicant_type: string[];
+  industry_sectors: string[]; // 업종(INDUSTRY_SECTORS). 비우면 모름
   business_types: string[]; // '해당 없음'만 고르면 빈 목록(= 해당 유형 없음)으로 보낸다
   certifications: string[];
   employees: string;
@@ -36,6 +37,7 @@ export const EMPTY_PROFILE: ProfileForm = {
   sme_status: "",
   sme_cert_valid_until: "",
   applicant_type: [],
+  industry_sectors: [],
   business_types: [],
   certifications: [],
   employees: "",
@@ -44,6 +46,9 @@ export const EMPTY_PROFILE: ProfileForm = {
 
 // K-Startup 신청 대상 값(구조화 필드)
 export const APPLICANT_TYPES = ["일반기업", "1인 창조기업", "일반인", "대학생", "대학", "연구기관", "청소년"];
+// 업종(2026-12-28 사용자 결정, 팀 검토 전). 업종을 정한 공고와 견준다. 이름은 tools/graphrag/industries.py INDUSTRIES와 같아야 한다(tests/test_industry_field.py)
+export const INDUSTRY_SECTORS = ["제조업", "정보통신·소프트웨어", "콘텐츠·게임·영상", "관광·숙박", "바이오·의료", "농림수산·식품", "음식점·외식",
+  "도소매·전통시장", "섬유·패션·뷰티", "건설·건축", "에너지·환경산업", "자동차·모빌리티", "반도체·전자"];
 // 개인으로 신청하는 사람(예비창업자 또는 개인 신청 대상만 고른 경우). 개인은 개인 창업자 공고만 보이기(2026-12-03 사용자 결정, 팀 검토 전)
 export const INDIVIDUAL_TYPES = ["일반인", "대학생", "청소년"];
 export function isIndividual(f: ProfileForm): boolean {
@@ -74,6 +79,7 @@ export function toApiProfile(f: ProfileForm) {
     sme_status: f.sme_status || null,
     sme_cert_valid_until: f.sme_status === "certified" && f.sme_cert_valid_until ? f.sme_cert_valid_until : null,
     applicant_type: f.applicant_type.length ? f.applicant_type : null,
+    industry_sectors: f.industry_sectors.length ? f.industry_sectors : null,
     business_types: picks(f.business_types),
     certifications: picks(f.certifications),
     employees: n(f.employees),
@@ -104,7 +110,7 @@ export function extraConditions(f: ProfileForm | null, chat?: ChatFields): strin
   const sent = toChatProfile(f, chat ?? f);
   if (sent.business_start_date && !(chat ?? f).business_age_years.trim()) out.push("창업일");
   if (sent.birth_date && !(chat ?? f).founder_age.trim()) out.push("생년월일");
-  out.push(...f.applicant_type, ...f.business_types.filter((x) => x !== NONE), ...f.certifications.filter((x) => x !== NONE));
+  out.push(...f.applicant_type, ...f.industry_sectors, ...f.business_types.filter((x) => x !== NONE), ...f.certifications.filter((x) => x !== NONE));
   if (f.sme_status) out.push("중소기업 여부");
   if (f.employees.trim()) out.push(`직원 ${f.employees}명`);
   if (f.revenue_million.trim()) out.push("매출");

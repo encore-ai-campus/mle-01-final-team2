@@ -54,6 +54,9 @@ def result(base: dict, judge, prof, facts: tuple = (False, [], [])) -> dict:
             status = UNK
         alone = v == at.BASIC and status == UNK
         reason = f"{UNSUPPORTED_REASON_PREFIX}: 직접 확인" if alone else f"직접 확인 — {' '.join(c['evidence'].split())[:80]}" if status == UNK and c["reason"] == c["evidence"] else c["reason"]
+        if c["attribute"] == "industry" and status == UNK and not alone:  # 업종을 안 넣었으면 화면이 업종 칸을 안내한다(evaluator.missing_inputs)
+            known = prof.industry_sectors or (prof.sme_facts or {}).get("main_industry_ksic")
+            reason = f"{'입력한 업종과 맞는지 직접 확인' if known else '업종 미입력'} — {' '.join(c['evidence'].split())[:80]}"
         conds.append(CondResult(f"auto:{n}", LABEL.get(c["attribute"], c["attribute"]), status, "soft" if alone else "hard", reason, c["evidence"] or (c["reason"] if alone else ""), c["path"]))
     if v in (at.BASIC, at.ASK) and not any(c.status != SAT for c in conds):  # 읽을 때마다 달랐거나 제목 지역이 다른 경우
         text = why[0] if why else "신청 대상을 공고에서 확인"
