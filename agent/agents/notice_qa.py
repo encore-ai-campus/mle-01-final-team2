@@ -59,6 +59,7 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
+from .. import answer_facts as facts
 from .. import templates
 from ..grounding import CONDITION_RULE, restates_verdict, unsupported_uncited, verdict_conflict, from_title, weak_citation
 from ..guard_check import (
@@ -231,11 +232,26 @@ SINGLE_FIX_RULE = f"""
 # Q124 "공고 원문에서 사업주 가족에 대한 제한을 명시하지 않았으므로 … 지원 대상에 해당합니다"(없음을 근거로 한 결론),
 # Q044 임대료 질문에 "네, … 많은 신청 바랍니다"(관계없는 원문 문장). 앞의 것은 아래 SILENCE_INFERENCE로 문장을 빼고(남는 근거 문장이 없으면 거절),
 # 뒤의 것은 프롬프트로만 줄인다(관계없음을 정규식으로 가릴 수 없다). 무엇·얼마를 묻는데 "네,"로 시작하는 버릇(Q076·Q152)은 첫머리에서 뗀다.
+# 답변 사실 규칙(2026-12-27, 팀 검토 전): agent/answer_facts.py. 기본은 끔, NOTICE_QA_ANSWER_FACTS=1이면 켠다
+# (새 70문항에서 넣는 기준 4개 중 2개 미달, 2026-12-28 팀장 결정). 지시문은 더하지 않는다:
+# "딸린 조건까지 말하라"는 규칙 13·14를 넣어 보니 정답 점수는 거의 그대로이고 틀린 답이 늘었다(12-28 개발용 160문항 3회, EVAL_답변품질_개선_20261227)
+CLOSING = "자세한 내용은 공고 원문에서 확인해 주세요."
+
+
+def _states_target(cid: str, text: str) -> bool:
+    """자격을 말할 근거가 되는 구역: 신청 자격·제외 대상 구역이거나, 대상이 적힌 공고 본문·요약."""
+    sec = cid.split("#", 1)[-1]
+    return sec.startswith(("eligibility", "att_eligibility", "att_exclusion", graph_facts.SECTION)) or (sec.startswith("title_") and bool(re.search(r"대상|자격|요건", text)))
+
+
+QUOTE_WIDTH = 600  # 모델 문장이 모두 빠져 원문을 옮길 때의 길이. 200자는 목록형 지원 내용을 중간에서 잘랐다
 SILENCE_INFERENCE = re.compile(r"(?:명시|언급|기재|규정|적혀|나와)[^.!?。\n]{0,12}?(?:않(?:았|았기|기)?\s*(?:으므로|므로|때문에|으니까|으니)"
                                r"|없\s*(?:으므로|으니|어서|기\s*때문))")
 # 없음을 근거로 한 결론(2026-12-22, 팀 검토 전). 위 규칙은 "…않았으므로"처럼 한 문장에 붙은 것만 잡아 기본 9B의 두 답이 통과했다:
 # Q064 "아니요, … 자부담금에 대한 언급이 없습니다"(없다고만 하고 '아니요'로 단정), Q072 "네, 무료입니다. … 비용 부담 항목은 명시되지 않았습니다".
 ABSENCE_END = re.compile(r"(?:명시|언급|기재|규정|안내|적혀|나와)[^.!?。\n]{0,12}?(?:않(?:았)?습니다|없(?:었)?습니다)[\s.]*$")
+# "언제까지 운영돼?"에 "아니요, 운영 기간이 명시되어 있지 않으며, 다만 신청 기간만 …"(2026-12-27): 없다고 한 뒤 다른 값을 댄 문장
+ABSENCE_ANY = re.compile(r"(?:명시|언급|기재|규정|적혀|나와)[^.!?。\n]{0,12}?(?:않|없)(?:으며|지만|고|으나|습니다)")
 YES_NO_LEAD = re.compile(r"^\s*(?:네|예|아니요|아니오)\s*[,.]")
 FREE_CLAIM = re.compile(r"(?:무료|무상)(?!\s*(?:가|이)?\s*(?:아니|아닙|아닌|여부|인지))"
                         # 2026-12-23: "비용은 들지 않습니다"처럼 무료라는 말 없이 부담이 없다고 한 것
@@ -1027,6 +1043,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
     single = crag == "single"
     # single 보정(2026-12-15): 근거 표시 없는 답 → 거절, [n] 순번 → 원문 id. 0이면 끈다(보정 전 평가 재현용)
     single_fix = single and (os.environ.get("NOTICE_QA_SINGLE_FIX") or "1").strip().lower() not in ("0", "false", "off", "no")
+    answer_facts = single_fix and (os.environ.get("NOTICE_QA_ANSWER_FACTS") or "0").strip().lower() in ("1", "true", "on", "yes")
     # 3차(2026-12-15): 답의 숫자를 인용 원문과 대조. 0이면 끈다(2차 재현용)
     number_check = (os.environ.get("NOTICE_QA_NUMBER_CHECK") or "1").strip().lower() not in ("0", "false", "off", "no")
     # Reflection 보강(2026-12-17): 인용 원문과 낱말이 거의 안 겹치는 문장·원문에 없는 내용의 근거 없는 문장을 뺀다. 0이면 끈다
@@ -1669,9 +1686,20 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         system = QA_SYSTEM + (SINGLE_RULE if single else "") + (SINGLE_FIX_RULE if single_fix else "") + ("\n" + graph_facts.GRAPH_RULE if any(h.get("graph") for h in rel) else "")
         if use_graph and graph_facts.wanted_attrs(detect_intents(s.get("question", ""))):
             system += "\n" + graph_facts.OTHER_CONDITIONS_RULE  # 자격 질문: 그 밖의 자격 조건도 한 문장 덧붙임
+        ranges: list[facts.RangeFact] = []
+        if answer_facts:
+            texts = {c["chunk_id"]: c.get("text") or "" for h in rel for c in context_chunks(h)}
+            absent = facts.asked_value_absent(s.get("question", ""), list(texts.values()))
+            # 공고의 다른 구역에는 있으면(검색이 놓친 것) 여기서 거절하지 않는다
+            if absent and facts.asked_value_absent(s.get("question", ""), [c.get("text") or "" for c in _intent_pool(s)]):
+                out = await n_abstain_v2(s)
+                return {**out, "failures": {**s.get("failures", {}), "answer": f"asked_value_absent:{absent}"}}
+            if len({c.split("#", 1)[0] for c in texts}) == 1:  # 공고가 여럿이면 어느 공고의 범위인지 섞인다
+                ranges = facts.range_facts(s.get("question", ""), texts)
         sources = fit_sources(system, ask(s), sources)
+        computed = "\n계산 결과(그대로 믿고 반대로 말하지 않는다. 다른 조건은 원문으로 따로 본다): " + " ".join(f.line for f in ranges) if ranges else ""
         messages = [{"role": "system", "content": system},
-                    {"role": "user", "content": f"<sources>{json.dumps(sources, ensure_ascii=False)}</sources>\n질문: {ask(s)}"}]
+                    {"role": "user", "content": f"<sources>{json.dumps(sources, ensure_ascii=False)}</sources>{computed}\n질문: {ask(s)}"}]
         try:
             # 공고 질의 답변은 기본 9B로(2026-12-18 팀장 결정, 선택지 A: 파인튜닝 LoRA의 거절 약화). config/models.yaml answer_notice
             h = await router.open_stream("answer_notice", messages)
@@ -1689,10 +1717,12 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             buf, shown, blocked = "", [], None
             pending: list[str] = []   # 아직 내보내지 않은 근거 없는 문장
             dropped: list[str] = []   # 금지 표현으로 뺀 문장
+            bad_cite: list[str] = []  # 없는 구역 번호를 달아 뺀 문장
             unsupported: list[str] = []  # single 3차: 인용 원문에 없는 숫자를 쓴 문장
             grounded_out: dict[str, int] = {}  # 2026-12-17 규칙 대조로 뺀 문장 수(유형별): failures["answer_grounding"]
             verdict_dropped: list[str] = []  # 판정 결과와 반대로 말한 문장(grounding.verdict_conflict)
             cited_shown = False
+            lead_dropped = [False]  # 조건과 어긋난 "네/아니요"를 뗐다: 아래에서 자격 원문을 붙인다
 
             def _cites(sent: str) -> list[str]:
                 return [c for c in CITATION.findall(normalize_citations(sent)) if c in known]
@@ -1722,7 +1752,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     unsupported.append(sent)  # 숨은 지시를 그대로 옮긴 문장(2026-12-23): 근거 있는 문장으로 세지 않는다
                     return None
                 if single_fix and grounding_check:
-                    if absence_conclusion(sent) or unsupported_free(sent, [*src_text.values(), *titles]):
+                    if absence_conclusion(sent) or (answer_facts and wh_only and ABSENCE_ANY.search(_plain(sent)) and YES_NO_LEAD.search(_plain(sent))) or unsupported_free(sent, [*src_text.values(), *titles]):
                         if not shown and one_question:
                             return "silence"
                         unsupported.append(sent)
@@ -1743,6 +1773,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 if why == "contradiction" and single_fix:
                     # 공고 질의에는 판정 결과가 없어 '신청할 수 있습니다'가 늘 모순으로 잡힌다. 답 전체 대신 그 문장만 뺀다(2026-12-15)
                     why = "forbidden"
+                if why == "citation" and answer_facts:
+                    # 없는 구역 번호를 단 문장(2026-12-27): 그 문장만 내지 않고 이어서 받는다. 번호 하나 때문에 맞는 문장까지 모두 버렸다
+                    bad_cite.append(sent)
+                    return None
                 if why == "forbidden":
                     dropped.append(sent)
                     return None
@@ -1755,6 +1789,18 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     unsupported.append(sent)  # 숫자 대조와 같게: 내지 않고 근거 있는 문장으로 세지 않는다(모두 이러면 거절)
                     grounded_out[kind] = grounded_out.get(kind, 0) + 1
                     return None
+                if answer_facts and _cites(sent) and not cited_shown:
+                    body = _plain(sent)
+                    if one_question and facts.amount_unanswered(s.get("question", ""), body) and not any(
+                            facts.MONEY.search(x) for c, x in src_text.items() if c in _cites(sent) or c.split("#", 1)[-1].startswith(("support_details", "att_benefit"))):
+                        pending.append(sent)  # 얼마인지 물었는데 금액이 없다: 금액을 말한 문장이 나올 때만 함께 낸다(끝까지 없으면 거절)
+                        return None
+                    if facts.bare_claim(body) and not any(_states_target(c, src_text.get(c, "")) for c in _cites(sent)):
+                        pending.append(sent)  # 자격 구역이 아닌 원문을 달고 "가능합니다"라고만 했다: 조건을 말한 문장이 나올 때만 함께 낸다
+                        return None
+                if answer_facts and not shown and facts.unclear_lead(s.get("question", ""), sent):
+                    sent = facts.drop_unclear_lead(s.get("question", ""), sent)  # 점검이 모두 끝난 뒤에 뗀다(위 규칙들이 첫머리를 본다)
+                    lead_dropped[0] = True
                 if _cites(sent):
                     _flush()
                     _emit("token", agent="notice_qa", text=sent + " ")
@@ -1838,6 +1884,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     if first[0] and wh_only:
                         sent = re.sub(r"^\s*네\s*,\s*", "", sent)  # 규칙 12: 무엇·얼마 질문에 붙인 "네,"
                     first[0] = False
+                    if ranges:
+                        sent = facts.fix_range(sent, ranges)
                 need = checking and qa_output_guard(sent, known, s.get("question", ""),
                                                     s.get("eligibility_verdicts")) is None
                 queue.append((sent, asyncio.create_task(output_check(router, sent)) if need else None))
@@ -1911,6 +1959,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 return {**out, "provider": h.provider, "fallback_depth": h.fallback_depth,
                         "failures": {**s.get("failures", {}), "answer": "absence_as_abstain"},
                         "tools_used": ["answer", *out.get("tools_used", [])]}
+            if bad_cite and not dropped and not cited_shown and not blocked:
+                blocked = "citation"  # 남은 답이 없다: 아래에서 원문으로 바꾸고, 옮길 원문도 없으면 예전처럼 안전 문구
             if single_fix and not blocked and not dropped and not cited_shown:
                 # single: 근거 표시가 붙은 문장이 하나도 없다 = 답이 되는 원문이 없다(모델이 표지 대신 얼버무린 경우). 거절한다.
                 # 근거 없는 문장은 근거 있는 문장이 나올 때까지 잡아 두므로 아직 화면에 나간 것이 없다.
@@ -1921,22 +1971,75 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                                         if grounded_out else {})},
                         "tools_used": ["answer", *out.get("tools_used", [])]}
             quoted: list[str] = []
-            if not blocked and dropped and not cited_shown:
+            if answer_facts and not shown and (blocked == "citation" or (dropped and not blocked and not any(_cites(x) for x in dropped))):
+                # 내보낸 문장이 없고 빠진 문장에 근거 번호도 없다("네, 신청할 수 있습니다."뿐): 빈 안내 문구 대신,
+                # 질문이 물은 구역이면서 그 낱말이 든 원문이 있으면 옮긴다(2026-12-27). 모델 문장은 내지 않는다
+                pool = [c for h_ in rel for c in context_chunks(h_)]
+                q_ = s.get("question", "")
+                for it in detect_intents(q_) or (["apply_method"] if re.search(r"신청|접수", q_) and facts.asks_step(q_) else []):
+                    got = pick_for_intent(it, pool)
+                    spec = next(x for x in QA_INTENTS if x[0] == it)
+                    if got and got[1] and got[0]["section"].split("@")[0] in spec[3]:
+                        line = f"· {display_section(got[0]['section'])} 원문: {snippet(got[0]['text'], None, QUOTE_WIDTH)} [{got[0]['chunk_id']}]"
+                        if line not in quoted and qa_output_guard(line, known, s.get("question", ""), None) is None:
+                            quoted.append(line)
+                if quoted:
+                    blocked = None
+                    dropped = dropped or ["citation"]
+                    pending.clear()
+                    text = "공고 원문을 그대로 옮깁니다.\n" + "\n".join(quoted)
+                    _emit("token", agent="notice_qa", source="template", text=text + "\n")
+                    shown.append(text)
+            if not blocked and dropped and not cited_shown and not quoted:
                 # 근거 있는 문장이 모두 빠졌다: 빠진 문장이 인용한 원문 구역을 모델 표현 없이 그대로 보여 준다
                 by_id = {c["chunk_id"]: c for h_ in rel for c in context_chunks(h_)}
                 for cid in dict.fromkeys(c for sent in dropped for c in _cites(sent)):
                     c = by_id.get(cid)
                     if c is not None and c.get("text", "").strip():
-                        quoted.append(f"· {display_section(c['section'])} 원문: {snippet(c['text'], None)} [{cid}]")
+                        quoted.append(f"· {display_section(c['section'])} 원문: {snippet(c['text'], None, QUOTE_WIDTH if answer_facts else 200)} [{cid}]")
                 if quoted:
                     text = "공고 원문을 그대로 옮깁니다.\n" + "\n".join(quoted)
                     _emit("token", agent="notice_qa", source="template", text=text + "\n")
                     shown.append(text)
                 else:
                     blocked = "forbidden"  # 옮길 원문이 없다: 예전처럼 안전 문구
+            elif answer_facts and not blocked and dropped and cited_shown:
+                # 일부 문장만 빠졌다("기업당 최대 3회까지 받을 수 있습니다"): 그 문장이 인용한 원문을 덧붙여 내용이 사라지지 않게 한다.
+                # 남은 답이 이미 그 구역을 거의 다 옮겼으면 붙이지 않는다
+                said = _plain(" ".join([*shown, *pending]))
+                gone = {c: src_text.get(c, "") for x in dropped for c in _cites(x)}
+                more = facts.uncovered(said, gone, QUOTE_WIDTH)
+                if more:
+                    line = f"· {display_section(more[0].split('#', 1)[-1].rsplit(':', 1)[0])} 원문: {snippet(more[1], None, QUOTE_WIDTH)} [{more[0]}]"
+                    if qa_output_guard(line, known, s.get("question", ""), None) is None:
+                        quoted.append(line)
+                        _emit("token", agent="notice_qa", source="template", text="\n" + line + "\n")
+                        shown.append(line)
             filled: list[str] = []
             if fill_missing and not blocked and cited_shown:
                 filled = _fill_missing(s.get("question", ""), shown, pending, rel, known)
+            if answer_facts and not blocked and cited_shown:
+                said = " ".join([*shown, *pending])
+                lines = facts.missing_contacts(s.get("question", ""), _plain(said), {c: src_text.get(c, "") for c in dict.fromkeys(_cites(said))})
+                if facts.bare_claim(_plain(said).replace(CLOSING, "")):  # "네, 신청 대상에 해당합니다."뿐이다: 그렇게 본 조건을 원문으로 붙인다
+                    cid = _cites(said)[0]
+                    lines.append(f"· 공고의 조건: {snippet(src_text.get(cid, ''), None, 400)} [{cid}]")
+                elif YES_NO_LEAD.search(said) or ranges or lead_dropped[0]:
+                    more = facts.uncovered_condition(s.get("question", ""), _plain(said), {c: src_text[c] for c in dict.fromkeys(_cites(said))
+                                                     if c in src_text and c.split("#", 1)[-1].startswith(("eligibility", "att_eligibility"))})
+                    if more:
+                        lines.append(f"· 공고의 신청 자격 원문: {snippet(more[1], None, 300)} [{more[0]}]")
+                step = facts.uncovered_step(s.get("question", ""), _plain(said), {c: src_text[c] for c in dict.fromkeys(_cites(said))
+                                            if c in src_text and c.split("#", 1)[-1].startswith(("apply_method", "evaluation"))})
+                if step and not quoted:  # 원문을 통째로 옮기면 접수처도 그 안에 있다
+                    label = "신청 방법" if "#apply_method" in step[0] else "선정·절차"
+                    lines = [x for x in lines if step[0] not in x] + [f"· 공고의 {label} 원문: {snippet(step[1], None, 200)} [{step[0]}]"]
+                lines = [x for x in lines if qa_output_guard(x, known, s.get("question", ""), None) is None]
+                if lines:
+                    text = "\n".join(lines)
+                    _emit("token", agent="notice_qa", source="template", text="\n" + text + "\n")
+                    shown.append(text)
+                    filled.append("answer_details")
             before, added = len(shown), []
             if fill_missing and not blocked and (cited_shown or quoted):
                 added = _fill_notices(s, shown, known)
@@ -1961,6 +2064,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 # 2026-12-17 규칙 대조로 뺀 문장: 답은 남은 문장으로 내고, 몇 문장을 왜 뺐는지 failures에 남긴다(관측용)
                 parts = [f"{k}:{v}" for k, v in sorted(grounded_out.items())] + ([f"verdict_conflict:{len(verdict_dropped)}"] if verdict_dropped else [])
                 update["failures"] = {**s.get("failures", {}), **update.get("failures", {}), "answer_grounding": ",".join(parts)}
+            if bad_cite and not blocked:
+                update["failures"] = {**s.get("failures", {}), **update.get("failures", {}), "output_guard": f"citation:dropped:{len(bad_cite)}"}
             if dropped and not blocked:
                 _emit("banner", code="OUTPUT_BLOCKED",
                       text="단정으로 보일 수 있는 문장을 빼고 보여 드립니다." + (" 해당 내용은 공고 원문 그대로 옮겼습니다." if quoted else ""))
@@ -1973,6 +2078,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 _emit("token", agent="notice_qa", source="template",
                       text="자세한 내용은 아래 원문 구역과 공고 원문을 직접 확인해 주세요. 신청 가능 여부와 선정은 주관 기관이 판단합니다.")
                 update.update(reason_code="OUTPUT_BLOCKED", failures={**s.get("failures", {}), **update.get("failures", {}), "output_guard": blocked})
+                if answer_facts and not cited_shown:
+                    update["outcome"] = "degraded"  # 근거가 하나도 없는 안내 문구를 답한 것으로 세지 않는다(2026-12-27)
             return update
         finally:
             tasks = [task for _, task in queue if task is not None]
