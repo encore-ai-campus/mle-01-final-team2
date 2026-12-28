@@ -2,9 +2,9 @@
 
 # HTTP API 목록
 
-경로 63개. 인자와 본문의 자세한 형식은 [openapi.json](openapi.json)에 있다. 채팅 응답은 [CHAT_EVENTS.md](CHAT_EVENTS.md)를 본다.
+경로 64개. 인자와 본문의 자세한 형식은 [openapi.json](openapi.json)에 있다. 채팅 응답은 [CHAT_EVENTS.md](CHAT_EVENTS.md)를 본다.
 
-성공 응답 형식을 적은 것은 63개다. 모델 이름은 openapi.json의 `components.schemas`에 있고, JSON이 아니면 내용 종류를 적었다. 라우터에 `response_model`이 있는 경로만 서버가 나가는 값을 모델로 거르고, 나머지는 문서용이다. 실제 응답과 맞는지는 `tests/test_api_response_docs.py`가 본다.
+성공 응답 형식을 적은 것은 64개다. 모델 이름은 openapi.json의 `components.schemas`에 있고, JSON이 아니면 내용 종류를 적었다. 라우터에 `response_model`이 있는 경로만 서버가 나가는 값을 모델로 거르고, 나머지는 문서용이다. 실제 응답과 맞는지는 `tests/test_api_response_docs.py`가 본다.
 
 ## health
 
@@ -23,6 +23,7 @@
 |---|---|---|---|
 | `POST /api/eligibility` | Eligibility | EligibilityRequest | EligibilityResponse |
 | `POST /api/eligibility/clarify` | E-04 되묻기 답을 프로필에 더해 그 공고를 다시 판정한다. 새 evaluation_id(부모·바뀐 필드 포함). 최대 2회. | ClarifyRequest | ClarifyResponse |
+| `POST /api/eligibility/next-question` | E-01 결과에서 하나만 더 답하면 '기본 조건 확인 필요'가 가장 많이 줄어드는 질문. 본문은 E-01과 같다(question·top·full_list는 쓰지 않는다). 답을 실제로 넣어 다시 판정해 센다. 결과를 늦추지 않도록 화면이 E-01 뒤에 따로 부른다. 아무것도 저장하지 않는다. | EligibilityRequest | KeyQuestionResponse |
 | `GET /api/eligibility/{notice_id}` | E-02 GET: evaluation_id의 조건으로 한 공고의 조건별 검증표. 만료면 410(그때는 POST로). | - | EligibilityChecksResponse |
 | `POST /api/eligibility/{notice_id}` | E-02 한 공고의 조건별 검증표(명세 §3.6). 조건마다 내 값·값 출처(입력·도출·미입력)·결과·근거. 마감 여부와 관계없이 판정한다. | NoticeCheckRequest | EligibilityChecksResponse |
 | `GET /api/eligibility/{notice_id}/path` | E-03 추론 과정(명세 §3.7): INPUT → CONCEPT → DEFINITION_LAW → EVALUATE → COMBINE. 같은 입력이면 같은 결과. 시각화용 노드·간선은 `GET /api/graph/path?notice_id=&region=`(Neo4j)가 준다(graph_url). | - | ReasoningPathResponse |

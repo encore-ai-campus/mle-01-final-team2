@@ -15,7 +15,7 @@
 ![neo4j](https://img.shields.io/badge/Neo4j-Aura-4581C3?logo=neo4j&logoColor=white)
 ![supabase](https://img.shields.io/badge/Supabase-Postgres-3ECF8E?logo=supabase&logoColor=white)
 
-[문제](#-왜-필요한가) · [판정 방식](#-어떻게-판정하나) · [지금 상태](#-지금-상태-2026-12-21) · [운영 구조](#-운영-구조) · [측정 결과](#-측정-결과-날짜별) · [한계](#-한계) · [빠른 시작](#-빠른-시작) · [문서](#-문서)
+[문제](#-왜-필요한가) · [판정 방식](#-어떻게-판정하나) · [지금 상태](#-지금-상태-2026-12-21) · [운영 구조](#-운영-구조) · [측정 결과](#-측정-결과-날짜별) · [한계](#-한계) · [빠른 시작](#-빠른-시작) · [문서](#-문서) · [맡은 일](#-누가-무엇을-했나)
 
 </div>
 
@@ -276,6 +276,16 @@ tools/
   labeler/                    # 파일럿 수기 정규화 도우미 (브라우저 HTML)
   test_*.py                   # 단위 시험
 ```
+
+## 👥 누가 무엇을 했나
+
+| 이름 | 맡은 일 | 대표 작업(병합된 PR) |
+| --- | --- | --- |
+| **오현탁 (팀장)** | 데이터 파이프라인 · 검색 · 모델 학습 · 배포와 운영 | 기업마당 · K-Startup 수집부터 그래프 적재까지 자동 파이프라인 [#2](https://github.com/encore-ai-campus/mle-01-final-team2/pull/2) · [#124](https://github.com/encore-ai-campus/mle-01-final-team2/pull/124) · [#355](https://github.com/encore-ai-campus/mle-01-final-team2/pull/355) · [#530](https://github.com/encore-ai-campus/mle-01-final-team2/pull/530)<br/>GraphRAG 평가기 첫 구현, 에이전트와 하이브리드 검색 [#61](https://github.com/encore-ai-campus/mle-01-final-team2/pull/61) · [#266](https://github.com/encore-ai-campus/mle-01-final-team2/pull/266) · [#353](https://github.com/encore-ai-campus/mle-01-final-team2/pull/353)<br/>조건 추출 9B QLoRA와 검색 임베딩 파인튜닝, 운영 전환 [#108](https://github.com/encore-ai-campus/mle-01-final-team2/pull/108) · [#263](https://github.com/encore-ai-campus/mle-01-final-team2/pull/263) · [#284](https://github.com/encore-ai-campus/mle-01-final-team2/pull/284) · [#340](https://github.com/encore-ai-campus/mle-01-final-team2/pull/340)<br/>AWS · Vercel 자동 배포, 모니터링, 장애 대응과 백업 [#113](https://github.com/encore-ai-campus/mle-01-final-team2/pull/113) · [#123](https://github.com/encore-ai-campus/mle-01-final-team2/pull/123) · [#473](https://github.com/encore-ai-campus/mle-01-final-team2/pull/473) · [#477](https://github.com/encore-ai-campus/mle-01-final-team2/pull/477)<br/>평가 회귀 게이트, 공고 단위 자동 처리 [#84](https://github.com/encore-ai-campus/mle-01-final-team2/pull/84) · [#512](https://github.com/encore-ai-campus/mle-01-final-team2/pull/512) |
+| **송진명** | 판정 규칙 · 공고 질의 · 가드레일 · 화면 | 상위 법령 데이터, 기관 이름 정규화 [#5](https://github.com/encore-ai-campus/mle-01-final-team2/pull/5) · [#177](https://github.com/encore-ai-campus/mle-01-final-team2/pull/177)<br/>공고 질의(CRAG v2)와 그래프 근거 답변 [#125](https://github.com/encore-ai-campus/mle-01-final-team2/pull/125) · [#332](https://github.com/encore-ai-campus/mle-01-final-team2/pull/332)<br/>새 공고 네 구분 자동 판정, 중소벤처24 수집 [#522](https://github.com/encore-ai-campus/mle-01-final-team2/pull/522) · [#491](https://github.com/encore-ai-campus/mle-01-final-team2/pull/491)<br/>가드레일 보강, RAGAS 데이터셋과 장애 골든셋 [#466](https://github.com/encore-ai-campus/mle-01-final-team2/pull/466) · [#496](https://github.com/encore-ai-campus/mle-01-final-team2/pull/496) · [#507](https://github.com/encore-ai-campus/mle-01-final-team2/pull/507)<br/>신청서 초안, 관심 공고, 챗봇 '각이'와 화면 디자인 [#285](https://github.com/encore-ai-campus/mle-01-final-team2/pull/285) · [#333](https://github.com/encore-ai-campus/mle-01-final-team2/pull/333) · [#372](https://github.com/encore-ai-campus/mle-01-final-team2/pull/372) |
+| **백관민** | 조건 추출 · 정답셋 · 자격 판정 엔진 평가 | 공통 공고 스키마, 나라장터 공고 정규화 [#9](https://github.com/encore-ai-campus/mle-01-final-team2/pull/9) · [#39](https://github.com/encore-ai-campus/mle-01-final-team2/pull/39)<br/>조건 추출 파이프라인과 추출 실패 진단 [#44](https://github.com/encore-ai-campus/mle-01-final-team2/pull/44) · [#335](https://github.com/encore-ai-campus/mle-01-final-team2/pull/335)<br/>조건 정답셋 검수와 고정 평가 자료 [#38](https://github.com/encore-ai-campus/mle-01-final-team2/pull/38) · [#271](https://github.com/encore-ai-campus/mle-01-final-team2/pull/271) · [#403](https://github.com/encore-ai-campus/mle-01-final-team2/pull/403)<br/>자격 판정 엔진 개선, 공식 원문 검증 [#287](https://github.com/encore-ai-campus/mle-01-final-team2/pull/287) · [#395](https://github.com/encore-ai-campus/mle-01-final-team2/pull/395) · [#422](https://github.com/encore-ai-campus/mle-01-final-team2/pull/422)<br/>멀티 에이전트와 GraphRAG 통합 개선 [#323](https://github.com/encore-ai-campus/mle-01-final-team2/pull/323) · [#484](https://github.com/encore-ai-campus/mle-01-final-team2/pull/484) |
+
+병합된 PR을 바탕으로 정리한 대표 작업이며, 서로의 영역을 함께 고친 PR도 많습니다. 사람별 커밋은 `git shortlog -sn --no-merges`로 볼 수 있습니다.
 
 ## 📅 일정
 

@@ -57,6 +57,8 @@ class EligibilityService(Protocol):
 
     def judge_notice(self, notice_id: str, profile: ApplicantProfile) -> EligibilityResponse: ...
 
+    def next_question(self, req: EligibilityRequest) -> dict | None: ...
+
 
 class NoticeNotFound(KeyError):
     pass
@@ -191,19 +193,30 @@ class EngineEligibilityService:
                 hints.append({"field": "individual_filter", "label": "개인 신청 확인 필요 공고도 보기", "candidates": r["candidates"]})
         return hints
 
-    def judge_notice(self, notice_id: str, profile: ApplicantProfile) -> EligibilityResponse:
-        """사용자가 공고를 지목하면 검색 없이 그 공고만 판정한다(§7, 마감 여부와 관계없이)."""
-        from tools.graphrag.clock import today_kst
+    def _evaluate(self, notice_id: str, prof) -> dict:
+        """공고 하나의 판정(임시 통과·자동 판정까지). 목록 판정(engine.evaluate_all)과 같은 결과다."""
         from tools.graphrag import provisional
+        from tools.graphrag.clock import today_kst
         from tools.graphrag.evaluator import evaluate_notice
 
-        n = self._engine.by_id.get(notice_id)
-        if n is None:
+        e = self._engine
+        r = provisional.apply(evaluate_notice(e.by_id[notice_id], prof, e.rg, today=getattr(e, "reference_date", None) or today_kst()))
+        return e.auto_table.apply(r, prof) if getattr(e, "auto_table", None) else r
+
+    def next_question(self, req: EligibilityRequest) -> dict | None:
+        """지금 결과에서 답하면 '확인 필요'가 가장 많이 줄어드는 질문 하나(next_question.py). 물을 것이 없으면 None."""
+        from .next_question import pick
+
+        prof, memo = _profile_for_engine(req.profile), {}
+        self._engine.query(prof, "", 1, req.include_closed, req.source, include_other_regions=req.include_other_regions,
+                           individual=req.individual_filter, memo=memo)
+        return pick(memo["shown"], prof, self._engine.rg, self._evaluate)
+
+    def judge_notice(self, notice_id: str, profile: ApplicantProfile) -> EligibilityResponse:
+        """사용자가 공고를 지목하면 검색 없이 그 공고만 판정한다(§7, 마감 여부와 관계없이)."""
+        if notice_id not in self._engine.by_id:
             raise NoticeNotFound(notice_id)
-        r = provisional.apply(evaluate_notice(n, _profile_for_engine(profile), self._engine.rg,
-                                              today=getattr(self._engine, "reference_date", None) or today_kst()))
-        if getattr(self._engine, "auto_table", None):
-            r = self._engine.auto_table.apply(r, _profile_for_engine(profile))
+        r = self._evaluate(notice_id, _profile_for_engine(profile))
         row = self._row(r, profile.model_dump(mode="json"))
         return EligibilityResponse(evaluated=1, candidates=int(r["verdict"] != "NOT_ELIGIBLE"), counts={r["verdict"]: 1},
                                    basic_met_count=int(row["basic_met"]), results=[row], input_layer=self._engine.input_layer)
