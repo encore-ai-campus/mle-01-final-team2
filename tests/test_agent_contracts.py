@@ -502,6 +502,30 @@ class TestFailureHandling(unittest.TestCase):
                     self.assertEqual((ev[-1]["outcome"], ev[-1]["reason_code"]), ("refused", "OUT_OF_SCOPE"))
                     self.assertEqual(next(e for e in ev if e["type"] == "token")["text"], templates.TEXT["NO_METRIC_DATA"])
 
+    def test_own_private_number_question_says_it_is_not_kept(self):
+        """'내 사업자번호 뭐였지'에 공고를 찾지 못했다고 답하지 않는다(2026-12-28 운영). 받지 않는 정보라고 바로 답한다."""
+        from agent import templates
+        from agent.orchestrator import build_orchestrator
+
+        for q in ("내 사업자번호 뭐였지", "내 사업자등록번호 알려줘", "제 전화번호가 뭐예요?", "내 계좌번호 기억해?", "우리 회사 사업자번호 뭐야?",
+                  "내 비밀번호 뭐였지?", "내 계좌번호 기억 안 나", "제 연락처가 무엇인가요?", "저희 법인등록번호 몇 번이죠?", "내 주민번호 알아?"):
+            for extra in ({}, {"profile": {"region": "R1"}}, {"notice_id": "N1"}):
+                with self.subTest(q=q, extra=extra):
+                    calls = []
+                    ev = run(build_orchestrator(spy_runners(calls), None, answer_check=False), question=q, **extra)
+                    self.assertEqual(calls, [])
+                    self.assertEqual((ev[-1]["outcome"], ev[-1]["reason_code"]), ("refused", "OUT_OF_SCOPE"))
+                    self.assertEqual(next(e for e in ev if e["type"] == "token")["text"], templates.TEXT["PRIVATE_NOT_KEPT"])
+
+    def test_private_words_in_application_questions_are_not_refused(self):
+        from agent.orchestrator import asks_own_private
+
+        for q in ("사업자번호 없어도 신청할 수 있어?", "내 사업자번호로 신청할 수 있는 공고 알려줘", "내 사업자번호 어디에 적어?", "사업자등록증이 뭐야?",
+                  "담당자 연락처 알려줘", "이 공고 전화번호 뭐야?", "내 사업자등록증 뭐에 필요해?", "내 계좌로 지원금 언제 들어와?", "내 조건이 뭐야",
+                  "내 사업자번호 없는데 지원 돼?", "내 연락처 바뀌면 어떻게 해야 돼?", "사업자등록번호 만들기 전인데 받을 수 있는 거 알려줘",
+                  "내 전화번호 알려줘야 신청돼?", "내 사업자등록증 보여줘야 해?", "내 사업자번호 알아야 돼?", "내 사업자번호 뭐 적어?", "내 사업자번호 알려줘야돼?"):
+            self.assertFalse(asks_own_private(q), q)
+
     def test_metric_words_in_normal_questions_are_not_refused(self):
         from agent.orchestrator import asks_missing_metric
 

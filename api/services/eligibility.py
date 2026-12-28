@@ -253,7 +253,8 @@ def region_label(region_id: str) -> str:
 def judge_for_agent(service: EligibilityService):
     """에이전트가 쓰는 판정 함수(agent.graph.Judge). 에이전트는 api 패키지를 모르고 dict만 주고받는다.
     답에 쓰지 않는 조건 풀기 안내(relax_hints)는 계산하지 않는다.
-    asks_fit: 내 조건에 맞는 공고를 달라는 질문인가. 이때 답 첫머리에 전체 판정 건수를 적는다."""
+    asks_fit: 내 조건에 맞는 공고를 달라는 질문인가. 이때 답 첫머리에 전체 판정 건수를 적는다.
+    asked_values: 마감·금액을 말한 질문이면 공고별 마감일·최대 지원 금액(설명 모델에 넘긴다)."""
     from tools.graphrag import ask_limits
     from tools.graphrag.no_match import asks_fit
 
@@ -270,7 +271,11 @@ def judge_for_agent(service: EligibilityService):
                 return {"evaluated": 0, "candidates": 0, "counts": {}, "results": []}
         extra = {"search_for": search_for} if local and search_for is not None else {}
         res = quick_judge(EligibilityRequest(profile=prof, question=question, top=top, include_closed=include_closed), **extra)
-        limits = ask_limits.parse(question, service._engine.reference_date).note if local else ""
-        return {**res.model_dump(), "asks_fit": asks_fit(question), "limits": limits}
+        out = {**res.model_dump(), "asks_fit": asks_fit(question), "limits": ""}
+        if local:
+            limits = ask_limits.parse(question, service._engine.reference_date)
+            out["limits"] = limits.note
+            out["asked_values"] = {r["notice_id"]: v for r in out["results"] if (v := limits.values(r))}
+        return out
 
     return judge

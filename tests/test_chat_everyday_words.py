@@ -5,7 +5,7 @@ from datetime import date
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from agent.graph import build_graph, run_events
+from agent.graph import _context, answer_messages, build_graph, denies_value, run_events
 from agent.llm import LLMError
 from agent.reread import Reread, reread
 from tools.graphrag import label_eval
@@ -54,8 +54,38 @@ class TestLimits(unittest.TestCase):
         self.assertFalse(parse("1억 넘게 지원해주는 공고", TODAY).ok(n))
         self.assertTrue(parse("1억 이상 지원해주는 공고", TODAY).ok(n))
 
+    def test_values_for_the_answer(self):
+        """마감·금액을 말한 질문에만, 그 공고의 값을 설명 모델에 넘긴다."""
+        n = {"support_amount_max": 15 * 10**7, "deadline": "2026-12-31"}
+        for q, want in [("1억 넘게 지원해주는 공고", {"최대 지원 금액": "1억 5,000만원"}), ("이번 주 마감 공고", {"마감일": "2026-12-31"}),
+                        ("창업 지원금 큰 순으로", {"최대 지원 금액": "1억 5,000만원"}), ("창업 공고 알려줘", {})]:
+            self.assertEqual(parse(q, TODAY).values(n), want, q)
+        self.assertEqual(parse("창업 지원금 큰 순으로", TODAY).values({"support_amount_max": None}), {})
+
+    def test_answer_does_not_deny_a_known_amount(self):
+        values = {"N1": {"최대 지원 금액": "2억원"}}
+        for t in ["제공된 공고 목록에는 지원 금액이 명시되어 있지 않아 1억 원을 넘게 지원해주는 공고가 있는지 판단할 수 없습니다.",
+                  "지원 금액이 적혀 있지 않습니다.", "지원 금액은 알 수 없습니다.", "지원 한도를 확인할 수 없습니다."]:
+            self.assertTrue(denies_value(t, values), t)
+            self.assertFalse(denies_value(t, None), t)
+        for t in ["최대 지원 금액은 2억원입니다.", "마감일이 적혀 있지 않습니다.", "- **가 공고**: 지원 금액이 적혀 있지 않습니다.", "지원 금액은 공고 원문에서 확인해 주세요.",
+                  "업종 제한은 알 수 없습니다."]:
+            self.assertFalse(denies_value(t, values), t)
+
+    def test_values_reach_the_prompt_only_when_asked(self):
+        rows = [{"notice_id": "N1", "title": "가 공고", "verdict": "NEEDS_CHECK"}]
+        self.assertEqual(_context(rows, [], {"N1": {"최대 지원 금액": "2억원"}})["notices"][0]["공고에서 읽은 값"], {"최대 지원 금액": "2억원"})
+        self.assertNotIn("공고에서 읽은 값", _context(rows)["notices"][0])
+        self.assertEqual(answer_messages("{}", "질문", False), answer_messages("{}", "질문", False, values=False))
+        rule = answer_messages("{}", "질문", False, values=True, picked="이번 주 마감만 골랐습니다.")[0]["content"]
+        self.assertIn("공고에서 읽은 값", rule)
+        self.assertIn("고른 기준: 이번 주 마감만 골랐습니다.", rule)
+        self.assertNotIn("고른 기준", answer_messages("{}", "질문", False, values=True)[0]["content"])
+
     def test_note_says_unknown_values_are_left_out(self):
         self.assertIn("지원 금액을 읽지 못한 공고는 뺐으니", parse("1억 넘게 지원해주는 공고", TODAY).note)
+        self.assertIn("융자·보증 한도일 수도", parse("1억 넘게 지원해주는 공고", TODAY).note)
+        self.assertNotIn("융자", parse("이번 주 마감 공고", TODAY).note)
         self.assertEqual(parse("창업 공고", TODAY).note, "")
 
     def test_note_is_always_shown(self):
