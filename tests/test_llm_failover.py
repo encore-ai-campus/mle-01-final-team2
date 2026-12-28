@@ -259,6 +259,88 @@ class TestRequestBudget(unittest.TestCase):
         self.assertEqual(llm.load_router(env={}, env_file=None).request_budget_s, 120.0)
 
 
+class Probed(Fake):
+    """서버 확인(responds)에 답하는 가짜. alive는 확인마다 하나씩 꺼내 쓰고 마지막 값을 되풀이한다."""
+
+    def __init__(self, *a, alive=(True,), **kw):
+        super().__init__(*a, **kw)
+        self.alive, self.probes = list(alive), 0
+
+    async def responds(self, timeout_s):
+        self.probes += 1
+        return self.alive.pop(0) if len(self.alive) > 1 else self.alive[0]
+
+
+@unittest.skipUnless(HAS_DEPS, SKIP)
+class TestStalledServer(unittest.TestCase):
+    """멈춘 서버는 짧은 확인으로 가려내 바로 넘기고, 느리지만 살아 있는 서버의 답은 끊지 않는다(2026-12-28)."""
+
+    def go(self, own, ext=None):
+        ext = ext or Fake("openai_default", host="openai", data_policy="external")
+        r = make_router(own, ext, stall_after_s=0.05)
+
+        async def calls():
+            with _llm().llm_request_scope():
+                c = await r.generate("answer", MSG)
+                h, _ = await _stream_text(r, "answer")
+                return c.provider, h.provider
+        t = time.monotonic()
+        return run(calls()), time.monotonic() - t
+
+    def test_stalled_server_hands_over_fast(self):
+        own = Probed("vllm_primary", "hang", alive=(False,))
+        got, took = self.go(own)
+        self.assertEqual(got, ("openai_default", "openai_default"))
+        self.assertLess(took, 2)
+        self.assertEqual((own.calls, own.probes), (1, 2))  # 같은 요청에서 멈춘 서버를 다시 부르지 않는다
+
+    def test_stalled_stream_hands_over_fast(self):
+        r = make_router(Probed("vllm_primary", "hang", alive=(False,)), Fake("b", host="pod-b"), stall_after_s=0.05)
+        t = time.monotonic()
+        h, _ = run(_stream_text(r, "answer"))
+        self.assertEqual(h.provider, "b")
+        self.assertLess(time.monotonic() - t, 2)
+
+    def test_slow_but_alive_server_is_not_cut(self):
+        own = Probed("vllm_primary", "slow_ok")
+        got, _ = self.go(own)
+        self.assertEqual(got[0], "vllm_primary")
+        self.assertGreater(own.probes, 1)
+
+    def test_one_failed_check_is_not_enough(self):
+        own = Probed("vllm_primary", "slow_ok", alive=(False, True))
+        self.assertEqual(self.go(own)[0][0], "vllm_primary")
+
+    def test_own_error_passes_through_and_external_is_not_checked(self):
+        ext = Probed("openai_default", "slow_ok", host="openai", data_policy="external", alive=(False,))
+        self.assertEqual(self.go(Probed("vllm_primary", "bad_request"), ext)[0][0], "openai_default")
+        self.assertEqual(ext.probes, 0)
+
+    def test_setting(self):
+        llm = _llm()
+        self.assertEqual(llm.load_router(env={}, env_file=None).stall_after_s, 4)
+        self.assertEqual(llm.load_router(env={"LLM_STALL_CHECK_S": "0"}, env_file=None).stall_after_s, 0)
+
+    def test_real_provider_check(self):
+        """오류 코드라도 돌아오면 살아 있다. 게이트웨이 오류·연결 실패·무응답은 멈춘 것이다."""
+        import httpx
+
+        from agent.llm import OpenAICompatProvider
+
+        async def check(status=None, exc=None, wait=0):
+            async def handler(request):
+                await asyncio.sleep(wait)
+                if exc:
+                    raise exc
+                return httpx.Response(status, json={"object": "list", "data": []})
+            client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+            p = OpenAICompatProvider("v", base_url="http://pod-a/v1", model="m", http_client=client)
+            return await p.responds(1.5)
+        for want, kw in ((True, {"status": 200}), (True, {"status": 401}), (True, {"status": 404}), (False, {"status": 502}),
+                         (False, {"exc": httpx.ConnectError("x")}), (False, {"status": 200, "wait": 5})):
+            self.assertEqual(run(check(**kw)), want, kw)
+
+
 @unittest.skipUnless(HAS_DEPS, SKIP)
 class TestDataPolicy(unittest.TestCase):
     def test_failover_never_reaches_blocked_external(self):

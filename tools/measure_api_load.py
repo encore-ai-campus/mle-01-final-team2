@@ -4,6 +4,7 @@
   python -m tools.measure_api_load load --levels 1,2,4,8        # 동시에 묻는 사람 수를 늘리며 응답 시간·실패를 잰다
   python -m tools.measure_api_load failover                      # 우리 모델을 꺼진 것·멈춘 것처럼 만들고 실제 OpenAI로 넘어가는지 본다
   python -m tools.measure_api_load answers --same 20 --fresh 40  # 같은 질문과 새 공고 질문에서 답이 사라지는지 본다
+  python -m tools.measure_api_load support --fresh 12            # 공고를 지목하고 무엇을 주는지 물었을 때 지원 내용으로 답하는지 본다
 
 API는 이 도구가 127.0.0.1에만 띄우고 끝나면 내린다. APP_ENV=local, APP_DEV_AUTH=true로 실행해야 한다(운영 환경이면 멈춘다).
 failover는 실제 모델 서버를 건드리지 않는다. API와 모델 서버 사이에 작은 중계기를 두고 중계기만 끄거나 멈춘다.
@@ -34,6 +35,7 @@ MIN_FREE_MB = 350  # 서버의 남은 메모리가 이보다 적으면 운영을
 SAME = ("KSTARTUP:178445", "이 공고 지원 내용이 뭐야?")  # 답이 사라지던 질문(2026-12-27 브라우저 점검)
 FRESH = ["어떤 지원을 받을 수 있는지 설명해줘", "한 기업이 최대 얼마까지, 몇 번까지 받을 수 있어?", "선정되면 어떤 혜택이 있어?", "신청하려면 어떤 조건을 갖춰야 해?"]
 PROFILE = {"region": "REGION:1144000000", "business_age_years": 4, "employees": 3}
+SUPPORT = ["이 공고에서 어떤 지원을 받을 수 있나요?", "선정되면 무슨 도움을 받을 수 있어?", "뭘 받을 수 있는지 알려줘", "어떤 지원을 해 주는 사업이야?"]
 MIX = ["서울 마포구 3년차 소상공인이 받을 수 있는 지원사업 찾아줘", "중소기업확인서가 뭐야?", *FRESH]
 SAFE_TEXT = "아래 원문 구역과 공고 원문을 직접 확인해"  # 출력 가드가 답 전체를 바꿀 때 쓰는 문구(agent/agents/notice_qa.py)
 CITE = re.compile(r"\[([A-Z]+:[^\]\s]+#[^\]\s]+)\]")
@@ -249,7 +251,7 @@ def run_failover(a) -> dict:
     out = {}
     with api(VLLM_BASE_URL=f"http://127.0.0.1:{RELAY_PORT}/v1"):
         ids = iter(open_notices(60, a.seed))
-        for mode in ("ok", "refused", "ok", "http502", "ok", "hang", "ok"):
+        for mode in a.modes:
             relay.set(mode)
             if mode == "ok" and out:
                 time.sleep(32)  # 차단기가 다시 시도하는 시간(models.yaml circuit_breaker.cooldown_s=30)
@@ -261,18 +263,26 @@ def run_failover(a) -> dict:
     return out
 
 
+def run_support(a) -> dict:
+    with api():
+        rows = many([(SUPPORT[i % len(SUPPORT)], nid) for i, nid in enumerate(open_notices(a.fresh, a.seed))], 2)
+    print(json.dumps(summarize(rows), ensure_ascii=False), flush=True)
+    return {"support": {**summarize(rows), "rows": rows}}
+
+
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["load", "failover", "answers"])
+    ap.add_argument("what", choices=["load", "failover", "answers", "support"])
     ap.add_argument("--levels", type=lambda s: [int(x) for x in s.split(",")], default=[1, 2, 4, 8])
     ap.add_argument("--per-level", type=int, default=12)
+    ap.add_argument("--modes", type=lambda s: s.split(","), default=["ok", "refused", "ok", "http502", "ok", "hang", "ok"])
     ap.add_argument("--same", type=int, default=20)
     ap.add_argument("--fresh", type=int, default=40)
     ap.add_argument("--seed", type=int, default=20261228)
     ap.add_argument("--out", type=Path)
     a = ap.parse_args(argv)
-    out = {"load": run_load, "failover": run_failover, "answers": run_answers}[a.what](a)
+    out = {"load": run_load, "failover": run_failover, "answers": run_answers, "support": run_support}[a.what](a)
     if a.out:
         a.out.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     return 0

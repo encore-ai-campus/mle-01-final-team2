@@ -56,6 +56,9 @@ EXTERNAL_FORBIDDEN_ROLES = {"answer", "answer_notice"}
 
 DEFAULT_REQUEST_BUDGET_S = 120.0
 BUDGET_MARGIN_S = 0.05
+# 멈춘 서버 확인(_watched). 부하가 몰린 순간의 헛판정을 줄이려고 두 번 연달아 실패해야 멈춘 것으로 본다
+STALL_PROBES = 2
+STALL_PROBE_TIMEOUT_S = 2.5
 
 
 class BudgetExhausted(Exception):
@@ -278,11 +281,12 @@ class StreamHandle:
 class LLMRouter:
     def __init__(self, providers: Mapping[str, Provider], roles: Mapping[str, list[str]], fail_threshold: int = 3,
                  cooldown_s: float = 30.0, clock=time.monotonic, allow_external_roles: frozenset[str] | set[str] = frozenset(),
-                 request_budget_s: float | None = DEFAULT_REQUEST_BUDGET_S):
+                 request_budget_s: float | None = DEFAULT_REQUEST_BUDGET_S, stall_after_s: float = 0):
         self.providers, self.roles = dict(providers), {k: list(v) for k, v in roles.items()}
         self.allow_external_roles = frozenset(allow_external_roles)
         self.fail_threshold, self.cooldown_s, self._clock = fail_threshold, cooldown_s, clock
         self.request_budget_s = request_budget_s if request_budget_s and request_budget_s > 0 else None
+        self.stall_after_s = max(0.0, stall_after_s)  # 0이면 서버 확인 없이 provider 시간 초과까지 기다린다
         self._breakers: dict[str, _Breaker] = {n: _Breaker() for n in self.providers}
         self._host_breakers: dict[str, _Breaker] = {}
 
@@ -420,6 +424,34 @@ class LLMRouter:
                 raise BudgetExhausted() from None
             raise
 
+    async def _watched(self, p: Provider, aw):
+        """답이 늦으면 서버가 살아 있는지 짧게 확인하며 기다린다. 확인이 연달아 실패할 때만 끊고 HostUnavailable로 올린다.
+
+        시간 상한을 줄이면 느리지만 정상인 답까지 끊긴다. 그래서 시간이 아니라 서버가 응답하는지로 가른다.
+        서버는 답하는데 생성만 멈춘 경우는 가리지 못하고 provider 시간 초과까지 기다린다."""
+        responds = getattr(p, "responds", None)
+        if not self.stall_after_s or responds is None or p.data_policy != "self_hosted":
+            return await aw
+        task = asyncio.ensure_future(aw)
+        try:
+            while not (await asyncio.wait({task}, timeout=self.stall_after_s))[0]:
+                for _ in range(STALL_PROBES):
+                    probe = asyncio.ensure_future(responds(STALL_PROBE_TIMEOUT_S))
+                    try:
+                        await asyncio.wait({task, probe}, return_when=asyncio.FIRST_COMPLETED)
+                        if task.done() or probe.result():
+                            break
+                    finally:
+                        probe.cancel()
+                else:
+                    raise HostUnavailable(f"{p.name}: 응답 없음(서버 확인 {STALL_PROBES}번 실패)")
+            return task.result()
+        finally:
+            if not task.done():
+                task.cancel()
+                with suppress(asyncio.CancelledError, Exception):
+                    await task  # 연결 정리까지 기다린다
+
     def _unavailable(self, p: Provider, lease: _Breaker | None, e: BaseException) -> str:
         """서버 쪽 장애만 센다. 상한으로 끊은 호출(BudgetExhausted)은 여기로 오지 않는다."""
         self._fail(p.name, lease)
@@ -476,7 +508,7 @@ class LLMRouter:
                     attempt_started = time.perf_counter() if metric is not None else 0.0
                     status = "success"
                     try:
-                        c = await self._bounded(p.generate(messages, schema))
+                        c = await self._bounded(self._watched(p, p.generate(messages, schema)))
                     except BudgetExhausted:  # 상한으로 끊음: 서버 실패로 세지 않는다
                         status = "budget_exhausted"
                         continue
@@ -580,7 +612,7 @@ class LLMRouter:
             transferred = False
             try:
                 it = p.stream(messages, usage).__aiter__()
-                first = await self._bounded(_first_token(it))  # 상한은 첫 토큰까지만. 그 뒤의 생성은 끊지 않는다
+                first = await self._bounded(self._watched(p, _first_token(it)))  # 상한은 첫 토큰까지만. 그 뒤의 생성은 끊지 않는다
                 if first is None:
                     self._fail(p.name, lease)
                     continue
@@ -715,4 +747,5 @@ def load_router(config_path: str | Path | None = None, env: Mapping[str, str] | 
     # 요청 시간 상한(초). 0이면 끈다. 근거는 config/models.yaml 주석
     budget = float(env.get("LLM_REQUEST_BUDGET_S", "") or cfg.get("request_budget_s", DEFAULT_REQUEST_BUDGET_S))
     return LLMRouter(providers, roles, fail_threshold=int(cb.get("failures", 3)), cooldown_s=float(cb.get("cooldown_s", 30)),
-                     allow_external_roles=allow, request_budget_s=budget)
+                     allow_external_roles=allow, request_budget_s=budget,
+                     stall_after_s=float(env.get("LLM_STALL_CHECK_S", "") or cfg.get("stall_check_s", 0)))

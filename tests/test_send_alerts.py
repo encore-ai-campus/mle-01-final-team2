@@ -7,7 +7,7 @@ import io
 import sys
 import unittest
 from contextlib import redirect_stdout
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -90,6 +90,19 @@ class PlanTest(unittest.TestCase):
         deliveries[2]["sent_at"] = "2026-11-30T00:00:00Z"
         p = S.plan(state(deliveries=deliveries), NOTICES, self.rg, NOW)
         self.assertIn("N:seoul", [n["notice_id"] for n in p[0]["NEW_NOTICE"]])  # 실패한 것은 다시 보낸다
+
+    def test_resend_skips_users_done_today(self):
+        """같은 날 다시 보내기: 오늘 받은 사람은 새 공고가 남아 있어도 빼고, 실패한 사람·어제 받은 사람만 다시 본다."""
+        uid = state()["settings"][0]["user_id"]
+
+        def users(status, at, resend=True):
+            row = {"user_id": uid, "kind": "NEW_NOTICE", "notice_id": "N:old", "status": status, "sent_at": at.isoformat()}
+            return [x["user_id"] for x in S.plan(state(deliveries=[row]), NOTICES, self.rg, NOW, resend=resend)]
+        self.assertIn(uid, users("SENT", NOW, resend=False))
+        self.assertNotIn(uid, users("SENT", NOW))
+        self.assertNotIn(uid, users("SKIPPED", NOW))
+        self.assertIn(uid, users("FAILED", NOW))
+        self.assertIn(uid, users("SENT", NOW - timedelta(days=1)))
 
     def test_weekly_new_notices(self):
         """주 1회: 월요일(KST)에만 지난 7일 새 공고를 보낸다. 관심 공고 마감 알림은 매일 그대로다."""

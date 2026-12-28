@@ -95,6 +95,11 @@ _MY_PROFILE = re.compile(r"(내|제|나의|저의|우리\s*회사)\s*(조건|정
 _REQ_ASK = re.compile(r"(어떤|무슨)\s*(조건|자격|요건)|"
                       r"(신청|지원|참여)?\s*(자격|요건|조건)\s*(요건|조건)?(이|은|을|들이|들은)?\s*(뭐|무엇|어떻게\s*돼|알려|정리|요약|필요)|"
                       r"(있어야|갖춰야|충족해야|해당해야|돼야|되어야)\s*(신청|지원|참여|받을)")
+# 지목한 공고가 무엇을 주는지 묻는 말투(2026-12-28 팀장 요청). '받을 수 있'이 _ELIG에 걸려 자격 판정만 답하던 것을 지원 내용으로 보낸다.
+# 공고를 지목했을 때만 쓴다(지목이 없으면 지원사업을 찾는 말이다). 자기 조건을 말하면(_PERSONAL) 판정도 함께 한다
+_SUPPORT_ASK = re.compile(r"(?:어떤|무슨|어떠한)\s*(?:지원|도움)(?!\s*(?:사업|대상|자격|조건|요건|서류|기업))(?:을|를|이|은|들을?)?\s*"
+                          r"(?:(?:받을|얻을)\s*수\s*있\S*|받\S*|(?:해\s*)?(?:주|줘)\S*|있\S*|되\S*|돼\S*)?|"
+                          r"(?:뭘|뭐를?|무엇을?|무얼)\s*(?:지원\s*)?(?:받을|얻을)\s*수\s*있\S*")
 # 그래프 관계 말투(명세 G2, 2026-12-13, 팀 검토 전): 공고 사이 관계(같은 기관), 근거 법령, 지역·대상·분야를 함께 거는 조합 조회.
 # 판정(사용자 조건)이나 원문 내용으로는 답할 수 없는 질문만 고른다. 사용자 자신의 조건을 말하면(_PERSONAL) 판정이 먼저다.
 _GRAPH = re.compile(
@@ -303,8 +308,9 @@ def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_ter
     q = question.strip()
     if _MY_PROFILE.search(q) and not _ELIG.search(q):
         return ["profile"], "MY_PROFILE", "입력해 둔 내 조건을 묻는 질문(판정하지 않음)"
-    asks_elig = bool(_ELIG.search(q)) or bool(_PERSONAL.search(q))
-    qa, elig = bool(_QA.search(q)) or bool(_REQ_ASK.search(q)), asks_elig or _has_profile(profile)
+    support = bool(notice_id and _SUPPORT_ASK.search(q))
+    asks_elig = bool(_ELIG.search(_SUPPORT_ASK.sub(" ", q) if support else q)) or bool(_PERSONAL.search(q))
+    qa, elig = support or bool(_QA.search(q)) or bool(_REQ_ASK.search(q)), asks_elig or _has_profile(profile)
     if _GRAPH.search(q) and not _PERSONAL.search(q):  # G2: 관계·조합 조회는 그래프. 내용도 물으면 찾은 공고로 공고 질의를 잇는다(G3(a))
         if _QA.search(q):
             return ["graph_query", "notice_qa"], "GRAPH_AND_QA", "관계로 공고를 찾고 그 공고의 내용을 묻는 질문"

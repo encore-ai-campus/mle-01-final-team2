@@ -144,7 +144,7 @@ QA_INTENTS: list[tuple[str, str, re.Pattern, tuple[str, ...], re.Pattern]] = [
     ("period", "신청 기간", re.compile(APPLY_PERIOD),
      ("att_period", "apply_method", "title_body"),
      re.compile(r"\d{4}\s*[.\-년]\s*\d{1,2}|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\.\s*\d{1,2}\.?\s*\(|기간|까지|마감")),
-    ("benefit", "지원 내용", re.compile(r"지원\s*(내용|금액|규모|한도|범위|항목)|얼마|금액|자금|지원\s*받|혜택|보조(금|율)|무엇을\s*지원|뭘\s*지원|뭐\s*지원"),
+    ("benefit", "지원 내용", re.compile(r"지원\s*(내용|금액|규모|한도|범위|항목)|얼마|금액|자금|지원\s*받|(?:어떤|무슨)\s*(?:지원|도움)(?!\s*(?:사업|대상|자격|조건|요건|서류|기업))|혜택|보조(금|율)|무엇을\s*지원|뭘\s*지원|뭐\s*지원"),
      ("support_details", "att_benefit"), re.compile(r"\d[\d,]*\s*(만|억|천)?\s*원|지원|보조|한도|\d+\s*%")),
     ("evaluation", "평가·선정", re.compile(r"평가|심사|선정\s*(절차|기준|방법)|배점|가점|선발"),
      ("evaluation", "att_criterion", "att_evaluation"), re.compile(r"평가|심사|배점|선정|가점")),
