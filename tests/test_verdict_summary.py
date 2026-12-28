@@ -166,7 +166,7 @@ class TestVerdictSummary(unittest.TestCase):
             def ids(q, **kw):
                 return [r["notice_id"] for r in e.query(Profile(), q, 5, search=lambda *a, **k: words, **kw)["results"]]
 
-            e.rg = label_eval.rg()
+            e.rg, e._live = label_eval.rg(), True
             for q in ("내 조건을 충족하는 공고 알려줘", "조건을 모두 충족한 공고가 뭐야?", "내 조건으로 신청 가능한 공고 찾아줘"):
                 self.assertTrue(asks_fit(q), q)
                 self.assertEqual(core_query(q), "", q)

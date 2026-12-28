@@ -40,6 +40,7 @@ from .guards import (
     split_sentences,
 )
 from .llm import AllProvidersFailed, LLMError, LLMRouter
+from .reread import reread
 
 PROMPT_VERSION = "answer-v0.7"  # v0.7(2026-12-28): 기본 조건 충족을 확인 필요와 나눠 넘기고, 일부만 보고 "없다"고 하지 않게 한다
 # 이전 "answer-v0.6"  # v0.6(2026-12-27): 조건 번호 대신 공고 문구를 넘기고, 사유에 누구 값인지 적는다
@@ -72,6 +73,7 @@ class AgentState(TypedDict, total=False):
     outcome: str
     evaluated: int
     totals: dict                       # 맞는 공고를 달라는 질문일 때 판정한 공고 전체의 건수(화면 구분)
+    limits: str                        # 질문에서 읽은 마감·금액 조건으로 공고를 골랐다는 안내(화면 말)
     results: list[dict]
     gaps: list[dict]
     definitions: list[dict]
@@ -444,9 +446,16 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         return update
 
     async def n_search(s: AgentState) -> dict:
+        ask = dict(profile=s["profile"], question=s.get("question", ""), top=s.get("top", 5),
+                   notice_id=s.get("notice_id"), include_closed=s.get("include_closed", False))
+        reread_used = False
         try:
-            res = await call_judge(profile=s["profile"], question=s.get("question", ""), top=s.get("top", 5),
-                                   notice_id=s.get("notice_id"), include_closed=s.get("include_closed", False))
+            res = await call_judge(**ask)
+            if not res.get("results") and "NO_TOPIC_MATCH" in (res.get("reason_codes") or []):
+                # 공고에 없는 말로 물어 막혔을 수 있다. 공고 말로 바꿔 한 번 더 찾는다(agent/reread.py)
+                words = await reread(router, s.get("question", ""))
+                if words is not None:
+                    res, reread_used = await call_judge(**ask, search_for=words), True
         except Exception as e:  # noqa: BLE001 - 외부 의존성 장애 경계에서 기존 실패·fallback 계약 유지
             _emit("banner", code="SERVICE_DEGRADED", text=templates.render("FAILED"))
             return {"reason_code": "SERVICE_DEGRADED", "outcome": "failed", "results": [],
@@ -463,8 +472,9 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                 _emit("requirement", notice_id=r["notice_id"], **{k: c.get(k) for k in
                       ("cond_id", "attribute", "status", "strength", "reason", "evidence", "flags")})
         update: dict = {"results": results, "evaluated": res.get("evaluated", 0), "totals": judged_totals(res),
+                        "limits": res.get("limits") or "",
                         "tools_used": ["search_candidates", "expand_concepts", "evaluate_requirements"]
-                        + (["retrieval_rail"] if flagged else [])}
+                        + (["reread_question"] if reread_used else []) + (["retrieval_rail"] if flagged else [])}
         if flagged:
             update["rail_flags"] = len(flagged)
         if not results:
@@ -567,6 +577,10 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
 
     async def n_answer(s: AgentState) -> dict:
         results = s.get("results", [])
+        # 마감·금액으로 골랐다는 안내는 공고 수나 설명 모델의 상태와 상관없이 먼저 보인다
+        shown_text: list[str] = [s["limits"] + " "] if s.get("limits") and results else []
+        if shown_text:
+            _emit("token", text=shown_text[0], source="template")
         if router is None:
             return _degraded(s, None, "no_router")
         known = cite_ids(results)
@@ -588,13 +602,12 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         # 출력 가드(기초 설계 §7.1·§7.3 #11, 명세 H-01): 위반 문장과 그 뒤는 내보내지 않는다.
         # 걸리면 이미 내보낸 문장에 이어서 제약을 강화해 1회 다시 만들고, 그래도 걸리면 안전 템플릿으로 마무리한다.
         usage: dict[str, int] = {}
-        shown_text: list[str] = []
         active_handle = h
         stats: dict[str, int] = {}
         judged = results if (len(results) > 1 or results and s.get("totals")) and not s.get("browse") else []  # 공고 소개(browse)는 판정 말을 앞세우지 않는다
         if judged:
             shown_text.append(verdict_summary(judged, s.get("totals")))
-            _emit("token", text=shown_text[0])
+            _emit("token", text=shown_text[-1])
         try:
             checker = output_checker(router, "verdict")
             checking = checker is not None
@@ -651,6 +664,8 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
     async def n_reply_template(s: AgentState) -> dict:
         code = s.get("reason_code") or "FAILED"
         text_code = "NO_MATCH_NOTICE" if code == "NO_MATCH" and s.get("notice_id") else code
+        if code == "NO_MATCH" and s.get("limits"):
+            _emit("token", text=s["limits"] + " ", source="template")
         _emit("token", text=templates.render(text_code, evaluated=s.get("evaluated", 0), notice_id=s.get("notice_id"),
                                              as_of=_as_of(s.get("results", [])) or "-"), source="template")
         return {"outcome": templates.OUTCOME.get(code, "failed"), "tools_used": ["reply_template"]}

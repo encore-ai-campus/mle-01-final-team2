@@ -11,7 +11,7 @@ from collections import Counter
 from copy import copy
 from datetime import date
 
-from . import cleaned, gold_bridge
+from . import ask_limits, cleaned, gold_bridge
 from .clock import today_kst
 from . import provisional
 from .data import load_all
@@ -196,7 +196,7 @@ class Engine:
 
     def query(self, prof: Profile, question: str = "", top: int = 10, include_closed: bool = False, source: str | None = None,
               search=None, match_check=None, include_other_regions: bool = False, individual: str | None = None,
-              full_list: bool = False, memo: dict | None = None, fit_first: bool = False) -> dict:
+              full_list: bool = False, memo: dict | None = None, fit_first: bool = False, search_for: str | None = None) -> dict:
         """search: (질문, 허용 공고 id 집합, top) -> [(점수, 청크)]. 비우면 BM25. 하이브리드(BM25+벡터 RRF)는 agent.rag가 준다.
 
         match_check: (질문, 허용 공고 id 집합) -> {..., "no_match": bool}. 주면 질문 주제에 맞는 공고가 없을 때 결과를 비우고
@@ -217,6 +217,11 @@ class Engine:
         fit_first: 챗봇용(2026-12-28). "내 조건을 충족하는 공고"처럼 맞는 공고를 달라는 질문이면 조건 충족 → 기본 조건 충족 → 확인 필요 순으로 고른다.
         챗봇은 관련이 적은 공고(CHAT_MIN_RATIO)와, 질문에 없는 업종만 받는 공고(industries.limited_to)를 뒤로 보낸다. 빼지는 않는다.
         주제 낱말이 없으면 검색하지 않고 판정한 공고 전체에서 고른다. 검색이 글이 비슷한 공고만 남겨 충족 공고를 빠뜨리던 것을 막는다.
+
+        챗봇 질문의 마감 시기·금액 조건(ask_limits)은 공고 값으로 거르고, 나머지 말로만 찾는다.
+
+        search_for: 질문 대신 찾을 말(챗봇이 일상어를 공고 말로 바꾼 것, agent/reread.py). 빈 문자열이면 주제 없이 판정 순으로 고른다.
+        마감·금액 조건은 이때도 원래 질문에서 읽는다.
 
         memo: 요청 하나 안에서 같은 조건의 판정을 다시 쓰는 그릇(relax_hints). 판정은 질문·출처·지역 필터와 상관없다.
         요청이 끝나면 부르는 쪽이 버린다(이용자 조건을 엔진에 남기지 않는다)."""
@@ -246,6 +251,14 @@ class Engine:
             kept = [e for e in ev if individual_ok(e, individual, self.by_id[e["notice_id"]])]
             individual_filter = {"mode": individual, "excluded": len(ev) - len(kept)}
             ev = kept
+        limits = ask_limits.parse(question, self.reference_date) if fit_first else None
+        if limits:
+            ev = [e for e in ev if limits.ok(self.by_id[e["notice_id"]])]
+        asked = question  # 이용자가 쓴 그대로(내 조건 요청인지, 업종을 말했는지 볼 때)
+        if limits is not None and (limits or limits.by_amount):
+            question = limits.text
+        if search_for is not None:
+            question = search_for
         if memo is not None:
             memo["shown"] = ev  # 거르고 남아 counts로 센 공고의 판정(질문 고르기, api/services/next_question.py)
         # 사용자 시도 전용 공고(예: [서울] …, K-Startup 지역 서울): 관련도가 충분하면 전국 공고보다 먼저 보인다(2026-12-02 사용자 결정·팀 검토 전)
@@ -259,19 +272,29 @@ class Engine:
         # 맨 뒤로 보낼 공고: 다른 지역(포함할 때), full_list면 조건 미충족 전부
         tail = other | ({nid for nid, e in cand.items() if e["verdict"] == NOT_ELIGIBLE} if full_list else set())
         ranked: list[dict] = []
+        from .no_match import APPLICANT_AGE, asks_fit, core_query, topic_words
+
         signals = match_check(question, set(cand)) if (match_check and question.strip() and cand) else None
+        if signals and signals.get("no_match") and search_for:
+            # 바꾼 말은 '필요한 것 + 업종'처럼 여러 낱말이라 한 공고에 다 나오지 않기 쉽다. 이웃한 두 낱말이나
+            # 긴 낱말('판로개척') 하나라도 맞으면 찾는다
+            # ('소상공인·중소기업' 같은 신청자 낱말은 어느 공고에나 있어 맞는 것으로 치지 않는다)
+            words = [w for w in search_for.split() if topic_words(w)]
+            for part in [*(f"{a} {b}" for a, b in zip(words, words[1:]) if len(words) > 2), *(w for w in words if len(w) >= 4)]:
+                if not (s2 := match_check(part, set(cand))).get("no_match"):
+                    signals = s2
+                    break
         if signals and signals.get("no_match"):
             return {"counts": dict(counts), "basic_met": basic_met, "missing_inputs": missing.most_common(), "evaluated": len(ev), "candidates": n_cand, "results": [], "no_match": signals,
                     "region_filter": region_filter, "individual_filter": individual_filter}
         from . import industries
-        from .no_match import APPLICANT_AGE, asks_fit, core_query
 
         def tier(e: dict) -> int:
             return 0 if e["verdict"] == ELIGIBLE else 1 if basic_conditions_met(e) else 2
 
         from tools.notice_scope import shut_out  # 늦게 불러 순환 참조를 피한다
 
-        said = industries.named(" ".join([question, *(prof.industry_sectors or [])]))
+        said = industries.named(" ".join([asked, question, *(prof.industry_sectors or [])]))
 
         def other_industry(nid: str) -> bool:
             """질문에 없는 업종만 받는 공고인가. 조건 충족이면 업종도 맞는 것이라 보지 않는다."""
@@ -284,9 +307,14 @@ class Engine:
             only = industries.limited_to(self.by_id[nid].get("title"), texts)
             return bool(only) and not only & said
 
-        fit = fit_first and asks_fit(question)
+        def by_id_won(nid: str) -> int:
+            return self.by_id[nid].get("support_amount_max") or 0
+
+        fit = fit_first and (asks_fit(asked) or search_for == "")
+        # 마감·금액 조건만 말한 질문은 찾을 주제가 없다. 조건에 맞는 공고를 판정 순으로 보인다
+        listing = fit_first and (search_for == "" or bool(limits is not None and (limits or limits.by_amount) and not topic_words(question)))
         core = core_query(APPLICANT_AGE.sub(" ", question) if fit else question)
-        if question.strip() and not (fit and set(core.split()) <= PLACE_WORDS):
+        if question.strip() and not listing and not (fit and set(core.split()) <= PLACE_WORDS):
             # 검색은 질문의 내용 낱말로(지역명·부탁 낱말 제외, no_match.core_query). "서울에서 … 지원사업 알려줘"의 '서울'·'지원사업'이
             # "서울 소재"를 되풀이하는 무관한 공고를 끌어올리던 것을 막는다. 지역은 위 거르기가 맡는다. 2026-12-02 사용자 결정(팀 검토 전)
             hits = (search or self.bm25.search)(core or question, set(cand), top=top * 20)
@@ -325,6 +353,8 @@ class Engine:
                 if not fit_first:
                     return ()
                 weak = nid not in close and nid not in named
+                if limits.by_amount:  # '창업 지원금 큰 순': 관련 있는 공고 안에서 금액순
+                    return (weak, -(by_id_won(nid)))
                 return (nid not in wide, other_industry(nid), weak, tier(cand[nid]) if fit and not weak else 0)
 
             ordered = sorted(best.items(), key=lambda x: (x[0] in tail, x[0] in maybe, *chat_key(x[0]), x[0] not in near, x[0] not in titled,
@@ -333,8 +363,11 @@ class Engine:
                 ranked.append({"score": round(s, 2), "chunks": cs, **cand[nid], "other_region": nid in other,
                                "maybe_other_region": maybe.get(nid)})
         else:
-            for e in sorted(cand.values(), key=lambda e: (e["notice_id"] in tail, e["notice_id"] in maybe,
-                                                          (tier(e), other_industry(e["notice_id"])) if fit else (), e["notice_id"] not in local))[:top]:  # 안정 정렬
+            def value(e: dict) -> tuple:
+                return (-by_id_won(e["notice_id"]),) if limits is not None and limits.by_amount else ()
+
+            for e in sorted(cand.values(), key=lambda e: (e["notice_id"] in tail, e["notice_id"] in maybe, value(e),
+                                                          (tier(e), other_industry(e["notice_id"])) if fit or listing else (), e["notice_id"] not in local))[:top]:  # 안정 정렬
                 ranked.append({"score": None, "chunks": [], **e, "other_region": e["notice_id"] in other,
                                "maybe_other_region": maybe.get(e["notice_id"])})
         return {"counts": dict(counts), "basic_met": basic_met, "missing_inputs": missing.most_common(), "evaluated": len(ev), "candidates": n_cand, "results": ranked, "no_match": signals,

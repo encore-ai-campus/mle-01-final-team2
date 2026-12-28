@@ -17,7 +17,7 @@ def ev(i, *quotes, verdict="NEEDS_CHECK"):
 
 def ids(titles, judged, hits, q, **kw):
     e = Engine.__new__(Engine)
-    e.rg = label_eval.rg()
+    e.rg, e._live = label_eval.rg(), True
     e.by_id = {f"N{i}": {"notice_id": f"N{i}", "source": "BIZINFO", "title": t} for i, t in enumerate(titles)}
     words = [(s, {"notice_id": f"N{i}"}) for i, s in hits]
     with patch.object(Engine, "evaluate_all", return_value=judged):
