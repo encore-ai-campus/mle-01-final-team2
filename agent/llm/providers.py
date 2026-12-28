@@ -341,6 +341,21 @@ class OpenAICompatProvider:
         except Exception:  # noqa: BLE001 - 상태 확인 실패 시 비가용으로 처리
             return False
 
+    async def responds(self, timeout_s: float) -> bool:
+        """서버가 살아 있는가(짧은 확인). 오류 코드라도 서버가 답을 돌려주면 살아 있는 것으로 본다."""
+        import openai
+
+        try:
+            await asyncio.wait_for(self._client.with_options(timeout=timeout_s).models.list(), timeout_s)
+        except openai.APIStatusError as e:
+            return e.status_code not in HOST_DOWN_STATUS
+        except (openai.APIConnectionError, TimeoutError):  # APITimeoutError는 APIConnectionError에 든다
+            return False
+        except Exception:  # noqa: BLE001 - 응답을 읽지 못했을 뿐 서버는 답했다
+            return True
+        return True
+
+
 class TemplateProvider:
     """모델 없이 끝내는 마지막 단계. 텍스트를 만들지 않는다(설명은 에이전트의 고정 템플릿이 대신한다)."""
 

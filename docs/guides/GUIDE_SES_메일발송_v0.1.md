@@ -98,11 +98,17 @@ bash deploy/aws/send_alerts.sh --send     # SES로 보내고 alert_deliveries에
 ## 6. 매일 자동 발송
 
 ```bash
-bash deploy/aws/send_alerts.sh --install-cron   # 매일 09:00(KST)에 --send. 로그: data/pipeline/alerts.log
+bash deploy/aws/send_alerts.sh --install-cron   # 매일 09:00(KST)에 --send, 실패한 날만 09:30·10:30·12:30·14:30에 --retry. 로그: data/pipeline/alerts.log
 crontab -l | grep jiwongak-alerts               # 들어갔는지 확인
 ```
 
-일일 데이터 파이프라인(05:30 KST, `deploy/aws/pipeline.sh`)이 끝난 뒤에 돌도록 09:00으로 잡았다. 멈추려면 `crontab -e`에서 `jiwongak-alerts` 줄을 지운다.
+일일 데이터 파이프라인(05:30 KST, `deploy/aws/pipeline.sh`)이 끝난 뒤에 돌도록 09:00으로 잡았다. 멈추려면 `crontab -e`에서 `jiwongak-alerts`로 시작하는 표시가 붙은 세 줄을 지운다.
+
+**실패한 날 자동으로 다시 보내기(2026-12-28).** 09:00 발송이 실패하면 같은 날 네 번까지 다시 보낸다. 오늘 이미 성공했으면 아무 일도 하지 않는다. 09:00에 서버가 꺼져 있던 날도 켜진 뒤 첫 시각에 보낸다.
+
+- 오늘 이미 메일을 받은 사용자는 뺀다. 한 사람에게 하루 두 통이 가지 않는다.
+- 관리자 메일은 첫 실패, 다시 보내기 성공, 마지막(14:30) 실패 때만 간다.
+- 옛 서버에 이미 09:00 줄이 있어도 `--install-cron`을 한 번 더 실행하면 다시 보내는 두 줄만 더해진다.
 
 ## 7. 운영 중 지킬 것
 

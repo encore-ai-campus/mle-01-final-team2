@@ -30,6 +30,8 @@
   지나면 다시 보내지 않는다(하루 1번 실행이면 최대 3번). 행은 FAILED로 남아 실패 사실이 보인다
 - 보내기 전에 행을 SKIPPED로 먼저 써 둔다(이 쓰기가 실패하면 그 사용자는 보내지 않고 다음 실행으로 미룬다).
   보낸 뒤 SENT·FAILED 쓰기는 몇 번 다시 시도하고, 끝내 실패해도 SKIPPED가 남아 다음 날 같은 메일을 또 보내지 않는다
+- 그날 실행이 실패하면 서버가 같은 날 네 번까지 다시 부른다(deploy/aws/send_alerts.sh --retry, 2026-12-28). 이때는 --resend로 돌아
+  오늘 이미 받은(또는 SKIPPED로 끝난) 사용자를 뺀다. 위의 '3일'은 날수로 세므로 같은 날 여러 번 실패해도 줄지 않는다
 - 발송·기록 실패가 하나라도 있으면 요약을 남긴 뒤 종료 코드 1을 돌려준다
 """
 from __future__ import annotations
@@ -233,19 +235,23 @@ def weekly_due(today: date, last: datetime | None, retry: bool) -> bool:
 
 
 def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
-         judge: Callable[[dict, dict], str | None] | None = None) -> list[dict]:
+         judge: Callable[[dict, dict], str | None] | None = None, resend: bool = False) -> list[dict]:
     """사용자별 보낼 알림: [{user_id, DEADLINE: [공고 dict], NEW_NOTICE: [공고 dict]}]. 보낼 것이 없는 사용자는 뺀다.
-    judge가 있으면 새 공고 중 고른 저장 조건으로 '신청 불가'인 것을 뺀다(관심 공고 마감 알림은 거르지 않는다)."""
+    judge가 있으면 새 공고 중 고른 저장 조건으로 '신청 불가'인 것을 뺀다(관심 공고 마감 알림은 거르지 않는다).
+    resend(같은 날 다시 보내기)면 오늘 이미 끝난 사용자를 뺀다: 한 통에 못 담은 새 공고나 그 뒤 들어온 공고로 하루 두 통이 가지 않게."""
     from tools.graphrag.region_filter import is_other_region
 
     today = now.astimezone(KST).date()
     done: set[tuple[str, str, str]] = set()
     first_failed: dict[tuple[str, str, str], str] = {}  # 아직 다시 보낼 FAILED → 첫 실패 시각(deliver가 그대로 둔다)
     last_new: dict[str, datetime] = {}
+    today_done: set[str] = set()
     for d in state["deliveries"]:
         key = (d["user_id"], d["kind"], d["notice_id"])
         if d.get("status") in DONE:
             done.add(key)
+            if d.get("sent_at") and _ts(d["sent_at"]).astimezone(KST).date() == today:
+                today_done.add(d["user_id"])
         elif d.get("status") == "FAILED" and d.get("sent_at"):
             if (today - _ts(d["sent_at"]).astimezone(KST).date()).days >= MAX_FAIL_DAYS:
                 done.add(key)  # 여러 날 실패한 것은 그만 보낸다(행은 FAILED로 남긴다)
@@ -262,6 +268,8 @@ def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
     out = []
     for st in state["settings"]:
         uid = st["user_id"]
+        if resend and uid in today_done:
+            continue
         deadline = []
         for nid in saved.get(uid, []):
             n = notices.get(nid)
@@ -526,6 +534,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--dry-run", action="store_true", help="건수만 보여 준다(기본)")
     g.add_argument("--send", action="store_true", help="SES로 보내고 발송 기록을 남긴다")
     g.add_argument("--preview-to", metavar="ADDR", help="최근 모집 중 공고로 만든 견본 메일 1통만 ADDR로 보낸다(발송 기록 없음)")
+    ap.add_argument("--resend", action="store_true", help="같은 날 다시 보내기: 오늘 이미 받은 사용자는 뺀다(--send와 함께)")
     ap.add_argument("--preview-region", default="서울", help="견본의 사용자 시도(다른 지역 표시 확인용, 기본 서울)")
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
@@ -561,8 +570,8 @@ def main(argv: list[str] | None = None) -> int:
         from tools.graphrag.regions import RegionGraph
 
         rg, judge = RegionGraph(), None
-    p = plan(state, load_notices(), rg, now, judge)
-    print(json.dumps({"mode": "send" if a.send else "dry-run", **counts(p)}, ensure_ascii=False))
+    p = plan(state, load_notices(), rg, now, judge, a.resend)
+    print(json.dumps({"mode": ("resend" if a.resend else "send") if a.send else "dry-run", **counts(p)}, ensure_ascii=False))
     if not a.send:
         print("건수만 봤다. 보내려면 --send")
         return 0

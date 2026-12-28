@@ -40,6 +40,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from . import templates
+from .agents.notice_brief import SUPPORT_ASK
 from .agents.notice_qa import REQUIREMENT_LABELS
 from .agents.plain_terms import asked as asked_plain_term
 from .answer_check import focus_question, unanswered
@@ -303,8 +304,10 @@ def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_ter
     q = question.strip()
     if _MY_PROFILE.search(q) and not _ELIG.search(q):
         return ["profile"], "MY_PROFILE", "입력해 둔 내 조건을 묻는 질문(판정하지 않음)"
-    asks_elig = bool(_ELIG.search(q)) or bool(_PERSONAL.search(q))
-    qa, elig = bool(_QA.search(q)) or bool(_REQ_ASK.search(q)), asks_elig or _has_profile(profile)
+    # 지목한 공고가 무엇을 주는지 묻는 말의 '받을 수 있'은 자격 질문이 아니다. 자기 조건을 말하면(_PERSONAL) 판정도 함께 한다
+    support = bool(notice_id and SUPPORT_ASK.search(q))
+    asks_elig = bool(_ELIG.search(SUPPORT_ASK.sub(" ", q) if support else q)) or bool(_PERSONAL.search(q))
+    qa, elig = support or bool(_QA.search(q)) or bool(_REQ_ASK.search(q)), asks_elig or _has_profile(profile)
     if _GRAPH.search(q) and not _PERSONAL.search(q):  # G2: 관계·조합 조회는 그래프. 내용도 물으면 찾은 공고로 공고 질의를 잇는다(G3(a))
         if _QA.search(q):
             return ["graph_query", "notice_qa"], "GRAPH_AND_QA", "관계로 공고를 찾고 그 공고의 내용을 묻는 질문"
