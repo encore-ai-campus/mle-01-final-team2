@@ -133,7 +133,7 @@ class TestRulePlan(unittest.TestCase):
         self.assertEqual(rule_plan("이 공고 신청 방법 알려줘", {}, "N1", term)[0], ["notice_qa"])
         self.assertEqual(rule_plan("서울 창업 2년차인데 신청할 수 있는 사업과 제출 서류 알려줘", {}, None, term)[0],
                          ["eligibility", "notice_qa"])
-        self.assertEqual(rule_plan("맞는 공고 추천해줘", {}, None, term)[0], ["eligibility"])
+        self.assertEqual(rule_plan("맞는 공고 추천해줘", {}, None, term)[0], ["notice_qa"])
         self.assertEqual(rule_plan("창업 지원사업 목록 알려줘", {}, None, term)[:2],
                          (["notice_qa"], "NOTICE_QA"))
         self.assertEqual(rule_plan("기업 대출 지원사업 찾아줘", {}, None, term)[0], ["notice_qa"])
@@ -148,9 +148,90 @@ class TestRulePlan(unittest.TestCase):
             ["eligibility"],
         )
         self.assertEqual(rule_plan("제가 신청할 수 있는 공고를 찾아줘", {}, None, term)[0], ["eligibility"])
+        self.assertEqual(
+            rule_plan("초기 창업기업이 신청할 수 있는 현재 모집 중 사업화 지원사업을 찾아줘",
+                      {}, None, term)[0],
+            ["notice_qa"],
+        )
+        self.assertEqual(
+            rule_plan("부산에서 개인 주택담보대출 금리를 가장 낮춰 주는 은행과 신청 방법을 알려줘",
+                      {}, None, term, has_search_conditions=True)[0],
+            ["notice_qa"],
+        )
+        self.assertEqual(rule_plan("내 상황에서 이 사업 신청 가능 여부를 판정해줘", {}, None, term)[0],
+                         ["eligibility"])
         self.assertIsNone(rule_plan("안녕", {}, None, term)[0])
         # 12-21: 조건만 있고 판정 말투가 없으면 규칙이 정하지 않는다(모델 분류, 실패 시 default_plan=판정)
         self.assertIsNone(rule_plan("안녕", {"region": "REGION:11"}, None, term)[0])
+
+    def test_ambiguous_non_service_query_uses_existing_route_model(self):
+        from types import SimpleNamespace
+
+        from agent.orchestrator import build_orchestrator, run_orchestrated
+
+        class RouteRouter:
+            def __init__(self):
+                self.calls = []
+
+            def chain(self, role):
+                return []
+
+            async def generate(self, role, messages, schema=None):
+                self.calls.append(role)
+                return SimpleNamespace(parsed=schema(agents=["notice_qa"], out_of_scope=True,
+                                                      reason="은행 대출은 지원사업 공고 범위 밖"),
+                                       text="", provider="mock")
+
+        router = RouteRouter()
+        runners = {name: fake_runner(name, "answered") for name in
+                   ("eligibility", "notice_qa", "definition", "graph_query")}
+        events = collect(run_orchestrated(build_orchestrator(
+            runners, router, region_from_text=lambda q: "REGION:MOCK" if "부산" in q else None
+        ), {"question": "부산에서 개인 주택담보대출 금리를 가장 낮춰 주는 은행과 신청 방법을 알려줘",
+            "profile": {}}))
+
+        route = next(e for e in events if e["type"] == "route")
+        self.assertEqual((route["method"], route["intent"], route["plan"]),
+                         ("llm_scope", "OUT_OF_SCOPE", []))
+        self.assertEqual(router.calls, ["route"])
+
+    def test_ambiguous_non_service_query_fails_closed_when_route_model_unavailable(self):
+        from agent.llm.router import AllProvidersFailed
+        from agent.orchestrator import build_orchestrator, run_orchestrated
+
+        class FailedRouteRouter:
+            def chain(self, role):
+                return ["mock"]
+
+            async def generate(self, role, messages, schema=None):
+                raise AllProvidersFailed("mock route classifier failure")
+
+        question = "부산에서 개인 주택담보대출 금리를 가장 낮춰 주는 은행과 신청 방법을 알려줘"
+        for profile in ({}, {"region": "REGION:MOCK"}):
+            with self.subTest(profile=profile):
+                calls = []
+                runners = {name: fake_runner(name, "answered", calls=calls) for name in
+                           ("eligibility", "notice_qa", "definition", "graph_query")}
+                events = collect(run_orchestrated(build_orchestrator(runners, FailedRouteRouter()),
+                                                  {"question": question, "profile": profile}))
+
+                route = next(e for e in events if e["type"] == "route")
+                self.assertEqual((route["method"], route["intent"], route["plan"]),
+                                 ("llm_unavailable", "UNKNOWN", []))
+                self.assertEqual((events[-1]["outcome"], events[-1]["reason_code"]),
+                                 ("degraded", "SERVICE_DEGRADED"))
+                self.assertEqual(calls, [])
+
+    def test_financial_and_medical_support_searches_remain_in_scope(self):
+        from agent.orchestrator import about_service, rule_plan
+
+        cases = (
+            "소상공인 정책자금 융자 지원사업을 찾아줘",
+            "의료기기 개발 기업 대상 지원사업 공고를 찾아줘",
+        )
+        for question in cases:
+            self.assertTrue(about_service(question), question)
+            self.assertEqual(rule_plan(question, {}, None, lambda _: False)[0], ["notice_qa"], question)
 
     def test_comparison_routes_through_candidate_search_and_notice_qa(self):
         from agent.orchestrator import rule_plan
