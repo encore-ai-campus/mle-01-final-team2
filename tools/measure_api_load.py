@@ -35,6 +35,7 @@ SAME = ("KSTARTUP:178445", "이 공고 지원 내용이 뭐야?")  # 답이 사�
 FRESH = ["어떤 지원을 받을 수 있는지 설명해줘", "한 기업이 최대 얼마까지, 몇 번까지 받을 수 있어?", "선정되면 어떤 혜택이 있어?", "신청하려면 어떤 조건을 갖춰야 해?"]
 PROFILE = {"region": "REGION:1144000000", "business_age_years": 4, "employees": 3}
 MIX = ["서울 마포구 3년차 소상공인이 받을 수 있는 지원사업 찾아줘", "중소기업확인서가 뭐야?", *FRESH]
+SAFE_TEXT = "아래 원문 구역과 공고 원문을 직접 확인해"  # 출력 가드가 답 전체를 바꿀 때 쓰는 문구(agent/agents/notice_qa.py)
 CITE = re.compile(r"\[([A-Z]+:[^\]\s]+#[^\]\s]+)\]")
 
 
@@ -51,15 +52,30 @@ def summarize(rows: list[dict]) -> dict:
             "errors": dict(Counter(r["error"] for r in rows if r["error"]))}
 
 
-def unknown_citations(text: str, context: list[str]) -> list[str]:
-    """답에 보이는데 모델에게 준 근거에는 없는 구역 번호. 하나라도 있으면 지어낸 출처다."""
-    return sorted(set(CITE.findall(text)) - set(context))
+def unknown_citations(text: str, known: set[str], notice_id: str | None = None) -> list[str]:
+    """답에 보이는데 공고 자료에 없거나 물은 공고의 것이 아닌 구역 번호. 하나라도 있으면 지어낸 출처다."""
+    return sorted(c for c in set(CITE.findall(text)) if c not in known or (notice_id and not c.startswith(notice_id + "#")))
+
+
+def gap(r: dict) -> str:
+    """답에서 문장이 빠진 자리. replaced: 답 전체가 안내문으로 바뀜, lost: 빠진 채로 끝남, filled: 원문을 옮겨 채움, none: 빠진 문장 없음."""
+    if r["reason"] != "OUTPUT_BLOCKED":
+        return "none"
+    if SAFE_TEXT in r["text"] and not CITE.search(r["text"]):
+        return "replaced"
+    return "filled" if "원문: " in r["text"] else "lost"
+
+
+def known_chunks() -> set[str]:
+    base = ROOT / "data" / "cleaned"
+    with open(base / (base / "LATEST").read_text(encoding="utf-8").strip() / "chunks.jsonl", encoding="utf-8") as f:
+        return {json.loads(x)["chunk_id"] for x in f if x.strip()}
 
 
 def ask(question: str, notice_id: str | None = None, profile: dict | None = None, timeout: float = 120) -> dict:
     body = {"question": question, "notice_id": notice_id, "profile": profile or {}}
     req = urllib.request.Request(API + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
-    r = {"notice_id": notice_id, "question": question, "ok": False, "first_s": None, "provider": None, "outcome": None, "reason": None, "text": "", "banners": [], "error": None, "cited": 0, "unknown": []}
+    r = {"notice_id": notice_id, "question": question, "ok": False, "first_s": None, "provider": None, "outcome": None, "reason": None, "text": "", "banners": [], "error": None}
     t, done = time.monotonic(), None
     try:
         with urllib.request.urlopen(req, timeout=timeout) as f:
@@ -77,8 +93,7 @@ def ask(question: str, notice_id: str | None = None, profile: dict | None = None
         if done is None:
             r["error"] = "no_done"
         else:
-            r.update(ok=True, provider=done.get("provider"), outcome=done.get("outcome"), reason=done.get("reason_code"), cited=len(done.get("cited") or []),
-                     unknown=unknown_citations(r["text"], [*(done.get("context") or []), *(done.get("cited") or [])]))
+            r.update(ok=True, provider=done.get("provider"), outcome=done.get("outcome"), reason=done.get("reason_code"))
     except Exception as e:  # noqa: BLE001 — 실패도 결과다
         r["error"] = f"{type(e).__name__}{getattr(e, 'code', '')}"
     r["total_s"] = round(time.monotonic() - t, 2)
@@ -192,13 +207,14 @@ def many(jobs: list[tuple], workers: int) -> list[dict]:
 
 
 def run_answers(a) -> dict:
-    out = {}
+    out, known = {}, known_chunks()
     for name, flag in (("고치기 전", "0"), ("고친 뒤", "1")):
         with api(NOTICE_QA_KEEP_ANSWER=flag):
             ids = open_notices(a.fresh, a.seed)
             same = many([(SAME[1], SAME[0])] * a.same, 2)
             fresh = many([(FRESH[i % len(FRESH)], nid) for i, nid in enumerate(ids)], 2)
-        out[name] = {"same": summarize(same), "fresh": summarize(fresh), "rows": same + fresh}
+        out[name] = {**{k: {**summarize(v), "gap": dict(Counter(map(gap, v))), "unknown_citations": sum(len(unknown_citations(x["text"], known, x["notice_id"])) for x in v)}
+                        for k, v in (("same", same), ("fresh", fresh))}, "rows": same + fresh}
         print(name, json.dumps({k: out[name][k] for k in ("same", "fresh")}, ensure_ascii=False), flush=True)
     return out
 

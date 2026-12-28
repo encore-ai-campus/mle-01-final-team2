@@ -20,7 +20,16 @@ class TestSummary(unittest.TestCase):
 
     def test_unknown_citation(self):
         text = "지원합니다 [KSTARTUP:1#support:0]. 받습니다 [KSTARTUP:1#none:9]."
-        self.assertEqual(m.unknown_citations(text, ["KSTARTUP:1#support:0"]), ["KSTARTUP:1#none:9"])
+        self.assertEqual(m.unknown_citations(text, {"KSTARTUP:1#support:0"}), ["KSTARTUP:1#none:9"])
+        self.assertEqual(len(m.unknown_citations(text, {"KSTARTUP:1#support:0", "KSTARTUP:1#none:9"}, "KSTARTUP:2")), 2)
+
+    def test_gap(self):
+        def g(text, reason="OUTPUT_BLOCKED"):
+            return m.gap({"text": text, "reason": reason})
+        self.assertEqual(g("지원합니다 [A:1#x:0].", None), "none")
+        self.assertEqual(g("지원합니다 [A:1#x:0]."), "lost")
+        self.assertEqual(g("· 지원 내용 원문: 최대 3회 [A:1#x:0]"), "filled")
+        self.assertEqual(g(f"자세한 내용은 {m.SAFE_TEXT} 주세요."), "replaced")
 
     def test_refuses_outside_separate_container(self):
         with unittest.mock.patch.dict("os.environ", {"APP_ENV": "prod"}), self.assertRaises(SystemExit), m.api():
