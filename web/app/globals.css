@@ -1275,6 +1275,14 @@ details.q-more .q-row.q-row-wide { grid-template-columns: 1fr; }
 .badge.BASIC_MET { background: var(--ok-bg); color: var(--ok); border: 1px dashed var(--ok-line); }
 .checklist.individual strong { color: var(--ok); }
 /* '기본 조건 확인 필요' 탭: 비어 있는 내 조건 안내 */
+/* 하나만 더 답하기(2026-12-28): 답하면 '확인 필요'가 가장 많이 줄어드는 질문 하나 */
+.key-question { margin-top: 14px; padding: 16px; border: 1px solid var(--accent-line); border-radius: 8px; background: var(--accent-soft); }
+.key-question-tag { display: block; color: var(--accent); font-size: 13px; font-weight: 700; }
+.key-question-title { display: block; margin-top: 4px; font-size: 18px; }
+.key-question p { margin: 4px 0 0; }
+.key-question-form { margin-top: 12px; align-items: flex-end; }
+.key-question-form input { width: 96px; }
+.key-note { margin: 10px 0 0; color: var(--ok); font-weight: 600; }
 .missing-inputs { margin-top: 14px; padding: 14px 16px; border-radius: 8px; background: var(--warn-bg); }
 .missing-inputs ul { margin: 8px 0 10px; padding-left: 18px; }
 .missing-inputs li { margin: 2px 0; }

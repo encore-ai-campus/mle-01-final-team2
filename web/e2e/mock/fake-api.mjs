@@ -143,6 +143,10 @@ createServer(async (req, res) => {
       const body = asJson(raw);
       return body.question === "장애" ? send(fail("SERVICE_DEGRADED", "잠시 뒤 다시 시도해 주세요."), 503) : send(eligibility(body));
     }
+    if (path === "/api/eligibility/next-question") {
+      const { region, business_age_years: age, pre_founder: pre } = asJson(raw).profile;
+      return send({ question: !region ? { field: "region", notices: 2, fewer: null } : age == null && !pre ? { field: "stage", notices: 2, fewer: 2 } : null });
+    }
     if (id && path === `/api/eligibility/${id}`) return send(checks(id, asJson(raw)));
     if (path === "/api/graph/path") {
       const nid = url.searchParams.get("notice_id");

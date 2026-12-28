@@ -5,10 +5,11 @@ import { amountLabel } from "@/lib/noticeQuery";
 import { RESULT_SORTS, sortResults, type ResultSort } from "@/lib/resultSort";
 import Link from "next/link";
 import { ProvisionalTag } from "@/components/ProvisionalTag";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { DdayBadge, DeadlineReminder, MaybeRegionNote, NewBadge, SaveStar } from "@/components/NoticeBits";
 import AskButton from "@/components/AskButton";
+import KeyQuestion from "@/components/KeyQuestion";
 import NoticeBrowser from "@/components/NoticeBrowser";
 import Pager from "@/components/Pager";
 import ProfileFields from "@/components/ProfileFields";
@@ -18,6 +19,7 @@ import { apiFetch, useAuth } from "@/lib/auth";
 import { ATTR, REVIEW_PENDING_REASONS, SOURCE, VERDICT_MARK, condReason, day, daysLeft, errorMessage, isOutage, reasonLabel, safeUrl, verdictView } from "@/lib/labels";
 import { hintText, isGarbled, reasonParts } from "@/lib/reason";
 import { staleText } from "@/lib/stale";
+import { changedLine, type KeyQuestion as Question } from "@/lib/keyQuestion";
 import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
 import { clampPage, pageCount, withPage } from "@/lib/paging";
 import ScrollTopButton from "@/components/ScrollTopButton";
@@ -120,6 +122,8 @@ const MISSING_LABEL: Record<string, string> = {
   birth_date: "대표 생년월일", applicant_type: "신청 대상", pre_founder: "창업 단계", sme_status: "중소기업 여부",
   business_type: "기업 형태", certification: "보유 인증", employee_count: "상시 근로자 수", revenue: "매출액",
 };
+/** '기본 조건 확인 필요' 건수(확인 필요에서 기본 조건 충족을 뺀 것) */
+const undecidedCount = (r: Resp) => Math.max((r.counts.NEEDS_CHECK ?? 0) - (r.basic_met_count ?? 0), 0);
 /** 목적격 조사(받침 있으면 '을', 없으면 '를') */
 const objParticle = (word: string) => {
   const ch = word.charCodeAt(word.length - 1);
@@ -177,6 +181,9 @@ export default function FindPage() {
   const [indMode, setIndMode] = useState<IndMode>("strict");
   const [searchedForm, setSearchedForm] = useState<ProfileForm>(EMPTY_PROFILE); // 마지막으로 찾을 때 쓴 조건
   const [lastQuery, setLastQuery] = useState(""); // 마지막으로 찾은 검색어(추천 이유에 쓴다)
+  const [keyQ, setKeyQ] = useState<Question | null>(null); // 하나만 더 답하면 '확인 필요'가 가장 많이 줄어드는 질문
+  const [keyNote, setKeyNote] = useState(""); // 방금 답으로 얼마나 줄었는지
+  const findSeq = useRef(0); // 늦게 온 질문이 새 결과에 붙지 않게
   const baseline = useVisitBaseline();
   // 공고 검색은 이 화면 하나로 합쳤다(2026-12-03 사용자 결정, 팀 검토 전): 내 조건 판정(match) / 전체 공고 둘러보기(all, ?view=all)
   const [view, setView] = useState<"match" | "all">("match");
@@ -269,33 +276,32 @@ export default function FindPage() {
     setCondNote("저장한 조건을 지웠습니다.");
   }
 
-  async function find(ev?: React.FormEvent, question: string = query, withOther: boolean = includeOther, mode: IndMode = indMode) {
+  async function find(ev?: React.FormEvent, question: string = query, withOther: boolean = includeOther, mode: IndMode = indMode, cond: ProfileForm = form, asked?: number) {
     question = question ?? "";
     ev?.preventDefault();
     if (hasPII(query)) {
       setError({ code: "PII_BLOCKED", message: "" });
       return;
     }
+    const seq = ++findSeq.current;
+    setKeyQ(null);
+    setKeyNote("");
     setRunning(true);
     setError({ code: null, message: "" });
-    saveProfile(form);
-    setSearchedForm(form);
-    if (form.sort_pref && RESULT_SORTS.some((o) => o.key === form.sort_pref)) setSort(form.sort_pref as ResultSort); // 조건에서 고른 보는 순서
+    saveProfile(cond);
+    setSearchedForm(cond);
+    if (cond.sort_pref && RESULT_SORTS.some((o) => o.key === cond.sort_pref)) setSort(cond.sort_pref as ResultSort); // 조건에서 고른 보는 순서
+    const scope = {
+      profile: toApiProfile(cond),
+      include_closed: includeClosed,
+      source: source || null,
+      include_other_regions: withOther,
+      individual_filter: isIndividual(cond) && mode !== "off" ? mode : null,
+    };
+    const post = (path: string, body: object) => apiFetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     try {
-      const r = await apiFetch("/api/eligibility", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          profile: toApiProfile(form),
-          question,
-          top: TOP,
-          include_closed: includeClosed,
-          source: source || null,
-          include_other_regions: withOther,
-          full_list: true, // 조건 미충족 공고도 목록 맨 뒤에(2026-12-17). 다른 지역은 예전처럼 빼고 '포함해서 보기'로 본다
-          individual_filter: isIndividual(form) && mode !== "off" ? mode : null,
-        }),
-      });
+      // full_list: 조건 미충족 공고도 목록 맨 뒤에(2026-12-17). 다른 지역은 예전처럼 빼고 '포함해서 보기'로 본다
+      const r = await post("/api/eligibility", { ...scope, question, top: TOP, full_list: true });
       const d = await r.json().catch(() => null);
       if (!r.ok) {
         setResp(null);
@@ -303,6 +309,12 @@ export default function FindPage() {
         return;
       }
       setResp(d as Resp);
+      if (asked != null) setKeyNote(changedLine(asked, undecidedCount(d as Resp)));
+      // 결과를 먼저 보이고 질문은 뒤에 붙인다. 못 받으면 질문만 없다
+      void post("/api/eligibility/next-question", scope)
+        .then((x) => (x.ok ? x.json() : null))
+        .then((x) => findSeq.current === seq && setKeyQ(x?.question ?? null))
+        .catch(() => undefined);
       setLastQuery(question);
       setTab("ALL");
       setPage(1, false);
@@ -313,6 +325,12 @@ export default function FindPage() {
     } finally {
       setRunning(false);
     }
+  }
+
+  function answerKeyQuestion(patch: Partial<ProfileForm>) {
+    const next = { ...form, ...patch };
+    setForm(next);
+    void find(undefined, lastQuery, includeOther, indMode, next, resp ? undecidedCount(resp) : undefined);
   }
 
   // 개인은 개인 창업자 공고만(2026-12-03 사용자 결정, 팀 검토 전): 서버가 판정 뒤, 50건으로 자르기 전에 거른다(판정은 그대로).
@@ -515,7 +533,7 @@ export default function FindPage() {
               </div>
             )}
             <div className="stat">
-              <span className="stat-num warn">{Math.max((resp.counts.NEEDS_CHECK ?? 0) - (resp.basic_met_count ?? 0), 0).toLocaleString()}</span>
+              <span className="stat-num warn">{undecidedCount(resp).toLocaleString()}</span>
               <span className="stat-label">? 기본 조건 확인 필요</span>
             </div>
             <div className="stat">
@@ -537,6 +555,12 @@ export default function FindPage() {
                 : `관련도순으로 ${resp.results.length.toLocaleString()}건을 보입니다(조건 미충족은 맨 뒤).`
               : "보여 드릴 공고가 없습니다. 아래 안내를 보세요."}
           </div>
+          {keyNote && (
+            <p className="key-note" role="status">
+              {keyNote}
+            </p>
+          )}
+          {keyQ && <KeyQuestion key={`${keyQ.field}-${searchedForm.region}`} question={keyQ} region={searchedForm.region} disabled={running} onAnswer={answerKeyQuestion} />}
           {(() => {
             // 결과 위 안내를 한 상자에 모은다(2026-12-15): 수집 시점 · 검수 전 · 다른 지역 제외
             const open = resp.results.filter((r) => r.verdict !== "NOT_ELIGIBLE");

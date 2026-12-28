@@ -192,6 +192,13 @@ def admin_calls():
         c.get("/api/admin/monitoring")
 
 
+def next_question_calls():
+    """공고 찾기의 '하나만 더 답하기': 물을 것이 있을 때, 소재지를 물을 때, 없을 때."""
+    asked = [{"field": "stage", "notices": 83, "fewer": 8}, {"field": "region", "notices": 716, "fewer": None}, None]
+    for q in asked:
+        client(get_eligibility_service=SimpleNamespace(next_question=lambda req, q=q: q)).post("/api/eligibility/next-question", json={"profile": {}})
+
+
 def reload_call():
     engine = SimpleNamespace(reload_reviews=lambda: {"before": 30, "after": 31, "reviewed": 1})  # agent의 엔진이 돌려주는 모양
     client("admin", get_eligibility_service=SimpleNamespace(_engine=engine)).post("/api/admin/reviews/reload")
@@ -281,7 +288,7 @@ def fill_preview_calls():
             c.post("/api/applications/draft/fill-preview", content=json.dumps({"notice_id": "N:1", "form_id": "A:p1"}).encode())
 
 
-MORE = (health_calls, notice_calls, admin_calls, reload_call, reprocess_calls, draft_calls, upload_failed_call, fill_preview_calls)
+MORE = (health_calls, notice_calls, next_question_calls, admin_calls, reload_call, reprocess_calls, draft_calls, upload_failed_call, fill_preview_calls)
 
 
 @unittest.skipUnless(HAS_DEPS, "requirements-dev.txt를 설치해야 돈다")

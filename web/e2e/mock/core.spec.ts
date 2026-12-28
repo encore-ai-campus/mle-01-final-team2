@@ -24,6 +24,22 @@ test("M01 홈에서 조건을 넣어 공고를 찾고 상세로 간다", async (
   await shot(page, info, "detail");
 });
 
+test("M01-1 결과 위 질문에 답하면 조건에 넣고 다시 찾는다", async ({ page }, info) => {
+  await page.goto("/find");
+  await fillProfile(page, { sido: "서울특별시" });
+  await submitFind(page);
+  const box = page.getByRole("region", { name: "하나만 더 답하기" });
+  await expect(box).toContainText("창업한 지 몇 년 됐나요?");
+  await expect(box).toContainText("적어도 2건");
+  await box.getByRole("spinbutton", { name: "질문 답: 업력" }).fill("3");
+  const wait = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/eligibility" && r.request().method() === "POST");
+  await box.getByRole("button", { name: "넣고 다시 찾기" }).click();
+  expect((await wait).request().postDataJSON().profile).toMatchObject({ region: "REGION:1100000000", business_age_years: 3, pre_founder: false });
+  await expect(page.getByText(/에서 0건으로 줄었습니다/)).toBeVisible();
+  await expect(box).toHaveCount(0);
+  await shot(page, info, "key-question");
+});
+
 test("M02 조건을 바꿔 다시 판정하면 표가 바뀐다", async ({ page }, info) => {
   await page.goto(`${NOTICE}?tab=verify`);
   await fillProfile(page, { sido: "서울특별시", age: "3" });
