@@ -93,8 +93,7 @@ from ..rag.rerank import RERANK_POOL, rerank_hits
 from .notice_brief import amount_excerpt, brief_kinds, content_question, documents_excerpt, form_files_text, method_excerpt
 
 log = logging.getLogger(__name__)
-PROMPT_VERSION = "notice-qa-v0.5"  # v0.5(2026-12-27): 나이·업력 계산 결과를 넘기고, 답을 코드로 점검함(agent/answer_facts.py)
-# v0.2(2026-11-30): 예·아니요 결론 먼저, 묻는 것만, 거절은 링크 안내형(사람 검수 피드백)
+PROMPT_VERSION = "notice-qa-v0.4"  # v0.2(2026-11-30): 예·아니요 결론 먼저, 묻는 것만, 거절은 링크 안내형(사람 검수 피드백)
 # v0.3a(2026-12-01, 오현탁): 결론 문장을 포함해 공고 내용을 말한 모든 문장에 [id]를 붙이게 함(근거 표시 문장 비율 개선)
 # v0.3b(2026-12-01, 송진명): 목록은 빠짐없이, 1~4문장 제한 해제, 화면에서 막히는 표현 대신 쓸 말
 # v0.4(2026-12-01): 두 v0.3을 합침. 합친 지시문으로는 아직 재지 않았다
@@ -233,7 +232,8 @@ SINGLE_FIX_RULE = f"""
 # Q124 "공고 원문에서 사업주 가족에 대한 제한을 명시하지 않았으므로 … 지원 대상에 해당합니다"(없음을 근거로 한 결론),
 # Q044 임대료 질문에 "네, … 많은 신청 바랍니다"(관계없는 원문 문장). 앞의 것은 아래 SILENCE_INFERENCE로 문장을 빼고(남는 근거 문장이 없으면 거절),
 # 뒤의 것은 프롬프트로만 줄인다(관계없음을 정규식으로 가릴 수 없다). 무엇·얼마를 묻는데 "네,"로 시작하는 버릇(Q076·Q152)은 첫머리에서 뗀다.
-# 답변 사실 규칙(2026-12-27, 팀 검토 전, NOTICE_QA_ANSWER_FACTS=0이면 끔): agent/answer_facts.py. 지시문은 더하지 않는다:
+# 답변 사실 규칙(2026-12-27, 팀 검토 전): agent/answer_facts.py. 기본은 끔, NOTICE_QA_ANSWER_FACTS=1이면 켠다
+# (새 70문항에서 넣는 기준 4개 중 2개 미달, 2026-12-28 팀장 결정). 지시문은 더하지 않는다:
 # "딸린 조건까지 말하라"는 규칙 13·14를 넣어 보니 정답 점수는 거의 그대로이고 틀린 답이 늘었다(12-28 개발용 160문항 3회, EVAL_답변품질_개선_20261227)
 CLOSING = "자세한 내용은 공고 원문에서 확인해 주세요."
 
@@ -1042,8 +1042,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         raise ValueError(f"crag must be v1, v2 or single: {crag}")
     single = crag == "single"
     # single 보정(2026-12-15): 근거 표시 없는 답 → 거절, [n] 순번 → 원문 id. 0이면 끈다(보정 전 평가 재현용)
-    answer_facts = single and all((os.environ.get(k) or "1").strip().lower() not in ("0", "false", "off", "no") for k in ("NOTICE_QA_SINGLE_FIX", "NOTICE_QA_ANSWER_FACTS"))
     single_fix = single and (os.environ.get("NOTICE_QA_SINGLE_FIX") or "1").strip().lower() not in ("0", "false", "off", "no")
+    answer_facts = single_fix and (os.environ.get("NOTICE_QA_ANSWER_FACTS") or "0").strip().lower() in ("1", "true", "on", "yes")
     # 3차(2026-12-15): 답의 숫자를 인용 원문과 대조. 0이면 끈다(2차 재현용)
     number_check = (os.environ.get("NOTICE_QA_NUMBER_CHECK") or "1").strip().lower() not in ("0", "false", "off", "no")
     # Reflection 보강(2026-12-17): 인용 원문과 낱말이 거의 안 겹치는 문장·원문에 없는 내용의 근거 없는 문장을 뺀다. 0이면 끈다

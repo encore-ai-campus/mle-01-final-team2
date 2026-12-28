@@ -116,6 +116,11 @@ class TestAsked(unittest.TestCase):
 
 @unittest.skipUnless(HAS_DEPS, "openai·langgraph·pyyaml·numpy가 필요하다")
 class TestInAnswer(unittest.TestCase):
+    def setUp(self):  # 기본은 끔(2026-12-28 팀장 결정). 여기서는 켜고 본다
+        p = mock.patch.dict(os.environ, {"NOTICE_QA_ANSWER_FACTS": "1"})
+        p.start()
+        self.addCleanup(p.stop)
+
     def ask(self, q, *pieces):
         from agent.agents import build_notice_qa
         from tests.test_orchestration import META, retriever
@@ -150,11 +155,16 @@ class TestInAnswer(unittest.TestCase):
         self.assertNotIn("무조건", text)
         self.assertEqual((done["outcome"], done["cited"]), ("degraded", []))
 
-    def test_switch_off_restores_old_behavior(self):
-        with mock.patch.dict(os.environ, {"NOTICE_QA_ANSWER_FACTS": "0"}):
+    def test_default_is_off(self):
+        for value in (None, "", "0"):
+            os.environ.pop("NOTICE_QA_ANSWER_FACTS", None)
+            if value is not None:
+                os.environ["NOTICE_QA_ANSWER_FACTS"] = value
             r, _, _ = self.ask("사업화 지원 자금의 대출 금리는 얼마야?", "사업화 자금 최대 1억 원을 지원합니다 [1].")
-        self.assertEqual(r.calls, ["answer_notice"])
-        self.assertNotIn("13. 답이 되는", r.prompts[0])
+            self.assertEqual(r.calls, ["answer_notice"], value)
+            _, done, text = self.ask("지원 자금은 얼마인가요?", "사업화 자금을 지원합니다 [없는#id:0]. ", "사업화 자금 최대 1억 원을 지원합니다 [1].")
+            self.assertNotIn("최대 1억 원", text, value)  # 예전 동작: 없는 구역 번호가 하나라도 있으면 답 전체를 바꾼다
+            self.assertEqual((done["reason_code"], done["outcome"]), ("OUTPUT_BLOCKED", "answered"), value)
 
 
 if __name__ == "__main__":
