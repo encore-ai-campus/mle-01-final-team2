@@ -16,6 +16,12 @@ describe("answerTokens", () => {
     expect(plain(ts)).toBe("대상은 중소기업입니다 <cite>. 정의는 원문을 보세요 <def>. 업력 조건입니다.");
   });
 
+  it("이름에 빈칸이 있는 용어도 '정의'로 바꾼다", () => {
+    const ts = answerTokens("한 사람이 운영합니다 [def#1인 창조기업]. 둘로 나뉩니다 [ def#소기업과 중기업의 구분 ].", new Set());
+    expect(ts).toContainEqual({ kind: "def", term: "1인 창조기업" });
+    expect(plain(ts)).toBe("한 사람이 운영합니다 <def>. 둘로 나뉩니다 <def>.");
+  });
+
   it("굵게 표시는 strong으로 바꾸고 기호는 남기지 않는다", () => {
     const ts = answerTokens("- **명지전문대학 창업보육센터**: 신청자 유형을 확인해 주세요.", new Set());
     expect(ts).toContainEqual({ kind: "strong", text: "명지전문대학 창업보육센터" });

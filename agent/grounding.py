@@ -125,6 +125,10 @@ _ALL_NOTICES = re.compile(r"(?:모든|전체)\s*공고|공고(?:들)?(?:은|는|
 _NO_CHECK_LEFT = re.compile(r"확인(?:이|할|해야\s*할)?\s*(?:더\s*)?(?:필요한\s*)?(?:조건|공고|항목|사항|것)\S{0,2}\s*(?:따로\s*|별도로\s*)?없")
 _SAID = (("NOT_ELIGIBLE", re.compile(r"미충족|충족하지\s*(?:못|않)")), ("NEEDS_CHECK", re.compile(r"확인\s*필요|확인이\s*필요(?!한)")), ("ELIGIBLE", re.compile(r"충족")))
 
+# "신청할 수 있는 사업은 없습니다"(2026-12-28). 바로 위 건수 문장은 기본 조건 충족 2건이라고 했다
+_NONE_OPEN = re.compile(r"(?:(?:신청|지원|참여)\s*(?:할\s*수\s*있는|가능한|할\s*만한)|추천(?:할|드릴)\s*(?:만한|수\s*있는)?|(?:조건|질문|요건)\S{0,2}\s*(?:에\s*)?(?:맞는|해당하는|부합하는))"
+                        r"[^.!?]{0,15}?(?:공고|사업|과제|프로그램)\S{0,2}\s*(?:현재\s*|아직\s*|따로\s*|하나도\s*)?없")
+
 
 def overall_conflict(sentence: str, results: list[dict], follows: bool = False) -> bool:
     """판정한 공고 전체를 한데 묶어 말했는데 실제 판정과 다른 문장인가. 공고명이나 근거로 한 공고를 짚은 문장은 보지 않는다.
@@ -134,6 +138,8 @@ def overall_conflict(sentence: str, results: list[dict], follows: bool = False) 
     flat = _flat(sentence)
     if any(_flat(r.get("title")) and _flat(r.get("title")) in flat for r in results):
         return False
+    if _NONE_OPEN.search(sentence):  # 모두 미충족일 때만 맞는 말이다. 확인 필요는 "없다"가 아니다
+        return any(r["verdict"] != "NOT_ELIGIBLE" for r in results)
     if not _ALL_NOTICES.search(sentence) and not (follows and _NO_CHECK_LEFT.search(sentence)):
         return False
     if re.search(r"(?:것|건)은\s*아(?:니|닙|닌)|일부", sentence):  # "모두 충족한 것은 아닙니다"

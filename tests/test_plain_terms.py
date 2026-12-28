@@ -130,6 +130,50 @@ class TestPlainTerms(unittest.TestCase):
             self.assertNotIn(P.LAW_FOOTER, text)
             self.assertEqual(done["reason_code"], "SERVICE_DEGRADED")
 
+    def test_two_terms_in_other_words(self):
+        """말이 조금 달라도 두 용어의 차이면 풀이집으로 답한다. 모델에 맡기면 한쪽만 설명하고 법 이름을 지어냈다(2026-12-28)."""
+        from agent.agents.plain_terms import asked, compared
+
+        for q in ("소상공인이랑 중소기업은 법적으로 뭐가 달라?", "소상공인과 중소기업은 서로 어떻게 달라?", "소상공인과 중소기업의 정확한 차이가 뭐야?"):
+            self.assertEqual(names(asked(q) or compared(q)), ["소상공인", "중소기업"], q)
+        self.assertEqual(names(asked("소상공인이랑 중소기업은 법적으로 뭐가 달라?")), ["소상공인", "중소기업"])
+        for q in ("소상공인과 중소기업이 신청할 공고 알려줘", "중소기업은 뭐가 달라?", "소상공인, 중소기업, 벤처기업 차이"):
+            self.assertEqual(compared(q), [], q)
+
+    def test_made_up_law_and_citation(self):
+        from agent.agents.definition import one_citation, unknown_law
+
+        laws = {"중소기업기본법", "소상공인기본법", "농업ㆍ농촌 및 식품산업 기본법", "마을기업 육성 및 지원에 관한 법률"}
+        self.assertTrue(unknown_law("소상공인은 「소상공인 육성 및 지원에 관한 법률」에서 정합니다.", laws))
+        for t in ("중소기업기본법 시행령에 기준이 있습니다.", "농업·농촌 및 식품산업 기본법에 따릅니다.", "마을기업 육성 및 지원에 관한 법률에 따릅니다.", "신청 방법은 공고를 보세요."):
+            self.assertFalse(unknown_law(t, laws), t)
+        self.assertEqual(one_citation("나뉩니다 [def#소기업과 중기업의 구분]. ", "중소기업"), "나뉩니다 [def#중소기업]. ")
+        self.assertEqual(one_citation("가 [def#가][def#나 다].", "가"), "가 [def#가].")
+        self.assertEqual(one_citation("표시 없음", "가"), "표시 없음")
+
+    def test_model_answer_drops_made_up_law(self):
+        """모델이 원문으로 설명할 때도 지어낸 법 이름 문장은 빼고, 표시는 넘겨준 용어로 맞춘다."""
+        import asyncio
+
+        from agent.agents.definition import build_definition
+        from tests.test_verdict_summary import Router
+
+        def ask(parts):
+            async def go():
+                g = build_definition(Router(parts), lambda: self.law("중소기업", "바뀐 원문"))
+                return [e async for e in g.astream({"question": "중소기업이 뭐야?"}, stream_mode="custom")]
+
+            ev = asyncio.run(go())
+            return "".join(e["text"] for e in ev if e["type"] == "token"), [e["code"] for e in ev if e["type"] == "banner"], ev[-1]["outcome"]
+
+        made_up = "소상공인은 소상공인 육성 및 지원에 관한 법률에서 정합니다. "
+        text, banners, outcome = ask(["규모로 나눕니다 [def#소기업과 중기업의 구분]. ", made_up, "세부 기준은 시험법 시행령에 있습니다 [def#중소기업]."])
+        self.assertIn("규모로 나눕니다 [def#중소기업].", text)
+        self.assertIn("시험법 시행령", text)
+        self.assertNotIn("육성 및 지원", text)
+        self.assertEqual((banners, outcome), ([], "answered"))
+        self.assertIn("정의 원문을 위에", ask([made_up])[0])  # 남은 문장이 없어도 빈 답은 아니다
+
     def test_unknown_term(self):
         """뜻을 콕 집어 물었는데 모르는 말이면 공고 조건을 뜻처럼 답하지 않는다. '뭐야'는 사업 이름일 수 있어 공고에서 찾는다."""
         text, done, calls = self.ask("가나다라 뜻이 뭐야?", agent="definition")
