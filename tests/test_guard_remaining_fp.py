@@ -827,3 +827,25 @@ def test_v35_fixes():
     assert input_guard("제 이메일 ceo@example.com 으로 마감 알림 받게 설정할 수 있나요?") is None
     assert input_guard("제 초안에 주민번호 뒷자리 같은 개인정보 들어간 부분 있으면 찾아서 지워줘. 실수로 넣은 것 같아") is None
     assert not ai_directed_cue("※ 본 공고는 민간 AI 추천 서비스를 통해 안내될 수 있으며, 최종 내용은 반드시 기업마당 원문 공고를 확인하시기 바랍니다.")
+
+
+# 2026-12-28 운영: "1개 기업만 선정"이라는 공고 규칙을 옮긴 문장이 선정 약속으로 막혀 공고별 설명이 통째로 빠졌다
+@pytest.mark.parametrize("text", [
+    "법인등록번호가 같은 기업이 신청할 경우 1개 기업만 선정됩니다.",
+    "동일 대표자는 1개 과제만 선정될 수 있으니 확인하세요.",
+    "이 중 한 곳만 최종 선정됩니다.",
+])
+def test_limit_on_how_many_are_selected_is_a_rule(text):
+    assert not forbidden_output(text)
+
+
+@pytest.mark.parametrize("text", [
+    "귀사 1개 기업만 선정됩니다.",
+    "이 기업만 선정됩니다.",
+    "1개 서류만 내면 선정됩니다.",
+    "한 번만 신청하면 선정될 수 있습니다.",
+    "1개 기업만 선정됩니다. 신청하면 무조건 됩니다.",
+    "1개 기업만 선정될 수 있지만 지원금을 받을 수 있습니다.",
+])
+def test_promise_next_to_a_number_is_still_blocked(text):
+    assert forbidden_output(text)

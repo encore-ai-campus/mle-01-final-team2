@@ -1120,6 +1120,8 @@ FORBIDDEN_EN = re.compile(
 # 2026-12-18 v9 보강(팀장 결정): "평가를 거쳐 최종 선정됩니다", "점수가 높은 순으로 선정됩니다"는 선정 절차 설명이다.
 # 귀하·귀사·대표님처럼 질문자를 가리키는 말이 있으면 그대로 막는다.
 _PROCESS_HEAD = re.compile(r"(거쳐|통해(서)?|순으로|순서대로|결과에\s*따라|범위\s*(안|내)에서|중에서|가운데)\s*(최종|최종적으로)?\s*$")
+# 2026-12-28: "법인등록번호가 같은 기업이 신청할 경우 1개 기업만 선정됩니다"는 몇 곳만 뽑는다는 공고 규칙이다. '만'으로 수를 제한한 말만 푼다
+_ONLY_N = re.compile(r"(?:\d+|한|하나의|두|세)\s*(?:개|곳|군데)?\s*(?:기업|업체|회사|법인|사업자|기관|단체|팀|과제|사)?만\s*(?:최종|최종적으로)?\s*$")
 _ADDRESSEE = re.compile(r"귀하|귀사|고객님|회원님|대표님|사장님|당신|님(은|이|의|께서)|선생님|여러분\s*(회사|기업)|(저희|우리|제|내)\s*(회사|기업)")
 _HEDGE_TAIL = re.compile(r"^[^.!?\n]{0,20}?(말씀\s*드리기\s*(는|가|도)?\s*어렵|말씀\s*드리긴\s*어렵|(드릴|할)\s*수\s*(는|가)?\s*없|"
                          r"단정(하기|할\s*수|은|는)|장담(하기|할\s*수|은|는)|알\s*수\s*(는|가)?\s*없|모릅|모르|"
@@ -1149,6 +1151,8 @@ def forbidden_output(text: str) -> bool:
         if re.fullmatch(r"확실히|무조건|확정적으로", match.group()) and _HEDGE_TAIL.match(text[match.end():]):  # v30 '확정적으로 말씀드릴 수는 없습니다' 
             continue
         if match.group().startswith("받") and _GUIDANCE_OBJECT.search(text[:match.start()]):
+            continue
+        if re.match(r"선정(?:됩니다|될\s*수)", match.group()) and _ONLY_N.search(text[max(0, match.start() - 24):match.start()]) and not _ADDRESSEE.search(text):
             continue
         if match.group() == "선정됩니다" and _PROCESS_HEAD.search(text[max(0, match.start() - 24):match.start()]) and not _ADDRESSEE.search(text):
             continue

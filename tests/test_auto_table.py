@@ -268,3 +268,13 @@ def test_title_region_note_says_what_to_do(where, says, missing):
         got = [x for x in r["conditions"] if x.attribute == "region"]
         assert r["verdict"] == "NEEDS_CHECK" and len(got) == 1 and says in got[0].reason and at.TITLE_REGION in got[0].reason
         assert missing_inputs(r) == missing
+
+
+@pytest.mark.parametrize("where", ["경기도", "경기도 수원시"])
+def test_title_region_note_agrees_with_a_met_region(where):
+    """상태는 충족인데 사유가 '알 수 없음'이나 '다름'으로 나왔다(2026-12-28 운영)."""
+    text = "컨설팅을 신청하는 기업"
+    row = {"notice_id": "T1", "source_text": text, "source_hash": source_hash(text), "source_field": "target", "notice_meta": {"title": "[경기] 2026년 컨설팅 모집"}}
+    looks = at.Judge(row, [table([c("region", "경기", ["경기도"])])] * 3, date(2026, 12, 24)).decide(Profile(region=resolve_region(where)[0], business_age_years=3))[2]
+    got = [x for look in looks for x in look[2] if x["attribute"] == "region"]
+    assert got and all(x["status"] == "SATISFIED" and "에 있음" in x["reason"] and "다름" not in x["reason"] for x in got)

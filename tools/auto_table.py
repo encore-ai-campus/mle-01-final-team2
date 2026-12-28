@@ -248,6 +248,8 @@ def title_note(regions: list[str], p: ev.Profile) -> str:
     names = ", ".join(rg.name(r) for r in regions)
     if not p.region:
         return f"소재지 미입력. 지역을 입력하면 확인할 수 있음 ({TITLE_REGION}: {names})"
+    if {p.region, *rg.ancestors(p.region)} & set(regions):  # 상태는 충족이다
+        return f"사업장이 {TITLE_REGION}({names})에 있음"
     if any(p.region in rg.ancestors(r) for r in regions):
         return f"{ev.H3_REASON} ({TITLE_REGION}: {names})"
     return TITLE_NOTE
