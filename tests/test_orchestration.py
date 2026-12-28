@@ -63,6 +63,36 @@ def collect(agen):
 
 @unittest.skipUnless(HAS_DEPS, "openai·langgraph·fastapi·httpx·pyyaml·numpy가 필요하다")
 class TestHybridRetriever(unittest.TestCase):
+    def test_scoped_multi_notice_qa_keeps_evidence_from_each_notice(self):
+        from agent.agents.notice_qa import build_notice_qa, run_qa
+        from agent.rag.hybrid import HybridRetriever
+        from tools.graphrag.search import BM25
+
+        chunks = [
+            {"chunk_id": f"N1#summary:{i}", "notice_id": "N1", "section": "summary", "source": "T",
+             "text": "support target apply period " * 5 + f"repeat chunk {i}"}
+            for i in range(12)
+        ]
+        chunks.append({"chunk_id": "N2#eligibility:0", "notice_id": "N2", "section": "eligibility",
+                       "source": "T", "text": "support target small business apply period december"})
+        search = HybridRetriever(chunks, BM25(chunks), dense=None, embedder=None)
+
+        class MockReranker:
+            name = "mock"
+
+            def score(self, query, texts):
+                return list(range(len(texts)))
+
+        for reranker in (None, MockReranker()):
+            qa = build_notice_qa(search, None, lambda nid: {"title": nid, "source": "T"},
+                                 lambda: {"N1", "N2"}, crag="single", expand=False, reranker=reranker)
+            events = collect(run_qa(qa, {"question": "support target and apply period compare",
+                                        "notice_ids": ["N1", "N2"]}))
+            retrieval = next(e for e in events if e["type"] == "retrieval")
+
+            self.assertEqual(retrieval["scope"], 2)
+            self.assertEqual({c["notice_id"] for c in retrieval["chunks"]}, {"N1", "N2"})
+
     def test_rrf_fuses_bm25_and_dense(self):
         res = retriever().search_detailed("신청 방법 온라인 접수", None, top=3)
         self.assertEqual(res["mode"], "hybrid")
@@ -104,6 +134,20 @@ class TestRulePlan(unittest.TestCase):
         self.assertEqual(rule_plan("서울 창업 2년차인데 신청할 수 있는 사업과 제출 서류 알려줘", {}, None, term)[0],
                          ["eligibility", "notice_qa"])
         self.assertEqual(rule_plan("맞는 공고 추천해줘", {}, None, term)[0], ["eligibility"])
+        self.assertEqual(rule_plan("창업 지원사업 목록 알려줘", {}, None, term)[:2],
+                         (["notice_qa"], "NOTICE_QA"))
+        self.assertEqual(rule_plan("기업 대출 지원사업 찾아줘", {}, None, term)[0], ["notice_qa"])
+        self.assertEqual(
+            rule_plan("부산 소재 소상공인이 신청할 수 있는 현재 모집 중 지원사업을 찾아 핵심 조건을 알려줘",
+                      {}, None, term, has_search_conditions=True)[:2],
+            (["eligibility", "notice_qa"], "FIND_AND_QA"),
+        )
+        self.assertEqual(
+            rule_plan("창업 3년 이내 기업 지원사업 찾아줘", {}, None, term,
+                      has_search_conditions=True)[0],
+            ["eligibility"],
+        )
+        self.assertEqual(rule_plan("제가 신청할 수 있는 공고를 찾아줘", {}, None, term)[0], ["eligibility"])
         self.assertIsNone(rule_plan("안녕", {}, None, term)[0])
         # 12-21: 조건만 있고 판정 말투가 없으면 규칙이 정하지 않는다(모델 분류, 실패 시 default_plan=판정)
         self.assertIsNone(rule_plan("안녕", {"region": "REGION:11"}, None, term)[0])
@@ -113,11 +157,20 @@ class TestRulePlan(unittest.TestCase):
 
         self.assertEqual(
             rule_plan("두 지원사업의 공통점과 차이를 비교해줘", {}, None, lambda _: False)[:2],
-            (["eligibility", "notice_qa"], "FIND_AND_COMPARE"),
+            (["notice_qa"], "FIND_AND_COMPARE"),
         )
         self.assertEqual(
             rule_plan("이 공고와 다른 사업의 차이를 비교해줘", {}, "N1", lambda _: False)[:2],
             (["notice_qa"], "COMPARE_NOTICES"),
+        )
+        self.assertEqual(
+            rule_plan("내 상황에서 두 공고 중 어느 쪽이 더 맞는지 비교해줘", {}, None, lambda _: False)[:2],
+            (["eligibility"], "FIND_AND_COMPARE"),
+        )
+        self.assertEqual(
+            rule_plan("부산 소재 두 지원사업의 공통점과 차이를 비교해줘", {}, None, lambda _: False,
+                      has_search_conditions=True)[:2],
+            (["eligibility", "notice_qa"], "FIND_AND_COMPARE"),
         )
 
     def test_term_difference_with_profile_is_definition(self):
@@ -164,7 +217,9 @@ class TestOrchestrator(unittest.TestCase):
         from tests.test_agent import fake_judge, notice, provider, router
 
         r = router(provider())
-        elig = build_graph(fake_judge([{**notice(), "notice_id": "N1"}]), r, None)
+        region_from_text = lambda q: "REGION:2600000000" if "부산" in q else None
+        elig = build_graph(fake_judge([{**notice(), "notice_id": "N1"}]), r, None,
+                           region_from_text=region_from_text)
         qa = build_notice_qa(retriever(), r, META.get, lambda: {"N1", "N2"})
         terms = {"중소기업": {"term": "중소기업", "law": "중소기업기본법", "article": "제2조", "text": "중소기업은 …",
                            "law_url": None, "needs_review": False, "review_status": "확인", "delegated_basis": [], "concept": None}}
@@ -178,12 +233,34 @@ class TestOrchestrator(unittest.TestCase):
             return inner(req)
 
         runners["eligibility"] = capture
-        self.g = build_orchestrator(runners, r, is_term=lambda q: "중소기업" in q)
+        self.g = build_orchestrator(runners, r, is_term=lambda q: "중소기업" in q,
+                                    region_from_text=region_from_text)
 
     def run_req(self, **req):
         from agent.orchestrator import run_orchestrated
 
         return collect(run_orchestrated(self.g, req))
+
+    def test_build_orchestrator_keeps_legacy_answer_check_positional_argument(self):
+        from agent.orchestrator import build_orchestrator, run_orchestrated
+
+        runner = fake_runner("notice_qa", "answered")
+        runners = {"eligibility": runner, "notice_qa": runner,
+                   "definition": runner, "graph_query": runner}
+        # The fifth positional argument was answer_check before region_from_text was added.
+        app = build_orchestrator(runners, None, lambda _: False, None, False)
+        events = collect(run_orchestrated(app, {"question": "창업 지원사업 목록 알려줘"}))
+
+        self.assertEqual(events[0]["plan"], ["notice_qa"])
+        self.assertEqual(events[-1]["outcome"], "answered")
+
+    def test_region_condition_search_keeps_browse_candidate_cards(self):
+        events = self.run_req(question="부산 소재 지원사업 찾아줘")
+        self.assertEqual(events[0]["plan"], ["eligibility"])
+        shown = [e for e in events if e["type"] == "verdict"]
+        self.assertTrue(shown)
+        self.assertTrue(all(e.get("browse") for e in shown))
+        self.assertIn("N1", [e["notice_id"] for e in shown])
 
     def test_comparison_handoff_preserves_candidate_ids_and_verdicts(self):
         from agent.orchestrator import build_orchestrator, run_orchestrated
@@ -204,6 +281,7 @@ class TestOrchestrator(unittest.TestCase):
                    "definition": notice_qa, "graph_query": notice_qa}
         events = collect(run_orchestrated(build_orchestrator(runners), {
             "question": "두 지원사업의 공통점과 차이를 비교해줘",
+            "profile": {"business_age_years": 3},
         }))
 
         self.assertEqual(events[-1]["agents"], ["eligibility", "notice_qa"])
@@ -212,6 +290,79 @@ class TestOrchestrator(unittest.TestCase):
             "N1": {"verdict": "NEEDS_CHECK", "title": "Program 1"},
             "N2": {"verdict": "NEEDS_CHECK", "title": "Program 2"},
         })
+
+    def test_comparison_uses_both_screen_notice_ids_without_profile(self):
+        from agent.orchestrator import build_orchestrator, run_orchestrated
+
+        qa_requests = []
+
+        async def notice_qa(req):
+            qa_requests.append(req)
+            yield {"type": "token", "text": "comparison"}
+            yield {"type": "done", "outcome": "answered", "reason_code": None, "tools_used": ["retrieve"]}
+
+        runners = {"eligibility": fake_runner("eligibility", "held", "INSUFFICIENT_PROFILE"),
+                   "notice_qa": notice_qa, "definition": notice_qa, "graph_query": notice_qa}
+        events = collect(run_orchestrated(build_orchestrator(runners), {
+            "question": "두 공고의 지원 대상과 신청 기간을 비교해줘",
+            "last_notice_ids": ["N1", "N2"],
+        }))
+
+        self.assertEqual(events[0]["intent"], "COMPARE_NOTICES")
+        self.assertEqual(events[0]["plan"], ["notice_qa"])
+        self.assertEqual(events[0]["resolved_notice_ids"], ["N1", "N2"])
+        self.assertEqual([r["name"] for r in events[-1]["runs"]], ["notice_qa"])
+        self.assertEqual(qa_requests[0]["notice_ids"], ["N1", "N2"])
+
+    def test_public_search_with_detail_skips_profile_gate_and_uses_notice_qa(self):
+        from agent.orchestrator import build_orchestrator, run_orchestrated
+
+        qa_requests = []
+
+        async def notice_qa(req):
+            qa_requests.append(req)
+            yield {"type": "token", "text": "근거 기반 답변"}
+            yield {"type": "done", "outcome": "answered", "reason_code": None, "tools_used": ["retrieve"]}
+
+        async def should_not_judge(req):
+            raise AssertionError("public search must not run the eligibility gate")
+            yield  # pragma: no cover
+
+        runners = {"eligibility": should_not_judge, "notice_qa": notice_qa,
+                   "definition": notice_qa, "graph_query": notice_qa}
+        events = collect(run_orchestrated(build_orchestrator(runners), {
+            "question": "부산 소재 소상공인이 신청할 수 있는 현재 모집 중 지원사업을 찾아 핵심 조건을 알려줘",
+        }))
+
+        self.assertEqual(events[0]["plan"], ["notice_qa"])
+        self.assertEqual(events[-1]["agents"], ["notice_qa"])
+        self.assertEqual(qa_requests[0]["notice_ids"], None)
+        self.assertNotIn("profile", qa_requests[0])
+
+    def test_personal_comparison_without_profile_still_asks_before_judging(self):
+        from agent.orchestrator import build_orchestrator, run_orchestrated
+
+        qa_calls = []
+
+        async def eligibility(req):
+            yield {"type": "ask", "fields": ["지역", "업력"]}
+            yield {"type": "done", "outcome": "held", "reason_code": "INSUFFICIENT_PROFILE",
+                   "tools_used": ["ask_profile"]}
+
+        async def notice_qa(req):
+            qa_calls.append(req)
+            yield {"type": "done", "outcome": "answered", "reason_code": None, "tools_used": ["retrieve"]}
+
+        runners = {"eligibility": eligibility, "notice_qa": notice_qa,
+                   "definition": notice_qa, "graph_query": notice_qa}
+        events = collect(run_orchestrated(build_orchestrator(runners), {
+            "question": "내 상황에서 두 공고 중 어느 쪽이 더 맞는지 비교해줘",
+            "last_notice_ids": ["N1", "N2"],
+        }))
+
+        self.assertEqual(events[0]["plan"], ["eligibility"])
+        self.assertEqual(events[-1]["reason_code"], "INSUFFICIENT_PROFILE")
+        self.assertEqual(qa_calls, [])
 
     def test_chain_eligibility_then_qa_scoped_to_candidates(self):
         ev = self.run_req(question="창업 3년차인데 신청할 수 있는 공고와 신청 방법 알려줘", profile={"business_age_years": 3})
@@ -664,8 +815,8 @@ class TestGraphRuleRouting(unittest.TestCase):
     NOT_GRAPH = (
         ("신청 방법 알려줘", None),
         ("청년창업사관학교 신청 방법 알려줘", ["notice_qa"]),
-        ("다른 공고 추천해줘", ["eligibility"]),
-        ("사회적기업 대상 공고 찾아줘", ["eligibility"]),
+        ("다른 공고 추천해줘", ["notice_qa"]),
+        ("사회적기업 대상 공고 찾아줘", ["notice_qa"]),
         ("나는 경기도 예비창업자인데 같은 기관 공고 중 신청할 수 있는 거 있어?", ["eligibility"]),
     )
 
