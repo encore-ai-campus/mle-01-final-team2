@@ -5,6 +5,8 @@ LLM은 쓰지 않는다. 설명 생성은 이 출력(근거 문장·경로)을 �
 """
 from __future__ import annotations
 
+import math
+import re
 from collections import Counter
 from copy import copy
 from datetime import date
@@ -33,7 +35,20 @@ from .region_filter import (
 
 PLACE_WORDS = {"지역", "지방", "소재", "관내", "전체"}  # 지역명 옆에 붙는 말. 이 말만 남으면 주제가 없는 질문이다
 LOCAL_MIN_RATIO = 0.5  # 같은 지역 공고를 앞으로 올리는 관련도 하한(가장 높은 검색 점수 대비). 2026-12-02 사용자 결정(팀 검토 전)
+CHAT_MIN_RATIO = 0.75  # 챗봇의 관련도 하한. BM25+벡터 점수는 1/(60+순위)의 합이라 폭이 좁아, 0.5로는 60등 공고도 관련 있다고 본다(2026-12-28)
+TITLE_WEIGHT = 0.5  # 챗봇: 질문의 주제 낱말이 제목에 모두 있을 때 더하는 점수(1위 검색 점수 대비). 첨부 한 구절만 맞은 공고가 앞서던 것을 막는다(2026-12-28)
 from .search import BM25
+
+
+def title_match(core: str, titles: dict[str, str]) -> dict[str, float]:
+    """질문의 주제 낱말이 제목에 얼마나 있나(0~1). '지원'처럼 여러 제목에 흔한 말은 적게, 드문 말은 크게 센다. 어느 제목에도 없는 말은 세지 않는다."""
+    flat = {nid: re.sub(r"\s", "", t or "").lower() for nid, t in titles.items()}
+    weight = {}
+    for w in {w.lower() for w in core.split() if len(w) >= 2}:
+        if df := sum(w in t for t in flat.values()):
+            weight[w] = math.log(len(flat) / df)
+    total = sum(weight.values())
+    return {nid: got / total for nid, t in flat.items() if (got := sum(v for w, v in weight.items() if w in t))} if total else {}
 
 
 def _snapshot_today(default: str = "2026-11-24") -> str:
@@ -200,6 +215,7 @@ class Engine:
         다른 시도 공고는 위 지역 검색 필터를 그대로 따른다(C-6).
 
         fit_first: 챗봇용(2026-12-28). "내 조건을 충족하는 공고"처럼 맞는 공고를 달라는 질문이면 조건 충족 → 기본 조건 충족 → 확인 필요 순으로 고른다.
+        챗봇은 관련이 적은 공고(CHAT_MIN_RATIO)와, 질문에 없는 업종만 받는 공고(industries.limited_to)를 뒤로 보낸다. 빼지는 않는다.
         주제 낱말이 없으면 검색하지 않고 판정한 공고 전체에서 고른다. 검색이 글이 비슷한 공고만 남겨 충족 공고를 빠뜨리던 것을 막는다.
 
         memo: 요청 하나 안에서 같은 조건의 판정을 다시 쓰는 그릇(relax_hints). 판정은 질문·출처·지역 필터와 상관없다.
@@ -247,10 +263,26 @@ class Engine:
         if signals and signals.get("no_match"):
             return {"counts": dict(counts), "basic_met": basic_met, "missing_inputs": missing.most_common(), "evaluated": len(ev), "candidates": n_cand, "results": [], "no_match": signals,
                     "region_filter": region_filter, "individual_filter": individual_filter}
+        from . import industries
         from .no_match import APPLICANT_AGE, asks_fit, core_query
 
         def tier(e: dict) -> int:
             return 0 if e["verdict"] == ELIGIBLE else 1 if basic_conditions_met(e) else 2
+
+        from tools.notice_scope import shut_out  # 늦게 불러 순환 참조를 피한다
+
+        said = industries.named(" ".join([question, *(prof.industry_sectors or [])]))
+
+        def other_industry(nid: str) -> bool:
+            """질문에 없는 업종만 받는 공고인가. 조건 충족이면 업종도 맞는 것이라 보지 않는다."""
+            e = cand[nid]
+            if e["verdict"] == ELIGIBLE:
+                return False
+            if scope := (getattr(self, "scopes", None) or {}).get(nid):  # 미리 읽어 둔 신청 범위(tools/notice_scope.py)
+                return shut_out(scope, question, said)
+            texts = [c.evidence for c in e["conditions"] if c.status == "UNKNOWN" and c.attribute not in ("region", "applicant_type")]
+            only = industries.limited_to(self.by_id[nid].get("title"), texts)
+            return bool(only) and not only & said
 
         fit = fit_first and asks_fit(question)
         core = core_query(APPLICANT_AGE.sub(" ", question) if fit else question)
@@ -272,23 +304,37 @@ class Engine:
             # 구조 조건을 통과(PASS)한 공고를 먼저, 그다음 UNKNOWN. 같은 그룹 안에서는 검색 점수 순. 다른 지역 공고(포함할 때만)는 맨 뒤.
             # 같은 지역 전용 공고는 검색 점수가 1위의 LOCAL_MIN_RATIO 이상이면 맨 앞 묶음으로 올린다(관련 적은 지역 공고는 그대로)
             top_score = max((v[0] for v in best.values()), default=0.0)
+            rank = {nid: v[0] for nid, v in best.items()}  # 순서를 정하는 점수
+            ratio = CHAT_MIN_RATIO if fit_first else LOCAL_MIN_RATIO
+            # 검색만으로 관련 있는 조건 충족 공고는 제목 점수가 기준을 올려도 밀리지 않는다
+            close = {nid for nid, v in rank.items() if cand[nid]["verdict"] == ELIGIBLE and v >= ratio * top_score}
+            if fit_first and top_score:
+                for nid, m in title_match(core, {nid: self.by_id[nid].get("title") for nid in cand}).items():
+                    if nid in best or m >= 0.5:  # 검색이 놓쳤어도 제목에 주제가 적힌 공고는 후보에 넣는다
+                        best.setdefault(nid, (0.0, []))
+                        rank[nid] = rank.get(nid, 0.0) + TITLE_WEIGHT * top_score * m
+                top_score = max(rank.values())
+            close |= {nid for nid, v in rank.items() if v >= ratio * top_score}
+            wide = close | named | {nid for nid, v in rank.items() if v >= LOCAL_MIN_RATIO * top_score}  # 전용 공고와 두루 받는 공고를 견줄 범위
             # 앞으로 올리는 지역 공고는 결과의 절반까지(전국 핵심 공고가 밀려나지 않게)
-            near = set([nid for nid, (s, _) in sorted(best.items(), key=lambda x: -x[1][0])
-                        if nid in local and top_score and s >= LOCAL_MIN_RATIO * top_score][:max(1, (top + 1) // 2)]) | named
+            near = set([nid for nid in sorted(rank, key=lambda n: -rank[n])
+                        if nid in local and top_score and nid in close][:max(1, (top + 1) // 2)]) | named
             order = {"PASS": 0, "UNKNOWN": 1}
             # 맞는 공고를 달라는 질문은 판정이 지역 우선보다 먼저다. 주제와 관련이 적은 공고가 판정만으로 올라오지 않게 점수가 높은 공고끼리만 견준다
-            def fit_key(nid: str, s: float) -> tuple:
-                weak = s < LOCAL_MIN_RATIO * top_score
-                return (weak, 0 if weak else tier(cand[nid])) if fit else ()
+            def chat_key(nid: str) -> tuple:
+                if not fit_first:
+                    return ()
+                weak = nid not in close and nid not in named
+                return (nid not in wide, other_industry(nid), weak, tier(cand[nid]) if fit and not weak else 0)
 
-            ordered = sorted(best.items(), key=lambda x: (x[0] in tail, x[0] in maybe, *fit_key(x[0], x[1][0]), x[0] not in near, x[0] not in titled,
-                                                          0 if fit else order.get(cand[x[0]]["structured"], 2), -x[1][0]))[:top]
+            ordered = sorted(best.items(), key=lambda x: (x[0] in tail, x[0] in maybe, *chat_key(x[0]), x[0] not in near, x[0] not in titled,
+                                                          0 if fit else order.get(cand[x[0]]["structured"], 2), -rank[x[0]]))[:top]
             for nid, (s, cs) in ordered:
                 ranked.append({"score": round(s, 2), "chunks": cs, **cand[nid], "other_region": nid in other,
                                "maybe_other_region": maybe.get(nid)})
         else:
             for e in sorted(cand.values(), key=lambda e: (e["notice_id"] in tail, e["notice_id"] in maybe,
-                                                          tier(e) if fit else 0, e["notice_id"] not in local))[:top]:  # 안정 정렬
+                                                          (tier(e), other_industry(e["notice_id"])) if fit else (), e["notice_id"] not in local))[:top]:  # 안정 정렬
                 ranked.append({"score": None, "chunks": [], **e, "other_region": e["notice_id"] in other,
                                "maybe_other_region": maybe.get(e["notice_id"])})
         return {"counts": dict(counts), "basic_met": basic_met, "missing_inputs": missing.most_common(), "evaluated": len(ev), "candidates": n_cand, "results": ranked, "no_match": signals,

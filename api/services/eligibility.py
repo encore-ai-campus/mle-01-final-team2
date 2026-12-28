@@ -86,6 +86,9 @@ class EngineEligibilityService:
         from .auto_table_verdict import attach
 
         attach(self._engine)  # 네 구분 자동 판정(ADR-0021). 꺼져 있거나 파일이 없으면 아무것도 바꾸지 않는다
+        from tools import notice_scope
+
+        notice_scope.attach(self._engine)  # 챗봇 추천 순서에 쓰는 신청 범위. 없으면 업종 이름 규칙으로 정한다
 
     def attach_retriever(self, retriever) -> None:
         self.retriever = retriever

@@ -240,6 +240,8 @@ def load(run: Run, a, only: set[str] | None = None) -> None:
             run.sh("auto_close", ["-m", "tools.auto_close", "--draft"], timeout=2400, fatal=False)
             # 네 구분 자동 판정용 표(ADR-0021). 실패하거나 꺼져 있으면 위 auto_close 결과로 판정한다
             run.sh("auto_table", ["-m", "tools.auto_table_run", "--read"], timeout=2400, fatal=False)
+            # 챗봇 추천 순서용 신청 범위. 실패하면 업종 이름 규칙으로 순서를 정한다
+            run.sh("notice_scope", ["-m", "tools.notice_scope", "--read"], timeout=1200, fatal=False)
     # 벡터 색인(바뀐 청크만 임베딩). API는 다시 뜰 때 새 색인을 읽는다
     if want("dense_index"):
         dense_index(run, a)
