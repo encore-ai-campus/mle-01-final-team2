@@ -3,6 +3,7 @@
   python -m tools.auto_table_eval cases47                       # 정답 47건을 지금 운영 경로로 판정(기준일 2026-12-04)
   python -m tools.auto_table_eval cases47 --labels v1           # 두 건을 고치기 전 정답(2026-12-28 이전)으로 채점
   python -m tools.auto_table_eval fresh60 --tables 표.jsonl       # 새 60공고(12-27) 다시 채점
+  python -m tools.auto_table_eval gold --tables 표.jsonl          # 정답셋 v1(230공고)에서 틀린 통과의 비율과 공고
   python -m tools.auto_table_eval share --tables 표.jsonl         # 자동 판정이 나오는 비율과 확인 필요로 남는 까닭
 
 `--tables`는 운영 서버의 `service/auto_tables.jsonl` 사본이다. 저장소에는 없다. 47건에 쓰는 표만 저장소에 있다.
@@ -24,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LABELS47 = {v: ROOT / "data/evaluations/core_goldset_baseline_20261215" / f"frozen_profile_labels_47_fixed{x}.jsonl" for v, x in (("v1", ""), ("v2", "_v2"))}
 TABLES47 = ROOT / "data/evaluations/core_goldset_47_auto_tables_20261227.jsonl"
 FRESH60 = ROOT / "docs/evaluation/EVAL_자동판정_수정뒤_새60공고_20261227.json"
+GOLD = ROOT / "data/goldsets/judgment/v1"
 LETTER = {"충족": "O", "기본충족": "B", "확인필요": "?", "미충족": "X"}
 THREE = {"O": "통과", "B": "통과", "?": "확인필요", "X": "미충족"}
 LABELS = ["ELIGIBLE", "NOT_ELIGIBLE", "NEEDS_CHECK"]
@@ -98,6 +100,36 @@ def fresh60(tables: Path) -> list[dict]:
     return out
 
 
+def gold(tables: Path) -> dict:
+    """정답셋 v1을 운영이 읽은 표로 채점한다. 표가 없거나 그 뒤에 원문이 바뀐 공고는 뺀다. 오승인 = 통과로 낸 것 중 정답이 통과가 아닌 비율."""
+    from tools.auto_table import judges
+    from tools.graphrag.evaluator import Profile
+
+    man = json.loads((GOLD / "manifest.json").read_text(encoding="utf-8"))
+    cases = {r["notice_id"]: r["cases"] for r in read_jsonl(GOLD / "cases.jsonl")}
+    rows = {r["notice_id"]: r for r in read_jsonl(tables)}
+    out = {}
+    for name, sets in (("사람 정답 50", ["human50"]), ("AI 정답 180", [s for s in man["sets"] if s != "human50"])):
+        notices = [n for n in read_jsonl(GOLD / "notices.jsonl") if n["set"] in sets]
+        use = [n for n in notices if rows.get(n["notice_id"], {}).get("source_hash") == n["source_hash"]]
+        js, failed = judges([rows[n["notice_id"]] for n in use], date.fromisoformat(man["judged_as_of"]))
+        pairs, wrong = [], Counter()
+        for n in use:
+            if n["notice_id"] not in js:
+                continue
+            for *values, want in cases[n["notice_id"]]:
+                p = Profile(**dict(zip(man["case_columns"], values)))
+                got = THREE[LETTER[js[n["notice_id"]].verdict(p)[0]]]
+                pairs.append((THREE[LETTER[want]], got))
+                if got == "통과" != pairs[-1][0]:
+                    wrong[n["notice_id"], n["title"], want] += 1
+        passed = sum(v == "통과" for _, v in pairs)
+        out[name] = {"notices": len(notices), "no_table": sum(n["notice_id"] not in rows for n in notices), "source_changed": len(notices) - len(use) - sum(n["notice_id"] not in rows for n in notices),
+                     "scored": len(js), "failed": failed, "passed": passed, "wrong_pass": sum(wrong.values()), "wrong_pass_rate": sum(wrong.values()) / passed if passed else None,
+                     **score(pairs, ["통과", "미충족", "확인필요"]), "wrong_by_notice": [[*k, v] for k, v in wrong.most_common()]}
+    return out
+
+
 def people() -> dict:
     """모집 중 공고 전체를 세어 볼 가상 신청자. 실제 이용자 자료가 아니다."""
     from tools.graphrag.evaluator import Profile
@@ -146,7 +178,7 @@ def share(tables: Path, today: date) -> dict:
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["cases47", "fresh60", "share"])
+    ap.add_argument("what", choices=["cases47", "fresh60", "gold", "share"])
     ap.add_argument("--tables", type=Path)
     ap.add_argument("--labels", choices=list(LABELS47), default="v2", help="cases47의 정답 버전")
     ap.add_argument("--today", type=date.fromisoformat, default=date.today(), help="share의 판정 기준일")
@@ -162,6 +194,9 @@ def main() -> None:
         return
     if not a.tables:
         ap.error("--tables가 필요하다")
+    if a.what == "gold":
+        print(json.dumps(gold(a.tables), ensure_ascii=False, indent=1))
+        return
     if a.what == "share":
         print(json.dumps(share(a.tables, a.today), ensure_ascii=False, indent=1))
         return

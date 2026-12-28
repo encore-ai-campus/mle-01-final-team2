@@ -1044,6 +1044,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
     # single 보정(2026-12-15): 근거 표시 없는 답 → 거절, [n] 순번 → 원문 id. 0이면 끈다(보정 전 평가 재현용)
     single_fix = single and (os.environ.get("NOTICE_QA_SINGLE_FIX") or "1").strip().lower() not in ("0", "false", "off", "no")
     answer_facts = single_fix and (os.environ.get("NOTICE_QA_ANSWER_FACTS") or "0").strip().lower() in ("1", "true", "on", "yes")
+    # 답이 사라지는 결함만 고친 것(2026-12-28): 없는 번호를 단 문장은 그 문장만 빼고, 빠진 자리에는 원문을 옮긴다. 거절을 늘리는 규칙은 없다. 0이면 끈다
+    keep_answer = answer_facts or (single_fix and (os.environ.get("NOTICE_QA_KEEP_ANSWER") or "1").strip().lower() not in ("0", "false", "off", "no"))
     # 3차(2026-12-15): 답의 숫자를 인용 원문과 대조. 0이면 끈다(2차 재현용)
     number_check = (os.environ.get("NOTICE_QA_NUMBER_CHECK") or "1").strip().lower() not in ("0", "false", "off", "no")
     # Reflection 보강(2026-12-17): 인용 원문과 낱말이 거의 안 겹치는 문장·원문에 없는 내용의 근거 없는 문장을 뺀다. 0이면 끈다
@@ -1781,7 +1783,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 if why == "contradiction" and single_fix:
                     # 공고 질의에는 판정 결과가 없어 '신청할 수 있습니다'가 늘 모순으로 잡힌다. 답 전체 대신 그 문장만 뺀다(2026-12-15)
                     why = "forbidden"
-                if why == "citation" and answer_facts:
+                if why == "citation" and keep_answer:
                     # 없는 구역 번호를 단 문장(2026-12-27): 그 문장만 내지 않고 이어서 받는다. 번호 하나 때문에 맞는 문장까지 모두 버렸다
                     bad_cite.append(sent)
                     return None
@@ -1979,7 +1981,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                                         if grounded_out else {})},
                         "tools_used": ["answer", *out.get("tools_used", [])]}
             quoted: list[str] = []
-            if answer_facts and not shown and (blocked == "citation" or (dropped and not blocked and not any(_cites(x) for x in dropped))):
+            if keep_answer and not shown and (blocked == "citation" or (dropped and not blocked and not any(_cites(x) for x in dropped))):
                 # 내보낸 문장이 없고 빠진 문장에 근거 번호도 없다("네, 신청할 수 있습니다."뿐): 빈 안내 문구 대신,
                 # 질문이 물은 구역이면서 그 낱말이 든 원문이 있으면 옮긴다(2026-12-27). 모델 문장은 내지 않는다
                 pool = [c for h_ in rel for c in context_chunks(h_)]
@@ -2011,7 +2013,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     shown.append(text)
                 else:
                     blocked = "forbidden"  # 옮길 원문이 없다: 예전처럼 안전 문구
-            elif answer_facts and not blocked and dropped and cited_shown:
+            elif keep_answer and not blocked and dropped and cited_shown:
                 # 일부 문장만 빠졌다("기업당 최대 3회까지 받을 수 있습니다"): 그 문장이 인용한 원문을 덧붙여 내용이 사라지지 않게 한다.
                 # 남은 답이 이미 그 구역을 거의 다 옮겼으면 붙이지 않는다
                 said = _plain(" ".join([*shown, *pending]))
@@ -2086,7 +2088,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 _emit("token", agent="notice_qa", source="template",
                       text="자세한 내용은 아래 원문 구역과 공고 원문을 직접 확인해 주세요. 신청 가능 여부와 선정은 주관 기관이 판단합니다.")
                 update.update(reason_code="OUTPUT_BLOCKED", failures={**s.get("failures", {}), **update.get("failures", {}), "output_guard": blocked})
-                if answer_facts and not cited_shown:
+                if keep_answer and not cited_shown:
                     update["outcome"] = "degraded"  # 근거가 하나도 없는 안내 문구를 답한 것으로 세지 않는다(2026-12-27)
             return update
         finally:

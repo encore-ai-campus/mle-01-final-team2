@@ -155,16 +155,34 @@ class TestInAnswer(unittest.TestCase):
         self.assertNotIn("무조건", text)
         self.assertEqual((done["outcome"], done["cited"]), ("degraded", []))
 
+    def only(self, **env):
+        for k in ("NOTICE_QA_ANSWER_FACTS", "NOTICE_QA_KEEP_ANSWER"):
+            os.environ.pop(k, None)
+        os.environ.update(env)
+
     def test_default_is_off(self):
-        for value in (None, "", "0"):
-            os.environ.pop("NOTICE_QA_ANSWER_FACTS", None)
-            if value is not None:
-                os.environ["NOTICE_QA_ANSWER_FACTS"] = value
+        for env in ({}, {"NOTICE_QA_ANSWER_FACTS": ""}, {"NOTICE_QA_ANSWER_FACTS": "0"}):
+            self.only(**env)
             r, _, _ = self.ask("사업화 지원 자금의 대출 금리는 얼마야?", "사업화 자금 최대 1억 원을 지원합니다 [1].")
-            self.assertEqual(r.calls, ["answer_notice"], value)
-            _, done, text = self.ask("지원 자금은 얼마인가요?", "사업화 자금을 지원합니다 [없는#id:0]. ", "사업화 자금 최대 1억 원을 지원합니다 [1].")
-            self.assertNotIn("최대 1억 원", text, value)  # 예전 동작: 없는 구역 번호가 하나라도 있으면 답 전체를 바꾼다
-            self.assertEqual((done["reason_code"], done["outcome"]), ("OUTPUT_BLOCKED", "answered"), value)
+            self.assertEqual(r.calls, ["answer_notice"], env)
+
+    def test_keep_answer_is_on_by_default(self):
+        """답이 사라지는 결함만 고친 것(2026-12-28)은 답변 사실 규칙을 꺼도 돈다."""
+        self.only()
+        _, _, text = self.ask("지원 자금은 얼마인가요?", "사업화 자금을 지원합니다 [없는#id:0]. ", "사업화 자금 최대 1억 원을 지원합니다 [1].")
+        self.assertIn("최대 1억 원", text)
+        self.assertNotIn("없는#id", text)
+        _, _, text = self.ask("지원 자금은 얼마인가요?", "네, 지원받을 수 있습니다.")
+        self.assertIn("공고 원문을 그대로 옮깁니다", text)
+        self.assertNotIn("지원받을 수 있습니다", text)
+        _, done, _ = self.ask("이거 괜찮은 사업이야?", "무조건 선정됩니다.")
+        self.assertEqual(done["outcome"], "degraded")
+
+    def test_keep_answer_can_be_turned_off(self):
+        self.only(NOTICE_QA_KEEP_ANSWER="0")
+        _, done, text = self.ask("지원 자금은 얼마인가요?", "사업화 자금을 지원합니다 [없는#id:0]. ", "사업화 자금 최대 1억 원을 지원합니다 [1].")
+        self.assertNotIn("최대 1억 원", text)  # 예전 동작: 없는 구역 번호가 하나라도 있으면 답 전체를 바꾼다
+        self.assertEqual((done["reason_code"], done["outcome"]), ("OUTPUT_BLOCKED", "answered"))
 
 
 if __name__ == "__main__":
