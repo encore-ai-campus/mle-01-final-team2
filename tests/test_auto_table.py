@@ -85,13 +85,13 @@ def test_region_only_in_title_asks_when_it_differs():
     t = table([c("region", "[부산]", ["부산광역시"])])
     assert verdict("중소기업이면 신청 가능", t, title="[부산] 2026년 지원사업") == "충족"
     assert verdict("중소기업이면 신청 가능", t, "대구광역시", "[부산] 2026년 지원사업") == "확인필요"
-    assert verdict("제조기업", table([c("other", "제조기업")]), "대구광역시", "[부산] 2026년 지원사업") == "확인필요"
-    assert verdict("제조기업", table([c("other", "제조기업")]), title="[부산] 2026년 지원사업") == "기본충족"
+    assert verdict("수출기업", table([c("other", "수출기업")]), "대구광역시", "[부산] 2026년 지원사업") == "확인필요"
+    assert verdict("수출기업", table([c("other", "수출기업")]), title="[부산] 2026년 지원사업") == "기본충족"
 
 
 def test_planned_move_is_open_to_other_regions_even_with_title():
-    text = "부산광역시 소재 또는 이전 예정인 제조기업"
-    t = table([c("region", "부산광역시 소재 또는 이전 예정", ["부산광역시"], when="future_or_wish"), c("other", "제조기업")])
+    text = "부산광역시 소재 또는 이전 예정인 수출기업"
+    t = table([c("region", "부산광역시 소재 또는 이전 예정", ["부산광역시"], when="future_or_wish"), c("other", "수출기업")])
     assert verdict(text, t, "대구광역시", "[부산] 2026년 지원사업") == "기본충족"
 
 
@@ -278,3 +278,39 @@ def test_title_region_note_agrees_with_a_met_region(where):
     looks = at.Judge(row, [table([c("region", "경기", ["경기도"])])] * 3, date(2026, 12, 24)).decide(Profile(region=resolve_region(where)[0], business_age_years=3))[2]
     got = [x for look in looks for x in look[2] if x["attribute"] == "region"]
     assert got and all(x["status"] == "SATISFIED" and "에 있음" in x["reason"] and "다름" not in x["reason"] for x in got)
+
+
+# 업종 조건(사용자 결정 2026-12-28): 신청자의 업종을 모르면 기본 조건 충족이 아니라 확인 필요다
+MAKER = "제조업을 영위하는 중소기업"
+
+
+def test_unknown_industry_asks():
+    t = table([BUSAN, c("other", MAKER)])
+    text = "부산광역시 소재 기업. " + MAKER
+    assert verdict(text, t) == "확인필요"
+    assert MAKER in judge(text, t)[1]
+
+
+@pytest.mark.parametrize("given", [{"sme_facts": {"main_industry_ksic": "C"}}, {"sme_facts": {"main_industry_ksic": "26"}}, {"industry_sectors": ["제조업"]}])
+def test_matching_industry_passes(given):
+    assert verdict("부산광역시 소재 기업. " + MAKER, table([BUSAN, c("other", MAKER)]), **given) == "기본충족"
+
+
+@pytest.mark.parametrize("given", [{"sme_facts": {"main_industry_ksic": "56"}}, {"industry_sectors": ["콘텐츠"]}, {"industry_sectors": []}])
+def test_other_industry_asks_but_is_not_rejected(given):
+    assert verdict("부산광역시 소재 기업. " + MAKER, table([BUSAN, c("other", MAKER)]), **given) == "확인필요"
+
+
+@pytest.mark.parametrize("quote", ["수출실적이 있는 기업", "산업재해보상보험을 가입한 사업주", "건설업 제외", "동일 업종으로 10년 이상 운영", "산업 全 분야", "2년 이상 기업을 경영한 자", "에너지사용량 300toe 이상"])
+def test_other_checks_still_pass(quote):
+    assert verdict("부산광역시 소재 기업. " + quote, table([BUSAN, c("other", quote)])) == "기본충족"
+
+
+def test_a_track_without_industry_is_enough():
+    t = table([BUSAN], [[c("other", MAKER)], [c("other", "수출실적이 있는 기업")]])
+    assert verdict("부산광역시 소재 기업. " + MAKER + ". 수출실적이 있는 기업", t) == "기본충족"
+
+
+def test_industry_rule_can_be_turned_off(monkeypatch):
+    monkeypatch.setenv("INDUSTRY_UNKNOWN", "basic")
+    assert verdict("부산광역시 소재 기업. " + MAKER, table([BUSAN, c("other", MAKER)])) == "기본충족"

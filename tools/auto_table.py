@@ -22,7 +22,7 @@ from tools.auto_basic import clash
 from tools.auto_regions import NO_LIMIT, title_regions
 from tools.auto_review import _region
 from tools.graphrag import evaluator as ev
-from tools.graphrag import gold_bridge, label_eval
+from tools.graphrag import gold_bridge, industries, label_eval
 from tools.requirement_review_queue import make_id
 
 BAD, OK, BASIC, ASK, GUIDE = "미충족", "충족", "기본충족", "확인필요", "GUIDE"
@@ -346,6 +346,8 @@ class Judge:
                 return ev.SAT if home & set(i[1:].split("|")) else ev.UNK
             if i[0] in "?!":
                 moved = HOME.search(i) and clash(ev.CondResult(i, "applicant_address", ev.UNK, "hard", "", i[1:]), p)  # 대표자 주소가 다른 지역
+                if i[0] == "?" and industries.required(i[1:]) and not industries.fits((p.sme_facts or {}).get("main_industry_ksic"), p.industry_sectors, i[1:]):
+                    return ev.UNK  # 업종을 모르면 기본 조건 충족이 아니라 확인 필요다(사용자 결정 2026-12-28)
                 return GUIDE if i[0] == "?" and not moved else ev.UNK
             c = got.get(i)
             if c is None:

@@ -1,6 +1,7 @@
-"""공고에 적힌 업종 이름. 공고 모아 보기(api/services/industry_board.py)와 챗봇 추천 순서(engine.query의 fit_first)가 같이 쓴다."""
+"""공고에 적힌 업종 이름. 공고 모아 보기(api/services/industry_board.py), 챗봇 추천 순서(engine.query의 fit_first), 자동 판정(tools/auto_table.py의 업종 모름)이 같이 쓴다."""
 from __future__ import annotations
 
+import os
 import re
 
 # 열쇠 → (화면 이름, 제목에서 찾는 말). '물류비 지원'·'작업환경 개선'·'디자인 지원'처럼 업종이 아닌 말이 많은 낱말은 넣지 않는다
@@ -23,6 +24,32 @@ INDUSTRIES: dict[str, tuple[str, re.Pattern]] = {k: (label, re.compile(rx, re.I)
 # 업종을 정해 받는 말이 아닌 문장: 빼는 업종, 우대하는 업종, 여러 업종을 예로 든 것
 _NOT_LIMIT = re.compile(r"제외|불가|우대|가점|우선|이외|아닌|무관")
 _MANY = 3  # 한 문장에 업종이 이만큼 나오면 예시로 든 것으로 본다
+
+
+# 조건 문구가 업종을 정한 것인지(판정용). 위 이름이 없어도 '~업을 영위하는', '표준산업분류', '주력산업'처럼 업종을 가리키면 업종 조건이다
+_KIND = re.compile(r"(?<!기)(?<!사)업(?:종)?\s*(?:을|를)?\s*(?:주된\s*사업으로\s*)?(?:영위|종사|경영)|(?:표준\s*)?산업\s*분류|KSIC|(?:주력|전략|주요|대상|해당|특화)\s*(?:산업|업종)|(?:산업|업종)\s*(?:에\s*해당|분야|관련|영위)", re.I)
+_NOT_KIND = re.compile(r"제외|불가|우대|가점|우선|이외|아닌|무관|(?:전|全|모든)\s*(?:업종|분야)|업종별|동일\s*업종|업종\s*(?:제한\s*없|전환|변경)|에너지\s*(?:사용량|법)|녹색(?:채권|분류)|물품\s*및\s*소프트웨어")
+# 한국표준산업분류 대분류 글자와 중분류 앞자리. 사용자가 넣은 업종 코드가 문구의 업종에 드는지만 본다
+_KSIC = {"manufacturing": ("C", range(10, 35)), "ict": ("J", range(58, 64)), "construction": ("F", range(41, 43)),
+         "retail": ("G", range(45, 48)), "restaurant": ("I", range(56, 57)), "food": ("A", [*range(1, 4), 10, 11])}
+
+
+def required(quote: str | None) -> bool:
+    """자격 조건 문구가 특정 업종의 기업만 받는다는 말인가. 서버 .env에 INDUSTRY_UNKNOWN=basic이면 늘 아니라고 한다(2026-12-28 전의 판정)."""
+    if os.environ.get("INDUSTRY_UNKNOWN", "").strip().lower() == "basic":
+        return False
+    text = quote or ""
+    return not _NOT_KIND.search(text) and bool(named(text) or _KIND.search(text))
+
+
+def fits(code: str | None, sectors: list[str] | None, quote: str) -> bool:
+    """입력한 업종 코드나 업종 이름이 문구의 업종에 드는 것이 분명한가. 분명하지 않으면 False(확인 필요)."""
+    if named(" ".join(sectors or [])) & named(quote):
+        return True
+    m = re.match(r"\s*([A-Ua-u])?\s*(\d{2})?", str(code or ""))
+    letter, two = (m[1] or "").upper(), int(m[2]) if m[2] else None
+    return any(two in codes if two is not None else letter == big and key != "food"
+               for key in named(quote) if key in _KSIC for big, codes in [_KSIC[key]])
 
 
 def named(text: str | None) -> set[str]:
