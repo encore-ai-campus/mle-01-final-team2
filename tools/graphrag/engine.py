@@ -247,14 +247,14 @@ class Engine:
         if signals and signals.get("no_match"):
             return {"counts": dict(counts), "basic_met": basic_met, "missing_inputs": missing.most_common(), "evaluated": len(ev), "candidates": n_cand, "results": [], "no_match": signals,
                     "region_filter": region_filter, "individual_filter": individual_filter}
-        from .no_match import APPLICANT_AGE, asks_fit, core_query, topic_words
+        from .no_match import APPLICANT_AGE, asks_fit, core_query
 
         def tier(e: dict) -> int:
             return 0 if e["verdict"] == ELIGIBLE else 1 if basic_conditions_met(e) else 2
 
         fit = fit_first and asks_fit(question)
         core = core_query(APPLICANT_AGE.sub(" ", question) if fit else question)
-        if question.strip() and not (fit and (set(core.split()) <= PLACE_WORDS or not topic_words(question))):
+        if question.strip() and not (fit and set(core.split()) <= PLACE_WORDS):
             # 검색은 질문의 내용 낱말로(지역명·부탁 낱말 제외, no_match.core_query). "서울에서 … 지원사업 알려줘"의 '서울'·'지원사업'이
             # "서울 소재"를 되풀이하는 무관한 공고를 끌어올리던 것을 막는다. 지역은 위 거르기가 맡는다. 2026-12-02 사용자 결정(팀 검토 전)
             hits = (search or self.bm25.search)(core or question, set(cand), top=top * 20)
