@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime
@@ -52,6 +53,15 @@ def term_checker():
         return (lambda q: False), 0
 
 
+def search_conditions(q: str) -> bool:
+    """운영처럼 질문 안의 검색 조건을 본다. 지역은 그래프를 읽지 않고 시도 이름이 하나 있는지로 대신한다."""
+    from agent.graph import profile_from_text
+
+    names = ["서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종", "경기", "강원", "충북|충청북", "충남|충청남", "전북", "전남|전라남",
+             "경북|경상북", "경남|경상남", "제주"]
+    return bool(profile_from_text(q)) or sum(bool(re.search(n, q)) for n in names) == 1
+
+
 async def route_one(case: dict, is_term, router=None, llm_all: bool = False) -> dict:
     from agent.guards import input_guard
     from agent.orchestrator import AGENTS, RoutePlan, rule_plan
@@ -65,7 +75,8 @@ async def route_one(case: dict, is_term, router=None, llm_all: bool = False) -> 
     if code:
         return {"plan": ["refused"], "method": "guard", "intent": code}
     plan, intent, _ = (None, "UNKNOWN", "") if llm_all else rule_plan(q, PROFILE if case["profile"] else {},
-                                                                       NOTICE_ID if case["notice"] else None, is_term)
+                                                                       NOTICE_ID if case["notice"] else None, is_term,
+                                                                       has_search_conditions=search_conditions(q))
     if plan is not None:
         return {"plan": plan, "method": "rule", "intent": intent}
     fallback = default_plan(NOTICE_ID if case["notice"] else None)

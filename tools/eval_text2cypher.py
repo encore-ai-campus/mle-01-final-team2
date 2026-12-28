@@ -193,7 +193,11 @@ class Recorder:
     def __init__(self, inner, dry: bool = False):
         self.inner, self.dry, self.ran = inner, dry, []
 
-    def read_cypher(self, query, params=None):
+    def read_cypher(self, query, params=None, **kw):
+        from agent.rag.org_names import NAMES_QUERY
+
+        if query == NAMES_QUERY:  # 기관 이름 목록은 모델이 만든 쿼리가 아니다
+            return self.inner.read_cypher(query, params, **kw)
         self.ran.append({"query": query, "params": params})
         return [] if self.dry else self.inner.read_cypher(query, params)
 

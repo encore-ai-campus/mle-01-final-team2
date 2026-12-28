@@ -23,10 +23,11 @@ from langgraph.graph import END, START, StateGraph
 
 from ..llm import AllProvidersFailed, LLMError, LLMRouter
 from .cypher_scope import scope_current_notices
+from .org_names import OrgNames, find_orgs
 
 log = logging.getLogger("jiwongak.text2cypher")
 
-PROMPT_VERSION = "text2cypher-v0.10"
+PROMPT_VERSION = "text2cypher-v0.11"
 MAX_ROWS = 50          # 결과 행 상한. LIMIT이 없으면 붙이고, 더 크면 거부한다
 MAX_HOPS = 3           # 가변 길이 경로 상한(*1..3). 저장소의 MAX_HOPS와 같다
 MAX_RELS = 8           # 패턴 하나(쉼표로 나뉜 한 덩어리)의 관계 개수 상한. 고정 길이 체인을 길게 늘어놓는 것 방지
@@ -38,6 +39,10 @@ MAX_ATTEMPTS = 2       # 첫 작성 + 거부 사유를 붙인 재작성 1회
 # v0.2: v0.1 평가에서 틀린 원인(값 표기·속성 과다 필터·SUCCEEDED_BY 누락)을 고쳤다. 값 목록은 Aura 적재본(2026-12-01)에서 읽었다.
 # v0.3(2026-12-02): 정의·근거 법령 경로. 정의가 상위 개념에만 붙은 개념(소기업·중기업 → 중소기업)에서 IS_A를 건너뛰어 0건,
 #   조문(LawArticle)·별표(LawAppendix) 두 갈래 중 한쪽만 찾던 오류(규칙 13, 예시 교체). 서비스 실호출에서 3회 연속 0건이 나와 고쳤다.
+# v0.11(2026-12-28): 처음 보는 질문 48개에서 0.556이 나와 틀린 원인을 고쳤다(EVAL_그래프질의_새질문_20261228.md).
+#   지시문: 시도 전체를 물으면 시도 자신도 넣기(규칙 16), 지역 소속의 방향(규칙 18·예시), 법에서 개념을 거꾸로 찾기(규칙 19·예시), 기관(규칙 20).
+#   모집 중 조건은 scope_current_notices가 항상 붙이므로 지시문과 예시에서 뺐다. 모델 서버의 한도(입력+출력 4,096토큰)를 넘으면 답이 잘린다.
+#   코드: 기관 줄임말(org_names), 시도까지 붙은 지역 이름의 칸, DISTINCT 뒤 정렬 오류, 안전 검사가 IN 목록과 count(n)을 막던 것.
 # v0.10(2026-12-23): 행정구역 개편 예시. SUCCEEDED_BY를 못 쓰게 하면서(규칙 13) 예시는 WITHIN(상위 지역)으로 답하라고 해, 9B가 개편 질문마다
 #   엉뚱한 조회로 0건을 냈다. 개편 전후를 묻는 질문은 NONE으로 바꾸고 규칙 17을 더했다.
 # v0.9(2026-12-15 4차): 분야 이름 가운뎃점을 코드에서 ㆍ로 맞춤(fix_category_dots), 시도 안 시군 예시(평가에 없는 전라남도),
@@ -59,8 +64,7 @@ CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질�
 5. 아래 스키마의 라벨·관계·속성만 쓴다. 노드 전체가 아니라 필요한 속성만 AS 별칭으로 돌려준다.
 6. [상황]에 보고 있는 공고가 있으면 그 공고는 $notice_id 파라미터로 가리킨다. 오늘 날짜('YYYY-MM-DD')는 $today 파라미터다.
    다른 파라미터는 쓰지 않는다. 값은 작은따옴표 문자열로 쓴다.
-7. 다른 공고를 찾을 때는 [상황]의 마감 공고 포함 설정이 켜져 있지 않으면 n.is_open = true AND (n.deadline IS NULL OR n.deadline >= $today)로 거른다.
-   is_open은 적재 때 값이라 그 뒤에 마감된 공고가 남아 있을 수 있다.
+7. 모집 중인지 거르는 조건(is_open, deadline)은 코드가 실행 전에 붙이므로 쓰지 않는다. 특정 날짜 이전·이후 마감을 물을 때만 deadline을 쓴다.
 8. 특정 사람·회사·지역이 신청 대상이 "되는지" 묻는 자격 질문(예: "34살이면 되는 공고", "성남시 사람도 되는 공고", "직원 10명인데 대상이야?")은
    NONE을 출력한다. 나이·업력은 Condition.value 안의 JSON이고 지역 포함은 방향을 틀리기 쉬워서 자격 판정이 맡는다.
    "지역 조건이 대전인 공고"처럼 조건 값 자체를 찾는 질문은 조회한다.
@@ -83,7 +87,14 @@ CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질�
 15. "○○ 분야 공고"의 ○○가 아래 SupportCategory 이름이면 Concept가 아니라 (n)-[:IN_SUPPORT_CATEGORY]->(:SupportCategory {{name: '…'}})로 찾는다.
     대상 유형(개념)과 분야를 함께 물으면 대상 유형은 Condition-ABOUT 경로로, 분야는 IN_SUPPORT_CATEGORY로 MATCH를 따로 쓴다.
 16. "○○도 안의 시군(구)가 조건인 공고"처럼 시도 아래 지역을 묻는 질문은 (r:Region)-[:WITHIN*1..2]->(:Region {{name: '시도 정식 이름'}})로 잇는다.
+    시도 전체 공고와 시군구 공고를 함께 찾으라고 하면 시도 자신도 들어가게 *0..2로 쓴다.
 17. 행정구역이 개편·통합·분리돼 어디로 바뀌었는지 묻는 질문은 NONE이다. 개편 전후 관계는 스키마에 없고, WITHIN은 개편이 아니라 상위 지역이다.
+18. 지역 소속은 방향을 지킨다. 아래 지역이 왼쪽이다: (r:Region {{level: 'SIGUNGU'}})-[:WITHIN]->(시도), (r:Region)-[:MEMBER_OF]->(권역). 시도에는 MEMBER_OF를 쓰지 않는다.
+    '어느 시도에 속해?'는 오른쪽을, '그 시도에 있는 시군은?'과 '그 권역에 드는 시도는?'은 왼쪽을 돌려준다.
+19. 법 이름은 Concept가 아니라 ExternalLaw.name이다. 그 법이 정의하는 대상을 물으면 (k:Concept)에서 ExternalLaw까지 MATCH 한 줄로 잇고 k.name을 돌려준다.
+    별표를 물으면 LawAppendix의 title을 돌려준다.
+20. 공고를 낸(올린·공고한) 기관은 ANNOUNCED_BY, 맡아서 수행·운영·집행·주관·취급·담당하는 기관은 EXECUTED_BY다. 기관 이름은 Region이나 source_system에서 찾지 않는다.
+    [기관 이름]에 정식 이름이 있으면 그대로 쓴다. '회사'·'업체'·'기업'이라는 말만으로 대상 유형 조건을 붙이지 않는다.
 
 스키마(노드와 주요 속성):
 - Notice: notice_id, title, source_system(BIZINFO·KSTARTUP·SMES24=중소벤처24), deadline, is_open(모집 중 true), apply_status_kind, detail_url
@@ -122,9 +133,9 @@ CYPHER_SYSTEM = f"""너는 정부지원사업 공고 그래프(Neo4j)에서 질�
 질문: 이 공고랑 같은 기관에서 낸 다른 공고 있어?
 ```cypher
 MATCH (n:Notice {{notice_id: $notice_id}})-[:ANNOUNCED_BY]->(o:Organization)<-[:ANNOUNCED_BY]-(m:Notice)
-WHERE m.notice_id <> n.notice_id AND m.is_open = true AND (m.deadline IS NULL OR m.deadline >= $today)
+WHERE m.notice_id <> n.notice_id
 RETURN m.notice_id AS notice_id, m.title AS title, m.deadline AS deadline, o.name AS org
-ORDER BY m.deadline LIMIT 20
+ORDER BY m.deadline LIMIT 50
 ```
 질문: 이 공고에서 말하는 조건 용어들 법령 정의가 뭐야?
 ```cypher
@@ -139,32 +150,54 @@ LIMIT 20
 ```cypher
 MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(r:Region {{name: '경상남도'}})
 MATCH (n)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(k:Concept {{name: '예비창업자'}})
-WHERE n.is_open = true AND (n.deadline IS NULL OR n.deadline >= $today)
 RETURN DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline
-ORDER BY n.deadline LIMIT 20
+ORDER BY n.deadline LIMIT 50
 ```
 질문: 청년이 대상인 수출 분야 공고 있어?
 ```cypher
 MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(k:Concept {{name: '청년'}})
 MATCH (n)-[:IN_SUPPORT_CATEGORY]->(s:SupportCategory {{name: '수출'}})
-WHERE n.is_open = true AND (n.deadline IS NULL OR n.deadline >= $today)
 RETURN DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline
-ORDER BY n.deadline LIMIT 20
+ORDER BY n.deadline LIMIT 50
 ```
 질문: 중소기업기본법을 근거로 하는 공고 알려줘
 ```cypher
 MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(:Concept)
       -[:IS_A*0..2]->(:Concept)-[:DEFINED_BY]->(:Definition)-[:CITES_LAW]->(x)-[:PART_OF]->(l:ExternalLaw {{name: '중소기업기본법'}})
-WHERE n.is_open = true AND (n.deadline IS NULL OR n.deadline >= $today)
 RETURN DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline
-ORDER BY n.deadline LIMIT 20
+ORDER BY n.deadline LIMIT 50
 ```
 질문: 전라남도 안의 시군이 지역 조건인 모집 공고
 ```cypher
 MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(r:Region)-[:WITHIN*1..2]->(:Region {{name: '전라남도'}})
-WHERE n.is_open = true AND (n.deadline IS NULL OR n.deadline >= $today)
 RETURN DISTINCT n.notice_id AS notice_id, n.title AS title, r.full_name AS region, n.deadline AS deadline
-ORDER BY n.deadline LIMIT 20
+ORDER BY n.deadline LIMIT 50
+```
+질문: 환경부가 공고한 것 중에 포항 업체가 대상인 거
+```cypher
+MATCH (n:Notice)-[:ANNOUNCED_BY]->(o:Organization {{name: '기후에너지환경부'}})
+MATCH (n)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(r:Region {{name: '포항시'}})
+RETURN DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline
+ORDER BY n.deadline LIMIT 50
+```
+질문: 전북 중소기업 대상 공고, 도 전체로 나온 것과 시군으로 나온 것 모두
+```cypher
+MATCH (n:Notice)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(r:Region)-[:WITHIN*0..2]->(:Region {{name: '전북특별자치도'}})
+MATCH (n)-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->(k:Concept {{name: '중소기업'}})
+RETURN DISTINCT n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline
+ORDER BY n.deadline LIMIT 50
+```
+질문: 충청권에는 어떤 시도가 들어가?
+```cypher
+MATCH (r:Region)-[:MEMBER_OF]->(:Region {{name: '충청권'}})
+RETURN DISTINCT r.name AS region
+LIMIT 20
+```
+질문: 협동조합 기본법이 정의하는 기업 종류는?
+```cypher
+MATCH (k:Concept)-[:DEFINED_BY]->(:Definition)-[:CITES_LAW]->(x)-[:PART_OF]->(:ExternalLaw {{name: '협동조합 기본법'}})
+RETURN DISTINCT k.name AS concept
+LIMIT 20
 ```
 질문: 조회수 많은 공고 순서대로 보여줘(조회수는 스키마에 없다)
 NONE
@@ -264,15 +297,19 @@ _PROJECTION = re.compile(
 )
 _COUNT_PROJECTION = re.compile(
     r"\s*(?:DISTINCT\s+)?count\(\s*(?:DISTINCT\s+)?(?:\*|"
-    r"[A-Za-z_]\w*\.[A-Za-z_]\w*)\s*\)"
+    r"(?P<var>[A-Za-z_]\w*)(?:\.[A-Za-z_]\w*)?)\s*\)"
     r"(?:\s+AS\s+(?P<alias>[A-Za-z_]\w*))?\s*", re.IGNORECASE
 )
+
+
+# 글자·숫자 값만 늘어놓은 목록(IN ['가', '나']). 문자열은 이미 빈칸으로 가려져 있다. 변수나 식이 하나라도 있으면 맞지 않는다
+_IN_LITERALS = re.compile(r"\bIN\s*\[[\s,\d]*\]", re.IGNORECASE)
 
 
 def authorize_public_cypher(query: str) -> tuple[bool, str, frozenset[str]]:
     """Fail-closed allowlist for public graph reads; returns the exact output keys."""
     masked = STRING_LIT.sub(lambda m: " " * len(m.group()), query or "")
-    if re.search(r"\b[A-Za-z_]\w*\s*\[[^\]]*\]", masked):
+    if re.search(r"\b[A-Za-z_]\w*\s*\[[^\]]*\]", _IN_LITERALS.sub(" ", masked)):
         return False, "PUBLIC_DYNAMIC_PROPERTY_DENIED", frozenset()
     if re.search(r"\b[A-Za-z_]\w*\s*\{\s*\.", masked):
         return False, "PUBLIC_MAP_PROJECTION_DENIED", frozenset()
@@ -395,6 +432,8 @@ def authorize_public_cypher(query: str) -> tuple[bool, str, frozenset[str]]:
                 return False, "PUBLIC_RETURN_TARGET_UNRESOLVED", frozenset()
             output_keys.add(match.group("alias") or f"{match.group('var')}.{match.group('prop')}")
         elif count:
+            if count.group("var") and count.group("var") not in labels_by_var:
+                return False, "PUBLIC_RETURN_TARGET_UNRESOLVED", frozenset()
             output_keys.add(count.group("alias") or "count(*)")
         else:
             return False, "PUBLIC_RETURN_EXPRESSION_DENIED", frozenset()
@@ -510,6 +549,56 @@ def fix_category_dots(q: str) -> str:
     """SupportCategory 이름의 가운뎃점을 그래프 표기(ㆍ)로 맞춘다. 모델이 '융자·보증'처럼 다른 점을 써서 0건이 나던 것(v0.9).
     Concept 이름(바이오·헬스 등)은 ·를 쓰므로 SupportCategory {name: '…'} 안만 바꾼다."""
     return _CATEGORY_NAME.sub(lambda m: m.group(1) + re.sub(r"[·‧・•∙]", "ㆍ", m.group(2)) + m.group(3), q)
+
+
+_REGION_NAME = re.compile(r"(:\s*Region\s*\{[^{}]*?)\bname(\s*:\s*'[^']*\S\s+\S[^']*')")
+_ORG_NAME = re.compile(r"(:\s*Organization\s*\{\s*name\s*:\s*')([^'\\]*)(')")
+_ORG_VAR = re.compile(r"\(\s*([A-Za-z_]\w*)\s*:\s*Organization\b")
+_ORDER_BY = re.compile(r"\bORDER\s+BY\s+(.*?)(?=\bLIMIT\b|\bSKIP\b|$)", re.IGNORECASE | re.DOTALL)
+
+
+def fix_region_names(q: str) -> str:
+    """'서울특별시 중구'처럼 상위 지역까지 붙은 이름은 name이 아니라 full_name에 있다."""
+    q = _REGION_NAME.sub(r"\1full_name\2", q)
+    for var in set(re.findall(r"\(\s*([A-Za-z_]\w*)\s*:\s*Region\b", q)):
+        q = re.sub(rf"\b{var}\.name(\s*=\s*'[^']*\S\s+\S[^']*')", rf"{var}.full_name\1", q)
+    if "HAS_CONDITION" in q:  # 2026-07 통합 뒤 공고 조건은 새 이름에만 걸려 있다. 같은 시군구라 뜻이 바뀌지 않는다(시도 전체는 바꾸지 않는다)
+        q = re.sub(r"(full_name\s*[:=]\s*')(?:광주광역시|전라남도)(\s+\S)", r"\1전남광주통합특별시\2", q)
+    return q
+
+
+def fix_org_names(q: str, resolve) -> str:
+    """기관 이름 값을 그래프 표기로 맞춘다. CONTAINS로 찾은 줄임말도 정식 이름으로 바꾼다(코트라 → 대한무역투자진흥공사)."""
+    def name(value: str) -> str:
+        new = resolve(value)
+        return value if "'" in new or "\\" in new else new
+
+    q = _ORG_NAME.sub(lambda m: m[1] + name(m[2]) + m[3], q)
+    for var in set(_ORG_VAR.findall(q)):
+        q = re.sub(rf"(\b{var}\.name\s*(?:=|CONTAINS|STARTS\s+WITH)\s*')([^'\\]*)(')", lambda m: m[1] + name(m[2]) + m[3], q, flags=re.IGNORECASE)
+    return q
+
+
+def count_distinct_notices(q: str) -> str:
+    """공고 하나가 조건 여러 개로 걸리면 count(n)이 같은 공고를 여러 번 센다. 공고 수는 서로 다른 공고로 센다."""
+    for var in set(re.findall(r"\(\s*([A-Za-z_]\w*)\s*:\s*Notice\b", q)):
+        q = re.sub(rf"\bcount\s*\(\s*{var}(\.notice_id)?\s*\)", rf"count(DISTINCT {var}\1)", q, flags=re.IGNORECASE)
+    return q
+
+
+def drop_invalid_order(q: str) -> str:
+    """RETURN DISTINCT가 돌려주지 않는 값으로 정렬하면 Neo4j가 실행을 거부한다. 그 정렬만 뺀다."""
+    masked = STRING_LIT.sub(lambda m: " " * len(m.group()), q)
+    rets = list(RETURNS.finditer(masked))
+    if not rets or not re.match(r"\s*DISTINCT\b", masked[rets[-1].end():], re.IGNORECASE):
+        return q
+    order = _ORDER_BY.search(masked, rets[-1].end())
+    if order is None:
+        return q
+    head = masked[rets[-1].end():order.start()]
+    keys = {re.sub(r"\s+(ASC|DESC)\s*$", "", x.strip(), flags=re.IGNORECASE) for x in _split_top(order.group(1))}
+    shown = {x.strip() for x in re.split(r"\bAS\b|,|\bDISTINCT\b", head, flags=re.IGNORECASE)}
+    return q if keys <= shown else q[:order.start()] + q[order.end():]
 
 
 def extract_cypher(text: str) -> str:
@@ -650,10 +739,16 @@ class CypherState(TypedDict, total=False):
     tools_used: Annotated[list[str], operator.add]
 
 
+# 모델 서버 한도(입력+출력 4,096토큰)에 답이 들어갈 자리를 남긴다. 화면은 질문을 1,000자까지 받는다
+MAX_QUESTION = 300
+
+
 def _messages(s: CypherState) -> list[dict]:
     ctx = ("[상황] 사용자가 공고 상세를 보고 있음. 그 공고는 $notice_id로 가리킨다." if s.get("notice_id")
            else "[상황] 보고 있는 공고 없음. $notice_id를 쓰지 않는다.")
-    user = f"{ctx}\n[상황] 마감 공고 포함 설정: {'켜짐' if s.get('include_closed') else '꺼짐'}.\n질문: {s.get('question', '')}"
+    user = f"{ctx}\n[상황] 마감 공고 포함 설정: {'켜짐' if s.get('include_closed') else '꺼짐'}.\n질문: {(s.get('question') or '')[:MAX_QUESTION]}"
+    if orgs := find_orgs(s.get("question", "")):
+        user += "\n[기관 이름] " + ", ".join(f"'{a}' = 기관 '{b}'" for a, b in orgs.items())
     if s.get("reject"):
         user += f"\n\n이전 쿼리가 검사에서 거부됨(사유: {s['reject']}). 규칙에 맞게 다시 쓰거나, 조회로 답할 수 없으면 NONE만 출력한다."
     return [{"role": "system", "content": CYPHER_SYSTEM}, {"role": "user", "content": user}]
@@ -661,6 +756,12 @@ def _messages(s: CypherState) -> list[dict]:
 
 def build_text2cypher(router: LLMRouter | None, graph: Any):
     """router: 모델 라우터(extract 역할). graph: read_cypher(query, params)를 가진 저장소(Neo4jGraphRepository)."""
+    org_names = OrgNames(graph)
+
+    async def normalize(q: str) -> str:
+        """모델이 고른 뜻은 그대로 두고 표기만 그래프에 맞춘다."""
+        q = count_distinct_notices(drop_invalid_order(fix_region_names(fix_category_dots(q))))
+        return await asyncio.to_thread(fix_org_names, q, org_names.resolve) if "Organization" in q else q
 
     async def n_generate(s: CypherState) -> dict:
         n = s.get("attempts", 0) + 1
@@ -671,7 +772,7 @@ def build_text2cypher(router: LLMRouter | None, graph: Any):
         except (AllProvidersFailed, LLMError) as e:
             log.warning("text2cypher generate failed: %s", type(e).__name__)
             return {"attempts": n, "raw": "", "outcome": "degraded", "reason_code": "SERVICE_DEGRADED", "tools_used": ["generate_cypher"]}
-        return {"attempts": n, "raw": fix_category_dots(extract_cypher(c.text)), "provider": c.provider, "tools_used": ["generate_cypher"]}
+        return {"attempts": n, "raw": await normalize(extract_cypher(c.text)), "provider": c.provider, "tools_used": ["generate_cypher"]}
 
     async def n_validate(s: CypherState) -> dict:
         params = ({"notice_id"} if s.get("notice_id") else set()) | {"today"}
