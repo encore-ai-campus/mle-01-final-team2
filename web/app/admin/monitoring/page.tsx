@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import StatusScreen from "@/components/StatusScreen";
 import { apiFetch } from "@/lib/auth";
-import { caughtMessage, SOURCE, VERDICT, errorMessage } from "@/lib/labels";
+import { caughtMessage, SOURCE, errorMessage, verdictView } from "@/lib/labels";
 import AdminNav from "@/components/AdminNav";
 
 type Route = { method: string; route: string; requests: number; errors_4xx: number; errors_5xx: number; p50_ms: number | null; p95_ms: number | null; avg_ms: number | null };
@@ -30,7 +30,9 @@ type Mon = {
 
 const REFRESH_MS = 30_000;
 const DOC_URL = "https://github.com/encore-ai-campus/mle-01-final-team2/blob/main/docs/guides/GUIDE_%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81_v0.1.md";
-const VERDICT_CLASS: Record<string, string> = { ELIGIBLE: "ELIGIBLE", NOT_ELIGIBLE: "NOT_ELIGIBLE", NEEDS_CHECK: "NEEDS_CHECK" };
+// 화면(공고 찾기)과 같은 네 구분, 같은 순서. 서버는 기본 조건 충족을 BASIC_MET으로 따로 센다(2026-12-28)
+const VERDICT_ORDER = ["ELIGIBLE", "BASIC_MET", "NEEDS_CHECK", "NOT_ELIGIBLE"];
+const verdictOf = (k: string) => (k === "BASIC_MET" ? verdictView("NEEDS_CHECK", true) : verdictView(k));
 
 const n = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString());
 const msText = (x: number | null | undefined) => (x == null ? "—" : x >= 1000 ? `${(x / 1000).toFixed(2)}초` : `${Math.round(x)}ms`);
@@ -237,10 +239,10 @@ export default function MonitoringPage() {
               ) : (
                 <table>
                   <tbody>
-                    {Object.entries(data.verdicts).map(([k, v]) => (
+                    {VERDICT_ORDER.map((k) => [k, data.verdicts[k] ?? 0] as const).map(([k, v]) => (
                       <tr key={k}>
                         <th>
-                          <span className={`badge ${VERDICT_CLASS[k] ?? ""}`}>{VERDICT[k] ?? k}</span>
+                          <span className={`badge ${verdictOf(k).key}`}>{verdictOf(k).text}</span>
                         </th>
                         <td style={{ whiteSpace: "nowrap" }}>
                           <Bar value={v} max={verdictTotal} />

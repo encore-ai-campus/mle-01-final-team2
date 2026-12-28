@@ -57,7 +57,7 @@ def result(base: dict, judge, prof, facts: tuple = (False, [], [])) -> dict:
         conds.append(CondResult(f"auto:{n}", LABEL.get(c["attribute"], c["attribute"]), status, "soft" if alone else "hard", reason, c["evidence"] or (c["reason"] if alone else ""), c["path"]))
     if v in (at.BASIC, at.ASK) and not any(c.status != SAT for c in conds):  # 읽을 때마다 달랐거나 제목 지역이 다른 경우
         text = why[0] if why else "신청 대상을 공고에서 확인"
-        region = text == at.TITLE_NOTE
+        region = at.TITLE_REGION in text
         conds.append(CondResult("auto:note", "region" if region else LABEL["other"], UNK, "soft" if v == at.BASIC else "hard",
                                 f"{UNSUPPORTED_REASON_PREFIX}: 직접 확인" if v == at.BASIC else text, text))
     out, good, gaps = facts

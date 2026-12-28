@@ -47,7 +47,7 @@ def eligibility(req: EligibilityRequest, request: Request, service: EligibilityS
                            "verdicts": dict(Counter(str(r.verdict) for r in res.results))})
     metrics = getattr(request.app.state, "metrics", None)
     if metrics is not None:
-        metrics.count_verdicts(r.verdict for r in res.results)
+        metrics.count_verdicts("BASIC_MET" if r.verdict == "NEEDS_CHECK" and r.basic_met else r.verdict for r in res.results)
     return res.model_copy(update={"meta": meta, "evaluation_id": ev.evaluation_id})
 
 

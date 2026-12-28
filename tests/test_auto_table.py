@@ -233,3 +233,22 @@ def test_registered_business_only_rejects_a_pre_founder(when):
 ])
 def test_registration_wording_that_leaves_room_never_rejects_a_pre_founder(text, quote):
     assert verdict(text, table([c("other", quote, when="formality")]), pre_founder=True) != "미충족"
+
+
+@pytest.mark.parametrize("where,says,missing", [
+    ("서울특별시", "시·군·구까지 입력", {"region_detail"}), (None, "소재지 미입력", {"region"}),
+    ("서울특별시 강남구", "사업장 지역과 다름", set()), ("부산광역시", "사업장 지역과 다름", set())])
+def test_title_region_note_says_what_to_do(where, says, missing):
+    """서울 전체로 넣었는데 '[서울] 노원구' 공고에 '지역과 다름'이라고 나왔다(2026-12-28). 판정(확인 필요)은 그대로다."""
+    from api.services.auto_table_verdict import result
+    from tools.graphrag.evaluator import missing_inputs
+
+    text, title = "청년가게 운영 희망 기업", "[서울] 노원구 2026년 청년가게 모집"
+    row = {"notice_id": "T1", "source_text": text, "source_hash": source_hash(text), "source_field": "target", "notice_meta": {"title": title}}
+    p = Profile(region=resolve_region(where)[0] if where else None, business_age_years=3)
+    base = {"notice_id": "T1", "verdict": "NEEDS_CHECK", "conditions": []}
+    for t in (table([c("other", text)]), table([c("region", "노원구", ["서울특별시 노원구"])])):  # 제목만 있는 경우, 제목에서 지역을 옮긴 경우
+        r = result(base, at.Judge(row, [t] * 3, date(2026, 12, 24)), p)
+        got = [x for x in r["conditions"] if x.attribute == "region"]
+        assert r["verdict"] == "NEEDS_CHECK" and len(got) == 1 and says in got[0].reason and at.TITLE_REGION in got[0].reason
+        assert missing_inputs(r) == missing

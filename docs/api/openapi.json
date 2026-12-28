@@ -6510,7 +6510,7 @@
    "Observability": {
     "properties": {
      "gpu_running": {
-      "description": "아직 연결하지 않아 늘 null",
+      "description": "재지 않아 늘 null. 모델 연결 상태는 GET /health/llm",
       "title": "Gpu Running",
       "type": "null"
      },

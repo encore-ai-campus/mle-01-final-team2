@@ -114,7 +114,7 @@ def people() -> dict:
 def why_open(looks: list, title_note: str) -> str:
     """확인 필요로 남은 까닭 하나. 앞의 것이 먼저다."""
     asked = [x for x in looks if x[0] == "확인필요"]
-    if any(title_note in x[1] for x in asked):
+    if any(title_note in w for x in asked for w in x[1]):
         return "지역이 제목에만 있음"
     if any(x[1] == ["신청 대상을 읽지 못함"] for x in asked):
         return "신청 대상을 읽지 못함"
@@ -127,7 +127,7 @@ def why_open(looks: list, title_note: str) -> str:
 
 def share(tables: Path, today: date) -> dict:
     """신청자마다 네 구분의 수와 확인 필요로 남은 까닭. 신청 양식 항목은 넣지 않고 표만 센다."""
-    from tools.auto_table import TITLE_NOTE, judges
+    from tools.auto_table import TITLE_REGION, judges
 
     rows = read_jsonl(tables)
     js, failed = judges(rows, today)
@@ -137,7 +137,7 @@ def share(tables: Path, today: date) -> dict:
         out[name] = {"n": len(rows), "failed": failed, **Counter(v for v, _, _ in got.values()),
                      "auto_rate": sum(v != "확인필요" for v, _, _ in got.values()) / len(rows),
                      "auto_rate_by_source": {s: sum(got[i][0] != "확인필요" for i in got if i.startswith(s)) / max(1, sum(r["notice_id"].startswith(s) for r in rows)) for s in ("BIZINFO", "KSTARTUP")},
-                     "why": dict(Counter(why_open(x, TITLE_NOTE) for v, _, x in got.values() if v == "확인필요").most_common())}
+                     "why": dict(Counter(why_open(x, TITLE_REGION) for v, _, x in got.values() if v == "확인필요").most_common())}
     return out
 
 
