@@ -18,11 +18,15 @@
   "신청 가능한 공고 찾아주고 신청 방법도 알려줘"가 같은 이유로 막히던 것을 고친다(2026-12-24, 팀 검토 전)
 - 주제가 있어도 '내 조건에 맞는 … 찾고 신청 방법도'처럼 부탁하는 문장이면 주제 낱말만 남긴다. "내 조건에 맞는 수출 지원사업 찾고
   신청 방법도 알려줘"는 '수출'로만 덮음을 잰다. 낱말만 적은 질의("개인 이사 비용 지원")는 예전 그대로다(2026-12-24, 팀 검토 전)
+- 신청자를 설명하는 말(시·군·구, 업력, 기업 유형)도 주제가 아니다(`topic_words`, 2026-12-28, 팀 검토 전). "서울 마포구 3년차 소상공인이
+  받을 수 있는 지원사업 찾아줘"가 '마포구 3년차 소상공인이'라는 주제로 읽혀 막히던 것을 고친다. 이 말을 뺀 덮음과 빼기 전 덮음 중
+  큰 쪽을 쓰므로 막힘이 풀리기만 하고 새로 막히는 질문은 없다. 검색에 쓰는 낱말(`core_query`)은 그대로다
 """
 from __future__ import annotations
 
 import os
 import re
+from functools import lru_cache
 
 COV_MIN_HYBRID = 0.40
 DENSE_MIN = 0.47  # 2026-12-21 ft-nat 임베딩 재측정(위 설명). 예전 OpenAI 임베딩 때 0.65
@@ -93,10 +97,36 @@ def core_query(question: str) -> str:
     return " ".join(out)
 
 
+_JOSA = r"(?:인데요?|이고|이며|이에요|예요|이야|입니다|에서|에게|으로|이|가|은|는|을|를|의|에|도|로|인)?"
+# 신청자를 설명하는 말. 이런 말은 판정이 쓰는 조건이지 찾는 주제가 아니다
+_APPLICANT = re.compile(
+    rf"^(?:(?:소상공인|소공인|자영업자?|개인사업자|법인사업자|사업자|(?:예비|초기|재)?창업(?:자|기업)|스타트업|(?:중소|중견|소|벤처|여성|창업|1인)기업|대표자?|청년){_JOSA}"
+    r"|\d+(?:년|년차|개월|살|세|명|인)\S{0,3}|된\S{0,3}|지|째|차|차인데|사는|(?:창업|개업|설립)(?:한|하고|했)\S*|(?:운영|거주|위치|소재)(?:하는|하고|한|중)?)$")
+
+
+@lru_cache(maxsize=1)
+def _district() -> re.Pattern:
+    """시·군·구 이름(마포구·수원시·수원). 낱말 모양으로 짐작하면 '전시'·'가구'를 지우므로 행정구역 표의 이름만 쓴다."""
+    from .regions import RegionGraph
+
+    names = {n["name"].split()[-1] for n in RegionGraph().nodes.values() if n.get("level") in ("SIGUNGU", "GU")}
+    short = {n[:-1] for n in names if len(n) >= 3 and n[-1] in "시군"}  # "수원에서". '고양이'가 고양시로 읽히지 않게 조사는 장소에 붙는 것만
+    return re.compile(rf"^(?:(?:{'|'.join(names)}){_JOSA}|(?:{'|'.join(short)})(?:에서|에|의)?)$")
+
+
+def topic_words(question: str) -> str:
+    """질문에서 신청자를 설명하는 말까지 뺀 주제 낱말. 없으면 빈 문자열(맞는 것을 찾아 달라는 말뿐이다)."""
+    rest = [w for w in core_query(question).split() if not (_APPLICANT.match(w) or _district().match(w))]
+    return "" if all(_NO_TOPIC.match(w) for w in rest) else " ".join(rest)
+
+
 def coverage(bm25, question: str, allowed: set[str] | None = None) -> float | None:
-    """내용 낱말로 잰 BM25 덮음. 내용 낱말이 없으면 None(막지 않는다)."""
+    """내용 낱말로 잰 BM25 덮음. 주제 낱말이 없으면 None(막지 않는다)."""
+    topic = topic_words(question)
+    if not topic:
+        return None
     core = core_query(question)
-    return bm25.coverage(core, allowed) if core else None
+    return max(bm25.coverage(x, allowed) for x in {core, topic})
 
 
 def enabled() -> bool:
