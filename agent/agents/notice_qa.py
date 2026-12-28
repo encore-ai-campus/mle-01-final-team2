@@ -1103,10 +1103,15 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         search_query = (expand_search_query(query)
                         if intent_expansion and getattr(retriever, "dense_ready", None) is False else prep_search_query(query))
         scope = s.get("notice_ids")
+        scoped_ids = list(dict.fromkeys(scope or []))
+        multi_scope = len(scoped_ids) > 1
         allowed = set(scope) if scope else (None if s.get("include_closed") else open_ids())
         search_started = time.perf_counter()
         try:
-            res = await asyncio.to_thread(retriever.search_detailed, search_query, allowed, RERANK_POOL if reranker else TOP_K)
+            search_top = RERANK_POOL if reranker else TOP_K
+            if multi_scope:
+                search_top = max(search_top, TOP_K * len(scoped_ids))
+            res = await asyncio.to_thread(retriever.search_detailed, search_query, allowed, search_top)
         except Exception as e:  # noqa: BLE001 - 검색 장애: 근거 없이 답하지 않는다
             elapsed_ms = round((time.perf_counter() - search_started) * 1000, 2)
             _emit("retrieval", agent="notice_qa", query=search_query, rewritten=s.get("rewrites", 0) > 0,
@@ -1117,6 +1122,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     "tools_used": ["retrieve"], **noted}
         screened = dict(s.get("screened_chunks", {}))
         hits, flagged = rail_hits(res["hits"])
+        if multi_scope:
+            # Fetch a wider shared pool, then reserve one slot per in-scope notice before reranking or grading.
+            hits = _diverse(hits, TOP_K)
         survivors = {h["chunk"]["chunk_id"]: h["chunk"] for h in hits}
         for raw in res["hits"]:
             cid = raw["chunk"]["chunk_id"]
