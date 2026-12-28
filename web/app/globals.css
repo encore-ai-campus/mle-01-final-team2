@@ -178,6 +178,8 @@ tbody tr:hover td { background: var(--bg-soft); }
 form h2 { margin-top: 20px; margin-bottom: 10px; font-size: var(--fs-md); }
 form h2:first-child { margin-top: 0; }
 label .field-hint { font-size: var(--fs-xs); line-height: 1.45; font-weight: 400; }
+label.own-model { flex-direction: row; align-items: center; gap: 8px; margin-top: 8px; color: var(--text); font-size: 13px; font-weight: 400; cursor: pointer; }
+label.own-model input { flex: 0 0 auto; width: auto; margin: 0; }
 label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 14px; font-weight: 500; }
 details { margin-top: 10px; }
 details summary { cursor: pointer; }

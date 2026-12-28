@@ -29,6 +29,8 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, field_validator
 
+from agent.llm import own_models_only
+
 from ..core import cost
 from ..core.errors import api_error
 from ..dependencies import cleaned_raw, get_form_store, get_llm_router
@@ -84,6 +86,7 @@ class DraftRequest(BaseModel):
     examples: bool = Field(True, description="조건·회사 정보로 못 채운 빈칸에 공고에 맞춘 작성 예시(EXAMPLE)를 넣는다")
     extra_fields: list[UploadedField] = Field(default_factory=list, max_length=60,
                                               description="fill-preview가 양식에서 더 찾은 칸(항목 목록이 놓친 칸, 2026-12-16)")
+    own_model_only: bool = Field(False, description="우리 모델만 쓰기. 켜면 외부 모델(OpenAI)로 보내지 않는다")
     review: bool = Field(True, description="검토 모델로 규칙 결과를 고친다. 양식 화면을 처음 띄울 때는 끈다(속도)")
 
     @field_validator("company_facts")
@@ -142,7 +145,7 @@ async def draft(req: DraftRequest, request: Request, user: CurrentUser = Depends
                 llm=Depends(get_llm_router), notice_context: Callable[[str], dict] = Depends(get_notice_context)) -> dict:
     form = _prepare(req, user, store, [])
     profile = req.profile.model_dump(mode="json", exclude_none=True)
-    with cost.track(request.app, "draft"):
+    with cost.track(request.app, "draft"), own_models_only(req.own_model_only):
         return await generate_draft(notice=notice_context(req.notice_id), form=form, profile=profile, facts=req.company_facts, llm=llm,
                                     examples=req.examples, review=req.review)
 
@@ -154,7 +157,7 @@ async def polish(req: PolishRequest, request: Request, user: CurrentUser = Depen
     notice = cleaned_raw().get(req.notice_id) or {}
     profile = req.profile.model_dump(mode="json", exclude_none=True)
     try:
-        with cost.track(request.app, "draft_polish"):
+        with cost.track(request.app, "draft_polish"), own_models_only(req.own_model_only):
             return await polish_field(notice=notice, form=form, field_id=req.field_id, profile=profile, facts=req.company_facts,
                                       current_text=req.current_text, instruction=req.instruction, llm=llm)
     except KeyError:
@@ -167,7 +170,7 @@ async def example(req: ExampleRequest, request: Request, user: CurrentUser = Dep
     form = _prepare(req, user, store, [])
     profile = req.profile.model_dump(mode="json", exclude_none=True)
     try:
-        with cost.track(request.app, "draft_example"):
+        with cost.track(request.app, "draft_example"), own_models_only(req.own_model_only):
             return await example_field(notice=notice_context(req.notice_id), form=form, field_id=req.field_id, profile=profile,
                                        facts=req.company_facts, llm=llm)
     except KeyError:

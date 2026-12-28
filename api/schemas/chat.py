@@ -43,6 +43,8 @@ class ChatRequest(BaseModel):
         default_factory=list,
         description=f"앞 대화(오래된 것부터). 최근 {HISTORY_TURNS}개 메시지(3턴)만, 메시지당 {HISTORY_TEXT}자까지 쓴다. 사용자 턴에도 입력 가드를 걸어 걸린 턴은 버린다. "
                     "계획·경로 결정, 지시어 해소('그 공고'), 공고 질의 재작성에만 쓴다")
+    own_model_only: bool = Field(
+        default=False, description="우리 모델만 쓰기. 켜면 우리 모델이 답하지 못해도 외부 모델(OpenAI)로 보내지 않는다")
     last_notice_ids: list[str] = Field(
         default_factory=list, description="앞 답변이 가리킨 공고 id(인용·판정 순). '그 공고'·'거기' 같은 지시어를 이 공고로 푼다")
 

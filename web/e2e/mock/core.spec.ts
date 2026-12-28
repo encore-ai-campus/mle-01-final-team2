@@ -134,3 +134,30 @@ test("M09 판정 서버 장애면 안내가 나오고 다시 시도하면 결과
   await page.getByRole("button", { name: "다시 시도" }).click();
   await expect(noticeCard(page, TITLE)).toBeVisible();
 });
+
+test("M10 우리 모델만 쓰기를 켜면 챗봇과 신청서 요청에 실리고 다시 열어도 남는다", async ({ page }, info) => {
+  const bodies: Record<string, unknown>[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && ["/api/chat", "/api/applications/draft"].includes(new URL(r.url()).pathname)) bodies.push(r.postDataJSON());
+  });
+  await page.goto("/chat");
+  const own = page.getByRole("switch", { name: /우리 모델만 쓰기/ });
+  await expect(own).not.toBeChecked();
+  await ask(page, page, "모델 장애 시험");
+  await expect(page.getByText(/OpenAI로 다시 시도하지 않았습니다/)).toHaveCount(0);
+  await own.check();
+  await ask(page, page, "모델 장애 시험 다시");
+  await expect(page.getByText(/OpenAI로 다시 시도하지 않았습니다/)).toBeVisible();
+  expect(bodies.map((b) => b.own_model_only)).toEqual([false, true]);
+  await shot(page, info, "own-model-chat");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await shot(page, info, "own-model-chat-mobile");
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  await page.goto(`/apply/${encodeURIComponent("KSTARTUP:E2E001")}`);
+  await page.getByLabel("양식 파일 고르기").setInputFiles(FORM);
+  await expect(page.getByRole("heading", { level: 2, name: /2\. 작성/ })).toBeVisible();
+  await expect(page.getByRole("switch", { name: /우리 모델만 쓰기/ }).first()).toBeChecked();
+  expect(bodies.at(-1)?.own_model_only).toBe(true);
+  await shot(page, info, "own-model-draft");
+});

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import ChatResult from "@/components/ChatResult";
 import Gaki, { type GakiMood } from "@/components/Gaki";
+import OwnModelSwitch from "@/components/OwnModelSwitch";
 import RegionSelect from "@/components/RegionSelect";
 import { CHAT_RESET_EVENT, chatContext, clearTurns, loadTurns, saveTurns, streamChat, watchChatOwner, type AgentMode, type ChatBody, type StoredTurn } from "@/lib/chat";
 import { archiveThread, getThread } from "@/lib/chatHistory";
@@ -511,6 +512,7 @@ export default function ChatPanel({
             </button>
           )}
         </div>
+        <OwnModelSwitch note="질문을 OpenAI로 보내지 않아요" />
         <div className="muted composer-hint" title={PII_WARNING}>
           사업자번호·주민번호·연락처는 넣지 마세요 · 참고용 안내이며 최종 판단은 공고 원문과 주관 기관이 해요
         </div>

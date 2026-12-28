@@ -2,6 +2,7 @@
 import { readSse, type AgentEvent } from "@/lib/sse";
 import { errorMessage, s } from "@/lib/labels";
 import { apiFetch, supabase } from "@/lib/auth";
+import { ownModelOnly } from "@/lib/ownModel";
 import { clearProfile, type toApiProfile } from "@/lib/profile";
 
 export type AgentMode = "auto" | "eligibility" | "notice_qa" | "definition";
@@ -57,7 +58,7 @@ export async function streamChat(body: ChatBody, onEvent: (e: AgentEvent) => voi
     const res = await apiFetch("/api/chat", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, own_model_only: ownModelOnly() }), // 챗봇과 공고 상세가 모두 이 함수로 보낸다
       signal,
     });
     if (!res.ok) return errorMessage(await res.json().catch(() => null), res.status);
