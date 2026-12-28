@@ -337,6 +337,10 @@ class Judge:
                 return REGISTERED_NOTE
             return BRANCH_NOTE if i in got and away(i) else title_note(i[1:].split("|"), p) if i[0] == "@" else i[1:] if i[0] in "?!~" else got[i].reason if i in got else i
 
+        def other_trade(i: str) -> bool:
+            """업종을 정한 문구인데 신청자의 업종을 모르거나, 넣은 업종이 거기에 드는지 분명하지 않다."""
+            return i[0] == "?" and industries.required(i[1:]) and not industries.fits((p.sme_facts or {}).get("main_industry_ksic"), p.industry_sectors, i[1:])
+
         def state(i: str) -> str:
             if i[0] == "~":
                 return WISH
@@ -346,7 +350,7 @@ class Judge:
                 return ev.SAT if home & set(i[1:].split("|")) else ev.UNK
             if i[0] in "?!":
                 moved = HOME.search(i) and clash(ev.CondResult(i, "applicant_address", ev.UNK, "hard", "", i[1:]), p)  # 대표자 주소가 다른 지역
-                if i[0] == "?" and industries.required(i[1:]) and not industries.fits((p.sme_facts or {}).get("main_industry_ksic"), p.industry_sectors, i[1:]):
+                if other_trade(i):
                     return ev.UNK  # 업종을 모르면 기본 조건 충족이 아니라 확인 필요다(사용자 결정 2026-12-28)
                 return GUIDE if i[0] == "?" and not moved else ev.UNK
             c = got.get(i)
@@ -361,7 +365,7 @@ class Judge:
 
         def shown(ns: list[int]) -> list[dict]:
             seen = {i: y for n in ns for i, y in zip(tracks[n], each[n]) if y != SKIP and (y != WISH or wished)}
-            return [{"id": i, "status": ev.UNK if y in (GUIDE, WISH) else y, "check": y in (GUIDE, WISH), "attribute": got[i].attribute if i in got else "region" if i[0] == "@" else "other",
+            return [{"id": i, "status": ev.UNK if y in (GUIDE, WISH) else y, "check": y in (GUIDE, WISH), "attribute": got[i].attribute if i in got else "region" if i[0] == "@" else "industry" if y == ev.UNK and other_trade(i) else "other",
                      "reason": note(i), "evidence": got[i].evidence if i in got else "" if i[0] == "@" else i[1:], "path": got[i].path if i in got else None} for i, y in seen.items()]
         if ev.SAT in s:
             passed = [n for n, v in enumerate(s) if v == ev.SAT]

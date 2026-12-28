@@ -14,9 +14,10 @@ test("M01 홈에서 조건을 넣어 공고를 찾고 상세로 간다", async (
   await page.goto("/");
   await page.getByRole("link", { name: "내 조건으로 공고 찾기" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "내 조건으로 공고 찾기" })).toBeVisible();
-  await fillProfile(page, { sido: "서울특별시", stage: "창업 후", age: "3", founderAge: "34", applicant: "일반기업" });
+  await fillProfile(page, { sido: "서울특별시", stage: "창업 후", age: "3", founderAge: "34", applicant: "일반기업", industry: "제조업" });
+  await shot(page, info, "form");
   const res = await submitFind(page);
-  expect(res.request().postDataJSON().profile).toMatchObject({ region: "REGION:1100000000", business_age_years: 3, founder_age: 34, pre_founder: false });
+  expect(res.request().postDataJSON().profile).toMatchObject({ region: "REGION:1100000000", business_age_years: 3, founder_age: 34, pre_founder: false, industry_sectors: ["제조업"] });
   await expect(page.getByRole("tablist", { name: "판정 결과" }).getByRole("tab", { name: /조건 충족/ }).first()).toContainText("2");
   await noticeCard(page, TITLE).getByRole("link", { name: "공고 상세" }).click();
   await expect(page.getByRole("heading", { level: 1, name: TITLE })).toBeVisible();

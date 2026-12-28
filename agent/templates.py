@@ -88,6 +88,7 @@ def profile_summary(profile: dict | None, region_name=None) -> str:
         founder = UNKNOWN
     rows.append(("대표자 나이", founder))
     rows.append(("신청 대상 유형", _join(p["applicant_type"]) if _filled(p.get("applicant_type")) else UNKNOWN))
+    rows.append(("업종", _join(p["industry_sectors"]) if _filled(p.get("industry_sectors")) else UNKNOWN))
     sme = p.get("sme_status")
     if sme:
         sme_text = _SME.get(sme, str(sme))

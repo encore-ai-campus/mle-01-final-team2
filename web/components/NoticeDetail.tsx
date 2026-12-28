@@ -120,7 +120,7 @@ const LOGIC_LABEL: Record<string, string> = { AND: "모두 충족", OR: "하나�
 const TAB_LABEL: Record<DetailTab, string> = { source: "원문", verify: "조건별 검증", reasoning: "판정 과정" };
 const SME: Record<string, string> = { certified: "중소기업확인서 보유", expected: "중소기업 예정" };
 const FIELD_LABEL: Record<string, string> = { region: "지역", business_start_date: "사업 개시일", business_age_years: "업력", birth_date: "대표자 생년월일", founder_age: "대표자 나이", pre_founder: "예비창업자", sme_status: "중소기업 여부", applicant_type: "신청 대상",
-  sme_cert_valid_until: "중소기업확인서 유효기간", business_types: "사업 형태", certifications: "보유 인증", employees: "상시 근로자", revenue_krw: "매출액" };
+  sme_cert_valid_until: "중소기업확인서 유효기간", business_types: "사업 형태", certifications: "보유 인증", employees: "상시 근로자", industry_sectors: "업종", revenue_krw: "매출액" };
 const EMPTY_RUN: Run = { events: [], running: false, error: "", key: 0 };
 
 /** 자격 판정·공고 질의 한 묶음을 돌리는 훅. 새로 보내면 앞 결과를 지운다. */

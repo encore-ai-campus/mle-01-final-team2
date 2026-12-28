@@ -1256,6 +1256,7 @@ a.stat-card.main:hover { background: linear-gradient(160deg, var(--accent-soft),
 .q-row { grid-template-columns: 184px minmax(0, 1fr); }
 fieldset.q-row > legend.q-label { width: 184px; padding-top: 6px; }
 fieldset.q-row > .q-input { margin-left: 204px; }
+fieldset.plain.q-row + fieldset.plain.q-row { margin-top: 18px; } /* 신청 대상과 업종 사이 */
 details.q-more .q-row { grid-template-columns: 168px minmax(0, 1fr); }
 details.q-more .q-row.q-row-wide { grid-template-columns: 1fr; }
 @media (max-width: 600px) {

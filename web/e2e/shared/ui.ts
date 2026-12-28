@@ -1,7 +1,7 @@
 // 세 묶음(mock·live·prod)이 같이 쓰는 화면 조작. 요소는 역할과 이름으로만 찾는다.
 import { expect, type Locator, type Page, type Response, type TestInfo } from "@playwright/test";
 
-export type Profile = { sido?: string; age?: string; founderAge?: string; stage?: "창업 전(예비창업자)" | "창업 후"; applicant?: string };
+export type Profile = { sido?: string; age?: string; founderAge?: string; stage?: "창업 전(예비창업자)" | "창업 후"; applicant?: string; industry?: string };
 
 /** 내 기업 조건 칸을 채운다(공고 찾기·공고 상세 공통) */
 export async function fillProfile(root: Page | Locator, p: Profile): Promise<void> {
@@ -15,6 +15,7 @@ export async function fillProfile(root: Page | Locator, p: Profile): Promise<voi
   if (p.age) await root.getByRole("spinbutton", { name: /업력/ }).fill(p.age);
   if (p.founderAge) await root.getByRole("spinbutton", { name: /대표자 만 나이/ }).fill(p.founderAge);
   if (p.applicant) await root.getByRole("checkbox", { name: `신청 대상: ${p.applicant}`, exact: true }).check();
+  if (p.industry) await root.getByRole("checkbox", { name: `업종: ${p.industry}`, exact: true }).check();
 }
 
 /** '맞는 공고 찾기'를 누르고 판정 응답을 돌려준다 */

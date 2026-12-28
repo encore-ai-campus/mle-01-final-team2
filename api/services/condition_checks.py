@@ -21,6 +21,7 @@ FIELDS: dict[str, tuple[str | None, str | None]] = {
     "certification": ("certifications", None),
     "employee_count": ("employees", None),
     "revenue": ("revenue_krw", None),
+    "industry": ("industry_sectors", None),
 }
 
 
