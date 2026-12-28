@@ -115,7 +115,7 @@ class OpenAICompatProvider:
                  data_policy: str = "self_hosted", json_schema: bool | str = False, http_client: Any = None,
                  temperature: float | None = 0.2, max_tokens: int = 800, reasoning: bool = False,
                  reasoning_effort: str | None = None, chat_template_kwargs: dict | None = None,
-                 max_concurrency: int = 0):
+                 max_concurrency: int = 0, frequency_penalty: float | None = None):
         """chat_template_kwargs: vLLM 채팅 템플릿 인자(예: Qwen3.5 생각 모드 끄기 {"enable_thinking": false}). 자체 호스팅 vLLM에만 준다.
         reasoning=True: OpenAI 추론 모델(gpt-6-luna 등) 직접 호출용. temperature를 보내지 않고 max_completion_tokens·
         reasoning_effort를 쓴다(팀 도구들과 같은 방식). 기본값(False)은 vLLM·게이트웨이용 기존 요청 그대로다."""
@@ -128,6 +128,7 @@ class OpenAICompatProvider:
         self.json_schema, self.temperature, self.max_tokens = json_schema, temperature, max_tokens
         self.reasoning, self.reasoning_effort = reasoning, reasoning_effort
         self.chat_template_kwargs = dict(chat_template_kwargs or {})
+        self.frequency_penalty = frequency_penalty  # 같은 글자 되풀이 누르기(vllm_example). 비우면 보내지 않는다
         # 동시 요청 상한(0 = 제한 없음, 기본). 공유 RunPod 서버에 평가 부하를 덜 주려고 둔다(2026-12-15, VLLM_MAX_CONCURRENCY).
         # 스트림은 끝날 때까지 자리를 잡는다. 답변 스트림 중에 띄운 문장 점검은 스트림이 끝난 뒤 차례로 돈다(notice_qa는 스트림 중엔 기다리지 않는다).
         self._slots = asyncio.Semaphore(max_concurrency) if max_concurrency > 0 else None
@@ -147,6 +148,8 @@ class OpenAICompatProvider:
                 opts["reasoning_effort"] = self.reasoning_effort
         else:
             opts = {"temperature": self.temperature, "max_tokens": self.max_tokens}
+            if self.frequency_penalty is not None:
+                opts["frequency_penalty"] = self.frequency_penalty
         if self.chat_template_kwargs:  # guided_json 등 다른 extra_body와 합친다
             kw["extra_body"] = {**kw.get("extra_body", {}), "chat_template_kwargs": self.chat_template_kwargs}
         try:
