@@ -5,13 +5,14 @@
 import asyncio
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import yaml
 from fastapi.testclient import TestClient
 
 from agent.llm import (AllProvidersFailed, Completion, HostUnavailable, LLMOutputError, LLMRouter, TemplateProvider,
-                       llm_request_scope, own_models_only)
+                       llm_request_scope, load_router, own_models_only)
 from agent.orchestrator import build_orchestrator, run_orchestrated
 from api.dependencies import get_form_store, get_llm_router
 from api.dependencies.auth import CurrentUser, get_current_user
@@ -99,7 +100,25 @@ class RouterTest(unittest.TestCase):
         r = real_router(own_down=False)
         self.assertEqual(asyncio.run(r.generate("draft_example", MSG)).provider, "openai_default")
         with own_models_only():
-            self.assertEqual(asyncio.run(r.generate("draft_example", MSG)).provider, "vllm_primary")
+            self.assertEqual(asyncio.run(r.generate("draft_example", MSG)).provider, "vllm_example")
+
+    def test_penalty_only_on_example_provider(self):
+        env = {"VLLM_BASE_URL": "http://pod/v1", "VLLM_MODEL": "ft", "OPENAI_API_KEY": "x"}
+        r = load_router(env=env, env_file=None)
+        self.assertEqual({n: p.frequency_penalty for n, p in r.providers.items() if p.kind != "template"},
+                         {"vllm_primary": None, "vllm_notice": None, "vllm_example": 0.4, "openai_default": None})
+        self.assertEqual(r.providers["vllm_example"].model, r.providers["vllm_notice"].model)
+        sent = []
+
+        async def create(**kw):
+            sent.append(kw)
+            raise RuntimeError("stop")
+
+        for name in ("vllm_example", "vllm_notice"):
+            r.providers[name]._client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+            with self.assertRaises(RuntimeError):
+                asyncio.run(r.providers[name].generate(MSG))
+        self.assertEqual([k.get("frequency_penalty") for k in sent], [0.4, None])
 
     def test_concurrent_requests_do_not_mix(self):
         r = real_router(own_down=False)
@@ -118,7 +137,7 @@ class RouterTest(unittest.TestCase):
             return await asyncio.gather(*[one(i % 2 == 0) for i in range(10)])
 
         for on, got in asyncio.run(go()):
-            self.assertEqual(got, {"vllm_primary"} if on else {"openai_default"})
+            self.assertEqual(got, {"vllm_example"} if on else {"openai_default"})
 
     def test_inner_off_does_not_undo(self):
         r = real_router()
@@ -178,7 +197,7 @@ class DraftApiTest(unittest.TestCase):
                 r = real_router()
                 self.post(path, r, own_model_only=True, **body)
                 self.assertEqual(external_calls(r), 0)
-                self.assertGreater(r.providers["vllm_primary"].calls, 0)
+                self.assertGreater(r.providers["vllm_primary"].calls + r.providers["vllm_example"].calls, 0)
 
     def test_off_falls_back(self):
         for path, body in self.CASES:
@@ -194,7 +213,7 @@ class DraftApiTest(unittest.TestCase):
     def test_on_runaway_example_is_cut(self):
         """되풀이에 빠진 첫 시도는 끊고, 두 번째 시도의 답을 쓴다."""
         r = real_router(own_down=False)
-        p, normal = r.providers["vllm_primary"], r.providers["vllm_primary"].generate
+        p, normal = r.providers["vllm_example"], r.providers["vllm_example"].generate
 
         async def generate(messages, schema=None):
             if p.calls == 0:

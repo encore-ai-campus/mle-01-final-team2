@@ -700,6 +700,8 @@ def load_router(config_path: str | Path | None = None, env: Mapping[str, str] | 
             if p.get("chat_template_kwargs") and data_policy == "self_hosted":  # 외부 API(게이트웨이·OpenAI)는 모르는 인자를 거절한다
                 extra["chat_template_kwargs"] = p["chat_template_kwargs"]
             if data_policy == "self_hosted":  # 자체 호스팅(vLLM) 동시 요청 상한. 비우면 제한 없음(운영 기본)
+                if p.get("frequency_penalty") is not None:
+                    extra["frequency_penalty"] = float(p["frequency_penalty"])
                 extra["max_concurrency"] = int(env.get("VLLM_MAX_CONCURRENCY", "") or 0)
             providers[name] = OpenAICompatProvider(
                 name, base_url=base_url, model=model, api_key=api_key, timeout_s=timeout,

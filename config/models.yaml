@@ -74,6 +74,23 @@ providers:
     capabilities:
       json_schema: false
     structured_output_env: VLLM_STRUCTURED_OUTPUT
+  vllm_example:
+    # 신청서 AI 예시 전용(2026-12-28). vllm_notice와 같은 기본 9B이고 되풀이 억제만 더했다.
+    # 조건 추출용 어댑터는 '○○○…'를 끝없이 되풀이하는 칸이 많다. 측정: docs/evaluation/EVAL_신청서예시_우리모델_20261228.md
+    type: openai_compat
+    base_url_env: VLLM_BASE_URL
+    model: Qwen/Qwen3.5-9B
+    model_env: VLLM_NOTICE_MODEL
+    api_key_env: VLLM_API_KEY
+    timeout_s_env: VLLM_TIMEOUT_S
+    data_policy: self_hosted
+    data_policy_env: VLLM_DATA_POLICY
+    frequency_penalty: 0.4
+    chat_template_kwargs:
+      enable_thinking: false
+    capabilities:
+      json_schema: false
+    structured_output_env: VLLM_STRUCTURED_OUTPUT
   rule_template:
     type: template                    # 모델 없이 판정·요건 목록만(설명 없음, outcome=degraded)
     data_policy: self_hosted
@@ -93,7 +110,8 @@ roles:
     fallbacks: [vllm_alt, openai_default]
   draft_example:      # 신청서 칸 하나의 AI 작성 예시(사용자가 누를 때만). 9B가 칸 이름 되풀이·'○○'만 쓰는 일이 잦아 OpenAI 먼저(2026-12-16 사용자 결정, 팀 공유 필요).
     primary: openai_default   # 보내는 것: 공고 원문·내 기업 조건 요약·칸 이름과 안내. 기업명·대표자·연락처 칸은 보내지 않는다
-    fallbacks: [vllm_primary, vllm_alt]
+    # '우리 모델만 쓰기'나 OpenAI 장애 때는 vllm_example이 먼저 쓴다(2026-12-28)
+    fallbacks: [vllm_example, vllm_primary, vllm_alt]
   form_fields:        # 양식 칸 정리(api/services/form_fields_llm.py, tools/build_form_fields_llm.py). 2026-12-16 사용자 결정, 팀 검토 전.
     primary: openai_default   # 공고 첨부 양식(공개 자료)만 보낸다. 팀장님 LoRA 어댑터가 나오면 vLLM provider(어댑터 모델 이름)로 바꿔 같은 평가로 비교
     fallbacks: []             # 실패한 파일은 규칙 추출 결과를 그대로 쓴다
