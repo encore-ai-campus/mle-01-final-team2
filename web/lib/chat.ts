@@ -2,16 +2,11 @@
 import { readSse, type AgentEvent } from "@/lib/sse";
 import { errorMessage, s } from "@/lib/labels";
 import { apiFetch, supabase } from "@/lib/auth";
+import { clearProfile, type toApiProfile } from "@/lib/profile";
 
 export type AgentMode = "auto" | "eligibility" | "notice_qa" | "definition";
 
-export type ChatProfile = {
-  region: string | null;
-  business_age_years: number | null;
-  pre_founder: boolean | null;
-  founder_age: number | null;
-  applicant_type?: string[] | null;
-};
+export type ChatProfile = ReturnType<typeof toApiProfile>; // 공고 찾기와 같은 조건
 
 export type ChatBody = {
   question: string;
@@ -410,6 +405,7 @@ export function setChatOwner(uid: string | null): boolean {
   } catch {
     /* 무시 */
   }
+  if (prev != null && prev !== uid) clearProfile(); // 앞사람이 넣은 조건(직원 수·매출 등)으로 다음 사람을 판정하지 않게
   const s = readStore();
   let reset = prev != null && prev !== uid; // 화면에 있던 로그인 사용자 대화(저장 실패로 저장소에 없어도)
   if (s.turns.length && s.owner !== uid) {

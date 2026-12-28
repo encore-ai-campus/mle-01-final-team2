@@ -23,3 +23,10 @@ def test_why_open_names_the_first_reason():
     assert e.why_open([("미충족", [], []), asked, asked], note) == "세 번 읽은 결과가 다름"
     assert e.why_open([asked] * 3, note) == "인증"
     assert e.why_open([("확인필요", ["업종"], [{**cond, "attribute": "other"}])] * 3, note) == "그 밖의 조건"
+
+
+def test_v2_labels_change_only_the_two_decided_cases():
+    v1, v2 = (e.read_jsonl(e.LABELS47[v]) for v in ("v1", "v2"))
+    changed = [(a["case_id"], a["reference_verdict"], b["reference_verdict"]) for a, b in zip(v1, v2, strict=True) if a != b]
+    assert changed == [("N07-P07B", "NOT_ELIGIBLE", "NEEDS_CHECK"), ("N20-P20B", "NOT_ELIGIBLE", "NEEDS_CHECK")]
+    assert all({**b, "reference_verdict": a["reference_verdict"]} == {**a, **({"label_fix": b["label_fix"]} if a != b else {})} for a, b in zip(v1, v2))

@@ -12,8 +12,8 @@ import Gaki, { type GakiMood } from "@/components/Gaki";
 import RegionSelect from "@/components/RegionSelect";
 import { CHAT_RESET_EVENT, chatContext, clearTurns, loadTurns, saveTurns, streamChat, watchChatOwner, type AgentMode, type ChatBody, type StoredTurn } from "@/lib/chat";
 import { archiveThread, getThread } from "@/lib/chatHistory";
-import { AGENT, num, PII_WARNING } from "@/lib/labels";
-import { loadProfile } from "@/lib/profile";
+import { AGENT, PII_WARNING } from "@/lib/labels";
+import { extraConditions, loadProfile, PROFILE_EVENT, toChatProfile, type ProfileForm } from "@/lib/profile";
 import type { AgentEvent } from "@/lib/sse";
 import "@/app/chat/chat.css";
 
@@ -42,13 +42,14 @@ const EXAMPLE_TAG: Record<string, string> = {
 };
 
 /** 접힌 '내 조건' 한 줄 요약. 지역 이름은 목록을 다시 읽지 않고 '지역 선택함'으로만 보인다 */
-function condSummary(f: { region: string; business_age_years: string; founder_age: string; pre_founder: string }): string {
+function condSummary(f: { region: string; business_age_years: string; founder_age: string; pre_founder: string }, extra: string[] = []): string {
   const out: string[] = [];
   if (f.region) out.push("지역 선택함");
   if (f.pre_founder === "yes") out.push("예비창업자");
   if (f.pre_founder === "no") out.push("창업 후");
   if (f.business_age_years) out.push(`업력 ${f.business_age_years}년`);
   if (f.founder_age) out.push(`대표 ${f.founder_age}세`);
+  out.push(...extra);
   return out.length ? out.join(" · ") : "입력한 조건 없음";
 }
 
@@ -84,6 +85,7 @@ export default function ChatPanel({
 }) {
   const widget = variant === "widget";
   const [form, setForm] = useState({ region: "", business_age_years: "", founder_age: "", pre_founder: "" });
+  const [saved, setSaved] = useState<ProfileForm | null>(null); // 공고 찾기에서 넣은 조건 전체. 판정이 어긋나지 않게 함께 보낸다
   const [question, setQuestion] = useState(EXAMPLES.auto);
   const [mode, setMode] = useState<AgentMode>("auto");
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -118,15 +120,21 @@ export default function ChatPanel({
 
   useEffect(() => {
     // 공고 찾기(SCR-01)에서 넣은 조건을 그대로 쓴다(같은 탭 안에서만)
-    const p = loadProfile();
+    const readProfile = () => {
+      const p = loadProfile();
+      setSaved(p);
+      setForm({ region: p?.region ?? "", business_age_years: p?.business_age_years ?? "", founder_age: p?.founder_age ?? "", pre_founder: p?.pre_founder ?? "" });
+      return p;
+    };
+    const p = readProfile();
+    window.addEventListener(PROFILE_EVENT, readProfile); // 챗봇 창을 열어 둔 채 공고 찾기에서 조건을 바꾼 경우
     if (p) {
-      setForm((f) => ({ ...f, region: p.region, business_age_years: p.business_age_years, founder_age: p.founder_age, pre_founder: p.pre_founder }));
       // 공고 찾기에서 조건을 이미 넣었으면 다시 묻지 않게 한 줄로 접어 둔다(2026-12-08, 화면 표시만)
       if (p.region || p.business_age_years || p.founder_age || p.pre_founder) setCondOpen(false);
     }
-    const saved = loadTurns();
-    if (saved.length) {
-      setTurns(saved.map((t) => ({ ...t, running: false })));
+    const old = loadTurns();
+    if (old.length) {
+      setTurns(old.map((t) => ({ ...t, running: false })));
       setQuestion("");
       setCondOpen(false);
     }
@@ -136,13 +144,14 @@ export default function ChatPanel({
         if (nid) {
           pickNotice(nid);
           setMode((m) => (m === "eligibility" || m === "definition" ? "auto" : m));
-          if (!saved.length) setQuestion(EXAMPLES.notice_qa);
+          if (!old.length) setQuestion(EXAMPLES.notice_qa);
         }
       } catch {
         /* 주소를 읽지 못하면 대상 공고 없이 시작 */
       }
     }
     setLoaded(true);
+    return () => window.removeEventListener(PROFILE_EVENT, readProfile);
   }, [pickNotice, widget]);
 
   // 로그아웃하거나 다른 사용자로 바뀌면 이전 사람 대화를 화면에서도 비운다(lib/chat의 setChatOwner가 알린다)
@@ -224,12 +233,7 @@ export default function ChatPanel({
       ask_count: askCount,
       history: ctx.history,
       last_notice_ids: ctx.last_notice_ids,
-      profile: {
-        region: form.region || null,
-        business_age_years: num(form.business_age_years),
-        founder_age: num(form.founder_age),
-        pre_founder: form.pre_founder === "" ? null : form.pre_founder === "yes",
-      },
+      profile: toChatProfile(saved, form),
     };
     const err = await streamChat(body, (e: AgentEvent) => patch(id, (t) => ({ events: [...t.events, e] })), ctl.signal);
     patch(id, () => ({ running: false, error: err }));
@@ -320,7 +324,7 @@ export default function ChatPanel({
             <span className="muted">비워 둔 칸은 &lsquo;모름&rsquo;으로 봐요</span>
           ) : (
             <span className="cond-line">
-              {condSummary(form)} <span className="cond-edit">수정</span>
+              {condSummary(form, extraConditions(saved, form))} <span className="cond-edit">수정</span>
             </span>
           )}
         </summary>

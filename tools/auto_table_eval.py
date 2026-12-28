@@ -1,6 +1,7 @@
 """자동 판정(ADR-0021)을 저장된 표로 다시 잰다. 모델·DB·운영 서버를 부르지 않고 파일도 쓰지 않는다.
 
   python -m tools.auto_table_eval cases47                       # 정답 47건을 지금 운영 경로로 판정(기준일 2026-12-04)
+  python -m tools.auto_table_eval cases47 --labels v1           # 두 건을 고치기 전 정답(2026-12-28 이전)으로 채점
   python -m tools.auto_table_eval fresh60 --tables 표.jsonl       # 새 60공고(12-27) 다시 채점
   python -m tools.auto_table_eval share --tables 표.jsonl         # 자동 판정이 나오는 비율과 확인 필요로 남는 까닭
 
@@ -19,7 +20,8 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CASES = ROOT / "data/evaluations/core_goldset_baseline_20261215/frozen_profile_labels_47_fixed.jsonl"
+# v2는 N07-P07B·N20-P20B 정답을 확인 필요로 바꾼 것(2026-12-28 사용자 결정, 팀원 확인). 이유는 각 줄의 label_fix에 있다
+LABELS47 = {v: ROOT / "data/evaluations/core_goldset_baseline_20261215" / f"frozen_profile_labels_47_fixed{x}.jsonl" for v, x in (("v1", ""), ("v2", "_v2"))}
 TABLES47 = ROOT / "data/evaluations/core_goldset_47_auto_tables_20261227.jsonl"
 FRESH60 = ROOT / "docs/evaluation/EVAL_자동판정_수정뒤_새60공고_20261227.json"
 LETTER = {"충족": "O", "기본충족": "B", "확인필요": "?", "미충족": "X"}
@@ -60,14 +62,14 @@ def by_notice_interval(groups: list[list[tuple[str, str]]], n: int = 2000) -> tu
     return got[int(n * .025)], got[int(n * .975) - 1]
 
 
-def cases47() -> list[dict]:
+def cases47(labels: str = "v2") -> list[dict]:
     """운영과 같은 순서(신청 양식 항목 + 자동 표)로 47건을 판정한다. 이 공고들은 운영에서 사람이 검수한 것이 없어 자동 판정이 그대로 나간다."""
     from api.schemas.eligibility import ApplicantProfile
     from api.services.auto_table_verdict import Overlay
     from api.services.eligibility import EngineEligibilityService
     from tools.auto_table import judges
 
-    cases = read_jsonl(CASES)
+    cases = read_jsonl(LABELS47[labels])
     today = date.fromisoformat(cases[0]["as_of"])
     with tempfile.TemporaryDirectory() as none:  # 저장소의 사람 검수 예시는 운영 서버에 없으므로 읽지 않는다
         service = EngineEligibilityService(use_cleaned=True, live=False, as_of=today, include_development_gold=False, service_review_root=Path(none))
@@ -146,10 +148,11 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=["cases47", "fresh60", "share"])
     ap.add_argument("--tables", type=Path)
+    ap.add_argument("--labels", choices=list(LABELS47), default="v2", help="cases47의 정답 버전")
     ap.add_argument("--today", type=date.fromisoformat, default=date.today(), help="share의 판정 기준일")
     a = ap.parse_args()
     if a.what == "cases47":
-        rows = cases47()
+        rows = cases47(a.labels)
         pairs = [(r["expected"], r["actual"]) for r in rows]
         s = score(pairs, LABELS)
         print(json.dumps({**s, "wilson95": wilson(s["hit"], s["n"]), "wrong_final": sum(g != v != "NEEDS_CHECK" for g, v in pairs)}, ensure_ascii=False, indent=1))

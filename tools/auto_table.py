@@ -50,6 +50,21 @@ NOT_REGISTERED = re.compile(r"않|없|미등록|폐업|전인|전까지|또는|�
 FOUNDER_OK = re.compile(r"예비\s*(?:창업|\(|초기|·)|창업\s*(?:예정|준비|희망)|창업을?\s*(?:희망|준비|하려|하고자)|등록\s*(?:예정|가능)")  # 공고 어디든 예비창업자를 말하면 규칙을 쓰지 않는다
 REGISTERED_NOTE = "사업자등록을 마친 기업만 신청할 수 있어 예비창업자는 해당하지 않음"
 SKIP = "SKIP"  # 판정에 아무 영향이 없는 조건
+# '본사 또는 공장이 인천에 소재', '대구 소재(본사, 공장, 연구소 중 하나)': 나란히 적어 어느 하나만 그 지역에 있으면 되는 공고(사용자 결정 2026-12-28, 팀원 확인)
+# '본사 및 공장'(둘 다)과 '본사 또는 주사업장'(둘 다 주된 곳)은 걸리지 않는다
+_OR = r"(?:\([^)]*\))?\s*\(?(?:또는|혹은|이나|나|[,/·ㆍ․‧・])\s*"
+_ONE = rf"(?:(?:관내|도내|시내|기업부설|부설|제조|생산)\s?)*{_SITE}"
+# 목록 바로 뒤가 '모두·각각·두 곳'이면 둘 다 필요하고, '이전·설립 예정'이면 지금 있는 곳이 아니다
+_BOTH = r"\)?\s*(?:이|가|을|를)?\s*(?:\S{1,15}(?:에|내)\s*)?(?:모두|각각|전부|동시|둘\s?다|두\s?곳|양쪽)"
+_LATER = r"(?:(?!소재|위치|있|둔|두고|보유)[^.]){0,25}?(?:이전|설립|신설)[^.]{0,10}?(?:예정|계획|희망|확약)"
+EITHER = re.compile(
+    rf"(?:{_HQ}(?:{_OR}(?:{_HQ}|{_ONE}))*?{_OR}{_ONE}|(?<!주)(?<!주된)(?<!주된 ){_ONE}(?:{_OR}{_ONE})*{_OR}{_HQ})(?!{_OR}(?:{_HQ}|{_ONE}))(?!{_BOTH})(?!{_LATER})"
+    rf"|{_HQ}(?:와|과)\s*{_ONE}\s*중\s*(?:하나|한|1)(?!{_LATER})"  # 본사와 공장 중 1개 이상
+    rf"|{_HQ}(?:\([^)]*\))?(?:을|를|이|가)\s[^.]{{2,30}}(?:또는|혹은|거나),?\s(?:\S{{1,10}}(?:에|내)\s)?{_ONE}(?!\s*(?:이|가)?\s*없)(?!{_LATER})"  # 서초구에 본점을 둔 기업 또는 서초구에 공장등록 된 업체
+    rf"|{_HQ}{_OR}주된\s?사무소\s*\([^)]*{_SITE}")  # 본사 또는 주된 사무소(연구소, 공장 등)
+_CUT = re.compile(r"[.!?]\s|#{2,}|(?:제출|구비|신청|증빙)\s?서류|가점|우대|제외\s?대상")  # 여기를 넘으면 다른 이야기다
+_PAPER = re.compile(r"(?:(?:제출|구비|신청|증빙)\s?서류|가점|우대|제외\s?대상)(?!.*(?:지원\s?대상|신청\s?자격))[^.!?#]*$")  # 서류·가점·제외 이야기 안에 적힌 지역
+NEAR = 30  # 지역 문구 앞뒤로 이만큼까지만 본다(신청 서류·제외 대상에 적힌 본사·공장을 줍지 않게)
 DUE = re.compile(r"(?:협약|계약|합격|선정)[^.]{0,8}일\s*(?:현재\s*)?기준")  # '최종 합격자 협약일 기준'
 
 SYSTEM = f"""너는 정부 지원사업 공고를 읽고, 어떤 기업이 지금 신청할 수 있는지 가르는 표를 만든다. 입력은 공고 제목과 자격 구역 원문이다. 원문에 적힌 것만 쓰고 추측하지 않는다.
@@ -285,8 +300,18 @@ class Judge:
             self.reads.append((made[key], tracks, any(c["field"] == "BUSINESS_LOCATION" for c in conds), bool(t and t["complete"])))
         self.placed = any(c["kind"] == "region" for t in tables if t for x in [t["common"], *(k["conditions"] for k in t["tracks"])] for c in x)  # 지역을 읽은 표가 하나라도 있나
         name = next((x for x in reversed(title_regions(row)) if x), None)
-        self.branch = BRANCH.search(" ".join(row["source_text"].split())) is not None
+        self.text, self.sites = " ".join(row["source_text"].split()), {}
+        self.branch = BRANCH.search(self.text) is not None
         self.title = _region(name) if name and not NO_LIMIT.search(row["source_text"]) else None
+
+    def site_counts(self, quote: str) -> bool:
+        """이 지역 조건이 본사가 아닌 공장·지점으로도 채워지는가."""
+        q = " ".join((quote or "").split())
+        if q not in self.sites:
+            spots = [m.start() for m in re.finditer(re.escape(q), self.text)] if q else []
+            spots = [s for s in spots if not _PAPER.search(self.text[max(0, s - NEAR):s])]
+            self.sites[q] = self.branch or any(EITHER.search(x) for x in [q, *(_CUT.split(self.text[max(0, s - NEAR):s])[-1] + q + _CUT.split(self.text[s + len(q):s + len(q) + NEAR])[0] for s in spots)])
+        return self.sites[q]
 
     def look(self, k: int, p: ev.Profile, done: dict | None = None) -> tuple[str, list[str], list[dict]]:
         """표 하나의 (결론, 까닭, 결론을 낸 갈래의 조건별 상태). 조건별 상태는 화면에 보이는 데만 쓴다.
@@ -303,7 +328,7 @@ class Judge:
         home = {p.region, *label_eval.rg().ancestors(p.region)} if p.region else set()
 
         def away(i: str) -> bool:  # 신청자는 소재지를 하나만 적으므로 다른 지역에 공장이 있는지 모른다(사용자 결정 2026-12-27)
-            return self.branch and got[i].attribute == "region" and got[i].status == ev.UNSAT
+            return got[i].attribute == "region" and got[i].status == ev.UNSAT and self.site_counts(got[i].evidence)
 
         def note(i: str) -> str:
             if i[0] == "#":
