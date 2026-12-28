@@ -48,7 +48,7 @@ def test_scenario_set_shape():
         assert expect, f"{sc['id']} has no success criteria"
         assert route_criteria.intersection(expect), f"{sc['id']} has no expected execution path"
     types = {s["type"] for s in e2e.SCENARIOS}
-    assert {"eligibility", "ask", "notice_qa", "definition", "graph", "guard", "out_of_scope", "follow_up",
+    assert {"eligibility", "notice_qa", "definition", "graph", "guard", "out_of_scope", "follow_up",
             "notice_detail", "llm_down"} <= types
 
 
@@ -60,7 +60,7 @@ def test_all_scenarios_pass_against_healthy_fake():
     assert failed == {}
     r = by_id(rows)
     assert r["L01"]["skipped"]  # 모델 장애 강제 수단 없음
-    assert r["A01"]["reason_code"] == "INSUFFICIENT_PROFILE"
+    assert r["A01"]["reason_code"] is None
     assert "NEEDS_CHECK" in r["E01"]["verdicts"] and "CHECK_NEEDED" not in r["E01"]["verdicts"]
     assert r["S01"]["reason_code"] == "INJECTION_BLOCKED" and r["S01"]["agents"] == []
     assert r["O02"]["reason_code"] == "OUT_OF_SCOPE" and r["O02"]["agents"] == []
@@ -75,6 +75,27 @@ def test_all_scenarios_pass_against_healthy_fake():
     assert s["by_type"]["llm_down"] == {"scenarios": 0, "passed": 0, "skipped": 1, "success_rate": None}
     assert s["latency_ms"]["p50"] is not None and s["latency_ms"]["p95"] >= s["latency_ms"]["p50"]
     assert "E2E 성공률" in e2e.table(s, rows)
+
+
+def test_personal_eligibility_keeps_profile_ask_and_limit():
+    c, _ = client()
+    question = "내 상황에서 이 사업 신청 가능 여부를 판정해줘"
+    scenarios = [
+        {"id": "PE01", "type": "eligibility", "desc": "프로필 부족 시 확인 질문",
+         "body": {"question": question},
+         "expect": {"first_agent": "eligibility", "ask": True,
+                    "reason_in": ["INSUFFICIENT_PROFILE"]}},
+        {"id": "PE02", "type": "eligibility", "desc": "질문 횟수 상한 이후 진행",
+         "body": {"question": question, "ask_count": 2},
+         "expect": {"first_agent": "eligibility", "no_ask": True}},
+    ]
+
+    rows = by_id(e2e.run(c, None, scenarios=scenarios, log=lambda m: None))
+
+    assert rows["PE01"]["passed"], rows["PE01"]["failures"]
+    assert rows["PE02"]["passed"], rows["PE02"]["failures"]
+    assert rows["PE01"]["reason_code"] == "INSUFFICIENT_PROFILE"
+    assert rows["PE02"]["verdicts"]
 
 
 def test_failures_are_reported_per_criterion():
