@@ -40,12 +40,37 @@ class DefState(TypedDict, total=False):
     question: str
     term: str | None
     entry: dict | None
+    laws: list[str]                    # 법령 사전의 법 이름(지어낸 법 이름을 거를 때)
     outcome: str
     reason_code: str | None
     provider: str | None
     fallback_depth: int | None
     tools_used: Annotated[list[str], operator.add]
     failures: dict
+
+
+_DEF_CITE = re.compile(r"\s*\[\s*def#[^\[\]]*\]")
+_LAW_NAME = re.compile(r"에\s*관한\s*(?:특별\s*)?법률|(?:기본|육성|촉진|지원|특별|보장|조합|진흥)법")
+_LAW_SPACE = re.compile(r"[\sㆍ·]+")
+
+
+def one_citation(sentence: str, term: str) -> str:
+    """[def#…] 표시를 넘겨준 용어로 맞춘다. 모델에는 정의를 하나만 주므로 가리키는 곳은 늘 그 정의다.
+    모델이 [def#소기업과 중기업의 구분]처럼 지어내면 화면에 그대로 보이거나 답이 끊겼다(2026-12-28)."""
+    seen = False
+
+    def fix(_m: re.Match) -> str:
+        nonlocal seen
+        first, seen = not seen, True
+        return f" [def#{term}]" if first else ""
+
+    return _DEF_CITE.sub(fix, sentence)
+
+
+def unknown_law(sentence: str, laws: set[str]) -> bool:
+    """원문에도 법령 사전에도 없는 법 이름을 말했는가("소상공인 육성 및 지원에 관한 법률")."""
+    known = [_LAW_SPACE.sub("", n) for n in laws]
+    return any(not _LAW_SPACE.sub("", sentence[:m.end()]).endswith(tuple(known)) for m in _LAW_NAME.finditer(sentence))
 
 
 def _emit(kind: str, **data) -> None:
@@ -164,7 +189,7 @@ def build_definition(
 
     async def n_lookup(s: DefState) -> dict:
         q = s.get("question", "")
-        plain = plain_terms.asked(q)
+        plain = plain_terms.asked(q) or plain_terms.compared(q)
         table = terms() if not plain or any(e.get("law") for e in plain) else {}
         if plain and not plain_terms.fresh(plain, table):
             plain = []  # 법령 원문이 없거나 풀이를 쓴 뒤 바뀌었다: 원문으로 설명한다
@@ -194,12 +219,14 @@ def build_definition(
         return {
             "term": term,
             "entry": e,
+            "laws": sorted({d["law"] for d in table.values()}),
             "tools_used": ["lookup_definition"],
         }
 
     async def n_explain(s: DefState) -> dict:
         e = s["entry"]
         known = {f"def#{s['term']}"}
+        laws = {e["law"], *s.get("laws", []), *re.findall(r"「([^」]+)」", f"{e['text']} {e['delegated_basis']}")}
 
         if router is None:
             _emit(
@@ -280,6 +307,7 @@ def build_definition(
         stream_error = None
         checker = output_checker(router, "definition")
         stats: dict[str, int] = {}
+        shown = False
 
         async def sentences():
             buf, repeats = "", RepeatStop()
@@ -290,9 +318,10 @@ def build_definition(
                     for sent in done:
                         if repeats(sent):
                             return
-                        yield sent + " "
-            if buf.strip():
-                yield buf
+                        if not unknown_law(sent, laws):  # 지어낸 법 이름은 그 문장만 뺀다
+                            yield one_citation(sent, s["term"]) + " "
+            if buf.strip() and not unknown_law(buf, laws):
+                yield one_citation(buf, s["term"])
 
         try:
             async with aclosing(ordered_check(sentences(), lambda t: "garbled" if garbled(t) else sentence_guard(t, known, False), checker, stats)) as checked:
@@ -304,6 +333,7 @@ def build_definition(
                         blocked = why
                         break
                     _emit("token", agent="definition", text=sent)
+                    shown = True
         except LLMError as e:
             stream_error = type(e).__name__
 
@@ -320,6 +350,10 @@ def build_definition(
             update["tools_used"] = ["explain_definition", "output_check:failed" if stats.get("failed") else "output_check"]
             if stats.get("failed"):
                 update["failures"] = {**s.get("failures", {}), "output_check": f"unavailable:{stats['failed']}"}
+
+        if not (shown or blocked or stream_error):  # 모든 문장이 빠졌다
+            _emit("token", agent="definition", source="template",
+                  text=f"「{e['law']}」 {e['article']}의 정의 원문을 위에 보여 드립니다. 해당 여부는 주관 기관에 확인해 주세요.")
 
         # 출력 가드 위반과 모델 장애를 구분한다.
         if blocked:

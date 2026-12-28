@@ -26,7 +26,8 @@ _TELL = r"(?:(?:좀|쉽게|자세히)\s*)*(?:알려|설명|풀이|궁금|모르)
 _EXPLAIN = r"(?:(?:좀|쉽게|자세히)\s*)*(?:설명|풀이)\S{0,4}(?:\s*(?:줘|주세요|줘요|줄래|줄래요|주실래요))?"
 _MEAN = r"(?:(?:무슨|어떤)\s*(?:뜻|말|의미)|뜻|의미|정의|개념)(?:이야|이에요|인가요|인가|인지|이죠|이지|입니까|이|은|는|을|를)?"
 _ASK = rf"(?:(?:정확한|정확히|대체|도대체|쉽게)\s*)?(?:{_MEAN}\s*(?:{_WHAT})?\s*(?:{_TELL})?|{_WHAT}\s*(?:{_TELL})?|{_EXPLAIN})"
-_DIFF = rf"(?:의|은|는|이|가)?\s*(?:차이(?:점)?|다른\s*점|(?:뭐가|무엇이|어떻게)\s*(?:달라|다른|다르))\S{{0,4}}\s*(?:{_WHAT})?\s*(?:{_TELL})?"
+_HOW = r"(?:(?:법적으로|법률상|법으로|정확히|정확하게|구체적으로|서로|대체|도대체)\s*)*"
+_DIFF = rf"(?:의|은|는|이|가)?\s*{_HOW}(?:차이(?:점)?|다른\s*점|(?:뭐가|무엇이|어떻게)\s*{_HOW}(?:달라|다른|다르))\S{{0,4}}\s*(?:{_WHAT})?\s*(?:{_TELL})?"
 _AFTER = r"(?=$|[^가-힣A-Za-z0-9]|이|가|은|는|을|를|의|란|라|랑|과|와|하고|도)"
 
 
@@ -85,6 +86,21 @@ def find(question: str) -> list[dict]:
     """질문 속 흔한 말(법령 용어 제외) 가운데 가장 긴 것 하나."""
     hits = [m.group(0) for m in _patterns()[3].finditer(question or "")]
     return [_entry(max(hits, key=len))] if hits else []
+
+
+def compared(question: str) -> list[dict]:
+    """정의 에이전트로 온 질문이 풀이집 용어 둘의 차이를 물으면 그 두 항목. 아니면 빈 목록.
+
+    한 용어의 원문만 주고 모델에 맡기면 다른 용어의 법 이름을 지어냈다(2026-12-28).
+    """
+    if not re.search(r"차이|다르|다른|달라|구분|구별|비교", question or ""):
+        return []
+    names = "|".join(_loose(n) for n in sorted(load_plain_terms(), key=len, reverse=True))
+    found = {}
+    for m in re.finditer(rf"(?<![가-힣A-Za-z0-9])({names}){_AFTER}", question, re.IGNORECASE):
+        e = _entry(m[1])
+        found[e["term"]] = e
+    return list(found.values()) if len(found) == 2 else []
 
 
 def render(entries: list[dict]) -> str:
