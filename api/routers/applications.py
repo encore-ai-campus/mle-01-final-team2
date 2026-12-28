@@ -45,6 +45,7 @@ NOTICE_ID = re.compile(r"^[A-Z0-9_]+:[A-Za-z0-9_\-]{1,60}$")
 MAX_FACTS = 30
 MAX_FACT_CHARS = 2000
 MAX_TABLE_CHARS = 8000
+OWN_EXAMPLE_TRY_S = 15.0  # 우리 모델이 예시 한 번 쓰는 데 준 시간. 운영에서 잰 보통 값은 1~5초, 되풀이에 빠지면 90초 넘게 갔다(2026-12-28)
 UPLOAD_PATH = "/api/applications/forms/parse"
 UPLOAD_MAX_BYTES = 4 * 1024 * 1024
 EXPORT_PATH = "/api/applications/draft/export"
@@ -172,7 +173,7 @@ async def example(req: ExampleRequest, request: Request, user: CurrentUser = Dep
     try:
         with cost.track(request.app, "draft_example"), own_models_only(req.own_model_only):
             return await example_field(notice=notice_context(req.notice_id), form=form, field_id=req.field_id, profile=profile,
-                                       facts=req.company_facts, llm=llm)
+                                       facts=req.company_facts, llm=llm, try_s=OWN_EXAMPLE_TRY_S if req.own_model_only else None)
     except KeyError:
         raise api_error(404, "FIELD_NOT_FOUND", "양식에 이 항목이 없습니다.") from None
 

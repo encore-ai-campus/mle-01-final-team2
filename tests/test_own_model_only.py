@@ -5,6 +5,7 @@
 import asyncio
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import yaml
 from fastapi.testclient import TestClient
@@ -189,6 +190,22 @@ class DraftApiTest(unittest.TestCase):
     def test_on_own_model_writes_example(self):
         d = self.post(self.CASES[0][0], real_router(own_down=False), own_model_only=True, **self.CASES[0][1])
         self.assertEqual((d["example"], d["text"]), ("OK", "○○ 분야 부품"))
+
+    def test_on_runaway_example_is_cut(self):
+        """되풀이에 빠진 첫 시도는 끊고, 두 번째 시도의 답을 쓴다."""
+        r = real_router(own_down=False)
+        p, normal = r.providers["vllm_primary"], r.providers["vllm_primary"].generate
+
+        async def generate(messages, schema=None):
+            if p.calls == 0:
+                p.calls += 1
+                await asyncio.sleep(30)
+            return await normal(messages, schema)
+
+        p.generate = generate
+        with mock.patch.object(applications, "OWN_EXAMPLE_TRY_S", 0.2):
+            d = self.post(self.CASES[0][0], r, own_model_only=True, **self.CASES[0][1])
+        self.assertEqual((d["example"], p.calls, external_calls(r)), ("OK", 2, 0))
 
 
 if __name__ == "__main__":

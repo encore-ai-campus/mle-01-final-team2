@@ -17,6 +17,7 @@ fill_from_input(회사 정보 문장을 글자 그대로 옮기기) / convert_un
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -640,7 +641,7 @@ def example_role(llm) -> str:
 
 
 async def example_field(*, notice: Mapping[str, Any], form: Mapping[str, Any], field_id: str, profile: Mapping[str, Any],
-                        facts: Mapping[str, str], llm, role: str | None = None) -> dict:
+                        facts: Mapping[str, str], llm, role: str | None = None, try_s: float | None = None) -> dict:
     """칸 하나에 작성 예시를 쓴다(사용자가 그 칸의 [AI 예시로 채우기]를 누를 때, 2026-12-16 사용자 결정).
 
     조건으로 채운 칸도 사용자가 누르면 예시로 바꿀 수 있다. 직접 입력 칸(개인정보)·보기·표 칸은 모델에 보내지 않는다.
@@ -657,7 +658,12 @@ async def example_field(*, notice: Mapping[str, Any], form: Mapping[str, Any], f
         return {**planned, "example": "UNAVAILABLE"}
     role = role or example_role(llm)
     for _ in range(2):  # 모델이 실패하거나 칸 이름만 되돌려 주면 한 번 더 묻는다
-        res = await fill_examples(notice=notice, form=form, fields=[target], profile=profile, facts=facts, llm=llm, role=role)
+        try:
+            async with asyncio.timeout(try_s):  # 우리 모델이 '○○○○…'를 끝없이 되풀이하면 끊고 다시 묻는다
+                res = await fill_examples(notice=notice, form=form, fields=[target], profile=profile, facts=facts, llm=llm, role=role)
+        except TimeoutError:
+            log.warning("draft example cut after %ss", try_s)
+            res = {"status": "UNAVAILABLE", "filled": 0}
         if target["status"] == "EXAMPLE":
             break
     if target["status"] == "EXAMPLE":
