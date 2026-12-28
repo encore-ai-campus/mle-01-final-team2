@@ -277,7 +277,7 @@ API가 `GET /metrics`로 Prometheus 형식 지표를 낸다(`api/core/metrics.py
 |---|---|
 | `jiwongak_http_requests_total{method,route,status}` | 요청 수. route는 라우트 템플릿(예: `/api/eligibility/{notice_id}`)이라 실제 ID가 라벨에 들어가지 않는다 |
 | `jiwongak_http_request_duration_seconds{method,route}` | 요청 지연 히스토그램(p50·p95 계산용) |
-| `jiwongak_verdicts_total{verdict}` | 사용자에게 돌려준 공고별 판정 수 |
+| `jiwongak_verdicts_total{verdict}` | 사용자에게 돌려준 공고별 판정 수. `ELIGIBLE` · `BASIC_MET`(기본 조건 충족) · `NEEDS_CHECK` · `NOT_ELIGIBLE` |
 | `jiwongak_notices{state=all\|open}` | 전체·열린 공고 수 |
 | `jiwongak_data_age_hours{source}` | 출처별 마지막 수집 뒤 지난 시간(신선도 알림용) |
 | `jiwongak_data_snapshot_date` | 정리층 스냅숏 날짜(YYYYMMDD) |

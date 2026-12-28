@@ -1,7 +1,7 @@
 """Prometheus 지표(`GET /metrics`). 수집기(Grafana Alloy 등)가 같은 서버 안에서 긁어 가는 것을 전제로 한다.
 
 - HTTP: 요청 수·지연(라우트 템플릿 단위, 예: `/api/eligibility/{notice_id}`. 실제 ID는 넣지 않아 라벨 수가 늘지 않는다)
-- 판정: 사용자에게 돌려준 공고별 판정 수(`jiwongak_verdicts_total{verdict}`)
+- 판정: 사용자에게 돌려준 공고별 판정 수(`jiwongak_verdicts_total{verdict}`, 화면과 같은 네 구분)
 - 채팅: 응답 결과 수(`jiwongak_chat_outcomes_total{agent,outcome,reason}`). 근거 없음 거절(reason=NO_EVIDENCE) 비율을 본다(2026-12-04, 기준값 0.56 지켜보기)
 - 비용: 요청별 모델 비용 어림(`jiwongak_request_cost_usd_total{feature,kind}`, cost.py)
 - 데이터: 출처별 수집 후 지난 시간, 열린 공고 수·전체 공고 수, 정리층 스냅숏 날짜. 엔진이 이미 올라와 있을 때만 낸다(지표 때문에 엔진을 올리지 않는다)
@@ -113,6 +113,7 @@ class Metrics:
         self.latency.labels(method, route).observe(seconds)
 
     def count_verdicts(self, verdicts) -> None:
+        """화면과 같은 네 구분으로 센다. 확인 필요 중 기본 조건을 모두 충족한 공고는 BASIC_MET(판정 값 자체는 NEEDS_CHECK)."""
         for v in verdicts:
             self.verdicts.labels(v).inc()
 

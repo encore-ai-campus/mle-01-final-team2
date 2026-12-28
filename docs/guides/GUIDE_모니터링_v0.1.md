@@ -22,7 +22,7 @@ API(FastAPI) ── /metrics(Bearer METRICS_TOKEN) ──► Alloy(같은 서버
 |---|---|---|
 | 핵심 지표 | 요청 수(4xx 함께), 오류율(5xx 비율), 전체 p95·p50 지연, 데이터 신선도(늦음/정상), LLM 상태(차단기 열린 provider 수), 가동 시간 | `jiwongak_http_requests_total`, `jiwongak_http_request_duration_seconds`, `jiwongak_data_age_hours` |
 | 라우트별 요청·지연 | 라우트 템플릿별 요청·4xx·5xx·p50·p95·평균. 막대는 요청 수·p95 상대 크기 | 위 두 지표 |
-| 판정 수 | 사용자에게 돌려준 공고별 판정(조건 충족·미충족·확인 필요) 개수와 비율 | `jiwongak_verdicts_total` |
+| 판정 수 | 사용자에게 돌려준 공고별 판정 개수와 비율. 화면과 같은 네 구분이다(`BASIC_MET` = 기본 조건 충족, 2026-12-28부터 `NEEDS_CHECK`에서 나눔) | `jiwongak_verdicts_total` |
 | 데이터 신선도 | 전체·열린 공고 수, 출처별 마지막 수집 뒤 지난 시간. `APP_STALE_HOURS`(기본 48)를 넘으면 "늦음" | `jiwongak_notices`, `jiwongak_data_age_hours`, `jiwongak_data_snapshot_date` |
 | LLM 차단기 | provider 이름별 차단기(closed=정상, open=연속 실패로 잠시 건너뜀), 역할 배정 | 모델 라우터 `status()` (주소·키는 내보내지 않음) |
 | Grafana | `GRAFANA_DASHBOARD_URL`이 있으면 "Grafana에서 열기" 링크, `GRAFANA_EMBED_URL`이 있으면 iframe | 서버 환경변수 |

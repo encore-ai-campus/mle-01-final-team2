@@ -62,7 +62,7 @@ class LangfuseStatus(BaseModel):
 class Observability(BaseModel):
     langfuse_url: str | None
     langfuse: LangfuseStatus
-    gpu_running: None = Field(description="아직 연결하지 않아 늘 null")
+    gpu_running: None = Field(description="재지 않아 늘 null. 모델 연결 상태는 GET /health/llm")
 
 
 class AdminStatusResponse(BaseModel):
