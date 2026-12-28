@@ -38,7 +38,7 @@ import {
   sectionLabel,
 } from "@/lib/labels";
 import { loadRegions, regionName, type Region } from "@/lib/regions";
-import { EMPTY_PROFILE, loadProfile, saveProfile, toApiProfile, toChatProfile, type ProfileForm } from "@/lib/profile";
+import { EMPTY_PROFILE, loadProfile, PROFILE_CLEARED_EVENT, saveProfile, toApiProfile, type ProfileForm } from "@/lib/profile";
 import { DOC_LABEL, latestByType, listDocs, requiredDocs, staleDays, submitSectionId } from "@/lib/documents";
 import { noticeSummary } from "@/lib/summary";
 import { amountLabel } from "@/lib/noticeQuery";
@@ -296,6 +296,16 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
     setForm(p);
     void judge(p);
   }, [judge]);
+  // 로그아웃하거나 다른 사용자로 바뀌면 화면에 남은 앞사람 조건과 판정도 비운다
+  useEffect(() => {
+    const reset = () => {
+      setForm(EMPTY_PROFILE);
+      setCheck(null);
+      setJudgedForm(null);
+    };
+    window.addEventListener(PROFILE_CLEARED_EVENT, reset);
+    return () => window.removeEventListener(PROFILE_CLEARED_EVENT, reset);
+  }, []);
 
   function rejudge(ev: React.FormEvent) {
     ev.preventDefault();
@@ -303,7 +313,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
   }
   function ask(ev: React.FormEvent) {
     ev.preventDefault();
-    if (question.trim()) qa.start(question.trim(), toChatProfile(form));
+    if (question.trim()) qa.start(question.trim(), toApiProfile(form));
   }
 
   const rows = check?.checks ?? [];

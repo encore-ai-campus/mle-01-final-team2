@@ -125,7 +125,7 @@ class EngineEligibilityService:
                 "checklist": items, "region_label": label, "basic_met": basic,
                 "individual_conditions": (r.get("individual") or individual_conditions(r)) if r.get("verdict") == "NEEDS_CHECK" else []}
 
-    def judge(self, req: EligibilityRequest, *, hints: bool = True) -> EligibilityResponse:
+    def judge(self, req: EligibilityRequest, *, hints: bool = True, fit_first: bool = False) -> EligibilityResponse:
         """hints: 후보가 0건일 때 풀어 볼 조건(relax_hints)을 찾을지. 조건마다 판정·검색을 다시 해 몇 배 걸리므로
         그 결과를 쓰지 않는 챗봇(judge_for_agent)은 끈다."""
         from tools.graphrag import no_match
@@ -137,7 +137,7 @@ class EngineEligibilityService:
         memo: dict = {}
         res = self._engine.query(_profile_for_engine(req.profile), req.question, req.top, req.include_closed, req.source,
                                  search=search, match_check=check, include_other_regions=req.include_other_regions,
-                                 individual=req.individual_filter, full_list=req.full_list, memo=memo)
+                                 individual=req.individual_filter, full_list=req.full_list, memo=memo, fit_first=fit_first)
         prof = req.profile.model_dump(mode="json")
         rf = res.get("region_filter") or {}
         out = EligibilityResponse(evaluated=res["evaluated"], candidates=res["candidates"], counts=res["counts"],
@@ -235,8 +235,11 @@ def region_label(region_id: str) -> str:
 
 def judge_for_agent(service: EligibilityService):
     """에이전트가 쓰는 판정 함수(agent.graph.Judge). 에이전트는 api 패키지를 모르고 dict만 주고받는다.
-    답에 쓰지 않는 조건 풀기 안내(relax_hints)는 계산하지 않는다."""
-    quick_judge = partial(service.judge, hints=False) if isinstance(service, EngineEligibilityService) else service.judge
+    답에 쓰지 않는 조건 풀기 안내(relax_hints)는 계산하지 않는다.
+    asks_fit: 내 조건에 맞는 공고를 달라는 질문인가. 이때 답 첫머리에 전체 판정 건수를 적는다."""
+    from tools.graphrag.no_match import asks_fit
+
+    quick_judge = partial(service.judge, hints=False, fit_first=True) if isinstance(service, EngineEligibilityService) else service.judge
 
     def judge(profile: dict, question: str = "", top: int = 5, notice_id: str | None = None,
               include_closed: bool = False) -> dict:
@@ -247,6 +250,6 @@ def judge_for_agent(service: EligibilityService):
             except NoticeNotFound:
                 return {"evaluated": 0, "candidates": 0, "counts": {}, "results": []}
         res = quick_judge(EligibilityRequest(profile=prof, question=question, top=top, include_closed=include_closed))
-        return res.model_dump()
+        return {**res.model_dump(), "asks_fit": asks_fit(question)}
 
     return judge

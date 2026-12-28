@@ -102,6 +102,104 @@ class TestVerdictSummary(unittest.TestCase):
             self.assertFalse(f(t, mixed), t)
         self.assertFalse(f("공고들은 모두 확인 필요입니다.", [result(0, "NEEDS_CHECK"), result(1, "NEEDS_CHECK")]))
 
+    def test_none_fit_claim_is_dropped_when_some_fit(self):
+        """충족 공고가 있는데 "없습니다"라고 한 문장(2026-12-28 사용자 제보)."""
+        from agent.grounding import overall_conflict as f
+
+        some = [result(0, "NEEDS_CHECK"), result(1, "ELIGIBLE")]
+        basic = [result(0, "NEEDS_CHECK"), {**result(1, "NEEDS_CHECK"), "basic_met": True}]
+        none = [result(0, "NEEDS_CHECK"), result(1, "NEEDS_CHECK")]
+        for t in ("조건을 충족한 공고가 없습니다.", "제공된 공고 중 신청할 수 있는 사업은 없습니다.", "조건을 모두 충족하는 공고는 현재 없습니다."):
+            self.assertTrue(f(t, some), t)
+            self.assertFalse(f(t, none), t)
+        self.assertTrue(f("신청할 수 있는 사업은 없습니다.", basic))
+        self.assertTrue(f("기본 조건을 충족한 공고는 없습니다.", basic))
+        self.assertFalse(f("조건을 모두 충족한 공고는 없습니다.", basic))  # 기본 조건 충족만 있으면 맞는 말
+        self.assertFalse(f("업력 조건을 충족하는지 확인해야 합니다.", some))
+
+    def test_totals_lead_and_model_sees_basic_met(self):
+        from agent.graph import _context, judged_totals, verdict_summary
+
+        rows = [result(0, "ELIGIBLE"), {**result(1, "NEEDS_CHECK"), "basic_met": True}]
+        res = {"counts": {"ELIGIBLE": 2, "NEEDS_CHECK": 30, "NOT_ELIGIBLE": 8}, "basic_met_count": 10, "results": rows, "asks_fit": True}
+        self.assertEqual(verdict_summary(rows, judged_totals(res)),
+                         "입력한 조건으로 공고 40건을 판정한 결과 조건 충족(참고) 2건, 기본 조건 충족 10건, 기본 조건 확인 필요 20건, 조건 미충족 8건입니다. "
+                         "이 가운데 2건(조건 충족(참고) 1건, 기본 조건 충족 1건)을 보여 드립니다. ")
+        self.assertEqual(judged_totals({**res, "asks_fit": False}), {})
+        self.assertEqual([n["verdict"] for n in _context(rows)["notices"]], ["조건 충족(참고)", "기본 조건 충족"])
+        none = verdict_summary(rows[1:], {"ELIGIBLE": 0, "BASIC_MET": 10, "NEEDS_CHECK": 20, "NOT_ELIGIBLE": 0})
+        self.assertIn("조건 충족(참고) 0건, 기본 조건 충족 10건", none)  # 충족 공고를 물었는데 없으면 없다고 숫자로 보인다
+
+    def test_fit_question_picks_met_notices_first(self):
+        """낱말이 하나도 겹치지 않는 충족 공고도 '충족하는 공고' 질문에서 맨 앞에 온다. 주제를 물으면 그 주제에서 찾는다."""
+        from unittest.mock import patch
+
+        from tools.graphrag import label_eval
+        from tools.graphrag.engine import Engine
+        from tools.graphrag.evaluator import Profile
+        from tools.graphrag.no_match import asks_fit, core_query
+
+        def ev(i, verdict):
+            return {"notice_id": f"N{i}", "verdict": verdict, "structured": "PASS" if verdict == "ELIGIBLE" else "UNKNOWN", "reasons": ["UNKNOWN_CONDITION"], "conditions": [], "requirements": []}
+
+        e = Engine.__new__(Engine)
+        e.by_id = {f"N{i}": {"source": "BIZINFO", "title": f"공고 {i}"} for i in range(9)}
+        judged = [ev(i, "ELIGIBLE" if i == 8 else "NEEDS_CHECK") for i in range(9)]
+        words = [(9.0 - i, {"notice_id": f"N{i}"}) for i in range(5)]  # 검색은 충족 공고(N8)를 찾지 못한다
+        with patch.object(Engine, "evaluate_all", return_value=judged):
+            def ids(q, **kw):
+                return [r["notice_id"] for r in e.query(Profile(), q, 5, search=lambda *a, **k: words, **kw)["results"]]
+
+            e.rg = label_eval.rg()
+            for q in ("내 조건을 충족하는 공고 알려줘", "조건을 모두 충족한 공고가 뭐야?", "내 조건으로 신청 가능한 공고 찾아줘"):
+                self.assertTrue(asks_fit(q), q)
+                self.assertEqual(core_query(q), "", q)
+                self.assertEqual(ids(q, fit_first=True)[0], "N8", q)
+            self.assertEqual(ids("내 조건을 충족하는 공고 알려줘"), ["N0", "N1", "N2", "N3", "N4"])  # 공고 찾기 화면은 그대로
+            self.assertNotIn("N8", ids("내 조건에 맞는 수출 공고 알려줘", fit_first=True))
+            # 주제를 물어도 같은 지역 확인 필요 공고(N0)보다 전국 충족 공고(N8)가 먼저다. 관련이 적은 충족 공고(N7)는 올라오지 않는다
+            words[:] = [(9.0, {"notice_id": "N0"}), (7.0, {"notice_id": "N8"}), (1.0, {"notice_id": "N7"})]
+            judged[7] = ev(7, "ELIGIBLE")
+            e.by_id["N0"]["title"] = "[서울] 수출 지원"
+            for nid, n in e.by_id.items():
+                n["notice_id"] = nid
+            got = [r["notice_id"] for r in e.query(Profile(region="REGION:1100000000"), "내 조건에 맞는 수출 공고", 5, search=lambda *a, **k: words, fit_first=True)["results"]]
+            self.assertEqual(got, ["N8", "N0", "N7"])
+            words[2:] = [(4.0, {"notice_id": "N3"}), (1.0, {"notice_id": "N7"})]  # 관련이 적은 공고끼리는 판정이 아니라 관련도 순이다
+            got = [r["notice_id"] for r in e.query(Profile(region="REGION:1100000000"), "내 조건에 맞는 수출 공고", 5, search=lambda *a, **k: words, fit_first=True)["results"]]
+            self.assertEqual(got, ["N8", "N0", "N3", "N7"])
+            self.assertEqual(ids("서울에서 창업 2년 차인데 신청할 만한 지원사업 알려줘", fit_first=True)[:2], ["N7", "N8"])  # 화면 기본 예시: 주제가 없다
+        self.assertFalse(asks_fit("수출 지원사업 추천해줘"))
+
+
+@unittest.skipUnless(HAS_DEPS, "agent 의존성 없음")
+class ReviewFixesTest(unittest.TestCase):
+    """코드 검수에서 나온 경우(2026-12-28)."""
+
+    def test_denial_direction(self):
+        from agent.grounding import overall_conflict as f
+        ok, basic = {"verdict": "ELIGIBLE"}, {"verdict": "NEEDS_CHECK", "basic_met": True}
+        self.assertTrue(f("조건에 맞는 지원사업을 찾지 못했습니다.", [ok, ok]))
+        self.assertTrue(f("조건을 충족한 공고가 없습니다.", [ok]))
+        self.assertFalse(f("조건을 충족하지 못한 공고가 없습니다.", [ok, ok]))
+        self.assertFalse(f("모든 공고가 기본 조건을 충족합니다.", [basic, basic]))
+        self.assertTrue(f("모든 공고가 조건을 충족합니다.", [basic, basic]))
+
+    def test_raw_inputs_stay_out_of_the_prompt(self):
+        from agent.graph import _condition_view
+        for given, want in (("입력한 상시 근로자 수 37명, 공고 기준 10 미만", "입력한 상시 근로자 수, 공고 기준 10 미만"),
+                            ("입력한 매출액 4억 5천만 원, 공고 기준 100 이하", "입력한 매출액, 공고 기준 100 이하")):
+            self.assertEqual(_condition_view({"attribute": "employee_count", "status": "UNSAT", "reason": given, "evidence": ""})["사유"], want)
+
+        age = {"attribute": "business_age_years", "status": "SATISFIED", "reason": "업력 2 LTE 7: 충족", "evidence": ""}
+        self.assertIn("2", _condition_view(age)["사유"])  # 업력은 설명에 쓴다
+
+    def test_fit_words(self):
+        from tools.graphrag.no_match import asks_fit, core_query
+        self.assertEqual(core_query("신청가능한 공고 알려줘"), "")
+        for q in ("서울에서 창업 2년 차인데 신청할 만한 지원사업 알려줘", "지원 가능한 사업 있어?"):
+            self.assertTrue(asks_fit(q), q)
+
 
 if __name__ == "__main__":
     unittest.main()

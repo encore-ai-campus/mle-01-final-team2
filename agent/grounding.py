@@ -126,13 +126,33 @@ _NO_CHECK_LEFT = re.compile(r"확인(?:이|할|해야\s*할)?\s*(?:더\s*)?(?:�
 _SAID = (("NOT_ELIGIBLE", re.compile(r"미충족|충족하지\s*(?:못|않)")), ("NEEDS_CHECK", re.compile(r"확인\s*필요|확인이\s*필요(?!한)")), ("ELIGIBLE", re.compile(r"충족")))
 
 
+# 앞의 몇 건만 보고 "신청할 수 있는 사업은 없습니다"라고 한 말(2026-12-28). "확인할 조건은 없습니다"는 위에서 따로 본다
+_NONE_FIT = re.compile(r"(충족|만족|맞는|해당|신청\s*가능|신청할\s*수|지원할\s*수|참여할\s*수|받을\s*수)[^.!?]{0,25}?(?:공고|사업|건|것|곳)\S{0,3}\s*(?:현재\s*|하나도\s*|전혀\s*)?(?:없|0\s*건|찾지\s*못)")
+
+
+def _denies_fit(sentence: str, results: list[dict]) -> bool:
+    """맞는 공고가 없다고 했는데 실제로는 있는가. "조건 충족"이 없다는 말은 기본 조건 충족만 있을 때 맞는 말이다."""
+    m = _NONE_FIT.search(sentence)
+    if not m or re.match(r"\S{0,2}지\s*(?:못|않)", sentence[m.end(1):]):  # "충족하지 못한 공고가 없습니다"는 반대 뜻이다
+        return False
+    if any(r["verdict"] == "ELIGIBLE" for r in results):
+        return True
+    if re.match(r"충족|만족", m[1]) and "기본" not in sentence:
+        return False
+    return any(r.get("basic_met") for r in results)
+
+
 def overall_conflict(sentence: str, results: list[dict], follows: bool = False) -> bool:
     """판정한 공고 전체를 한데 묶어 말했는데 실제 판정과 다른 문장인가. 공고명이나 근거로 한 공고를 짚은 문장은 보지 않는다.
     follows: 바로 앞 문장이 이 점검에서 빠졌는가. 이어지는 "확인할 조건은 없습니다"도 전체를 두고 한 말로 본다."""
-    if len(results) < 2 or CITATION.search(normalize_citations(sentence)):
+    if not results or CITATION.search(normalize_citations(sentence)):
         return False
     flat = _flat(sentence)
     if any(_flat(r.get("title")) and _flat(r.get("title")) in flat for r in results):
+        return False
+    if _denies_fit(sentence, results):
+        return True
+    if len(results) < 2:
         return False
     if not _ALL_NOTICES.search(sentence) and not (follows and _NO_CHECK_LEFT.search(sentence)):
         return False
@@ -142,6 +162,8 @@ def overall_conflict(sentence: str, results: list[dict], follows: bool = False) 
     if _NO_CHECK_LEFT.search(sentence):
         return "NEEDS_CHECK" in verdicts
     said = next((v for v, pat in _SAID if pat.search(sentence)), None)
+    if said == "ELIGIBLE" and "기본" in sentence and all(r["verdict"] == "ELIGIBLE" or r.get("basic_met") for r in results):
+        return False  # "모든 공고가 기본 조건을 충족합니다"
     return said is not None and bool(re.search(r"모두|전부|모든|다\s", sentence)) and verdicts != {said}
 
 

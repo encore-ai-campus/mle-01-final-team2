@@ -21,7 +21,7 @@ import { staleText } from "@/lib/stale";
 import { clearCondition, isNewSince, loadCondition, saveCondition, useVisitBaseline } from "@/lib/local";
 import { clampPage, pageCount, withPage } from "@/lib/paging";
 import ScrollTopButton from "@/components/ScrollTopButton";
-import { EMPTY_PROFILE, hasPII, isIndividual, loadProfile, saveProfile, toApiProfile, type ProfileForm } from "@/lib/profile";
+import { EMPTY_PROFILE, hasPII, isIndividual, loadProfile, PROFILE_CLEARED_EVENT, saveProfile, toApiProfile, type ProfileForm } from "@/lib/profile";
 
 type Cond = { cond_id: string; attribute: string; status: string; strength: string; reason: string };
 // 확인 필요 공고에서 사용자가 직접 볼 항목(백엔드가 주면 보인다)
@@ -226,6 +226,14 @@ export default function FindPage() {
     const p = loadProfile();
     if (p) setForm(p);
     setHasSavedCond(loadCondition() != null);
+    // 로그아웃하거나 다른 사용자로 바뀌면 화면에 남은 앞사람 조건과 결과도 비운다
+    const reset = () => {
+      setForm(EMPTY_PROFILE);
+      setSearchedForm(EMPTY_PROFILE);
+      setResp(null);
+    };
+    window.addEventListener(PROFILE_CLEARED_EVENT, reset);
+    return () => window.removeEventListener(PROFILE_CLEARED_EVENT, reset);
   }, []);
 
   // 로그인했고 이 탭·이 기기에 쓰던 조건이 없으면 계정에 저장한 조건(마이페이지)으로 채운다(2026-12-03 사용자 결정, 팀 검토 전)

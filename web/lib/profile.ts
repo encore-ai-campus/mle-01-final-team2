@@ -81,11 +81,40 @@ export function toApiProfile(f: ProfileForm) {
   };
 }
 
-/** 챗봇(/api/chat) 프로필. 챗봇 입력은 지역·업력·나이·예비창업자만 받는다 */
-export function toChatProfile(f: ProfileForm) {
-  return { region: f.region || null, business_age_years: n(f.business_age_years), founder_age: n(f.founder_age),
-           pre_founder: f.pre_founder === "" ? null : f.pre_founder === "yes" };
+/** 챗봇 창에서 고칠 수 있는 네 칸. 나머지는 공고 찾기에서 넣은 값을 쓴다 */
+export type ChatFields = Pick<ProfileForm, "region" | "business_age_years" | "founder_age" | "pre_founder">;
+
+/** 챗봇(/api/chat) 프로필. 공고 찾기와 같은 조건을 모두 보내야 같은 판정이 나온다(2026-12-28).
+ * 챗봇 창에서 업력·나이를 고쳤으면 앞서 넣은 개시일·생년월일은 보내지 않는다(날짜가 숫자보다 먼저 쓰인다). */
+export function toChatProfile(saved: ProfileForm | null, chat: ChatFields) {
+  const base = saved ?? EMPTY_PROFILE;
+  return toApiProfile({
+    ...base,
+    ...chat,
+    business_start_date: chat.business_age_years === base.business_age_years ? base.business_start_date : "",
+    birth_date: chat.founder_age === base.founder_age ? base.birth_date : "",
+  });
 }
+
+/** 챗봇 창에 칸이 없지만 함께 보내는 조건(접힌 조건 줄에 보인다) */
+export function extraConditions(f: ProfileForm | null, chat?: ChatFields): string[] {
+  if (!f) return [];
+  const out: string[] = [];
+  // 숫자 칸이 비어 있어도 저장한 날짜로 판정하면 그렇다고 보인다
+  const sent = toChatProfile(f, chat ?? f);
+  if (sent.business_start_date && !(chat ?? f).business_age_years.trim()) out.push("창업일");
+  if (sent.birth_date && !(chat ?? f).founder_age.trim()) out.push("생년월일");
+  out.push(...f.applicant_type, ...f.business_types.filter((x) => x !== NONE), ...f.certifications.filter((x) => x !== NONE));
+  if (f.sme_status) out.push("중소기업 여부");
+  if (f.employees.trim()) out.push(`직원 ${f.employees}명`);
+  if (f.revenue_million.trim()) out.push("매출");
+  return out;
+}
+
+/** 조건이 바뀌면 열려 있는 챗봇 창에도 알린다 */
+export const PROFILE_EVENT = "jiwongak:profile";
+export const PROFILE_CLEARED_EVENT = "jiwongak:profile-cleared";
+const OWNER_KEY = "jiwongak.profile.owner.v1";
 
 export function isEmptyProfile(f: ProfileForm): boolean {
   return Object.values(toApiProfile(f)).every((v) => v == null);
@@ -105,6 +134,31 @@ export function saveProfile(f: ProfileForm): void {
     sessionStorage.setItem(KEY, JSON.stringify(f));
   } catch {
     /* 저장소를 못 쓰면 이번 화면에서만 쓴다 */
+  }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(PROFILE_EVENT));
+}
+
+/** 로그아웃하거나 다른 사용자로 바뀌면 앞사람이 이 탭에 넣은 조건을 지운다(공용 기기) */
+export function clearProfile(): void {
+  try {
+    sessionStorage.removeItem(KEY);
+    sessionStorage.removeItem(OWNER_KEY);
+  } catch {
+    /* 저장소를 못 쓰면 지울 것도 없다 */
+  }
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(PROFILE_EVENT));
+  window.dispatchEvent(new Event(PROFILE_CLEARED_EVENT)); // 이미 열린 화면의 입력 칸도 비운다
+}
+
+/** 로그인한 사용자를 조건의 주인으로 적는다. 화면을 새로 열어도 다른 사람이 로그인했으면 앞사람 조건을 지운다 */
+export function claimProfile(uid: string): void {
+  try {
+    const owner = sessionStorage.getItem(OWNER_KEY);
+    if (owner && owner !== uid) clearProfile();
+    sessionStorage.setItem(OWNER_KEY, uid);
+  } catch {
+    /* 저장소를 못 쓰면 남은 조건도 없다 */
   }
 }
 

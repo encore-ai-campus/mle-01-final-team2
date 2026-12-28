@@ -5,6 +5,8 @@
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 
+import { claimProfile, clearProfile } from "@/lib/profile";
+
 type AuthConfig = { enabled: boolean; url: string | null; publishable_key: string | null; providers: string[] };
 export type Me = { user_id: string; role: "user" | "reviewer" | "admin"; dev: boolean; email: string | null };
 
@@ -113,6 +115,7 @@ export function useAuth(): AuthState {
     let alive = true;
     let unsub: (() => void) | undefined;
     const load = async (session: Session | null, enabled: boolean) => {
+      if (session) claimProfile(session.user.id);
       const headers: Record<string, string> = session ? { authorization: `Bearer ${session.access_token}` } : {};
       const me = await loadMe(session?.access_token ?? "", headers);
       if (alive) setState({ ready: true, enabled, session, me, down: false });
@@ -141,4 +144,5 @@ export function useAuth(): AuthState {
 export async function signOut(): Promise<void> {
   const sb = await supabase();
   await sb?.auth.signOut();
+  clearProfile();
 }

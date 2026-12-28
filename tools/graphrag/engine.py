@@ -17,6 +17,7 @@ from .evaluator import (
     DEFAULT_OPTIONS,
     basic_conditions_met,
     missing_inputs,
+    ELIGIBLE,
     NOT_ELIGIBLE,
     Profile,
     RuleOptions,
@@ -180,7 +181,7 @@ class Engine:
 
     def query(self, prof: Profile, question: str = "", top: int = 10, include_closed: bool = False, source: str | None = None,
               search=None, match_check=None, include_other_regions: bool = False, individual: str | None = None,
-              full_list: bool = False, memo: dict | None = None) -> dict:
+              full_list: bool = False, memo: dict | None = None, fit_first: bool = False) -> dict:
         """search: (질문, 허용 공고 id 집합, top) -> [(점수, 청크)]. 비우면 BM25. 하이브리드(BM25+벡터 RRF)는 agent.rag가 준다.
 
         match_check: (질문, 허용 공고 id 집합) -> {..., "no_match": bool}. 주면 질문 주제에 맞는 공고가 없을 때 결과를 비우고
@@ -197,6 +198,9 @@ class Engine:
 
         full_list: 공고 찾기 화면용(2026-12-17 사용자 결정, 팀 검토 전). 조건 미충족 공고도 결과 맨 뒤에 넣는다(판정 사유와 함께).
         다른 시도 공고는 위 지역 검색 필터를 그대로 따른다(C-6).
+
+        fit_first: 챗봇용(2026-12-28). "내 조건을 충족하는 공고"처럼 맞는 공고를 달라는 질문이면 조건 충족 → 기본 조건 충족 → 확인 필요 순으로 고른다.
+        주제 낱말이 없으면 검색하지 않고 판정한 공고 전체에서 고른다. 검색이 글이 비슷한 공고만 남겨 충족 공고를 빠뜨리던 것을 막는다.
 
         memo: 요청 하나 안에서 같은 조건의 판정을 다시 쓰는 그릇(relax_hints). 판정은 질문·출처·지역 필터와 상관없다.
         요청이 끝나면 부르는 쪽이 버린다(이용자 조건을 엔진에 남기지 않는다)."""
@@ -241,12 +245,16 @@ class Engine:
         if signals and signals.get("no_match"):
             return {"counts": dict(counts), "basic_met": basic_met, "missing_inputs": missing.most_common(), "evaluated": len(ev), "candidates": n_cand, "results": [], "no_match": signals,
                     "region_filter": region_filter, "individual_filter": individual_filter}
-        if question.strip():
+        from .no_match import APPLICANT_AGE, asks_fit, core_query
+
+        def tier(e: dict) -> int:
+            return 0 if e["verdict"] == ELIGIBLE else 1 if basic_conditions_met(e) else 2
+
+        fit = fit_first and asks_fit(question)
+        core = core_query(APPLICANT_AGE.sub(" ", question) if fit else question)
+        if question.strip() and not (fit and set(core.split()) <= PLACE_WORDS):
             # 검색은 질문의 내용 낱말로(지역명·부탁 낱말 제외, no_match.core_query). "서울에서 … 지원사업 알려줘"의 '서울'·'지원사업'이
             # "서울 소재"를 되풀이하는 무관한 공고를 끌어올리던 것을 막는다. 지역은 위 거르기가 맡는다. 2026-12-02 사용자 결정(팀 검토 전)
-            from .no_match import core_query
-
-            core = core_query(question)
             hits = (search or self.bm25.search)(core or question, set(cand), top=top * 20)
             best: dict[str, tuple[float, list]] = {}
             for s, c in hits:
@@ -266,14 +274,19 @@ class Engine:
             near = set([nid for nid, (s, _) in sorted(best.items(), key=lambda x: -x[1][0])
                         if nid in local and top_score and s >= LOCAL_MIN_RATIO * top_score][:max(1, (top + 1) // 2)]) | named
             order = {"PASS": 0, "UNKNOWN": 1}
-            ordered = sorted(best.items(), key=lambda x: (x[0] in tail, x[0] in maybe, x[0] not in near, x[0] not in titled,
-                                                          order.get(cand[x[0]]["structured"], 2), -x[1][0]))[:top]
+            # 맞는 공고를 달라는 질문은 판정이 지역 우선보다 먼저다. 주제와 관련이 적은 공고가 판정만으로 올라오지 않게 점수가 높은 공고끼리만 견준다
+            def fit_key(nid: str, s: float) -> tuple:
+                weak = s < LOCAL_MIN_RATIO * top_score
+                return (weak, 0 if weak else tier(cand[nid])) if fit else ()
+
+            ordered = sorted(best.items(), key=lambda x: (x[0] in tail, x[0] in maybe, *fit_key(x[0], x[1][0]), x[0] not in near, x[0] not in titled,
+                                                          0 if fit else order.get(cand[x[0]]["structured"], 2), -x[1][0]))[:top]
             for nid, (s, cs) in ordered:
                 ranked.append({"score": round(s, 2), "chunks": cs, **cand[nid], "other_region": nid in other,
                                "maybe_other_region": maybe.get(nid)})
         else:
             for e in sorted(cand.values(), key=lambda e: (e["notice_id"] in tail, e["notice_id"] in maybe,
-                                                          e["notice_id"] not in local))[:top]:  # 안정 정렬
+                                                          tier(e) if fit else 0, e["notice_id"] not in local))[:top]:  # 안정 정렬
                 ranked.append({"score": None, "chunks": [], **e, "other_region": e["notice_id"] in other,
                                "maybe_other_region": maybe.get(e["notice_id"])})
         return {"counts": dict(counts), "basic_met": basic_met, "missing_inputs": missing.most_common(), "evaluated": len(ev), "candidates": n_cand, "results": ranked, "no_match": signals,
