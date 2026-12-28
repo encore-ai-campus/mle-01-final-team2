@@ -58,12 +58,6 @@ _FIND_PART = re.compile(r"^.{0,60}?(?:찾아\s*(?:주고|주시고|보고|서|�
 SUPPORT_ASK = re.compile(r"(?:어떤|무슨|어떠한)\s*(?:지원|도움)(?!\s*(?:사업|대상|자격|조건|요건|서류|기업))(?:을|를|이|은|들을?)?\s*"
                          r"(?:(?:받을|얻을)\s*수\s*있\S*|받\S*|(?:해\s*)?(?:주|줘)\S*|있\S*|되\S*|돼\S*)?|"
                          r"(?:뭘|뭐를?|무엇을?|무얼)\s*(?:지원\s*)?(?:받을|얻을)\s*수\s*있\S*")
-SUPPORT_HINT = " (지원 항목, 금액·한도, 지원 방식 가운데 원문에 있는 것을 모두 적는다. 사업 이름만 되풀이하지 않는다)"
-
-
-def support_question(question: str) -> str:
-    """답변 모델에 넘길 질문. 무엇을 주는지 물으면 적을 항목을 덧붙인다(9B가 사업 이름만 되풀이하는 일이 잦았다)."""
-    return question + SUPPORT_HINT if SUPPORT_ASK.search(question or "") else question
 
 
 def _clean(text: str) -> str:

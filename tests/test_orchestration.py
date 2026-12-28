@@ -138,9 +138,6 @@ class TestRulePlan(unittest.TestCase):
         for q in ("어떤 지원을 받을 수 있는지 설명해줘", "이 공고에서 어떤 지원을 받을 수 있나요?", "뭘 받을 수 있어?", "무슨 도움을 받을 수 있어?"):
             for prof in ({}, {"region": "서울"}):
                 self.assertEqual(rule_plan(q, prof, "N1", term)[0], ["notice_qa"], q)
-        from agent.agents.notice_brief import SUPPORT_HINT, support_question
-        self.assertTrue(support_question("뭘 받을 수 있어?").endswith(SUPPORT_HINT))
-        self.assertEqual(support_question("어떤 지원 서류를 내?"), "어떤 지원 서류를 내?")
         self.assertEqual(rule_plan("우리 회사는 어떤 지원을 받을 수 있어?", {}, "N1", term)[0], ["eligibility", "notice_qa"])
         self.assertEqual(rule_plan("어떤 지원을 받을 수 있고 신청 자격은 뭐야?", {}, "N1", term)[0], ["eligibility", "notice_qa"])
         self.assertEqual(rule_plan("나도 지원받을 수 있어?", {}, "N1", term)[0], ["eligibility"])

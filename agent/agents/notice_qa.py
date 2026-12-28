@@ -90,7 +90,7 @@ from ..llm import AllProvidersFailed, LLMError, LLMRouter
 from ..notice_scan import remove_orders, scanned_orders
 from ..rag import graph_facts
 from ..rag.rerank import RERANK_POOL, rerank_hits
-from .notice_brief import SUPPORT_ASK, amount_excerpt, brief_kinds, content_question, documents_excerpt, form_files_text, method_excerpt, support_question
+from .notice_brief import SUPPORT_ASK, amount_excerpt, brief_kinds, content_question, documents_excerpt, form_files_text, method_excerpt
 
 log = logging.getLogger(__name__)
 PROMPT_VERSION = "notice-qa-v0.4"  # v0.2(2026-11-30): 예·아니요 결론 먼저, 묻는 것만, 거절은 링크 안내형(사람 검수 피드백)
@@ -1709,7 +1709,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         sources = fit_sources(system, ask(s), sources)
         computed = "\n계산 결과(그대로 믿고 반대로 말하지 않는다. 다른 조건은 원문으로 따로 본다): " + " ".join(f.line for f in ranges) if ranges else ""
         messages = [{"role": "system", "content": system},
-                    {"role": "user", "content": f"<sources>{json.dumps(sources, ensure_ascii=False)}</sources>{computed}\n질문: {support_question(ask(s))}"}]
+                    {"role": "user", "content": f"<sources>{json.dumps(sources, ensure_ascii=False)}</sources>{computed}\n질문: {ask(s)}"}]
         try:
             # 공고 질의 답변은 기본 9B로(2026-12-18 팀장 결정, 선택지 A: 파인튜닝 LoRA의 거절 약화). config/models.yaml answer_notice
             h = await router.open_stream("answer_notice", messages)
