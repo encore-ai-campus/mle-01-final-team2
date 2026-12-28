@@ -88,6 +88,23 @@ class EndpointTest(unittest.TestCase):
         self.assertIn('jiwongak_verdicts_total{verdict="NEEDS_CHECK"} 2.0', text)
         self.assertIn('jiwongak_verdicts_total{verdict="NOT_ELIGIBLE"} 1.0', text)
 
+    def test_list_counts_the_four_verdicts_shown_on_screen(self):
+        """관리자 화면은 확인 필요 97.7%, 사용자 화면은 기본 조건 충족 207건으로 서로 달랐다(2026-12-28)."""
+        from types import SimpleNamespace as N
+        from unittest.mock import MagicMock
+
+        from api.core.metrics import Metrics
+        from api.routers import eligibility as E
+
+        m = Metrics()
+        res = MagicMock(results=[N(verdict=v, basic_met=b) for v, b in (("ELIGIBLE", False), ("NEEDS_CHECK", True), ("NEEDS_CHECK", False), ("NOT_ELIGIBLE", False))])
+        req = MagicMock(question=None)
+        req.profile.model_dump.return_value = {}
+        E.eligibility(req, N(app=N(state=N(metrics=m))), MagicMock(judge=lambda _: res), N(user_id="u"), MagicMock())
+        text = m.render().decode()
+        for v in ("ELIGIBLE", "BASIC_MET", "NEEDS_CHECK", "NOT_ELIGIBLE"):
+            self.assertIn(f'jiwongak_verdicts_total{{verdict="{v}"}} 1.0', text)
+
     def test_chat_outcome_counter_and_summary(self):
         from api.core.metrics import Metrics
         from api.services.monitoring import summarize

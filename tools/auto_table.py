@@ -36,6 +36,7 @@ SHORT = {"충청북도": "충북", "충청남도": "충남", "전라북도": "�
 KINDS = [*FIELD, "other"]
 HOME = re.compile("주민등록|거주|주소")
 TITLE_NOTE = "공고 제목의 지역이 사업장 지역과 다름. 지역 제한이 있는지 공고에서 확인"
+TITLE_REGION = "공고 제목의 지역"  # 제목 지역 때문에 남은 확인 필요의 사유는 모두 이 말을 담는다
 WHEN = ["now", "future_or_wish", "after_selection", "formality"]
 LIVES = re.compile("주민등록|거주")
 _HQ, _SITE = r"(?:본사|본점|주사무소|주된 ?사업장|주사업장)", r"(?:공장|지사|지점|분점|연구소|사업장|사업소|영업소|사무소)"
@@ -241,6 +242,17 @@ def _notice(row: dict, conds: list[dict], gold: dict | None = None) -> dict | No
     return n
 
 
+def title_note(regions: list[str], p: ev.Profile) -> str:
+    """본문에는 지역 제한이 없고 제목에만 지역이 있을 때의 사유. 입력이 비었거나 넓은 것과 정말 다른 지역인 것을 나눠, 무엇을 하면 되는지 알린다(2026-12-28)."""
+    rg = label_eval.rg()
+    names = ", ".join(rg.name(r) for r in regions)
+    if not p.region:
+        return f"소재지 미입력. 지역을 입력하면 확인할 수 있음 ({TITLE_REGION}: {names})"
+    if any(p.region in rg.ancestors(r) for r in regions):
+        return f"{ev.H3_REASON} ({TITLE_REGION}: {names})"
+    return TITLE_NOTE
+
+
 def track_state(states: list[str]) -> str:
     return next((s for s in (ev.UNSAT, ev.UNK, GUIDE) if s in states), ev.SAT)
 
@@ -321,7 +333,7 @@ class Judge:
         def note(i: str) -> str:
             if i[0] == "#":
                 return REGISTERED_NOTE
-            return BRANCH_NOTE if i in got and away(i) else TITLE_NOTE if i[0] == "@" else i[1:] if i[0] in "?!~" else got[i].reason if i in got else i
+            return BRANCH_NOTE if i in got and away(i) else title_note(i[1:].split("|"), p) if i[0] == "@" else i[1:] if i[0] in "?!~" else got[i].reason if i in got else i
 
         def state(i: str) -> str:
             if i[0] == "~":
@@ -381,7 +393,7 @@ class Judge:
             return ASK, next((w for x, w in said if x == ASK), ["읽을 때마다 결과가 다름"])
         home = {p.region, *label_eval.rg().ancestors(p.region)} if p.region else set()
         if self.title and self.title not in home and not self.placed:
-            return ASK, [TITLE_NOTE]
+            return ASK, [title_note([self.title], p)]
         if all(x == OK for x in v):
             return OK, []
         return BASIC, next((w for x, w in said if x == BASIC), ["세 번 읽은 결과가 서로 달라 신청 대상을 공고에서 확인"])

@@ -205,10 +205,6 @@ export default function OpsStatus({ onAccess }: { onAccess?: (ok: boolean) => vo
                 <th>Langfuse</th>
                 <td>{st.observability.langfuse_url ? <a href={st.observability.langfuse_url}>열기</a> : "연결 전"}</td>
               </tr>
-              <tr>
-                <th>GPU(vLLM)</th>
-                <td>{st.observability.gpu_running == null ? "연결 전" : st.observability.gpu_running ? "● 켜짐" : "○ 꺼짐"}</td>
-              </tr>
             </tbody>
           </table>
         </section>

@@ -91,6 +91,22 @@ class TestVerdictSummary(unittest.TestCase):
         text, _ = self.ask(["ELIGIBLE", "NEEDS_CHECK"], [FINE], profile={}, question="예비창업자가 받을 수 있는 지원사업 알려줘")
         self.assertEqual(text, FINE)
 
+    def test_none_available_contradicts_the_count(self):
+        """운영에서 '기본 조건 충족 2건' 바로 뒤에 '신청할 수 있는 사업은 없습니다'가 나왔다(2026-12-28)."""
+        from agent.grounding import overall_conflict as f
+
+        bad = "제공된 공고 중 '수출 처음 하는 서울 스타트업'이 신청할 수 있는 사업은 없습니다. "
+        text, _ = self.ask(["NEEDS_CHECK"] * 5, [bad, FINE], question="수출 처음 하는 서울 스타트업이 신청할 만한 지원사업 추천해줘")
+        self.assertNotIn("없습니다", text)
+        self.assertIn(FINE, text)
+        some, none = [result(0, "NEEDS_CHECK"), result(1, "NOT_ELIGIBLE")], [result(0, "NOT_ELIGIBLE"), result(1, "NOT_ELIGIBLE")]
+        for t in (bad, "현재 신청 가능한 공고가 없습니다.", "추천할 만한 지원사업은 없습니다.", "질문에 맞는 공고는 없습니다."):
+            self.assertTrue(f(t, some), t)
+            self.assertFalse(f(t, none), t)
+        for t in ("신청 가능으로 확정된 공고는 없습니다.", "신청할 수 있는 사업인지 공고에서 확인해 주세요.", "가 사업은 신청할 수 있는 지역 제한이 없습니다.",
+                  "신청할 수 있는 기간이 얼마 없습니다."):
+            self.assertFalse(f(t, some), t)
+
     def test_overall_conflict(self):
         from agent.grounding import overall_conflict as f
 
@@ -109,7 +125,7 @@ class TestVerdictSummary(unittest.TestCase):
         some = [result(0, "NEEDS_CHECK"), result(1, "ELIGIBLE")]
         basic = [result(0, "NEEDS_CHECK"), {**result(1, "NEEDS_CHECK"), "basic_met": True}]
         none = [result(0, "NEEDS_CHECK"), result(1, "NEEDS_CHECK")]
-        for t in ("조건을 충족한 공고가 없습니다.", "제공된 공고 중 신청할 수 있는 사업은 없습니다.", "조건을 모두 충족하는 공고는 현재 없습니다."):
+        for t in ("조건을 충족한 공고가 없습니다.", "조건을 모두 충족하는 공고는 현재 없습니다."):
             self.assertTrue(f(t, some), t)
             self.assertFalse(f(t, none), t)
         self.assertTrue(f("신청할 수 있는 사업은 없습니다.", basic))

@@ -367,6 +367,17 @@ class EligibilityResponse(BaseModel):
     individual_filter: dict | None = Field(default=None, description="개인 신청자 거르기를 썼을 때: mode(strict/loose), excluded(뺀 공고 수)")
 
 
+class KeyQuestion(BaseModel):
+    field: Literal["region", "region_detail", "stage", "founder_age", "applicant_type", "sme_status", "business_types",
+                   "certifications", "employees", "revenue"] = Field(description="물을 조건. stage는 창업 여부와 업력을 함께 묻는다")
+    notices: int = Field(description="'기본 조건 확인 필요' 공고 중 이 조건이 비어 있어 확인하지 못한 공고 수")
+    fewer: int | None = Field(description="어떤 답을 골라도 적어도 이만큼 줄어드는 '기본 조건 확인 필요' 공고 수. field=region이면 null")
+
+
+class KeyQuestionResponse(BaseModel):
+    question: KeyQuestion | None = Field(description="물을 것이 없으면 null")
+
+
 # ---------- 문서용 응답(E-02~E-04). 라우터의 responses=에만 쓴다(health.py 머리말) ----------
 class MyValue(BaseModel):
     value: Any = Field(description="입력한 값. source=MISSING이면 null")

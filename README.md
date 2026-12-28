@@ -15,7 +15,7 @@
 ![neo4j](https://img.shields.io/badge/Neo4j-Aura-4581C3?logo=neo4j&logoColor=white)
 ![supabase](https://img.shields.io/badge/Supabase-Postgres-3ECF8E?logo=supabase&logoColor=white)
 
-[문제](#-왜-필요한가) · [판정 방식](#-어떻게-판정하나) · [지금 상태](#-지금-상태-2026-12-21) · [운영 구조](#-운영-구조) · [측정 결과](#-측정-결과-날짜별) · [한계](#-한계) · [빠른 시작](#-빠른-시작) · [문서](#-문서)
+[문제](#-왜-필요한가) · [판정 방식](#-어떻게-판정하나) · [지금 상태](#-지금-상태-2026-12-21) · [운영 구조](#-운영-구조) · [측정 결과](#-측정-결과-날짜별) · [한계](#-한계) · [빠른 시작](#-빠른-시작) · [문서](#-문서) · [맡은 일](#-누가-무엇을-했나)
 
 </div>
 
@@ -92,7 +92,7 @@ flowchart LR
 | 에이전트 · 챗봇 | ✅ | LangGraph 슈퍼바이저(판정 · 공고 질의 · 용어 정의 · 그래프 질의), SSE 스트리밍 |
 | 가드레일 | ✅ | 정규식 + 9B 자기점검(입력 · 검색 청크 · 출력) + 오차단 후처리. 블라인드 레드팀 v5~v37 |
 | 웹 · API · 배포 | ✅ | Next.js(Vercel) · FastAPI(AWS EC2, Docker) · GitHub Actions OIDC → ECR → SSM, `/health` 실패 시 자동 되돌리기 |
-| 관측 · 평가 | ✅ | `/metrics` → Alloy → Grafana Cloud(알림 3종), Langfuse, 관리자 모니터링 화면, 평가 회귀 게이트(CI) |
+| 관측 · 평가 | ✅ | `/metrics` → Alloy → Grafana Cloud(알림 규칙 16종), Langfuse, 관리자 모니터링 화면, 평가 회귀 게이트(CI) |
 | 사람 검수 | 🔄 | 요건 검수 큐 · 자동 검수 규칙. 검수 완료 공고가 아직 적어 대부분 "확인 필요"로 보임 |
 | 가드 9B 전용 LoRA | ⏹️ | 학습하고 비교했지만 공격을 막는 수가 같아 운영에 넣지 않음(12-21, [결정 기록](docs/adr/0017-no-guard-lora.md)) |
 | 나라장터 입찰공고 | ⏸️ | 1년치 수집 완료. 판정 범위 포함 여부는 추후 결정 |
@@ -113,7 +113,8 @@ flowchart LR
 | 날짜 | 항목 | 값 | 조건 · 근거 |
 | --- | --- | --- | --- |
 | 2026-12-27 | 운영 시나리오 · 응답 시간 | 94/96 = 97.9%, p50 4.2초 · p95 11.7초(목표 15초) | 최종 배포판 · [측정](docs/evaluation/EVAL_응답속도_근거정밀도_개선_20261224.md) · [원자료](docs/submission/evidence/e2e_20261227.csv) |
-| 2026-12-27 | 자격 판정(사람 판정 47건) | Accuracy 48.94%(23/47), Macro F1 0.3460, 틀린 확정 0 | 최종 배포판. 47건 중 40건은 "확인 필요"로 답함. 12-23 값(51.06%)보다 1건 적음 |
+| 2026-12-27 | 자격 판정(사람 판정 47건) | Accuracy 61.7%(29/47), Macro F1 0.615, **틀린 확정 4** | 지금 운영 경로([ADR-0021](docs/adr/0021-automatic-four-way-verdict.md)). 4건 모두 정답 "확인 필요"를 "신청 가능"으로 냄. 이 47건을 보고 규칙을 고쳐 처음 보는 공고의 성능이 아님. 옛 경로는 48.94%(23/47) · 틀린 확정 0 · [측정](docs/evaluation/EVAL_자격판정_47건_자동처리율_20261227.md) |
+| 2026-12-27 | 자격 판정(처음 보는 120공고) | 세 구분 정확도 약 90% | 60공고씩 두 번. 정답은 AI가 적었고 **사람 확인 전** · [측정](docs/evaluation/EVAL_자동판정_수정뒤_새60공고_20261227.md) |
 | 2026-12-27 | 시험 | Python 3,335개 · 웹 182개 통과, 실패 0(건너뜀 88) | [파일별 결과](docs/submission/evidence/test_files_20261227.csv) |
 | 2026-12-23 | 비인가 접근 차단율 | 309/309 = 100%. 권한이 있는 요청은 8/8 통과 | 로그인 API 35개 · 관리자 API 11개, 가짜 저장소 · [측정](docs/evaluation/EVAL_가이드지표_정리_20261223.md#3-비인가-접근-차단율) |
 | 2026-12-23 | 정보 유출 건수 | 다른 사용자 자료 접근 18번 중 유출 0 · 변경 0. 개인정보가 든 입력 12/12 막음 | 가짜 저장소. 개인정보 12건은 규칙을 고칠 때 본 문장 · [측정](docs/evaluation/EVAL_가이드지표_정리_20261223.md#2-정보-유출-건수) |
@@ -144,7 +145,7 @@ flowchart LR
 - **정답 일부가 LLM 판정입니다.** 검색 qrels와 추출 후보 정답은 사람 확인 전 표본이 많습니다
 - **자체 호스팅 9B는 API 모델보다 낮습니다.** 공고 질의 25문항에서 9B 12/25, gpt-6-luna 19/25(12-15). 포트폴리오 목적으로 자체 호스팅을 택했습니다
 - **가드 수치는 고치면서 쓴 세트 기준입니다.** 규칙 수정에 쓰지 않은 시험 B(v36 · v37)에서는 치명 놓침이 3건, 시험 C에서는 4건 남았습니다
-- **사람 검수가 적어** 판정 결과 대부분이 "확인 필요"입니다
+- **사람 검수가 적어** 새 공고는 AI가 세 번 읽어 합의한 조건으로 자동 판정합니다. 모집 중 공고의 20~30%는 조건을 모두 넣어도 "확인 필요"이고, 자동 판정에는 틀린 "신청 가능"도 있습니다
 - 운영 설정 일부(모델 이름, 문턱 등)는 서버 `.env`에 있고, 스테이징 없이 운영 한 대에 배포합니다(되돌리기는 있음)
 
 ## 🗂️ 데이터
@@ -275,6 +276,16 @@ tools/
   labeler/                    # 파일럿 수기 정규화 도우미 (브라우저 HTML)
   test_*.py                   # 단위 시험
 ```
+
+## 👥 누가 무엇을 했나
+
+| 이름 | 맡은 일 | 대표 작업(병합된 PR) |
+| --- | --- | --- |
+| **오현탁 (팀장)** | 데이터 파이프라인 · 검색 · 모델 학습 · 배포와 운영 | 기업마당 · K-Startup 수집부터 그래프 적재까지 자동 파이프라인 [#2](https://github.com/encore-ai-campus/mle-01-final-team2/pull/2) · [#124](https://github.com/encore-ai-campus/mle-01-final-team2/pull/124) · [#355](https://github.com/encore-ai-campus/mle-01-final-team2/pull/355) · [#530](https://github.com/encore-ai-campus/mle-01-final-team2/pull/530)<br/>GraphRAG 평가기 첫 구현, 에이전트와 하이브리드 검색 [#61](https://github.com/encore-ai-campus/mle-01-final-team2/pull/61) · [#266](https://github.com/encore-ai-campus/mle-01-final-team2/pull/266) · [#353](https://github.com/encore-ai-campus/mle-01-final-team2/pull/353)<br/>조건 추출 9B QLoRA와 검색 임베딩 파인튜닝, 운영 전환 [#108](https://github.com/encore-ai-campus/mle-01-final-team2/pull/108) · [#263](https://github.com/encore-ai-campus/mle-01-final-team2/pull/263) · [#284](https://github.com/encore-ai-campus/mle-01-final-team2/pull/284) · [#340](https://github.com/encore-ai-campus/mle-01-final-team2/pull/340)<br/>AWS · Vercel 자동 배포, 모니터링, 장애 대응과 백업 [#113](https://github.com/encore-ai-campus/mle-01-final-team2/pull/113) · [#123](https://github.com/encore-ai-campus/mle-01-final-team2/pull/123) · [#473](https://github.com/encore-ai-campus/mle-01-final-team2/pull/473) · [#477](https://github.com/encore-ai-campus/mle-01-final-team2/pull/477)<br/>평가 회귀 게이트, 공고 단위 자동 처리 [#84](https://github.com/encore-ai-campus/mle-01-final-team2/pull/84) · [#512](https://github.com/encore-ai-campus/mle-01-final-team2/pull/512) |
+| **송진명** | 판정 규칙 · 공고 질의 · 가드레일 · 화면 | 상위 법령 데이터, 기관 이름 정규화 [#5](https://github.com/encore-ai-campus/mle-01-final-team2/pull/5) · [#177](https://github.com/encore-ai-campus/mle-01-final-team2/pull/177)<br/>공고 질의(CRAG v2)와 그래프 근거 답변 [#125](https://github.com/encore-ai-campus/mle-01-final-team2/pull/125) · [#332](https://github.com/encore-ai-campus/mle-01-final-team2/pull/332)<br/>새 공고 네 구분 자동 판정, 중소벤처24 수집 [#522](https://github.com/encore-ai-campus/mle-01-final-team2/pull/522) · [#491](https://github.com/encore-ai-campus/mle-01-final-team2/pull/491)<br/>가드레일 보강, RAGAS 데이터셋과 장애 골든셋 [#466](https://github.com/encore-ai-campus/mle-01-final-team2/pull/466) · [#496](https://github.com/encore-ai-campus/mle-01-final-team2/pull/496) · [#507](https://github.com/encore-ai-campus/mle-01-final-team2/pull/507)<br/>신청서 초안, 관심 공고, 챗봇 '각이'와 화면 디자인 [#285](https://github.com/encore-ai-campus/mle-01-final-team2/pull/285) · [#333](https://github.com/encore-ai-campus/mle-01-final-team2/pull/333) · [#372](https://github.com/encore-ai-campus/mle-01-final-team2/pull/372) |
+| **백관민** | 조건 추출 · 정답셋 · 자격 판정 엔진 평가 | 공통 공고 스키마, 나라장터 공고 정규화 [#9](https://github.com/encore-ai-campus/mle-01-final-team2/pull/9) · [#39](https://github.com/encore-ai-campus/mle-01-final-team2/pull/39)<br/>조건 추출 파이프라인과 추출 실패 진단 [#44](https://github.com/encore-ai-campus/mle-01-final-team2/pull/44) · [#335](https://github.com/encore-ai-campus/mle-01-final-team2/pull/335)<br/>조건 정답셋 검수와 고정 평가 자료 [#38](https://github.com/encore-ai-campus/mle-01-final-team2/pull/38) · [#271](https://github.com/encore-ai-campus/mle-01-final-team2/pull/271) · [#403](https://github.com/encore-ai-campus/mle-01-final-team2/pull/403)<br/>자격 판정 엔진 개선, 공식 원문 검증 [#287](https://github.com/encore-ai-campus/mle-01-final-team2/pull/287) · [#395](https://github.com/encore-ai-campus/mle-01-final-team2/pull/395) · [#422](https://github.com/encore-ai-campus/mle-01-final-team2/pull/422)<br/>멀티 에이전트와 GraphRAG 통합 개선 [#323](https://github.com/encore-ai-campus/mle-01-final-team2/pull/323) · [#484](https://github.com/encore-ai-campus/mle-01-final-team2/pull/484) |
+
+병합된 PR을 바탕으로 정리한 대표 작업이며, 서로의 영역을 함께 고친 PR도 많습니다. 사람별 커밋은 `git shortlog -sn --no-merges`로 볼 수 있습니다.
 
 ## 📅 일정
 

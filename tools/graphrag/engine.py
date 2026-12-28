@@ -230,6 +230,8 @@ class Engine:
             kept = [e for e in ev if individual_ok(e, individual, self.by_id[e["notice_id"]])]
             individual_filter = {"mode": individual, "excluded": len(ev) - len(kept)}
             ev = kept
+        if memo is not None:
+            memo["shown"] = ev  # 거르고 남아 counts로 센 공고의 판정(질문 고르기, api/services/next_question.py)
         # 사용자 시도 전용 공고(예: [서울] …, K-Startup 지역 서울): 관련도가 충분하면 전국 공고보다 먼저 보인다(2026-12-02 사용자 결정·팀 검토 전)
         local = {e["notice_id"] for e in ev if user_sidos and region[e["notice_id"]].is_local(user_sidos)}
         counts = Counter(e["verdict"] for e in ev)

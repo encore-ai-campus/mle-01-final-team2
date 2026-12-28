@@ -3,6 +3,7 @@
 - E-01 `POST /api/eligibility`: 조건 폼 입력 → 판정 목록 + `evaluation_id`. 후보 0건이면 NO_MATCH와 searched·relax_hints
 - E-02 `POST /api/eligibility/{notice_id}`(본문 = profile) / `GET ...?evaluation_id=`: 조건별 검증표(§3.6)
 - E-03 `GET /api/eligibility/{notice_id}/path?evaluation_id=`: 추론 과정 5단계(§3.7). 그래프 서브그래프는 `GET /api/graph/path`
+- E-01 보조 `POST /api/eligibility/next-question`: 답하면 '확인 필요'가 가장 많이 줄어드는 질문 하나
 - E-04 `POST /api/eligibility/clarify`: 되묻기 답을 더해 다시 판정(최대 2회)
 `evaluation_id`는 저장 없는 결정적 ID + 30분 메모리 캐시(api/services/evaluations.py, 사용자 결정 X-5).
 """
@@ -21,6 +22,7 @@ from ..schemas.eligibility import (
     EligibilityChecksResponse,
     EligibilityRequest,
     EligibilityResponse,
+    KeyQuestionResponse,
     ReasoningPathResponse,
 )
 from ..services.eligibility import EligibilityService, NoticeNotFound
@@ -47,7 +49,7 @@ def eligibility(req: EligibilityRequest, request: Request, service: EligibilityS
                            "verdicts": dict(Counter(str(r.verdict) for r in res.results))})
     metrics = getattr(request.app.state, "metrics", None)
     if metrics is not None:
-        metrics.count_verdicts(r.verdict for r in res.results)
+        metrics.count_verdicts("BASIC_MET" if r.verdict == "NEEDS_CHECK" and r.basic_met else r.verdict for r in res.results)
     return res.model_copy(update={"meta": meta, "evaluation_id": ev.evaluation_id})
 
 
@@ -111,6 +113,14 @@ def eligibility_clarify(req: ClarifyRequest, service: EligibilityService = Depen
     return {"evaluation_id": child.evaluation_id, "parent_evaluation_id": parent.evaluation_id, "changed_fields": changed,
             "before": before, "after": after, "next_questions": qs, "ask_count": child.ask_count, "reason_codes": reasons,
             "meta": meta.model_dump()}
+
+
+@router.post("/eligibility/next-question", response_model=KeyQuestionResponse)
+def eligibility_next_question(req: EligibilityRequest, service: EligibilityService = Depends(get_eligibility_service),
+                              user: CurrentUser = Depends(get_current_user)) -> dict:
+    """E-01 결과에서 하나만 더 답하면 '기본 조건 확인 필요'가 가장 많이 줄어드는 질문. 본문은 E-01과 같다(question·top·full_list는 쓰지 않는다).
+    답을 실제로 넣어 다시 판정해 센다. 결과를 늦추지 않도록 화면이 E-01 뒤에 따로 부른다. 아무것도 저장하지 않는다."""
+    return {"question": service.next_question(req)}
 
 
 @router.post("/eligibility/{notice_id}", responses={200: {"model": EligibilityChecksResponse}})
