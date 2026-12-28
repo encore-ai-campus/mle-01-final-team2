@@ -40,6 +40,14 @@ class GraphQueryTest(unittest.TestCase):
         self.assertEqual(evs[2]["source"], "template")
         self.assertEqual(evs[-1]["reason_code"], "OUTPUT_BLOCKED")
 
+    def test_count_is_said_as_the_answer(self):
+        evs = collect(fake("answered", [{"count": 14}]))
+        self.assertEqual([e["type"] for e in evs], ["retrieval", "token", "done"])
+        self.assertIn("모두 14건", evs[1]["text"])
+        self.assertNotIn("1건을 찾았", evs[1]["text"])
+        self.assertIn("모두 0건", rows_to_text([{"cnt": 0}]))
+        self.assertIn("1건을 찾았", rows_to_text([{"title": "A"}]))
+
     def test_rows_to_text(self):
         text = rows_to_text([{"path": ["대전광역시", "충청권"], "x": None}] * (SHOW + 2))
         self.assertIn("대전광역시 > 충청권", text)

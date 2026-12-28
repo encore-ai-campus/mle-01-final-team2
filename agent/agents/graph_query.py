@@ -47,6 +47,7 @@ _LABEL = {
     "article_no": "조항", "article_title": "조항 제목", "table_no": "별표", "attribute": "항목",
     "operator": "비교", "value": "값", "strength": "강도", "kind": "종류", "logic": "결합", "scheme": "분류",
     "level": "단계", "table_kind": "표 종류", "reviewed": "검수", "needs_review": "검수 필요", "source_url": "출처 주소",
+    "region": "지역", "org": "기관", "concept": "대상 유형", "law": "법령", "appendix": "별표", "certification": "인증",
 }
 # 관계 이름 → 화면 말(따라간 관계 한 줄)
 _REL = {
@@ -95,12 +96,23 @@ def _format_row(row: dict[str, Any]) -> str:
     return "- " + " · ".join(parts) if parts else ""
 
 
+def _count_only(rows: list[dict[str, Any]]) -> int | None:
+    """건수를 센 조회면 그 수. '1건을 찾았습니다 · count: 14'처럼 줄 수를 답으로 읽히지 않게 한다(2026-12-28)."""
+    if len(rows) != 1 or len(rows[0]) != 1:
+        return None
+    value = next(iter(rows[0].values()))
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
 def _render_rows(
     rows: list[dict[str, Any]],
     model_blocked: set[int] | None = None,
     rels: list[str] | None = None,
 ) -> tuple[str, int, list[dict[str, Any]]]:
     """검색 결과를 글로 바꾼다. (글, 막은 행 수, 화면 목록용 행). model_blocked: 출력 2층(모델)이 막은 행 번호."""
+
+    if (total := _count_only(rows)) is not None:
+        return f"조건에 맞는 것은 모두 {total}건입니다." + (f" (따라간 관계: {' → '.join(rels)})" if rels else ""), 0, []
 
     lines: list[str] = []
     shown: list[dict[str, Any]] = []
