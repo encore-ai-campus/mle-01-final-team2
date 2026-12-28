@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import re
+from functools import lru_cache
 
 # 열쇠 → (화면 이름, 제목에서 찾는 말). '물류비 지원'·'작업환경 개선'·'디자인 지원'처럼 업종이 아닌 말이 많은 낱말은 넣지 않는다
 INDUSTRIES: dict[str, tuple[str, re.Pattern]] = {k: (label, re.compile(rx, re.I)) for k, label, rx in (
@@ -79,7 +80,12 @@ def required(quote: str | None) -> bool:
     """자격 조건 문구가 특정 업종의 기업만 받는다는 말인가. 서버 .env에 INDUSTRY_UNKNOWN=basic이면 늘 아니라고 한다(2026-12-28 전의 판정)."""
     if os.environ.get("INDUSTRY_UNKNOWN", "").strip().lower() == "basic":
         return False
-    text = _AGENCY.sub(" ", quote or "")
+    return _limits(quote or "")
+
+
+@lru_cache(maxsize=20000)  # 신청자마다 같은 문구를 다시 묻는다. 문구만 보고 정하므로 기억해 둔다
+def _limits(quote: str) -> bool:
+    text = _AGENCY.sub(" ", quote)
     return not _NOT_KIND.search(text) and bool(named(text) or _KIND.search(text) or _unlisted(text))
 
 
