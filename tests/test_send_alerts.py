@@ -197,6 +197,32 @@ class PlanTest(unittest.TestCase):
         sent = [{"user_id": A, "kind": "NEW_NOTICE", "notice_id": "KSTARTUP:1", "status": "SENT", "sent_at": "2026-12-01T00:00:00Z"}]
         self.assertEqual(new(deliveries=sent), {"KSTARTUP:2", "N:a", "N:b"})  # 어제 다른 포털 것으로 보냈다
 
+    def test_same_notice_with_missing_deadline_or_clearer_verdict(self):
+        t = "2026년 기술창업 투자연계 지원계획 통합 공고"
+        ns = {n["notice_id"]: n for n in [notice("BIZINFO:1", end=None, title=t, region=SEOUL, pub="2026-12-02"), notice("KSTARTUP:1", end="2026-12-31", title=t, region=SEOUL)]}
+        form = {"region": SEOUL, "founder_age": "30"}
+
+        def new(verdicts, **over):
+            p = S.plan(state(**{"saved": [], "conditions": {"C1": {"id": "C1", "user_id": A, "conditions": form}}, **over}), ns, self.rg, NOW,
+                       lambda n, prof: verdicts.get(n["notice_id"], "NEEDS_CHECK"))
+            return [n["notice_id"] for x in p for n in x["NEW_NOTICE"]]
+
+        self.assertEqual(len(new({})), 1)  # 한쪽 포털에 마감일이 비어 있어도 같은 공고다
+        self.assertEqual(new({"KSTARTUP:1": "ELIGIBLE"}), ["KSTARTUP:1"])
+        self.assertEqual(new({"BIZINFO:1": "ELIGIBLE"}), ["BIZINFO:1"])
+        self.assertEqual(new({"KSTARTUP:1": "NOT_ELIGIBLE"}), [])  # 한쪽이 신청 불가로 확인되면 쌍둥이도 추천하지 않는다
+        self.assertEqual(new({}, saved=[{"user_id": A, "notice_id": "KSTARTUP:1"}]), [])
+
+    def test_one_broken_user_does_not_stop_others(self):
+        st = state(conditions={"C1": {"id": "C1", "user_id": A, "conditions": {"region": SEOUL, "employees": "inf", "sort_pref": ["x"]}}})
+        self.assertTrue(S.plan(st, NOTICES, self.rg, NOW, lambda n, prof: None))  # 이상한 저장 값은 모름으로 본다
+        other = "00000000-0000-0000-0000-00000000000b"
+        st["settings"].append({**st["settings"][0], "user_id": other, "deadline_days": "숫자 아님"})
+        st["saved"].append({"user_id": other, "notice_id": "N:soon"})
+        broken = []
+        self.assertEqual([x["user_id"] for x in S.plan(st, NOTICES, self.rg, NOW, None, False, broken)], [A])
+        self.assertEqual(broken, ["ValueError"])
+
     def test_fitting_notices_take_the_slots_first(self):
         """자리는 10건: 최신이지만 확인이 필요한 공고 12건에 밀려 신청할 수 있는 공고가 빠지지 않는다."""
         ns = {f"N:{i:02}": notice(f"N:{i:02}", end="2026-12-31", title=f"서로 다른 지원사업 공고 {i}호", region=SEOUL) for i in range(12)}

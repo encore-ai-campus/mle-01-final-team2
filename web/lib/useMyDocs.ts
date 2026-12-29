@@ -10,8 +10,10 @@ export function useMyDocs(uid: string | null, on = true): Map<string, string | n
   useEffect(() => {
     if (!uid || !on) return setHave(null);
     let alive = true;
+    let last = 0;
     const load = () => {
-      void listDocs(uid).then((docs) => alive && setHave(docs ? latestByType(docs) : null));
+      const mine = ++last; // 늦게 온 옛 응답이 새 목록을 덮지 않게
+      void listDocs(uid).then((docs) => alive && mine === last && docs && setHave(latestByType(docs))); // 다시 읽기에 실패하면 지난 목록을 그대로 둔다
     };
     const back = () => document.visibilityState === "visible" && load();
     load();

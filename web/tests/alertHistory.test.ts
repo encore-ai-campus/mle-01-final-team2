@@ -12,5 +12,7 @@ describe("groupMails", () => {
   });
   it("보내지 못한 것은 따로 보인다", () => {
     expect(groupMails([D("DEADLINE", "2026-12-29T00:00:01Z"), D("DEADLINE", "2026-12-29T00:00:01Z", "FAILED")]).map((x) => x.failed)).toEqual([false, true]);
+    const old = [D("DEADLINE", "2026-12-20T00:00:01Z", "FAILED"), D("DEADLINE", "2026-12-28T00:00:01Z", "FAILED")];
+    expect(groupMails(old, Date.parse("2026-12-29T00:00:00Z")).map((x) => x.retrying)).toEqual([true, false]);
   });
 });

@@ -16,6 +16,7 @@ export default function AlertHistory() {
   const [error, setError] = useState("");
   const [tries, setTries] = useState(0);
   const [all, setAll] = useState(false);
+  const [hidden, setHidden] = useState(false);
   useEffect(() => {
     if (!session) return;
     let alive = true;
@@ -24,6 +25,7 @@ export default function AlertHistory() {
       .then(async (r) => {
         const d = await r.json().catch(() => null);
         if (!alive) return;
+        if (r.status === 404) return setHidden(true); // 웹이 API보다 먼저 배포된 동안
         if (r.ok) setItems((d as { items: Delivery[] }).items);
         else setError(errorMessage(d, r.status));
       })
@@ -32,7 +34,7 @@ export default function AlertHistory() {
       alive = false;
     };
   }, [session, tries]);
-  if (!session) return null;
+  if (!session || hidden) return null;
   if (error) return <ErrorBanner onRetry={() => setTries((n) => n + 1)}>받은 메일 이력을 불러오지 못했습니다: {error}</ErrorBanner>;
   if (!items) return <div className="panel muted">받은 메일 이력을 불러오는 중…</div>;
   const mails = groupMails(items);
@@ -48,7 +50,7 @@ export default function AlertHistory() {
               <details>
                 <summary>
                   <strong>{m.when}</strong> <span>{m.summary}</span>
-                  {m.failed && <span className="doc-stale">보내지 못함 · 며칠 동안 자동으로 다시 시도합니다</span>}
+                  {m.failed && <span className="doc-stale">보내지 못함{m.retrying && " · 자동으로 다시 시도합니다"}</span>}
                 </summary>
                 {m.groups.map((g) => (
                   <div key={g.kind}>

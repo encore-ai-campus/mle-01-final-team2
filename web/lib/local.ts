@@ -64,8 +64,15 @@ type ServerItem = {
 };
 
 const SERVER_KEY = "jiwongak.savedServer.v1"; // 로그인 사용자의 서버 목록 사본
-const PENDING_KEY = "jiwongak.pendingSave.v1"; // 로그인하면 관심 공고에 넣을 공고 ID(메일의 '관심 공고에 추가'를 로그인 전에 눌렀을 때)
+const PENDING_KEY = "jiwongak.pendingSave.v1"; // 로그인하면 관심 공고에 넣을 공고들(메일의 '관심 공고에 추가'를 로그인 전에 눌렀을 때)
+const PENDING_MS = 60 * 60 * 1000; // 한 시간. 같은 브라우저를 나중에 쓰는 다른 사람의 계정에 들어가지 않게 짧게 둔다
 const MERGED_KEY = "jiwongak.savedMerged.v1"; // 브라우저 목록을 이미 서버로 올린 사용자 ID들
+
+type Pending = { id: string; at: number };
+const loadPending = (): Pending[] => {
+  const v = read<Pending[]>(ls, PENDING_KEY);
+  return Array.isArray(v) ? v.filter((x) => typeof x?.id === "string" && Date.now() - x.at < PENDING_MS) : [];
+};
 
 let serverUser: string | null = null; // 서버 저장을 쓰는 로그인 사용자. null이면 브라우저 저장
 let syncedFor: string | null | undefined; // 마지막으로 맞춘 사용자(undefined = 아직 안 맞춤)
@@ -153,8 +160,9 @@ async function syncSaved(): Promise<void> {
   if (uid === syncedFor) return;
   syncedFor = uid;
   if (!uid) return switchToLocal();
-  const pending = read<string>(ls, PENDING_KEY);
-  if (pending && (await apiFetch(savedUrl(pending), { method: "PUT" }).catch(() => null))?.ok) write(ls, PENDING_KEY, null);
+  const left: Pending[] = [];
+  for (const p of loadPending()) if (!(await apiFetch(savedUrl(p.id), { method: "PUT" }).catch(() => null))?.ok) left.push(p);
+  write(ls, PENDING_KEY, left.length ? left : null);
   const r = await apiFetch("/api/me/saved-notices").catch(() => null);
   if (!r?.ok) return r && noServerSave(r.status, await r.json().catch(() => null)) ? switchToLocal() : keepCopy(uid);
   const d = (await r.json().catch(() => null)) as { items?: ServerItem[] } | null;
@@ -284,7 +292,7 @@ export type AddResult = "added" | "already" | "login" | "failed";
 export async function addSaved(n: Omit<SavedNotice, "saved_at">): Promise<AddResult> {
   await ensureSync();
   if (!serverUser && (await supabase()) && !(await currentUserId().catch(() => null))) {
-    write(ls, PENDING_KEY, n.notice_id);
+    write(ls, PENDING_KEY, [...loadPending().filter((x) => x.id !== n.notice_id), { id: n.notice_id, at: Date.now() }]);
     return "login";
   }
   if (loadSaved().some((x) => x.notice_id === n.notice_id)) return "already";

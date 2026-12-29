@@ -124,6 +124,11 @@ def own_private(kind: str, profile: dict | None, account: dict | None) -> str | 
     if kind == "BIRTH" and _filled((profile or {}).get("birth_date")):
         return (f"입력하신 생년월일은 {mask_birth(profile['birth_date'])}입니다. 개인정보라 월과 일을 가렸습니다. "
                 "전체 날짜는 마이페이지 > 내 기업 조건에서 확인하거나 고칠 수 있습니다.")
+    if kind == "ALL":
+        email, birth = (account or {}).get("email_masked"), (profile or {}).get("birth_date")
+        rows = ([f"- 이메일: {email}"] if email else []) + ([f"- 생년월일: {mask_birth(birth)}"] if _filled(birth) else [])
+        return ("개인정보는 채팅에서 일부를 가려 보여 드립니다.\n" + "\n".join(rows + ["- 이름·연락처: 챗봇에 전달되지 않아 알 수 없습니다."])
+                + "\n\n전체 내용은 마이페이지에서 확인해 주세요. 이메일은 계정, 회사와 대표자 조건은 내 기업 조건, 올려 둔 서류는 필수 서류에 있습니다.")
     return None
 
 
