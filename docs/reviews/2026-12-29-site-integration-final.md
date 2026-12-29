@@ -3,9 +3,10 @@
 ## 통합 상태
 
 - 작업 브랜치: `codex/20261229-submitted-alerts`
-- 통합 기준: `origin/main` `b115f49724e4fefeecbec2242d5f1f0dd21bd6f7`
+- 통합 기준: `origin/main` `16fad4d201e46b6657a9cd1d84e6d23708f66a22`
+- Latest origin/main updates PR #595 and #597: documentation and evaluation materials only; no runtime code changes.
 - 사이트 개선 변경사항 체크포인트: `47fabf18f33a2eb37dc3fb09286e6b2b64e0488f`
-- 통합 커밋: `b7340ed` 및 최신 문서 커밋 반영 병합 `fc63cfd`
+- 통합 커밋: `b7340ed` 및 최신 문서 커밋 반영 병합 `fc63cfd`; final latest-main merge: `d0a3234`
 - 푸시, PR, 운영 배포는 수행하지 않았다.
 - v4 테스트 수정 worktree와 다른 브랜치는 수정하지 않았다.
 
@@ -23,16 +24,16 @@
 
 통합된 코드와 API 산출물 갱신 후 수행한 검증 결과:
 
-- 전체 Python pytest: **3,720 passed, 140 skipped, 0 failed** (약 412초, 1,672 warnings)
+- Full Python pytest: **3,720 passed, 140 skipped, 0 failed** (about 412 s; 1,672 warnings). Detailed per-skip breakdown was not retained in the existing log. Source-level known skip conditions include missing local-only data (`tests/local_data.py`) and missing bash (`tests/test_prune_images.py`); these do not account for all 140 with available records.
 - 알림 API 및 발송 집중 테스트: **58 passed**
 - TypeScript 타입 검사: 통과
 - 전체 Vitest: **38개 파일, 258개 테스트 통과**
 - Next.js 프로덕션 빌드: 통과
 - 변경 Python 파일 py_compile: 통과
 - `git diff --check`: 통과 (Git의 LF/CRLF 변환 안내만 출력)
-- 변경 Python 파일 Ruff: **48건 보고**. 주로 기존 코드/업스트림에서 이어진 규칙 위반이며 일괄 수정하지 않았다.
+- Ruff on changed Python files: **48 findings**. Against the same files at latest `origin/main`, baseline is 48 and **new findings: 0**.
 
-전체 pytest에서 처음 발견된 OpenAPI 문서 불일치에 대해 계약 산출물을 갱신한 뒤 전체 테스트를 다시 실행했고 통과했다. 최종 origin/main 문서 전용 커밋 반영 후 이 세션에는 Python 런타임이 없어 `tools/export_contracts.py --check`를 재실행하지 못했다. 해당 main 커밋은 API 코드 변경이 아닌 문서 변경이었다.
+- `tools/export_contracts.py --check` passed after the latest-main merge. Deployment-environment notices were printed, but the contract check exited successfully.
 
 실제 표본 비교에서 확인한 대표 사례에는 K-Startup의 “평가 후 3일 이내”, `12.28`, `2026.12.2`, 기업마당의 개별 통보 방식, 첨부 원문 미확보, 복수 근거로 인한 확인 필요가 포함됐다. 이 표본은 원문 대비 동작 점검 자료이며 전체 공고의 정확도나 사람 검수된 정답으로 간주하지 않는다.
 
@@ -40,7 +41,7 @@
 
 - 로컬 Next 서버에서 `/saved` HTTP 200은 확인했다. 브라우저 화면 캡처 검증은 Playwright 브라우저 바이너리 부재와 브라우저 자동화 호스트 접근 불가로 완료하지 못했다. 별도 브라우저나 대용량 의존성은 설치하지 않았다.
 - 실제 이메일 발송, 운영 DB 변경, 운영 배포 및 운영 서비스 검증은 하지 않았다.
-- C: 드라이브 현재 여유 공간은 이 세션의 PowerShell 권한/드라이브 조회 제한으로 재측정할 수 없었다. 직전 기록은 약 6.495 GiB이며 현재 값으로 간주하지 않는다.
+- Current C: free space at final check: **about 6.94 GiB** (7,450,587,136 bytes).
 
 ## 운영 적용 전 확인 및 잔여 과제
 
@@ -50,4 +51,3 @@
 4. 사업자등록번호 기반 기업 정보 조회는 외부 제공 권한과 허용 정보 범위를 확인하지 않아 구현하지 않았다.
 5. 운영 환경에서 DB stage 컬럼 및 실제 알림·인증·외부 링크 동작을 검증해야 한다.
 6. 모바일과 데스크톱 실제 브라우저 렌더링 검증은 완료되지 않았다.
-
