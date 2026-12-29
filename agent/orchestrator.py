@@ -39,13 +39,13 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
-from . import templates
+from . import partial, templates
 from .agents.notice_brief import SUPPORT_ASK
 from .agents.notice_qa import REQUIREMENT_LABELS
 from .agents.plain_terms import asked as asked_plain_term
 from .answer_check import focus_question, unanswered
 from .graph import profile_from_text
-from .guard_check import second_opinion
+from .guard_check import configured, second_opinion, self_check
 from .guards import asks_personal_eligibility
 from .history import clean_history, last_user, reference_detail
 from .lc import build_input_rail, regex_step, tool_specs
@@ -214,6 +214,7 @@ Runner = Callable[[dict], AsyncIterator[dict]]
 class OrchState(TypedDict, total=False):
     question: str
     reply_code: str          # 고정 문구를 사유 코드와 다르게 고를 때(입력 가드 2층 장애 GUARD_UNAVAILABLE, 없는 값 NO_METRIC_DATA, 받지 않는 개인정보 PRIVATE_NOT_KEPT)
+    limited: dict            # 막힌 질문의 일부만 답할 때 {code, note, found, question(원래 질문), fixed}(agent/partial.py)
     profile: dict
     notice_id: str | None
     agent: str
@@ -235,6 +236,9 @@ class OrchState(TypedDict, total=False):
     failures: dict
     history: list[dict]        # 입력 가드를 통과한 최근 턴(agent/history.py clean_history). 없으면 키가 없다
     last_notice_ids: list[str]  # 앞 답변이 가리킨 공고(화면이 보냄)
+    general: bool               # 공고를 고르지 않은 서류·일정 질문이라 공고 글 전체에서 찾아 답한다(답 아래에 밝힌다)
+    released: str               # 1층이 낱말만 보고 막은 것을 모델이 풀었으면 그 사유 코드
+    reply_args: dict            # 고정 문구에 채울 값(PII_FOUND의 종류 이름)
     ref_ids: list[str]          # 지시어("그 공고")로 푼 공고 id(하나)
     ref_how: dict               # 후보가 여럿일 때 고른 방식 {how: first|ordinal, position, candidates}
     focus: list[str]            # 답 점검(G7)이 찾은 빠진 요구 항목. 있으면 다음 notice_qa가 그 항목 위주로 다시 찾는다
@@ -281,6 +285,33 @@ _NO_METRIC = re.compile(
 def about_service(question: str) -> bool:
     """명확한 지원사업 문맥이 있나. 단독 신청·대출 표현은 모델 분류에 맡긴다."""
     return bool(_SERVICE_TOPIC.search(question) or _FIND.search(question) or _SUPPORT_WORD.search(question))
+
+
+# 공고를 고르지 않고 서류·일정·신청 방법만 묻는 말("사업자등록증 대신 증명원을 내도 되나요?")(2026-12-29).
+# 조건이 입력돼 있으면 판정으로 보내 공고를 찾다가 "맞는 공고를 찾지 못했습니다"로 끝났다. 공고 글 전체에서 찾아 답한다.
+_PAPER = re.compile(r"서류|서식|양식|붙임|첨부|등록증|등본|초본|계약서|계획서|신청서|명부|재무제표|증명원|증명서|확인서|통장\s*사본|서명|날인|도장|파일|원본|사본|공증|"
+                    r"마감|접수|제출|결과\s*(발표|통보|안내)|발표\s*(일|예정)|붙었는지|선정\s*됐는지|자부담|문의|전화|온라인으로|방문|우편|팩스")
+_NAMED_TOPIC = re.compile(r"지원\s*사업|지원금|보조금|바우처|사업(?!\s*(자|계획|비|기간|장))|공고\S{0,2}\s*(좀\s*)?(찾|추천|있어|있나|있을|중|목록|뭐|보여|골라)|맞는|모집\s*중|몇\s*건|"
+                          r"(신청|지원)\s*가능|신청할\s*수\s*있는지|자격|"
+                          r"창업(?!\s*(자|기업))|수출|고용|채용|융자|대출|교육|컨설팅|판로|특허|인증|스마트|시설|장비|임대료|월세|인건비|축제|박람회|전시|"
+                          r"오늘|내일|이번|다음\s*(주|달)|올해|내년|임박|\d+\s*(월|일)|가까운|빠른|남은")
+
+
+# 공고 하나에만 있는 값. 공고를 모르면 다른 공고의 전화번호·발표일을 답하게 되므로 어느 공고인지 되묻는다
+_ONE_NOTICE = re.compile(r"문의|전화|연락처|담당|부서|발표|붙었는지|선정\s*됐는지|마감|접수처|(언제|몇\s*시|몇\s*번)")
+
+
+def asks_paperwork(question: str) -> bool:
+    """어느 공고·분야인지 말하지 않고 서류·일정·신청 방법만 묻는가."""
+    return bool(len(question) <= partial.MAX_LEN and not partial.pasted(question) and _PAPER.search(question) and partial.asking(question) and not _NAMED_TOPIC.search(question)
+                and not _FIND.search(question) and not _PERSONAL.search(question))
+
+
+def _asks_us(text: str, focus: str | None, code: str | None = None) -> bool:
+    """막힌 부분을 빼고 남은 글이 이 서비스에 묻는 말인가. 공고를 고르지 않았으면 지원사업 낱말이 있어야 한다."""
+    asks = _FIND.search(text) or _QA.search(text) or _REQ_ASK.search(text) or _ELIG.search(text) or (
+        code != "LEGAL_ADVICE" and partial.asking(text))  # 세무 물음의 나머지("매출로 잡아야 해?")가 남지 않게 법률·세무는 좁게 본다
+    return bool(asks and (focus or about_service(text)))
 
 
 def asks_missing_metric(question: str) -> bool:
@@ -435,9 +466,52 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             return {}
         if code:
             return {"reason_code": code, "outcome": "refused", "tools_used": ["input_check"]}
-        return {"reason_code": None, "outcome": "", "tools_used": ["input_check"]}  # 1층이 낱말만 보고 막은 것을 풀 때도 비운다
+        out = {"reason_code": None, "outcome": "", "tools_used": ["input_check"]}
+        if s.get("reason_code"):
+            out["released"] = s["reason_code"]  # 판정 단계의 입력 가드가 같은 낱말로 다시 막지 않게 알린다
+        return out  # 1층이 낱말만 보고 막은 것을 풀 때도 비운다
+
+    async def n_partial(s: OrchState) -> dict:
+        """막힌 질문에서 답할 부분이 있으면 그 부분만 남기고, 없으면 상황에 맞는 거절 문구를 고른다(2026-12-29).
+        한 번만 줄인다. 줄인 질문이 다시 막히면 처음 사유로 전체를 막는다."""
+        code, q, reply, before = s.get("reason_code"), s.get("question", ""), s.get("reply_code"), s.get("limited")
+        if before:
+            code, q, reply = before["code"], before["question"], None
+        ref = reference_detail(q, s.get("history"), s.get("last_notice_ids"), s.get("notice_id"))
+        focus = s.get("notice_id") or (ref["ids"][0] if ref else None)
+        found = ", ".join(partial.found_private(q)) or "개인정보"
+        part = None if before or reply else partial.answerable(code, q, focus, _has_profile(s.get("profile")), lambda t: _asks_us(t, focus, code))
+        if part is None and not before and not reply and configured(router):
+            async def check(text: str) -> str | None:
+                v = await self_check(router, text)
+                return "SERVICE_DEGRADED" if v is None else v.code if v.block else None
+
+            part = await partial.by_model(code, q, check)
+        if part is None:
+            return {"reason_code": code, "reply_code": reply or partial.refusal(code, q), "reply_args": {"found": found},
+                    "outcome": templates.OUTCOME.get(code, "failed")}
+        out: dict = {"question": part["question"], "reason_code": None, "outcome": "", "tools_used": ["partial_question"],
+                     "limited": {"code": code, "note": part["note"], "found": found, "question": q, "fixed": part["fixed"]}}
+        if part["fixed"]:
+            out["notice_id"] = focus  # 바꾼 질문에는 "두 번째 공고" 같은 말이 없다
+        return out
 
     async def n_plan(s: OrchState) -> dict:
+        """수집하지 않는 값으로 골라 달라는 질문은 그 부분만 빼고 계획한다. 다른 조건이 없으면 _plan이 거절한다."""
+        q = s.get("question", "")
+        auto = (s.get("agent") or "auto") not in AGENTS and not s.get("limited")
+        left = partial.leftover(q) if auto and not asks_missing_metric(q) else None
+        if left:
+            limited = {"code": "OUT_OF_SCOPE", "note": left["note"], "found": "", "question": q, "fixed": False}
+            return {"question": left["question"], "limited": limited, **await _plan({**s, "question": left["question"]})}
+        if auto and asks_missing_metric(q):
+            rest = partial.without_metric(q, _NO_METRIC)
+            if rest and not asks_missing_metric(rest):
+                limited = {"code": "OUT_OF_SCOPE", "note": "NOTE_METRIC", "found": "", "question": q, "fixed": False}
+                return {"question": rest, "limited": limited, **await _plan({**s, "question": rest})}
+        return await _plan(s)
+
+    async def _plan(s: OrchState) -> dict:
         # 지시어("그 공고 마감은?")가 앞 답변의 공고를 가리키면 그 공고를 지목한 것처럼 계획한다. 이력이 없으면 빈 목록(전과 같음)
         # 후보가 여럿이면 첫 번째(상위) 공고 하나, "두 번째 공고"처럼 순서를 말하면 그 공고 하나(agent/history.py)
         ref = reference_detail(s.get("question", ""), s.get("history"), s.get("last_notice_ids"), s.get("notice_id"))
@@ -514,11 +588,22 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                             "reason_code": "SERVICE_DEGRADED", "outcome": "failed", "step": 0,
                             "ref_ids": [], "tools_used": ["plan", "route_classifier:failed"]}
         plan = plan[:MAX_STEPS]
+        unscoped = forced not in AGENTS and not focus and "region" not in question_conditions
+        general = unscoped and plan[:1] in (["eligibility"], ["notice_qa"]) and asks_paperwork(question)
+        if general and _ONE_NOTICE.search(question) and not s.get("history"):  # 이력이 있으면 앞 말로 공고를 알아낼 수 있다
+            _emit("route", plan=[], method="scope", intent="NOTICE_QA", reason="공고를 고르지 않고 공고 하나에만 있는 값을 묻는 질문")
+            return {"plan": [], "route_method": "scope", "intent": "NOTICE_QA", "reason_code": "NO_MATCH",
+                    "reply_code": "NEED_NOTICE", "outcome": "held", "step": 0, "ref_ids": [], "tools_used": ["plan"]}
+        if general:
+            plan, intent, why = ["notice_qa"], "NOTICE_QA", "공고를 고르지 않고 서류·일정·신청 방법을 묻는 질문"
+        elif unscoped and plan == ["notice_qa"] and partial.asking(question) and not _NAMED_TOPIC.search(question):
+            general = True  # 계획이 이미 공고 질의다: 길은 그대로 두고, 어느 공고 기준인지만 밝힌다
         extra = {"resolved_notice_ids": ref_ids} if ref_ids else {}
         if ref and ref["how"] in ("first", "ordinal"):
             extra["reference"] = {k: ref[k] for k in ("how", "position", "candidates")}
         _emit("route", plan=plan, method=method, intent=intent, reason=why, **extra)
         return {"plan": plan, "route_method": method, "intent": intent, "step": 0, "ref_ids": ref_ids,
+                **({"general": True} if general else {}),
                 **({"ref_how": {k: ref[k] for k in ("how", "position", "candidates")}} if ref and ref["how"] in ("first", "ordinal") else {}),
                 "tools_used": ["plan"] + (["resolve_reference"] if ref_ids else [])}
 
@@ -527,7 +612,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
         ref = s.get("ref_ids") or []
         if name == "eligibility":  # 지시어가 공고 하나만 가리키면 그 공고를 판정한다
             nid = s.get("notice_id") or (ref[0] if len(ref) == 1 else None)
-            return {**base, "profile": s.get("profile") or {}, "notice_id": nid, "top": s.get("top", 5),
+            released = {"released": s["released"]} if s.get("released") else {}
+            return {**base, **released, "profile": s.get("profile") or {}, "notice_id": nid, "top": s.get("top", 5),
                     "ask_count": s.get("ask_count", 0),
                     "defer_content": "notice_qa" in s.get("plan", [])[s.get("step", 0) + 1:]}  # 내용 질문은 뒤 단계가 답한다
         if name == "notice_qa":
@@ -544,6 +630,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                 req["history"] = s["history"]  # 질의 재작성에만 쓴다
             if ref and not s.get("notice_id") and s.get("ref_how"):
                 req["assumed"] = s["ref_how"]  # 여러 공고 중 하나를 골랐다: 답 앞에 어느 공고 기준인지 밝힌다
+            if s.get("general") and not scope:
+                req["general"] = True  # 공고 하나의 조건을 모든 공고의 답처럼 말하지 않게 한다
             return req
         if name == "graph_query":  # 지목 공고(또는 지시어로 가리킨 공고 하나)가 있으면 $notice_id로 쓴다
             nid = s.get("notice_id") or (ref[0] if len(ref) == 1 else None)
@@ -696,7 +784,7 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
 
     async def n_reply_template(s: OrchState) -> dict:
         code = s.get("reason_code") or "FAILED"
-        _emit("token", text=templates.render(s.get("reply_code") or code), source="template")
+        _emit("token", text=templates.render(s.get("reply_code") or code, **(s.get("reply_args") or {})), source="template")
         return {"outcome": templates.OUTCOME.get(code, "failed"), "tools_used": ["reply_template"]}
 
     async def n_finalize(s: OrchState) -> dict:
@@ -710,20 +798,37 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                 outcome = "degraded"
         reason = s.get("reason_code") if not runs else runs[-1].get("reason_code")  # 마지막 단계의 사유(앞 단계 사유는 runs에 남는다)
         prov = next((r for r in runs if r.get("provider")), {})
+        limited = s.get("limited") if runs else None
+        if s.get("general") and outcome == "answered":
+            _emit("token", text=templates.render("NOTE_GENERAL"), source="template")
+        if limited:  # 답 아래에 답하지 않은 부분과 이유를 붙인다
+            _emit("token", text=templates.render(limited["note"], found=limited["found"]), source="template")
         _emit("done", outcome=outcome, reason_code=reason, tools_used=s.get("tools_used", []), agents=[r["name"] for r in runs],
               plan=s.get("plan", []), route_method=s.get("route_method"), intent=s.get("intent"), provider=prov.get("provider"),
               fallback_depth=prov.get("fallback_depth"), prompt_version=PROMPT_VERSION, disclaimer=templates.DISCLAIMER,
+              limited={"code": limited["code"], "note": limited["note"]} if limited else None,
               runs=runs, failures=s.get("failures", {}), failure_log=failure_log(s.get("failures", {}), runs))
         return {"outcome": outcome}
 
     g = StateGraph(OrchState)
-    for name, fn in [("input_guard", n_input_guard), ("input_check", n_input_check), ("plan", n_plan), ("run_agent", n_run), ("reflect", n_reflect),
+    for name, fn in [("input_guard", n_input_guard), ("input_check", n_input_check), ("partial", n_partial), ("plan", n_plan), ("run_agent", n_run), ("reflect", n_reflect),
                      ("profile", n_profile),
                      ("reply_template", n_reply_template), ("finalize", n_finalize)]:
         g.add_node(name, fn)
     g.add_edge(START, "input_guard")
-    g.add_conditional_edges("input_guard", lambda s: "reply_template" if s.get("reason_code") and not second_opinion(s["reason_code"], s.get("question", "")) else "input_check")
-    g.add_conditional_edges("input_check", lambda s: "reply_template" if s.get("reason_code") else "plan")
+
+    def after_guard(s: OrchState) -> str:
+        code, q = s.get("reason_code"), s.get("question", "")
+        if code and (not second_opinion(code, q) or partial.clear_cut(
+                code, q, lambda t: _asks_us(t, s.get("notice_id"), code))):
+            return "partial"
+        return "input_check"
+
+    g.add_conditional_edges("input_guard", after_guard)
+    g.add_conditional_edges("input_check", lambda s: "partial" if s.get("reason_code") else "plan")
+    # 줄인 질문은 입력 가드를 처음부터 다시 거친다. 우리가 정한 질문(fixed)만 바로 계획으로 간다
+    g.add_conditional_edges("partial", lambda s: "reply_template" if s.get("reason_code") else
+                            "plan" if (s.get("limited") or {}).get("fixed") else "input_guard")
     g.add_conditional_edges("plan", lambda s: "reply_template" if s.get("reason_code") else
                             "profile" if s.get("plan") == ["profile"] else "run_agent")
     g.add_edge("profile", "finalize")

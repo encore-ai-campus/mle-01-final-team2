@@ -11,7 +11,7 @@
 | 구분 | 지금 구조 |
 |---|---|
 | 진입점 | `POST /api/chat`(SSE) → `run_orchestrated` (`api/routers/chat.py:25`, `agent/orchestrator.py:412`) |
-| 슈퍼바이저 | LangGraph `StateGraph(OrchState)` 8노드: input_guard → input_check → plan → run_agent ⇄ reflect → finalize (+profile, reply_template) (`agent/orchestrator.py:395-409`) |
+| 슈퍼바이저 | LangGraph `StateGraph(OrchState)` 9노드: input_guard → input_check(막히면 partial: 답할 부분만 남겨 다시 가드) → plan → run_agent ⇄ reflect → finalize (+profile, reply_template) (`agent/orchestrator.py:395-409`) |
 | Planner | 규칙(정규식) 라우팅 → 애매할 때만 `route` 역할 모델 분류(`RoutePlan`) → 실패 시 기본값 (`agent/orchestrator.py:229-261`) |
 | Reflection | 하위 에이전트 outcome을 보고 멈춤·계속·재계획(정의 없음 → notice_qa 추가 등). **규칙 기반**이며 모델을 부르지 않는다 (`agent/orchestrator.py:331-365`) |
 | 하위 에이전트 4개 | eligibility(규칙 판정 + Aura 근거 경로), notice_qa(하이브리드 RAG + CRAG + 인용 검증), definition(법령 정의 사전), graph_query(Text2Cypher, Aura 읽기 전용) |

@@ -226,6 +226,26 @@ SINGLE_FIX_RULE = f"""
     질문이 묻는 바로 그 내용(예: 임대료를 내는지, 가족 채용이 제외 대상인지)이 원문에 없으면 {ABSTAIN_MARK}만 쓴다.
     "네,"·"아니요," 뒤에는 질문이 물은 것에 대한 원문 내용을 쓴다. 질문과 관계없는 원문 문장(모집 안내·사업 목적 등)을 옮겨 답하지 않는다.
     "어떤·무엇·얼마·어디·언제·몇"을 묻는 질문은 "네,"로 시작하지 않고 바로 내용을 말한다."""
+# 공고를 고르지 않고 물은 질문(request의 general, 2026-12-29): 공고 하나의 조건을 모든 공고의 답처럼 말하지 않는다.
+# 모델이 어겨도 내보내기 직전에 name_notice가 다시 맞춘다.
+GENERAL_RULE = """
+[공고를 고르지 않은 질문] 사용자가 어느 공고인지 정하지 않았고 <sources>에는 서로 다른 공고가 섞여 있다. 위 규칙 3보다 이 규칙이 먼저다.
+- "네,"·"아니요,"로 시작하지 않는다. 공고 하나의 조건을 모든 공고에 맞는 것처럼 말하지 않는다.
+- 공고 내용을 말하는 문장마다 「공고명」을 밝힌다(예: "「○○ 공고」는 이메일로 접수합니다."). 공고마다 다르면 서로 다른 공고를 2~3개 들어 말한다."""
+_VARIES = re.compile(r"공고\s*(?:마다|별)|공고에\s*따라|단정하기")
+
+
+def name_notice(sent: str, titles: list[str]) -> str:
+    """첫머리의 "네,"·"아니요,"를 떼고, 근거 공고의 이름이 없으면 앞에 붙인다. titles = 문장이 근거로 단 공고의 이름."""
+    out = re.sub(r"^\s*(?:네|예|아니요|아니오)\s*[,.]\s*", "", sent)
+    named = ["".join(x.split()) for x in re.findall(r"「([^」]+)」", out)]
+    full = ["".join(t.split()) for t in titles]
+    if not titles or _VARIES.search(out) or any(n in t or t in n for n in named for t in full):
+        return out
+    more = f" 등 공고 {len(titles)}건" if len(titles) > 1 else ""
+    return f"「{titles[0]}」{more} 기준: {out}"
+
+
 # 규칙 11(2026-12-15, 사용자 결정·팀 검토 전): "어떤 상담 받을 수 있어?"에 9B가 "…받을 수 있습니다"로 답해
 # 출력 가드(FORBIDDEN)가 문장을 모두 빼고 원문 인용으로 바뀌던 문제(운영 Q117·Q157). 가드 규칙은 그대로 두고 표현만 피하게 한다.
 # 규칙 12(2026-12-16, 사용자 결정·팀 검토 전): 운영 160문항 기준선에서 답이 없는 문항에 9B가 단정한 2건.
@@ -444,6 +464,7 @@ class QAState(TypedDict, total=False):
     history: list[dict]     # 입력 가드를 통과한 최근 턴(오케스트레이터가 넘김). 질의 재작성에만 쓴다
     assumed: dict           # 지시어 후보가 여럿이라 하나를 골랐을 때 {how: first|ordinal, position, candidates}(오케스트레이터)
     screened_chunks: dict[str, dict | None]
+    general: bool           # 공고를 고르지 않은 질문: 답에 어느 공고 기준인지 밝힌다(오케스트레이터)
     noted: bool             # assumed 안내 줄을 이미 내보냈는지
 
 
@@ -1696,6 +1717,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         system = QA_SYSTEM + (SINGLE_RULE if single else "") + (SINGLE_FIX_RULE if single_fix else "") + ("\n" + graph_facts.GRAPH_RULE if any(h.get("graph") for h in rel) else "")
         if use_graph and graph_facts.wanted_attrs(detect_intents(s.get("question", ""))):
             system += "\n" + graph_facts.OTHER_CONDITIONS_RULE  # 자격 질문: 그 밖의 자격 조건도 한 문장 덧붙임
+        if s.get("general"):
+            system += GENERAL_RULE
         ranges: list[facts.RangeFact] = []
         if answer_facts:
             texts = {c["chunk_id"]: c.get("text") or "" for h in rel for c in context_chunks(h)}
@@ -1737,8 +1760,15 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             def _cites(sent: str) -> list[str]:
                 return [c for c in CITATION.findall(normalize_citations(sent)) if c in known]
 
+            def _named(sent: str) -> str:
+                """공고를 고르지 않은 질문이면 어느 공고 기준인지 밝힌다. 점검이 모두 끝난 문장에만 쓴다."""
+                if not s.get("general"):
+                    return sent
+                names = [(meta(n) or {}).get("title") for n in dict.fromkeys(c.split("#", 1)[0] for c in _cites(sent))]
+                return name_notice(sent, [t for t in names if t])
+
             def _flush() -> None:
-                for p in pending:
+                for p in filter(None, map(_named, pending)):
                     _emit("token", agent="notice_qa", text=p + " ")
                     shown.append(p)
                 pending.clear()
@@ -1813,6 +1843,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     lead_dropped[0] = True
                 if _cites(sent):
                     _flush()
+                    sent = _named(sent)
                     _emit("token", agent="notice_qa", text=sent + " ")
                     shown.append(sent)
                     cited_shown = True
@@ -2208,6 +2239,8 @@ async def run_qa(graph, request: dict[str, Any]):
         state["history"] = request["history"]
     if request.get("assumed"):
         state["assumed"] = request["assumed"]
+    if request.get("general"):
+        state["general"] = True
     async with aclosing(graph.astream(state, stream_mode="custom", config={"recursion_limit": 20})) as events:
         async for ev in events:
             yield ev
