@@ -347,3 +347,18 @@ def test_tracks_without_their_own_conditions_still_pass():
     text = "부산광역시 소재 기업. 일반형: 6개월 고용 유지. 특허 보유 기업"
     for own in ([], [c("other", "별도의 자격 없음", when="formality")], [c("other", "6개월 고용 유지", when="after_selection")]):
         assert verdict(text, table([BUSAN], [own, [c("other", MAKER)]])) == "충족"
+
+
+@pytest.mark.parametrize("quote", ["국내기업(법인 또는 개인사업자)", "개인 및 법인사업자", "국내 등록된 사업자", "사업자등록증 상 업태가 제조업인 기업", "유성구에 영업신고한 사업자"])
+def test_words_that_imply_registration_leave_the_pre_founder_to_check(quote):
+    """사업자등록을 짐작하게 하는 말만으로는 예비창업자를 탈락으로 확정하지 않는다. 등록한 기업의 판정은 그대로다(2026-12-29)."""
+    text = f"부산광역시 소재 기업으로 {quote}"
+    t = table([BUSAN, c("other", quote, when="formality")])
+    assert at._registered(quote) == "+"
+    assert verdict(text, t, pre_founder=True, business_age_years=None) == "확인필요"
+    assert verdict(text, t) == "충족"
+
+
+@pytest.mark.parametrize("quote", ["미등록된 사업자", "개인 또는 법인", "사업자등록증 또는 고유번호증을 보유한", "개인 또는 법인사업자(예비창업자 포함)", "영업신고를 하지 않은 자"])
+def test_words_that_do_not_imply_registration(quote):
+    assert at._registered(quote) is None
