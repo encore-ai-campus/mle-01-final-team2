@@ -244,6 +244,7 @@ sequenceDiagram
 | `failures` | 때에 따라 | 복구한 장애 |
 | `failure_log` | 때에 따라 | 장애 기록 |
 | `disclaimer` | 때에 따라 | 고지 문구 |
+| `limited` | 때에 따라 | 질문 일부만 답했으면 `{code, note}`(막은 사유 코드, 붙인 안내 이름). 아니면 null |
 | `timing` | 때에 따라 | 전체·첫 글자·단계별 시간 |
 | `llm_metrics` | 때에 따라 | 모델 호출 요약 |
 | `handoff` | 때에 따라 | API가 붙인다. 유보나 복구 실패를 사람 검수 목록에 남겼나 |
@@ -304,6 +305,7 @@ sequenceDiagram
 | `notice_id` | 공고 하나만 판정할 때 |
 | `top` | 보여 줄 공고 수 |
 | `ask_count` | 되물은 횟수 |
+| `released` | 낱말만 보고 막은 것을 입력 점검 모델이 풀었을 때 그 사유 코드(있을 때만) |
 | `defer_content` | 공고 내용은 뒤의 notice_qa가 답하나 |
 
 ### notice_qa 요청
@@ -314,6 +316,7 @@ sequenceDiagram
 | `eligibility_verdicts` | 앞 단계 판정. 답이 이것과 어긋나면 막는다 |
 | `history` | 가드를 통과한 앞 대화 |
 | `assumed` | 여러 공고 중 고른 방식 |
+| `general` | 공고를 고르지 않은 질문(답에 어느 공고 기준인지 밝힌다) |
 
 ### graph_query 요청
 

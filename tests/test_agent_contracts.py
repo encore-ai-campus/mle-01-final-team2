@@ -21,15 +21,16 @@ SKIP = "openai·langgraph·fastapi·httpx·pyyaml·numpy가 필요하다"
 # 명세 §2.1 하위 에이전트 입력 키(agent/orchestrator.py _request). 키가 늘거나 빠지면 명세도 같이 고친다.
 ELIG_KEYS = {"question", "include_closed", "profile", "notice_id", "top", "ask_count", "defer_content"}
 QA_KEYS = {"question", "include_closed", "notice_ids", "eligibility_verdicts"}  # + history·assumed(있을 때만)
-QA_OPTIONAL = {"history", "assumed"}
+QA_OPTIONAL = {"history", "assumed", "general"}
 DEF_KEYS = {"question", "include_closed"}
 GRAPH_KEYS = {"question", "include_closed", "notice_id"}
 
 # 슈퍼바이저 노드가 상태에 쓰는 키(반드시 쓰는 것, 쓸 수 있는 것). agent/orchestrator.py build_orchestrator 노드 반환값.
 NODE_WRITES = {
     "input_guard": ({"reason_code", "outcome", "tools_used"}, set()),
-    "input_check": (set(), {"reason_code", "reply_code", "outcome", "failures", "tools_used"}),
-    "plan": ({"plan", "route_method", "intent", "step", "ref_ids", "tools_used"}, {"ref_how", "reply_code"}),
+    "partial": ({"reason_code", "outcome"}, {"question", "notice_id", "reply_code", "reply_args", "limited", "tools_used"}),
+    "input_check": (set(), {"reason_code", "reply_code", "outcome", "failures", "tools_used", "released"}),
+    "plan": ({"plan", "route_method", "intent", "step", "ref_ids", "tools_used"}, {"ref_how", "reply_code", "question", "limited", "general"}),
     "run_agent": ({"last", "runs", "tools_used"}, {"carry", "graph_scope", "eligibility_verdicts", "failures"}),
     "reflect": ({"plan", "step", "tools_used"}, {"outcome", "focus", "reflected"}),
     "profile": ({"last", "runs", "tools_used"}, set()),
@@ -231,7 +232,7 @@ class TestNodeStateContract(unittest.TestCase):
 
         calls = []
         ups = node_updates(build_orchestrator(spy_runners(calls)), question="제 사업자번호는 123-45-67890 입니다")
-        self.assertEqual([n for n, _ in ups], ["input_guard", "reply_template", "finalize"])
+        self.assertEqual([n for n, _ in ups], ["input_guard", "partial", "reply_template", "finalize"])
         self.check_nodes(ups)
         self.assertEqual(ups[0][1]["reason_code"], "PII_BLOCKED")
         self.assertEqual(calls, [])

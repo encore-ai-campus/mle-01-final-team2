@@ -69,6 +69,7 @@ class AgentState(TypedDict, total=False):
     defer_content: bool                # 뒤에 공고 질의 단계가 있다(오케스트레이터). 설명은 판정만 다룬다
     browse: bool                       # 화면에서 넣은 조건 없이 물었다: 판정 설명 대신 관련 공고를 소개한다(2026-12-15 사용자 결정)
     ask_count: int
+    released: str | None               # 앞 단계의 입력 점검 모델이 푼 사유 코드(오케스트레이터만 넣는다)
     intent: str
     reason_code: str | None
     outcome: str
@@ -450,6 +451,8 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
     # ---------- 노드 ----------
     async def n_input_guard(s: AgentState) -> dict:
         code = input_guard(s.get("question", ""))
+        if code and code == s.get("released"):  # 오케스트레이터에서 모델이 이미 확인하고 푼 사유(2026-12-29)
+            code = None
         return {"reason_code": code, "outcome": "refused" if code else "answered", "tools_used": ["input_guard"]}
 
     async def n_classify(s: AgentState) -> dict:
@@ -743,7 +746,7 @@ async def run_events(graph, request: dict) -> AsyncIterator[dict]:
                          "notice_id": request.get("notice_id"), "top": request.get("top", 5),
                          "include_closed": request.get("include_closed", False),
                          "defer_content": bool(request.get("defer_content")), "ask_count": request.get("ask_count", 0),
-                         "tools_used": [], "failures": {}, "banners": []}
+                         "released": request.get("released"), "tools_used": [], "failures": {}, "banners": []}
     async with aclosing(graph.astream(state, stream_mode="custom", config={"recursion_limit": RECURSION_LIMIT})) as events:
         async for ev in events:
             yield ev
