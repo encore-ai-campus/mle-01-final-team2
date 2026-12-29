@@ -88,6 +88,7 @@ from ..guards import (
 from ..history import contextual_query
 from ..llm import AllProvidersFailed, LLMError, LLMRouter
 from ..notice_scan import remove_orders, scanned_orders
+from ..partial import DOC
 from ..rag import graph_facts
 from ..rag.rerank import RERANK_POOL, rerank_hits
 from .notice_brief import SUPPORT_ASK, amount_excerpt, brief_kinds, content_question, documents_excerpt, form_files_text, method_excerpt
@@ -231,7 +232,8 @@ SINGLE_FIX_RULE = f"""
 GENERAL_RULE = """
 [공고를 고르지 않은 질문] 사용자가 어느 공고인지 정하지 않았고 <sources>에는 서로 다른 공고가 섞여 있다. 위 규칙 3보다 이 규칙이 먼저다.
 - "네,"·"아니요,"로 시작하지 않는다. 공고 하나의 조건을 모든 공고에 맞는 것처럼 말하지 않는다.
-- 공고 내용을 말하는 문장마다 「공고명」을 밝힌다(예: "「○○ 공고」는 이메일로 접수합니다."). 공고마다 다르면 서로 다른 공고를 2~3개 들어 말한다."""
+- 공고 내용을 말하는 문장마다 「공고명」을 밝힌다(예: "「○○ 공고」는 이메일로 접수합니다."). 공고마다 다르면 서로 다른 공고를 2~3개 들어 말한다.
+- 어느 공고인지 모른다는 이유로 답을 포기하지 않는다. 한 공고에라도 질문한 서류·절차가 적혀 있으면 그 공고 이름을 밝히고 적힌 내용을 말한다."""
 _VARIES = re.compile(r"공고\s*(?:마다|별)|공고에\s*따라|단정하기")
 
 
@@ -240,10 +242,37 @@ def name_notice(sent: str, titles: list[str]) -> str:
     out = re.sub(r"^\s*(?:네|예|아니요|아니오)\s*[,.]\s*", "", sent)
     named = ["".join(x.split()) for x in re.findall(r"「([^」]+)」", out)]
     full = ["".join(t.split()) for t in titles]
+    named += [t for t in full if t in "".join(out.split())]  # 「」 없이 이름을 쓴 문장
     if not titles or _VARIES.search(out) or any(n in t or t in n for n in named for t in full):
         return out
     more = f" 등 공고 {len(titles)}건" if len(titles) > 1 else ""
     return f"「{titles[0]}」{more} 기준: {out}"
+
+
+def drop_titles(sent: str, titles: list[str]) -> str:
+    """문장에서 공고 이름을 뺀다. 띄어쓰기가 달라도 같은 이름으로 보고, 「」 안이면 이름의 일부만 써도 뺀다."""
+    full = ["".join(t.split()) for t in titles]
+    for t in full:
+        sent = re.sub(r"\s*".join(map(re.escape, t)), " ", sent)
+    return re.sub(r"「([^」]*)」", lambda m: " " if any("".join(m[1].split()) in t for t in full) else m[0], sent)
+
+
+# 공고를 고르지 않은 질문에서 근거 없이 낼 수 있는 문장: 단정이 아니라 확인하라는 안내
+_PAGE_MARK = re.compile(r"=+\s*p\.\d+\s*=+|(?<!\S)-\s*\d+\s*-(?!\S)")  # 첨부를 글로 바꿀 때 남은 쪽 번호
+_HEDGE = re.compile(r"확인|단정|다릅니다|다를\s*수|나와\s*있지|적혀\s*있지|명시(?:되어|돼)\s*있지")
+
+
+def doc_quotes(question: str, chunks: list[dict], title: Callable[[str], str | None], limit: int = 3) -> list[tuple[str, dict]]:
+    """질문이 말한 서류 이름이 적힌 원문 대목(공고마다 하나). 모델이 답을 못 찾았을 때 그대로 보여 준다."""
+    docs = [re.compile(r"\s*".join(map(re.escape, "".join(m.split())))) for m in dict.fromkeys(DOC.findall(question))]
+    best: dict[str, tuple[int, dict, re.Pattern]] = {}
+    for c in chunks:
+        hit = [d for d in docs if d.search(c.get("text") or "")]
+        if hit and len(hit) > best.get(c["notice_id"], (0,))[0]:
+            best[c["notice_id"]] = (len(hit), c, hit[-1])
+    top = sorted(best.values(), key=lambda x: -x[0])
+    lines = [(f"· 「{title(c['notice_id']) or c['notice_id']}」 원문: {snippet(_PAGE_MARK.sub(' ', c['text']), d, 160)} [{c['chunk_id']}]", c) for _, c, d in top]
+    return [(x, c) for x, c in lines if not relays_order(x)][:limit]
 
 
 # 규칙 11(2026-12-15, 사용자 결정·팀 검토 전): "어떤 상담 받을 수 있어?"에 9B가 "…받을 수 있습니다"로 답해
@@ -1391,6 +1420,15 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
     async def n_abstain_v2(s: QAState) -> dict:
         # 지목한 공고가 있으면 그 공고 링크를 먼저(공고 상세의 '이 공고에 질문하기'), 없으면 검색에서 가까웠던 공고
         named = list(s.get("notice_ids") or [])
+        if s.get("general") and not named:
+            pool = [h["chunk"] for h in s.get("hits", [])]
+            known = {c["chunk_id"] for c in pool}
+            quotes = [x for x, _ in doc_quotes(s.get("question", ""), pool, lambda n: (meta(n) or {}).get("title"))
+                      if qa_output_guard(x, known, s.get("question", ""), None) is None]
+            if quotes:
+                text = "질문에 딱 맞는 답은 찾지 못했습니다. 대신 그 서류가 적힌 공고 원문을 그대로 옮깁니다.\n" + "\n".join(quotes)
+                _emit("token", agent="notice_qa", source="template", text=text + "\n")
+                return {"outcome": "answered", "answer_text": text, "tools_used": ["doc_quotes"]}
         links, sources = [], []
         for nid in dict.fromkeys([*named, *(h["chunk"]["notice_id"] for h in s.get("hits", []))]):
             m = meta(nid) or {}
@@ -1760,12 +1798,18 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             def _cites(sent: str) -> list[str]:
                 return [c for c in CITATION.findall(normalize_citations(sent)) if c in known]
 
+            last_named: list[str] = []
+
             def _named(sent: str) -> str:
                 """공고를 고르지 않은 질문이면 어느 공고 기준인지 밝힌다. 점검이 모두 끝난 문장에만 쓴다."""
                 if not s.get("general"):
                     return sent
-                names = [(meta(n) or {}).get("title") for n in dict.fromkeys(c.split("#", 1)[0] for c in _cites(sent))]
-                return name_notice(sent, [t for t in names if t])
+                names = [t for n in dict.fromkeys(c.split("#", 1)[0] for c in _cites(sent)) if (t := (meta(n) or {}).get("title"))]
+                if not names:  # 근거 없는 문장은 안내만 낸다("네, 할 수 있습니다."는 어느 공고 이야기인지 알 수 없다)
+                    return sent if _HEDGE.search(sent) and not YES_NO_LEAD.search(sent) else ""
+                out = name_notice(sent, [] if names == last_named else names)  # 같은 공고가 이어지면 이름을 되풀이하지 않는다
+                last_named[:] = names
+                return out
 
             def _flush() -> None:
                 for p in filter(None, map(_named, pending)):
@@ -1891,7 +1935,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             def _unsupported_numbers(sent: str, cited: list[str], extra: list[str] | None = None) -> list[str]:
                 """single 3차: 문장의 숫자(두 자리 이상이거나 소수)가 원문에 없으면 그 숫자들. 원문에 없는 금액·비율을 지어낸 문장을 거른다.
                 4차: 인용한 조각만이 아니라 이 질문에 넘긴 원문 전체와 대조한다(근거를 다른 조각으로 단 맞는 문장까지 빼던 부작용)."""
-                body = _norm_num_text(CITATION.sub(" ", normalize_citations(sent)))
+                # 공고 이름의 숫자("2026년 …")는 대조하지 않는다: 이름을 밝힌 맞는 문장이 지어낸 숫자로 빠졌다(2026-12-29)
+                body = _norm_num_text(drop_titles(CITATION.sub(" ", normalize_citations(sent)), titles))
                 nums = [x for x in re.findall(r"\d+(?:\.\d+)?", body) if len(x.replace(".", "")) >= 2 or "." in x]
                 if not nums:
                     return []
@@ -2002,7 +2047,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                         "tools_used": ["answer", *out.get("tools_used", [])]}
             if bad_cite and not dropped and not cited_shown and not blocked:
                 blocked = "citation"  # 남은 답이 없다: 아래에서 원문으로 바꾸고, 옮길 원문도 없으면 예전처럼 안전 문구
-            if single_fix and not blocked and not dropped and not cited_shown:
+            if (single_fix or s.get("general")) and not blocked and not dropped and not cited_shown:
                 # single: 근거 표시가 붙은 문장이 하나도 없다 = 답이 되는 원문이 없다(모델이 표지 대신 얼버무린 경우). 거절한다.
                 # 근거 없는 문장은 근거 있는 문장이 나올 때까지 잡아 두므로 아직 화면에 나간 것이 없다.
                 out = await n_abstain_v2(s)

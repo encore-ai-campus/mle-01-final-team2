@@ -64,6 +64,26 @@ class TestSingleCall(unittest.TestCase):
         text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
         self.assertIn("운영 자금", text)
 
+    def test_number_in_notice_title_is_not_made_up(self):
+        """2026-12-29 운영: "「2026년 …」는 …"처럼 이름을 밝힌 맞는 문장이 이름의 숫자 때문에 빠져 "확인되지 않았습니다"로 끝났다."""
+        import re
+        from unittest import mock
+
+        from agent.agents import build_notice_qa
+        from tests.test_orchestration import META, retriever
+
+        def answer(extra=""):
+            def pieces(user):
+                return [f"「2026년 가나 지원 공고」는 {extra}운영 자금을 지원합니다 [{re.search(chr(34) + 'id' + chr(34) + ': "([^"]+)"', user).group(1)}]."]
+
+            meta = {k: {**v, "title": "2026년 가나 지원 공고"} for k, v in META.items()}
+            with mock.patch.dict("os.environ", {"NOTICE_QA_CRAG": "single"}):
+                g = build_notice_qa(retriever(), StreamRouter(pieces), meta.get, lambda: {"N1", "N2"}, crag="single")
+            return run(g, "지원 자금은 뭐야?", notice_ids=["N1"])[-1]["outcome"]
+
+        self.assertEqual(answer(), "answered")
+        self.assertEqual(answer("98765만원의 "), "held")  # 본문에 지어낸 숫자는 여전히 뺀다
+
     def test_abstain_mark_becomes_no_evidence_without_leaking(self):
         r = StreamRouter(lambda user: ["[근거", " 없음]"])     # 표지가 조각나 와도 가린다
         ev = run(self.build(r), "드론 자격증 학원비 지원")
