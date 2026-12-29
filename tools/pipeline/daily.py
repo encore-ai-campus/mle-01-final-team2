@@ -26,10 +26,10 @@
   python -m tools.pipeline.daily --no-embed         # 벡터 색인을 다시 만들지 않음
   python -m tools.pipeline.daily --cleanup          # 오래된 실행 폴더·마감 공고의 신청 양식 원본 정리(서버 크론이 준다)
   python -m tools.pipeline.daily --retry-pending    # 수집 일시 실패면 알림을 미룬다(pipeline.sh가 30분 뒤 한 번 더 돌린다)
-  python -m tools.pipeline.daily --if-changed       # 30분 수집용: 수집 원본이 앞 실행과 같으면 정리·적재 없이 끝낸다
+  python -m tools.pipeline.daily --if-changed       # 6시간 간격 수집용: 수집 원본이 앞 실행과 같으면 정리·적재 없이 끝낸다
                                                     # 앞 실행에서 적재만 실패했으면 원본이 같아도 그 단계만 다시 한다(최대 3번, 2026-12-22)
 같은 날 두 번째 정리층부터는 스냅숏 이름에 시각을 붙인다(YYYYMMDD_HHMM). 서비스 중인 스냅숏 폴더를 덮어쓰지 않기 위해서다
-(2026-12-16 멘토링 '수집 30분 주기' 반영, 사용자 결정·팀 검토 전).
+(2026-12-16 멘토링으로 30분 주기, 2026-12-29부터 6시간 주기. 사용자 결정·팀 검토 전).
 끝나면 API를 다시 띄워야 새 데이터가 보인다(deploy/aws/pipeline.sh가 한다).
 종료 코드(2026-12-04 사용자 결정, 팀 검토 전)
   0  성공(경고 포함)
@@ -78,7 +78,7 @@ DAILY_PRUNE_LABELS = ("Requirement", "Condition", "Organization", "Notice")
 # 벡터 색인·첨부는 설계상 앞 것으로 이어 가므로(BM25로 낮춤·API 본문) 경고로 둔다
 DEGRADE_STEPS = ("graph_export", "aura_sync", "review_queue_build", "review_queue_supabase", "ingest_runs_supabase")
 EXIT_OK, EXIT_FAIL, EXIT_DEGRADED, EXIT_RELOAD, EXIT_TRANSIENT = 0, 1, 2, 3, 75
-# 적재 단계 → 그 단계가 실패하면 함께 못 하는 뒤 단계. 원본이 그대로인 30분 실행이 실패한 것만 다시 한다(2026-12-22)
+# 적재 단계 → 그 단계가 실패하면 함께 못 하는 뒤 단계. 원본이 그대로인 6시간 간격 수집이 실패한 것만 다시 한다(2026-12-22)
 LOAD_STEPS = {"graph_export": "aura_sync", "aura_sync": None, "review_queue_build": "review_queue_supabase",
               "review_queue_supabase": None, "ingest_runs_supabase": None, "dense_index": "vector_push", "vector_push": None}
 MAX_LOAD_RETRIES = 3
@@ -258,9 +258,15 @@ def load(run: Run, a, only: set[str] | None = None) -> None:
         else:
             run.step("aura_sync", "warn", reason="그래프 내보내기 실패" if not graph_ok else "NEO4J_URI 없음")
     if want("review_queue_supabase") and queue_ok:
-        run.sh("review_queue_supabase", ["tools/sync_review_queue_supabase.py", "--push", *(["--changed"] if a.if_changed else [])], timeout=1800, fatal=False)
+        run.sh("review_queue_supabase", ["tools/sync_review_queue_supabase.py", "--push", *([] if full_sync_day(a) else ["--changed"])], timeout=1800, fatal=False)
     if want("ingest_runs_supabase"):
         run.sh("ingest_runs_supabase", ["tools/record_ingest_runs.py", "--push"], timeout=600, fatal=False)
+
+
+def full_sync_day(a) -> bool:
+    """검수 큐를 전부 다시 쓰는 실행인가. 공고가 하나만 늘어도 순위가 모두 밀려 날마다 약 5,300행을 다시 썼다(하루 DB 요청의 80%).
+    순위는 관리자 화면의 '큐 순위' 정렬에만 쓰므로 월요일 매일 실행에서만 맞춘다(2026-12-29 사용자 결정·팀 검토 전)."""
+    return not a.if_changed and datetime.now(KST).weekday() == 0
 
 
 def pending_path() -> Path:
@@ -463,11 +469,11 @@ def degraded_steps(steps: list[dict]) -> list[str]:
     return [s["step"] for s in steps if s["step"] in DEGRADE_STEPS and s.get("status") in ("fail", "warn")]
 
 
-REPEAT_ALERT_AT = 3  # 30분 실행은 이만큼 연달아 실패했을 때 한 번만 메일을 보낸다
+REPEAT_ALERT_AT = 2  # 6시간 간격 수집은 이만큼(2026-12-29 전에는 30분 간격, 3번) 연달아 실패했을 때 한 번만 메일을 보낸다
 
 
 def failure_count() -> int:
-    """이번 실패를 포함한 30분 실행의 연속 실패 횟수. 앞 실행까지의 수는 deploy/aws/lib.sh의 record_task가 남긴다."""
+    """이번 실패를 포함한 6시간 간격 수집의 연속 실패 횟수. 앞 실행까지의 수는 deploy/aws/lib.sh의 record_task가 남긴다."""
     try:
         return int(_read(DATA / "pipeline" / "status" / "collect_30min.fails") or 0) + 1
     except ValueError:
@@ -508,7 +514,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-embed", action="store_true", help="벡터 색인을 다시 만들지 않는다")
     ap.add_argument("--cleanup", action="store_true", help="오래된 실행 폴더를 지운다(서버 디스크용. 로컬에서는 주지 않는다)")
     ap.add_argument("--if-changed", action="store_true",
-                    help="수집 원본 지문이 마지막 교체 때와 같으면 정리·적재 없이 끝낸다(30분 수집 크론)")
+                    help="수집 원본 지문이 마지막 교체 때와 같으면 정리·적재 없이 끝낸다(6시간 간격 수집 크론)")
     ap.add_argument("--retry-pending", action="store_true",
                     help="수집 일시 실패(종료 코드 75)면 알림을 보내지 않는다(pipeline.sh가 다시 돌린다)")
     a = ap.parse_args(argv)
@@ -549,7 +555,7 @@ def main(argv: list[str] | None = None) -> int:
         fingerprint = input_fingerprint(BIZ / "parsed" / raw / "notices.jsonl", kdirs[-1]) if kdirs else None
         if a.if_changed and prev_latest and fingerprint and fingerprint == prev_inputs.get("fingerprint"):
             run.step("no_change", "ok", reason="수집 원본이 마지막 교체 때와 같다")
-            if a.cleanup:  # 30분마다 쌓이는 원본 폴더를 여기서도 정리한다
+            if a.cleanup:  # 수집마다 쌓이는 원본 폴더를 여기서도 정리한다
                 run.step("cleanup", "ok", removed=cleanup(keep={prev_latest}))
             rc = retry_load(run, a, prev_latest)
             run.say(f"끝: 변경 없음, 스냅숏 {prev_latest} 그대로")
@@ -606,7 +612,7 @@ def main(argv: list[str] | None = None) -> int:
         result.update(snapshot=snap.name, data_changed=True, archive=split,
                       validation={k: rep["validation"].get(k) for k in ("notice_count", "chunk_count", "open_by_source", "notices_by_source")})
         run.step("swap_latest", "ok", previous=prev_latest, now=snap.name)
-        # 적재 도중에 프로세스가 죽어도(메모리 부족 등) 다음 30분 실행이 이어서 하게 먼저 모두 적어 둔다.
+        # 적재 도중에 프로세스가 죽어도(메모리 부족 등) 다음 수집이 이어서 하게 먼저 모두 적어 둔다.
         # 지문보다 먼저 쓴다(지문만 남고 죽으면 '변경 없음'이 되어 적재가 빠진다)
         if not a.no_load:
             save_pending(snap.name, run.out.name, list(LOAD_STEPS), [])
@@ -658,13 +664,13 @@ def main(argv: list[str] | None = None) -> int:
         run.say(f"멈춤: {e}. 서비스 데이터는 {prev_latest} 그대로")
         if _read(CLEANED / "LATEST") != prev_latest and prev_latest:
             write_latest(CLEANED / "LATEST", prev_latest)
-            # 지문도 되돌린다. 새 지문이 남으면 30분 실행이 '변경 없음'으로 끝나 새 공고가 다음 매일 실행까지 빠진다.
-            # 같은 오류가 되풀이되면 MAX_LOAD_RETRIES번까지만 되돌린다(30분마다 전체를 다시 돌리지 않게)
+            # 지문도 되돌린다. 새 지문이 남으면 다음 수집이 '변경 없음'으로 끝나 새 공고가 다음 매일 실행까지 빠진다.
+            # 같은 오류가 되풀이되면 MAX_LOAD_RETRIES번까지만 되돌린다(수집마다 전체를 다시 돌리지 않게)
             failed = prev_inputs.get("failed")
             failed = failed + 1 if type(failed) is int else 1
             if failed <= MAX_LOAD_RETRIES:
                 write_latest(last_inputs_path(), json.dumps({**prev_inputs, "failed": failed}))
-        if a.cleanup:  # 실패해도 치운다. 안 그러면 30분마다 쓰지 않는 스냅숏이 쌓여 디스크가 찬다(2026-12-26 운영 API 중단)
+        if a.cleanup:  # 실패해도 치운다. 안 그러면 수집마다 쓰지 않는 스냅숏이 쌓여 디스크가 찬다(2026-12-26 운영 API 중단)
             try:
                 run.step("cleanup", "ok", removed=cleanup(keep={prev_latest or ""}))
             except Exception as ce:  # noqa: BLE001 — 원래 실패의 보고를 막지 않는다
@@ -678,9 +684,9 @@ def main(argv: list[str] | None = None) -> int:
         if transient and a.retry_pending:
             run.say("수집 일시 실패: 알림은 미루고 pipeline.sh가 한 번 다시 돌린다")
         elif a.if_changed and (n := failure_count()) != REPEAT_ALERT_AT:
-            run.step("alert", "skip", reason=f"30분 실행 연속 실패 {n}번째. {REPEAT_ALERT_AT}번째에 한 번, 그 뒤로는 매일 실행이 알린다")
+            run.step("alert", "skip", reason=f"6시간 간격 수집 연속 실패 {n}번째. {REPEAT_ALERT_AT}번째에 한 번, 그 뒤로는 매일 실행이 알린다")
         else:
-            head = f"30분마다 도는 수집이 {REPEAT_ALERT_AT}번 연달아 실패했다.\n" if a.if_changed else ""
+            head = f"6시간마다 도는 수집이 {REPEAT_ALERT_AT}번 연달아 실패했다.\n" if a.if_changed else ""
             alert(run, "fail", summary, head + failure_help(str(e), _read(run.out / "pipeline.log") or ""))
         run.report(status="fail", error=str(e), transient=transient, **result)
         return EXIT_TRANSIENT if transient else EXIT_FAIL
