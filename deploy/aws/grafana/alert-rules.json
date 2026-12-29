@@ -1,5 +1,5 @@
 {
-  "_note": "Grafana 알림 규칙 그룹(2026-11-30, 사용자 결정·팀 검토 전). 넣기: PUT /api/v1/provisioning/folder/jiwongak/rule-groups/jiwongak-api (헤더 X-Disable-Provenance: true). datasourceUid는 Grafana Cloud 기본 Prometheus(grafanacloud-prom) · 2026-12-21 모델·데이터 알림 3개 추가(degraded·refused·ELIGIBLE 비율, labels.kind=model). 문턱은 운영 분포를 읽지 못해 정한 초기값이다(사용자 결정·팀 검토 전) · 2026-12-22 장애 복구 알림 9개 추가(예비 모델·검색 전환, 저장소 실패, 준비 상태, 디스크·메모리, 예약 작업, 적재 미완료). 문턱은 초기값 · 2026-12-27 '공고 수집 3번 연속 실패' 추가. 서버·데이터 상태 알림은 지표가 끊기면 앞 상태를 유지한다(KeepLast). 비율 알림은 요청이 적으면 값이 없는 것이 정상이라 OK로 둔다",
+  "_note": "Grafana 알림 규칙 그룹(2026-11-30, 사용자 결정·팀 검토 전). 넣기: PUT /api/v1/provisioning/folder/jiwongak/rule-groups/jiwongak-api (헤더 X-Disable-Provenance: true). datasourceUid는 Grafana Cloud 기본 Prometheus(grafanacloud-prom) · 2026-12-21 모델·데이터 알림 3개 추가(degraded·refused·ELIGIBLE 비율, labels.kind=model). 문턱은 운영 분포를 읽지 못해 정한 초기값이다(사용자 결정·팀 검토 전) · 2026-12-22 장애 복구 알림 9개 추가(예비 모델·검색 전환, 저장소 실패, 준비 상태, 디스크·메모리, 예약 작업, 적재 미완료). 문턱은 초기값 · 2026-12-27 '공고 수집 2번 연속 실패' 추가. 서버·데이터 상태 알림은 지표가 끊기면 앞 상태를 유지한다(KeepLast). 비율 알림은 요청이 적으면 값이 없는 것이 정상이라 OK로 둔다",
   "title": "jiwongak-api",
   "folderUid": "jiwongak",
   "interval": 60,
@@ -822,7 +822,7 @@
     },
     {
       "uid": "jiwongak-collect-failing",
-      "title": "공고 수집 3번 연속 실패",
+      "title": "공고 수집 2번 연속 실패",
       "condition": "C",
       "for": "0s",
       "noDataState": "KeepLast",
@@ -832,7 +832,7 @@
         "kind": "infra"
       },
       "annotations": {
-        "summary": "{{ $labels.task }} 작업이 3번 이상 연달아 실패했습니다. 새 공고가 들어오지 않고 서비스는 옛 데이터로 돌고 있습니다. 할 일: data/pipeline/runs/의 마지막 pipeline.log에서 멈춘 단계를 보세요. 사이트 접속 문제가 아니면 저절로 낫지 않습니다.",
+        "summary": "{{ $labels.task }} 작업이 2번 이상 연달아 실패했습니다. 새 공고가 들어오지 않고 서비스는 옛 데이터로 돌고 있습니다. 할 일: data/pipeline/runs/의 마지막 pipeline.log에서 멈춘 단계를 보세요. 사이트 접속 문제가 아니면 저절로 낫지 않습니다.",
         "dashboardUId": "jiwongak-api"
       },
       "data": [
@@ -874,7 +874,7 @@
                 "evaluator": {
                   "type": "gt",
                   "params": [
-                    2.5
+                    1.5
                   ]
                 }
               }
@@ -895,7 +895,7 @@
         "kind": "infra"
       },
       "annotations": {
-        "summary": "{{ $labels.task }} 작업의 마지막 성공이 한도(30분 수집 3시간, 매일 작업 26시간)를 넘었습니다. data/pipeline/cron.log·alerts.log를 확인하세요.",
+        "summary": "{{ $labels.task }} 작업의 마지막 성공이 한도(6시간 간격 수집 14시간, 매일 작업 26시간)를 넘었습니다. data/pipeline/cron.log·alerts.log를 확인하세요.",
         "dashboardUId": "jiwongak-api"
       },
       "data": [
@@ -908,7 +908,7 @@
           "datasourceUid": "grafanacloud-prom",
           "model": {
             "refId": "A",
-            "expr": "((time() - max by (task) (jiwongak_task_last_success_timestamp_seconds{task=\"collect_30min\"})) / 10800) or ((time() - max by (task) (jiwongak_task_last_success_timestamp_seconds{task=~\"daily|send_alerts\"})) / 93600)",
+            "expr": "((time() - max by (task) (jiwongak_task_last_success_timestamp_seconds{task=\"collect_30min\"})) / 50400) or ((time() - max by (task) (jiwongak_task_last_success_timestamp_seconds{task=~\"daily|send_alerts\"})) / 93600)",
             "instant": true
           }
         },
@@ -948,9 +948,9 @@
     },
     {
       "uid": "jiwongak-load-pending",
-      "title": "그래프·검수 큐·Supabase 적재 미완료 3시간 넘음",
+      "title": "그래프·검수 큐·Supabase 적재 미완료 7시간 넘음",
       "condition": "C",
-      "for": "3h",
+      "for": "7h",
       "noDataState": "KeepLast",
       "execErrState": "Error",
       "labels": {

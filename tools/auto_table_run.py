@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""새 공고를 사람 없이 읽어 네 구분 판정에 쓸 표를 만든다(ADR-0021). 매일·30분 수집(tools/pipeline/daily.py)이 검수 큐를 만든 뒤 부른다.
+"""새 공고를 사람 없이 읽어 네 구분 판정에 쓸 표를 만든다(ADR-0021). 매일·6시간 간격 수집(tools/pipeline/daily.py)이 검수 큐를 만든 뒤 부른다.
 
 1. 모집 중이고 사람이 검수하지 않은 공고 가운데, 지금 원문으로 읽은 적이 없는 것만 gpt-6-luna가 세 번 읽는다(`tools/auto_table.py`).
    전화번호·이메일은 가려 보낸다. 읽은 결과는 `auto_tables/read_1~3.jsonl`에 쌓아 다시 부르지 않는다.
@@ -34,7 +34,7 @@ READS = 3
 LABEL_FILE = "industry_labels.jsonl"
 LABEL_EFFORT = "medium"
 SECONDS = 2100  # 읽기에 쓰는 시간(수집 단계 제한 2400초보다 짧게). 남은 공고는 다음 회차에 읽는다
-MAX_ERRORS = 3  # 같은 원문에서 이만큼 실패하면 더 부르지 않는다(30분마다 되풀이하지 않게)
+MAX_ERRORS = 3  # 같은 원문에서 이만큼 실패하면 더 부르지 않는다(수집마다 되풀이하지 않게)
 FILE = "auto_tables.jsonl"
 OFF = ("off", "0", "false", "no")
 

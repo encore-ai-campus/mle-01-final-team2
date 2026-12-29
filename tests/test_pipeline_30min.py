@@ -1,4 +1,5 @@
 """30분 수집 보조 함수와 배포 스크립트(2026-12-16)."""
+import re
 import json
 import tempfile
 import unittest
@@ -69,6 +70,14 @@ class ScriptTests(unittest.TestCase):
         self.assertIn("-- --if-changed", sh)
         self.assertIn("jiwongak-daily", sh)
         self.assertIn('[ "$NOW" = "$PREV" ]', sh)
+
+    def test_collects_every_six_hours_and_alert_waits_longer(self):
+        """23:30 다음 수집은 11:30이다(05:30은 매일 실행으로 따로 센다). 알림 한도가 그보다 길어야 거짓 알림이 없다."""
+        sh = (ROOT / "deploy/aws/pipeline.sh").read_text(encoding="utf-8")
+        self.assertIn('LINE30="30 2,8,14 * * * ', sh)
+        rules = (ROOT / "deploy/aws/grafana/alert-rules.json").read_text(encoding="utf-8")
+        limit = int(re.search(r'collect_30min[^/]*/ (\d+)\)', rules)[1])
+        self.assertGreater(limit, 12 * 3600 + 3600)
 
     def test_send_alerts_compares_date_prefix(self):
         sh = (ROOT / "deploy/aws/send_alerts.sh").read_text(encoding="utf-8")
