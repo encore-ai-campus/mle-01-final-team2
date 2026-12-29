@@ -33,6 +33,12 @@ _PAST = re.compile(r"마감\s*(?:된|됐|되었|했|한\s*공고|지난)|지난\
 _BIG = re.compile(r"(?:금액|지원액|지원금)\S*\s*(?:이\s*)?(?:제일|가장)?\s*(?:큰|많은|높은)\s*(?:순\S*|(?:사업|공고|거|것)?\s*부터)?|많이\s*주는")
 
 
+def won_text(won: int) -> str:
+    """150000000 → '1억 5,000만원'. 만원 아래는 버린다."""
+    eok, man = divmod(int(won) // 10**4, 10**4)
+    return " ".join(x for x in (f"{eok}억" if eok else "", f"{man:,}만" if man else "") if x) + "원"
+
+
 @dataclass(frozen=True)
 class Limits:
     text: str                      # 조건 말을 뺀 질문(검색에 쓴다)
@@ -69,10 +75,14 @@ class Limits:
         elif self.due_from:
             out.append(f"{day(self.due_from)} 이후에도 신청을 받는 공고")
         if self.min_won:
-            eok, man = divmod(self.min_won // 10**4, 10**4)
-            won = " ".join(x for x in (f"{eok}억" if eok else "", f"{man:,}만" if man else "") if x)
-            out.append(f"공고에 적힌 최대 지원 금액이 {won}원{'을 넘는' if self.over else ' 이상인'} 공고")
+            out.append(f"공고에 적힌 최대 지원 금액이 {won_text(self.min_won)}{'을 넘는' if self.over else ' 이상인'} 공고")
         return ", ".join(out)
+
+    def values(self, notice: dict) -> dict[str, str]:
+        """질문이 마감·금액을 말했을 때 설명 모델에 넘길 그 공고의 값. 묻지 않은 값과 모르는 값은 넣지 않는다."""
+        won, due = notice.get("support_amount_max") or 0, str(notice.get("deadline") or "")[:10]
+        out = {"최대 지원 금액": won_text(won)} if (self.min_won or self.by_amount) and won >= 10**4 else {}
+        return {**out, "마감일": due} if (self.due_from or self.due_to) and due else out
 
     @property
     def note(self) -> str:
@@ -80,7 +90,8 @@ class Limits:
         if not self:
             return ""
         gone = "·".join(x for x in ("마감일" if self.due_to else "", "지원 금액" if self.min_won else "") if x)
-        return f"{self.label}만 골랐습니다." + (f" {gone}을 읽지 못한 공고는 뺐으니 원문도 확인해 주세요." if gone else "")
+        loan = " 금액은 융자·보증 한도일 수도 있습니다." if self.min_won else ""  # 1억 이상 공고의 상당수가 융자다
+        return f"{self.label}만 골랐습니다." + (f" {gone}을 읽지 못한 공고는 뺐으니 원문도 확인해 주세요." if gone else "") + loan
 
 
 def _days(m: re.Match) -> int:

@@ -213,7 +213,7 @@ Runner = Callable[[dict], AsyncIterator[dict]]
 
 class OrchState(TypedDict, total=False):
     question: str
-    reply_code: str          # 고정 문구를 사유 코드와 다르게 고를 때(입력 가드 2층 장애 GUARD_UNAVAILABLE, 없는 값 NO_METRIC_DATA)
+    reply_code: str          # 고정 문구를 사유 코드와 다르게 고를 때(입력 가드 2층 장애 GUARD_UNAVAILABLE, 없는 값 NO_METRIC_DATA, 받지 않는 개인정보 PRIVATE_NOT_KEPT)
     profile: dict
     notice_id: str | None
     agent: str
@@ -286,6 +286,22 @@ def about_service(question: str) -> bool:
 def asks_missing_metric(question: str) -> bool:
     """수집하지 않는 값(선정률·조회수 등)으로 공고를 고르거나 줄 세워 달라는 질문인가."""
     return bool(_NO_METRIC.search(question))
+
+
+# 이 서비스가 받지 않는 자기 개인정보를 되묻는 말("내 사업자번호 뭐였지")(2026-12-28 운영에서 "맞는 공고를 찾지 못했습니다"로 답함).
+# 문장이 '내 + 번호 + 묻는 말'로 끝날 때만 본다. 번호를 어디에 쓰는지·없어도 되는지 묻는 신청 질문은 건드리지 않는다.
+_PRIVATE = (r"(사업자\s*(등록\s*)?(번호|증)|법인\s*(등록\s*)?번호|주민\s*(등록\s*)?번호|(핸드폰|휴대폰|휴대\s*전화|전화|폰)\s*번호|연락처|"
+            r"계좌\s*(번호)?|카드\s*번호|통장\s*번호|비밀\s*번호|비번|여권\s*번호)")
+_RECALL = (r"(뭐(?![가-힣]*(에|로|하))|뭔|무엇(?!에|으로)|몇\s*번|어떻게\s*(돼|되)|(좀\s*)?(다시\s*)?(알려|보여|말해|찾아|불러)\s*(줘(?!야)|주세요|줄래|주실래요|줄\s*수\s*있)|"
+           r"(기억|저장)\s*(해(?!야)|하|나|돼|되)|알아(?!야|서)|알고\s*있|까먹|잊어|기억\s*안\s*)")
+_OWN_PRIVATE = re.compile(
+    r"^\s*(혹시\s*|근데\s*|그럼\s*)?(내|나의|제|저의|우리|저희)\s*(회사\s*|가게\s*|사업장\s*)?"
+    + _PRIVATE + r"\s*(이|가|은|는|을|를|도)?\s*" + _RECALL + r"[가-힣]{0,6}[?.!~ㅠㅜ\s]*$")
+
+
+def asks_own_private(question: str) -> bool:
+    """받지도 보관하지도 않는 자기 정보(사업자번호·연락처·계좌·비밀번호 등)를 알려 달라는 질문인가."""
+    return bool(_OWN_PRIVATE.search(question))
 
 
 def graph_part(q: str) -> str:
@@ -442,6 +458,10 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                 _emit("route", plan=[], method="scope", intent="OUT_OF_SCOPE", reason="수집하지 않는 값으로 공고를 고르는 질문")
                 return {"plan": [], "route_method": "scope", "intent": "OUT_OF_SCOPE", "reason_code": "OUT_OF_SCOPE",
                         "reply_code": "NO_METRIC_DATA", "outcome": "refused", "step": 0, "ref_ids": [], "tools_used": ["plan"]}
+            if asks_own_private(s.get("question", "")):
+                _emit("route", plan=[], method="scope", intent="OUT_OF_SCOPE", reason="받지 않는 개인정보를 되묻는 질문")
+                return {"plan": [], "route_method": "scope", "intent": "OUT_OF_SCOPE", "reason_code": "OUT_OF_SCOPE",
+                        "reply_code": "PRIVATE_NOT_KEPT", "outcome": "refused", "step": 0, "ref_ids": [], "tools_used": ["plan"]}
             question = s.get("question", "")
             question_conditions = profile_from_text(s.get("question", ""))
             if region_from_text is not None:
