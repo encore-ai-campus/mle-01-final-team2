@@ -66,7 +66,7 @@ ROUTE = re.compile(r"(?:통해서?|통하여|경유하여|거쳐)\s?[^.]{0,10}(?
 NOT_BUSINESS = re.compile(r"사업자(?:에|가|로)?\s?(?:해당(?:되|하)지|아니|아닌)")
 SKIP = "SKIP"  # 판정에 아무 영향이 없는 조건
 # '본사 또는 공장이 인천에 소재', '대구 소재(본사, 공장, 연구소 중 하나)': 나란히 적어 어느 하나만 그 지역에 있으면 되는 공고(사용자 결정 2026-12-28, 팀원 확인)
-# '본사 및 공장'(둘 다)과 '본사 또는 주사업장'(둘 다 주된 곳)은 걸리지 않는다
+# '본사 및 공장'(둘 다)과 '본사 또는 주사무소'(같은 곳)는 걸리지 않는다. '본점 또는 주사업장'은 서로 다른 곳일 수 있어 걸린다(2026-12-29)
 _OR = r"(?:\([^)]*\))?\s*\(?(?:또는|혹은|이나|나|[,/·ㆍ․‧・])\s*"
 _ONE = rf"(?:(?:관내|도내|시내|기업부설|부설|제조|생산)\s?)*{_SITE}"
 # 목록 바로 뒤가 '모두·각각·두 곳'이면 둘 다 필요하고, '이전·설립 예정'이면 지금 있는 곳이 아니다
@@ -76,7 +76,10 @@ EITHER = re.compile(
     rf"(?:{_HQ}(?:{_OR}(?:{_HQ}|{_ONE}))*?{_OR}{_ONE}|(?<!주)(?<!주된)(?<!주된 ){_ONE}(?:{_OR}{_ONE})*{_OR}{_HQ})(?!{_OR}(?:{_HQ}|{_ONE}))(?!{_BOTH})(?!{_LATER})"
     rf"|{_HQ}(?:와|과)\s*{_ONE}\s*중\s*(?:하나|한|1)(?!{_LATER})"  # 본사와 공장 중 1개 이상
     rf"|{_HQ}(?:\([^)]*\))?(?:을|를|이|가)\s[^.]{{2,30}}(?:또는|혹은|거나),?\s(?:\S{{1,10}}(?:에|내)\s)?{_ONE}(?!\s*(?:이|가)?\s*없)(?!{_LATER})"  # 서초구에 본점을 둔 기업 또는 서초구에 공장등록 된 업체
-    rf"|{_HQ}{_OR}주된\s?사무소\s*\([^)]*{_SITE}")  # 본사 또는 주된 사무소(연구소, 공장 등)
+    rf"|{_HQ}{_OR}주된\s?사무소\s*\([^)]*{_SITE}"  # 본사 또는 주된 사무소(연구소, 공장 등)
+    rf"|(?:(?:본사|본점|주사무소)(?:\([^)]*\))?{_OR}주(?:된\s?)?사업장|주(?:된\s?)?사업장(?:\([^)]*\))?{_OR}(?:본사|본점|주사무소))(?!{_BOTH})(?!{_LATER})")
+# '공장이 도내 소재한 기업', '관내에 공장을 둔 제조업체': 본사가 아니라 공장·지점이 그 지역에 있어야 하는 공고(2026-12-29). '사업장'은 신청자가 적는 소재지라 넣지 않는다
+PLANT = re.compile(rf"(?:공장(?!\s?(?:등록|장))|지사|지점|분점|영업소|연구소)(?:\([^)]*\))?(?:이|가|을|를)(?!\s*(?:없|아닌))(?!{_BOTH})(?!{_LATER})")
 _CUT = re.compile(r"[.!?]\s|#{2,}|(?:제출|구비|신청|증빙)\s?서류|가점|우대|제외\s?대상")  # 여기를 넘으면 다른 이야기다
 _PAPER = re.compile(r"(?:(?:제출|구비|신청|증빙)\s?서류|가점|우대|제외\s?대상)(?!.*(?:지원\s?대상|신청\s?자격))[^.!?#]*$")  # 서류·가점·제외 이야기 안에 적힌 지역
 NEAR = 30  # 지역 문구 앞뒤로 이만큼까지만 본다(신청 서류·제외 대상에 적힌 본사·공장을 줍지 않게)
@@ -369,7 +372,8 @@ class Judge:
         if q not in self.sites:
             spots = [m.start() for m in re.finditer(re.escape(q), self.text)] if q else []
             spots = [s for s in spots if not _PAPER.search(self.text[max(0, s - NEAR):s])]
-            self.sites[q] = self.branch or any(EITHER.search(x) for x in [q, *(_CUT.split(self.text[max(0, s - NEAR):s])[-1] + q + _CUT.split(self.text[s + len(q):s + len(q) + NEAR])[0] for s in spots)])
+            around = [q, *(_CUT.split(self.text[max(0, s - NEAR):s])[-1] + q + _CUT.split(self.text[s + len(q):s + len(q) + NEAR])[0] for s in spots)]
+            self.sites[q] = self.branch or any(EITHER.search(x) for x in around) or PLANT.search(q) is not None and not any(re.search(_HQ, x) for x in around)
         return self.sites[q]
 
     def look(self, k: int, p: ev.Profile, done: dict | None = None) -> tuple[str, list[str], list[dict]]:

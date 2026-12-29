@@ -287,6 +287,8 @@ _REL_BODY = re.compile(
 )
 _PROPERTY_REF = re.compile(r"\b([A-Za-z_]\w*)\s*\.\s*([A-Za-z_]\w*)")
 _LABEL_PREDICATE = re.compile(r"\b([A-Za-z_]\w*)\s*:\s*([A-Za-z_]\w*)")
+# '{is_open: true}'의 true는 라벨이 아니라 값이다. 이것을 라벨로 읽어 정상 조회를 막던 것(2026-12-29)
+_BOOL_PROPERTY = re.compile(r"([{,]\s*[A-Za-z_]\w*\s*:)\s*(?:true|false)\b(?=\s*[,}])", re.IGNORECASE)
 _GRAPH_INTROSPECTION = re.compile(
     r"\b(keys|properties|labels|type|startNode|endNode|elementId|id|nodes|relationships|"
     r"shortestPath|allShortestPaths)\s*\(", re.IGNORECASE
@@ -412,7 +414,7 @@ def authorize_public_cypher(query: str) -> tuple[bool, str, frozenset[str]]:
         if not all(prop in PUBLIC_NODE_PROPERTIES[label] for label in labels_by_var[var]):
             return False, "PUBLIC_NODE_PROPERTY_DENIED", frozenset()
 
-    for var, label in _LABEL_PREDICATE.findall(masked):
+    for var, label in _LABEL_PREDICATE.findall(_BOOL_PROPERTY.sub(r"\1", masked)):
         if label not in PUBLIC_NODE_PROPERTIES or var not in labels_by_var or label not in labels_by_var[var]:
             return False, "PUBLIC_LABEL_TARGET_UNRESOLVED", frozenset()
 
@@ -549,6 +551,15 @@ def fix_category_dots(q: str) -> str:
     """SupportCategory 이름의 가운뎃점을 그래프 표기(ㆍ)로 맞춘다. 모델이 '융자·보증'처럼 다른 점을 써서 0건이 나던 것(v0.9).
     Concept 이름(바이오·헬스 등)은 ·를 쓰므로 SupportCategory {name: '…'} 안만 바꾼다."""
     return _CATEGORY_NAME.sub(lambda m: m.group(1) + re.sub(r"[·‧・•∙]", "ㆍ", m.group(2)) + m.group(3), q)
+
+
+_CATEGORY_AS_CONDITION = re.compile(r"-\s*\[:HAS_REQUIREMENT\]\s*->\s*\(\s*:Requirement\s*\)\s*-\s*\[:HAS_CONDITION\]\s*->\s*\(\s*:Condition\s*\)"
+                                    r"\s*-\s*\[:ABOUT\]\s*->(?=\s*\(\s*(?:[A-Za-z_]\w*)?\s*:\s*SupportCategory\b)")
+
+
+def fix_category_path(q: str) -> str:
+    """지원 분야는 자격 조건이 아니라 공고에 바로 붙어 있다. 모델이 조건 경로로 쓰면 바른 관계로 고친다(그 경로로는 찾을 것이 없다)."""
+    return _CATEGORY_AS_CONDITION.sub("-[:IN_SUPPORT_CATEGORY]->", q)
 
 
 _REGION_NAME = re.compile(r"(:\s*Region\s*\{[^{}]*?)\bname(\s*:\s*'[^']*\S\s+\S[^']*')")
@@ -760,7 +771,7 @@ def build_text2cypher(router: LLMRouter | None, graph: Any):
 
     async def normalize(q: str) -> str:
         """모델이 고른 뜻은 그대로 두고 표기만 그래프에 맞춘다."""
-        q = count_distinct_notices(drop_invalid_order(fix_region_names(fix_category_dots(q))))
+        q = count_distinct_notices(drop_invalid_order(fix_region_names(fix_category_path(fix_category_dots(q)))))
         return await asyncio.to_thread(fix_org_names, q, org_names.resolve) if "Organization" in q else q
 
     async def n_generate(s: CypherState) -> dict:

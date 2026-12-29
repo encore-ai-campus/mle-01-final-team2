@@ -4,7 +4,7 @@ import unittest
 from agent.orchestrator import rule_plan
 from agent.rag.org_names import OrgNames, expand, find_orgs, org_spans
 from agent.rag.text2cypher import (CYPHER_SYSTEM, _messages, authorize_public_cypher, count_distinct_notices, drop_invalid_order,
-                                   fix_org_names, fix_region_names)
+                                   fix_category_path, fix_org_names, fix_region_names)
 
 NAMES = ["대한무역투자진흥공사", "한국무역협회", "(재)광주테크노파크", "경기테크노파크", "경상남도", "(재)대전창조경제혁신센터",
          "(재)하나재단", "(사)하나재단", "한국발명진흥회", "경상북도경제진흥원"]
@@ -90,6 +90,23 @@ class SafetyTest(unittest.TestCase):
     def test_literal_list_and_node_count_allowed(self):
         for q in (self.HEAD + "k.name IN ['가', '나'] RETURN n.title AS t LIMIT 5", self.HEAD + "k.name = '가' RETURN count(DISTINCT n) AS c"):
             self.assertTrue(authorize_public_cypher(q)[0], q)
+
+    def test_boolean_property_is_not_a_label(self):
+        # '{is_open: true}'의 true를 라벨로 읽어 맞는 조회를 막던 것(2026-12-29)
+        for v in ("true", "false", "TRUE"):
+            q = "MATCH (n:Notice {is_open: %s})-[:EXECUTED_BY]->(o:Organization {name: '한국환경공단'}) RETURN DISTINCT n.title AS title LIMIT 50" % v
+            self.assertTrue(authorize_public_cypher(q)[0], q)
+        for q in ("MATCH (n:Notice {secret: true}) RETURN n.title AS t LIMIT 5",
+                  "MATCH (n:Notice {is_open: true}) WHERE n:Secret RETURN n.title AS t LIMIT 5",
+                  "MATCH (n:User {is_open: true}) RETURN n.title AS t LIMIT 5"):
+            self.assertFalse(authorize_public_cypher(q)[0], q)
+
+    def test_category_written_as_condition(self):
+        path = "-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->"
+        self.assertEqual(fix_category_path("MATCH (n)" + path + "(s:SupportCategory {name: '인력'})"),
+                         "MATCH (n)-[:IN_SUPPORT_CATEGORY]->(s:SupportCategory {name: '인력'})")
+        q = "MATCH (n)" + path + "(r:Region {name: '보은군'})"
+        self.assertEqual(fix_category_path(q), q)
 
     def test_dynamic_access_still_denied(self):
         for w in ("n['secret'] = 'x'", "k.name IN ['a', n['secret']]", "k.name IN [k.source_id]", "k.name IN [x IN [1] | x]"):

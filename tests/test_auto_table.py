@@ -187,13 +187,25 @@ def test_either_head_office_or_site_asks(text):
     assert verdict(text, t, "부산광역시") == "충족"
 
 
+@pytest.mark.parametrize("quote", ["공장이 부산광역시에 소재한 기업", "부산광역시 관내 공장이 있는 기업", "부산광역시에 지점을 둔 기업", "부산광역시에 본점 또는 주사업장이 있는 기업", "본사 또는 주된 사업장의 소재지가 부산광역시인 기업"])
+def test_local_plant_alone_asks(quote):
+    """공장·지점이나 주사업장이 그 지역에 있으면 되는 공고는 본사 소재지만 보고 탈락시키지 않는다(2026-12-29)."""
+    t = table([c("region", quote, ["부산광역시"])])
+    assert verdict(quote, t, "서울특별시") == "확인필요" and verdict(quote, t, "부산광역시") == "충족"
+
+
+@pytest.mark.parametrize("quote", ["본사 및 공장이 부산광역시에 소재한 기업", "본사와 공장이 부산광역시에 소재한 기업", "부산광역시에 공장이 없는 기업", "공장을 부산광역시로 이전할 예정인 기업", "공장등록을 마친 부산광역시 소재 기업", "본점 또는 주사업장이 부산광역시에 모두 있는 기업"])
+def test_plant_rule_leaves_other_wordings_alone(quote):
+    assert verdict(quote, table([c("region", quote, ["부산광역시"])]), "서울특별시") == "미충족"
+
+
 def test_local_site_exception_does_not_excuse_business_age():
     text = BRANCH[0] + ". 업력 7년 이하"
     t = table([c("region", "강원특별자치도", ["강원특별자치도"]), c("business_age_years", "업력 7년 이하", high=7)])
     assert verdict(text, t, "서울특별시", business_age_years=12) == "미충족"
 
 
-@pytest.mark.parametrize("text", ["부산광역시 소재 기업. 본사가 타 지역인 경우 지점이 있어도 제외", "부산광역시에 본사 및 공장이 있는 기업", "부산광역시에 본사 또는 주사업장이 있는 기업",
+@pytest.mark.parametrize("text", ["부산광역시 소재 기업. 본사가 타 지역인 경우 지점이 있어도 제외", "부산광역시에 본사 및 공장이 있는 기업", "부산광역시에 본사 또는 주사무소가 있는 기업", "부산광역시에 사업장이 있는 기업",
                                   "부산광역시에 본사, 공장이 모두 있는 기업", "본사, 공장 두 곳이 부산광역시에 소재한 기업", "본사, 공장이 부산광역시에 모두 소재한 기업",
                                   "본사와 공장 중 1개 이상을 부산광역시에 이전할 예정인 기업", "부산광역시 소재 기업. 제출 서류: 본사 또는 공장의 부산광역시 소재 증명", "본사/지점을 부산광역시에 이전/설립 예정인 기업",
                                   "부산광역시 소재 기업. 제출 서류: 본사 또는 공장 사진", "부산광역시 소재 기업 제출서류 본사 또는 공장 사진", "부산광역시 소재 기업으로 신청일 현재 정상 영업 중인 중소기업이어야 함. 제출 서류: 본사 또는 공장 사진",
