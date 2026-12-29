@@ -236,7 +236,7 @@ class OrchState(TypedDict, total=False):
     failures: dict
     history: list[dict]        # 입력 가드를 통과한 최근 턴(agent/history.py clean_history). 없으면 키가 없다
     last_notice_ids: list[str]  # 앞 답변이 가리킨 공고(화면이 보냄)
-    general: bool               # 공고를 고르지 않은 서류·일정 질문이라 공고 글 전체에서 찾아 답한다(답 아래에 밝힌다)
+    general: bool | str         # 공고를 고르지 않은 서류·일정 질문이라 공고 글 전체에서 찾아 답한다(답 아래에 밝힌다). "name": 이름만 밝히고 안내는 안 붙인다
     released: str               # 1층이 낱말만 보고 막은 것을 모델이 풀었으면 그 사유 코드
     reply_args: dict            # 고정 문구에 채울 값(PII_FOUND의 종류 이름)
     ref_ids: list[str]          # 지시어("그 공고")로 푼 공고 id(하나)
@@ -254,7 +254,7 @@ def _has_profile(profile: dict | None) -> bool:
 
 
 # 12-21: 조건만 입력된 상태에서 공고를 찾는 말투("서울 창업 지원사업 알려줘", "지원금 있어?")는 규칙으로 판정에 보낸다
-_FIND = re.compile(r"(지원\s*사업|공고|사업|지원금|보조금|프로그램|지원)\S*\s*(좀\s*)?(알려|보여|찾아|추천|있어|있나|있을까|있는지|목록|리스트|뭐\s*있)|맞는\s*(거|것|게)|될\s*만한|몇\s*개")
+_FIND = re.compile(r"(지원\s*사업|공고|사업|지원금|보조금|프로그램|지원)\S*\s*(좀\s*)?(알려|보여|찾아|추천|있어|있나|있을까|있는지|목록|리스트|뭐\s*있)|맞는\s*(거|것|게)|될\s*만한|몇\s*개(?!월)")
 # 지원사업 주제 낱말. 비교 질문을 공고 비교로 볼지, 모델의 범위 밖 판단을 받아들일지 가른다
 _SERVICE_TOPIC = re.compile(
     r"지원\s*사업|공고|자격|지원금|보조금|창업|소상공인|중소기업|사업자|정책\s*자금|"
@@ -289,8 +289,10 @@ def about_service(question: str) -> bool:
 
 # 공고를 고르지 않고 서류·일정·신청 방법만 묻는 말("사업자등록증 대신 증명원을 내도 되나요?")(2026-12-29).
 # 조건이 입력돼 있으면 판정으로 보내 공고를 찾다가 "맞는 공고를 찾지 못했습니다"로 끝났다. 공고 글 전체에서 찾아 답한다.
-_PAPER = re.compile(r"서류|서식|양식|붙임|첨부|등록증|등본|초본|계약서|계획서|신청서|명부|재무제표|증명원|증명서|확인서|통장\s*사본|서명|날인|도장|파일|원본|사본|공증|"
+_PAPER = re.compile(r"서류|서식|양식|붙임|첨부|등록증|등본|초본|계약서|계획서|신청서|명부|재무제표|견적서|거래\s*내역|증빙|신분증|증명원|증명서|확인서|통장\s*사본|서명|날인|도장|파일|원본|사본|공증|"
                     r"마감|접수|제출|결과\s*(발표|통보|안내)|발표\s*(일|예정)|붙었는지|선정\s*됐는지|자부담|문의|전화|온라인으로|방문|우편|팩스")
+# "예비창업 지원 신청할 때"처럼 서류 질문에 딸린 배경 말. 찾을 공고의 주제가 아니다
+_BACKDROP = re.compile(r"(소상공인|(예비|재)?\s*창업|가게|점포|정부)?\s*(확장\s*|운영비\s*)?(지원\s*(사업|금)?|보조금)(?=\s*(을|를)?\s*(신청|접수|받으|받을|알아보|넣))|\d+월에(?=\s*(문|가게|개업|창업|시작))")
 _NAMED_TOPIC = re.compile(r"지원\s*사업|지원금|보조금|바우처|사업(?!\s*(자|계획|비|기간|장))|공고\S{0,2}\s*(좀\s*)?(찾|추천|있어|있나|있을|중|목록|뭐|보여|골라)|맞는|모집\s*중|몇\s*건|"
                           r"(신청|지원)\s*가능|신청할\s*수\s*있는지|자격|"
                           r"창업(?!\s*(자|기업))|수출|고용|채용|융자|대출|교육|컨설팅|판로|특허|인증|스마트|시설|장비|임대료|월세|인건비|축제|박람회|전시|"
@@ -303,6 +305,8 @@ _ONE_NOTICE = re.compile(r"문의|전화|연락처|담당|부서|발표|붙었�
 
 def asks_paperwork(question: str) -> bool:
     """어느 공고·분야인지 말하지 않고 서류·일정·신청 방법만 묻는가."""
+    if partial.DOC.search(question) or re.search(r"(어떤|무슨)\s*서류로", question):
+        question = _BACKDROP.sub(" ", question)
     return bool(len(question) <= partial.MAX_LEN and not partial.pasted(question) and _PAPER.search(question) and partial.asking(question) and not _NAMED_TOPIC.search(question)
                 and not _FIND.search(question) and not _PERSONAL.search(question))
 
@@ -596,14 +600,14 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                     "reply_code": "NEED_NOTICE", "outcome": "held", "step": 0, "ref_ids": [], "tools_used": ["plan"]}
         if general:
             plan, intent, why = ["notice_qa"], "NOTICE_QA", "공고를 고르지 않고 서류·일정·신청 방법을 묻는 질문"
-        elif unscoped and plan == ["notice_qa"] and partial.asking(question) and not _NAMED_TOPIC.search(question):
-            general = True  # 계획이 이미 공고 질의다: 길은 그대로 두고, 어느 공고 기준인지만 밝힌다
+        elif unscoped and plan == ["notice_qa"] and partial.asking(question):
+            general = "name" if _NAMED_TOPIC.search(question) else True  # 계획이 이미 공고 질의다: 길은 그대로 두고, 어느 공고 기준인지만 밝힌다
         extra = {"resolved_notice_ids": ref_ids} if ref_ids else {}
         if ref and ref["how"] in ("first", "ordinal"):
             extra["reference"] = {k: ref[k] for k in ("how", "position", "candidates")}
         _emit("route", plan=plan, method=method, intent=intent, reason=why, **extra)
         return {"plan": plan, "route_method": method, "intent": intent, "step": 0, "ref_ids": ref_ids,
-                **({"general": True} if general else {}),
+                **({"general": general} if general else {}),
                 **({"ref_how": {k: ref[k] for k in ("how", "position", "candidates")}} if ref and ref["how"] in ("first", "ordinal") else {}),
                 "tools_used": ["plan"] + (["resolve_reference"] if ref_ids else [])}
 
@@ -799,7 +803,7 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
         reason = s.get("reason_code") if not runs else runs[-1].get("reason_code")  # 마지막 단계의 사유(앞 단계 사유는 runs에 남는다)
         prov = next((r for r in runs if r.get("provider")), {})
         limited = s.get("limited") if runs else None
-        if s.get("general") and outcome == "answered":
+        if s.get("general") is True and outcome == "answered":
             _emit("token", text=templates.render("NOTE_GENERAL"), source="template")
         if limited:  # 답 아래에 답하지 않은 부분과 이유를 붙인다
             _emit("token", text=templates.render(limited["note"], found=limited["found"]), source="template")

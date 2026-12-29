@@ -53,6 +53,49 @@ class QaOutputTrimTests(unittest.IsolatedAsyncioTestCase):
         ev, _cid = await self.events(answer)
         self.assertNotIn("기준:", self.text(ev))
 
+    async def test_general_drops_uncited_claim_and_repeated_name(self):
+        """운영 9B 답(2026-12-29): 근거 없는 "네, …할 수 있습니다"가 먼저 나가고, 「」 없이 쓴 공고 이름이 두 번 나왔다."""
+        from tests.test_orchestration import META
+
+        title = META["N1"]["title"]
+        ev, _cid = await self.events(f"네, 사업화 자금을 제출합니다. {title}에서는 지원 내용은 사업화 자금입니다 [{{ID}}]. 자세한 내용은 공고 원문에서 확인해 주세요.",
+                                     general=True, notice_ids=None)
+        text = self.text(ev)
+        self.assertNotIn("제출합니다", text)
+        self.assertIn("지원 내용은 사업화 자금입니다", text)
+        self.assertNotIn("기준:", text)
+        self.assertIn("공고 원문에서 확인해 주세요", text)
+
+    async def test_general_without_evidence_is_not_empty(self):
+        """근거 있는 문장이 하나도 없으면 빈 답이 아니라 못 찾았다는 안내를 낸다."""
+        ev, _cid = await self.events("네, 할 수 있습니다.", general=True, notice_ids=None)
+        self.assertIn("확인되지 않았습니다", self.text(ev))
+        self.assertEqual(ev[-1]["outcome"], "held")
+
+    def test_drop_titles(self):
+        """공고 이름의 숫자만 대조에서 빠지고, 본문의 숫자는 남는다."""
+        from agent.agents.notice_qa import drop_titles
+
+        titles = ["[경북] 2026년 3차 가나 지원사업 공고"]
+        for sent in ("「[경북] 2026년 3차 가나 지원사업 공고」는 50만원을 지원합니다.", "[경북] 2026 년 3 차 가나 지원사업 공고는 50만원을 지원합니다.",
+                     "「2026년 3차 가나 지원사업」은 50만원을 지원합니다."):
+            with self.subTest(sent):
+                out = drop_titles(sent, titles)
+                self.assertNotIn("2026", out)
+                self.assertIn("50만원", out)
+        self.assertIn("2027", drop_titles("「2027년 다른 공고」는 2027년에 시작합니다.", titles))
+
+    def test_doc_quotes(self):
+        from agent.agents.notice_qa import doc_quotes
+
+        def chunk(i, n, text):
+            return {"chunk_id": f"{n}#att_method:{i}", "notice_id": n, "section": "att_method", "text": text}
+
+        chunks = [chunk(0, "A", "제출서류: 신청서"), chunk(1, "A", "통장 사본(대표자 본인 명의만 가능) 1부"), chunk(0, "B", "통장사본 1부"), chunk(0, "C", "온라인 접수")]
+        got = [x for x, _ in doc_quotes("통장사본은 대표자 개인 명의도 괜찮나요?", chunks, lambda n: f"{n} 공고")]
+        self.assertEqual(got, ["· 「A 공고」 원문: 통장 사본(대표자 본인 명의만 가능) 1부 [A#att_method:1]", "· 「B 공고」 원문: 통장사본 1부 [B#att_method:0]"])
+        self.assertEqual(doc_quotes("영업신고 전에 뭘 챙겨요?", chunks, lambda n: n), [])
+
     def test_name_notice(self):
         from agent.agents.notice_qa import name_notice
 
