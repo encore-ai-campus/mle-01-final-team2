@@ -4,6 +4,7 @@
 1. 모집 중이고 사람이 검수하지 않은 공고 가운데, 지금 원문으로 읽은 적이 없는 것만 gpt-6-luna가 세 번 읽는다(`tools/auto_table.py`).
    전화번호·이메일은 가려 보낸다. 읽은 결과는 `auto_tables/read_1~3.jsonl`에 쌓아 다시 부르지 않는다.
 2. 세 번 읽은 표에 직접 확인할 조건으로 남은 문구가 업종 조건인지 한 번 더 묻는다(`tools/industry_label.py`). 결과는 `auto_tables/industry_labels.jsonl`에 쌓는다.
+   표시한 업종 이름이 공고가 받는 업종보다 넓지 않은지 한 번 더 점검해 `auto_tables/industry_fits.jsonl`에 쌓는다(2026-12-29).
 3. 세 번을 모두 읽은 공고만 `service/auto_tables.jsonl`에 적는다. API는 이 파일로 판정한다(`api/services/auto_table_verdict.py`).
    읽지 못한 공고, 원문이 바뀐 공고는 파일에서 빠져 예전 판정(`tools/auto_close.py`)으로 나간다.
 
@@ -32,6 +33,7 @@ from tools.requirement_review_queue import QUEUE, SERVICE_SPLIT, read_jsonl, tou
 
 READS = 3
 LABEL_FILE = "industry_labels.jsonl"
+FIT_FILE = "industry_fits.jsonl"
 LABEL_EFFORT = "medium"
 SECONDS = 2100  # 읽기에 쓰는 시간(수집 단계 제한 2400초보다 짧게). 남은 공고는 다음 회차에 읽는다
 MAX_ERRORS = 3  # 같은 원문에서 이만큼 실패하면 더 부르지 않는다(수집마다 되풀이하지 않게)
@@ -99,13 +101,13 @@ def read_missing(rows: list[dict], folder: Path, key: str, limit: int, workers: 
     return {"notices": len(todo[:limit]), "left": max(0, len(todo) - limit), **total, "seconds": max((s["seconds"] for s in stats), default=0)}
 
 
-def load_labels(path: Path) -> tuple[dict, Counter]:
+def load_labels(path: Path, field: str = "labels") -> tuple[dict, Counter]:
     """({(공고, 원문 해시): {문구: 표시}}, 실패 수)."""
     good, bad = {}, Counter()
     for r in read_jsonl(path):
         k = (r["notice_id"], r.get("source_hash"))
-        if r.get("labels") is not None:
-            good.setdefault(k, {}).update(r["labels"])
+        if r.get(field) is not None:
+            good.setdefault(k, {}).update(r[field])
         else:
             bad[k] += 1
     return good, bad
@@ -114,7 +116,7 @@ def load_labels(path: Path) -> tuple[dict, Counter]:
 def label_missing(rows: list[dict], folder: Path, key: str, limit: int, seconds: float, workers: int = 8) -> dict:
     """세 번 읽은 공고 가운데 아직 표시하지 않은 문구가 있는 것만 공고마다 한 번 묻는다. seconds가 지나면 남은 공고는 다음 회차로 넘긴다."""
     from tools import industry_label
-    t0, stats, lock, out = time.time(), Counter(), threading.Lock(), folder / LABEL_FILE
+    out = folder / LABEL_FILE
     reads = [load_read(folder / f"read_{k}.jsonl")[0] for k in range(1, READS + 1)]
     good, bad = load_labels(out)
     todo = []
@@ -129,9 +131,34 @@ def label_missing(rows: list[dict], folder: Path, key: str, limit: int, seconds:
             continue
         if ask:
             todo.append((r, ask))
-    client = industry_label.Labeler("luna", {"OPENAI_API_KEY": key}, effort=LABEL_EFFORT) if todo else None
 
-    def one(x: tuple[dict, list[str]]) -> None:
+    def ask_labels(client, title: str, source: str, ask: list[str]) -> tuple[dict, dict]:
+        got, u = industry_label.label(client, title, source, ask)
+        if len(got) < len(ask):
+            raise ValueError("missing answers")
+        return got, u
+    return _ask(todo, out, "labels", industry_label.Labeler, ask_labels, key, limit, seconds, workers)
+
+
+def check_missing(rows: list[dict], folder: Path, key: str, limit: int, seconds: float, workers: int = 8) -> dict:
+    """업종 이름이 붙은 문구 가운데 아직 점검하지 않은 것만 공고마다 한 번 묻는다."""
+    from tools import industry_label
+    out = folder / FIT_FILE
+    marks, (good, bad), todo = load_labels(folder / LABEL_FILE)[0], load_labels(out, "fits"), []
+    for r in rows:
+        k = (r["notice_id"], r["source_hash"])
+        ask = {q: x["fits"] for q, x in marks.get(k, {}).items() if x["limits"] and x["fits"] and q not in good.get(k, {})}
+        if ask and bad[k] < MAX_ERRORS:
+            todo.append((r, ask))
+    return _ask(todo, out, "fits", industry_label.FitChecker, industry_label.check_fits, key, limit, seconds, workers)
+
+
+def _ask(todo: list[tuple], out: Path, field: str, make, call, key: str, limit: int, seconds: float, workers: int) -> dict:
+    """공고마다 한 번 물어 out에 덧붙인다. seconds가 지나면 남은 공고는 시작하지 않는다."""
+    t0, stats, lock = time.time(), Counter(), threading.Lock()
+    client = make("luna", {"OPENAI_API_KEY": key}, effort=LABEL_EFFORT) if todo else None
+
+    def one(x: tuple) -> None:
         r, ask = x
         if time.time() - t0 > seconds:
             with lock:
@@ -139,10 +166,8 @@ def label_missing(rows: list[dict], folder: Path, key: str, limit: int, seconds:
             return
         rec = {"notice_id": r["notice_id"], "source_hash": r["source_hash"]}
         try:
-            got, u = industry_label.label(client, r.get("title") or "", mask(r["source_text"]), ask)
-            if len(got) < len(ask):
-                raise ValueError("missing answers")
-            rec.update(labels=got, usage=u)
+            got, u = call(client, r.get("title") or "", mask(r["source_text"]), ask)
+            rec.update({field: got, "usage": u})
         except Exception as ex:  # noqa: BLE001 — 한 공고가 실패해도 낱말 규칙으로 판정한다
             rec["error"] = f"{type(ex).__name__}: {str(ex)[:120]}"
         with lock:
@@ -161,13 +186,14 @@ def write(rows: list[dict], folder: Path, out: Path, labels: bool = False) -> di
     from tools import industry_label
     reads = [load_read(folder / f"read_{k}.jsonl")[0] for k in range(1, READS + 1)]
     marks = load_labels(folder / LABEL_FILE)[0] if labels else {}
+    fits = load_labels(folder / FIT_FILE, "fits")[0] if labels else {}
     lines, marked = [], 0
     for r in rows:
         tables = [d.get((r["notice_id"], r["source_hash"])) for d in reads]
         if all(tables):
             lines.append(json.dumps({"notice_id": r["notice_id"], "source_hash": r["source_hash"], "source_field": r.get("source_field"),
                                      "source_text": r["source_text"], "notice_meta": {"title": r.get("title")}, "tables": tables,
-                                     **({"industry_labels": t} if (t := industry_label.trades(marks.get((r["notice_id"], r["source_hash"]), {}))) else {})}, ensure_ascii=False))
+                                     **({"industry_labels": t} if (t := industry_label.trades(marks.get(k := (r["notice_id"], r["source_hash"]), {}), fits.get(k))) else {})}, ensure_ascii=False))
             marked += bool(t)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(f".{out.name}.{os.getpid()}.tmp")
@@ -193,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"enabled": False}))
         return 0
     rows, folder, made = targets(read_jsonl(a.queue)), a.queue.parent / "auto_tables", None
-    use_labels, labeled, t0 = labels_enabled(policy), None, time.time()
+    use_labels, labeled, checked, t0 = labels_enabled(policy), None, None, time.time()
     if a.read:
         e = rd.env()
         key = e.get("OPENAI_API_KEY") or e.get("OPEN_API")
@@ -207,7 +233,11 @@ def main(argv: list[str] | None = None) -> int:
                 labeled = label_missing(rows, folder, key or "", limit, SECONDS - (time.time() - t0))
             except (Exception, SystemExit) as ex:  # noqa: BLE001 — 표시하지 못하면 낱말 규칙으로 판정한다
                 labeled = {"error": type(ex).__name__}
-    report = {"enabled": True, "read": made, "industry_label": labeled, **write(rows, folder, a.queue.parent / SERVICE_SPLIT / FILE, use_labels)}
+            try:
+                checked = check_missing(rows, folder, key or "", limit, SECONDS - (time.time() - t0))
+            except (Exception, SystemExit) as ex:  # noqa: BLE001 — 점검하지 못하면 처음 표시를 쓴다
+                checked = {"error": type(ex).__name__}
+    report = {"enabled": True, "read": made, "industry_label": labeled, "industry_fits": checked, **write(rows, folder, a.queue.parent / SERVICE_SPLIT / FILE, use_labels)}
     (a.queue.parent / "auto_table_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False))
     return 0

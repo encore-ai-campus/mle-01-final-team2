@@ -87,3 +87,31 @@ def test_insured_headcount_is_the_number_of_employees():
     assert say(r, ["제조업"], employees=10) == at.ASK and say(r, ["제조업"], employees=9) == at.BASIC and say(r, employees=9) == at.ASK
     for q in ("비정규직 근로자를 정규직으로 전환한 30인 미만 기업", "고용보험 피보험자수 10인 미만의 기업이라도 다음의 기업은 참여 가능", "최근 1년 이내 청년 근로자를 1인 이상 고용"):
         assert at._heads(c("other", q)) is None
+
+
+def test_a_wish_that_names_the_industry_asks_for_it_now():
+    """'다이캐스팅 부품 관련 수요기업'처럼 희망 문구가 업종도 정하면 업종을 확인하게 한다. 표시가 없으면 전처럼 막지 않는다."""
+    r = row([])
+    r["tables"][0]["common"].append({**c("other", ODD), "when": "future_or_wish"})
+    assert say(r) == at.OK and L.quotes(r, r["tables"]) == [ODD]
+    marked = {**r, "industry_labels": {ODD: ["제조업"]}}
+    assert say(marked) == at.ASK and say(marked, ["관광·숙박"]) == at.ASK and say(marked, ["제조업"]) == at.OK
+
+
+def test_too_wide_names_are_dropped_after_the_check(tmp_path, monkeypatch):
+    def fake(self, text):
+        assert "4567" not in text and "a@b" not in text
+        if "고장" in text:
+            return json.dumps({"items": []}), {}
+        return json.dumps({"items": [{"no": 1, "counterexample": "", "covers": True}, {"no": 2, "counterexample": "정비 업체", "covers": False}]}), {"prompt_tokens": 5}
+    monkeypatch.setattr(L.FitChecker, "complete", fake)
+    r, bad = row([ODD]), row([ODD], notice_id="E", title="고장")
+    for k in (1, 2, 3):
+        (tmp_path / f"read_{k}.jsonl").write_text("".join(json.dumps({"notice_id": x["notice_id"], "source_hash": x["source_hash"], "table": x["tables"][0]}) + "\n" for x in (r, bad)), encoding="utf-8")
+    both = {ODD: {"limits": True, "fits": ["제조업", "자동차·모빌리티"]}, WISE: {"limits": False, "fits": []}}
+    (tmp_path / run.LABEL_FILE).write_text("".join(json.dumps({"notice_id": x["notice_id"], "source_hash": x["source_hash"], "labels": both}) + "\n" for x in (r, bad)), encoding="utf-8")
+    got = [run.check_missing([r, bad], tmp_path, "k", 10, 60) for _ in range(run.MAX_ERRORS + 1)]
+    assert (got[0]["ok"], got[0]["error"], got[1]["notices"], got[-1]["notices"]) == (1, 1, 1, 0)  # 답이 온 공고는 다시 묻지 않고, 거듭 실패하면 그만 묻는다
+    run.write([r, bad], tmp_path, tmp_path / "t.jsonl", True)
+    rows = [json.loads(x)["industry_labels"] for x in (tmp_path / "t.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert rows == [{ODD: ["제조업"]}, {ODD: ["제조업", "자동차·모빌리티"]}]  # 점검하지 못한 공고는 처음 표시를 쓴다
