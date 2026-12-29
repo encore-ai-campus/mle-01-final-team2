@@ -4,6 +4,7 @@
 1. 모집 중이고 사람이 검수하지 않은 공고 가운데, 지금 원문으로 읽은 적이 없는 것만 gpt-6-luna가 세 번 읽는다(`tools/auto_table.py`).
    전화번호·이메일은 가려 보낸다. 읽은 결과는 `auto_tables/read_1~3.jsonl`에 쌓아 다시 부르지 않는다.
 2. 세 번 읽은 표에 직접 확인할 조건으로 남은 문구가 업종 조건인지 한 번 더 묻는다(`tools/industry_label.py`). 결과는 `auto_tables/industry_labels.jsonl`에 쌓는다.
+   업종이 일부 신청 갈래에만 적힌 공고는 나머지 갈래에도 걸리는지 또 묻는다. 결과는 `auto_tables/industry_shared.jsonl`에 쌓는다.
 3. 세 번을 모두 읽은 공고만 `service/auto_tables.jsonl`에 적는다. API는 이 파일로 판정한다(`api/services/auto_table_verdict.py`).
    읽지 못한 공고, 원문이 바뀐 공고는 파일에서 빠져 예전 판정(`tools/auto_close.py`)으로 나간다.
 
@@ -32,6 +33,7 @@ from tools.requirement_review_queue import QUEUE, SERVICE_SPLIT, read_jsonl, tou
 
 READS = 3
 LABEL_FILE = "industry_labels.jsonl"
+SHARE_FILE = "industry_shared.jsonl"
 LABEL_EFFORT = "medium"
 SECONDS = 2100  # 읽기에 쓰는 시간(수집 단계 제한 2400초보다 짧게). 남은 공고는 다음 회차에 읽는다
 MAX_ERRORS = 3  # 같은 원문에서 이만큼 실패하면 더 부르지 않는다(수집마다 되풀이하지 않게)
@@ -99,13 +101,13 @@ def read_missing(rows: list[dict], folder: Path, key: str, limit: int, workers: 
     return {"notices": len(todo[:limit]), "left": max(0, len(todo) - limit), **total, "seconds": max((s["seconds"] for s in stats), default=0)}
 
 
-def load_labels(path: Path) -> tuple[dict, Counter]:
+def load_labels(path: Path, field: str = "labels") -> tuple[dict, Counter]:
     """({(공고, 원문 해시): {문구: 표시}}, 실패 수)."""
     good, bad = {}, Counter()
     for r in read_jsonl(path):
         k = (r["notice_id"], r.get("source_hash"))
-        if r.get("labels") is not None:
-            good.setdefault(k, {}).update(r["labels"])
+        if r.get(field) is not None:
+            good.setdefault(k, {}).update(r[field])
         else:
             bad[k] += 1
     return good, bad
@@ -114,7 +116,7 @@ def load_labels(path: Path) -> tuple[dict, Counter]:
 def label_missing(rows: list[dict], folder: Path, key: str, limit: int, seconds: float, workers: int = 8) -> dict:
     """세 번 읽은 공고 가운데 아직 표시하지 않은 문구가 있는 것만 공고마다 한 번 묻는다. seconds가 지나면 남은 공고는 다음 회차로 넘긴다."""
     from tools import industry_label
-    t0, stats, lock, out = time.time(), Counter(), threading.Lock(), folder / LABEL_FILE
+    out = folder / LABEL_FILE
     reads = [load_read(folder / f"read_{k}.jsonl")[0] for k in range(1, READS + 1)]
     good, bad = load_labels(out)
     todo = []
@@ -131,7 +133,40 @@ def label_missing(rows: list[dict], folder: Path, key: str, limit: int, seconds:
             todo.append((r, ask))
     client = industry_label.Labeler("luna", {"OPENAI_API_KEY": key}, effort=LABEL_EFFORT) if todo else None
 
-    def one(x: tuple[dict, list[str]]) -> None:
+    def call(r: dict, ask: list[str]) -> tuple[dict, dict]:
+        return industry_label.label(client, r.get("title") or "", mask(r["source_text"]), ask)
+    return _ask(todo, lambda x: len(x), call, out, "labels", limit, seconds, workers)
+
+
+def share_missing(rows: list[dict], folder: Path, key: str, limit: int, seconds: float, workers: int = 8) -> dict:
+    """업종이 일부 갈래에만 적힌 공고만, 나머지 갈래에도 그 업종이 걸리는지 공고마다 한 번 묻는다(`industry_label.Sharer`). `label_missing` 뒤에 부른다."""
+    from tools import industry_label
+    out = folder / SHARE_FILE
+    reads = [load_read(folder / f"read_{k}.jsonl")[0] for k in range(1, READS + 1)]
+    marks, (good, bad), todo = load_labels(folder / LABEL_FILE)[0], load_labels(out, "shared"), []
+    for r in rows:
+        k = (r["notice_id"], r["source_hash"])
+        tables = [d.get(k) for d in reads]
+        if not all(tables) or bad[k] >= MAX_ERRORS:
+            continue
+        try:
+            trades, tracks = industry_label.gaps({**r, "notice_meta": {"title": r.get("title")}, "industry_labels": industry_label.trades(marks.get(k, {}))}, tables)
+        except Exception:  # noqa: BLE001 — 표가 깨진 공고는 판정에서도 빠진다
+            continue
+        if any(x not in good.get(k, {}) for x in tracks):
+            todo.append((r, (trades, tracks)))
+    client = industry_label.Sharer("luna", {"OPENAI_API_KEY": key}, effort=LABEL_EFFORT) if todo else None
+
+    def call(r: dict, ask: tuple[list[str], dict[str, str]]) -> tuple[dict, dict]:
+        return industry_label.share(client, r.get("title") or "", mask(r["source_text"]), *ask)
+    return _ask(todo, lambda x: len(x[1]), call, out, "shared", limit, seconds, workers)
+
+
+def _ask(todo: list[tuple], size, call, out: Path, field: str, limit: int, seconds: float, workers: int) -> dict:
+    """공고마다 한 번 물어 답을 out에 한 줄씩 쌓는다. 답이 모자라면 실패로 적는다."""
+    t0, stats, lock = time.time(), Counter(), threading.Lock()
+
+    def one(x: tuple) -> None:
         r, ask = x
         if time.time() - t0 > seconds:
             with lock:
@@ -139,11 +174,11 @@ def label_missing(rows: list[dict], folder: Path, key: str, limit: int, seconds:
             return
         rec = {"notice_id": r["notice_id"], "source_hash": r["source_hash"]}
         try:
-            got, u = industry_label.label(client, r.get("title") or "", mask(r["source_text"]), ask)
-            if len(got) < len(ask):
+            got, u = call(r, ask)
+            if len(got) < size(ask):
                 raise ValueError("missing answers")
-            rec.update(labels=got, usage=u)
-        except Exception as ex:  # noqa: BLE001 — 한 공고가 실패해도 낱말 규칙으로 판정한다
+            rec.update({field: got, "usage": u})
+        except Exception as ex:  # noqa: BLE001 — 한 공고가 실패해도 답 없이 판정한다
             rec["error"] = f"{type(ex).__name__}: {str(ex)[:120]}"
         with lock:
             stats["error" if rec.get("error") else "ok"] += 1
@@ -161,14 +196,18 @@ def write(rows: list[dict], folder: Path, out: Path, labels: bool = False) -> di
     from tools import industry_label
     reads = [load_read(folder / f"read_{k}.jsonl")[0] for k in range(1, READS + 1)]
     marks = load_labels(folder / LABEL_FILE)[0] if labels else {}
-    lines, marked = [], 0
+    shares = load_labels(folder / SHARE_FILE, "shared")[0] if labels else {}
+    lines, marked, spread = [], 0, 0
     for r in rows:
         tables = [d.get((r["notice_id"], r["source_hash"])) for d in reads]
         if all(tables):
+            same = {k: q for k, q in shares.get((r["notice_id"], r["source_hash"]), {}).items() if q}
             lines.append(json.dumps({"notice_id": r["notice_id"], "source_hash": r["source_hash"], "source_field": r.get("source_field"),
                                      "source_text": r["source_text"], "notice_meta": {"title": r.get("title")}, "tables": tables,
-                                     **({"industry_labels": t} if (t := industry_label.trades(marks.get((r["notice_id"], r["source_hash"]), {}))) else {})}, ensure_ascii=False))
+                                     **({"industry_labels": t} if (t := industry_label.trades(marks.get((r["notice_id"], r["source_hash"]), {}))) else {}),
+                                     **({"industry_shared": same} if same else {})}, ensure_ascii=False))
             marked += bool(t)
+            spread += bool(same)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(f".{out.name}.{os.getpid()}.tmp")
     try:
@@ -176,7 +215,7 @@ def write(rows: list[dict], folder: Path, out: Path, labels: bool = False) -> di
         os.replace(tmp, out)
     finally:
         tmp.unlink(missing_ok=True)
-    return {"open": len(rows), "judged": len(lines), "old_way": len(rows) - len(lines), "industry_labeled": marked}
+    return {"open": len(rows), "judged": len(lines), "old_way": len(rows) - len(lines), "industry_labeled": marked, "industry_shared": spread}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -193,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"enabled": False}))
         return 0
     rows, folder, made = targets(read_jsonl(a.queue)), a.queue.parent / "auto_tables", None
-    use_labels, labeled, t0 = labels_enabled(policy), None, time.time()
+    use_labels, labeled, shared, t0 = labels_enabled(policy), None, None, time.time()
     if a.read:
         e = rd.env()
         key = e.get("OPENAI_API_KEY") or e.get("OPEN_API")
@@ -207,7 +246,11 @@ def main(argv: list[str] | None = None) -> int:
                 labeled = label_missing(rows, folder, key or "", limit, SECONDS - (time.time() - t0))
             except (Exception, SystemExit) as ex:  # noqa: BLE001 — 표시하지 못하면 낱말 규칙으로 판정한다
                 labeled = {"error": type(ex).__name__}
-    report = {"enabled": True, "read": made, "industry_label": labeled, **write(rows, folder, a.queue.parent / SERVICE_SPLIT / FILE, use_labels)}
+            try:
+                shared = share_missing(rows, folder, key or "", limit, SECONDS - (time.time() - t0))
+            except (Exception, SystemExit) as ex:  # noqa: BLE001 — 묻지 못하면 적힌 갈래에만 업종을 건다
+                shared = {"error": type(ex).__name__}
+    report = {"enabled": True, "read": made, "industry_label": labeled, "industry_share": shared, **write(rows, folder, a.queue.parent / SERVICE_SPLIT / FILE, use_labels)}
     (a.queue.parent / "auto_table_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False))
     return 0

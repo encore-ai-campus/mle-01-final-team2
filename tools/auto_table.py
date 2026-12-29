@@ -7,6 +7,7 @@ auto_basic은 자유롭게 적은 초안을 문구 규칙으로 다시 풀이한
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
@@ -283,6 +284,11 @@ def track_state(states: list[str]) -> str:
     return next((s for s in (ev.UNSAT, ev.UNK, GUIDE) if s in states), ev.SAT)
 
 
+def track_key(name: str, ids: list[str]) -> str:
+    """갈래를 가리키는 이름. 표를 다시 읽어 갈래가 달라지면 바뀐다."""
+    return hashlib.sha256("\n".join([name, *ids]).encode()).hexdigest()[:16]
+
+
 def _share_region(row: dict, tables: list[dict | None]) -> list[dict | None]:
     """한 번은 지역을 제목에서 옮겼지만 나머지 두 번은 모두에게 요구하는 같은 지역을 본문에서 찾았으면, 그 본문 문구를 근거로 쓴다.
     두 문구가 다 '광양시'처럼 지역 이름뿐이면 문의처일 수도 있어 쓰지 않는다."""
@@ -318,11 +324,15 @@ class Judge:
 
     def __init__(self, row: dict, tables: list[dict | None], today: date | None = None, ready: list[tuple] | None = None):
         self.today, self.reads = today or date.today(), []
+        shared: dict[str, str] = (row.get("industry_shared") or {}) if industries.on() else {}
         made: dict[tuple, dict | None] = {}  # 조건이 똑같은 표는 엔진 입력을 함께 써서 판정도 한 번만 한다(조건 번호에 자리·종류·값이 들어 있다)
         for t, (conds, tracks, gold) in zip(tables, ready or [(*_parse(row, t), None) for t in _share_region(row, tables)]):
             key = tuple(c["gold_condition_id"] for c in conds)
             if key not in made:
                 made[key] = _notice(row, conds, gold)
+            if shared and t:  # 일부 갈래에만 적혔지만 이 갈래에도 걸리는 업종(tools/industry_label.py의 Sharer)
+                names = [x.get("name") or "" for x in t["tracks"]]
+                tracks = [([*ids, "?" + q] if n < len(names) and (q := shared.get(track_key(names[n], ids))) else ids, k) for n, (ids, k) in enumerate(tracks)]
             self.reads.append((made[key], tracks, any(c["field"] == "BUSINESS_LOCATION" for c in conds), bool(t and t["complete"])))
         self.placed = any(c["kind"] == "region" for t in tables if t for x in [t["common"], *(k["conditions"] for k in t["tracks"])] for c in x)  # 지역을 읽은 표가 하나라도 있나
         name = next((x for x in reversed(title_regions(row)) if x), None)

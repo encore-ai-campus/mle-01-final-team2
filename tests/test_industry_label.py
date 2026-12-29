@@ -87,3 +87,53 @@ def test_insured_headcount_is_the_number_of_employees():
     assert say(r, ["제조업"], employees=10) == at.ASK and say(r, ["제조업"], employees=9) == at.BASIC and say(r, employees=9) == at.ASK
     for q in ("비정규직 근로자를 정규직으로 전환한 30인 미만 기업", "고용보험 피보험자수 10인 미만의 기업이라도 다음의 기업은 참여 가능", "최근 1년 이내 청년 근로자를 1인 이상 고용"):
         assert at._heads(c("other", q)) is None
+
+
+def split_row(**kw):
+    """업종은 첫 갈래에만 적혀 있고, 둘째 갈래는 소재지만 다르다."""
+    text = "① 부산광역시 소재 국내 주얼리 기업 ② 부산광역시에 지사를 둔 중소기업"
+    t = {"common": [], "exclusions": [], "complete": True, "tracks": [
+        {"name": "본사", "conditions": [c("region", "부산광역시 소재", ["부산광역시"]), c("other", SHOP)]},
+        {"name": "지사", "conditions": [c("region", "부산광역시에 지사를 둔", ["부산광역시"])]}]}
+    return {**row([], text), "tables": [t] * 3, **kw}
+
+
+def test_trade_written_in_one_track_can_hold_for_the_others(monkeypatch):
+    r = split_row()
+    trades, tracks = L.gaps(r, r["tables"])
+    assert trades == [SHOP] and list(tracks.values()) == ["지사 — 부산광역시에 지사를 둔"]
+    assert say(r) in (at.OK, at.BASIC)
+    k = next(iter(tracks))
+    held = split_row(industry_shared={k: SHOP})
+    assert say(held) == at.ASK and say(held, ["섬유·패션·뷰티"]) == at.ASK
+    assert say(split_row(industry_shared={"다른 갈래": SHOP})) == say(r)  # 표를 다시 읽어 갈래가 바뀌면 옛 답을 쓰지 않는다
+    monkeypatch.setenv("INDUSTRY_UNKNOWN", "basic")
+    assert say(held) == at.OK  # 끄면 예전 판정으로 돌아간다
+    assert L.gaps(row([SHOP]), row([SHOP])["tables"]) == ([], {})  # 공통 조건이면 물을 것이 없다
+
+
+def test_shared_trades_are_asked_once_and_written(tmp_path, monkeypatch):
+    seen = []
+
+    def fake(self, text):
+        seen.append(text)
+        return json.dumps({"items": [{"no": 1, "why": "", "trade": 1}]}), {"prompt_tokens": 5}
+    monkeypatch.setattr(L.Sharer, "complete", fake)
+    r = split_row()
+    for k in (1, 2, 3):
+        (tmp_path / f"read_{k}.jsonl").write_text(json.dumps({"notice_id": "N", "source_hash": r["source_hash"], "table": r["tables"][0]}) + "\n", encoding="utf-8")
+    assert run.share_missing([r], tmp_path, "k", 10, 60)["ok"] == 1
+    assert run.share_missing([r], tmp_path, "k", 10, 60)["notices"] == 0 and len(seen) == 1
+    out = tmp_path / "t.jsonl"
+    assert run.write([r], tmp_path, out, True)["industry_shared"] == 1
+    got = json.loads(out.read_text(encoding="utf-8"))
+    assert list(got["industry_shared"].values()) == [SHOP] and say(got) == at.ASK
+    run.write([r], tmp_path, out)
+    assert "industry_shared" not in out.read_text(encoding="utf-8")
+
+
+def test_share_answers_outside_the_list_mean_not_shared():
+    class Odd:
+        def complete(self, text):
+            return json.dumps({"items": [{"no": 1, "why": "", "trade": 9}, {"no": 2, "why": "", "trade": 0}]}), {}
+    assert L.share(Odd(), "제목", "원문", ["가"], {"a": "x", "b": "y", "c": "z"})[0] == {"a": None, "b": None}
