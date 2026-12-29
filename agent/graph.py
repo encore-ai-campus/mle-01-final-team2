@@ -42,7 +42,8 @@ from .guards import (
 from .llm import AllProvidersFailed, LLMError, LLMRouter
 from .reread import reread
 
-PROMPT_VERSION = "answer-v0.7"  # v0.7(2026-12-28): 기본 조건 충족을 확인 필요와 나눠 넘기고, 일부만 보고 "없다"고 하지 않게 한다
+PROMPT_VERSION = "answer-v0.8"  # v0.8(2026-12-28): 마감·금액을 말한 질문이면 공고별 그 값을 넘긴다(asked_values)
+# v0.7(2026-12-28): 기본 조건 충족을 확인 필요와 나눠 넘기고, 일부만 보고 "없다"고 하지 않게 한다
 # 이전 "answer-v0.6"  # v0.6(2026-12-27): 조건 번호 대신 공고 문구를 넘기고, 사유에 누구 값인지 적는다
 # 이전 "answer-v0.5"  # v0.5(2026-12-15): 화면 조건 없이 물으면 판정 설명 대신 관련 공고 소개(browse)
 # v0.4(2026-12-05): 판정·조건 코드 대신 화면 말(운영 시험에서 NEEDS_CHECK가 그대로 보임)
@@ -68,12 +69,14 @@ class AgentState(TypedDict, total=False):
     defer_content: bool                # 뒤에 공고 질의 단계가 있다(오케스트레이터). 설명은 판정만 다룬다
     browse: bool                       # 화면에서 넣은 조건 없이 물었다: 판정 설명 대신 관련 공고를 소개한다(2026-12-15 사용자 결정)
     ask_count: int
+    released: str | None               # 앞 단계의 입력 점검 모델이 푼 사유 코드(오케스트레이터만 넣는다)
     intent: str
     reason_code: str | None
     outcome: str
     evaluated: int
     totals: dict                       # 맞는 공고를 달라는 질문일 때 판정한 공고 전체의 건수(화면 구분)
     limits: str                        # 질문에서 읽은 마감·금액 조건으로 공고를 골랐다는 안내(화면 말)
+    asked_values: dict                 # 마감·금액을 말한 질문일 때 공고 ID → {"최대 지원 금액"·"마감일": 화면 말}
     results: list[dict]
     gaps: list[dict]
     definitions: list[dict]
@@ -115,8 +118,34 @@ BROWSE_PROMPT = """너는 정부지원사업 공고를 찾아 소개하는 도�
 BROWSE_DEFER_QUESTION = "질문과 관련된 공고를 소개해 줘."
 
 
-def answer_messages(ctx: str, question: str, defer_content: bool, browse: bool = False) -> list[dict]:
-    """설명 프롬프트. 가변 값은 뒤에 둔다. browse=True면 판정 설명 대신 관련 공고 소개"""
+# 질문이 마감·금액을 말해 공고별 값을 함께 넘길 때만 붙인다(2026-12-28 운영: 1억 넘는 공고만 골라 놓고 "금액이 없어 판단할 수 없다"고 함)
+VALUES_RULE = """
+11. "공고에서 읽은 값"은 공고 글에서 읽은 최대 지원 금액이나 마감일이다. 공고마다 이 값을 적힌 그대로 한 번 말한다. 최대 금액은 실제로 받는 금액이 아니므로 "최대 ○○원"이라고만 쓴다. 금액이나 마감일이 없다거나 알 수 없다고 쓰지 않는다."""
+# 모델은 오늘이 며칠인지 모른다. 고른 기준을 알리지 않으면 이번 주 마감 공고를 두고 "이번 주 마감은 아닙니다"라고 한다
+PICKED_RULE = """
+12. <context>의 공고는 모두 질문이 말한 마감 시기·금액에 맞는 것만 이미 골라 둔 것이다(고른 기준: {picked}). 그 시기나 금액에 맞는지 다시 따지거나 아니라고 쓰지 않는다."""
+# 넘긴 값을 두고도 없다고 하는 말. 공고 이름으로 시작하는 문장은 빼면 뒤 문장이 다른 공고 말이 되므로 두고, 값이 있는 종류만 본다
+_VALUE_WORD = {"최대 지원 금액": r"(지원\s*)?(금액|한도|규모)", "마감일": r"마감\s*(일|날짜|기한)?"}
+_NO_VALUE = (r"[^.!?\n]{0,30}((명시|표시|기재|제공|포함|언급)(되어|돼|되지|된|하지|이|가)?[^.!?\n]{0,6}(않|없)|적혀\s*있지\s*않|나와\s*있지\s*않|"
+             r"(이|가|은|는|도)?\s*없[어습으]|알\s*수\s*없|(판단|확인)(할|하기)\s*(수\s*)?(없|어렵))")
+
+
+def denies_value(sentence: str, values: dict | None) -> bool:
+    """공고별 금액·마감일을 넘겼는데 그 값이 없다고 하는 문장인가."""
+    if not values or sentence.lstrip().startswith(("- ", "• ", "* ")):
+        return False
+    kinds = {k for v in values.values() for k in v}
+    return any(re.search(_VALUE_WORD[k] + _NO_VALUE, sentence) for k in kinds)
+
+
+def answer_messages(ctx: str, question: str, defer_content: bool, browse: bool = False, values: bool = False,
+                    picked: str = "") -> list[dict]:
+    """설명 프롬프트. 가변 값은 뒤에 둔다. browse=True면 판정 설명 대신 관련 공고 소개. values=True면 마감·금액 값을 말하게 하고,
+    picked(고른 기준 안내)가 있으면 그 기준에 이미 맞는 공고임을 알린다"""
+    if values:
+        out = answer_messages(ctx, question, defer_content, browse)
+        out[0]["content"] += VALUES_RULE + (PICKED_RULE.format(picked=picked) if picked else "")
+        return out
     if browse:
         system = BROWSE_PROMPT + (DEFER_RULE if defer_content else "")
         return [{"role": "system", "content": system},
@@ -135,17 +164,21 @@ RETRY_RULE = ("방금 설명의 다음 문장이 규칙을 어겨 내보내지 �
 
 async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checker=None,
                 stats: dict | None = None, notice_verdicts: dict[str, dict] | None = None,
-                personal_eligibility_question: bool = False, judged: list[dict] | None = None) -> str | None:
+                personal_eligibility_question: bool = False, judged: list[dict] | None = None,
+                values: dict | None = None) -> str | None:
     """스트림 한 번을 문장 단위로 출력 가드에 통과시키며 내보낸다. 위반 유형 또는 None. 내보낸 문장은 shown에 쌓는다.
 
     checker가 있으면 출력 2층(모델 점검, 2026-12-11)을 거친다(guard_check.ordered_check). 모델이 막은 문장과 그 뒤는
     내보내지 않는다(정규식 위반과 같다). 모델 장애면 그 문장은 정규식 결과만으로 낸다(stats["failed"]).
     judged(판정한 공고 전체)가 있으면 "모두 조건 충족"처럼 전체를 묶어 틀리게 말한 문장만 빼고 계속한다(다시 만들지 않는다).
+    values(공고별 마감·금액)가 있으면 그 값이 없다고 한 문장도 뺀다.
     """
     dropped = False
 
     def wrong(t: str) -> bool:
         nonlocal dropped
+        if denies_value(t, values):
+            return True
         dropped = bool(judged) and overall_conflict(t, judged, dropped)
         return dropped
 
@@ -346,14 +379,15 @@ def clean_sentence(sentence: str) -> str:
     return _NO_CHECK.sub("제외 대상 등은 공고 원문에서 확인해 주세요", text)
 
 
-def _context(results: list[dict], definitions: list[dict] | None = None) -> dict:
+def _context(results: list[dict], definitions: list[dict] | None = None, values: dict | None = None) -> dict:
     """모델에 넘기는 구조화 컨텍스트. 사용자 조건 원값은 넣지 않고 조건별 평가 결과와 정의·법령 위치만 넣는다."""
     notices = []
     defs_by = {}
     for d in definitions or []:
         defs_by.setdefault(d["notice_id"], []).append({"term": d["term"], "law": d.get("law_name"), "article_no": d.get("article_no")})
     for r in results[:MAX_NOTICES_IN_PROMPT]:
-        notices.append({"notice_id": r["notice_id"], "title": r.get("title"), "verdict": VERDICT_LABELS[shown_kind(r)],
+        asked = {"공고에서 읽은 값": v} if (v := (values or {}).get(r["notice_id"])) else {}
+        notices.append({"notice_id": r["notice_id"], "title": r.get("title"), "verdict": VERDICT_LABELS[shown_kind(r)], **asked,
                         "reasons": r.get("reasons", []),
                         "conditions": [_condition_view(c) for c in r.get("conditions", [])],
                         "unparsed_requirements": [{"id": u["chunk_id"], "구역": u.get("label"), "원문": u["text"][:UNPARSED_PROMPT_CHARS]}
@@ -417,6 +451,8 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
     # ---------- 노드 ----------
     async def n_input_guard(s: AgentState) -> dict:
         code = input_guard(s.get("question", ""))
+        if code and code == s.get("released"):  # 오케스트레이터에서 모델이 이미 확인하고 푼 사유(2026-12-29)
+            code = None
         return {"reason_code": code, "outcome": "refused" if code else "answered", "tools_used": ["input_guard"]}
 
     async def n_classify(s: AgentState) -> dict:
@@ -472,7 +508,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                 _emit("requirement", notice_id=r["notice_id"], **{k: c.get(k) for k in
                       ("cond_id", "attribute", "status", "strength", "reason", "evidence", "flags")})
         update: dict = {"results": results, "evaluated": res.get("evaluated", 0), "totals": judged_totals(res),
-                        "limits": res.get("limits") or "",
+                        "limits": res.get("limits") or "", "asked_values": res.get("asked_values") or {},
                         "tools_used": ["search_candidates", "expand_concepts", "evaluate_requirements"]
                         + (["reread_question"] if reread_used else []) + (["retrieval_rail"] if flagged else [])}
         if flagged:
@@ -590,8 +626,13 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
             for r in results[:MAX_NOTICES_IN_PROMPT]
         }
         personal_eligibility_question = asks_personal_eligibility(s.get("question", ""))
-        ctx = json.dumps(_context(results, s.get("definitions", [])), ensure_ascii=False)
-        messages = answer_messages(ctx, s.get("question", ""), bool(s.get("defer_content")), bool(s.get("browse")))
+        # 설명하는 공고 모두 값이 있을 때만 "없다고 쓰지 않는다"는 규칙을 붙이고 문장을 거른다
+        values = {k: v for k, v in (s.get("asked_values") or {}).items() if k in notice_verdicts}
+        all_known = bool(values) and len({tuple(values.get(i, {})) for i in notice_verdicts}) == 1
+        ctx = json.dumps(_context(results, s.get("definitions", []), values), ensure_ascii=False)
+        messages = answer_messages(ctx, s.get("question", ""), bool(s.get("defer_content")), bool(s.get("browse")), all_known,
+                                   s.get("limits") or "")
+        checked_values = values if all_known else None
         try:
             h = await router.open_stream("answer", messages)
         except (AllProvidersFailed, LLMError) as e:
@@ -612,7 +653,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
             checker = output_checker(router, "verdict")
             checking = checker is not None
             blocked = await _pass(h, known, any_eligible, shown_text, checker, stats, notice_verdicts,
-                                  personal_eligibility_question, judged)
+                                  personal_eligibility_question, judged, checked_values)
             usage = _add_usage(usage, h.usage)
             if blocked:
                 retry = messages + [{"role": "assistant", "content": "".join(shown_text)},
@@ -626,7 +667,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                     first_block = blocked
                     active_handle = h2
                     blocked = await _pass(h2, known, any_eligible, shown_text, checker, stats, notice_verdicts,
-                                          personal_eligibility_question, judged)
+                                          personal_eligibility_question, judged, checked_values)
                     usage = _add_usage(usage, h2.usage)
                     _emit("banner", code="OUTPUT_REGENERATED", text="설명 일부를 다시 만들었습니다.")
                     s = {**s, "failures": {**s.get("failures", {}), "output_guard_first": first_block}}
@@ -705,7 +746,7 @@ async def run_events(graph, request: dict) -> AsyncIterator[dict]:
                          "notice_id": request.get("notice_id"), "top": request.get("top", 5),
                          "include_closed": request.get("include_closed", False),
                          "defer_content": bool(request.get("defer_content")), "ask_count": request.get("ask_count", 0),
-                         "tools_used": [], "failures": {}, "banners": []}
+                         "released": request.get("released"), "tools_used": [], "failures": {}, "banners": []}
     async with aclosing(graph.astream(state, stream_mode="custom", config={"recursion_limit": RECURSION_LIMIT})) as events:
         async for ev in events:
             yield ev

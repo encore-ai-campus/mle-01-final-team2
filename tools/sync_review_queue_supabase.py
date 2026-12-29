@@ -7,8 +7,8 @@
 - 표에 있고 작업 중·검수 완료(NEEDS_REVIEW·VERIFIED): 검수 내용은 두고 화면 정보·우선순위만 바꾼다.
   원문 해시가 달라졌으면 `stale_source=true`로 표시한다(원문이 바뀌어 다시 봐야 함)
 - 파일에 없는 공고는 표에서 지우지 않는다(검수 기록 보존). 건수만 알려 준다
-- `--changed`(30분 실행): 지난번에 쓴 내용과 같은 행은 건너뛴다(2026-12-27). 쓴 내용의 해시를 `notice_meta.sync_sha`에 둔다.
-  순위(priority_rank)는 공고 하나만 늘어도 모두 밀리므로 비교에서 뺀다. 매일 실행이 전체를 다시 써서 순위까지 맞춘다
+- `--changed`(월요일 매일 실행만 빼고 모두): 지난번에 쓴 내용과 같은 행은 건너뛴다(2026-12-27). 쓴 내용의 해시를 `notice_meta.sync_sha`에 둔다.
+  순위(priority_rank)는 공고 하나만 늘어도 모두 밀리므로 비교에서 뺀다. 월요일 05:30 실행만 전체를 다시 써서 순위까지 맞춘다(2026-12-29. tools/pipeline/daily.py full_sync_day)
 
 사용:
   python tools/sync_review_queue_supabase.py           # 바꿀 건수만 보여 준다(쓰지 않음)

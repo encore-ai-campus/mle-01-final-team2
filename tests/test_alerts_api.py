@@ -34,8 +34,12 @@ def _agreed(uid: str) -> dict:
 def _match(row: dict, filters: dict) -> bool:
     for k, v in (filters or {}).items():
         op, _, val = v.partition(".")
-        assert op == "eq", v
         got = row.get(k)
+        if op == "in":
+            if got not in val.strip("()").split(","):
+                return False
+            continue
+        assert op == "eq", v
         if (str(got).lower() if isinstance(got, bool) else str(got)) != val:  # PostgREST는 불리언을 true/false로 쓴다
             return False
     return True
@@ -154,6 +158,34 @@ class AlertsApiTest(unittest.TestCase):
             self.assertNotIn(alerts.FREQUENCY, wrote[-1])
             r = self.c.put("/api/me/alerts", json={"new_notice_frequency": "weekly"})
             self.assertEqual((r.status_code, r.json()["detail"]["error"]["code"]), (503, "FREQUENCY_NOT_READY"))
+
+    def test_doc_reminder_and_before_migration(self):
+        self.assertIs(self.c.get("/api/me/alerts").json()["doc_reminder"], False)
+        self.assertIs(self.c.put("/api/me/alerts", json={"email_enabled": True, "doc_reminder": True}).json()["doc_reminder"], True)
+        self.assertIs(self.c.put("/api/me/alerts", json={"email_enabled": True}).json()["doc_reminder"], True)  # 보내지 않으면 그대로
+        select = self.db.select
+
+        def old(table, columns="*", *a, **k):  # 20261229000000_doc_renewal.sql 적용 전
+            if "doc_reminder" in columns:
+                raise SupabaseError(400, "42703", table)
+            return select(table, columns, *a, **k)
+
+        with mock.patch.object(self.db, "select", old):
+            d = self.c.get("/api/me/alerts").json()
+            self.assertEqual((d["doc_reminder"], d["new_notice_frequency"]), (None, "daily"))
+            self.assertEqual(self.c.put("/api/me/alerts", json={"email_enabled": True, "new_notice_frequency": "weekly"}).status_code, 200)
+            r = self.c.put("/api/me/alerts", json={"email_enabled": True, "doc_reminder": True})
+            self.assertEqual((r.status_code, r.json()["detail"]["error"]["code"]), (503, "DOC_REMINDER_NOT_READY"))
+
+    def test_delivery_history_is_mine_only(self):
+        row = {"kind": "DEADLINE", "notice_id": "BIZINFO:PBLN_1", "status": "SENT", "sent_at": "2026-12-28T00:00:00+00:00"}
+        self.db.tables["alert_deliveries"] = [{**row, "user_id": A}, {**row, "user_id": B, "notice_id": "BIZINFO:남의것"},
+                                              {**row, "user_id": A, "kind": "DOC_RENEW", "notice_id": "DOC:vat:20260601:1"},
+                                              {**row, "user_id": A, "notice_id": "KSTARTUP:9", "status": "SKIPPED"}]
+        d = self.c.get("/api/me/alert-deliveries").json()
+        self.assertEqual([(x["kind"], x["notice_id"], x["title"]) for x in d["items"]],
+                         [("DEADLINE", "BIZINFO:PBLN_1", "청년 창업 지원"), ("DOC_RENEW", None, "부가세 과세표준증명")])
+        self.assertNotIn(A, str(d))
 
     def test_saved_stage_and_memo(self):
         """신청 단계·메모(2026-12-16): 보낸 항목만 바꾸고, 내 행만, 관심 공고에 없으면 404, 'saved'·빈 메모는 NULL로 둔다."""

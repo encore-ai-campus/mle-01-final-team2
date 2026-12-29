@@ -51,6 +51,7 @@ async def chat(req: ChatRequest, request: Request, graph=Depends(get_orchestrato
                user: CurrentUser = Depends(get_current_user)) -> StreamingResponse:
     from agent.guards import input_guard
     from agent.orchestrator import run_orchestrated as run_events
+    from agent.templates import mask_email
 
     from ..core.ratelimit import get_chat_limiter, get_limiter
 
@@ -71,7 +72,8 @@ async def chat(req: ChatRequest, request: Request, graph=Depends(get_orchestrato
         with get_observer().trace("chat", as_type="agent", input={"question": req.question}) as t:
             try:
                 run_id, case_id = uuid.uuid4().hex, uuid.uuid4().hex
-                run_request = {**req.model_dump(), "run_id": run_id, "case_id": case_id}
+                run_request = {**req.model_dump(), "run_id": run_id, "case_id": case_id,
+                               "account": {"email_masked": mask_email(user.email)}}  # 원래 이메일은 에이전트에 넘기지 않는다
                 counted = False
                 watch = handoff.Watcher(req.notice_id)
                 async with aclosing(run_events(graph, run_request)) as events:

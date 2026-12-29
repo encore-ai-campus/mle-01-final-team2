@@ -8,7 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
 import ChatResult from "@/components/ChatResult";
 import { ApplyStageButton } from "@/components/ApplicationBoard";
-import { IcsButton } from "@/components/DeadlineCalendar";
+import { CalendarAdd } from "@/components/DeadlineCalendar";
+import { UploadDocButton } from "@/components/DocStatus";
 import { DdayBadge, SaveStar } from "@/components/NoticeBits";
 import PathGraph from "@/components/PathGraph";
 import ProfileFields from "@/components/ProfileFields";
@@ -39,7 +40,9 @@ import {
 } from "@/lib/labels";
 import { loadRegions, regionName, type Region } from "@/lib/regions";
 import { EMPTY_PROFILE, loadProfile, PROFILE_CLEARED_EVENT, saveProfile, toApiProfile, type ProfileForm } from "@/lib/profile";
-import { DOC_LABEL, latestByType, listDocs, requiredDocs, staleDays, submitSectionId } from "@/lib/documents";
+import { DOC_LABEL, docStates, requiredDocs, submitSectionId } from "@/lib/documents";
+import { addSaved, type AddResult } from "@/lib/local";
+import { useMyDocs } from "@/lib/useMyDocs";
 import { noticeSummary, type SelectionResultKind, type SummaryEvidence, type SummaryField } from "@/lib/summary";
 import { dedupeRelated } from "@/lib/related";
 import { NoticeLinks, type Links } from "./NoticeLinks";
@@ -176,6 +179,25 @@ function period(start?: string | null, end?: string | null): string {
   return "상시·미정";
 }
 
+const MAIL_SAVE: Record<AddResult, React.ReactNode> = {
+  added: (
+    <>
+      관심 공고에 추가했습니다. <Link href="/saved">관심 공고 보기</Link> · <Link href="/calendar">캘린더 보기</Link>
+    </>
+  ),
+  already: (
+    <>
+      이미 관심 공고에 있습니다. <Link href="/saved">관심 공고 보기</Link>
+    </>
+  ),
+  login: (
+    <>
+      <Link href="/login">로그인</Link>하면 이 공고를 내 관심 공고에 자동으로 추가합니다.
+    </>
+  ),
+  failed: "관심 공고에 추가하지 못했습니다. 아래 ☆ 버튼으로 다시 시도해 주세요.",
+};
+
 export default function NoticeDetail({ id, initialTab = "source" }: { id: string; initialTab?: DetailTab }) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -220,6 +242,19 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
     const el = document.getElementById(`chunk-${focusChunk}`);
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [focusChunk, detail, tab]);
+
+  // ?save=1: 메일의 '관심 공고에 추가'로 왔다. 한 번만 넣고 주소에서 지운다(새로 고침·뒤로 가기에 다시 넣지 않게)
+  const [fromMail, setFromMail] = useState<AddResult | null>(null);
+  useEffect(() => {
+    if (!detail) return;
+    const u = new URL(window.location.href);
+    if (u.searchParams.get("save") !== "1") return;
+    u.searchParams.delete("save");
+    window.history.replaceState(null, "", u);
+    void addSaved({ notice_id: detail.notice_id, title: detail.title, deadline: detail.deadline, source: detail.source_system, organization: detail.organization })
+      .catch((): AddResult => "failed")
+      .then(setFromMail);
+  }, [detail]);
 
   // 관련 공고(같은 묶음 후보). 백엔드가 아직 없거나 실패하면 구역을 숨긴다
   useEffect(() => {
@@ -399,10 +434,8 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
             />
             <AskButton noticeId={detail.notice_id} title={detail.title} />
             {detail.is_open && (
-              <IcsButton
-                items={[{ notice_id: detail.notice_id, title: detail.title, deadline: detail.deadline, organization: detail.organization }]}
-                filename={`jiwongak-${detail.notice_id.replace(/[^A-Za-z0-9_-]/g, "_")}.ics`}
-                label="내 캘린더에 추가"
+              <CalendarAdd
+                notice={{ notice_id: detail.notice_id, title: detail.title, deadline: detail.deadline, source: detail.source_system, organization: detail.organization }}
               />
             )}
             <ApplyStageButton
@@ -412,6 +445,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
         </section>
       )}
 
+      {fromMail && <div className={`banner${fromMail === "failed" ? "" : " info"}`} role="status">{MAIL_SAVE[fromMail]}</div>}
       {detail && links && <NoticeLinks links={links} detailUrl={detail.detail_url} />}
       {detail && mail && <MailSubmit key={detail.notice_id} notice={detail} info={mail} />}
 {detail && (
@@ -786,15 +820,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
 function DocChecklist({ detail, uid, onShowChunk }: { detail: Detail; uid: string | null; onShowChunk: (chunkId: string) => void }) {
   const need = useMemo(() => requiredDocs(detail.sections), [detail.sections]);
   const submitId = useMemo(() => submitSectionId(detail.sections), [detail.sections]);
-  const [have, setHave] = useState<Map<string, string | null> | null>(null);
-  useEffect(() => {
-    if (!uid || need.length === 0) return setHave(null);
-    let alive = true;
-    listDocs(uid).then((docs) => alive && setHave(docs ? latestByType(docs) : null));
-    return () => {
-      alive = false;
-    };
-  }, [uid, need.length]);
+  const have = useMyDocs(uid, need.length > 0);
   const toSource = submitId ? (
     <button type="button" className="link" onClick={() => onShowChunk(submitId)}>
       원문의 신청 방법·제출 서류 구역 보기
@@ -815,29 +841,43 @@ function DocChecklist({ detail, uid, onShowChunk }: { detail: Detail; uid: strin
       </section>
     );
   }
-  const missing = have ? need.filter((t) => !have.has(t)).length : null;
-  const stale = have ? need.filter((t) => have.has(t) && staleDays(t, have.get(t) ?? null) != null).length : 0;
+  const states = have ? docStates(need, have) : null;
+  const missing = states?.filter((x) => x.state === "missing").length ?? 0;
+  const old = states?.filter((x) => x.state === "old").length ?? 0;
   return (
     <section className="panel" id="docs" aria-label="제출 서류 확인">
       <h2 style={{ marginTop: 0 }}>제출 서류 확인</h2>
       <div className="muted">
         공고 글에서 찾은 제출 서류입니다(규칙으로 찾은 것이라 빠지거나 더 있을 수 있으니 원문의 제출 서류 목록을 꼭 확인하세요).
-        {have && (missing === 0 ? " 보관함에 모두 있습니다." : ` 보관함에 없는 서류 ${missing}개.`)}
-        {stale > 0 && ` 오래전에 올린 서류 ${stale}개는 발급일을 확인하세요.`}
         {toSource && <> {toSource}</>}
       </div>
-      <ul className="doc-check">
-        {need.map((t) => {
-          const old = have?.has(t) ? staleDays(t, have.get(t) ?? null) : null;
-          return (
-            <li key={t} className={have ? (have.has(t) ? (old != null ? "stale" : "have") : "missing") : undefined}>
-              {have ? (have.has(t) ? (old != null ? "! " : "✓ ") : "○ ") : "· "}
-              {DOC_LABEL[t]}
-              {old != null && <span className="muted"> (올린 지 {old}일 · 발급일 확인)</span>}
+      {states && (
+        <p className="doc-count" role="status">
+          <strong>
+            {need.length}개 중 {need.length - missing}개 보유
+          </strong>
+          {missing > 0 ? ` · 추가 필요 ${missing}개` : " · 찾은 서류를 모두 갖췄습니다"}
+          {old > 0 && ` · 발급일 확인 ${old}개`}
+        </p>
+      )}
+      {states && uid ? (
+        <ul className="doc-check states">
+          {states.map((x) => (
+            <li key={x.type} className={x.state === "old" ? "stale" : x.state}>
+              <span className="doc-state">{x.state === "missing" ? "추가 필요" : x.state === "old" ? "발급일 확인" : "보유"}</span>
+              <span className="doc-name">{DOC_LABEL[x.type]}</span>
+              {x.days != null && <span className="muted">올린 지 {x.days}일</span>}
+              {x.state !== "have" && <UploadDocButton uid={uid} type={x.type} />}
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      ) : (
+        <ul className="doc-check">
+          {need.map((t) => (
+            <li key={t}>· {DOC_LABEL[t]}</li>
+          ))}
+        </ul>
+      )}
       <div className="muted" style={{ marginTop: 6 }}>
         {uid ? (
           <Link href="/my/docs">마이페이지 필수 서류 보관함 →</Link>

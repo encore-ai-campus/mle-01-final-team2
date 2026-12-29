@@ -91,6 +91,7 @@ class MeRoutesIsolationTest(unittest.TestCase):
         ("DELETE", "/api/me/saved-notices/{notice_id}"): "case_unsave_a_notice",
         ("GET", "/api/me/alerts"): "case_get_alerts",
         ("PUT", "/api/me/alerts"): "case_put_alerts_with_a_condition",
+        ("GET", "/api/me/alert-deliveries"): "case_list_alert_deliveries",
         ("GET", "/api/me/condition"): "case_get_condition",
         ("PUT", "/api/me/condition"): "case_put_condition",
         ("DELETE", "/api/me/condition"): "case_delete_condition",
@@ -201,6 +202,13 @@ class MeRoutesIsolationTest(unittest.TestCase):
         ok = self.c.put("/api/me/alerts", json={"email_enabled": True, "deadline_days": 5})
         self.assertEqual(ok.status_code, 200)
         return [bad, ok]
+
+    def case_list_alert_deliveries(self):
+        row = {"kind": "DEADLINE", "status": "SENT", "sent_at": "2026-12-28T00:00:00+00:00"}
+        self.db.tables["alert_deliveries"] = [{**row, "user_id": A, "notice_id": NOTICE_A}, {**row, "user_id": B, "notice_id": "BIZINFO:B"}]
+        r = self.c.get("/api/me/alert-deliveries")
+        self.assertEqual([x["notice_id"] for x in r.json()["items"]], ["BIZINFO:B"])
+        return [r]
 
     def case_get_condition(self):
         r = self.c.get("/api/me/condition")

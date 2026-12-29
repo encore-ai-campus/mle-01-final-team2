@@ -347,6 +347,15 @@ class PipelineScriptTests(ScriptCase):
         self.assertEqual(run("--retry"), 0)
         self.assertEqual(len(sends()), n + 1)
 
+    def test_pipeline_cron_replaces_only_its_own_changed_line(self):
+        self.write(self.bin / "crontab", '#!/usr/bin/env bash\nif [ "$1" = -l ]; then cat "$FAKE_STATE/cron" 2>/dev/null; else cat > "$FAKE_STATE/cron.new"; mv "$FAKE_STATE/cron.new" "$FAKE_STATE/cron"; fi\n')
+        (self.bin / "crontab").chmod(0o755)
+        self.write(self.state / "cron", "0 0 * * * alerts  # jiwongak-alerts (KST 09:00)\n15,45 * * * * old  # jiwongak-30min\n")
+        for _ in range(2):
+            self.assertEqual(self.sh("pipeline.sh", "--install-cron").returncode, 0)
+        lines = self.st("cron").splitlines()
+        self.assertEqual([x.split(" cd ")[0] for x in lines], ["0 0 * * * alerts  # jiwongak-alerts (KST 09:00)", "30 20 * * *", "30 2,8,14 * * *"])
+
     def test_send_alerts_installs_cron_once(self):
         self.write(self.bin / "crontab", '#!/usr/bin/env bash\nif [ "$1" = -l ]; then cat "$FAKE_STATE/cron" 2>/dev/null; else cat > "$FAKE_STATE/cron.new"; mv "$FAKE_STATE/cron.new" "$FAKE_STATE/cron"; fi\n')
         (self.bin / "crontab").chmod(0o755)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { latestByType, requiredDocs, staleDays, STALE_DAYS, submitSectionId } from "@/lib/documents";
+import { docKey, docStates, latestByType, parseDocKey, renewDays, requiredDocs, staleDays, STALE_DAYS, storedName, submitSectionId } from "@/lib/documents";
 
 describe("submitSectionId", () => {
   it("신청 방법·제출 서류 구역 중 첫 구역을 고른다(번호·출처 꼬리는 떼고 본다)", () => {
@@ -51,5 +51,32 @@ describe("staleDays", () => {
     expect(staleDays("biz_reg", "2025-01-01T00:00:00Z", now)).toBeNull();
     expect(staleDays("national_tax", null, now)).toBeNull();
     expect(staleDays("national_tax", "nope", now)).toBeNull();
+  });
+});
+
+describe("보유·추가 필요와 반년 갱신", () => {
+  const now = new Date("2026-12-29T00:00:00Z");
+  it("공고의 서류마다 상태를 정한다", () => {
+    const have = new Map<string, string | null>([["biz_reg", "2026-12-01T00:00:00Z"], ["national_tax", "2026-11-01T00:00:00Z"], ["financial", "2026-06-01T00:00:00Z"]]);
+    expect(docStates(["biz_reg", "national_tax", "financial", "sme_cert"], have, now).map((x) => x.state)).toEqual(["have", "old", "old", "missing"]);
+  });
+  it("반년이 지난 서류만, 신분증·사업계획서는 빼고", () => {
+    expect(renewDays("biz_reg", "2026-06-30T00:00:00Z", now)).toBe(182);
+    expect(renewDays("biz_reg", "2026-07-01T00:00:00Z", now)).toBeNull();
+    expect(renewDays("id_card", "2026-01-01T00:00:00Z", now)).toBeNull();
+    expect(renewDays("", "2026-01-01T00:00:00Z", now)).toBeNull();
+  });
+});
+
+describe("파일 이름", () => {
+  it("맥에서 올린 풀린 자모를 합치고 그대로 되살린다", () => {
+    const mac = "사업자 등록증.pdf".normalize("NFD");
+    expect(parseDocKey(docKey(storedName(mac), "biz_reg"))).toEqual({ name: "사업자 등록증.pdf", type: "biz_reg" });
+    expect(parseDocKey(docKey(mac, ""))).toEqual({ name: "사업자 등록증.pdf", type: "" }); // 전에 올린 파일
+  });
+  it("긴 이름을 줄여도 확장자는 남긴다", () => {
+    const n = storedName("가".repeat(120) + ".hwpx");
+    expect(n).toHaveLength(80);
+    expect(n.endsWith("가.hwpx")).toBe(true);
   });
 });

@@ -2,7 +2,7 @@
 """공고마다 '어떤 기업만 받는가'를 미리 읽어 둔다. 챗봇이 공고를 고르는 순서에만 쓰고 자격 판정에는 쓰지 않는다.
 
 업종을 적지 않은 이용자에게 '방산 회원사만', '배달앱 가맹점만' 같은 공고가 먼저 나오던 것을 막는다(docs/evaluation/EVAL_챗봇추천순서_20261228.md).
-매일·30분 수집(tools/pipeline/daily.py)이 새 공고와 원문이 바뀐 공고만 gpt-6-luna로 한 번 읽는다. 연락처는 가려 보낸다.
+매일·6시간 간격 수집(tools/pipeline/daily.py)이 새 공고와 원문이 바뀐 공고만 gpt-6-luna로 한 번 읽는다. 연락처는 가려 보낸다.
 읽은 것이 없는 공고는 tools/graphrag/industries.py의 업종 이름 규칙으로 순서를 정한다.
 
 끄는 법: config/auto_review_policy.json의 notice_scope.enabled=false로 배포하거나, 서버 .env에 NOTICE_SCOPE=off.

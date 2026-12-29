@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { alarmTrigger, buildIcs, deadlineKey, foldLine, groupByDeadline, icsText, monthItems, monthWeeks } from "@/lib/deadlineCalendar";
+import { csvCell, deadlineCsv, deadlineKey, googleCalendarUrl, groupByDeadline, monthItems, monthWeeks } from "@/lib/deadlineCalendar";
 
 const N = (id: string, title: string, deadline: string | null, organization: string | null = null) => ({ notice_id: id, title, deadline, organization });
 
@@ -36,37 +36,28 @@ describe("groupByDeadline · monthItems", () => {
   });
 });
 
-describe("ics", () => {
-  it("TEXT 값 이스케이프", () => {
-    expect(icsText("a,b;c\\d\ne")).toBe("a\\,b\\;c\\\\d\\ne");
+describe("내보내기(.csv)", () => {
+  it("마감일 있는 공고만 마감일 순서로, 엑셀이 한글을 읽게 BOM을 붙인다", () => {
+    const csv = deadlineCsv([N("b", '나 "공고", 둘째', "2027-01-05", "중기부"), N("x", "상시", null), N("BIZINFO:PBLN_1", "가 공고", "2026-12-31")], "https://example.test/");
+    expect(csv.startsWith("\uFEFF마감일,공고명,기관,공고 주소\r\n")).toBe(true);
+    expect(csv.split("\r\n").slice(1)).toEqual([
+      "2026-12-31,가 공고,,https://example.test/notices/BIZINFO%3APBLN_1",
+      '2027-01-05,"나 ""공고"", 둘째",중기부,https://example.test/notices/b',
+      "",
+    ]);
   });
-  it("75바이트에서 접고 한글을 자르지 않는다", () => {
-    const line = "SUMMARY:" + "가".repeat(60);
-    const folded = foldLine(line);
-    const parts = folded.split("\r\n");
-    expect(parts.length).toBeGreaterThan(1);
-    for (const [i, p] of parts.entries()) expect(new TextEncoder().encode(p).length).toBeLessThanOrEqual(i === 0 ? 75 : 75);
-    expect(folded.replace(/\r\n /g, "")).toBe(line);
+  it("수식으로 읽힐 제목은 글자로 둔다", () => {
+    expect(csvCell("=HYPERLINK(1)")).toBe("'=HYPERLINK(1)");
+    expect(csvCell("@합계,1")).toBe("\"'@합계,1\"");
   });
-  it("알림은 마감 N일 전 오전 9시", () => {
-    expect(alarmTrigger(3)).toBe("-P2DT15H");
-    expect(alarmTrigger(1)).toBe("-PT15H");
-    expect(alarmTrigger(0)).toBe("PT9H");
-  });
-  it("마감일 있는 공고만 종일 일정으로", () => {
-    const ics = buildIcs([N("BIZINFO:PBLN_1", "창업, 지원; 사업", "2026-12-31", "중기부"), N("x", "상시", null)], {
-      origin: "https://example.test/",
-      now: new Date("2026-12-16T00:00:00Z"),
-    });
-    expect(ics.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
-    expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
-    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(1);
-    expect(ics).toContain("DTSTART;VALUE=DATE:20261231");
-    expect(ics).toContain("DTEND;VALUE=DATE:20270101");
-    expect(ics).toContain("SUMMARY:[마감] 창업\\, 지원\\; 사업");
-    expect(ics).toContain("URL:https://example.test/notices/BIZINFO%3APBLN_1");
-    expect(ics).toContain("DTSTAMP:20261216T000000Z");
-    expect(ics.match(/BEGIN:VALARM/g)).toHaveLength(2);
-    expect(ics.split("\r\n").every((l) => new TextEncoder().encode(l).length <= 75)).toBe(true);
+});
+
+describe("googleCalendarUrl", () => {
+  it("종일 일정 하나로 채우고, 날짜가 없으면 null", () => {
+    const u = new URL(googleCalendarUrl(N("a:1", "창업 & 지원", "2026-12-31", "중기부"), "https://example.test")!);
+    expect(u.searchParams.get("text")).toBe("[마감] 창업 & 지원");
+    expect(u.searchParams.get("dates")).toBe("20261231/20270101");
+    expect(u.searchParams.get("details")).toBe("기관: 중기부\n공고 보기: https://example.test/notices/a%3A1");
+    expect(googleCalendarUrl(N("a", "상시", null), "https://example.test")).toBeNull();
   });
 });

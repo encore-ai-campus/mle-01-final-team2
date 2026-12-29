@@ -1,11 +1,11 @@
 "use client";
 // 관심 공고(/saved, 2026-12-16 사용자 결정, 팀 검토 전): 별표한 공고를 한곳에서 관리한다.
-// 보드 = 신청 단계별 칸(저장·준비 중·제출 완료·결과), 달력 = 마감일. 예전 마이페이지 '관심 공고'와 '내 신청'을 합쳤다.
+// 보드 = 신청 단계별 칸(저장·준비 중·제출 완료·결과). 마감 달력은 머리글 메뉴 '캘린더'(/calendar)로 옮겼다(2026-12-29). 예전 마이페이지 '관심 공고'와 '내 신청'을 합쳤다.
 // 단계·메모는 로그인하면 내 계정(saved_notices.stage·memo), 아니면 이 기기 브라우저에 둔다(lib/applyStage). 카드를 끌지 않고 버튼으로 옮긴다.
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
-import DeadlineCalendar, { IcsButton } from "@/components/DeadlineCalendar";
+import { DocSummaryLine } from "@/components/DocStatus";
 import { DdayBadge } from "@/components/NoticeBits";
 import {
   COLUMN_LABEL,
@@ -26,15 +26,18 @@ import {
   type StageEntry,
 } from "@/lib/applyStage";
 import { daysLeft, savedNoticeLink } from "@/lib/labels";
+import { useAuth } from "@/lib/auth";
 import { useSaved, type SavedNotice } from "@/lib/local";
+import { useMyDocs } from "@/lib/useMyDocs";
 
 const NEXT_LABEL: Partial<Record<Stage, string>> = { saved: "준비 시작", preparing: "제출 완료" };
 
-function Card({ n, entry, draft, mode, onStage, onMemo, onRemove }: {
+function Card({ n, entry, draft, mode, have, onStage, onMemo, onRemove }: {
   n: SavedNotice;
   entry: StageEntry | undefined;
   draft: boolean;
   mode: "server" | "local";
+  have: Map<string, string | null> | null; // 내 보관함 서류
   onStage: (s: Stage) => void;
   onMemo: (memo: string) => void;
   onRemove: () => void;
@@ -84,6 +87,7 @@ function Card({ n, entry, draft, mode, onStage, onMemo, onRemove }: {
           <Link href={selectionResultHref(n.notice_id)}>선정 결과 발표 일정</Link>
         </div>
       )}
+      {stage === "preparing" && <DocSummaryLine noticeId={n.notice_id} have={have} />}
       {editing ? (
         <div className="app-memo-edit">
           <textarea
@@ -152,7 +156,6 @@ function Card({ n, entry, draft, mode, onStage, onMemo, onRemove }: {
 export default function SavedBoard() {
   const { saved, mode, toggle } = useSaved();
   const { map, ready, setStage, setMemo } = useApplyStages();
-  const [view, setView] = useState<"board" | "calendar">("board");
   const [keys, setKeys] = useState<string[]>([]);
   useEffect(() => setKeys(draftKeys()), [saved, map]);
   const columns = useMemo(() => {
@@ -166,6 +169,8 @@ export default function SavedBoard() {
     by.result.sort(recent);
     return by;
   }, [saved, map]);
+  const { session } = useAuth();
+  const have = useMyDocs(session?.user.id ?? null, columns.preparing.length > 0);
   // 경고 한 줄: 아직 제출 전인 공고 중 7일 안 마감·마감 지남
   const open = [...columns.saved, ...columns.preparing].map((n) => daysLeft(n.deadline)).filter((d): d is number => d != null);
   const dueSoon = open.filter((d) => d >= 0 && d <= 7).length;
@@ -179,19 +184,6 @@ export default function SavedBoard() {
       <h1>
         관심 공고 {ready && <span className="h-count">{saved.length}</span>}
       </h1>
-      {ready && saved.length > 0 && (
-        <div className="row saved-tools">
-          <div className="seg" role="radiogroup" aria-label="보기">
-            {(["board", "calendar"] as const).map((v) => (
-              <label key={v} className={`seg-opt${view === v ? " on" : ""}`}>
-                <input type="radio" name="saved-view" checked={view === v} onChange={() => setView(v)} />
-                {v === "board" ? "신청 단계" : "마감 달력"}
-              </label>
-            ))}
-          </div>
-          <IcsButton items={saved} filename="jiwongak-deadlines.ics" label="캘린더로 내보내기" />
-        </div>
-      )}
     </div>
   );
 
@@ -223,10 +215,7 @@ export default function SavedBoard() {
           )}
         </div>
       )}
-      {view === "calendar" ? (
-        <DeadlineCalendar items={saved} />
-      ) : (
-        <div className="app-board">
+      <div className="app-board">
           {COLUMNS.map((s) => (
             <section key={s} className={`app-col col-${s}`} aria-labelledby={`col-${s}`}>
               <h2 id={`col-${s}`}>
@@ -242,6 +231,7 @@ export default function SavedBoard() {
                       n={n}
                       entry={map[n.notice_id]}
                       draft={hasDraft(keys, n.notice_id)}
+                      have={have}
                       mode={mode}
                       onStage={(st) => setStage(n.notice_id, st)}
                       onMemo={(m) => setMemo(n.notice_id, m)}
@@ -252,8 +242,7 @@ export default function SavedBoard() {
               )}
             </section>
           ))}
-        </div>
-      )}
+      </div>
       <p className="muted app-foot">
         {mode === "server"
           ? "관심 공고와 신청 단계·메모는 내 계정에 저장됩니다. 마감 30일이 지난 '저장'·'준비 중' 공고는 자동으로 정리됩니다."

@@ -1,30 +1,60 @@
 "use client";
-// 관심 공고 마감 캘린더(2026-12-16, 팀 검토 전). 달력에서 마감일마다 공고를 보이고, 캘린더 파일(.ics)로 내보낸다.
-// 메일 알림(마이페이지 '마감 알림')과 화면 위 'D-7 임박' 안내는 그대로 두고, 한 달을 한눈에 보는 일만 맡는다.
+// 관심 공고 마감 캘린더(2026-12-16, 팀 검토 전). 달력에서 마감일마다 공고를 보이고, 표 파일(.csv)로 내보낸다. 2026-12-29부터 머리글 메뉴(/calendar)에 있다.
+// 메일 알림(마이페이지 '메일 알림')과 화면 위 'D-7 임박' 안내는 그대로 두고, 한 달을 한눈에 보는 일만 맡는다.
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { buildIcs, dateKey, downloadIcs, groupByDeadline, monthItems, monthWeeks, type CalendarNotice } from "@/lib/deadlineCalendar";
+import { dateKey, deadlineCsv, deadlineKey, googleCalendarUrl, groupByDeadline, monthItems, monthWeeks, saveFile, type CalendarNotice } from "@/lib/deadlineCalendar";
 import { dDayText, dDayTone, daysLeft } from "@/lib/labels";
+import { useSaved, type SavedNotice } from "@/lib/local";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const MAX_IN_CELL = 2;
 
-export function IcsButton({ items, filename, label }: { items: CalendarNotice[]; filename: string; label: string }) {
-  // 마감 전(오늘 마감 포함) 공고만 내보낸다
-  const dated = items.filter((n) => {
-    const d = daysLeft(n.deadline);
-    return d != null && d >= 0;
-  });
+/** 마감 전(오늘 마감 포함) 공고를 엑셀에서 열리는 표(.csv)로 내보낸다 */
+export function ExportButton({ items }: { items: CalendarNotice[] }) {
+  const dated = items.filter((n) => (daysLeft(n.deadline) ?? -1) >= 0);
   if (dated.length === 0) return null;
   return (
     <button
       type="button"
-      title="구글 캘린더·아웃룩·애플 캘린더에서 가져오면 마감 3일 전과 1일 전 오전 9시에 알림이 울립니다"
-      onClick={() => downloadIcs(buildIcs(dated, { origin: window.location.origin }), filename)}
+      title="마감 전 공고의 마감일·공고명·기관·주소를 엑셀에서 열리는 표로 받습니다"
+      onClick={() => saveFile(new Blob([deadlineCsv(dated, window.location.origin)], { type: "text/csv;charset=utf-8" }), "지원각_관심공고_마감일.csv")}
     >
-      {label}
+      엑셀 표로 내보내기(.csv)
     </button>
+  );
+}
+
+function GoogleLink({ n }: { n: CalendarNotice }) {
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
+  const href = origin ? googleCalendarUrl(n, origin) : null;
+  return href ? (
+    <a href={href} target="_blank" rel="noreferrer" className="cal-google" aria-label={`구글 캘린더에 넣기: ${n.title}`}>
+      구글 캘린더에 넣기
+    </a>
+  ) : null;
+}
+
+/** 공고 상세의 '캘린더에 추가'. 파일을 내려받지 않고 지원각 캘린더(관심 공고)에 넣는다. 넣은 뒤에는 구글 캘린더로도 보낼 수 있다 */
+export function CalendarAdd({ notice }: { notice: Omit<SavedNotice, "saved_at"> }) {
+  const { isSaved, toggle } = useSaved();
+  if (!deadlineKey(notice.deadline)) return null;
+  if (!isSaved(notice.notice_id)) {
+    return (
+      <button type="button" onClick={() => toggle(notice)} title="관심 공고에 저장하고 마감 캘린더에 표시합니다">
+        캘린더에 추가
+      </button>
+    );
+  }
+  return (
+    <span className="cal-added">
+      <Link href="/calendar" className="btn">
+        캘린더에서 보기
+      </Link>
+      <GoogleLink n={notice} />
+    </span>
   );
 }
 
@@ -66,8 +96,8 @@ export default function DeadlineCalendar({ items, now = new Date() }: { items: C
       </div>
       <p className="muted cal-note">
         마감 전 공고 {upcoming}건 · 이 달 마감 {list.length}건
-        {undated.length > 0 ? ` · 상시·미정 ${undated.length}건은 날짜가 없어 달력에 없습니다` : ""}. 내보낸 파일을 구글 캘린더·아웃룩에서
-        가져오면 마감 3일 전과 1일 전 오전 9시에 알림이 울립니다.
+        {undated.length > 0 ? ` · 상시·미정 ${undated.length}건은 날짜가 없어 달력에 없습니다` : ""}. 마감 전에 메일로 알려 드리려면{" "}
+        <Link href="/my/alerts">메일 알림</Link>을 켜세요.
       </p>
 
       <table className="cal-grid">
@@ -127,6 +157,7 @@ export default function DeadlineCalendar({ items, now = new Date() }: { items: C
                 {left != null && <span className={`dday ${dDayTone(left)}`}>{dDayText(left)}</span>}
                 <Link href={`/notices/${encodeURIComponent(n.notice_id)}`}>{n.title}</Link>
                 {n.organization ? <span className="muted"> · {n.organization}</span> : null}
+                {left != null && left >= 0 && <GoogleLink n={n} />}
               </li>
             );
           })}

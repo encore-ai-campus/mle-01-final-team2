@@ -81,6 +81,7 @@ EVENTS: dict[str, Event] = {
                    "fallback_depth": "몇 번째 예비 모델인가(0이면 1순위)", "prompt_version": "프롬프트 버전"},
                   {"agents": "실행한 에이전트", "plan": "마지막 계획", "route_method": "계획을 정한 방법", "intent": "의도 이름",
                    "runs": "단계별 결과", "failures": "복구한 장애", "failure_log": "장애 기록", "disclaimer": "고지 문구",
+                   "limited": "질문 일부만 답했으면 `{code, note}`(막은 사유 코드, 붙인 안내 이름). 아니면 null",
                    "timing": "전체·첫 글자·단계별 시간", "llm_metrics": "모델 호출 요약", "handoff": "API가 붙인다. 유보나 복구 실패를 사람 검수 목록에 남겼나",
                    "run_id": "실행 id", "case_id": "사례 id", "own_model_only": "`우리 모델만 쓰기`를 켠 요청인가",
                    "cited": "하위: 인용 구역", "notice_ids": "하위: 다음 단계로 넘길 공고", "context": "하위: 모델에 넘긴 구역",
@@ -104,9 +105,11 @@ BANNERS = {
 REQUESTS: dict[str, dict[str, str]] = {
     "공통": {"question": "질문", "include_closed": "마감 공고도 보나"},
     "eligibility": {"profile": "사용자 조건", "notice_id": "공고 하나만 판정할 때", "top": "보여 줄 공고 수", "ask_count": "되물은 횟수",
+                    "released": "낱말만 보고 막은 것을 입력 점검 모델이 풀었을 때 그 사유 코드(있을 때만)",
                     "defer_content": "공고 내용은 뒤의 notice_qa가 답하나"},
     "notice_qa": {"notice_ids": "검색할 공고 범위. null이면 모집 중 전체", "eligibility_verdicts": "앞 단계 판정. 답이 이것과 어긋나면 막는다",
-                  "history": "가드를 통과한 앞 대화", "assumed": "여러 공고 중 고른 방식"},
+                  "history": "가드를 통과한 앞 대화", "assumed": "여러 공고 중 고른 방식",
+                  "general": "공고를 고르지 않은 질문(답에 어느 공고 기준인지 밝힌다)"},
     "graph_query": {"notice_id": "기준 공고"},
     "definition": {},
 }

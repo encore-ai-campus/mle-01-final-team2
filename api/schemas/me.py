@@ -76,10 +76,25 @@ class AlertSettingsResponse(BaseModel):
     deadline_days: int
     new_notices: bool
     new_notice_frequency: Literal["daily", "weekly"] | None = Field(description="새 공고 알림 주기: 매일 / 주 1회(월요일). null이면 아직 고를 수 없다(매일 보낸다)")
+    doc_reminder: bool | None = Field(description="보관함 서류 반년 갱신 알림. null이면 아직 고를 수 없다")
     condition_id: str | None
     consent_at: str | None = Field(description="메일 수신 동의 시각. 꺼져 있으면 null")
     updated_at: str | None
     conditions: list[SavedCondition] = Field(description="고를 수 있는 내 저장 조건")
+
+
+class AlertDelivery(BaseModel):
+    kind: Literal["DEADLINE", "NEW_NOTICE", "DOC_RENEW"] = Field(description="관심 공고 마감 / 새 공고 추천 / 서류 갱신")
+    notice_id: str | None = Field(description="서류 갱신이면 null")
+    title: str | None = Field(description="공고 제목이나 서류 이름. 공고 데이터에 없으면 null")
+    deadline: str | None
+    sent_at: str = Field(description="보낸 시각. 같은 메일이면 같다")
+    status: Literal["SENT", "FAILED"]
+
+
+class AlertDeliveryListResponse(BaseModel):
+    items: list[AlertDelivery] = Field(description="최근 200건, 새것부터")
+    total: int
 
 
 class MyConditionResponse(BaseModel):

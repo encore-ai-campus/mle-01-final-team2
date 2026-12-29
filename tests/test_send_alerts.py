@@ -200,10 +200,11 @@ class PlanTest(unittest.TestCase):
 
         def judge(n, prof):
             seen.append(prof)
-            return "NOT_ELIGIBLE" if n["notice_id"] == "N:seoul" else "NEEDS_CHECK"
+            return "NOT_ELIGIBLE" if n["notice_id"] in ("N:seoul", "N:no") else "NEEDS_CHECK"
 
         st["saved"].append({"user_id": A, "notice_id": "N:seoul"})  # 관심 공고 마감 알림은 판정으로 거르지 않는다
-        p = S.plan(st, {**NOTICES, "N:seoul": notice("N:seoul", end="2026-12-03", region=SEOUL)}, self.rg, NOW, judge)
+        p = S.plan(st, {**NOTICES, "N:seoul": notice("N:seoul", end="2026-12-03", region=SEOUL),
+                       "N:no": notice("N:no", end="2026-12-31", region=SEOUL)}, self.rg, NOW, judge)
         self.assertEqual([n["notice_id"] for n in p[0]["NEW_NOTICE"]], [])
         self.assertIn("N:seoul", [n["notice_id"] for n in p[0]["DEADLINE"]])
         self.assertEqual(seen[0]["founder_age"], 45)
@@ -213,6 +214,105 @@ class PlanTest(unittest.TestCase):
         # 판정을 모르면(None) 빼지 않는다
         p = S.plan(state(), NOTICES, self.rg, NOW, lambda n, prof: None)
         self.assertEqual([n["notice_id"] for n in p[0]["NEW_NOTICE"]], ["N:seoul"])
+
+    def test_filed_notices_get_no_deadline_alert(self):
+        """이미 낸 공고(제출 완료·선정·미선정)는 마감을 알리지 않는다. 저장·준비 중은 알린다."""
+        for stage, want in ((None, 1), ("saved", 1), ("preparing", 1), ("submitted", 0), ("selected", 0), ("rejected", 0)):
+            st = state(saved=[{"user_id": A, "notice_id": "N:soon", "stage": stage}])
+            st["settings"][0]["new_notices"] = False
+            p = S.plan(st, NOTICES, self.rg, NOW)
+            self.assertEqual(sum(len(x["DEADLINE"]) for x in p), want, stage)
+
+    def test_new_notices_skip_saved_and_same_notice_from_other_portal(self):
+        t = "2026년 청년 창업 매장 입점자 모집 공고"
+        ns = {n["notice_id"]: n for n in [
+            {**notice("BIZINFO:1", end="2026-12-31", title=t), "org_raw": "한국도로공사"},
+            {**notice("KSTARTUP:1", end="2026-12-31", title="2026년 청년창업매장 입점자 모집공고 "), "org_raw": "도로공사"},
+            {**notice("KSTARTUP:2", end="2026-12-30", title=t), "org_raw": "도로공사"},  # 마감이 다르면 다른 공고
+            {**notice("N:a", end="2026-12-31", title="입주기업 모집"), "org_raw": "가 센터"},
+            {**notice("N:b", end="2026-12-31", title="입주기업 모집"), "org_raw": "나 센터"},  # 짧은 제목은 기관이 다르면 다른 공고
+        ]}
+
+        def new(**over):
+            p = S.plan(state(**{"saved": [], **over}), ns, self.rg, NOW)
+            return {n["notice_id"] for x in p for n in x["NEW_NOTICE"]}
+
+        got = new()
+        self.assertEqual(len(got & {"BIZINFO:1", "KSTARTUP:1"}), 1)
+        self.assertLessEqual({"KSTARTUP:2", "N:a", "N:b"}, got)
+        self.assertEqual(new(saved=[{"user_id": A, "notice_id": "BIZINFO:1"}]), {"KSTARTUP:2", "N:a", "N:b"})  # 관심 공고와 그 쌍둥이
+        sent = [{"user_id": A, "kind": "NEW_NOTICE", "notice_id": "KSTARTUP:1", "status": "SENT", "sent_at": "2026-12-01T00:00:00Z"}]
+        self.assertEqual(new(deliveries=sent), {"KSTARTUP:2", "N:a", "N:b"})  # 어제 다른 포털 것으로 보냈다
+
+    def test_same_notice_with_missing_deadline_or_clearer_verdict(self):
+        t = "2026년 기술창업 투자연계 지원계획 통합 공고"
+        ns = {n["notice_id"]: n for n in [notice("BIZINFO:1", end=None, title=t, region=SEOUL, pub="2026-12-02"), notice("KSTARTUP:1", end="2026-12-31", title=t, region=SEOUL)]}
+        form = {"region": SEOUL, "founder_age": "30"}
+
+        def new(verdicts, **over):
+            p = S.plan(state(**{"saved": [], "conditions": {"C1": {"id": "C1", "user_id": A, "conditions": form}}, **over}), ns, self.rg, NOW,
+                       lambda n, prof: verdicts.get(n["notice_id"], "NEEDS_CHECK"))
+            return [n["notice_id"] for x in p for n in x["NEW_NOTICE"]]
+
+        self.assertEqual(len(new({})), 1)  # 한쪽 포털에 마감일이 비어 있어도 같은 공고다
+        self.assertEqual(new({"KSTARTUP:1": "ELIGIBLE"}), ["KSTARTUP:1"])
+        self.assertEqual(new({"BIZINFO:1": "ELIGIBLE"}), ["BIZINFO:1"])
+        self.assertEqual(new({"KSTARTUP:1": "NOT_ELIGIBLE"}), [])  # 한쪽이 신청 불가로 확인되면 쌍둥이도 추천하지 않는다
+        self.assertEqual(new({}, saved=[{"user_id": A, "notice_id": "KSTARTUP:1"}]), [])
+
+    def test_one_broken_user_does_not_stop_others(self):
+        st = state(conditions={"C1": {"id": "C1", "user_id": A, "conditions": {"region": SEOUL, "employees": "inf", "sort_pref": ["x"]}}})
+        self.assertTrue(S.plan(st, NOTICES, self.rg, NOW, lambda n, prof: None))  # 이상한 저장 값은 모름으로 본다
+        other = "00000000-0000-0000-0000-00000000000b"
+        st["settings"].append({**st["settings"][0], "user_id": other, "deadline_days": "숫자 아님"})
+        st["saved"].append({"user_id": other, "notice_id": "N:soon"})
+        broken = []
+        self.assertEqual([x["user_id"] for x in S.plan(st, NOTICES, self.rg, NOW, None, False, broken)], [A])
+        self.assertEqual(broken, ["ValueError"])
+
+    def test_fitting_notices_take_the_slots_first(self):
+        """자리는 10건: 최신이지만 확인이 필요한 공고 12건에 밀려 신청할 수 있는 공고가 빠지지 않는다."""
+        ns = {f"N:{i:02}": notice(f"N:{i:02}", end="2026-12-31", title=f"서로 다른 지원사업 공고 {i}호", region=SEOUL) for i in range(12)}
+        ns["N:fit"] = notice("N:fit", end="2026-12-20", pub="2026-12-01", title="조건이 맞는 공고", region=SEOUL)
+        ns["N:basic"] = notice("N:basic", end="2026-12-10", pub="2026-12-01", title="기본 조건이 맞는 공고", region=SEOUL)
+        fits = {"N:fit": "ELIGIBLE", "N:basic": "BASIC_MET"}
+
+        def run(pref):
+            form = {"region": SEOUL, "sort_pref": pref}
+            p = S.plan(state(saved=[], conditions={"C1": {"id": "C1", "user_id": A, "conditions": form}}), ns, self.rg, NOW,
+                       lambda n, prof: fits.get(n["notice_id"], "NEEDS_CHECK"))
+            return p[0]
+
+        item = run("")
+        self.assertEqual([n["notice_id"] for n in item["NEW_NOTICE"]][:2], ["N:fit", "N:basic"])
+        self.assertEqual((len(item["NEW_NOTICE"]), item["new_info"]["total"]), (10, 14))
+        _, text, html = S.compose(item, date(2026, 12, 2), "https://www.jiwongak.site")
+        for body in (text, html):
+            self.assertIn("조건이 맞는 공고부터", body)
+            self.assertIn("새 공고 14건 중 10건", body)
+            self.assertIn("/notices/N:fit?save=1", body)
+        self.assertIn("내 조건: 조건 충족(참고)", text)
+        by_deadline = [n["notice_id"] for n in run("deadline")["NEW_NOTICE"]]
+        self.assertEqual(by_deadline[:2], ["N:basic", "N:fit"])  # 사용자가 고른 순서로 보인다
+
+    def test_doc_renewal_every_half_year(self):
+        def run(days, deliveries=()):
+            at = (NOW - timedelta(days=days)).isoformat()
+            st = state(saved=[], deliveries=list(deliveries), documents={A: [{"id": "f", "name": "1.national_tax-x", "created_at": at}]})
+            st["settings"][0]["new_notices"] = False
+            return S.plan(st, NOTICES, self.rg, NOW)
+
+        self.assertEqual(run(181), [])
+        p = run(182)
+        rows = S.delivery_rows(p[0], "SENT", NOW)
+        self.assertEqual([(r["kind"], r["notice_id"]) for r in rows], [("DOC_RENEW", "DOC:national_tax:20260603:1")])
+        self.assertEqual(run(182, rows), [])  # 한 번만
+        subj, text, html = S.compose(p[0], date(2026, 12, 2), "https://www.jiwongak.site")
+        self.assertEqual(subj, "[지원각] 서류 갱신 1건")
+        for body in (text, html):
+            self.assertIn("갱신할 서류 1건", body)
+            self.assertIn("국세 납세증명서", body)
+            self.assertIn("/my/docs", body)
 
     def test_profile_from_form(self):
         self.assertIsNone(S.profile_from_form({}))
@@ -266,6 +366,7 @@ class PlanTest(unittest.TestCase):
         p = S.plan(st, NOTICES, self.rg, NOW)
         self.assertFalse(any(x["DEADLINE"] for x in p))
         self.assertIn("N:seoul", [n["notice_id"] for n in p[0]["NEW_NOTICE"]])
+        self.assertNotIn("N:soon", [n["notice_id"] for n in p[0]["NEW_NOTICE"]])
 
 
 class DeliverTest(unittest.TestCase):
@@ -582,7 +683,7 @@ class MailTest(unittest.TestCase):
         evil = {**notice("N:x", end="2026-12-04", title='<script>alert(1)</script> & "공고"'), "maybe_region": "울산",
                 "support_text": "기업당 2억원 이내"}
         subj, text, html = S.compose({"DEADLINE": [], "NEW_NOTICE": [evil]}, date(2026, 12, 2), "https://www.jiwongak.site")
-        self.assertEqual(subj, "[지원각] 새 공고 1건")
+        self.assertEqual(subj, "[지원각] 새 공고 추천 1건")
         self.assertIn("※ 울산 지역 사업일 수 있음(원문 확인)", text)
         self.assertIn("울산 지역 사업일 수 있음", html)
         self.assertNotIn("<script>", html)
@@ -595,7 +696,7 @@ class MailTest(unittest.TestCase):
     def test_personal_header_category_agency_and_all_button(self):
         n = {**notice("N:c", end="2026-12-04"), "category_major": "창업", "org_raw": "중소벤처기업부"}
         subj, text, html = S.compose({"DEADLINE": [], "NEW_NOTICE": [n], "name": "홍길동"}, date(2026, 12, 2), "https://www.jiwongak.site")
-        self.assertEqual(subj, "[지원각] 홍길동님 맞춤 새 공고 1건")
+        self.assertEqual(subj, "[지원각] 홍길동님, 새 공고 추천 1건")
         self.assertTrue(text.startswith("홍길동님, 오늘 확인할 공고 1건입니다."))
         self.assertIn("  [창업] · 중소벤처기업부", text)
         self.assertIn("전체 공고 보기: https://www.jiwongak.site/notices", text)
@@ -605,7 +706,7 @@ class MailTest(unittest.TestCase):
         self.assertIn('href="https://www.jiwongak.site/notices"', html)
         # 이름이 없으면 '회원님', 사이트가 없으면 전체 보기 버튼도 없다. 이름은 이스케이프한다
         subj2, text2, html2 = S.compose({"DEADLINE": [], "NEW_NOTICE": [notice("N:d", end="2026-12-04")]}, date(2026, 12, 2), None)
-        self.assertEqual(subj2, "[지원각] 새 공고 1건")
+        self.assertEqual(subj2, "[지원각] 새 공고 추천 1건")
         self.assertTrue(text2.startswith("회원님,"))
         self.assertNotIn("전체 공고 보기", text2 + html2)
         html3 = S.compose({"DEADLINE": [], "NEW_NOTICE": [n], "name": "<b>x</b>"}, date(2026, 12, 2), None)[2]
@@ -626,7 +727,7 @@ class MailTest(unittest.TestCase):
         sent = []
         S.deliver([{"user_id": A, "DEADLINE": [NOTICES["N:soon"]], "NEW_NOTICE": []}], db, lambda uid: ("a@example.test", "홍길동"),
                   lambda to, subj, *a, **k: sent.append(subj), NOW, None)
-        self.assertEqual(sent, ["[지원각] 홍길동님 맞춤 관심 공고 마감 임박 1건"])
+        self.assertEqual(sent, ["[지원각] 홍길동님, 관심 공고 마감 임박 1건"])
 
     def test_preview_item_uses_open_notices(self):
         item = S.preview_item({**NOTICES, MAYBE["notice_id"]: MAYBE}, "서울", NOW)
