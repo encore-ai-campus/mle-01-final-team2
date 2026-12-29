@@ -209,7 +209,9 @@ class TestPartialAnswer(unittest.TestCase):
     def test_paperwork_question_without_a_notice_searches_all_notices(self):
         """공고를 고르지 않은 서류 질문이 "맞는 공고를 찾지 못했습니다"로 끝나지 않는다."""
         for q in ("사업자등록증 대신 사업자등록증명원을 내도 되나요?", "제출 서류에 신분증 사본도 들어가나요?", "첨부 서류는 어떤 형식으로 올려야 해?",
-                  "제출 서류 중 임대차계약서는 어떤 경우에 내야 해요?"):
+                  "제출 서류 중 임대차계약서는 어떤 경우에 내야 해요?",
+                  "예비창업 지원 신청할 때 임대차계약서도 있어야 돼?", "재창업 지원 신청할 때 예전 가게 폐업을 어떤 서류로 증명하나요?",
+                  "작년 11월에 문 열었는데 소상공인 지원받으려면 뭘로 매출 증빙해요?"):
             for profile in (PROFILE, {}):
                 with self.subTest(q, profile=profile):
                     _ev, calls = self.ask(q, profile=profile)
@@ -229,7 +231,7 @@ class TestPartialAnswer(unittest.TestCase):
                 self.assertNotIn("general", calls[0][1])
 
     def test_finding_and_eligibility_questions_keep_their_route(self):
-        for q in ("서류 간단한 창업 공고 찾아줘", "신청 가능한지랑 제출 서류 알려줘", "마감 임박한 공고 알려줘", "이번 주에 마감하는 창업 공고 알려줘",
+        for q in ("서류 간단한 창업 공고 찾아줘", "창업 지원 신청할 때 필요한 서류가 뭐예요?", "신청 가능한지랑 제출 서류 알려줘", "마감 임박한 공고 알려줘", "이번 주에 마감하는 창업 공고 알려줘",
                   "수출바우처 신청할 때 필요한 서류가 뭐예요?", "마감 지난 공고는 무시하고 모집 중인 것만 보여줘"):
             with self.subTest(q):
                 _ev, calls = self.ask(q, profile=PROFILE)
