@@ -602,7 +602,7 @@ def fix_city_condition(q: str, question: str) -> str:
     names = sorted((k for k, v in _SIDO_OF.items() if v == sido), key=len, reverse=True)
     if len(re.findall("|".join(names), question)) != 1:
         return q
-    return _REGION_CONDITION.sub(lambda m: f"{m[1]}Region{m[2]}full_name{m[3]}'{sido} {city}'" if m[4] in (*names, city) else m[0], q)
+    return _REGION_CONDITION.sub(lambda m: f"{m[1]}Region{m[2]}full_name{m[3]}'{sido} {city}'" if m[4].split()[-1] in (*names, city) else m[0], q)
 
 
 def fix_region_names(q: str) -> str:

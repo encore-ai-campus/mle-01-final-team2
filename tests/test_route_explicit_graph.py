@@ -28,6 +28,8 @@ def test_explicit_condition_goes_to_graph(q):
     "원주시에서 받을 만한 지원금 뭐 있어?",
     "원청사에서 ESG 경영을 요구받는 기업만 신청할 수 있나요?",
     "창업보육센터에서 신청할 수 있는 사업",
+    "서울 소재 기업만 신청할 수 있는 지원사업 중 직원 10명 규모인 저희가 신청할 수 있는 사업이 있나요?",
+    "강원특별자치도 기업만 신청할 수 있는 ‘2026년 인센티브 지원계획 공고’ 지원금은 얼마지?",
 ])
 def test_eligibility_and_recommendation_stay(q):
     assert "graph_query" not in (plan(q) or [])

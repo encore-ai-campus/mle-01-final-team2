@@ -143,6 +143,8 @@ _LIMITED = re.compile(
     r"(신청|지원)\s*(가능\s*)?지역\s*(조건)?(이|은)\s*\S+(\s+\S+){0,3}?\s*(적힌|적혀|정해진|정해져|명시된|명시되|지정된|지정되|제한된|제한되|한정된|한정되|(?<=\S)이고\s)|"
     # '수행기관이 신용보증기금이고'
     r"(수행|공고|주관|운영)\s*기관(이|은)\s*\S+(\s\S+)?(이고|인)\s")
+# 자기 회사 이야기이거나 공고 하나를 이름으로 집은 질문은 조건 값을 말해도 찾기 질문이 아니다
+_OWN_OR_NAMED = re.compile(r"저희|우리|제가|저는|제\s|[‘'“\"「『\[]")
 # 모집 중인지를 말하는 '접수받는'은 접수 방법을 묻는 말이 아니다
 _OPEN_WORDS = re.compile(r"(지금|현재|아직|요즘)?\s*(접수\s*받는|접수\s*중인|모집\s*중인|열려\s*있는)")
 
@@ -392,7 +394,7 @@ def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_ter
         return ["graph_query"], "GRAPH", "공고 사이 관계·근거 법령·조건 조합을 묻는 질문"
     if not _PERSONAL.search(q) and not asks_personal_eligibility(q):
         rest = _org_relation(q)
-        if rest is None and (_GRAPH_MORE.search(q) or not notice_id and _LIMITED.search(q)):
+        if rest is None and (_GRAPH_MORE.search(q) or not notice_id and not _OWN_OR_NAMED.search(q) and _LIMITED.search(q)):
             rest = _OPEN_WORDS.sub(" ", q)
         if rest is not None:
             if _QA.search(rest):
