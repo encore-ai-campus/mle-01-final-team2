@@ -343,7 +343,7 @@ def test_firm_wording_near_those_names_still_passes(quote):
 
 
 def test_tracks_without_their_own_conditions_still_pass():
-    """갈래가 이름뿐이거나 뽑힌 뒤의 일만 적혀 있으면 신청 방법 안내가 아니다."""
+    """갈래가 이름뿐이거나, 별도 자격이 없다고 하거나, 뽑힌 뒤의 일만 적혀 있으면 신청 방법 안내가 아니다."""
     text = "부산광역시 소재 기업. 일반형: 6개월 고용 유지. 특허 보유 기업"
-    for own in ([], [c("other", "6개월 고용 유지", when="after_selection")]):
+    for own in ([], [c("other", "별도의 자격 없음", when="formality")], [c("other", "6개월 고용 유지", when="after_selection")]):
         assert verdict(text, table([BUSAN], [own, [c("other", MAKER)]])) == "충족"
