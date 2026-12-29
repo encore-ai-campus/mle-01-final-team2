@@ -1,0 +1,54 @@
+"""조건이나 기관을 분명히 말한 질문은 그래프로, 자기 자격·추천 질문은 전과 같이(2026-12-29, 팀 검토 전)."""
+import pytest
+
+from agent.orchestrator import rule_plan
+from agent.rag.text2cypher import fix_category_path, fix_city_condition
+
+PATH = "-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->"
+
+
+def plan(q, notice=None):
+    return rule_plan(q, None, notice, lambda _: False)[0]
+
+
+@pytest.mark.parametrize("q", [
+    "함양군에 있는 기업만 신청할 수 있는 지원사업 뭐 있어?",
+    "강원특별자치도 원주시 업체로 한정한 금융 지원사업 알려줘",
+    "신청 지역 조건이 화성시로 적힌 공고 찾아줘",
+    "창업진흥원에서 지금 신청할 수 있는 사업 있어?",
+    "한국전기연구원에서 현재 신청을 받고 있는 지원사업이 있을까요?",
+])
+def test_explicit_condition_goes_to_graph(q):
+    assert plan(q) == ["graph_query"]
+
+
+@pytest.mark.parametrize("q", [
+    "진주시 기업이 신청할 수 있는 지원사업 찾아줘",
+    "우리 회사는 함양군에 있는데 신청할 수 있는 사업 있어?",
+    "원주시에서 받을 만한 지원금 뭐 있어?",
+    "원청사에서 ESG 경영을 요구받는 기업만 신청할 수 있나요?",
+    "창업보육센터에서 신청할 수 있는 사업",
+])
+def test_eligibility_and_recommendation_stay(q):
+    assert "graph_query" not in (plan(q) or [])
+
+
+def test_limited_words_on_a_named_notice_stay():
+    assert "graph_query" not in (plan("함양군에 있는 기업만 신청할 수 있어?", "BIZINFO:1") or [])
+
+
+def test_city_and_province_become_one_condition():
+    q = f"MATCH (n:Notice){PATH}(r:Region {{name: '경기도'}}) MATCH (n){PATH}(k:Concept {{name: '화성시'}}) RETURN n.notice_id"
+    got = fix_city_condition(q, "경기도 화성시 기업만 신청할 수 있는 사업")
+    assert got.count("(r:Region {full_name: '경기도 화성시'})") == 1 and got.count("(k:Region {full_name: '경기도 화성시'})") == 1
+    assert "전남광주통합특별시 북구" in fix_city_condition(q.replace("경기도", "광주광역시").replace("화성시", "북구"), "광주 북구 기업만")
+    for other in ("화성시 기업만", "경기도 화성시와 서울 중구", "경기도 전체나 경기도 화성시", "경기도 수원시 장안구 기업만"):
+        assert fix_city_condition(q, other) == q
+
+
+def test_category_and_any_company_are_not_conditions():
+    q = f"MATCH (n:Notice){PATH}(r:Region {{name: '함안군'}}) MATCH (n){PATH}(c:Concept {{name: '기업'}}) MATCH (n){PATH}(k:Concept {{name: '경영'}}) RETURN n.notice_id"
+    got = fix_category_path(q)
+    assert "Concept" not in got and "(n)-[:IN_SUPPORT_CATEGORY]->(k:SupportCategory {name: '경영'})" in got
+    used = f"MATCH (n:Notice){PATH}(r:Region {{name: '함안군'}}) MATCH (n){PATH}(c:Concept {{name: '기업'}}) RETURN c.name"
+    assert fix_category_path(used) == used
