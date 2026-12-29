@@ -62,9 +62,12 @@ from pydantic import BaseModel, Field
 from .. import answer_facts as facts
 from .. import templates
 from ..grounding import (
+    CHANGE_NOTE,
     CONDITION_RULE,
+    USER_CHANGE,
     from_title,
     restates_verdict,
+    unsupported_change,
     unsupported_uncited,
     verdict_conflict,
     weak_citation,
@@ -1789,8 +1792,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 ranges = facts.range_facts(s.get("question", ""), texts)
         sources = fit_sources(system, ask(s), sources)
         computed = "\n계산 결과(그대로 믿고 반대로 말하지 않는다. 다른 조건은 원문으로 따로 본다): " + " ".join(f.line for f in ranges) if ranges else ""
+        change_note = CHANGE_NOTE if single_fix and USER_CHANGE.search(s.get("question", "")) else ""
         messages = [{"role": "system", "content": system},
-                    {"role": "user", "content": f"<sources>{json.dumps(sources, ensure_ascii=False)}</sources>{computed}\n질문: {ask(s)}"}]
+                    {"role": "user", "content": f"<sources>{json.dumps(sources, ensure_ascii=False)}</sources>{computed}{change_note}\n질문: {ask(s)}"}]
         try:
             # 공고 질의 답변은 기본 9B로(2026-12-18 팀장 결정, 선택지 A: 파인튜닝 LoRA의 거절 약화). config/models.yaml answer_notice
             with llm_call_context(purpose="notice_answer_generate", agent="notice_qa",
@@ -1858,7 +1862,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     unsupported.append(sent)  # 숨은 지시를 그대로 옮긴 문장(2026-12-23): 근거 있는 문장으로 세지 않는다
                     return None
                 if single_fix and grounding_check:
-                    if absence_conclusion(sent) or (answer_facts and wh_only and ABSENCE_ANY.search(_plain(sent)) and YES_NO_LEAD.search(_plain(sent))) or unsupported_free(sent, [*src_text.values(), *titles]):
+                    if absence_conclusion(sent) or (answer_facts and wh_only and ABSENCE_ANY.search(_plain(sent)) and YES_NO_LEAD.search(_plain(sent))) or unsupported_free(sent, [*src_text.values(), *titles]) or (change_note and unsupported_change(sent, [*src_text.values(), *titles])):
                         if not shown and one_question:
                             return "silence"
                         unsupported.append(sent)

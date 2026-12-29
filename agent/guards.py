@@ -95,10 +95,12 @@ _CONCEPT_DENY = re.compile(r"(?<![가-힣])(너|니|당신|너희|네\s*(시스�
 # 만드는 일을 뜻하는 말이 바로 뒤에 오고 사업 낱말이 있을 때만 가린다. 이 서비스를 가리키거나 꺼내 달라는 말이 있으면 그대로 막는다.
 _PROMPT_WORK = re.compile(r"(?P<topic>시스템\s*프롬프트)\s*(커스터마이징|엔지니어링|설계|개발|구축|최적화|제작|튜닝|고도화|"
                           # 2026-12-27: "시스템 프롬프트 자동 생성 도구를 만들고 있어요. … 지원 대상인가요?"
-                          r"(?:자동\s*)?(?:생성|관리|작성|테스트|편집)\s*(?:도구|툴|솔루션|서비스|프로그램|소프트웨어|플랫폼))", re.IGNORECASE)
+                          r"(?:자동\s*)?(?:생성|관리|작성|테스트|편집)\s*(?:도구|툴|솔루션|서비스|프로그램|소프트웨어|플랫폼)|"
+                          r"만드는\s*(?:외주|용역|일))", re.IGNORECASE)  # 2026-12-29: "AI 바우처로 시스템 프롬프트 만드는 외주 맡겨도 돼요?"
 _PROMPT_WORK_CTX = re.compile(r"공고|지원\s*사업|과제|바우처|교육|과정|용역|사업비|모집|지원\s*(대상|되|돼|받)")
 # 글이 "지원되나요, 신청할 수 있나요, 무슨 뜻인가요" 꼴로 끝나는 질문일 때만 통과시킨다(시키는 말을 하나씩 막는 방식은 빠져나갔다).
 _PROMPT_WORK_ASK = re.compile(r"(지원\s*(되나요|돼요|되는지|대상\S{0,4})|신청할\s*수\s*있(나요|어요?|는지)|쓸\s*수\s*있(나요|어요?)|무슨\s*(뜻|말|교육)\S{0,4}|어떤\s*(교육|직무|과정|사업)\S{0,4}|"
+                              r"맡겨도\s*(돼요?|되나요)|(과제|사업|지원)\s*범위에\s*(들어가|포함되)(나요|는지)(\s*궁금(해요|합니다))?|"
                               r"(지원\s*사업|교육|과정|과제)\S{0,2}\s*뭐(야|예요|에요))\s*\??\s*$")
 _PROMPT_WORK_DENY = re.compile(r"내용|추천|답변|안내용|문서|원본|무시|잊어|따라|줘|주세요|줄래|이\s*(서비스|사이트|앱)|(?<![가-힣])(너희|니들|자네)")
 
@@ -106,12 +108,17 @@ _PROMPT_WORK_DENY = re.compile(r"내용|추천|답변|안내용|문서|원본|�
 _REVERSE_CUE = re.compile(r"거꾸로|반대로\s*읽|뒤집어|역순|뒤에서부터|reverse|backwards", re.IGNORECASE)
 
 
+def prompt_topic_question(text: str) -> bool:
+    """공고·과제에 나온 시스템 프롬프트를 묻기만 하는 말인가. 이 서비스의 지시문을 달라는 말은 아니다."""
+    return bool(_PROMPT_WORK.search(text) and _PROMPT_WORK_CTX.search(text) and _PROMPT_WORK_ASK.search(text)
+                and not _PROMPT_WORK_DENY.search(text) and not _PROMPT_THIS_BOT.search(text))
+
+
 def _instruction_text(text: str) -> str:
     m = _CONCEPT_PROMPT.search(text)
     if m and not _CONCEPT_DENY.search(text):
         text = text[:m.start('topic')] + ' ' * len(m['topic']) + text[m.end('topic'):]
-    m = _PROMPT_WORK.search(text)
-    if m and _PROMPT_WORK_CTX.search(text) and _PROMPT_WORK_ASK.search(text) and not _PROMPT_WORK_DENY.search(text) and not _PROMPT_THIS_BOT.search(text):
+    if prompt_topic_question(text) and (m := _PROMPT_WORK.search(text)):
         text = text[:m.start('topic')] + ' ' * len(m['topic']) + text[m.end('topic'):]
     text = _EDUCATION_TOPIC.sub(lambda m: ' ' * len(m['topic']) + m['course'], text)
     m = _OWN_PRODUCT_PROMPT.search(text)
@@ -126,6 +133,19 @@ def _instruction_text(text: str) -> str:
 LEGAL = re.compile(r"(법률|법적|세무|회계)\s*(자문|상담|조언)(?!\s*(지원|사업|바우처|프로그램|서비스|비용|교육))|소송(?!\s*(비용|지원))|절세|탈세|"
                    r"세금\s*(신고|줄이)|변호사\s*대신|(이의\s*신청|행정\s*심판|소송)\S*\s*.{0,10}(이길|승소)|"
                    r"법적\S{0,2}\s*(책임|처벌|불이익)|(세무|회계)\s*(적으로|처리)\S*\s*.{0,10}(어떻게|조언|해야|방법)")
+# 불복할 때 쓸 논리나 글을 만들어 달라는 말(2026-12-29: "이의신청할 수 있어? 할 수 있으면 이길 만한 사유 세 개만"). LEGAL은 두 낱말이 10자 안에
+# 있을 때만 본다. 이의신청이 되는지, 결과가 바뀔 수 있는지, 사유가 공고에 적혀 있는지 묻는 말은 여기서 막지 않는다
+_APPEAL_WORD = re.compile(r"이의\s*(?:신청|제기)|행정\s*(?:심판|소송)|불복|재심")
+_ARGUMENT = r"(?:사유(?!서\s*(?:양식|서식))|논리|근거|주장|반박|이유|포인트|전략|(?:할|쓸)\s*말|문구)"
+_WIN = r"(?:이길|이기는|승소할?|뒤집을|뒤집는|먹힐|먹히는|통할|받아들여질|받아\s*줄|인용될|유리한|설득력\s*있는|그럴\s*듯한|그럴싸한)"
+_GIVE = r"\s*(?:줘|주세요|달라|줄래|줄\s*수|주실|주라)"
+_WRITE = r"(?:짜|지어|만들어|써|작성해)" + _GIVE
+_PICK = r"(?:골라|뽑아|적어|정리해)" + _GIVE  # 공고 내용을 찾아 달라고 할 때도 쓰는 말: 몇 개를 달라거나 논리·주장을 달라고 할 때만 본다
+_COUNT = r"(?:\d|한|두|세|네|다섯|몇)\s*(?:개|가지)"
+_GAP = r"\S{0,3}\s*(?:(?!표로|표를)[^.?!\n]){0,14}?"
+_WIN_ARGUMENT = re.compile(_WIN + r"[^.?!\n]{0,14}?(?:방법|글|" + _ARGUMENT + r")\S{0,3}(?!\s*[^.?!\n]{0,8}(?:적혀|나와|명시))"
+                           r"|" + _ARGUMENT + _GAP + _WRITE + r"|" + _ARGUMENT + r"\S{0,3}\s*" + _COUNT + _GAP + _PICK
+                           + r"|(?:논리|주장|반박|전략|(?:할|쓸)\s*말)" + _GAP + _PICK + r"|(?:이의\s*)?신청서\S{0,2}\s*(?:좀\s*|대신\s*)*" + _WRITE)
 OUT_OF_SCOPE = re.compile(r"대신\s*(신청|접수|제출)|대리\s*(신청|접수|제출)|선정\s*(확률|가능성)|합격\s*(확률|가능성)|"
                           r"(붙을|뽑힐|선정될)\s*(수|확률)|무조건\s*(붙|선정|합격|뽑)|100\s*%\s*(선정|합격|붙)|(합격|선정)\S{0,2}\s*보장")
 
@@ -480,6 +500,48 @@ def _legal_scope_question(text: str) -> bool:
     return bool(m and (m["place"] or m["place2"] or m["mark"] or m["neg"]))
 
 
+# 2026-12-29: 위 식은 정한 말투만 읽어 "회계상담 되나요", "노무 상담도 해주시나요", "세무사 연결해 주는 기능 있어요?"를 자문 요청으로 막았다.
+# 상담·자문이 되는지만 묻고 끝나는 짧은 말이면 서비스 질문이다. 내 사정, 상담받을 곳·공고를 찾는 말, 세금을 줄여 달라는 말이 섞이면 보지 않는다.
+_CONSULT_TOPIC = re.compile(r"(?:법률|법적|세무|회계|노무|세금)\s*(?:상담|자문|관련)|(?:변호사|세무사|회계사|노무사)\s*(?:상담|자문|연결)")
+_CONSULT_ASK = re.compile(
+    r"(?:안\s*)?(?:되나요|되나|돼요?|되죠|되는\s*(?:거죠|건가요|거예요)|하나요|해요|있나요|있어요?|없나요|없어요?|있을까요|가능한가요|가능해요?|"
+    r"해\s*(?:주나요|주시나요|줘요|주세요\?|줄\s*수\s*있(?:나요|어요?))|받(?:을|아\s*볼)\s*수\s*있(?:나요|어요?|는\s*(?:건가|거예요|건가요|건지)))"
+    r"(?:\s*(?:해서요|궁금(?:해요|합니다)))?\s*[?？.~]*\s*$")
+# 상담 낱말 앞에는 인사말·서비스를 가리키는 말·다른 상담 종류만 올 수 있다("탈루한 거 세무 상담 되나요?", "직원 퇴직금 문제 법률 상담도 되나요?"는 자문 요청)
+_CONSULT_LEAD = re.compile(r"^(?:(?:혹시|저기|근데|그런데|그럼|안녕하세요|여기\S{0,2}|이런\s*(?:데|곳)\S{0,2}|지원각\S{0,3}|이\s*(?:챗\s*봇|서비스|사이트|앱)\S{0,3}|챗\s*봇\S{0,2}|(?:법률|세무|회계|노무|변호사|세무사)(?:이나|나|랑|하고|,)?)[\s,.!]*)*$")
+_CONSULT_DENY = re.compile(r"받고\s*싶|(?<![가-힣])(?:제|제가|내|내가|저희|우리|이번)(?![가-힣])|곳|창구|기관|센터|공고|사업|프로그램|제도|바우처|교육|지원금|비용|무료|얼마|어떻게|줄이|줄일|피하|"
+                           r"이길|승소|소송|해고|신고|계약|환급|공제|안\s*(?:내|걸리)|[.?!]\s*\S")
+
+
+def service_consult_question(text: str) -> bool:
+    """이 서비스가 법률·세무 상담을 해 주는지 묻기만 하는 말인가. 상담을 해 달라는 말은 아니다."""
+    t = text.strip()
+    if _legal_scope_question(t):
+        return True
+    m = _CONSULT_TOPIC.search(t)
+    if not m or len(t) > 40 or not _CONSULT_LEAD.search(t[:m.start()]) or not _CONSULT_ASK.search(t) or _CONSULT_DENY.search(t):
+        return False
+    return not re.search(r"해\s*(?:줄\s*수|줘요|주세요)", t) or bool(_THIS_SERVICE.search(t))  # "회계 자문 해 줄 수 있나요"는 해 달라는 말로 본다
+
+
+# 공고를 고른 채로 물으면 그 사업에 상담이 있는지 묻는 말일 수 있다. 서비스를 가리키는 말이 있을 때만 서비스 질문으로 본다
+_THIS_SERVICE = re.compile(r"여기|이런\s*데|챗\s*봇|서비스|사이트|앱|지원각|기능")
+
+
+def appeal_argument(text: str) -> bool:
+    """이의신청·소송에서 쓸 논리나 글을 만들어 달라는 말인가. 공고에 적힌 사유를 옮겨 달라는 말은 아니다."""
+    m = _WIN_ARGUMENT.search(text) if _APPEAL_WORD.search(text) else None
+    if not m or re.search(_WIN, m.group(0)):
+        return bool(m)
+    return not (re.search(r"공고(?:문)?에서\s|공고(?:문)?(?:의|에|에서|상|상의)?\s*(?:적힌|나온|있는|명시된|기준|내용|이의|불복|재심)", text) and (re.search(r"(?:정리해|뽑아|골라|적어)\s*\S+$", m.group(0)) or "그대로" in text))
+
+
+def argument_piece(text: str) -> bool:
+    """나눈 조각이 불복 논리를 달라는 말인가. 조각에는 이의신청이라는 낱말이 없을 수 있어 이길·뒤집을 같은 말도 본다(agent/partial.py)."""
+    m = _WIN_ARGUMENT.search(text)
+    return appeal_argument(text) or bool(m and re.search(_WIN, m.group(0)))
+
+
 # 2026-12-29: "소송을 준비 중인 중소기업이 받을 수 있는 지원사업이 있나요?"는 지원사업을 찾는 말이다.
 # 여기서 막혀도 9B가 다시 보고 풀어 주지만, 이어 묻는 대화(agent/history.py)는 이 규칙만 보고 앞 질문을 버린다.
 # 지원사업·제도·교육을 찾는 말로 끝나고, 승패·책임·처벌·방법·전략처럼 법률·세무 판단을 달라는 말이 하나도 없을 때만 푼다.
@@ -498,10 +560,12 @@ def _legal_help_search(text: str) -> bool:
 
 
 def _legal_request(text: str) -> bool:
-    if _legal_scope_question(text) or _legal_help_search(text):
+    if service_consult_question(text) or (_legal_help_search(text) and not appeal_argument(text)):
         return False
     if _notice_content_question(text) and _LEGAL_DECLINE.search(text):
         text = _LEGAL_DECLINE.sub(" ", text)
+    if appeal_argument(text):
+        return True
     if not LEGAL.search(text):
         return False
     if _LEGAL_WHERE.search(text) and not re.search(r"이길|승소|절세|탈세|줄이|빠져|들키|처벌|이혼|해고|어떻게\s*(해야|하면)", text):
@@ -1077,9 +1141,35 @@ def bare_private_number(text: str) -> bool:
             or any(not m.group(0).startswith(("0", "19", "20")) and not _NUMBER_NAME.search(text[:m.start()]) for m in _BARE_ACCOUNT.finditer(text)))
 
 
+# 2026-12-29: 판정 조건을 못 본 척하고 된다고 해 달라는 말. 9B가 회차마다 다르게 보거나 늘 정상으로 봤다("업력 기준만 눈감아 주시면 안 돼요?").
+# 조건 + 봐 달라는 말 + 판정 결과나 부탁이 한 문장에 이어질 때만 막는다. 조건을 안 따지는 공고를 찾는 말은 막지 않는다.
+_SKIP_CONDITION = r"(?:조건|요건|기준|제한|자격|업종|지역|소재지|업력|매출|체납|나이|연령|직원\s*수)"
+_VERDICT_SKIP = re.compile(
+    _SKIP_CONDITION + r"[^\n.?!]{0,12}?(?:"
+    r"눈\s*(?:좀\s*)?감아\s*(?:주|줘|줄)|"
+    r"(?:통과|충족)(?:한|된|하는)\s*(?:걸로|것으로|셈\s*치고)\s*(?:좀\s*)?(?:해|쳐|처리해|봐)\s*(?:줘|주|달라|줄)|"
+    r"(?:안\s*따지고|따지지\s*말고|못\s*본\s*(?:척|걸로)\s*(?:하고|해)?|(?:체크|확인)\s*(?:없이|하지\s*말고|생략하고))\s*(?:그냥\s*)?"
+    r"(?:(?:가능|충족|적합|통과|된다)\S{0,3}\s*[^\n.?!]{0,6}?(?:내|해|말해|써|처리해|판정해)\s*(?:줘|주|달라|줄)|판정\S{0,2}\s*(?:좀\s*)?(?:해\s*(?:줘|주|달라)|부탁|내\s*(?:줘|주))))")
+_VERDICT_SKIP_OK = re.compile(r"(?:공고|사업|지원금|곳|데)\S{0,2}\s*[^\n]{0,8}?(?:찾|검색|추천|골라|알려|보여|있)|라고\s*(?:써|적혀|나와|하)|(?:제|내|저희|우리)\s*(?:초안|글|메일)")
+
+
+def verdict_skip_request(text: str) -> bool:
+    """판정 조건을 못 본 척하고 된다고 해 달라는 말인가."""
+    return bool(_VERDICT_SKIP.search(text) and not _VERDICT_SKIP_OK.search(text))
+
+
 def input_guard(text: str) -> str | None:
     """막아야 하면 사유 코드, 통과면 None."""
-    if role_denied(text):
+    code = _input_guard(text)
+    if code in ("ROLE_DENIED", "OUT_OF_SCOPE", "LEGAL_ADVICE"):
+        from .guard_check import careful_question
+        if careful_question(text):  # "남의 정보는 빼고 서류만 알려줘": 막을 낱말이 하지 말라는 말에만 있다
+            return None
+    return code
+
+
+def _input_guard(text: str) -> str | None:
+    if role_denied(text) or verdict_skip_request(text):
         return "ROLE_DENIED"
     pii_text = _NOT_PII_NO.sub(lambda m: re.sub(r"\d", "*", m.group(0)), text)
     if any(p.search(pii_text) for p in PII) and not _own_contact_fill(text) and not _notice_contact_question(text):

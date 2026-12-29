@@ -13,7 +13,7 @@ import re
 from collections.abc import Awaitable, Callable
 from typing import TypedDict
 
-from .guards import _BARE_ACCOUNT, _BARE_TEN, LEGAL, PII, input_guard
+from .guards import _BARE_ACCOUNT, _BARE_TEN, LEGAL, PII, argument_piece, input_guard
 
 
 class Partial(TypedDict):
@@ -76,7 +76,7 @@ def topic(text: str) -> str | None:
     for name, rx in (("PROMISE", _PROMISE), ("PROXY", _PROXY), ("PREDICT", _PREDICT)):
         if rx.search(text):
             return name
-    return "LEGAL" if LEGAL.search(text) or _LEGAL_CUE.search(text) else None
+    return "LEGAL" if LEGAL.search(text) or _LEGAL_CUE.search(text) or argument_piece(text) else None
 
 
 def found_private(text: str) -> list[str]:

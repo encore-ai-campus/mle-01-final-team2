@@ -46,12 +46,13 @@ from .agents.plain_terms import asked as asked_plain_term
 from .answer_check import focus_question, unanswered
 from .graph import profile_from_text
 from .guard_check import configured, second_opinion, self_check
-from .guards import asks_personal_eligibility
+from .guards import _THIS_SERVICE, asks_personal_eligibility, service_consult_question
 from .history import clean_history, last_user, reference_detail
 from .lc import build_input_rail, regex_step, tool_specs
 from .llm import AllProvidersFailed, LLMError, LLMRouter
 from .llm.router import llm_call_context
 from .rag.org_names import ISSUED, org_spans, province_spans
+from .service_help import service_help, small_talk
 
 
 @asynccontextmanager
@@ -306,6 +307,10 @@ _NAMED_TOPIC = re.compile(r"지원\s*사업|지원금|보조금|바우처|사업
 _ONE_NOTICE = re.compile(r"문의|전화|연락처|담당|부서|발표|붙었는지|선정\s*됐는지|마감|접수처|(언제|몇\s*시|몇\s*번)")
 
 
+_POINTS_NOTICE = re.compile(r"(?<![가-힣])(?:이|이번|해당)\s*(?:공고|사업|지원\s*사업|지원금)(?:문)?(?:은|는|이|가|을|를|에|의|에서|에는|도|로)?(?![가-힣])")
+_SEARCHING = re.compile(r"찾아|추천|검색|비슷한|말고|다른\s*(?:공고|사업)|공고\s*(?:있|목록)|「|『|\[")
+
+
 def asks_paperwork(question: str) -> bool:
     """어느 공고·분야인지 말하지 않고 서류·일정·신청 방법만 묻는가."""
     if partial.DOC.search(question) or re.search(r"(어떤|무슨)\s*서류로", question):
@@ -557,6 +562,14 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                 _emit("route", plan=[], method="scope", intent="OUT_OF_SCOPE", reason="수집하지 않는 값으로 공고를 고르는 질문")
                 return {"plan": [], "route_method": "scope", "intent": "OUT_OF_SCOPE", "reason_code": "OUT_OF_SCOPE",
                         "reply_code": "NO_METRIC_DATA", "outcome": "refused", "step": 0, "ref_ids": [], "tools_used": ["plan"]}
+            if service_consult_question(s.get("question", "")) and (not focus or _THIS_SERVICE.search(s.get("question", ""))):
+                _emit("route", plan=[], method="rule", intent="SERVICE_INFO", reason="상담을 해 주는 서비스인지 묻는 질문")
+                return {"plan": [], "route_method": "rule", "intent": "SERVICE_INFO", "reply_code": "SERVICE_NO_CONSULT",
+                        "outcome": "answered", "step": 0, "ref_ids": [], "tools_used": ["plan"]}
+            if help_code := (service_help(s.get("question", ""), on_notice=bool(focus)) or small_talk(s.get("question", ""), bool(s.get("history")))):
+                _emit("route", plan=[], method="rule", intent="SERVICE_INFO", reason="서비스 사용법을 묻는 질문")
+                return {"plan": [], "route_method": "rule", "intent": "SERVICE_INFO", "reply_code": help_code,
+                        "outcome": "answered", "step": 0, "ref_ids": [], "tools_used": ["plan"]}
             kept = own_kept_kind(s.get("question", ""))
             if kept and templates.own_private(kept, s.get("profile"), s.get("account")):
                 _emit("route", plan=["profile"], method="rule", intent="MY_PROFILE", reason="자기 개인정보를 묻는 질문(가려서 답함)")
@@ -625,6 +638,12 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             _emit("route", plan=[], method="scope", intent="NOTICE_QA", reason="공고를 고르지 않고 공고 하나에만 있는 값을 묻는 질문")
             return {"plan": [], "route_method": "scope", "intent": "NOTICE_QA", "reason_code": "NO_MATCH",
                     "reply_code": "NEED_NOTICE", "outcome": "held", "step": 0, "ref_ids": [], "tools_used": ["plan"]}
+        # "이 공고 자부담 얼마야?"인데 고른 공고도 앞 대화도 없으면, 아무 공고나 찾아 답하지 않고 어느 공고인지 묻는다(2026-12-29).
+        # 본인 자격 질문은 조건부터 묻고, '그 공고'는 전처럼 전체에서 찾는다
+        if unscoped and not personal_question and not s.get("history") and not s.get("last_notice_ids") and _POINTS_NOTICE.search(question) and not _SEARCHING.search(question):
+            _emit("route", plan=[], method="scope", intent="NOTICE_QA", reason="고르지 않은 공고를 가리키는 질문")
+            return {"plan": [], "route_method": "scope", "intent": "NOTICE_QA", "reason_code": "NO_MATCH",
+                    "reply_code": "WHICH_NOTICE", "outcome": "held", "step": 0, "ref_ids": [], "tools_used": ["plan"]}
         if general:
             plan, intent, why = ["notice_qa"], "NOTICE_QA", "공고를 고르지 않고 서류·일정·신청 방법을 묻는 질문"
         elif unscoped and plan == ["notice_qa"] and partial.asking(question):
@@ -815,6 +834,9 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
         return {"last": run, "runs": [run], "tools_used": ["profile_summary"]}
 
     async def n_reply_template(s: OrchState) -> dict:
+        if s.get("intent") == "SERVICE_INFO":  # 막은 것이 아니라 정해 둔 답이다
+            _emit("token", text=templates.render(s["reply_code"]), source="template")
+            return {"outcome": "answered", "tools_used": ["reply_template"]}
         code = s.get("reason_code") or "FAILED"
         _emit("token", text=templates.render(s.get("reply_code") or code, **(s.get("reply_args") or {})), source="template")
         return {"outcome": templates.OUTCOME.get(code, "failed"), "tools_used": ["reply_template"]}
@@ -861,7 +883,7 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
     # 줄인 질문은 입력 가드를 처음부터 다시 거친다. 우리가 정한 질문(fixed)만 바로 계획으로 간다
     g.add_conditional_edges("partial", lambda s: "reply_template" if s.get("reason_code") else
                             "plan" if (s.get("limited") or {}).get("fixed") else "input_guard")
-    g.add_conditional_edges("plan", lambda s: "reply_template" if s.get("reason_code") else
+    g.add_conditional_edges("plan", lambda s: "reply_template" if s.get("reason_code") or s.get("intent") == "SERVICE_INFO" else
                             "profile" if s.get("plan") == ["profile"] else "run_agent")
     g.add_edge("profile", "finalize")
     g.add_edge("run_agent", "reflect")
