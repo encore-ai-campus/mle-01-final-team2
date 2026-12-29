@@ -97,11 +97,20 @@ from ..guards import (
 )
 from ..history import contextual_query
 from ..llm import AllProvidersFailed, LLMError, LLMRouter
+from ..llm.router import llm_call_context
 from ..notice_scan import remove_orders, scanned_orders
 from ..partial import DOC
 from ..rag import graph_facts
 from ..rag.rerank import RERANK_POOL, rerank_hits
-from .notice_brief import SUPPORT_ASK, amount_excerpt, brief_kinds, content_question, documents_excerpt, form_files_text, method_excerpt
+from .notice_brief import (
+    SUPPORT_ASK,
+    amount_excerpt,
+    brief_kinds,
+    content_question,
+    documents_excerpt,
+    form_files_text,
+    method_excerpt,
+)
 
 log = logging.getLogger(__name__)
 PROMPT_VERSION = "notice-qa-v0.4"  # v0.2(2026-11-30): 예·아니요 결론 먼저, 묻는 것만, 거절은 링크 안내형(사람 검수 피드백)
@@ -1277,7 +1286,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         new = None
         if router is not None:
             try:
-                c = await router.generate("route", [{"role": "system", "content": REWRITE_SYSTEM}, {"role": "user", "content": qc}])
+                with llm_call_context(purpose="qa_query_rewrite", agent="notice_qa",
+                                      call_site="notice_qa.n_rewrite"):
+                    c = await router.generate("route", [{"role": "system", "content": REWRITE_SYSTEM}, {"role": "user", "content": qc}])
                 lines = (c.text or "").strip().splitlines()
                 new = lines[0].strip(' "\'') if lines else None
             except (AllProvidersFailed, LLMError):
@@ -1325,7 +1336,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         expected = {f"c{i}" for i in range(len(hits))}
 
         async def _vote() -> dict[str, str]:
-            c = await router.generate("route", messages, schema=GradeOut)
+            with llm_call_context(purpose="qa_evidence_grade", agent="notice_qa",
+                                  call_site="notice_qa.n_grade_v2.vote"):
+                c = await router.generate("route", messages, schema=GradeOut)
             if not isinstance(c.parsed, GradeOut):
                 raise LLMError("grade: missing structured output")
             labels = {it.id: it.label for it in c.parsed.items}
@@ -1784,7 +1797,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     {"role": "user", "content": f"<sources>{json.dumps(sources, ensure_ascii=False)}</sources>{computed}{change_note}\n질문: {ask(s)}"}]
         try:
             # 공고 질의 답변은 기본 9B로(2026-12-18 팀장 결정, 선택지 A: 파인튜닝 LoRA의 거절 약화). config/models.yaml answer_notice
-            h = await router.open_stream("answer_notice", messages)
+            with llm_call_context(purpose="notice_answer_generate", agent="notice_qa",
+                                  call_site="notice_qa.n_answer.open_stream"):
+                h = await router.open_stream("answer_notice", messages)
         except (AllProvidersFailed, LLMError) as e:
             return _extractive(s, type(e).__name__)
         queue: deque[tuple[str, asyncio.Task | None]] = deque()

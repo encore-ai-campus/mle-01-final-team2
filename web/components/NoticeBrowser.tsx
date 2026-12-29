@@ -259,7 +259,7 @@ export default function NoticeBrowser() {
                 {n.is_open ? n.deadline ? <DdayBadge deadline={n.deadline} dDay={n.d_day} /> : <span className="dday later">상시·미정</span> : <span className="badge UNSATISFIED">마감</span>}
                 <SaveStar
                   compact
-                  notice={{ notice_id: n.notice_id, title: n.title, deadline: n.deadline, source: n.source_system, organization: n.organization }}
+                  notice={{ notice_id: n.notice_id, title: n.title, deadline: n.deadline, source: n.source_system, organization: n.organization, detail_url: n.detail_url }}
                 />
               </span>
             </div>

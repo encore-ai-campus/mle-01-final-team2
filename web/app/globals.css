@@ -580,10 +580,26 @@ details.more-fields[open] > summary { margin-bottom: 4px; }
   .table-wrap .report-list td:nth-child(4) { white-space: normal; min-width: 200px; }
 }
 /* 공고 상세 '한눈에 보기' */
-.glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 16px; margin: 0; }
-.glance > div { border-top: 1px solid var(--line); padding: 6px 0 2px; }
+.at-a-glance > h2 { margin-top: 0; }
+.glance-overview { margin: 0; }
+.glance-purpose { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-soft); padding: 10px 12px; margin-bottom: 10px; }
+.glance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; }
+.glance > div { min-width: 0; border-top: 1px solid var(--line); padding: 7px 0 3px; }
 .glance dt { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; }
-.glance dd { margin: 2px 0 0; font-weight: 500; }
+.glance .glance-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.glance-status { flex: 0 0 auto; white-space: nowrap; font-size: 10px; font-weight: 600; color: var(--muted); }
+.glance-status.found, .glance-status.structured { color: var(--accent); }
+.glance-status.attachment_unavailable { color: var(--warn); }
+.glance dd { min-width: 0; margin: 3px 0 0; font-weight: 500; overflow-wrap: anywhere; }
+.glance-evidence + .glance-evidence { margin-top: 8px; }
+.glance-amount-kind { display: inline-flex; margin-bottom: 4px; padding: 2px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 10px; line-height: 1.35; }
+.glance-amount-kind.needs-confirmation { color: var(--warn); border-color: var(--warn-line); }
+.glance-note { margin: 0 0 6px; color: var(--muted); font-size: var(--fs-xs); }
+.glance-evidence p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; margin: 0; font-weight: 500; }
+.glance-source { border: 0; padding: 2px 0 0; background: transparent; color: var(--accent); font: inherit; font-size: var(--fs-xs); text-align: left; cursor: pointer; }
+.glance-date-value { display: inline-flex; align-items: center; flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
+.glance-docs { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 0; margin: 0 0 4px; list-style: none; }
+.glance-attachment-note { margin: 10px 0 0; color: var(--warn); font-size: var(--fs-xs); }
 
 /* 마이페이지 */
 .my-page > h2 { margin-top: 24px; padding-bottom: 8px; border-bottom: 1px solid var(--line-strong); font-family: var(--serif); font-size: var(--fs-xl); font-weight: 700; }
@@ -844,6 +860,7 @@ a.stat-card.urgent .stat-card-num { color: var(--bad); }
 .hg-info-kind { font-size: 12px; font-weight: 700; }
 .hg-help { font-size: 13px; margin-top: 8px; }
 @media (max-width: 640px) {
+  .glance { grid-template-columns: minmax(0, 1fr); }
   .hg-chip { padding: 4px 9px; font-size: 12px; }
   .hg-info { right: 54px; max-width: none; }
 }
@@ -902,10 +919,10 @@ a.stat-card.urgent .stat-card-num { color: var(--bad); }
 .checklist > strong { color: var(--text); }
 .check-kind { border-color: var(--line-strong); color: var(--text-2); background: var(--panel); }
 .view-switch button.on, .view-switch button.on:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent-line); }
-/* 한눈에 보기: 다섯 칸이 한 줄에 들어가게(4+1로 어긋나지 않게), 어림값 설명은 값 아래 작은 글씨로 */
-.glance { grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); }
-.glance dd { font-weight: 600; }
-.glance-note { display: block; font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
+/* 한눈에 보기: 넓은 화면 2열, 작은 화면 1열 */
+.glance { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.glance dd { font-weight: 500; }
+@media (max-width: 640px) { .glance { grid-template-columns: minmax(0, 1fr); } }
 
 /* 마이페이지 로그인 안내(로그인 전) */
 .login-gate ul { margin: 8px 0 12px; padding-left: 20px; color: var(--text-2); line-height: 1.8; }

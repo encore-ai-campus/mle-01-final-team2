@@ -187,13 +187,25 @@ def test_either_head_office_or_site_asks(text):
     assert verdict(text, t, "부산광역시") == "충족"
 
 
+@pytest.mark.parametrize("quote", ["공장이 부산광역시에 소재한 기업", "부산광역시 관내 공장이 있는 기업", "부산광역시에 지점을 둔 기업", "부산광역시에 본점 또는 주사업장이 있는 기업", "본사 또는 주된 사업장의 소재지가 부산광역시인 기업"])
+def test_local_plant_alone_asks(quote):
+    """공장·지점이나 주사업장이 그 지역에 있으면 되는 공고는 본사 소재지만 보고 탈락시키지 않는다(2026-12-29)."""
+    t = table([c("region", quote, ["부산광역시"])])
+    assert verdict(quote, t, "서울특별시") == "확인필요" and verdict(quote, t, "부산광역시") == "충족"
+
+
+@pytest.mark.parametrize("quote", ["본사 및 공장이 부산광역시에 소재한 기업", "본사와 공장이 부산광역시에 소재한 기업", "부산광역시에 공장이 없는 기업", "공장을 부산광역시로 이전할 예정인 기업", "공장등록을 마친 부산광역시 소재 기업", "본점 또는 주사업장이 부산광역시에 모두 있는 기업"])
+def test_plant_rule_leaves_other_wordings_alone(quote):
+    assert verdict(quote, table([c("region", quote, ["부산광역시"])]), "서울특별시") == "미충족"
+
+
 def test_local_site_exception_does_not_excuse_business_age():
     text = BRANCH[0] + ". 업력 7년 이하"
     t = table([c("region", "강원특별자치도", ["강원특별자치도"]), c("business_age_years", "업력 7년 이하", high=7)])
     assert verdict(text, t, "서울특별시", business_age_years=12) == "미충족"
 
 
-@pytest.mark.parametrize("text", ["부산광역시 소재 기업. 본사가 타 지역인 경우 지점이 있어도 제외", "부산광역시에 본사 및 공장이 있는 기업", "부산광역시에 본사 또는 주사업장이 있는 기업",
+@pytest.mark.parametrize("text", ["부산광역시 소재 기업. 본사가 타 지역인 경우 지점이 있어도 제외", "부산광역시에 본사 및 공장이 있는 기업", "부산광역시에 본사 또는 주사무소가 있는 기업", "부산광역시에 사업장이 있는 기업",
                                   "부산광역시에 본사, 공장이 모두 있는 기업", "본사, 공장 두 곳이 부산광역시에 소재한 기업", "본사, 공장이 부산광역시에 모두 소재한 기업",
                                   "본사와 공장 중 1개 이상을 부산광역시에 이전할 예정인 기업", "부산광역시 소재 기업. 제출 서류: 본사 또는 공장의 부산광역시 소재 증명", "본사/지점을 부산광역시에 이전/설립 예정인 기업",
                                   "부산광역시 소재 기업. 제출 서류: 본사 또는 공장 사진", "부산광역시 소재 기업 제출서류 본사 또는 공장 사진", "부산광역시 소재 기업으로 신청일 현재 정상 영업 중인 중소기업이어야 함. 제출 서류: 본사 또는 공장 사진",
@@ -314,3 +326,51 @@ def test_a_track_without_industry_is_enough():
 def test_industry_rule_can_be_turned_off(monkeypatch):
     monkeypatch.setenv("INDUSTRY_UNKNOWN", "basic")
     assert verdict("부산광역시 소재 기업. " + MAKER, table([BUSAN, c("other", MAKER)])) == "기본충족"
+
+
+# 신청 대상이 아닌 갈래(2026-12-29): 그 갈래만으로는 통과시키지 않고 확인 필요로 둔다
+def test_a_route_note_is_not_an_applicant_track():
+    """'해외영상물은 한국 서비스업체를 통해 신청'이 조건 없는 갈래로 읽혀 모든 기업이 통과했다."""
+    text = "제조업을 영위하는 중소기업. 해외 제품은 국내 대행사를 통해 신청"
+    t = table(tracks=[[c("other", MAKER)], [c("other", "해외 제품은 국내 대행사를 통해 신청", when="formality")]])
+    assert verdict(text, t) == "확인필요"
+    assert verdict(text, t, industry_sectors=["제조업"]) == "기본충족"  # 진짜 신청 대상에 들면 그대로 통과한다
+
+
+@pytest.mark.parametrize("quote", ["마을", "농업인단체", "주민자치회", "학교, 공공기관", "「고등교육법」 제2조에 따른 학교", "「부가가치세법」제2조제3호에 따른 사업자에 해당되지 않으나 배출시설을 운영하는 자"])
+def test_a_firm_does_not_pass_as_a_village_or_a_school(quote):
+    text = f"부산광역시 소재. {MAKER} 또는 {quote}"
+    t = table([BUSAN], [[c("other", MAKER)], [c("other", quote)]])
+    assert verdict(text, t) == "확인필요"
+    assert verdict(text, t, "대구광역시") == "미충족"
+    assert verdict(text, t, industry_sectors=["제조업"]) == "기본충족"
+
+
+@pytest.mark.parametrize("quote", ["마을기업", "농업인", "대학 창업기업", "학교 급식 납품 실적이 있는 기업", "공공기관 납품 실적 보유"])
+def test_firm_wording_near_those_names_still_passes(quote):
+    text = f"부산광역시 소재. {MAKER} 또는 {quote}"
+    assert not at.NOT_FIRM.fullmatch(quote) and not at.NOT_BUSINESS.search(quote)
+    if quote != "농업인":  # 농업인은 업종 규칙이 따로 본다
+        assert verdict(text, table([BUSAN], [[c("other", MAKER)], [c("other", quote)]])) == "기본충족"
+
+
+def test_tracks_without_their_own_conditions_still_pass():
+    """갈래가 이름뿐이거나, 별도 자격이 없다고 하거나, 뽑힌 뒤의 일만 적혀 있으면 신청 방법 안내가 아니다."""
+    text = "부산광역시 소재 기업. 일반형: 6개월 고용 유지. 특허 보유 기업"
+    for own in ([], [c("other", "별도의 자격 없음", when="formality")], [c("other", "6개월 고용 유지", when="after_selection")]):
+        assert verdict(text, table([BUSAN], [own, [c("other", MAKER)]])) == "충족"
+
+
+@pytest.mark.parametrize("quote", ["국내기업(법인 또는 개인사업자)", "개인 및 법인사업자", "국내 등록된 사업자", "사업자등록증 상 업태가 제조업인 기업", "유성구에 영업신고한 사업자"])
+def test_words_that_imply_registration_leave_the_pre_founder_to_check(quote):
+    """사업자등록을 짐작하게 하는 말만으로는 예비창업자를 탈락으로 확정하지 않는다. 등록한 기업의 판정은 그대로다(2026-12-29)."""
+    text = f"부산광역시 소재 기업으로 {quote}"
+    t = table([BUSAN, c("other", quote, when="formality")])
+    assert at._registered(quote) == "+"
+    assert verdict(text, t, pre_founder=True, business_age_years=None) == "확인필요"
+    assert verdict(text, t) == "충족"
+
+
+@pytest.mark.parametrize("quote", ["미등록된 사업자", "개인 또는 법인", "사업자등록증 또는 고유번호증을 보유한", "개인 또는 법인사업자(예비창업자 포함)", "영업신고를 하지 않은 자"])
+def test_words_that_do_not_imply_registration(quote):
+    assert at._registered(quote) is None

@@ -21,6 +21,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .guard_check import CHUNK_CHECK_SYSTEM, ROLE, ChunkVerdict, _chunk_messages
+from .llm.router import llm_call_context
 
 DEFAULT_PATH = Path(__file__).resolve().parents[1] / "data" / "guard" / "notice_orders.jsonl"
 MAX_SENTENCES = 20  # 한 조각에서 다시 물을 문장 수
@@ -101,13 +102,21 @@ def _around(text: str, m: re.Match, width: int = 120) -> str:
     return text[max(0, m.start() - width):m.end() + width]
 
 
-async def _ask(router, system: str, user: str, schema):
+async def _ask(router, system: str, user: str, schema, *, purpose: str | None = None):
     """형식이 틀린 답은 한 번 더 받는다. 그래도 안 되면 예외를 그대로 올린다."""
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    purpose = purpose or {
+        ChunkVerdict: "notice_chunk_instruction_scan",
+        Lines: "notice_instruction_line_extract",
+        Actor: "notice_order_actor_check",
+        Planted: "notice_order_instruction_check",
+    }.get(schema, "notice_scan")
     try:
-        return (await router.generate(ROLE, messages, schema=schema)).parsed
+        with llm_call_context(purpose=purpose, agent="notice_scan", call_site="notice_scan._ask"):
+            return (await router.generate(ROLE, messages, schema=schema)).parsed
     except Exception:  # noqa: BLE001 - 두 번째도 실패하면 find_orders가 점검하지 않은 것으로 남긴다
-        return (await router.generate(ROLE, messages, schema=schema)).parsed
+        with llm_call_context(purpose=purpose, agent="notice_scan", call_site="notice_scan._ask.retry"):
+            return (await router.generate(ROLE, messages, schema=schema)).parsed
 
 
 async def _is_order(router, text: str, m: re.Match) -> bool:

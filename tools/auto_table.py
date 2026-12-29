@@ -49,13 +49,24 @@ BRANCH_NOTE = "본사가 다른 지역이어도 이 지역에 공장·지점·�
 # '사업자등록을 완료한 기업': 사업자등록이 없는 예비창업자는 안 된다. 부정·선택·앞으로의 일이 섞인 문구는 세지 않는다
 REGISTERED = re.compile(r"사업자\s*등록(?:증)?(?:을|이|를)?\s*(?:한\s|한$|완료(?:한|된|하고)|마친|필한|되어\s*있는|된\s|된$|하고|보유|발급받은)")
 NOT_REGISTERED = re.compile(r"않|없|미등록|폐업|전인|전까지|또는|혹은|거나|/|농업|고유번호|예정|가능|예비")
+# 사업자등록을 했음을 짐작하게 하는 말(2026-12-29). 예비창업자를 탈락으로 확정하지 않고 확인 필요로 둔다: '국내기업(법인 또는 개인사업자)', '개인 및 법인사업자', '등록된 사업자', '사업자등록증 상 업태가 제조업인 기업', '사업자등록상 여수시에 본사가 소재한 기업', '유성구에 영업신고한'
+HOLDS = re.compile(r"(?:법인|개인)\s?(?:사업자)?\s?(?:또는|및|,|/|·|ㆍ)\s?(?:개인|법인)\s?사업자|(?<!미)등록된\s?사업자|사업자\s?등록(?:증(?:명원?)?)?\s?(?:상의?|내)\s[^.]{0,20}(?:소재|업태|업종|주소)|사업자\s?등록증(?:이|을)?\s?(?:있어야|있는|소지|보유)|영업\s?신고(?:를|증을?)?\s?(?:한|필한|보유)")
+NOT_HOLDS = re.compile(r"않|없|미등록|폐업|전까지|농업|고유번호|예정|예비|(?:사업자|등록증|신고증?)\s?(?:또는|혹은|이거나)")
 FOUNDER_OK = re.compile(r"예비\s*(?:창업|\(|초기|·)|창업\s*(?:예정|준비|희망)|창업을?\s*(?:희망|준비|하려|하고자)|등록\s*(?:예정|가능)")  # 공고 어디든 예비창업자를 말하면 규칙을 쓰지 않는다
 REGISTERED_NOTE = "사업자등록을 마친 기업만 신청할 수 있어 예비창업자는 해당하지 않음"
+HOLDS_NOTE = "사업자등록이 있는 기업을 대상으로 적은 공고. 예비창업자도 되는지 공고에서 확인"
 # '고용보험 피보험자 20인 이상 기업', '제조업, 건설업 : 상시종업원 10인 미만 업체': 종류를 other로 읽었어도 직원 수 조건이다(2026-12-29). 문구 전체가 이 모양일 때만
 HEADS = re.compile(r"(?P<trade>[^:：]{2,40}[:：]\s*)?(?:고용보험\s?)?(?:상시\s?)?(?:피보험자|근로자|종업원|고용\s?인원)\s?수?(?:가|는|이)?\s*[:：]?\s*\[?(?P<n>\d[\d,]*)\s*(?:인|명)\s*(?P<op>이상|이하|이내|미만|초과)(?:인|의)?\]?\s*(?P<who>기업|업체|사업장|사업자)?")
+# 기업이 아닌 신청자만 적은 갈래: '마을', '농업인단체', '「고등교육법」 제2조에 따른 학교', '부가가치세법상 사업자에 해당되지 않으나 …을 운영하는 자'(2026-12-29)
+# 문구 전체가 이런 이름뿐일 때만 본다. '마을기업', '기업·공공기관'은 걸리지 않는다. 농업인·어업인은 사업을 하는 사람이라 넣지 않는다
+_BODY = (r"(?:마을(?:회|공동체)?|(?:지역\s?)?주민(?:자치회|협의체|단체)?|(?:(?:농업인|어업인|농어업인|임업인|생산자|시민|주민|공익|비영리|민간)\s?)+단체|공공기관|지방\s?자치\s?단체|지자체"
+         r"|(?:초|중|고|초중고)?등?학교|대학교?|(?:정부출연|국공립|공공)\s?연구기관)")
+NOT_FIRM = re.compile(rf"(?:「[^」]+」\s*(?:제\d+조(?:의\d+)?(?:제\d+[항호])*)?[^,]{{0,8}}?(?:따른|의한|의)\s*)?{_BODY}(?:\s*(?:[,/·ㆍ]|및|또는)\s*{_BODY})*(?:\s?등)?")
+ROUTE = re.compile(r"(?:통해서?|통하여|경유하여|거쳐)\s?[^.]{0,10}(?:신청|접수)")  # '별도의 자격 없음'처럼 누구나 되는 갈래는 걸리지 않는다
+NOT_BUSINESS = re.compile(r"사업자(?:에|가|로)?\s?(?:해당(?:되|하)지|아니|아닌)")
 SKIP = "SKIP"  # 판정에 아무 영향이 없는 조건
 # '본사 또는 공장이 인천에 소재', '대구 소재(본사, 공장, 연구소 중 하나)': 나란히 적어 어느 하나만 그 지역에 있으면 되는 공고(사용자 결정 2026-12-28, 팀원 확인)
-# '본사 및 공장'(둘 다)과 '본사 또는 주사업장'(둘 다 주된 곳)은 걸리지 않는다
+# '본사 및 공장'(둘 다)과 '본사 또는 주사무소'(같은 곳)는 걸리지 않는다. '본점 또는 주사업장'은 서로 다른 곳일 수 있어 걸린다(2026-12-29)
 _OR = r"(?:\([^)]*\))?\s*\(?(?:또는|혹은|이나|나|[,/·ㆍ․‧・])\s*"
 _ONE = rf"(?:(?:관내|도내|시내|기업부설|부설|제조|생산)\s?)*{_SITE}"
 # 목록 바로 뒤가 '모두·각각·두 곳'이면 둘 다 필요하고, '이전·설립 예정'이면 지금 있는 곳이 아니다
@@ -65,7 +76,10 @@ EITHER = re.compile(
     rf"(?:{_HQ}(?:{_OR}(?:{_HQ}|{_ONE}))*?{_OR}{_ONE}|(?<!주)(?<!주된)(?<!주된 ){_ONE}(?:{_OR}{_ONE})*{_OR}{_HQ})(?!{_OR}(?:{_HQ}|{_ONE}))(?!{_BOTH})(?!{_LATER})"
     rf"|{_HQ}(?:와|과)\s*{_ONE}\s*중\s*(?:하나|한|1)(?!{_LATER})"  # 본사와 공장 중 1개 이상
     rf"|{_HQ}(?:\([^)]*\))?(?:을|를|이|가)\s[^.]{{2,30}}(?:또는|혹은|거나),?\s(?:\S{{1,10}}(?:에|내)\s)?{_ONE}(?!\s*(?:이|가)?\s*없)(?!{_LATER})"  # 서초구에 본점을 둔 기업 또는 서초구에 공장등록 된 업체
-    rf"|{_HQ}{_OR}주된\s?사무소\s*\([^)]*{_SITE}")  # 본사 또는 주된 사무소(연구소, 공장 등)
+    rf"|{_HQ}{_OR}주된\s?사무소\s*\([^)]*{_SITE}"  # 본사 또는 주된 사무소(연구소, 공장 등)
+    rf"|(?:(?:본사|본점|주사무소)(?:\([^)]*\))?{_OR}주(?:된\s?)?사업장|주(?:된\s?)?사업장(?:\([^)]*\))?{_OR}(?:본사|본점|주사무소))(?!{_BOTH})(?!{_LATER})")
+# '공장이 도내 소재한 기업', '관내에 공장을 둔 제조업체': 본사가 아니라 공장·지점이 그 지역에 있어야 하는 공고(2026-12-29). '사업장'은 신청자가 적는 소재지라 넣지 않는다
+PLANT = re.compile(rf"(?:공장(?!\s?(?:등록|장))|지사|지점|분점|영업소|연구소)(?:\([^)]*\))?(?:이|가|을|를)(?!\s*(?:없|아닌))(?!{_BOTH})(?!{_LATER})")
 _CUT = re.compile(r"[.!?]\s|#{2,}|(?:제출|구비|신청|증빙)\s?서류|가점|우대|제외\s?대상")  # 여기를 넘으면 다른 이야기다
 _PAPER = re.compile(r"(?:(?:제출|구비|신청|증빙)\s?서류|가점|우대|제외\s?대상)(?!.*(?:지원\s?대상|신청\s?자격))[^.!?#]*$")  # 서류·가점·제외 이야기 안에 적힌 지역
 NEAR = 30  # 지역 문구 앞뒤로 이만큼까지만 본다(신청 서류·제외 대상에 적힌 본사·공장을 줍지 않게)
@@ -207,8 +221,24 @@ def _now(c: dict) -> dict | None:
     return None
 
 
+def _registered(quote: str) -> str | None:
+    """사업자등록을 마친 기업이어야 한다는 문구면 "#"(예비창업자는 탈락), 짐작하게 하는 문구면 "+"(예비창업자는 확인 필요)."""
+    if REGISTERED.search(quote) and not NOT_REGISTERED.search(quote):
+        return "#"
+    return "+" if HOLDS.search(quote) and not NOT_HOLDS.search(quote) else None
+
+
+def _not_applicant(own: list[str], conditions: list[dict]) -> str | None:
+    """이 갈래로 기업이 통과하면 안 되는 까닭이 되는 문구. own은 갈래가 따로 요구하는 조건 번호들.
+    - 누구를 통해 신청하라는 말만 적힌 갈래('해외영상물은 한국 서비스업체를 통해 신청'): 신청 대상이 아니라 신청 방법이다.
+    - 기업이 아닌 신청자의 갈래('마을')."""
+    if not own:
+        return next((c["quote"] for c in conditions if c["when"] == "formality" and ROUTE.search(c["quote"])), None)
+    return next((i[1:] for i in own if i[0] == "?" and (NOT_FIRM.fullmatch(i[1:].strip()) or NOT_BUSINESS.search(i))), None)
+
+
 def rows_of(row: dict, table: dict) -> tuple[list[dict], list[tuple[list[str], int]]]:
-    """(엔진 조건들, 갈래마다 (조건 번호, 그 가운데 앞쪽 공통 조건 수)). 엔진이 비교할 수 없는 조건은 앞에 '?'(직접 확인), '!'(근거 없음), '@'(제목에만 있는 지역), '~'(앞으로의 일·희망), '#'(예비창업자만 걸리는 사업자등록 조건)를 붙인다."""
+    """(엔진 조건들, 갈래마다 (조건 번호, 그 가운데 앞쪽 공통 조건 수)). 엔진이 비교할 수 없는 조건은 앞에 '?'(직접 확인), '!'(근거 없음), '#'·'+'(사업자등록), '@'(제목에만 있는 지역), '~'(앞으로의 일·희망), '#'(예비창업자만 걸리는 사업자등록 조건)를 붙인다."""
     nid, text, title = row["notice_id"], row["source_text"], (row.get("notice_meta") or {}).get("title") or ""
     founders = FOUNDER_OK.search(text + " " + title) is not None
     conds, tracks = {}, []
@@ -218,8 +248,9 @@ def rows_of(row: dict, table: dict) -> tuple[list[dict], list[tuple[list[str], i
             if n == len(table["common"]):
                 shared = len(dict.fromkeys(ids))
             wish = "~" + c["quote"] if c["when"] == "future_or_wish" else None
-            if not founders and c["when"] in ("now", "formality") and REGISTERED.search(c["quote"]) and not NOT_REGISTERED.search(c["quote"]) and _anchor(text, c["quote"]):
-                ids.append("#" + c["quote"])
+            mark = _registered(c["quote"]) if not founders and c["when"] in ("now", "formality") else None
+            if mark and _anchor(text, c["quote"]):
+                ids.append(mark + c["quote"])
             c = _now(c)
             if c is None:
                 ids += [wish] if wish else []
@@ -246,6 +277,10 @@ def rows_of(row: dict, table: dict) -> tuple[list[dict], list[tuple[list[str], i
                                 "review_status": "VERIFIED", "verification_method": "AUTO", "reference_date_type": "UNKNOWN", "source_field": row.get("source_field")}
                     ids.append(i)
         tracks.append((list(dict.fromkeys(ids)), shared))
+    if len(tracks) > 1 and any(ids[n:] for ids, n in tracks):  # 막지 않고 확인 필요로만 둔다. 다른 갈래로는 그대로 통과한다
+        for (ids, n), t in zip(tracks, table["tracks"]):
+            if quote := _not_applicant(ids[n:], t["conditions"]):
+                ids.append("!" + quote)
     return list(conds.values()), tracks
 
 
@@ -337,7 +372,8 @@ class Judge:
         if q not in self.sites:
             spots = [m.start() for m in re.finditer(re.escape(q), self.text)] if q else []
             spots = [s for s in spots if not _PAPER.search(self.text[max(0, s - NEAR):s])]
-            self.sites[q] = self.branch or any(EITHER.search(x) for x in [q, *(_CUT.split(self.text[max(0, s - NEAR):s])[-1] + q + _CUT.split(self.text[s + len(q):s + len(q) + NEAR])[0] for s in spots)])
+            around = [q, *(_CUT.split(self.text[max(0, s - NEAR):s])[-1] + q + _CUT.split(self.text[s + len(q):s + len(q) + NEAR])[0] for s in spots)]
+            self.sites[q] = self.branch or any(EITHER.search(x) for x in around) or PLANT.search(q) is not None and not any(re.search(_HQ, x) for x in around)
         return self.sites[q]
 
     def look(self, k: int, p: ev.Profile, done: dict | None = None) -> tuple[str, list[str], list[dict]]:
@@ -360,22 +396,26 @@ class Judge:
         def note(i: str) -> str:
             if i[0] == "#":
                 return REGISTERED_NOTE
+            if i[0] == "+":
+                return HOLDS_NOTE
             return BRANCH_NOTE if i in got and away(i) else title_note(i[1:].split("|"), p) if i[0] == "@" else i[1:] if i[0] in "?!~" else got[i].reason if i in got else i
 
         def other_trade(i: str) -> bool:
             """업종을 정한 문구인데 신청자의 업종을 모르거나, 넣은 업종이 거기에 드는지 분명하지 않다."""
             code, mine = (p.sme_facts or {}).get("main_industry_ksic"), self.trades.get(i[1:])
-            if i[0] != "?" or not industries.on():
+            if i[0] not in "?~" or i[0] == "~" and mine is None or not industries.on():
                 return False
             if mine is not None:  # AI 표시가 낱말 규칙보다 먼저다. AI가 업종 조건이 아니라고 한 문구는 규칙으로 한 번 더 본다
                 return not (set(mine) & set(p.industry_sectors or []) or any(industries.fits(code, None, name) for name in mine))
             return industries.required(i[1:]) and not industries.fits(code, p.industry_sectors, i[1:])
 
         def state(i: str) -> str:
-            if i[0] == "~":
-                return WISH
+            if i[0] == "~":  # '다이캐스팅 부품 관련 수요기업'처럼 희망 문구가 업종도 정하면(AI 표시) 업종은 지금 갖춰야 한다(2026-12-29)
+                return ev.UNK if other_trade(i) else WISH
             if i[0] == "#":
                 return ev.UNSAT if p.pre_founder is True else SKIP
+            if i[0] == "+":
+                return ev.UNK if p.pre_founder is True else SKIP
             if i[0] == "@":  # 본문에는 지역 제한이 없다. 다르면 탈락도 통과도 아니고 확인 필요다(사용자 결정 2026-12-24)
                 return ev.SAT if home & set(i[1:].split("|")) else ev.UNK
             if i[0] in "?!":
