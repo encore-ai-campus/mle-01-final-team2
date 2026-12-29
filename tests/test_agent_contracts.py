@@ -518,12 +518,34 @@ class TestFailureHandling(unittest.TestCase):
                     self.assertEqual((ev[-1]["outcome"], ev[-1]["reason_code"]), ("refused", "OUT_OF_SCOPE"))
                     self.assertEqual(next(e for e in ev if e["type"] == "token")["text"], templates.TEXT["PRIVATE_NOT_KEPT"])
 
+    def test_own_email_and_birth_are_masked(self):
+        """갖고 있는 자기 정보는 가려서 답하고 마이페이지로 보낸다(2026-12-29 멘토링). 값이 없으면 알 수 없다고 답한다."""
+        from agent import templates
+        from agent.orchestrator import build_orchestrator
+
+        extra = {"profile": {"birth_date": "1985-03-02"}, "account": {"email_masked": templates.mask_email("gildong@example.test")}}
+        for q, shown, page in (("내 이메일 뭐야?", "gi***@example.test", "계정"), ("제 메일 주소 알려주세요", "gi***@example.test", "계정"),
+                               ("내 로그인 이메일 알려줘", "gi***@example.test", "계정"), ("내 생년월일 알려줘", "1985년 **월 **일", "내 기업 조건")):
+            with self.subTest(q=q):
+                calls = []
+                ev = run(build_orchestrator(spy_runners(calls), None, answer_check=False), question=q, **extra)
+                text = next(e for e in ev if e["type"] == "token")["text"]
+                self.assertEqual((calls, ev[-1]["outcome"]), ([], "answered"))
+                self.assertIn(shown, text)
+                self.assertIn(f"마이페이지 > {page}", text)
+                self.assertNotIn("gildong", text)
+                self.assertNotIn("03-02", text)
+                ev = run(build_orchestrator(spy_runners([]), None, answer_check=False), question=q)
+                self.assertEqual(next(e for e in ev if e["type"] == "token")["text"], templates.TEXT["PRIVATE_NOT_KEPT"])
+        self.assertNotIn("03-02", templates.profile_summary({"birth_date": "1985-03-02"}))
+        self.assertEqual([templates.mask_email(x) for x in ("abc@x.kr", "a@x.kr", "", None, "없음")], ["a***@x.kr", "a***@x.kr", None, None, None])
+
     def test_private_words_in_application_questions_are_not_refused(self):
         from agent.orchestrator import asks_own_private
 
         for q in ("사업자번호 없어도 신청할 수 있어?", "내 사업자번호로 신청할 수 있는 공고 알려줘", "내 사업자번호 어디에 적어?", "사업자등록증이 뭐야?",
                   "담당자 연락처 알려줘", "이 공고 전화번호 뭐야?", "내 사업자등록증 뭐에 필요해?", "내 계좌로 지원금 언제 들어와?", "내 조건이 뭐야",
-                  "내 사업자번호 없는데 지원 돼?", "내 연락처 바뀌면 어떻게 해야 돼?", "사업자등록번호 만들기 전인데 받을 수 있는 거 알려줘",
+                  "내 사업자번호 없는데 지원 돼?", "내 이메일로 알려줘", "내 메일로 공고 보내줘", "내 생일 지나면 신청 못 해?", "내 이메일 알림 꺼줘", "내 연락처 바뀌면 어떻게 해야 돼?", "사업자등록번호 만들기 전인데 받을 수 있는 거 알려줘",
                   "내 전화번호 알려줘야 신청돼?", "내 사업자등록증 보여줘야 해?", "내 사업자번호 알아야 돼?", "내 사업자번호 뭐 적어?", "내 사업자번호 알려줘야돼?"):
             self.assertFalse(asks_own_private(q), q)
 

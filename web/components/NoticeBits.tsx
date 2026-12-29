@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { dDayText, dDayTone, daysLeft } from "@/lib/labels";
+import { stageOf, useApplyStages } from "@/lib/applyStage";
 import { useSaved, type SavedNotice } from "@/lib/local";
 
 export function SaveStar({ notice, compact = false }: { notice: Omit<SavedNotice, "saved_at">; compact?: boolean }) {
@@ -55,9 +56,10 @@ export function NewBadge() {
 
 const DISMISS_KEY = "jiwongak.reminderDismissed.v1";
 
-/** 관심 공고 중 마감이 7일 이내(D-7·D-3·D-1 포함)인 것을 알린다. 닫으면 이 탭에서는 다시 띄우지 않는다 */
+/** 관심 공고 중 마감이 7일 이내(D-7·D-3·D-1 포함)인 것을 알린다. 이미 낸 공고(제출 완료·선정·미선정)는 뺀다. 닫으면 이 탭에서는 다시 띄우지 않는다 */
 export function DeadlineReminder() {
   const { saved } = useSaved();
+  const { map } = useApplyStages();
   const [hidden, setHidden] = useState(true);
   useEffect(() => {
     try {
@@ -67,6 +69,7 @@ export function DeadlineReminder() {
     }
   }, []);
   const soon = saved
+    .filter((n) => ["saved", "preparing"].includes(stageOf(map, n.notice_id)))
     .map((n) => ({ n, d: daysLeft(n.deadline) }))
     .filter((x): x is { n: SavedNotice; d: number } => x.d != null && x.d >= 0 && x.d <= 7)
     .sort((a, b) => a.d - b.d);

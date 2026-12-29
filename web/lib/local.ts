@@ -64,6 +64,7 @@ type ServerItem = {
 };
 
 const SERVER_KEY = "jiwongak.savedServer.v1"; // 로그인 사용자의 서버 목록 사본
+const PENDING_KEY = "jiwongak.pendingSave.v1"; // 로그인하면 관심 공고에 넣을 공고 ID(메일의 '관심 공고에 추가'를 로그인 전에 눌렀을 때)
 const MERGED_KEY = "jiwongak.savedMerged.v1"; // 브라우저 목록을 이미 서버로 올린 사용자 ID들
 
 let serverUser: string | null = null; // 서버 저장을 쓰는 로그인 사용자. null이면 브라우저 저장
@@ -152,6 +153,8 @@ async function syncSaved(): Promise<void> {
   if (uid === syncedFor) return;
   syncedFor = uid;
   if (!uid) return switchToLocal();
+  const pending = read<string>(ls, PENDING_KEY);
+  if (pending && (await apiFetch(savedUrl(pending), { method: "PUT" }).catch(() => null))?.ok) write(ls, PENDING_KEY, null);
   const r = await apiFetch("/api/me/saved-notices").catch(() => null);
   if (!r?.ok) return r && noServerSave(r.status, await r.json().catch(() => null)) ? switchToLocal() : keepCopy(uid);
   const d = (await r.json().catch(() => null)) as { items?: ServerItem[] } | null;
@@ -273,6 +276,21 @@ export function useSaved() {
       });
   }, []);
   return { saved, isSaved, toggle, mode };
+}
+
+export type AddResult = "added" | "already" | "login" | "failed";
+
+/** 메일의 '관심 공고에 추가'로 왔을 때 넣는다. 빼지는 않는다. 로그인 전이면 적어 두고 로그인한 뒤 계정에 넣는다(syncSaved) */
+export async function addSaved(n: Omit<SavedNotice, "saved_at">): Promise<AddResult> {
+  await ensureSync();
+  if (!serverUser && (await supabase()) && !(await currentUserId().catch(() => null))) {
+    write(ls, PENDING_KEY, n.notice_id);
+    return "login";
+  }
+  if (loadSaved().some((x) => x.notice_id === n.notice_id)) return "already";
+  if (serverUser && !(await apiFetch(savedUrl(n.notice_id), { method: "PUT" }).catch(() => null))?.ok) return "failed";
+  storeSaved([...loadSaved().filter((x) => x.notice_id !== n.notice_id), { ...n, saved_at: new Date().toISOString() }]);
+  return "added";
 }
 
 /* ---------- 새 공고(마지막 방문 뒤) ---------- */

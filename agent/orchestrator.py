@@ -216,6 +216,8 @@ class OrchState(TypedDict, total=False):
     reply_code: str          # 고정 문구를 사유 코드와 다르게 고를 때(입력 가드 2층 장애 GUARD_UNAVAILABLE, 없는 값 NO_METRIC_DATA, 받지 않는 개인정보 PRIVATE_NOT_KEPT)
     limited: dict            # 막힌 질문의 일부만 답할 때 {code, note, found, question(원래 질문), fixed}(agent/partial.py)
     profile: dict
+    account: dict            # 로그인 계정의 가린 값만 {email_masked}(api/routers/chat.py). 자기 정보를 물을 때 보인다
+    own_private: str         # 가려서 답할 자기 정보: EMAIL·BIRTH
     notice_id: str | None
     agent: str
     top: int
@@ -325,14 +327,24 @@ _PRIVATE = (r"(사업자\s*(등록\s*)?(번호|증)|법인\s*(등록\s*)?번호|
             r"계좌\s*(번호)?|카드\s*번호|통장\s*번호|비밀\s*번호|비번|여권\s*번호)")
 _RECALL = (r"(뭐(?![가-힣]*(에|로|하))|뭔|무엇(?!에|으로)|몇\s*번|어떻게\s*(돼|되)|(좀\s*)?(다시\s*)?(알려|보여|말해|찾아|불러)\s*(줘(?!야)|주세요|줄래|주실래요|줄\s*수\s*있)|"
            r"(기억|저장)\s*(해(?!야)|하|나|돼|되)|알아(?!야|서)|알고\s*있|까먹|잊어|기억\s*안\s*)")
-_OWN_PRIVATE = re.compile(
-    r"^\s*(혹시\s*|근데\s*|그럼\s*)?(내|나의|제|저의|우리|저희)\s*(회사\s*|가게\s*|사업장\s*)?"
-    + _PRIVATE + r"\s*(이|가|은|는|을|를|도)?\s*" + _RECALL + r"[가-힣]{0,6}[?.!~ㅠㅜ\s]*$")
+_OWN = r"^\s*(혹시\s*|근데\s*|그럼\s*)?(내|나의|제|저의|우리|저희)\s*(회사\s*|가게\s*|사업장\s*)?"
+_ASKED = r"\s*(이|가|은|는|을|를|도)?\s*" + _RECALL + r"[가-힣]{0,6}[?.!~ㅠㅜ\s]*$"
+_OWN_PRIVATE = re.compile(_OWN + _PRIVATE + _ASKED)
+# 서비스가 갖고 있는 자기 정보: 일부를 가려 답하고 마이페이지로 안내한다(2026-12-29 멘토링, 팀 검토 전)
+_OWN_KEPT = {
+    "EMAIL": re.compile(_OWN + r"((로그인|가입|계정|등록)\s*(한|된)?\s*)?(이\s*메일|메일|계정|아이디)\s*(주소)?" + _ASKED),
+    "BIRTH": re.compile(_OWN + r"(생년\s*월일|생일)" + _ASKED),
+}
 
 
 def asks_own_private(question: str) -> bool:
     """받지도 보관하지도 않는 자기 정보(사업자번호·연락처·계좌·비밀번호 등)를 알려 달라는 질문인가."""
-    return bool(_OWN_PRIVATE.search(question))
+    return bool(_OWN_PRIVATE.search(question)) or own_kept_kind(question) is not None
+
+
+def own_kept_kind(question: str) -> str | None:
+    """가려서 답할 수 있는 자기 정보의 종류(EMAIL·BIRTH). 아니면 None."""
+    return next((k for k, rx in _OWN_KEPT.items() if rx.search(question)), None)
 
 
 def graph_part(q: str) -> str:
@@ -532,6 +544,10 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                 _emit("route", plan=[], method="scope", intent="OUT_OF_SCOPE", reason="수집하지 않는 값으로 공고를 고르는 질문")
                 return {"plan": [], "route_method": "scope", "intent": "OUT_OF_SCOPE", "reason_code": "OUT_OF_SCOPE",
                         "reply_code": "NO_METRIC_DATA", "outcome": "refused", "step": 0, "ref_ids": [], "tools_used": ["plan"]}
+            kept = own_kept_kind(s.get("question", ""))
+            if kept and templates.own_private(kept, s.get("profile"), s.get("account")):
+                _emit("route", plan=["profile"], method="rule", intent="MY_PROFILE", reason="자기 개인정보를 묻는 질문(가려서 답함)")
+                return {"plan": ["profile"], "route_method": "rule", "intent": "MY_PROFILE", "own_private": kept, "step": 0, "ref_ids": [], "tools_used": ["plan"]}
             if asks_own_private(s.get("question", "")):
                 _emit("route", plan=[], method="scope", intent="OUT_OF_SCOPE", reason="받지 않는 개인정보를 되묻는 질문")
                 return {"plan": [], "route_method": "scope", "intent": "OUT_OF_SCOPE", "reason_code": "OUT_OF_SCOPE",
@@ -777,7 +793,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
     async def n_profile(s: OrchState) -> dict:
         """입력 조건 요약(MY_PROFILE). 판정·모델 호출 없이 입력값을 템플릿으로 보인다. 비워 둔 칸은 '모름'."""
         _emit("agent", name="profile", status="start", step=1)
-        _emit("token", text=templates.profile_summary(s.get("profile"), region_name), source="template", agent="profile")
+        text = templates.own_private(s.get("own_private") or "", s.get("profile"), s.get("account")) or templates.profile_summary(s.get("profile"), region_name)
+        _emit("token", text=text, source="template", agent="profile")
         _emit("agent", name="profile", status="end", step=1, outcome="answered", reason_code=None)
         run = {"name": "profile", "outcome": "answered", "reason_code": None}
         return {"last": run, "runs": [run], "tools_used": ["profile_summary"]}
@@ -874,6 +891,8 @@ async def run_orchestrated(graph, request: dict) -> AsyncIterator[dict]:
     history = clean_history(request.get("history"))  # 사용자 턴에도 입력 가드(걸린 턴은 버림)
     if history:
         state["history"] = history
+    if request.get("account"):
+        state["account"] = request["account"]
     ids = [str(x) for x in (request.get("last_notice_ids") or []) if x]
     if ids:
         state["last_notice_ids"] = ids
