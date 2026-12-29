@@ -51,6 +51,8 @@ REGISTERED = re.compile(r"사업자\s*등록(?:증)?(?:을|이|를)?\s*(?:한\s|
 NOT_REGISTERED = re.compile(r"않|없|미등록|폐업|전인|전까지|또는|혹은|거나|/|농업|고유번호|예정|가능|예비")
 FOUNDER_OK = re.compile(r"예비\s*(?:창업|\(|초기|·)|창업\s*(?:예정|준비|희망)|창업을?\s*(?:희망|준비|하려|하고자)|등록\s*(?:예정|가능)")  # 공고 어디든 예비창업자를 말하면 규칙을 쓰지 않는다
 REGISTERED_NOTE = "사업자등록을 마친 기업만 신청할 수 있어 예비창업자는 해당하지 않음"
+# '고용보험 피보험자 20인 이상 기업', '제조업, 건설업 : 상시종업원 10인 미만 업체': 종류를 other로 읽었어도 직원 수 조건이다(2026-12-29). 문구 전체가 이 모양일 때만
+HEADS = re.compile(r"(?P<trade>[^:：]{2,40}[:：]\s*)?(?:고용보험\s?)?(?:상시\s?)?(?:피보험자|근로자|종업원|고용\s?인원)\s?수?(?:가|는|이)?\s*[:：]?\s*\[?(?P<n>\d[\d,]*)\s*(?:인|명)\s*(?P<op>이상|이하|이내|미만|초과)(?:인|의)?\]?\s*(?P<who>기업|업체|사업장|사업자)?")
 SKIP = "SKIP"  # 판정에 아무 영향이 없는 조건
 # '본사 또는 공장이 인천에 소재', '대구 소재(본사, 공장, 연구소 중 하나)': 나란히 적어 어느 하나만 그 지역에 있으면 되는 공고(사용자 결정 2026-12-28, 팀원 확인)
 # '본사 및 공장'(둘 다)과 '본사 또는 주사업장'(둘 다 주된 곳)은 걸리지 않는다
@@ -169,6 +171,16 @@ def _written(c: dict, text: str, title: str) -> bool:
     return True
 
 
+def _heads(c: dict) -> tuple[dict, bool] | None:
+    """직접 확인할 조건으로 읽힌 직원 수 문구면 (직원 수 조건, 그 문구에 다른 조건이 없는가)."""
+    m = HEADS.fullmatch(c["quote"].strip()) if c["kind"] == "other" else None
+    if not m:
+        return None
+    n, low = float(m["n"].replace(",", "")), m["op"] in ("이상", "초과")
+    return {**c, "kind": "employees", "values": [], "min": n if low else None, "max": None if low else n,
+            "min_include": m["op"] == "이상", "max_include": m["op"] in ("이하", "이내")}, not m["trade"]
+
+
 def _anchor(text: str, quote: str) -> tuple[int, int] | None:
     """근거 문구의 원문 자리. 뒷부분을 조금 다르게 옮겼으면 원문과 같은 앞부분(6자 이상)을 쓴다."""
     q = quote.strip()
@@ -213,6 +225,10 @@ def rows_of(row: dict, table: dict) -> tuple[list[dict], list[tuple[list[str], i
                 ids += [wish] if wish else []
                 continue
             at = _anchor(text, c["quote"])
+            if at and (heads := _heads(c)):
+                if not heads[1]:  # '제조업 : 상시근로자 10인 미만'의 업종은 따로 확인한다
+                    ids.append("?" + c["quote"])
+                c = heads[0]
             ops = _number(c) if c["kind"] in UNIT else [("IN", c["values"])] if c["values"] else [("IN", ["예비창업자"])] if c["kind"] == "pre_founder_only" else []
             if c["kind"] == "other" or not ops:
                 ids.append("?" + c["quote"])
@@ -310,6 +326,7 @@ class Judge:
             self.reads.append((made[key], tracks, any(c["field"] == "BUSINESS_LOCATION" for c in conds), bool(t and t["complete"])))
         self.placed = any(c["kind"] == "region" for t in tables if t for x in [t["common"], *(k["conditions"] for k in t["tracks"])] for c in x)  # 지역을 읽은 표가 하나라도 있나
         name = next((x for x in reversed(title_regions(row)) if x), None)
+        self.trades: dict[str, list[str]] = row.get("industry_labels") or {}  # AI가 업종 조건이라고 표시한 문구: 분명히 드는 업종(tools/industry_label.py)
         self.text, self.sites = " ".join(row["source_text"].split()), {}
         self.branch = BRANCH.search(self.text) is not None
         self.title = _region(name) if name and not NO_LIMIT.search(row["source_text"]) else None
@@ -347,7 +364,12 @@ class Judge:
 
         def other_trade(i: str) -> bool:
             """업종을 정한 문구인데 신청자의 업종을 모르거나, 넣은 업종이 거기에 드는지 분명하지 않다."""
-            return i[0] == "?" and industries.required(i[1:]) and not industries.fits((p.sme_facts or {}).get("main_industry_ksic"), p.industry_sectors, i[1:])
+            code, mine = (p.sme_facts or {}).get("main_industry_ksic"), self.trades.get(i[1:])
+            if i[0] != "?" or not industries.on():
+                return False
+            if mine is not None:  # AI 표시가 낱말 규칙보다 먼저다. AI가 업종 조건이 아니라고 한 문구는 규칙으로 한 번 더 본다
+                return not (set(mine) & set(p.industry_sectors or []) or any(industries.fits(code, None, name) for name in mine))
+            return industries.required(i[1:]) and not industries.fits(code, p.industry_sectors, i[1:])
 
         def state(i: str) -> str:
             if i[0] == "~":

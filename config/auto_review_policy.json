@@ -26,7 +26,8 @@
   "auto_table": {
     "enabled": true,
     "max_notices_per_run": 1200,
-    "note": "네 구분 자동 판정(tools/auto_table_run.py, ADR-0021). 켜면 세 번 읽은 공고는 auto_close 대신 이 판정을 쓴다. 끄려면 enabled=false로 배포하거나 서버 .env에 AUTO_TABLE=off"
+    "industry_label": true,
+    "note": "네 구분 자동 판정(tools/auto_table_run.py, ADR-0021). 켜면 세 번 읽은 공고는 auto_close 대신 이 판정을 쓴다. 끄려면 enabled=false로 배포하거나 서버 .env에 AUTO_TABLE=off. industry_label은 업종 조건을 AI가 표시하는 단계(tools/industry_label.py, 2026-12-29 팀장 결정). 끄려면 false로 배포하거나 INDUSTRY_LABEL=off"
   },
   "notice_scope": {
     "enabled": true,
