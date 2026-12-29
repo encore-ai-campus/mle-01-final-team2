@@ -81,6 +81,53 @@ class PlanTest(unittest.TestCase):
         self.assertNotIn("N:old", new)
         self.assertEqual(S.counts(p), {"users": 1, "DEADLINE": 1, "NEW_NOTICE": len(new)})
 
+    def test_deadline_stage_policy_and_null_legacy_stage(self):
+        rows = []
+        for nid, stage in (("N:saved", "saved"), ("N:preparing", "preparing"), ("N:submitted", "submitted"),
+                           ("N:selected", "selected"), ("N:rejected", "rejected"), ("N:null", None)):
+            rows.append({"user_id": A, "notice_id": nid, "stage": stage})
+        rows.append({"user_id": A, "notice_id": "N:missing"})  # old row without a stage value
+        notices = {r["notice_id"]: notice(r["notice_id"], end="2026-12-04", pub="2026-11-01") for r in rows}
+        st = state(saved=rows)
+        st["settings"][0]["new_notices"] = False
+        p = S.plan(st, notices, self.rg, NOW)
+        self.assertEqual({n["notice_id"] for n in p[0]["DEADLINE"]},
+                         {"N:saved", "N:preparing", "N:null", "N:missing"})
+
+    def test_deadline_stage_is_isolated_per_user(self):
+        same = notice("N:soon", end="2026-12-04", pub="2026-11-01")
+        st = state(
+            settings=[{"user_id": A, "deadline_days": 3, "new_notices": False, "consent_at": "x"},
+                      {"user_id": B, "deadline_days": 3, "new_notices": False, "consent_at": "x"}],
+            saved=[{"user_id": A, "notice_id": "N:soon", "stage": "submitted"},
+                   {"user_id": B, "notice_id": "N:soon", "stage": "preparing"}],
+            deliveries=[], conditions={},
+        )
+        p = S.plan(st, {"N:soon": same}, self.rg, NOW)
+        self.assertEqual([(x["user_id"], [n["notice_id"] for n in x["DEADLINE"]]) for x in p], [(B, ["N:soon"])])
+
+    def test_reverting_stage_respects_existing_delivery_dedupe_and_failed_retry(self):
+        submitted = state(saved=[{"user_id": A, "notice_id": "N:soon", "stage": "submitted"}])
+        submitted["settings"][0]["new_notices"] = False
+        self.assertEqual(S.plan(submitted, NOTICES, self.rg, NOW), [])
+        st = state(saved=[{"user_id": A, "notice_id": "N:soon", "stage": "preparing"}])
+        st["settings"][0]["new_notices"] = False
+        self.assertEqual([n["notice_id"] for n in S.plan(st, NOTICES, self.rg, NOW)[0]["DEADLINE"]], ["N:soon"])
+        sent = {"user_id": A, "kind": "DEADLINE", "notice_id": "N:soon", "status": "SENT", "sent_at": "2026-12-01T00:00:00Z"}
+        self.assertEqual(S.plan({**st, "deliveries": [sent]}, NOTICES, self.rg, NOW), [])
+        failed = {**sent, "status": "FAILED"}
+        p = S.plan({**st, "deliveries": [failed]}, NOTICES, self.rg, NOW)
+        self.assertEqual([n["notice_id"] for n in p[0]["DEADLINE"]], ["N:soon"])
+        self.assertEqual(p[0]["first_failed"]["DEADLINE:N:soon"], failed["sent_at"])
+
+    def test_completed_saved_notice_is_excluded_from_new_notice_alert(self):
+        st = state(saved=[{"user_id": A, "notice_id": "N:seoul", "stage": "submitted"}])
+        notices = {**NOTICES, "N:other": notice("N:other", region=SEOUL)}
+        p = S.plan(st, notices, self.rg, NOW)
+        self.assertFalse(any(n["notice_id"] == "N:seoul" for n in p[0]["DEADLINE"]))
+        self.assertNotIn("N:seoul", [n["notice_id"] for n in p[0]["NEW_NOTICE"]])
+        self.assertIn("N:other", [n["notice_id"] for n in p[0]["NEW_NOTICE"]])  # 다른 새 공고 추천은 유지
+
     def test_dedupe_failed_retry_and_since(self):
         deliveries = [{"user_id": A, "kind": "DEADLINE", "notice_id": "N:soon", "status": "SENT", "sent_at": "2026-12-01T00:00:00Z"},
                       {"user_id": A, "kind": "NEW_NOTICE", "notice_id": "N:seoul", "status": "FAILED", "sent_at": "2026-12-01T00:00:00Z"},
@@ -197,6 +244,28 @@ class PlanTest(unittest.TestCase):
         self.assertEqual([s["user_id"] for s in st["settings"]], [A])
         self.assertEqual(st["saved"], [{"user_id": A, "notice_id": "N:1"}])
         self.assertEqual(S.fetch_state(FakeDb({"alert_settings": []}))["settings"], [])
+
+    def test_stage_column_unavailable_suppresses_deadline_but_preserves_new_notices(self):
+        from api.repositories.supabase_rest import SupabaseError
+
+        class NoStageDb(FakeDb):
+            def select(self, table, columns="*", *args, **kwargs):
+                if table == "saved_notices" and "stage" in columns:
+                    raise SupabaseError(400, "42703", table)
+                return super().select(table, columns, *args, **kwargs)
+
+        db = NoStageDb({"alert_settings": [{"user_id": A, "email_enabled": True, "consent_at": "x", "deadline_days": 3,
+                                             "new_notices": True, "condition_id": "C1"}],
+                        "saved_notices": [{"user_id": A, "notice_id": "N:soon"}], "alert_deliveries": [],
+                        "user_conditions": [{"id": "C1", "user_id": A, "conditions": {"region": SEOUL}}]})
+        out = io.StringIO()
+        with redirect_stdout(out):
+            st = S.fetch_state(db)
+        self.assertFalse(st["deadline_stage_available"])
+        self.assertIn("마감 알림을 생략", out.getvalue())
+        p = S.plan(st, NOTICES, self.rg, NOW)
+        self.assertFalse(any(x["DEADLINE"] for x in p))
+        self.assertIn("N:seoul", [n["notice_id"] for n in p[0]["NEW_NOTICE"]])
 
 
 class DeliverTest(unittest.TestCase):

@@ -18,6 +18,7 @@ export const COLUMN_LABEL: Record<Column, string> = { saved: "저장", preparing
 export const STAGE_LABEL: Record<Stage, string> = { saved: "저장", preparing: "준비 중", submitted: "제출 완료", selected: "선정", rejected: "미선정" };
 export const columnOf = (s: Stage): Column => (s === "selected" || s === "rejected" ? "result" : s);
 export const MEMO_MAX = 300;
+export const selectionResultHref = (noticeId: string) => `/notices/${encodeURIComponent(noticeId)}#glance-selection-result`;
 
 const KEY = "jiwongak.applyStage.v1";
 const EVENT = "jiwongak:applyStage";
@@ -77,6 +78,12 @@ export function toUpload(local: StageMap, server: StageMap, savedIds: string[]):
 }
 
 export const stageOf = (map: StageMap, id: string): Stage => map[id]?.stage ?? "saved";
+
+/** A local-only stage does not change the server's email reminder plan. */
+export function deadlineAlertStatus(stage: Stage, mode: "server" | "local"): string | null {
+  if (stage === "saved" || stage === "preparing") return null;
+  return mode === "server" ? "마감 알림 제외" : "기기 저장 상태 · 서버 알림 제외 미적용";
+}
 
 /** 다음 단계. 제출 완료 다음은 결과(선정·미선정)를 고르게 하므로 없음 */
 export function nextStage(s: Stage): Stage | null {

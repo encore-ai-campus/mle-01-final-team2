@@ -40,6 +40,8 @@ class SavedNotice(BaseModel):
     deadline: str | None
     source: str | None
     organization: str | None
+    apply_url: str | None = Field(default=None, description="공고 메타데이터의 직접 신청 주소")
+    detail_url: str | None = Field(default=None, description="공고 원문 상세 주소")
     known: bool = Field(description="공고 데이터에 있는 공고인지")
     stage: Stage
     memo: str = Field(description="없으면 빈 글자")

@@ -83,11 +83,22 @@ def fetch_state(db) -> dict:
     uids = {s["user_id"] for s in settings}
     if not uids:
         return {"settings": [], "saved": [], "deliveries": [], "conditions": {}}
-    saved = db.select("saved_notices", "user_id,notice_id", {"user_id": _in(uids)})
+    deadline_stage_available = True
+    try:
+        saved = db.select("saved_notices", "user_id,notice_id,stage", {"user_id": _in(uids)})
+    except SupabaseError as e:
+        if e.code != "42703":
+            raise
+        # Do not send deadline reminders when submission state cannot be read.
+        # NEW_NOTICE remains independent of the saved-notice stage.
+        print("경고: saved_notices.stage를 읽을 수 없어 마감 알림을 생략합니다. 새 공고 알림은 계속 처리합니다.")
+        saved = []
+        deadline_stage_available = False
     deliveries = db.select("alert_deliveries", "user_id,kind,notice_id,sent_at,status", {"user_id": _in(uids)})
     cids = {s["condition_id"] for s in settings if s.get("condition_id")}
     conds = db.select("user_conditions", "id,user_id,conditions", {"id": _in(cids)}) if cids else []
-    return {"settings": settings, "saved": saved, "deliveries": deliveries, "conditions": {c["id"]: c for c in conds}}
+    return {"settings": settings, "saved": saved, "deadline_stage_available": deadline_stage_available,
+            "deliveries": deliveries, "conditions": {c["id"]: c for c in conds}}
 
 
 def load_notices() -> dict[str, dict]:
@@ -260,9 +271,10 @@ def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
         if d["kind"] == "NEW_NOTICE" and d.get("status") == "SENT" and d.get("sent_at"):
             t = _ts(d["sent_at"])
             last_new[d["user_id"]] = max(t, last_new.get(d["user_id"], t))
-    saved: dict[str, list[str]] = defaultdict(list)
+    saved: dict[str, dict[str, str]] = defaultdict(dict)
     for s in state["saved"]:
-        saved[s["user_id"]].append(s["notice_id"])
+        # Missing/NULL is the pre-stage schema and means the saved stage.
+        saved[s["user_id"]][s["notice_id"]] = s.get("stage") or "saved"
     open_notices = [n for n in notices.values() if _is_open(n, today)]
 
     out = []
@@ -271,11 +283,14 @@ def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
         if resend and uid in today_done:
             continue
         deadline = []
-        for nid in saved.get(uid, []):
-            n = notices.get(nid)
-            d = _days_left(n, today) if n else None
-            if d is not None and 0 <= d <= int(st.get("deadline_days") or 3) and (uid, "DEADLINE", nid) not in done:
-                deadline.append(n)
+        if state.get("deadline_stage_available", True):
+            for nid, stage in saved.get(uid, {}).items():
+                if stage not in {"saved", "preparing"}:
+                    continue
+                n = notices.get(nid)
+                d = _days_left(n, today) if n else None
+                if d is not None and 0 <= d <= int(st.get("deadline_days") or 3) and (uid, "DEADLINE", nid) not in done:
+                    deadline.append(n)
         deadline.sort(key=lambda n: (n.get("application_end") or "", n["notice_id"]))
         new = []
         weekly = st.get("new_notice_frequency") == "weekly"
@@ -286,6 +301,7 @@ def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
             sidos = _user_sidos(cond, rg)
             prof = profile_from_form((cond or {}).get("conditions")) if judge is not None else None
             cand = [n for n in open_notices if _published(n) >= since and (uid, "NEW_NOTICE", n["notice_id"]) not in done
+                    and saved.get(uid, {}).get(n["notice_id"]) not in {"submitted", "selected", "rejected"}
                     and not (rg is not None and is_other_region(n, sidos, rg))
                     and not (prof is not None and judge(n, prof) == "NOT_ELIGIBLE")]
             new = order_new(cand, ((cond or {}).get("conditions") or {}).get("sort_pref"))[:NEW_CAP]

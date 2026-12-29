@@ -47,6 +47,8 @@ export type SavedNotice = {
   deadline: string | null;
   source: string | null;
   organization?: string | null;
+  apply_url?: string | null;
+  detail_url?: string | null;
   saved_at: string;
   stage?: string; // 신청 단계(서버 저장일 때만 채운다. 브라우저 저장은 lib/applyStage가 따로 둔다)
   memo?: string;
@@ -59,6 +61,8 @@ type ServerItem = {
   deadline: string | null;
   source: string | null;
   organization: string | null;
+  apply_url?: string | null;
+  detail_url?: string | null;
   stage?: string | null;
   memo?: string | null;
 };
@@ -139,6 +143,8 @@ function fromItems(rows: ServerItem[], known: SavedNotice[]): SavedNotice[] {
     deadline: x.deadline ?? byId.get(x.notice_id)?.deadline ?? null,
     source: x.source ?? byId.get(x.notice_id)?.source ?? null,
     organization: x.organization ?? byId.get(x.notice_id)?.organization ?? null,
+    apply_url: x.apply_url ?? byId.get(x.notice_id)?.apply_url ?? null,
+    detail_url: x.detail_url ?? byId.get(x.notice_id)?.detail_url ?? null,
     saved_at: x.saved_at ?? new Date().toISOString(),
     stage: x.stage ?? "saved",
     memo: x.memo ?? "",
