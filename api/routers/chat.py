@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 import uuid
 from contextlib import aclosing
 
@@ -66,9 +67,27 @@ async def chat(req: ChatRequest, request: Request, graph=Depends(get_orchestrato
     async def stream():
         from collections import Counter
 
+        from agent.llm.router import llm_call_trace_enabled, log_chat_timing
         from agent.observability import get_observer
 
         kinds: Counter = Counter()
+        trace_enabled = llm_call_trace_enabled()
+        request_started = time.perf_counter() if trace_enabled else None
+        first_sse_event_ms: float | None = None
+        handoff_wait_ms: float | None = None
+        run_id: str | None = None
+
+        async def timed_handoff(watch: handoff.Watcher, done: dict) -> bool:
+            nonlocal handoff_wait_ms
+            if not trace_enabled:
+                return await _hand_off(watch, done, request)
+            started = time.perf_counter()
+            try:
+                return await _hand_off(watch, done, request)
+            finally:
+                elapsed = round((time.perf_counter() - started) * 1000, 2)
+                handoff_wait_ms = elapsed + (handoff_wait_ms or 0.0)
+
         with get_observer().trace("chat", as_type="agent", input={"question": req.question}) as t:
             try:
                 run_id, case_id = uuid.uuid4().hex, uuid.uuid4().hex
@@ -78,6 +97,9 @@ async def chat(req: ChatRequest, request: Request, graph=Depends(get_orchestrato
                 watch = handoff.Watcher(req.notice_id)
                 async with aclosing(run_events(graph, run_request)) as events:
                     async for ev in events:
+                        if trace_enabled and first_sse_event_ms is None:
+                            assert request_started is not None
+                            first_sse_event_ms = round((time.perf_counter() - request_started) * 1000, 2)
                         kinds[ev.get("type", "message")] += 1
                         if ev.get("type") == "done" and metrics is not None and not counted:
                             counted = True  # do not retry a possibly partially applied counter update
@@ -89,15 +111,18 @@ async def chat(req: ChatRequest, request: Request, graph=Depends(get_orchestrato
                             cost.record(request.app, "chat", ev.get("llm_metrics"), done=ev)
                         watch.see(ev)
                         if ev.get("type") == "done":
-                            ev = {**ev, "handoff": await _hand_off(watch, ev, request)}
+                            ev = {**ev, "handoff": await timed_handoff(watch, ev)}
                         yield sse(ev)
             except Exception as e:  # 스트림 도중 예외는 error 이벤트로 알리고 끝낸다(내용은 남기지 않음)
                 log.error("chat stream failed: %s", type(e).__name__)
                 t.update(level="ERROR", status_message=type(e).__name__)
-                await _hand_off(handoff.Watcher(req.notice_id), {"outcome": "failed"}, request)
+                await timed_handoff(handoff.Watcher(req.notice_id), {"outcome": "failed"})
                 yield sse({"type": "error", "code": "SERVICE_DEGRADED", "message": "일시적으로 답할 수 없습니다."})
             finally:
                 t.update(metadata={"events": dict(kinds)})
+                if trace_enabled:
+                    log_chat_timing(run_id=run_id, first_sse_event_ms=first_sse_event_ms,
+                                    handoff_wait_ms=handoff_wait_ms, event_count=sum(kinds.values()))
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

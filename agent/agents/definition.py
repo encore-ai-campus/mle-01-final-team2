@@ -21,6 +21,7 @@ from .. import templates
 from ..guard_check import ordered_check, output_checker
 from ..guards import RepeatStop, garbled, sentence_guard, split_sentences
 from ..llm import LLMError, LLMRouter
+from ..llm.router import llm_call_context
 from . import plain_terms
 
 PROMPT_VERSION = "definition-v0.1"
@@ -272,10 +273,12 @@ def build_definition(
         ]
 
         try:
-            h = await router.open_stream(
-                "answer",
-                messages,
-            )
+            with llm_call_context(purpose="definition_answer_generate", agent="definition",
+                                  call_site="definition.answer.open_stream"):
+                h = await router.open_stream(
+                    "answer",
+                    messages,
+                )
         except LLMError:
             h = None
 

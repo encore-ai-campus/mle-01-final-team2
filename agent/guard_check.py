@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 
 from .guards import _DOC_END
 from .llm import AllProvidersFailed, LLMError
+from .llm.router import llm_call_context
 
 PROMPT_VERSION = "input-self-check-v0.2"  # 12-18: 본인 데이터 권한 차단 후처리(own_data_only) 추가, 프롬프트는 그대로
 ROLE = "route"   # 질문 문장만 보내는 분류 역할(슈퍼바이저 라우팅과 같은 모델)
@@ -137,7 +138,9 @@ async def self_check(router, text: str) -> GuardVerdict | None:
     if router is None:
         return None
     try:
-        c = await router.generate(ROLE, messages(text), schema=GuardVerdict)
+        with llm_call_context(purpose="input_guard", agent="orchestrator",
+                              call_site="guard_check.self_check"):
+            c = await router.generate(ROLE, messages(text), schema=GuardVerdict)
     except (AllProvidersFailed, LLMError):
         return None
     v = c.parsed
@@ -346,7 +349,9 @@ async def chunk_check(router, texts: list[str]) -> dict[int, list[str]] | None:
     if router is None or not texts:
         return {} if texts == [] else None
     try:
-        c = await router.generate(ROLE, _chunk_messages(texts), schema=ChunkVerdict)
+        with llm_call_context(purpose="qa_chunk_guard", agent="notice_qa",
+                              call_site="guard_check.screen_chunks"):
+            c = await router.generate(ROLE, _chunk_messages(texts), schema=ChunkVerdict)
     except Exception:  # noqa: BLE001 - 어떤 장애든 정규식 결과로 내려간다(fail-open, 호출한 쪽이 기록)
         return None
     v = c.parsed
@@ -620,7 +625,9 @@ async def output_check(router, sentence: str, kind: str = "notice") -> OutputVer
     from agent.guards import _strip_quoted_edit
     sentence = _strip_quoted_edit(sentence)
     try:
-        c = await router.generate(ROLE, [{"role": "system", "content": system},
+        with llm_call_context(purpose="answer_sentence_guard", agent=kind,
+                              call_site="guard_check.output_check"):
+            c = await router.generate(ROLE, [{"role": "system", "content": system},
                                          {"role": "user", "content": f"문장: {sentence}"}], schema=OutputVerdict)
     except Exception:  # noqa: BLE001 - 어떤 장애든 정규식 결과로 내려간다(fail-open, 호출한 쪽이 기록)
         return None

@@ -22,6 +22,7 @@ from typing import Annotated, Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from ..llm import AllProvidersFailed, LLMError, LLMRouter
+from ..llm.router import llm_call_context
 from .cypher_scope import scope_current_notices
 from .org_names import OrgNames, find_orgs
 
@@ -779,7 +780,9 @@ def build_text2cypher(router: LLMRouter | None, graph: Any):
         if router is None or graph is None:
             return {"attempts": n, "raw": "", "outcome": "degraded", "reason_code": "SERVICE_DEGRADED", "tools_used": ["generate_cypher"]}
         try:
-            c = await router.generate("extract", _messages(s))
+            with llm_call_context(purpose="text2cypher_generate", agent="graph_query",
+                                  call_site="text2cypher.n_generate"):
+                c = await router.generate("extract", _messages(s))
         except (AllProvidersFailed, LLMError) as e:
             log.warning("text2cypher generate failed: %s", type(e).__name__)
             return {"attempts": n, "raw": "", "outcome": "degraded", "reason_code": "SERVICE_DEGRADED", "tools_used": ["generate_cypher"]}
