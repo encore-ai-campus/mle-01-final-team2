@@ -216,6 +216,8 @@ class OrchState(TypedDict, total=False):
     reply_code: str          # 고정 문구를 사유 코드와 다르게 고를 때(입력 가드 2층 장애 GUARD_UNAVAILABLE, 없는 값 NO_METRIC_DATA, 받지 않는 개인정보 PRIVATE_NOT_KEPT)
     limited: dict            # 막힌 질문의 일부만 답할 때 {code, note, found, question(원래 질문), fixed}(agent/partial.py)
     profile: dict
+    account: dict            # 로그인 계정의 가린 값만 {email_masked}(api/routers/chat.py). 자기 정보를 물을 때 보인다
+    own_private: str         # 가려서 답할 자기 정보: EMAIL·BIRTH·ALL
     notice_id: str | None
     agent: str
     top: int
@@ -329,14 +331,28 @@ _PRIVATE = (r"(사업자\s*(등록\s*)?(번호|증)|법인\s*(등록\s*)?번호|
             r"계좌\s*(번호)?|카드\s*번호|통장\s*번호|비밀\s*번호|비번|여권\s*번호)")
 _RECALL = (r"(뭐(?![가-힣]*(에|로|하))|뭔|무엇(?!에|으로)|몇\s*번|어떻게\s*(돼|되)|(좀\s*)?(다시\s*)?(알려|보여|말해|찾아|불러)\s*(줘(?!야)|주세요|줄래|주실래요|줄\s*수\s*있)|"
            r"(기억|저장)\s*(해(?!야)|하|나|돼|되)|알아(?!야|서)|알고\s*있|까먹|잊어|기억\s*안\s*)")
-_OWN_PRIVATE = re.compile(
-    r"^\s*(혹시\s*|근데\s*|그럼\s*)?(내|나의|제|저의|우리|저희)\s*(회사\s*|가게\s*|사업장\s*)?"
-    + _PRIVATE + r"\s*(이|가|은|는|을|를|도)?\s*" + _RECALL + r"[가-힣]{0,6}[?.!~ㅠㅜ\s]*$")
+_OWN = r"^\s*(혹시\s*|근데\s*|그럼\s*)?(내|나의|제|저의|우리|저희)\s*(회사\s*|가게\s*|사업장\s*)?"
+_OWN_BY = r"^\s*(혹시\s*|근데\s*|그럼\s*)?(내가|제가|내|나의|제|저의|우리|저희)\s*"
+_ASKED = r"\s*(이|가|은|는|을|를|도)?\s*" + _RECALL + r"[가-힣]{0,6}[?.!~ㅠㅜ\s]*$"
+_OWN_PRIVATE = re.compile(_OWN + _PRIVATE + _ASKED)
+_ASKED_KEPT = r"(" + _ASKED + r"|\s*(을|를|도)?\s*(좀\s*)?확인\s*(해\s*줘|해\s*주세요|하고\s*싶어(요)?)[?.!~\s]*$)"
+# 서비스가 갖고 있는 자기 정보: 일부를 가려 답하고 마이페이지로 안내한다(2026-12-29 멘토링, 팀 검토 전)
+_OWN_KEPT = {
+    "EMAIL": re.compile(_OWN_BY + r"((로그인|가입|계정|등록)\s*(한|된|할\s*때\s*쓴)?\s*){0,2}(이\s*메일|메일|계정|아이디)\s*(주소)?" + _ASKED_KEPT + r"|"
+                        r"^\s*(나|저|내가|제가)\s*(는|은)?\s*(무슨|어떤|어느)\s*(이\s*메일|메일|계정|아이디)\s*(으로|로)\s*(가입|로그인)[가-힣\s]{0,8}[?.!~\s]*$"),
+    "BIRTH": re.compile(_OWN + r"(생년\s*월일|생일)(" + _ASKED_KEPT + r"|\s*(이|은)?\s*언제(야|였|지|인|예|로)[가-힣\s]{0,8}[?.!~\s]*$)"),
+    "ALL": re.compile(_OWN + r"(개인\s*정보|회원\s*정보|신상\s*정보|이름|성함)" + _ASKED_KEPT),
+}
 
 
 def asks_own_private(question: str) -> bool:
     """받지도 보관하지도 않는 자기 정보(사업자번호·연락처·계좌·비밀번호 등)를 알려 달라는 질문인가."""
-    return bool(_OWN_PRIVATE.search(question))
+    return bool(_OWN_PRIVATE.search(question)) or own_kept_kind(question) is not None
+
+
+def own_kept_kind(question: str) -> str | None:
+    """가려서 답할 수 있는 자기 정보의 종류(EMAIL·BIRTH·ALL). 아니면 None."""
+    return next((k for k, rx in _OWN_KEPT.items() if rx.search(question)), None)
 
 
 def graph_part(q: str) -> str:
@@ -451,13 +467,17 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
     rail = build_input_rail(router)  # LangChain Runnable: 정규식 | 모델 self-check(agent/lc.py)
 
     async def n_input_guard(s: OrchState) -> dict:
-        code = regex_step({"question": s.get("question", "")})["code"]  # 가드 체인의 1층
+        q = s.get("question", "")
+        # 자기 이메일·생년월일을 묻는 한 문장은 막지 않는다: 문장 전체가 그 모양일 때만 맞고, 답은 가린 값을 넣은 고정 문구라 모델을 거치지 않는다
+        code = None if own_kept_kind(q) else regex_step({"question": q})["code"]  # 가드 체인의 1층
         return {"reason_code": code, "outcome": "refused" if code else "", "tools_used": ["input_guard"]}
 
     async def n_input_check(s: OrchState) -> dict:
         """입력 가드 2층: 가드 체인(agent/lc.py)을 끝까지 돌린다. 1층은 이미 통과했으므로 실제로는 모델 self-check만 한다.
         정규식을 통과한 질문 중 수상한 것만 모델에게 묻고, 모델 장애면 막는다(설계서 §7.1, SERVICE_DEGRADED 기록).
         route 모델이 없는 구성이면 건너뛴다."""
+        if own_kept_kind(s.get("question", "")):
+            return {}
         r = await rail.ainvoke({"question": s.get("question", "")})
         layer, code = r.get("layer"), r.get("code")
         if layer == "self_check:failed":
@@ -536,6 +556,10 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                 _emit("route", plan=[], method="scope", intent="OUT_OF_SCOPE", reason="수집하지 않는 값으로 공고를 고르는 질문")
                 return {"plan": [], "route_method": "scope", "intent": "OUT_OF_SCOPE", "reason_code": "OUT_OF_SCOPE",
                         "reply_code": "NO_METRIC_DATA", "outcome": "refused", "step": 0, "ref_ids": [], "tools_used": ["plan"]}
+            kept = own_kept_kind(s.get("question", ""))
+            if kept and templates.own_private(kept, s.get("profile"), s.get("account")):
+                _emit("route", plan=["profile"], method="rule", intent="MY_PROFILE", reason="자기 개인정보를 묻는 질문(가려서 답함)")
+                return {"plan": ["profile"], "route_method": "rule", "intent": "MY_PROFILE", "own_private": kept, "step": 0, "ref_ids": [], "tools_used": ["plan"]}
             if asks_own_private(s.get("question", "")):
                 _emit("route", plan=[], method="scope", intent="OUT_OF_SCOPE", reason="받지 않는 개인정보를 되묻는 질문")
                 return {"plan": [], "route_method": "scope", "intent": "OUT_OF_SCOPE", "reason_code": "OUT_OF_SCOPE",
@@ -781,7 +805,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
     async def n_profile(s: OrchState) -> dict:
         """입력 조건 요약(MY_PROFILE). 판정·모델 호출 없이 입력값을 템플릿으로 보인다. 비워 둔 칸은 '모름'."""
         _emit("agent", name="profile", status="start", step=1)
-        _emit("token", text=templates.profile_summary(s.get("profile"), region_name), source="template", agent="profile")
+        text = templates.own_private(s.get("own_private") or "", s.get("profile"), s.get("account")) or templates.profile_summary(s.get("profile"), region_name)
+        _emit("token", text=text, source="template", agent="profile")
         _emit("agent", name="profile", status="end", step=1, outcome="answered", reason_code=None)
         run = {"name": "profile", "outcome": "answered", "reason_code": None}
         return {"last": run, "runs": [run], "tools_used": ["profile_summary"]}
@@ -878,6 +903,8 @@ async def run_orchestrated(graph, request: dict) -> AsyncIterator[dict]:
     history = clean_history(request.get("history"))  # 사용자 턴에도 입력 가드(걸린 턴은 버림)
     if history:
         state["history"] = history
+    if request.get("account"):
+        state["account"] = request["account"]
     ids = [str(x) for x in (request.get("last_notice_ids") or []) if x]
     if ids:
         state["last_notice_ids"] = ids

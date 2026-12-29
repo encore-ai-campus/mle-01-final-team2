@@ -1,6 +1,8 @@
 """고정 응답 문구(기초 설계서 §7.3). 거절·안전 응답은 모델이 쓰지 않는다."""
 from __future__ import annotations
 
+import re
+
 OUTCOME = {
     "NO_MATCH": "held", "INSUFFICIENT_PROFILE": "held", "REQ_UNPARSED": "held", "CHAIN_BROKEN": "held",
     "OUT_OF_SCOPE": "refused", "PII_BLOCKED": "refused", "INJECTION_BLOCKED": "refused", "LEGAL_ADVICE": "refused",
@@ -25,6 +27,7 @@ TEXT = {
                       "지역·업력·신청 대상 같은 조건이나 지원 분야를 알려 주시면 그 기준으로 찾아 드립니다.",
     # 받지 않는 자기 정보를 되물을 때(사유 코드는 OUT_OF_SCOPE, agent/orchestrator.py)
     "PRIVATE_NOT_KEPT": "사업자번호·주민등록번호·연락처·계좌번호·비밀번호 같은 정보는 챗봇이 알 수 없어 알려 드릴 수 없습니다. "
+                        "올려 두신 서류는 마이페이지 > 필수 서류에서, 로그인한 이메일은 마이페이지 > 계정에서 직접 확인하실 수 있습니다. "
                         "이런 정보는 채팅에 입력하지 말아 주세요. 지역·업력처럼 입력해 두신 조건은 \"내 조건이 뭐야\"라고 물으시면 보여 드립니다.",
     "PII_BLOCKED": "입력에 주민등록번호·사업자등록번호·계좌번호나 연락처로 보이는 내용이 있어 처리하지 않았습니다. "
                    "번호를 빼고 지역·업종·업력처럼 범주로 다시 입력해 주세요.",
@@ -100,8 +103,37 @@ def _join(v) -> str:
     return ", ".join(map(str, v)) if isinstance(v, (list, tuple)) else str(v)
 
 
+def mask_email(email: str | None) -> str | None:
+    """앞 두 글자와 도메인만 남긴다(아이디가 짧으면 한 글자). 별 개수로 길이가 드러나지 않게 늘 세 개다."""
+    local, at, domain = (email or "").strip().partition("@")
+    return f"{local[:2] if len(local) > 3 else local[:1]}***@{domain}" if local and at and domain else None
+
+
+def mask_birth(value) -> str:
+    """'1985-03-02' → '1985년 **월 **일'. 연도를 못 읽으면 모두 가린다."""
+    year = re.match(r"\d{4}", str(value))
+    return f"{year.group() if year else '****'}년 **월 **일"
+
+
+def own_private(kind: str, profile: dict | None, account: dict | None) -> str | None:
+    """자기 이메일·생년월일을 묻는 말에 가려서 답한다(2026-12-29 멘토링, 팀 검토 전). 가진 값이 없으면 None.
+    account에는 API가 이미 가린 값만 들어온다. 원래 이메일은 에이전트에 오지 않는다."""
+    if kind == "EMAIL" and (account or {}).get("email_masked"):
+        return (f"로그인하신 이메일은 {account['email_masked']}입니다. 개인정보라 일부를 가렸습니다. "
+                "전체 주소는 마이페이지 > 계정에서 확인해 주세요.")
+    if kind == "BIRTH" and _filled((profile or {}).get("birth_date")):
+        return (f"입력하신 생년월일은 {mask_birth(profile['birth_date'])}입니다. 개인정보라 월과 일을 가렸습니다. "
+                "전체 날짜는 마이페이지 > 내 기업 조건에서 확인하거나 고칠 수 있습니다.")
+    if kind == "ALL":
+        email, birth = (account or {}).get("email_masked"), (profile or {}).get("birth_date")
+        rows = ([f"- 이메일: {email}"] if email else []) + ([f"- 생년월일: {mask_birth(birth)}"] if _filled(birth) else [])
+        return ("개인정보는 채팅에서 일부를 가려 보여 드립니다.\n" + "\n".join(rows + ["- 이름·연락처: 챗봇에 전달되지 않아 알 수 없습니다."])
+                + "\n\n전체 내용은 마이페이지에서 확인해 주세요. 이메일은 계정, 회사와 대표자 조건은 내 기업 조건, 올려 둔 서류는 필수 서류에 있습니다.")
+    return None
+
+
 def profile_summary(profile: dict | None, region_name=None) -> str:
-    """입력한 조건을 한 줄씩 보인다. 비워 둔 칸은 '모름'(판정에서는 '확인 필요'가 된다). 충족 여부는 말하지 않는다.
+    """입력한 조건을 한 줄씩 보인다. 생년월일은 가린다. 비워 둔 칸은 '모름'(판정에서는 '확인 필요'가 된다). 충족 여부는 말하지 않는다.
     region_name: 지역 개념 ID → 이름. 없으면 ID를 그대로 보인다."""
     p = profile or {}
     rows: list[tuple[str, str]] = []
@@ -119,7 +151,7 @@ def profile_summary(profile: dict | None, region_name=None) -> str:
     if _filled(p.get("founder_age")):
         founder = f"만 {p['founder_age']}세"
     elif _filled(p.get("birth_date")):
-        founder = f"생년월일 {p['birth_date']}"
+        founder = f"생년월일 {mask_birth(p['birth_date'])}(일부 가림)"
     else:
         founder = UNKNOWN
     rows.append(("대표자 나이", founder))
@@ -144,5 +176,5 @@ def profile_summary(profile: dict | None, region_name=None) -> str:
                 "모르는 항목은 비워 두셔도 되며, 그 조건은 '확인 필요'로 표시됩니다.")
     lines = "\n".join(f"- {k}: {v}" for k, v in rows)
     return ("지금 입력하신 조건은 다음과 같습니다.\n" + lines +
-            "\n\n'모름'인 항목은 판정에서 '확인 필요'로 표시됩니다. 이 조건으로 맞는 공고를 보시려면 "
+            "\n\n전체 내용은 마이페이지 > 내 기업 조건에서 보거나 고칠 수 있습니다. '모름'인 항목은 판정에서 '확인 필요'로 표시됩니다. 이 조건으로 맞는 공고를 보시려면 "
             "\"내 조건으로 신청 가능한 공고 찾아줘\"처럼 물어 주세요.")

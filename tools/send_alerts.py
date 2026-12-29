@@ -4,11 +4,15 @@
 표(supabase/migrations/20261202000000_alerts.sql)를 서비스 키(SUPABASE_URL·SUPABASE_SECRET_KEY)로 읽는다.
 메일을 켠(email_enabled, 동의 시각 있음) 사용자만 본다.
 - DEADLINE: 관심 공고 중 마감까지 남은 날이 0~deadline_days인 공고. 같은 공고는 한 번만 알린다.
+  이미 낸 공고(신청 단계가 제출 완료·선정·미선정)는 알리지 않는다(2026-12-29 멘토링).
 - NEW_NOTICE(new_notices를 켠 사용자): 마지막 새 공고 알림 뒤(없으면 최근 1일)에 올라온 모집 중 공고.
   고른 저장 조건(condition_id)의 지역이 있으면 다른 시도 공고는 뺀다(tools/graphrag/region_filter.py, 결정 C-6 ②).
   전 시도 태그지만 다른 시도 사업일 수 있는 공고는 빼지 않고 뒤로 보내며 '○○ 지역 사업일 수 있음'을 붙인다.
   그 조건 전체로 규칙 판정(tools/graphrag/evaluator.py, 규칙은 바꾸지 않는다)을 돌려 '신청 불가'(NOT_ELIGIBLE)인 공고도 뺀다.
   확인 필요·모르는 칸은 빼지 않는다(2026-12-03 사용자 결정, 팀 검토 전). 사용자당 10건까지.
+  10건은 조건이 맞는 공고(신청 가능 → 기본 조건 충족 → 확인 필요)부터 고른다. 이미 관심 공고에 있거나, 다른 포털·다른 ID로
+  이미 보낸 같은 공고는 뺀다(2026-12-29 멘토링, 팀 검토 전).
+- DOC_RENEW(doc_reminder를 켠 사용자): 보관함 서류가 올린 지 반년이 지날 때마다 한 번(tools/doc_reminder.py).
 - 공고 데이터는 정리층(data/cleaned/LATEST + 마감 보관)을 읽는다(tools/graphrag/cleaned.py).
 
 사용:
@@ -42,7 +46,7 @@ import os
 import sys
 import time
 from collections import Counter, defaultdict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Iterable
 from datetime import date, datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
@@ -58,7 +62,8 @@ NEW_LOOKBACK = timedelta(days=1)
 WEEK = timedelta(days=7)
 WEEKLY_DAY = 0  # 주 1회 새 공고 알림을 보내는 요일(KST 월요일)
 DONE = {"SENT", "SKIPPED"}  # FAILED는 다음 실행에서 다시 보낸다(첫 실패부터 MAX_FAIL_DAYS일까지)
-KINDS = ("DEADLINE", "NEW_NOTICE")
+KINDS = ("DEADLINE", "NEW_NOTICE", "DOC_RENEW")
+FILED = {"submitted", "selected", "rejected"}  # 이미 낸 공고의 신청 단계: 마감을 알리지 않는다
 MAX_FAIL_DAYS = 3  # 첫 실패 날(KST)부터 이 날수가 지나면 FAILED를 다시 보내지 않는다(하루 1번 → 최대 3번)
 SEND_ATTEMPTS = 3  # 한 실행 안에서 일시 오류일 때 보내기 시도 횟수(처음 포함)
 WRITE_ATTEMPTS = 3  # 발송 기록 쓰기 시도 횟수(처음 포함)
@@ -73,17 +78,18 @@ def _in(ids) -> str:
 def fetch_state(db) -> dict:
     """메일을 켠 사용자의 설정·관심 공고·발송 기록·고른 조건. 다른 사용자 것은 읽지 않는다."""
     cols, on = "user_id,deadline_days,new_notices,condition_id,consent_at", {"email_enabled": "eq.true"}
-    try:
-        rows = db.select("alert_settings", f"{cols},new_notice_frequency", on)
-    except SupabaseError as e:
-        if e.code != "42703":
-            raise
-        rows = db.select("alert_settings", cols, on)  # 주기 칸을 아직 만들지 않은 DB(20261227000000_alert_frequency.sql): 모두 매일
+    for extra in (",new_notice_frequency,doc_reminder", ",new_notice_frequency", ""):  # 나중에 더한 칸이 아직 없는 DB: 없는 칸은 빼고 읽는다
+        try:
+            rows = db.select("alert_settings", cols + extra, on)
+            break
+        except SupabaseError as e:
+            if e.code != "42703" or not extra:
+                raise
     settings = [s for s in rows if s.get("consent_at")]
     uids = {s["user_id"] for s in settings}
     if not uids:
         return {"settings": [], "saved": [], "deliveries": [], "conditions": {}}
-    saved = db.select("saved_notices", "user_id,notice_id", {"user_id": _in(uids)})
+    saved = db.select("saved_notices", "user_id,notice_id,stage", {"user_id": _in(uids)})
     deliveries = db.select("alert_deliveries", "user_id,kind,notice_id,sent_at,status", {"user_id": _in(uids)})
     cids = {s["condition_id"] for s in settings if s.get("condition_id")}
     conds = db.select("user_conditions", "id,user_id,conditions", {"id": _in(cids)}) if cids else []
@@ -131,7 +137,7 @@ def profile_from_form(form: dict | None) -> dict | None:
         v = form.get(k)
         try:
             out[k] = typ(float(v)) if isinstance(v, (int, float, str)) and str(v).strip() != "" else None
-        except ValueError:
+        except (ValueError, OverflowError):
             out[k] = None
     pf = form.get("pre_founder")
     out["pre_founder"] = None if pf in (None, "") else (pf is True or pf == "yes")
@@ -152,9 +158,10 @@ def profile_from_form(form: dict | None) -> dict | None:
 
 
 def engine_judge(engine, today: date) -> Callable[[dict, dict], str | None]:
-    """(공고, 판정 프로필 dict) → 판정(ELIGIBLE·NEEDS_CHECK·NOT_ELIGIBLE). 엔진에 없는 공고·못 읽는 조건은 None(빼지 않는다)."""
+    """(공고, 판정 프로필 dict) → ELIGIBLE·BASIC_MET(확인 필요 중 기본 조건 충족)·NEEDS_CHECK·NOT_ELIGIBLE. 화면과 같은 나눔이다.
+    엔진에 없는 공고·못 읽는 조건은 None(빼지 않는다)."""
     from api.schemas.eligibility import ApplicantProfile
-    from tools.graphrag.evaluator import Profile, evaluate_notice
+    from tools.graphrag.evaluator import Profile, basic_conditions_met, evaluate_notice
 
     cache: dict[str, Profile | None] = {}
 
@@ -168,7 +175,8 @@ def engine_judge(engine, today: date) -> Callable[[dict, dict], str | None]:
         en = engine.by_id.get(n["notice_id"])
         if cache[key] is None or en is None:
             return None
-        return evaluate_notice(en, cache[key], engine.rg, today=today)["verdict"]
+        r = evaluate_notice(en, cache[key], engine.rg, today=today)
+        return "BASIC_MET" if r["verdict"] == "NEEDS_CHECK" and basic_conditions_met(r) else r["verdict"]
 
     return judge
 
@@ -229,16 +237,65 @@ def order_new(cand: list[dict], pref: str | None) -> list[dict]:
     return latest
 
 
+FIT = {"ELIGIBLE": 0, "BASIC_MET": 1, "NOT_ELIGIBLE": 2}  # 그 밖(확인 필요·모름)은 3
+OWN_ORDER = {"deadline", "amount", "latest", "relevance_amount"}  # 사용자가 고른 순서가 뚜렷한 값. 그 밖은 조건이 맞는 순서로 보인다
+
+
+def pick_new(cand: list[dict], pref: str | None, cap: int = NEW_CAP) -> list[dict]:
+    """보낼 새 공고. 자리(cap)는 조건이 맞는 공고부터 채운다: 최신순으로만 자르면 신청할 수 있는 공고가 확인 필요 공고에 밀려 빠진다.
+    고른 뒤에는 사용자가 정한 '보는 순서'로 보인다(정하지 않았으면 조건이 맞는 순서, 같으면 최신순)."""
+    ranked = order_new(cand, pref)
+    best = sorted(ranked, key=lambda n: (bool(n.get("maybe_region")), FIT.get(n.get("fit"), 3)))[:cap]
+    if pref not in OWN_ORDER:
+        return best
+    ids = {n["notice_id"] for n in best}
+    return sorted((n for n in ranked if n["notice_id"] in ids), key=lambda n: bool(n.get("maybe_region")))
+
+
+MIN_TITLE = 12  # 기관이 다르면 이보다 짧은 제목('입주기업 모집 공고')은 같은 공고로 보지 않는다
+
+
+def _same(a: dict, b: dict) -> bool:
+    """제목(띄어쓰기·기호 무시)이 같은 두 공고가 같은 공고인지. 마감일이 같아야 하고, 제목이 짧으면 기관도 같아야 한다.
+    기업마당과 K-Startup은 기관 이름을 다르게 적거나 한쪽에 마감일을 비워 두는 일이 많아, 출처가 다르고 제목이 길면 한쪽 마감일이 없어도 같다고 본다."""
+    ends = [(n.get("application_end") or "")[:10] for n in (a, b)]
+    orgs = ["".join((n.get("org_raw") or "").split()) for n in (a, b)]
+    long_title = len(a["_title"]) >= MIN_TITLE
+    other_source = a["notice_id"].split(":")[0] != b["notice_id"].split(":")[0]
+    return (ends[0] == ends[1] or (long_title and other_source and not all(ends))) and (long_title or (orgs[0] == orgs[1] != ""))
+
+
+def drop_same(cand: list[dict], seen: Iterable[dict]) -> list[dict]:
+    """앞에 나왔거나 이미 아는(seen: 보낸 공고·관심 공고) 공고와 같은 공고를 뺀다."""
+    from tools.graphrag.duplicates import title_key
+
+    by: dict[str, list[dict]] = defaultdict(list)
+    for n in seen:
+        t = title_key(n.get("title"))
+        by[t].append({**n, "_title": t})
+    out = []
+    for n in cand:
+        x = {**n, "_title": title_key(n.get("title"))}
+        if x["_title"] and any(_same(x, y) for y in by[x["_title"]]):
+            continue
+        by[x["_title"]].append(x)
+        out.append(n)
+    return out
+
+
 def weekly_due(today: date, last: datetime | None, retry: bool) -> bool:
     """주 1회로 고른 사용자에게 오늘 새 공고를 보낼지: 월요일, 못 보낸 것을 다시 보낼 때, 월요일 실행이 빠져 마지막 발송 뒤 7일이 넘었을 때."""
     return today.weekday() == WEEKLY_DAY or retry or (last is not None and today - last.astimezone(KST).date() > WEEK)
 
 
 def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
-         judge: Callable[[dict, dict], str | None] | None = None, resend: bool = False) -> list[dict]:
+         judge: Callable[[dict, dict], str | None] | None = None, resend: bool = False, broken: list[str] | None = None) -> list[dict]:
     """사용자별 보낼 알림: [{user_id, DEADLINE: [공고 dict], NEW_NOTICE: [공고 dict]}]. 보낼 것이 없는 사용자는 뺀다.
+    갱신할 서류가 있으면 DOC_RENEW, 새 공고가 있으면 그 기준(new_info)도 넣는다.
     judge가 있으면 새 공고 중 고른 저장 조건으로 '신청 불가'인 것을 뺀다(관심 공고 마감 알림은 거르지 않는다).
-    resend(같은 날 다시 보내기)면 오늘 이미 끝난 사용자를 뺀다: 한 통에 못 담은 새 공고나 그 뒤 들어온 공고로 하루 두 통이 가지 않게."""
+    resend(같은 날 다시 보내기)면 오늘 이미 끝난 사용자를 뺀다: 한 통에 못 담은 새 공고나 그 뒤 들어온 공고로 하루 두 통이 가지 않게.
+    한 사용자의 저장 값 때문에 계산이 실패하면 그 사람만 건너뛰고 broken에 오류 이름을 넣는다(다른 사람 메일은 그대로 나간다)."""
+    from tools import doc_reminder
     from tools.graphrag.region_filter import is_other_region
 
     today = now.astimezone(KST).date()
@@ -261,23 +318,31 @@ def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
             t = _ts(d["sent_at"])
             last_new[d["user_id"]] = max(t, last_new.get(d["user_id"], t))
     saved: dict[str, list[str]] = defaultdict(list)
+    filed: set[tuple[str, str]] = set()
     for s in state["saved"]:
         saved[s["user_id"]].append(s["notice_id"])
+        if s.get("stage") in FILED:
+            filed.add((s["user_id"], s["notice_id"]))
+    known: dict[str, set[str]] = defaultdict(set)  # 새 공고로 다시 알리지 않을 것: 이미 보낸 새 공고와 관심 공고
+    for uid, kind, nid in done:
+        if kind == "NEW_NOTICE":
+            known[uid].add(nid)
     open_notices = [n for n in notices.values() if _is_open(n, today)]
 
-    out = []
-    for st in state["settings"]:
+    def one(st: dict) -> dict | None:
         uid = st["user_id"]
         if resend and uid in today_done:
-            continue
+            return None
         deadline = []
         for nid in saved.get(uid, []):
+            if (uid, nid) in filed:
+                continue
             n = notices.get(nid)
             d = _days_left(n, today) if n else None
             if d is not None and 0 <= d <= int(st.get("deadline_days") or 3) and (uid, "DEADLINE", nid) not in done:
                 deadline.append(n)
         deadline.sort(key=lambda n: (n.get("application_end") or "", n["notice_id"]))
-        new = []
+        new, info = [], None
         weekly = st.get("new_notice_frequency") == "weekly"
         retry = any(u == uid and k == "NEW_NOTICE" for u, k, _ in first_failed)
         if st.get("new_notices") and (not weekly or weekly_due(today, last_new.get(uid), retry)):
@@ -285,15 +350,38 @@ def plan(state: dict, notices: Mapping[str, dict], rg, now: datetime,
             cond = state["conditions"].get(st.get("condition_id"))
             sidos = _user_sidos(cond, rg)
             prof = profile_from_form((cond or {}).get("conditions")) if judge is not None else None
-            cand = [n for n in open_notices if _published(n) >= since and (uid, "NEW_NOTICE", n["notice_id"]) not in done
-                    and not (rg is not None and is_other_region(n, sidos, rg))
-                    and not (prof is not None and judge(n, prof) == "NOT_ELIGIBLE")]
-            new = order_new(cand, ((cond or {}).get("conditions") or {}).get("sort_pref"))[:NEW_CAP]
-            new = mark_maybe_region(new, sidos, rg)
-        if deadline or new:
-            ff = {f"{k}:{n['notice_id']}": first_failed[(uid, k, n["notice_id"])] for k, ns in (("DEADLINE", deadline), ("NEW_NOTICE", new))
-                  for n in ns if (uid, k, n["notice_id"]) in first_failed}
-            out.append({"user_id": uid, "DEADLINE": deadline, "NEW_NOTICE": new, **({"first_failed": ff} if ff else {})})
+            skip = known[uid] | set(saved.get(uid, []))
+            cand = [n for n in open_notices if _published(n) >= since and n["notice_id"] not in skip
+                    and not (rg is not None and is_other_region(n, sidos, rg))]
+            if prof is not None:
+                cand = [{**n, "fit": judge(n, prof)} for n in cand]
+            form = (cond or {}).get("conditions")
+            pref = form.get("sort_pref") if isinstance(form, dict) else None
+            pref = pref if isinstance(pref, str) else None
+            # 같은 공고가 두 포털에 있으면 판정이 더 뚜렷한 쪽(충족 → 신청 불가 → 확인 필요)을 남기고, 그다음에 신청 불가를 뺀다
+            cand = sorted(order_new(mark_maybe_region(cand, sidos, rg), pref), key=lambda n: FIT.get(n.get("fit"), 3))
+            cand = [n for n in drop_same(cand, [notices[x] for x in skip if x in notices]) if n.get("fit") != "NOT_ELIGIBLE"]
+            new = pick_new(cand, pref)
+            info = {"total": len(cand), "filtered": prof is not None or bool(sidos), "judged": prof is not None, "pref": pref if pref in OWN_ORDER else None}
+        docs = [d for d in doc_reminder.due((state.get("documents") or {}).get(uid, []), today) if (uid, doc_reminder.KIND, d["notice_id"]) not in done]
+        if deadline or new or docs:
+            item = {"user_id": uid, "DEADLINE": deadline, "NEW_NOTICE": new, **({"new_info": info} if new else {}), **({doc_reminder.KIND: docs} if docs else {})}
+            ff = {f"{k}:{n['notice_id']}": first_failed[(uid, k, n["notice_id"])] for k in KINDS
+                  for n in item.get(k, []) if (uid, k, n["notice_id"]) in first_failed}
+            return {**item, **({"first_failed": ff} if ff else {})}
+        return None
+
+    out = []
+    for st in state["settings"]:
+        try:
+            item = one(st)
+        except Exception as e:  # noqa: BLE001
+            if broken is None:
+                raise
+            broken.append(type(e).__name__)
+            continue
+        if item:
+            out.append(item)
     return out
 
 
@@ -302,7 +390,9 @@ def _ts(s: str) -> datetime:
 
 
 def counts(p: list[dict]) -> dict:
-    return {"users": len(p), "DEADLINE": sum(len(x["DEADLINE"]) for x in p), "NEW_NOTICE": sum(len(x["NEW_NOTICE"]) for x in p)}
+    docs = sum(len(x.get("DOC_RENEW", [])) for x in p)
+    return {"users": len(p), "DEADLINE": sum(len(x["DEADLINE"]) for x in p), "NEW_NOTICE": sum(len(x["NEW_NOTICE"]) for x in p),
+            **({"DOC_RENEW": docs} if docs else {})}
 
 
 # ---------- 메일 ----------
@@ -448,7 +538,7 @@ def delivery_rows(item: dict, status: str, now: datetime) -> list[dict]:
     first = item.get("first_failed") or {}
     return [{"user_id": item["user_id"], "kind": kind, "notice_id": n["notice_id"], "status": status,
              "sent_at": (first.get(f"{kind}:{n['notice_id']}") if status == "FAILED" else None) or now.isoformat()}
-            for kind in KINDS for n in item[kind]]
+            for kind in KINDS for n in item.get(kind, [])]
 
 
 def deliver(p: list[dict], db, email_of: Callable[[str], str | None | tuple[str | None, str | None]], send: Callable[..., None],
@@ -570,14 +660,23 @@ def main(argv: list[str] | None = None) -> int:
         from tools.graphrag.regions import RegionGraph
 
         rg, judge = RegionGraph(), None
-    p = plan(state, load_notices(), rg, now, judge, a.resend)
+    import httpx
+
+    from tools import doc_reminder
+
+    url, key = (env.get("SUPABASE_URL") or "").strip(), (env.get("SUPABASE_SECRET_KEY") or "").strip()
+    if with_docs := [s["user_id"] for s in state["settings"] if s.get("doc_reminder")]:
+        with httpx.Client(timeout=10) as http:
+            state["documents"] = doc_reminder.fetch(http, base_url(url), key, with_docs)
+    broken: list[str] = []
+    p = plan(state, load_notices(), rg, now, judge, a.resend, broken)
+    broken += ["DocListError"] * (len(with_docs) - len(state.get("documents") or {}))
+    if broken:
+        print(f"!! 계산하지 못한 사용자 {len(broken)}명: {', '.join(sorted(set(broken)))}")
     print(json.dumps({"mode": ("resend" if a.resend else "send") if a.send else "dry-run", **counts(p)}, ensure_ascii=False))
     if not a.send:
         print("건수만 봤다. 보내려면 --send")
         return 0
-    import httpx
-
-    url, key = env["SUPABASE_URL"].strip(), env["SUPABASE_SECRET_KEY"].strip()
     error = None
     res: Counter = Counter()
     try:
@@ -589,8 +688,8 @@ def main(argv: list[str] | None = None) -> int:
         error = type(e).__name__
         print(f"!! 발송 중단: {error}")
     print(json.dumps(dict(sorted(res.items())), ensure_ascii=False))
-    failed = error is not None or run_failed(res)
-    record_summary(db, {**counts(p), **res, "ok": not failed, **({"error": error} if error else {}),
+    failed = error is not None or run_failed(res) or bool(broken)
+    record_summary(db, {**counts(p), **res, "ok": not failed, **({"plan_failures": len(broken)} if broken else {}), **({"error": error} if error else {}),
                         "at": now.isoformat(timespec="seconds")}, now)
     if failed:
         print("!! 발송·기록 실패가 있다(종료 코드 1)")

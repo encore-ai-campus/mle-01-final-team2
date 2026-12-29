@@ -4,6 +4,8 @@
 //   신청 방법 구역이거나 같은 줄에 제출·서류·첨부 같은 말이 있을 때만 센다. 못 찾으면 '원문 확인'으로 둔다(지어내지 않는다).
 // - 보관함 파일 경로: '<사용자 ID>/<올린 시각>.<종류>-<원래 이름 base64url>'. 예전 경로('<시각>-<이름>')도 읽는다.
 import { supabase } from "@/lib/auth";
+import { saveFile } from "@/lib/deadlineCalendar";
+import { matchesExtension, MAX_DOC_BYTES, SNIFF_BYTES } from "@/lib/fileMagic";
 
 export const BUCKET = "user-documents";
 
@@ -80,6 +82,28 @@ export function staleDays(type: string, at: string | null, now: Date = new Date(
   return days > STALE_DAYS ? days : null;
 }
 
+// 반년이 지나면 다시 발급받도록 알린다(2026-12-29 멘토링, 팀 검토 전). 메일은 tools/doc_reminder.py가 같은 날수로 보낸다
+export const RENEW_DAYS = 182;
+const NO_RENEW = new Set(["", "id_card", "biz_plan"]);
+
+/** 반년마다 다시 발급받을 서류를 올린 지 며칠 지났는지. 아직이거나 대상이 아니면 null. */
+export function renewDays(type: string, at: string | null, now: Date = new Date()): number | null {
+  if (NO_RENEW.has(type) || !at) return null;
+  const days = Math.floor((now.getTime() - Date.parse(at)) / 86_400_000);
+  return days >= RENEW_DAYS ? days : null;
+}
+
+export type DocState = { type: string; state: "have" | "old" | "missing"; days: number | null };
+/** 공고의 제출 서류마다 보유(have)·발급일 확인(old)·추가 필요(missing) */
+export function docStates(need: string[], have: Map<string, string | null>, now: Date = new Date()): DocState[] {
+  return need.map((type) => {
+    if (!have.has(type)) return { type, state: "missing", days: null };
+    const at = have.get(type) ?? null;
+    const days = staleDays(type, at, now) ?? renewDays(type, at, now);
+    return { type, state: days != null ? "old" : "have", days };
+  });
+}
+
 /** 파일 이름으로 서류 종류 짐작. 모르면 "" (기타). */
 export function guessDocType(fileName: string): string {
   const n = fileName.normalize("NFC");
@@ -94,10 +118,19 @@ export function b64url(s: string): string {
 function unb64url(s: string): string {
   try {
     const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
-    return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+    return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))).normalize("NFC"); // 맥에서 올린 이름은 자모가 풀려 있다
   } catch {
     return s;
   }
+}
+
+const NAME_MAX = 80;
+/** 보관할 이름: 한글 자모를 합치고, 길면 확장자는 남기고 줄인다 */
+export function storedName(name: string): string {
+  const chars = [...name.normalize("NFC")];
+  if (chars.length <= NAME_MAX) return chars.join("");
+  const ext = /\.[A-Za-z0-9]{1,5}$/.exec(name)?.[0] ?? "";
+  return chars.slice(0, NAME_MAX - ext.length).join("") + ext;
 }
 
 /** 보관함 파일 이름(경로 마지막 조각)을 만든다. */
@@ -122,4 +155,72 @@ export async function listDocs(uid: string): Promise<StoredDoc[] | null> {
   return data
     .filter((f) => f.id)
     .map((f) => ({ path: `${uid}/${f.name}`, ...parseDocKey(f.name), size: (f.metadata?.size as number | undefined) ?? null, at: f.created_at }));
+}
+
+/* ---------- 올리기·내려받기 ---------- */
+export const DOCS_EVENT = "jiwongak:docs"; // 보관함이 바뀌었다(같은 화면의 다른 조각이 바로 다시 읽는다)
+const docsChanged = () => window.dispatchEvent(new Event(DOCS_EVENT));
+export const MAX_FILES = 30;
+const TYPES: Record<string, string> = {
+  pdf: "application/pdf",
+  hwp: "application/x-hwp",
+  hwpx: "application/hwp+zip",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+};
+export const DOC_ACCEPT = Object.keys(TYPES).map((e) => `.${e}`).join(",");
+
+export type UploadResult = { ok: boolean; message: string; reason?: "consent" };
+const no = (message: string, reason?: "consent"): UploadResult => ({ ok: false, message, reason });
+
+/** 서류를 올린다. type이 auto면 이름으로 짐작한다. agree는 이번에 보관 동의를 체크했는지(동의 기록이 없을 때만 쓴다) */
+export async function uploadDoc(uid: string, file: File, type: string, agree = false): Promise<UploadResult> {
+  const sb = await supabase();
+  if (!sb) return no("로그인 정보를 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  if (!TYPES[ext]) return no("PDF·HWP·HWPX·DOCX·JPG·PNG 파일만 올릴 수 있습니다.");
+  if (file.size > MAX_DOC_BYTES) return no("10MB보다 큰 파일은 올릴 수 없습니다."); // 버킷 file_size_limit과 같게
+  // 확장자만 바꾼 파일은 올리지 않는다: 파일 앞부분(매직 바이트)이 확장자 형식과 맞아야 한다(lib/fileMagic.ts)
+  const head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer().catch(() => new ArrayBuffer(0)));
+  if (!matchesExtension(ext, head))
+    return no(`파일 내용이 ${ext.toUpperCase()} 형식이 아닙니다. 확장자를 바꾼 파일이거나 손상된 파일일 수 있습니다. 원본 파일을 올려 주세요.`);
+  try {
+    const [docs, consent] = await Promise.all([listDocs(uid), sb.from("consents").select("store_documents").eq("user_id", uid).maybeSingle()]);
+    if ((docs?.length ?? 0) >= MAX_FILES) return no(`서류는 ${MAX_FILES}개까지 보관할 수 있습니다. 안 쓰는 서류를 지운 뒤 올려 주세요.`);
+    if (consent.error) throw consent.error;
+    if (!consent.data?.store_documents) {
+      if (!agree) return no("먼저 서류 보관에 동의해 주세요.", "consent");
+      const c = await sb.from("consents").upsert({ user_id: uid, store_documents: true }, { onConflict: "user_id" });
+      if (c.error) throw c.error;
+    }
+    const name = storedName(file.name);
+    const kind = type === "auto" ? guessDocType(name) : type;
+    const up = await sb.storage.from(BUCKET).upload(`${uid}/${docKey(name, kind)}`, file, { contentType: TYPES[ext], upsert: false });
+    if (up.error) throw up.error;
+    docsChanged();
+    return { ok: true, message: `'${name}'을(를) ${kind ? `${DOC_LABEL[kind]}(으)로` : "기타 서류로"} 올렸습니다.${DOC_CAUTION[kind] ? ` ${DOC_CAUTION[kind]}` : ""}` };
+  } catch {
+    return no("서류를 올리지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+  }
+}
+
+/** 원래 이름으로 내려받는다. 서명 주소의 download 이름은 supabase-js가 두 번 인코딩해 '%EC%82%AC….pdf'로 저장되므로(2.119.0에서 확인)
+ *  파일을 받아 브라우저가 이름을 붙인다. */
+export async function downloadDoc(d: Pick<StoredDoc, "path" | "name">): Promise<boolean> {
+  const sb = await supabase();
+  if (!sb) return false;
+  const { data, error } = await sb.storage.from(BUCKET).download(d.path);
+  if (error || !data) return false;
+  saveFile(data, d.name);
+  return true;
+}
+
+export async function removeDoc(path: string): Promise<boolean> {
+  const sb = await supabase();
+  if (!sb) return false;
+  const { error } = await sb.storage.from(BUCKET).remove([path]);
+  if (!error) docsChanged();
+  return !error;
 }

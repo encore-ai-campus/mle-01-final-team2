@@ -38,19 +38,19 @@ function Unsubscribe() {
   if (state === "done") {
     return (
       <p role="status">
-        메일 알림을 껐습니다. 더 이상 알림 메일을 보내지 않습니다. 다시 받으려면 <Link href="/my/alerts">마이페이지 마감 알림</Link>에서 켜세요.
+        메일 알림을 껐습니다. 더 이상 알림 메일을 보내지 않습니다. 다시 받으려면 <Link href="/my/alerts">마이페이지 메일 알림</Link>에서 켜세요.
       </p>
     );
   }
   return (
     <>
-      <p>지원각 메일 알림(관심 공고 마감 임박·새 공고)을 끕니다. 로그인하지 않아도 됩니다.</p>
+      <p>지원각 메일 알림(관심 공고 마감·새 공고 추천·서류 갱신)을 끕니다. 로그인하지 않아도 됩니다.</p>
       <button type="button" className="primary" onClick={off} disabled={state === "busy"}>
         {state === "busy" ? "끄는 중…" : "메일 알림 끄기"}
       </button>
       {state === "error" && (
         <p className="muted" role="alert">
-          {msg} <Link href="/my/alerts">마이페이지 마감 알림</Link>에서도 끌 수 있습니다.
+          {msg} <Link href="/my/alerts">마이페이지 메일 알림</Link>에서도 끌 수 있습니다.
         </p>
       )}
     </>

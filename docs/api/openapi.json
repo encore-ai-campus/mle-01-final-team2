@@ -75,6 +75,100 @@
     "title": "AdminStatusResponse",
     "type": "object"
    },
+   "AlertDelivery": {
+    "properties": {
+     "deadline": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Deadline"
+     },
+     "kind": {
+      "description": "관심 공고 마감 / 새 공고 추천 / 서류 갱신",
+      "enum": [
+       "DEADLINE",
+       "NEW_NOTICE",
+       "DOC_RENEW"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "notice_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "서류 갱신이면 null",
+      "title": "Notice Id"
+     },
+     "sent_at": {
+      "description": "보낸 시각. 같은 메일이면 같다",
+      "title": "Sent At",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "SENT",
+       "FAILED"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "공고 제목이나 서류 이름. 공고 데이터에 없으면 null",
+      "title": "Title"
+     }
+    },
+    "required": [
+     "kind",
+     "notice_id",
+     "title",
+     "deadline",
+     "sent_at",
+     "status"
+    ],
+    "title": "AlertDelivery",
+    "type": "object"
+   },
+   "AlertDeliveryListResponse": {
+    "properties": {
+     "items": {
+      "description": "최근 200건, 새것부터",
+      "items": {
+       "$ref": "#/components/schemas/AlertDelivery"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total"
+    ],
+    "title": "AlertDeliveryListResponse",
+    "type": "object"
+   },
    "AlertSettingsIn": {
     "properties": {
      "condition_id": {
@@ -97,6 +191,18 @@
       "minimum": 1.0,
       "title": "Deadline Days",
       "type": "integer"
+     },
+     "doc_reminder": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "보관함 서류 반년 갱신 알림. 보내지 않으면 지금 값을 둔다",
+      "title": "Doc Reminder"
      },
      "email_enabled": {
       "default": false,
@@ -166,6 +272,18 @@
       "title": "Deadline Days",
       "type": "integer"
      },
+     "doc_reminder": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "보관함 서류 반년 갱신 알림. null이면 아직 고를 수 없다",
+      "title": "Doc Reminder"
+     },
      "email_enabled": {
       "title": "Email Enabled",
       "type": "boolean"
@@ -207,6 +325,7 @@
      "deadline_days",
      "new_notices",
      "new_notice_frequency",
+     "doc_reminder",
      "condition_id",
      "consent_at",
      "updated_at",
@@ -13387,6 +13506,72 @@
     "summary": "Delete Account",
     "tags": [
      "account"
+    ]
+   }
+  },
+  "/api/me/alert-deliveries": {
+   "get": {
+    "description": "내게 보낸 알림 메일에 든 공고·서류, 새것부터. 같은 메일에 든 것은 sent_at이 같다.\n보낸 것(SENT)과 보내지 못한 것(FAILED)만 준다. SKIPPED(보내지 않고 끝낸 것)는 메일이 가지 않아 뺀다.",
+    "operationId": "list_deliveries_api_me_alert_deliveries_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-dev-role",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dev-Role"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AlertDeliveryListResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Deliveries",
+    "tags": [
+     "alerts"
     ]
    }
   },

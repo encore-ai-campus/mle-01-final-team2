@@ -7,7 +7,7 @@ export const MY_ITEMS = [
   { href: "/my", label: "내 기업 조건", hash: "my-profile" },
   { href: "/my/docs", label: "필수 서류", hash: "my-docs" },
   { href: "/my/chats", label: "상담 이력", hash: "my-chats" },
-  { href: "/my/alerts", label: "마감 알림", hash: "my-alerts" },
+  { href: "/my/alerts", label: "메일 알림", hash: "my-alerts" },
   { href: "/my/account", label: "계정", hash: "my-account" },
 ] as const;
 

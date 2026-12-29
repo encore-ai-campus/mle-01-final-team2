@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 const MENU = [
   { href: "/find", label: "공고 찾기", match: (p: string) => p.startsWith("/find") || p.startsWith("/notices") },
   { href: "/saved", label: "관심 공고", match: (p: string) => p.startsWith("/saved") || p.startsWith("/apply") },
+  { href: "/calendar", label: "캘린더", match: (p: string) => p.startsWith("/calendar") }, // 2026-12-29 멘토링
   { href: "/chat", label: "AI 상담", match: (p: string) => p.startsWith("/chat") },
 ];
 

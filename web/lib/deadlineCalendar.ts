@@ -1,5 +1,6 @@
-// 마감 캘린더(2026-12-16, 팀 검토 전): 관심 공고 마감일을 달력으로 보고, 캘린더 파일(.ics)로 내보낸다.
-// 파일은 브라우저에서 만든다(서버 전송 없음). 구글 캘린더·아웃룩·애플 캘린더가 가져올 수 있는 RFC 5545 형식이다.
+// 마감 캘린더(2026-12-16, 팀 검토 전): 관심 공고 마감일을 달력으로 보고, 표 파일(.csv)로 내보낸다.
+// 파일은 브라우저에서 만든다(서버 전송 없음). 2026-12-29 멘토링: 바로 열리지 않던 .ics 대신 엑셀에서 열리는 .csv로 바꾸고,
+// 내 캘린더에는 파일 없이 구글 캘린더 일정 만들기 화면으로 넣는다(팀 검토 전).
 
 export type CalendarNotice = {
   notice_id: string;
@@ -56,102 +57,45 @@ export function monthItems<T extends CalendarNotice>(items: T[], year: number, m
     .sort((a, b) => (deadlineKey(a.deadline) ?? "").localeCompare(deadlineKey(b.deadline) ?? "") || a.title.localeCompare(b.title));
 }
 
-// ---- 캘린더 파일(.ics) ----
-
-/** TEXT 값 이스케이프(RFC 5545 3.3.11) */
-export function icsText(s: string): string {
-  return s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
-}
-
-/** 한 줄이 75바이트를 넘으면 접는다(RFC 5545 3.1). 한글이 중간에서 잘리지 않게 글자 단위로 센다 */
-export function foldLine(line: string): string {
-  const enc = new TextEncoder();
-  const out: string[] = [];
-  let cur = "";
-  let bytes = 0;
-  for (const ch of line) {
-    const b = enc.encode(ch).length;
-    const limit = out.length === 0 ? 75 : 74; // 이어지는 줄은 앞의 공백 1바이트를 뺀다
-    if (bytes + b > limit) {
-      out.push(cur);
-      cur = "";
-      bytes = 0;
-    }
-    cur += ch;
-    bytes += b;
-  }
-  out.push(cur);
-  return out.join("\r\n ");
-}
-
 const compact = (key: string) => key.replace(/-/g, "");
 function nextDay(key: string): string {
   const [y, m, d] = key.split("-").map(Number);
   const t = new Date(Date.UTC(y, m - 1, d + 1));
   return dateKey(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate());
 }
-function stamp(now: Date): string {
-  return now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+const noticeUrl = (origin: string, id: string) => `${origin.replace(/\/$/, "")}/notices/${encodeURIComponent(id)}`;
+
+/** 구글 캘린더 '일정 만들기' 화면 주소(종일 일정). 저장은 사용자가 그 화면에서 누른다. 날짜가 없으면 null */
+export function googleCalendarUrl(n: CalendarNotice, origin: string): string | null {
+  const key = deadlineKey(n.deadline);
+  if (!key) return null;
+  const q = new URLSearchParams({
+    action: "TEMPLATE",
+    text: `[마감] ${n.title}`,
+    dates: `${compact(key)}/${compact(nextDay(key))}`,
+    details: [n.organization ? `기관: ${n.organization}` : "", `공고 보기: ${noticeUrl(origin, n.notice_id)}`].filter(Boolean).join("\n"),
+  });
+  return `https://calendar.google.com/calendar/render?${q}`;
 }
 
-/** 알림: 마감 N일 전 오전 9시. 종일 일정은 마감일 0시 기준이라 9시면 (N-1)일 15시간 전이다 */
-export function alarmTrigger(daysBefore: number): string {
-  if (daysBefore <= 0) return "PT9H"; // 마감 당일 오전 9시
-  const hours = 24 * daysBefore - 9;
-  const d = Math.floor(hours / 24);
-  const h = hours % 24;
-  return `-P${d ? `${d}D` : ""}T${h}H`;
+/** CSV 한 칸. 엑셀이 수식으로 읽는 글자(= + - @)로 시작하면 앞에 작은따옴표를 붙인다 */
+export function csvCell(v: string): string {
+  const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-export type IcsOptions = { origin: string; alarmDays?: number[]; now?: Date; calName?: string };
-
-/** 마감일이 있는 공고만 종일 일정으로 만든다. 날짜 없는 공고는 빠진다 */
-export function buildIcs(items: CalendarNotice[], opts: IcsOptions): string {
-  const now = opts.now ?? new Date();
-  const alarms = opts.alarmDays ?? [3, 1];
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//jiwongak//deadline-calendar//KO",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
-    `X-WR-CALNAME:${icsText(opts.calName ?? "지원각 관심 공고 마감")}`,
-    "X-WR-TIMEZONE:Asia/Seoul",
-  ];
-  for (const n of items) {
-    const key = deadlineKey(n.deadline);
-    if (!key) continue;
-    const url = `${opts.origin.replace(/\/$/, "")}/notices/${encodeURIComponent(n.notice_id)}`;
-    const desc = [n.organization ? `기관: ${n.organization}` : "", `마감: ${key}`, `공고 보기: ${url}`].filter(Boolean).join("\n");
-    lines.push(
-      "BEGIN:VEVENT",
-      `UID:${icsText(n.notice_id)}-deadline@jiwongak`,
-      `DTSTAMP:${stamp(now)}`,
-      `DTSTART;VALUE=DATE:${compact(key)}`,
-      `DTEND;VALUE=DATE:${compact(nextDay(key))}`,
-      `SUMMARY:${icsText(`[마감] ${n.title}`)}`,
-      `DESCRIPTION:${icsText(desc)}`,
-      `URL:${url}`,
-      "TRANSP:TRANSPARENT",
-    );
-    for (const d of alarms) {
-      lines.push(
-        "BEGIN:VALARM",
-        "ACTION:DISPLAY",
-        `DESCRIPTION:${icsText(d > 0 ? `마감 ${d}일 전: ${n.title}` : `오늘 마감: ${n.title}`)}`,
-        `TRIGGER:${alarmTrigger(d)}`,
-        "END:VALARM",
-      );
-    }
-    lines.push("END:VEVENT");
-  }
-  lines.push("END:VCALENDAR");
-  return lines.map(foldLine).join("\r\n") + "\r\n";
+/** 마감일이 있는 공고를 마감일 순서로. 맨 앞 BOM은 엑셀이 한글을 깨뜨리지 않게 한다 */
+export function deadlineCsv(items: CalendarNotice[], origin: string): string {
+  const rows = items
+    .map((n) => ({ n, key: deadlineKey(n.deadline) }))
+    .filter((x): x is { n: CalendarNotice; key: string } => x.key != null)
+    .sort((a, b) => a.key.localeCompare(b.key) || a.n.title.localeCompare(b.n.title))
+    .map(({ n, key }) => [key, n.title, n.organization ?? "", noticeUrl(origin, n.notice_id)]);
+  return `\uFEFF${[["마감일", "공고명", "기관", "공고 주소"], ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }
 
-/** 브라우저에서 .ics 파일을 내려받게 한다 */
-export function downloadIcs(text: string, filename: string): void {
-  const blob = new Blob([text], { type: "text/calendar;charset=utf-8" });
+/** 브라우저에서 만든 파일을 내려받게 한다 */
+export function saveFile(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

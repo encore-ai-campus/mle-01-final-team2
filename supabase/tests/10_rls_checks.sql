@@ -129,6 +129,7 @@ insert into public.messages (conversation_id, role, content, verdicts) values ('
 insert into public.alert_deliveries (user_id, kind, notice_id, status) values ('00000000-0000-0000-0000-00000000000a', 'DEADLINE', 'BIZINFO:1', 'SENT');
 select t.expect_fail($q$insert into public.alert_deliveries (user_id, kind, notice_id, status)
   values ('00000000-0000-0000-0000-00000000000a', 'DEADLINE', 'BIZINFO:1', 'SENT')$q$, '같은 알림 두 번 기록');
+insert into public.alert_deliveries (user_id, kind, notice_id, status) values ('00000000-0000-0000-0000-00000000000a', 'DOC_RENEW', 'DOC:vat:20260601:1', 'SENT');
 select t.expect_fail($q$insert into public.alert_deliveries (user_id, kind, notice_id, status)
   values ('00000000-0000-0000-0000-00000000000a', 'WEEKLY', 'BIZINFO:1', 'SENT')$q$, '모르는 알림 종류');
 delete from public.user_conditions where id = '00000000-0000-0000-0000-0000000000d1';

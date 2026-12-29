@@ -2,9 +2,9 @@
 
 # HTTP API 목록
 
-경로 64개. 인자와 본문의 자세한 형식은 [openapi.json](openapi.json)에 있다. 채팅 응답은 [CHAT_EVENTS.md](CHAT_EVENTS.md)를 본다.
+경로 65개. 인자와 본문의 자세한 형식은 [openapi.json](openapi.json)에 있다. 채팅 응답은 [CHAT_EVENTS.md](CHAT_EVENTS.md)를 본다.
 
-성공 응답 형식을 적은 것은 64개다. 모델 이름은 openapi.json의 `components.schemas`에 있고, JSON이 아니면 내용 종류를 적었다. 라우터에 `response_model`이 있는 경로만 서버가 나가는 값을 모델로 거르고, 나머지는 문서용이다. 실제 응답과 맞는지는 `tests/test_api_response_docs.py`가 본다.
+성공 응답 형식을 적은 것은 65개다. 모델 이름은 openapi.json의 `components.schemas`에 있고, JSON이 아니면 내용 종류를 적었다. 라우터에 `response_model`이 있는 경로만 서버가 나가는 값을 모델로 거르고, 나머지는 문서용이다. 실제 응답과 맞는지는 `tests/test_api_response_docs.py`가 본다.
 
 ## health
 
@@ -131,6 +131,7 @@
 | `DELETE /api/me/saved-notices/{notice_id}` | Unsave Notice | - | SavedToggleResponse |
 | `GET /api/me/alerts` | Get Alerts | - | AlertSettingsResponse |
 | `PUT /api/me/alerts` | Put Alerts | AlertSettingsIn | AlertSettingsResponse |
+| `GET /api/me/alert-deliveries` | 내게 보낸 알림 메일에 든 공고·서류, 새것부터. 같은 메일에 든 것은 sent_at이 같다. 보낸 것(SENT)과 보내지 못한 것(FAILED)만 준다. SKIPPED(보내지 않고 끝낸 것)는 메일이 가지 않아 뺀다. | - | AlertDeliveryListResponse |
 | `GET /api/me/condition` | 계정에 저장한 내 기업 조건. 없으면 form=null. | - | MyConditionResponse |
 | `PUT /api/me/condition` | 내 기업 조건을 계정에 저장(있으면 덮어쓴다). 알림 설정의 '새 공고 지역' 조건으로도 고를 수 있다. | api__routers__alerts__ConditionIn | MyConditionResponse |
 | `DELETE /api/me/condition` | 계정에 저장한 내 기업 조건을 지운다. 알림 설정이 이 조건을 가리키면 FK(on delete set null)로 지역 거르기만 풀린다. | - | MyConditionResponse |
