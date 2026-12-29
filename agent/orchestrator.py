@@ -50,6 +50,7 @@ from .guards import asks_personal_eligibility
 from .history import clean_history, last_user, reference_detail
 from .lc import build_input_rail, regex_step, tool_specs
 from .llm import AllProvidersFailed, LLMError, LLMRouter
+from .llm.router import llm_call_context
 from .rag.org_names import ISSUED, org_spans, province_spans
 
 
@@ -593,9 +594,11 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                 route_model_failed = router is None
                 if router is not None:
                     try:
-                        c = await router.generate("route", route_messages(s.get("question", ""), bool(focus),
-                                                                          _has_profile(s.get("profile")),
-                                                                          last_user(s.get("history"))), schema=RoutePlan)
+                        with llm_call_context(purpose="intent_route", agent="orchestrator",
+                                              call_site="orchestrator.plan.route_model"):
+                            c = await router.generate("route", route_messages(s.get("question", ""), bool(focus),
+                                                                              _has_profile(s.get("profile")),
+                                                                              last_user(s.get("history"))), schema=RoutePlan)
                         rp: RoutePlan = c.parsed  # type: ignore[assignment]
                         if rp.out_of_scope and may_refuse:
                             _emit("route", plan=[], method="llm_scope", intent="OUT_OF_SCOPE",

@@ -32,14 +32,15 @@ from .guard_check import ordered_check, output_checker
 from .guards import (
     RepeatStop,
     asks_personal_eligibility,
+    garbled,
     input_guard,
     normalize_citations,
     retrieval_rail,
-    garbled,
     sentence_guard,
     split_sentences,
 )
 from .llm import AllProvidersFailed, LLMError, LLMRouter
+from .llm.router import llm_call_context
 from .reread import reread
 
 PROMPT_VERSION = "answer-v0.8"  # v0.8(2026-12-28): 마감·금액을 말한 질문이면 공고별 그 값을 넘긴다(asked_values)
@@ -489,7 +490,8 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
             res = await call_judge(**ask)
             if not res.get("results") and "NO_TOPIC_MATCH" in (res.get("reason_codes") or []):
                 # 공고에 없는 말로 물어 막혔을 수 있다. 공고 말로 바꿔 한 번 더 찾는다(agent/reread.py)
-                words = await reread(router, s.get("question", ""))
+                words = await reread(router, s.get("question", ""),
+                                     call_site="graph.eligibility.no_topic_reread")
                 if words is not None:
                     res, reread_used = await call_judge(**ask, search_for=words), True
         except Exception as e:  # noqa: BLE001 - 외부 의존성 장애 경계에서 기존 실패·fallback 계약 유지
@@ -634,7 +636,9 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                                    s.get("limits") or "")
         checked_values = values if all_known else None
         try:
-            h = await router.open_stream("answer", messages)
+            with llm_call_context(purpose="answer_generate", agent="graph",
+                                  call_site="graph.answer.open_stream"):
+                h = await router.open_stream("answer", messages)
         except (AllProvidersFailed, LLMError) as e:
             return _degraded(s, None, type(e).__name__)
         if h.degraded:
@@ -659,8 +663,10 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                 retry = messages + [{"role": "assistant", "content": "".join(shown_text)},
                                     {"role": "user", "content": RETRY_RULE.format(kind=blocked)}]
                 try:  # 깨진 글을 낸 모델은 건너뛰고 다음 모델에 맡긴다
-                    h2 = await (router.open_stream("answer", retry, skip={h.provider}) if blocked == "garbled"
-                                else router.open_stream("answer", retry))
+                    with llm_call_context(purpose="answer_regenerate", agent="graph",
+                                          call_site="graph.answer.guard_retry"):
+                        h2 = await (router.open_stream("answer", retry, skip={h.provider}) if blocked == "garbled"
+                                    else router.open_stream("answer", retry))
                 except (AllProvidersFailed, LLMError):
                     h2 = None
                 if h2 is not None and not h2.degraded:

@@ -1,5 +1,6 @@
 """채팅의 유보·복구 실패를 사람 검수로 넘기는 일(api/services/handoff.py)과 검수자 역할. 네트워크·모델 없이 돈다."""
 import json
+import os
 import tempfile
 import unittest
 import uuid
@@ -10,7 +11,12 @@ from unittest import mock
 from fastapi.testclient import TestClient
 
 from api.core.config import Settings
-from api.dependencies import get_notice_service, get_orchestrator, get_report_store, get_review_store
+from api.dependencies import (
+    get_notice_service,
+    get_orchestrator,
+    get_report_store,
+    get_review_store,
+)
 from api.dependencies.auth import CurrentUser, get_current_user
 from api.main import create_app
 from api.repositories.error_reports import ErrorReportStore
@@ -77,6 +83,20 @@ class ChatHandoffTest(Base):
             r = self.c.post("/api/chat", json={"question": "비밀 질문입니다", "notice_id": notice_id})
         self.assertEqual(r.status_code, 200)
         return [json.loads(x[6:]) for x in r.text.splitlines() if x.startswith("data: ")]
+
+    def test_timing_trace_is_opt_in_and_does_not_change_sse_payload(self):
+        with mock.patch.dict(os.environ, {"LLM_CALL_TRACE_ENABLED": "1"}), \
+                self.assertLogs("jiwongak.llm.call_trace", level="INFO") as captured:
+            events = self.ask(done())
+        self.assertEqual(events[-1]["type"], "done")
+        self.assertIn("handoff", events[-1])
+        self.assertNotIn("first_sse_event_ms", events[-1])
+        record_line = next(line for line in captured.output if "llm_call_trace " in line)
+        record = json.loads(record_line.split("llm_call_trace ", 1)[1])
+        self.assertEqual(record["event"], "chat_timing")
+        self.assertIsNotNone(record["first_sse_event_ms"])
+        self.assertIsNotNone(record["handoff_wait_ms"])
+        self.assertEqual(record["event_count"], 1)
 
     def test_saved_without_question_or_user(self):
         self.assertIs(self.ask(HELD, done())[-1]["handoff"], True)
