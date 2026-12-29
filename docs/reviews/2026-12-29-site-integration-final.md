@@ -4,7 +4,7 @@
 
 - 작업 브랜치: `codex/20261229-submitted-alerts`
 - 통합 기준: `origin/main` `16fad4d201e46b6657a9cd1d84e6d23708f66a22`
-- Latest origin/main updates PR #595 and #597: documentation and evaluation materials only; no runtime code changes.
+- 최신 origin/main의 PR #595, #597 변경은 문서 및 평가 자료뿐이며 런타임 코드는 변경되지 않았다.
 - 사이트 개선 변경사항 체크포인트: `47fabf18f33a2eb37dc3fb09286e6b2b64e0488f`
 - 통합 커밋: `b7340ed` 및 최신 문서 커밋 반영 병합 `fc63cfd`; final latest-main merge: `d0a3234`
 - 푸시, PR, 운영 배포는 수행하지 않았다.
@@ -24,16 +24,16 @@
 
 통합된 코드와 API 산출물 갱신 후 수행한 검증 결과:
 
-- Full Python pytest: **3,720 passed, 140 skipped, 0 failed** (about 412 s; 1,672 warnings). Detailed per-skip breakdown was not retained in the existing log. Source-level known skip conditions include missing local-only data (`tests/local_data.py`) and missing bash (`tests/test_prune_images.py`); these do not account for all 140 with available records.
+- 전체 Python pytest: **3,720 passed, 140 skipped, 0 failed** (약 412초, 1,672 warnings). 기존 로그에 skip별 세부 집계는 남아 있지 않다. 소스에서 확인한 skip 조건은 로컬 전용 데이터 부재(`tests/local_data.py`)와 bash 부재(`tests/test_prune_images.py`)이며, 확보된 기록만으로는 140건 전체를 분류할 수 없다.
 - 알림 API 및 발송 집중 테스트: **58 passed**
 - TypeScript 타입 검사: 통과
 - 전체 Vitest: **38개 파일, 258개 테스트 통과**
 - Next.js 프로덕션 빌드: 통과
 - 변경 Python 파일 py_compile: 통과
 - `git diff --check`: 통과 (Git의 LF/CRLF 변환 안내만 출력)
-- Ruff on changed Python files: **48 findings**. Against the same files at latest `origin/main`, baseline is 48 and **new findings: 0**.
+- 변경 Python 파일 Ruff: **48건**. 최신 `origin/main`의 같은 파일에서도 기존 지적 48건이 확인되어 **신규 지적은 0건**이다.
 
-- `tools/export_contracts.py --check` passed after the latest-main merge. Deployment-environment notices were printed, but the contract check exited successfully.
+- 최신 main 병합 뒤 `tools/export_contracts.py --check`를 실행해 통과했다. 배포 환경 설정 관련 안내는 출력됐지만 계약 검사 종료 코드는 성공이었다.
 
 실제 표본 비교에서 확인한 대표 사례에는 K-Startup의 “평가 후 3일 이내”, `12.28`, `2026.12.2`, 기업마당의 개별 통보 방식, 첨부 원문 미확보, 복수 근거로 인한 확인 필요가 포함됐다. 이 표본은 원문 대비 동작 점검 자료이며 전체 공고의 정확도나 사람 검수된 정답으로 간주하지 않는다.
 
@@ -41,7 +41,7 @@
 
 - 로컬 Next 서버에서 `/saved` HTTP 200은 확인했다. 브라우저 화면 캡처 검증은 Playwright 브라우저 바이너리 부재와 브라우저 자동화 호스트 접근 불가로 완료하지 못했다. 별도 브라우저나 대용량 의존성은 설치하지 않았다.
 - 실제 이메일 발송, 운영 DB 변경, 운영 배포 및 운영 서비스 검증은 하지 않았다.
-- Current C: free space at final check: **about 6.94 GiB** (7,450,587,136 bytes).
+- 최종 점검 시 C: 여유 공간은 **약 6.94 GiB** (7,450,587,136 bytes)였다.
 
 ## 운영 적용 전 확인 및 잔여 과제
 
