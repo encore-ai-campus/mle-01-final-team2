@@ -416,13 +416,19 @@ class ThirtyMinuteTests(DailyEndToEndTests):
         self.report_extra = {"notice_id_duplicates": 2}
         status = D.DATA / "pipeline" / "status"
         status.mkdir(parents=True, exist_ok=True)
-        for before, mails in ((0, 0), (1, 0), (2, 1), (3, 1), (60, 1)):  # 앞 실행까지의 연속 실패 수(record_task가 남긴다)
+        for before, mails in ((0, 0), (1, 1), (2, 1), (60, 1)):  # 앞 실행까지의 연속 실패 수(record_task가 남긴다)
             (status / "collect_30min.fails").write_text(f"{before}\n", encoding="utf-8")
             self.assertEqual(self.main("--if-changed"), D.EXIT_FAIL)
             self.assertEqual(len(self.alerts), mails, before)
         self.assertIn("할 일:", self.alerts[0][1])
         self.main()  # 매일 실행은 하루 한 번 다시 알린다
         self.assertEqual(len(self.alerts), 2)
+
+    def test_review_queue_is_fully_rewritten_only_on_monday(self):
+        for day, name, args, full in ((4, "월", (), True), (5, "화", (), False), (4, "월", ("--if-changed",), False)):
+            with mock.patch.object(D, "datetime", wraps=D.datetime) as dt:
+                dt.now.return_value = D.datetime(2027, 1, day, 5, 30, tzinfo=D.KST)
+                self.assertEqual(D.full_sync_day(mock.Mock(if_changed=bool(args))), full, name)
 
     def test_failure_help(self):
         self.assertIn("디스크", D.failure_help("validate 실패(rc=1)", "OSError: [Errno 28] No space left on device"))
