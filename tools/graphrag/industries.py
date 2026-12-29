@@ -76,11 +76,14 @@ def _unlisted(text: str) -> bool:
     return any(map(_name_left, words)) or any(_name_left(m[1]) for m in _DOES.finditer(text))
 
 
+def on() -> bool:
+    """업종 조건을 판정에 쓰는가. 서버 .env에 INDUSTRY_UNKNOWN=basic이면 쓰지 않는다(2026-12-28 전의 판정)."""
+    return os.environ.get("INDUSTRY_UNKNOWN", "").strip().lower() != "basic"
+
+
 def required(quote: str | None) -> bool:
-    """자격 조건 문구가 특정 업종의 기업만 받는다는 말인가. 서버 .env에 INDUSTRY_UNKNOWN=basic이면 늘 아니라고 한다(2026-12-28 전의 판정)."""
-    if os.environ.get("INDUSTRY_UNKNOWN", "").strip().lower() == "basic":
-        return False
-    return _limits(quote or "")
+    """자격 조건 문구가 특정 업종의 기업만 받는다는 말인가(낱말 규칙)."""
+    return on() and _limits(quote or "")
 
 
 @lru_cache(maxsize=20000)  # 신청자마다 같은 문구를 다시 묻는다. 문구만 보고 정하므로 기억해 둔다

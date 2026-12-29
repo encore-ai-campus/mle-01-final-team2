@@ -76,7 +76,7 @@ def saved(tmp_path):
     for k in range(1, 4):
         (tmp_path / f"read_{k}.jsonl").write_text(json.dumps({"notice_id": "N", "source_hash": ROW["source_hash"], "table": TABLE}) + "\n", encoding="utf-8")
     out = tmp_path / "service" / run.FILE
-    assert run.write([ROW], tmp_path, out) == {"open": 1, "judged": 1, "old_way": 0}
+    assert run.write([ROW], tmp_path, out) == {"open": 1, "judged": 1, "old_way": 0, "industry_labeled": 0}
     return out
 
 

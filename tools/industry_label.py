@@ -1,14 +1,13 @@
-"""시험용: 판정표에서 '직접 확인할 조건'으로 읽은 문구가 업종 조건인지 gpt-6-luna가 표시한다. 운영 판정에는 아직 쓰지 않는다.
+"""판정표에서 직접 확인할 조건으로 읽은 문구가 업종 조건인지 gpt-6-luna가 표시한다(ADR-0021, 2026-12-29 팀장 결정).
 
-낱말 규칙(tools/graphrag/industries.py)이 새 표현을 놓치는 문제를 줄일 수 있는지 보려고 만들었다(2026-12-29).
-표를 다시 읽지 않고, 이미 뽑아 둔 문구만 원문과 함께 공고마다 한 번 묻는다.
-결과: docs/evaluation/EVAL_업종표시_AI시험_20261229.md
+낱말 규칙(tools/graphrag/industries.py)이 새 표현을 놓치는 것을 줄인다. 둘 가운데 하나라도 업종 조건이라고 하면 업종 조건으로 본다.
+표를 다시 읽지 않고, 이미 뽑아 둔 문구만 원문과 함께 공고마다 한 번 묻는다(`tools/auto_table_run.py --read`).
+끄는 법: `config/auto_review_policy.json`의 `auto_table.industry_label=false`로 배포하거나, 서버 .env에 INDUSTRY_LABEL=off.
+시험 결과: docs/evaluation/EVAL_업종표시_AI시험_20261229.md
 """
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
-from contextlib import contextmanager
 
 from tools import review_draft as rd
 from tools.graphrag import industries
@@ -53,20 +52,12 @@ def label(client: Labeler, title: str, source: str, quotes: list[str]) -> tuple[
     return {q: {"limits": got[n]["limits"], "fits": got[n]["fits"]} for n, q in enumerate(quotes, 1) if n in got}, usage
 
 
-@contextmanager
-def use(labels: dict[str, dict], keep_rule: bool = False) -> Iterator[None]:
-    """이 안에서는 업종 조건을 labels로 가린다. 표시가 없는 문구는 낱말 규칙으로 본다. keep_rule이면 둘 중 하나라도 업종이라고 하면 업종이다."""
-    rule, rule_fits = industries.required, industries.fits
+def quotes(row: dict, tables: list[dict]) -> list[str]:
+    """세 번 읽은 표에서 직접 확인할 조건으로 남은 문구들(판정에서 업종 조건인지 따지는 것)."""
+    from tools import auto_table as at
+    return list(dict.fromkeys(i[1:] for t in at._share_region(row, tables) for ids, _ in at._parse(row, t)[1] for i in ids if i[0] == "?"))
 
-    def required(q: str | None) -> bool:
-        mine = labels.get(q or "")
-        return rule(q) if mine is None else mine["limits"] or keep_rule and rule(q)
 
-    def fits(code: str | None, sectors: list[str] | None, q: str) -> bool:
-        mine = labels.get(q)
-        return rule_fits(code, sectors, q) if mine is None or not mine["limits"] else bool(set(sectors or []) & set(mine["fits"]))
-    industries.required, industries.fits = required, fits
-    try:
-        yield
-    finally:
-        industries.required, industries.fits = rule, rule_fits
+def trades(labels: dict[str, dict]) -> dict[str, list[str]]:
+    """판정기가 쓰는 모양: 업종 조건이라고 표시한 문구만 {문구: 분명히 드는 업종}."""
+    return {q: x["fits"] for q, x in labels.items() if x["limits"]}
