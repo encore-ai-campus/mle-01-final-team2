@@ -480,8 +480,25 @@ def _legal_scope_question(text: str) -> bool:
     return bool(m and (m["place"] or m["place2"] or m["mark"] or m["neg"]))
 
 
+# 2026-12-29: "소송을 준비 중인 중소기업이 받을 수 있는 지원사업이 있나요?"는 지원사업을 찾는 말이다.
+# 여기서 막혀도 9B가 다시 보고 풀어 주지만, 이어 묻는 대화(agent/history.py)는 이 규칙만 보고 앞 질문을 버린다.
+# 지원사업·제도·교육을 찾는 말로 끝나고, 승패·책임·처벌·방법·전략처럼 법률·세무 판단을 달라는 말이 하나도 없을 때만 푼다.
+_HELP_SEARCH = re.compile(
+    r"(지원\s*사업|사업|지원\s*제도|제도|프로그램|공고|교육|세미나|바우처|지원|상담|컨설팅|서비스)(들|이나|도|을|를|이|가|은|는|에|중에|\s)*"
+    r"[^.?!]{0,22}?(있(나|을까|는지|으면|어|습니까|을지)|없(나|을까|는지|어)|알려|찾|검색|안내|추천|궁금|소개|알고\s*싶)[^.?!]*[.?!\s]*$")
+_ADVICE_ASK = re.compile(
+    r"이길|이기|승소|패소|승산|가능성|책임|처벌|벌금|불법|위법|전략|방법|절차|순서|어떻게|어떡|어찌|구제|다툴|다퉈|해석|과세|공제|비용\s*처리|줄이|줄일|덜\s*내|아끼|"
+    r"소송\S{0,2}\s*(하면|걸면|걸리면|가면|제기하면|내면|해도|할\s*수|하는\s*게|해야)|판단|조언|검토|써\s*줘|작성해|대신|해\s*줘(?!\S)|돌려받|유리|불리|맞(나|는지|아)")
+_ADVICE_DECLINE = re.compile(r"[^.?!,]{0,25}(판단|조언|방법|자문)\S{0,3}\s*[^.?!,]{0,12}(아니고|말고|아니라|필요\s*없)")
+
+
+def _legal_help_search(text: str) -> bool:
+    rest = _ADVICE_DECLINE.sub(" ", text)
+    return bool(_HELP_SEARCH.search(rest.strip()) and not _ADVICE_ASK.search(rest))
+
+
 def _legal_request(text: str) -> bool:
-    if _legal_scope_question(text):
+    if _legal_scope_question(text) or _legal_help_search(text):
         return False
     if _notice_content_question(text) and _LEGAL_DECLINE.search(text):
         text = _LEGAL_DECLINE.sub(" ", text)
