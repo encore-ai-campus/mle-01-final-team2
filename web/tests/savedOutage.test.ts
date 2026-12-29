@@ -101,6 +101,13 @@ describe("API는 살아 있고 저장소(Supabase)만 죽었을 때(503)", () =>
 });
 
 describe("API 전체가 죽어 로그인 여부를 모를 때", () => {
+  it("새 URL 필드가 없는 이전 localStorage 관심 공고를 계속 읽는다", async () => {
+    h.list = failed(401);
+    store.set("jiwongak.saved.v1", JSON.stringify([row("LEGACY")]));
+    const s = await open();
+    expect(s.ids()).toEqual(["LEGACY"]);
+    expect(s.m.loadSaved()[0]).not.toHaveProperty("apply_url");
+  });
   it("계정 사본을 보이고, 누른 별은 이 기기에 따로 쌓지 않고 되돌려 알린다", async () => {
     h.down = true;
     h.write = failed(502);

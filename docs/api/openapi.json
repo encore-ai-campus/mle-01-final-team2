@@ -9689,6 +9689,18 @@
    },
    "SavedNotice": {
     "properties": {
+     "apply_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "공고 메타데이터의 직접 신청 주소",
+      "title": "Apply Url"
+     },
      "deadline": {
       "anyOf": [
        {
@@ -9699,6 +9711,18 @@
        }
       ],
       "title": "Deadline"
+     },
+     "detail_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "공고 원문 상세 주소",
+      "title": "Detail Url"
      },
      "known": {
       "description": "공고 데이터에 있는 공고인지",

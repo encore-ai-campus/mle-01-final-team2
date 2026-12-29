@@ -60,6 +60,31 @@ export const PII_WARNING = "사업자번호·주민번호·연락처 같은 식�
 export const s = (v: unknown) => (v == null ? "" : String(v));
 /** 수집 데이터·답변에서 온 외부 링크는 http(s)만 쓴다(javascript: 등은 막는다, 보안 점검 2026-12-02). 아니면 undefined(링크 없음). */
 export const safeUrl = (v: unknown): string | undefined => (/^https?:\/\//i.test(s(v).trim()) ? s(v).trim() : undefined);
+/** 관심 공고 카드의 외부 링크. 확정 마감 공고는 신청 링크 대신 원문만 안내하고 완료 단계에는 링크를 감춘다. */
+export function savedNoticeLink(input: {
+  stage: string;
+  applyUrl?: unknown;
+  detailUrl?: unknown;
+  closed: boolean;
+}): { href: string; label: string } | null {
+  if (input.stage !== "saved" && input.stage !== "preparing") return null;
+  const parse = (value: unknown): URL | null => {
+    const href = safeUrl(value);
+    if (!href) return null;
+    try {
+      const url = new URL(href);
+      return url.protocol === "http:" || url.protocol === "https:" ? url : null;
+    } catch {
+      return null;
+    }
+  };
+  const apply = parse(input.applyUrl);
+  const detail = parse(input.detailUrl);
+  if (input.closed) return detail ? { href: detail.href, label: "마감된 공고 확인" } : null;
+  const samePage = apply && detail && apply.origin === detail.origin && apply.pathname === detail.pathname && apply.search === detail.search;
+  if (apply && !samePage) return { href: apply.href, label: "신청 페이지" };
+  return detail ? { href: detail.href, label: "공고 상세에서 신청 방법 확인" } : null;
+}
 /** 날짜·시각을 'YYYY-MM-DD HH:MM'으로. 시간대가 적힌 값(Z, +00:00)은 한국 시각으로 바꾼다(상담 이력이 9시간 늦게 보였다, 2026-12-28) */
 export const day = (v: unknown) => {
   const t = s(v);

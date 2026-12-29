@@ -11,11 +11,13 @@ import {
   COLUMN_LABEL,
   COLUMNS,
   columnOf,
+  deadlineAlertStatus,
   draftKeys,
   hasDraft,
   MEMO_MAX,
   nextStage,
   prevStage,
+  selectionResultHref,
   STAGE_LABEL,
   stageOf,
   useApplyStages,
@@ -23,17 +25,18 @@ import {
   type Stage,
   type StageEntry,
 } from "@/lib/applyStage";
+import { daysLeft, savedNoticeLink } from "@/lib/labels";
 import { useAuth } from "@/lib/auth";
-import { daysLeft } from "@/lib/labels";
 import { useSaved, type SavedNotice } from "@/lib/local";
 import { useMyDocs } from "@/lib/useMyDocs";
 
 const NEXT_LABEL: Partial<Record<Stage, string>> = { saved: "준비 시작", preparing: "제출 완료" };
 
-function Card({ n, entry, draft, have, onStage, onMemo, onRemove }: {
+function Card({ n, entry, draft, mode, have, onStage, onMemo, onRemove }: {
   n: SavedNotice;
   entry: StageEntry | undefined;
   draft: boolean;
+  mode: "server" | "local";
   have: Map<string, string | null> | null; // 내 보관함 서류
   onStage: (s: Stage) => void;
   onMemo: (memo: string) => void;
@@ -49,6 +52,8 @@ function Card({ n, entry, draft, have, onStage, onMemo, onRemove }: {
   const prev = prevStage(stage);
   const href = `/notices/${encodeURIComponent(n.notice_id)}`;
   const done = stage === "selected" || stage === "rejected";
+  const deadlineStatus = deadlineAlertStatus(stage, mode);
+  const externalLink = savedNoticeLink({ stage, applyUrl: n.apply_url, detailUrl: n.detail_url, closed: left != null && left < 0 });
   return (
     <li className={`app-card${late ? " late" : ""}${done ? ` ${stage}` : ""}`}>
       <Link href={href} className="app-card-title" title={n.title}>
@@ -62,13 +67,24 @@ function Card({ n, entry, draft, have, onStage, onMemo, onRemove }: {
         ) : (
           <span>마감 {n.deadline ?? "상시·미정"}</span>
         )}
+        {deadlineStatus && <span className="app-sub">{deadlineStatus}</span>}
         {n.organization && <span className="app-org">{n.organization}</span>}
       </div>
       {late && <div className="app-warn">마감일이 지났습니다. 원문에서 연장 여부를 확인하세요.</div>}
+      {externalLink && (
+        <div className="app-links">
+          <a href={externalLink.href} target="_blank" rel="noreferrer">{externalLink.label}</a>
+        </div>
+      )}
       {stage === "preparing" && (
         <div className="app-links">
           <Link href={`/apply/${encodeURIComponent(n.notice_id)}`}>{draft ? "초안 이어 쓰기" : "신청서 초안 쓰기"}</Link>
           <Link href={`${href}#docs`}>제출 서류</Link>
+        </div>
+      )}
+      {stage === "submitted" && (
+        <div className="app-links">
+          <Link href={selectionResultHref(n.notice_id)}>선정 결과 발표 일정</Link>
         </div>
       )}
       {stage === "preparing" && <DocSummaryLine noticeId={n.notice_id} have={have} />}
@@ -200,31 +216,32 @@ export default function SavedBoard() {
         </div>
       )}
       <div className="app-board">
-        {COLUMNS.map((s) => (
-          <section key={s} className={`app-col col-${s}`} aria-labelledby={`col-${s}`}>
-            <h2 id={`col-${s}`}>
-              {COLUMN_LABEL[s]} <span className="h-count">{columns[s].length}</span>
-            </h2>
-            {columns[s].length === 0 ? (
-              <div className="app-empty">{s === "saved" ? "새로 별표한 공고가 여기에 옵니다" : "없음"}</div>
-            ) : (
-              <ul>
-                {columns[s].map((n) => (
-                  <Card
-                    key={n.notice_id}
-                    n={n}
-                    entry={map[n.notice_id]}
-                    draft={hasDraft(keys, n.notice_id)}
-                    have={have}
-                    onStage={(st) => setStage(n.notice_id, st)}
-                    onMemo={(m) => setMemo(n.notice_id, m)}
-                    onRemove={() => remove(n)}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
-        ))}
+          {COLUMNS.map((s) => (
+            <section key={s} className={`app-col col-${s}`} aria-labelledby={`col-${s}`}>
+              <h2 id={`col-${s}`}>
+                {COLUMN_LABEL[s]} <span className="h-count">{columns[s].length}</span>
+              </h2>
+              {columns[s].length === 0 ? (
+                <div className="app-empty">{s === "saved" ? "새로 별표한 공고가 여기에 옵니다" : "없음"}</div>
+              ) : (
+                <ul>
+                  {columns[s].map((n) => (
+                    <Card
+                      key={n.notice_id}
+                      n={n}
+                      entry={map[n.notice_id]}
+                      draft={hasDraft(keys, n.notice_id)}
+                      have={have}
+                      mode={mode}
+                      onStage={(st) => setStage(n.notice_id, st)}
+                      onMemo={(m) => setMemo(n.notice_id, m)}
+                      onRemove={() => remove(n)}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
       </div>
       <p className="muted app-foot">
         {mode === "server"

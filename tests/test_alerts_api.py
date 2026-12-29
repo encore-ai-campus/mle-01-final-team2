@@ -109,7 +109,8 @@ class AlertsApiTest(unittest.TestCase):
         self.user = CurrentUser(A, "user")
         self.app.dependency_overrides[get_current_user] = lambda: self.user
         self.app.dependency_overrides[alerts.get_alert_db] = lambda: self.db
-        meta = {"BIZINFO:PBLN_1": {"title": "청년 창업 지원", "deadline": "2026-12-10", "source": "BIZINFO", "organization": "중기부"}}
+        meta = {"BIZINFO:PBLN_1": {"title": "청년 창업 지원", "deadline": "2026-12-10", "source": "BIZINFO", "organization": "중기부",
+                                   "apply_url": "https://apply.example.test/form", "detail_url": "https://notice.example.test/1"}}
         self.app.dependency_overrides[alerts.get_notice_meta] = lambda: meta.get
         self.c = TestClient(self.app)
 
@@ -122,7 +123,10 @@ class AlertsApiTest(unittest.TestCase):
         self.assertEqual(d["total"], 2)
         first = d["items"][0]
         self.assertEqual((first["notice_id"], first["title"], first["deadline"], first["known"]), ("BIZINFO:PBLN_1", "청년 창업 지원", "2026-12-10", True))
+        self.assertEqual((first["apply_url"], first["detail_url"]), ("https://apply.example.test/form", "https://notice.example.test/1"))
         self.assertEqual((d["items"][1]["title"], d["items"][1]["known"]), (None, False))  # 공고 데이터에 없는 ID
+        self.assertIsNone(d["items"][1]["apply_url"])
+        self.assertIsNone(d["items"][1]["detail_url"])
         self.assertEqual(self.c.delete("/api/me/saved-notices/BIZINFO:PBLN_1").json()["saved"], False)
         self.assertEqual([r["notice_id"] for r in self.db.tables["saved_notices"] if r["user_id"] == A], ["KSTARTUP:9"])
         self.assertEqual(len([r for r in self.db.tables["saved_notices"] if r["user_id"] == B]), 1)  # 남의 행은 그대로

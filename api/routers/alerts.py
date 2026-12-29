@@ -81,6 +81,7 @@ def get_notice_meta() -> Callable[[str], dict | None]:
         if not r:
             return None
         return {"title": r.get("title"), "deadline": r.get("application_end"), "source": r.get("source_system"),
+                "apply_url": r.get("apply_url"), "detail_url": r.get("detail_url"),
                 "organization": (r.get("org_names") or [None])[0]}
 
     return meta
@@ -121,6 +122,7 @@ def list_saved(user: CurrentUser = Depends(get_current_user), db: SupabaseRest =
         m = meta(r["notice_id"]) or {}
         items.append({"notice_id": r["notice_id"], "saved_at": r.get("created_at"), "title": m.get("title"),
                       "deadline": m.get("deadline"), "source": m.get("source"), "organization": m.get("organization"),
+                      "apply_url": m.get("apply_url"), "detail_url": m.get("detail_url"),
                       "known": bool(m), "stage": r.get("stage") or "saved", "memo": r.get("memo") or ""})
     return {"items": items, "total": len(items)}
 

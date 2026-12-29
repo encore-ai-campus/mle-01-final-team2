@@ -765,7 +765,7 @@ export default function FindPage() {
                   {isNewSince(baseline, r.published_at, r.application_start, r.fetched_at) && <NewBadge />}
                 </h2>
                 <span className="row" style={{ marginTop: 0 }}>
-                  <SaveStar compact notice={{ notice_id: r.notice_id, title, deadline: r.deadline, source: r.source }} />
+                  <SaveStar compact notice={{ notice_id: r.notice_id, title, deadline: r.deadline, source: r.source, detail_url: r.detail_url }} />
                 </span>
               </div>
               <div className="meta">

@@ -43,8 +43,7 @@ import { EMPTY_PROFILE, loadProfile, PROFILE_CLEARED_EVENT, saveProfile, toApiPr
 import { DOC_LABEL, docStates, requiredDocs, submitSectionId } from "@/lib/documents";
 import { addSaved, type AddResult } from "@/lib/local";
 import { useMyDocs } from "@/lib/useMyDocs";
-import { noticeSummary } from "@/lib/summary";
-import { amountLabel } from "@/lib/noticeQuery";
+import { noticeSummary, type SelectionResultKind, type SummaryEvidence, type SummaryField } from "@/lib/summary";
 import { dedupeRelated } from "@/lib/related";
 import { NoticeLinks, type Links } from "./NoticeLinks";
 import MailSubmit from "./MailSubmit";
@@ -431,7 +430,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
           </div>
           <div className="row card-actions">
             <SaveStar
-              notice={{ notice_id: detail.notice_id, title: detail.title, deadline: detail.deadline, source: detail.source_system, organization: detail.organization }}
+              notice={{ notice_id: detail.notice_id, title: detail.title, deadline: detail.deadline, source: detail.source_system, organization: detail.organization, apply_url: detail.apply_url, detail_url: detail.detail_url }}
             />
             <AskButton noticeId={detail.notice_id} title={detail.title} />
             {detail.is_open && (
@@ -440,7 +439,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
               />
             )}
             <ApplyStageButton
-              notice={{ notice_id: detail.notice_id, title: detail.title, deadline: detail.deadline, source: detail.source_system, organization: detail.organization }}
+              notice={{ notice_id: detail.notice_id, title: detail.title, deadline: detail.deadline, source: detail.source_system, organization: detail.organization, apply_url: detail.apply_url, detail_url: detail.detail_url }}
             />
           </div>
         </section>
@@ -449,7 +448,16 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
       {fromMail && <div className={`banner${fromMail === "failed" ? "" : " info"}`} role="status">{MAIL_SAVE[fromMail]}</div>}
       {detail && links && <NoticeLinks links={links} detailUrl={detail.detail_url} />}
       {detail && mail && <MailSubmit key={detail.notice_id} notice={detail} info={mail} />}
-      {detail && <AtAGlance detail={detail} />}
+{detail && (
+  <AtAGlance
+    detail={detail}
+    onShowChunk={(c) => {
+      setTab("source");
+      setFocusChunk(c);
+      setTimeout(() => document.getElementById(`chunk-${c}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+    }}
+  />
+)}
       {detail && (
         <DocChecklist
           detail={detail}
@@ -883,41 +891,126 @@ function DocChecklist({ detail, uid, onShowChunk }: { detail: Detail; uid: strin
   );
 }
 
-function AtAGlance({ detail }: { detail: Detail }) {
-  const sum = useMemo(() => noticeSummary(detail.sections), [detail.sections]);
-  const none = <span className="muted">원문 확인</span>;
-  const listed = amountLabel(detail.support_amount_max);
-  const rows: [string, React.ReactNode][] = [
-    [
-      "지원 규모",
-      sum.amount ? (
-        <>
-          {sum.amount.text} <span className="glance-note">지원 내용 중 가장 큰 금액 · 원문 확인</span>
-        </>
-      ) : listed ? (
-        <>
-          {listed} <span className="glance-note">공고 글에서 어림 · 원문 확인</span>
-        </>
-      ) : (
-        sum.benefitLine ?? none
-      ),
-    ],
-    ["자부담", sum.selfPay ?? none],
-    ["신청 대상", detail.target ? (detail.target.length > 90 ? `${detail.target.slice(0, 90)}…` : detail.target) : none],
-    ["접수", <>{period(detail.application_start, detail.deadline)} {detail.is_open && <DdayBadge deadline={detail.deadline} dDay={detail.d_day} />}</>],
-    ["신청 방법", sum.method ?? none],
-  ];
+function AtAGlance({ detail, onShowChunk }: { detail: Detail; onShowChunk: (chunkId: string) => void }) {
+  const sum = useMemo(() => noticeSummary(detail.sections, detail.attachments, detail.title, {
+    application_start: detail.application_start,
+    deadline: detail.deadline,
+    period_status: detail.period_status,
+  }), [detail.sections, detail.attachments, detail.title, detail.application_start, detail.deadline, detail.period_status]);
+  const docs = useMemo(() => requiredDocs(detail.sections).map((id) => DOC_LABEL[id] ?? id), [detail.sections]);
+  const periodKnown = !!(detail.application_start || detail.deadline);
+  const noDateDeadline = detail.period_status === "OPEN_NO_DATE_DEADLINE" && sum.period.evidence.length === 0;
+  const periodField = sum.period.status === "needs_confirmation" ? sum.period
+    : periodKnown || noDateDeadline ? { ...sum.period, status: "structured" as const } : sum.period;
+  const periodValue = sum.period.status === "needs_confirmation" ? null : periodKnown ? (
+    <span className="glance-date-value">
+      {period(detail.application_start, detail.deadline)}
+      {detail.is_open && <DdayBadge deadline={detail.deadline} dDay={detail.d_day} />}
+    </span>
+  ) : noDateDeadline ? "마감일 미정 · 신청 기간은 공고 원문 확인" : null;
   return (
     <section className="panel at-a-glance" aria-label="한눈에 보기">
-      <h2 style={{ marginTop: 0 }}>한눈에 보기</h2>
-      <dl className="glance">
-        {rows.map(([k, v]) => (
-          <div key={k}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
+      <h2>한눈에 보기</h2>
+      <dl className="glance-overview">
+        <GlanceField label="사업 목적 및 개요" field={sum.purpose} onShowChunk={onShowChunk} primary />
       </dl>
+      <dl className="glance">
+        <GlanceField label="지원 내용" field={sum.support} onShowChunk={onShowChunk} />
+        <GlanceField label="지원 규모 · 원문 발췌" field={sum.amountField} onShowChunk={onShowChunk} />
+        <GlanceField label="자부담 및 지원율" field={sum.selfPayField} onShowChunk={onShowChunk} />
+        <GlanceField label="신청 대상 및 주요 자격" field={sum.eligibility} onShowChunk={onShowChunk} />
+        <GlanceField label="접수 기간" field={periodField} onShowChunk={onShowChunk} value={periodValue} />
+        <GlanceField
+          id="glance-selection-result"
+          label="선정 결과 발표일"
+          field={sum.selectionResult}
+          onShowChunk={onShowChunk}
+          kindLabel={sum.selectionResult.kind ? SELECTION_RESULT_KIND_LABEL[sum.selectionResult.kind] : undefined}
+          note={selectionResultNote(sum.selectionResult.status, sum.selectionResult.kind)}
+          confirmationText="복수·단계별 일정 또는 상충하는 표현이 있어 최종 발표일을 하나로 확정하지 않았습니다."
+        />
+        <GlanceField label="신청 방법" field={sum.applicationMethod} onShowChunk={onShowChunk} />
+        <GlanceField label="신청 전 준비사항" field={sum.preparation} onShowChunk={onShowChunk} extra={docs.length ? <ul className="glance-docs">{docs.map((name) => <li key={name}>{name}</li>)}</ul> : null} />
+      </dl>
+      {sum.attachmentNote && <p className="glance-attachment-note" title={detail.attachments?.note ?? undefined}>{sum.attachmentNote}</p>}
     </section>
+  );
+}
+
+const GLANCE_STATUS: Record<SummaryField["status"], string> = {
+  found: "원문 발췌",
+  not_found: "확보 원문에서 미확인",
+  attachment_unavailable: "첨부 확인 필요",
+  source_unknown: "확인 자료 부족",
+  structured: "공고 정보",
+  needs_confirmation: "적용 범위 확인 필요",
+};
+const SELECTION_RESULT_KIND_LABEL: Record<SelectionResultKind, string> = {
+  date: "원문 날짜",
+  expected: "예정 시기",
+  method_only: "발표 방식만 안내",
+};
+function selectionResultNote(status: SummaryField["status"], kind?: SelectionResultKind): string | undefined {
+  if (status === "needs_confirmation") return undefined;
+  if (kind === "date") return "공고 원문에 적힌 일정이며 변경될 수 있습니다.";
+  if (kind === "expected") return "예정 시기 표현이며 확정 일정이 아닐 수 있습니다.";
+  if (kind === "method_only") return "발표 방식만 확인되며 날짜나 시기는 적혀 있지 않습니다.";
+  return undefined;
+}
+
+const AMOUNT_KIND_LABEL: Record<NonNullable<SummaryEvidence["amountKind"]>, string> = {
+  enterprise_cap: "기업별 한도",
+  fixed: "정액 표현",
+  range: "범위 표현",
+  program_budget: "전체 사업 규모",
+  sector_cap: "분야별 한도",
+  rate_or_match: "지원율·자부담",
+  loan: "융자·이차보전",
+  unclassified: "유형 미확인",
+};
+const SUPPORT_KIND_LABEL: Record<NonNullable<SummaryEvidence["supportKind"]>, string> = {
+  non_cash: "비금전·현물 지원",
+};
+
+function GlanceField({ id, label, field, onShowChunk, primary = false, value, extra, kindLabel, note, confirmationText }: {
+  id?: string;
+  label: string;
+  field: SummaryField;
+  onShowChunk: (chunkId: string) => void;
+  primary?: boolean;
+  value?: React.ReactNode;
+  extra?: React.ReactNode;
+  kindLabel?: string;
+  note?: string;
+  confirmationText?: string;
+}) {
+  const missing = field.status === "attachment_unavailable"
+    ? "첨부 원문이 일부 또는 전부 추출되지 않았습니다."
+    : field.status === "not_found"
+      ? "확보된 원문 구역에서 관련 내용을 찾지 못했습니다."
+        : field.status === "needs_confirmation"
+          ? confirmationText ?? "원문에서 적용 범위나 유형을 확인해야 합니다."
+      : "확인 가능한 원문 구역이 없습니다.";
+  return (
+    <div id={id} className={primary ? "glance-purpose" : undefined}>
+      <dt className="glance-heading">
+        <span>{label}</span>
+        {kindLabel && <span className="glance-amount-kind">{kindLabel}</span>}
+        <span className={`glance-status ${field.status}`}>{GLANCE_STATUS[field.status]}</span>
+      </dt>
+      <dd>
+        {note && <p className="glance-note">{note}</p>}
+        {value ?? (field.evidence.length ? field.evidence.map((e) => (
+          <div className="glance-evidence" key={`${e.chunk_id ?? e.section}:${e.section}`}>
+            {(e.amountKind || e.supportKind) && <span className={`glance-amount-kind${e.amountKind === "unclassified" ? " needs-confirmation" : ""}`}>{e.amountKind ? AMOUNT_KIND_LABEL[e.amountKind] : SUPPORT_KIND_LABEL[e.supportKind!]}</span>}
+            <p>{e.text}</p>
+            {e.chunk_id && <button type="button" className="glance-source" data-chunk-id={e.chunk_id} title={`원문 청크 ${e.chunk_id}`} onClick={() => onShowChunk(e.chunk_id!)}>
+              {sectionLabel(e.section)} · {originLabel(e.origin ?? "API")} 원문 보기
+            </button>}
+          </div>
+        )) : <span className="muted">{missing}</span>)}
+        {extra}
+      </dd>
+    </div>
   );
 }
