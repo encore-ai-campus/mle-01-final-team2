@@ -27,7 +27,7 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
 from . import templates
-from .grounding import overall_conflict
+from .grounding import CHANGE_NOTE, USER_CHANGE, overall_conflict, unsupported_change
 from .guard_check import ordered_check, output_checker
 from .guards import (
     RepeatStop,
@@ -41,6 +41,7 @@ from .guards import (
 )
 from .llm import AllProvidersFailed, LLMError, LLMRouter
 from .reread import reread
+from .service_help import depends_on_notice
 
 PROMPT_VERSION = "answer-v0.8"  # v0.8(2026-12-28): 마감·금액을 말한 질문이면 공고별 그 값을 넘긴다(asked_values)
 # v0.7(2026-12-28): 기본 조건 충족을 확인 필요와 나눠 넘기고, 일부만 보고 "없다"고 하지 않게 한다
@@ -165,19 +166,20 @@ RETRY_RULE = ("방금 설명의 다음 문장이 규칙을 어겨 내보내지 �
 async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checker=None,
                 stats: dict | None = None, notice_verdicts: dict[str, dict] | None = None,
                 personal_eligibility_question: bool = False, judged: list[dict] | None = None,
-                values: dict | None = None) -> str | None:
+                values: dict | None = None, change_sources: list[str] | None = None) -> str | None:
     """스트림 한 번을 문장 단위로 출력 가드에 통과시키며 내보낸다. 위반 유형 또는 None. 내보낸 문장은 shown에 쌓는다.
 
     checker가 있으면 출력 2층(모델 점검, 2026-12-11)을 거친다(guard_check.ordered_check). 모델이 막은 문장과 그 뒤는
     내보내지 않는다(정규식 위반과 같다). 모델 장애면 그 문장은 정규식 결과만으로 낸다(stats["failed"]).
     judged(판정한 공고 전체)가 있으면 "모두 조건 충족"처럼 전체를 묶어 틀리게 말한 문장만 빼고 계속한다(다시 만들지 않는다).
     values(공고별 마감·금액)가 있으면 그 값이 없다고 한 문장도 뺀다.
+    change_sources(이용자가 공고가 바뀌었다고 말한 질문에서만 넘기는 원문)가 있으면 원문에 없는 변경을 말한 문장도 뺀다.
     """
     dropped = False
 
     def wrong(t: str) -> bool:
         nonlocal dropped
-        if denies_value(t, values):
+        if denies_value(t, values) or change_sources is not None and unsupported_change(t, change_sources):
             return True
         dropped = bool(judged) and overall_conflict(t, judged, dropped)
         return dropped
@@ -263,6 +265,42 @@ _BIZ_AGE = re.compile(
     r"|(?<!\d)(?P<b>\d{1,2})\s?(?P<bu>년|개월)\s?(?:차|째|된|됐|되었)")
 _PRE = re.compile(r"예비\s?창업")
 _PRE_NOT = re.compile(r"예비\s?창업(?:자|가)?\s?(?:은|는|이|가|도)?\s?(?:아니|아님|아닌|않)")
+# 예비창업자라는 낱말이 있어도 이미 사업을 한다고 밝히면 예비창업자로 읽지 않는다(2026-12-29: "창업 7년 넘었는데 예비창업자로 신청하려면").
+# 자기 사정을 말하는 맺음꼴만 본다. "예비창업자와 창업 3년 이내 기업"은 공고 조건이다
+_FOUNDED_YEARS = re.compile(
+    r"(?:창업|개업|설립|사업)\s?(?:을\s?)?(?:한\s?지\s?)?(?:벌써\s?|이미\s?)?\d{1,2}\s?(?:년|개월)\s?(?:이\s?|도\s?|은\s?)?(?:(?:넘었|넘게\s?(?:했|됐|되었)|됐|됬|되었|지났)(?!거나|어도|으면|더라도)|(?:차|째)\s?(?:인데|이고|이에요|예요|입니다|야))"
+    r"|(?:사업|가게|회사|법인|매장)\S{0,2}\s?\d{1,2}\s?(?:년|개월)\s?(?:째|동안|넘게)\s?(?:운영|하고|했|해\s?오)"
+    r"|(?:이미|벌써)\s?(?:창업|개업)(?:을\s?)?(?:했|한\s?상태)")
+_HAS_BUSINESS = re.compile(
+    r"사업자\s?(?:등록증?)?(?:이|가|는|은|도|을|를)?\s?(?:이미|벌써)\s?(?:있|냈|했)"
+    r"|(?:지금|현재|이미|벌써)\s?(?:개인\s?|법인\s?)?사업자\s?(?:등록증?)?(?:이|가|는|은|도|을|를)?\s?(?:있|냈|낸|했|한\s?상태)"
+    r"|(?:지금|현재|기존에?|이미)\s?(?:있는|가진|갖고\s?있는|운영\s?중인|운영하는|하던|하는)\s?(?:내\s?|제\s?)?(?:개인\s?|법인\s?)?(?:사업자(?!\s?등록\s?(?:절차|방법|하))|사업체|가게|회사|법인)(?!\S{0,2}\s?[^.?!]{0,6}(?:다니|다녀|근무|재직|일하|그만|퇴사))")
+_NOT_SO = re.compile(r"\S{0,3}\s?(?:(?:상태|상황|것|건|게)\S{0,2}\s?)?(?:아니|아닌|않|없(?!애))|(?:으면|어야|어도|는\s?(?:사람|분|기업|업체|경우|건\s?아니))")  # "사업자등록을 한 상태가 아닌데"
+# 가족·친구의 사업은 본인 조건이 아니다
+_OTHERS_BUSINESS = re.compile(r"(?<![가-힣])(?:남편|아내|와이프|배우자|부모님?|아버지|어머니|아빠|엄마|친구|형|누나|언니|오빠|동생|가족|동업자|지인)(?:이|가|은|는|도|의|께서|네)?\s")
+# 폐업하고 다시 내겠다는 말: 공고마다 달라 정하지 않는다(판정은 '확인 필요')
+_CLOSE_REOPEN = re.compile(r"(?:사업자|사업|가게|법인|매장)\S{0,2}\s?(?:잠깐\s?|잠시\s?|일단\s?)?(?:폐업|닫|정리|말소)\S{0,3}\s?(?:했다가|하고|하면|한\s?뒤|한\s?다음|후에?|뒤에?|았다가|고)\s?[^.?!]{0,10}(?:다시|새로|재등록|재창업)")
+# 예전에 폐업했거나 지금은 사업자가 없다는 말: 앞에 나온 업력은 지난 사업의 것이다
+_CLOSED = re.compile(r"폐업(?:을\s?)?(?:했|한\s|하고|하였|됐|되었|후|\s?신고했)|사업자\S{0,4}\s?(?:이제\s?|현재\s?|지금\s?)?없")
+_PRE_SELF = re.compile(r"예비\s?창업자\s?(?:인데|이고|고(?![가-힣])|이야|야(?![가-힣])|입니다|이에요|예요|이라)")
+
+
+def pre_founder_from_text(text: str) -> bool | None:
+    """질문이 말하는 예비창업자 여부. 모르거나 말이 서로 어긋나면 None(판정은 '확인 필요')."""
+    if _PRE_NOT.search(text):
+        return False
+    if not _PRE.search(text):
+        return None
+    said = bool(_PRE_SELF.search(text))
+    mine = not _OTHERS_BUSINESS.search(text)
+    has = mine and any(not _NOT_SO.match(text, m.end()) for m in _HAS_BUSINESS.finditer(text))
+    if _CLOSE_REOPEN.search(text):
+        return True if said and not has else None
+    if has or mine and _FOUNDED_YEARS.search(text) and not _CLOSED.search(text):
+        return None if said else False
+    return True
+
+
 # 신청 대상 유형(applicant_type, 판정기 APPLICANT_OPTIONS 값). 12-17 Planner 평가에서 기업 형태가 판정에 안 실린 것 보강.
 # 1인 창조기업은 옵션 이름 그대로, 법인·개인사업자는 사업자를 낸 기업이라 "일반기업"으로 본다(팀 검토 전).
 # 사용자가 자기를 말하는 꼴("법인인데", "개인사업자, ", "개인사업자 대표")만 읽는다. "법인 대상 공고", "법인세",
@@ -301,10 +339,8 @@ def profile_from_text(text: str) -> dict:
     if m := _BIZ_AGE.search(text):
         n, unit = (m["a"], m["au"]) if m["a"] else (m["b"], m["bu"])
         out["business_age_years"] = float(n) if unit == "년" else round(float(n) / 12, 2)
-    if _PRE_NOT.search(text):
-        out["pre_founder"] = False
-    elif _PRE.search(text):
-        out["pre_founder"] = True
+    if (pre := pre_founder_from_text(text)) is not None:
+        out["pre_founder"] = pre
     if _ONE_PERSON.search(text):
         out["applicant_type"] = "1인 창조기업"
     elif out.get("pre_founder") is not True and _BIZ_ENTITY.search(text):
@@ -377,6 +413,12 @@ def clean_sentence(sentence: str) -> str:
     if text is not sentence:
         text = re.sub(r"\s+([.,!?])", r"\1", re.sub(r"[ \t]{2,}", " ", text)).strip(" \t")
     return _NO_CHECK.sub("제외 대상 등은 공고 원문에서 확인해 주세요", text)
+
+
+def notice_texts(results: list[dict]) -> list[str]:
+    """설명 모델이 본 공고 글: 제목, 조건의 공고 문구, 미해석 요건 원문."""
+    return [x for r in results for x in (r.get("title"), *(c.get("evidence") for c in r.get("conditions") or []),
+                                         *(u.get("text") for u in r.get("unparsed_text") or [])) if x]
 
 
 def _context(results: list[dict], definitions: list[dict] | None = None, values: dict | None = None) -> dict:
@@ -633,6 +675,10 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         messages = answer_messages(ctx, s.get("question", ""), bool(s.get("defer_content")), bool(s.get("browse")), all_known,
                                    s.get("limits") or "")
         checked_values = values if all_known else None
+        change_sources = None
+        if USER_CHANGE.search(s.get("question", "")):  # "제한이 폐지됐다던데"를 공고 내용처럼 옮기지 않게 한다(2026-12-29)
+            messages[-1]["content"] += CHANGE_NOTE.replace("<sources>", "<context>")
+            change_sources = notice_texts(results[:MAX_NOTICES_IN_PROMPT])
         try:
             h = await router.open_stream("answer", messages)
         except (AllProvidersFailed, LLMError) as e:
@@ -653,7 +699,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
             checker = output_checker(router, "verdict")
             checking = checker is not None
             blocked = await _pass(h, known, any_eligible, shown_text, checker, stats, notice_verdicts,
-                                  personal_eligibility_question, judged, checked_values)
+                                  personal_eligibility_question, judged, checked_values, change_sources)
             usage = _add_usage(usage, h.usage)
             if blocked:
                 retry = messages + [{"role": "assistant", "content": "".join(shown_text)},
@@ -667,7 +713,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                     first_block = blocked
                     active_handle = h2
                     blocked = await _pass(h2, known, any_eligible, shown_text, checker, stats, notice_verdicts,
-                                          personal_eligibility_question, judged, checked_values)
+                                          personal_eligibility_question, judged, checked_values, change_sources)
                     usage = _add_usage(usage, h2.usage)
                     _emit("banner", code="OUTPUT_REGENERATED", text="설명 일부를 다시 만들었습니다.")
                     s = {**s, "failures": {**s.get("failures", {}), "output_guard_first": first_block}}
@@ -705,7 +751,9 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
     async def n_reply_template(s: AgentState) -> dict:
         code = s.get("reason_code") or "FAILED"
         text_code = "NO_MATCH_NOTICE" if code == "NO_MATCH" and s.get("notice_id") else code
-        if code == "NO_MATCH" and s.get("limits"):
+        if text_code == "NO_MATCH" and depends_on_notice(s.get("question", "")):
+            text_code = "DEPENDS_ON_NOTICE"  # "외국인 대표도 되나요?"는 공고를 찾아 달라는 말이 아니다(2026-12-29)
+        if text_code == "NO_MATCH" and s.get("limits"):
             _emit("token", text=s["limits"] + " ", source="template")
         _emit("token", text=templates.render(text_code, evaluated=s.get("evaluated", 0), notice_id=s.get("notice_id"),
                                              as_of=_as_of(s.get("results", [])) or "-"), source="template")

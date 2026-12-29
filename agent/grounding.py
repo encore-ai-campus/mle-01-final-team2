@@ -226,3 +226,43 @@ def unsupported_uncited(sentence: str, all_texts: list[str], min_novel: int = 3)
     flat = _flat(" ".join(all_texts))
     novel = [t for t in terms if t not in flat]
     return len(novel) >= min_novel and len(novel) * 2 > len(terms)
+
+
+# 공고가 바뀌었다고 하는 답(2026-12-29: "첨부파일에 연매출 제한은 없앴다고 되어있어" → "네, 연매출 제한은 없앴습니다").
+# 이용자의 말일 뿐인데 공고 내용처럼 답했다. 넘긴 원문 어디에도 바뀌었다는 말이 없으면 내지 않는다.
+_CHANGED = r"(?:없앴|없앤|없어졌|없어진|사라졌|사라진|바뀌었|바뀐|늘었|늘어났|늘어난|늘렸|늘린|올랐|오른|올린|풀렸|풀린|(?:폐지|삭제|변경|수정|정정|연장|연기|순연|인상|확대|완화|해제|면제)(?:했|됐|되었|된|한|되어|돼))"
+# 바로 뒤에서 부정하거나 묻는 말이면 바뀌었다고 한 것이 아니다("연장되었다는 내용은 없습니다", "바뀌었는지는 확인해 주세요"). 가정이나 조건("연장됐다면", "변경된 경우")도 아니다
+CHANGE_CLAIM = re.compile(_CHANGED + r"(?!\S{0,3}지)(?!\S{0,2}(?:더라도|다면|으면|어도|라면)|\s*(?:경우|때|뒤|후|시\s))(?![^.!?\n]{0,24}?(?:않|없|아니|아닙|모르|확인되지|어렵))")
+CHANGE_SOURCE = re.compile(r"변경|정정|수정|연장|연기|순연|폐지|삭제|완화|확대|인상|해제|개정|조정|당초|기존|→|⇒|->")
+# 표의 칸이 줄로 나뉜 변경 행("변경 3,000"). 항목 이름은 앞줄에 있다
+_CHANGE_ROW = re.compile(r"^\s*(?:당초|기존|변경|정정|최종)(?:\s?[전후])?\s*[:：|]?\s*(?:\d|$)")
+_CHANGE_HEAD = re.compile(r"(?:당초|기존|변경\s?전)[\s|/]+(?:변경|최종)")  # 표의 머리줄("구분|당초|변경"). 항목 이름은 뒷줄에 있다
+# 바뀐 항목이 같은지 볼 때 같은 말로 치는 낱말
+_CHANGE_TOPIC = [re.compile(x) for x in (r"마감|기간|기한|접수|일정|\d+\s*월|날짜|\d{1,4}\s*[.\-/]\s*\d{1,2}", r"금액|지원금|한도|규모|사업비|예산|\d\s*(?:만\s*)?원", r"매출", r"업력|창업\s*\d|\d+\s*년\s*(?:이내|이하|미만)", r"나이|연령|만\s*\d+\s*세",
+                                         r"지역|소재지|주소", r"업종", r"서류|제출", r"자부담|자기\s*부담|부담금", r"인원|명|개사", r"대상|자격|제외")]
+# 이용자가 공고가 달라졌다고 전하는 말. 이때만 모델에게 원문을 따르라고 알린다(다른 질문의 지시문은 그대로다)
+_CHANGE_WORD = r"(?:없앴|없어졌|없앤|사라졌|폐지|삭제|바뀌|바뀐|바꼈|변경|수정|정정|연장|연기|순연|늘었|늘어|늘렸|올랐|올라|인상|확대|완화|풀렸|해제|면제|상관\s*없|안\s*본|미뤄)"
+_CHANGE_ITEM = r"(?:공고|마감|기한|기간|접수|지원금|지원\s?금액|한도|제한|요건|조건|자격|대상|기준|자부담)"
+_END = r"(?:요)?(?=[\s.,!?]|$)"
+# 전해 들은 말("없앴대", "올랐다던데")은 그대로 보고, "바뀌었는데"처럼 자기 사정일 수도 있는 말은 앞에 공고 항목이 있을 때만 본다("사업장 주소가 바뀌었는데"는 아니다)
+USER_CHANGE = re.compile(_CHANGE_WORD + r"[^.!?\n]{0,16}?(?:대" + _END + r"|래" + _END + r"|더라(?!도)|던데|다고|라고|다는|다면서|다며)"
+                         r"|" + _CHANGE_ITEM + r"(?:(?!주소|사업장|대표|상호|업종|직원|매출|회사|우리|저희)[^.!?\n]){0,12}?" + _CHANGE_WORD + r"[^.!?\n]{0,16}?(?:(?<!인)데" + _END + r"|났어|됐어|되었어|거든|잖아)"
+                         r"|(?:이제|지금은)[^.!?\n]{0,20}?" + _CHANGE_WORD + r"[^.!?\n]{0,6}?잖아"
+                         r"|(?:정정|변경|수정)\s*공고\s*(?:가\s*)?(?:났|나왔|떴|내용)")
+CHANGE_NOTE = ("\n[주의] 질문 속 '바뀌었다'는 말은 이용자가 전한 말이고 확인된 사실이 아니다. <sources>에 적힌 내용으로만 답한다. "
+               "원문에 그런 변경이 없으면 바뀌었다고 쓰지 말고, 원문에 지금 적힌 내용을 말한다. '네,'로 시작하지 않는다.")
+
+
+def unsupported_change(sentence: str, sources: list[str]) -> bool:
+    """공고가 바뀌었다고 했는데 원문에 같은 항목이 바뀌었다는 말이 없다. 다른 항목의 변경 안내(문의처 변경 등)는 근거로 치지 않는다."""
+    body = CITATION.sub(" ", normalize_citations(sentence)).strip()
+    if not CHANGE_CLAIM.search(body):
+        return False
+    topics = [r for r in _CHANGE_TOPIC if r.search(body)]
+    lines = []
+    for t in sources:
+        parts = [x for x in re.split(r"[\n。]|(?<=[다요음함])\.\s", t or "") if x.strip()]
+        for i, x in enumerate(parts):
+            if CHANGE_SOURCE.search(x):
+                lines.append(" ".join(parts[max(0, i - 3):i + 2] if _CHANGE_ROW.search(x) else parts[i:i + 4] if _CHANGE_HEAD.search(x) else [x]))
+    return not any(not topics or any(r.search(x) for r in topics) for x in lines)
