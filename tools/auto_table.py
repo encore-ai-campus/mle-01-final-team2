@@ -53,6 +53,12 @@ FOUNDER_OK = re.compile(r"예비\s*(?:창업|\(|초기|·)|창업\s*(?:예정|�
 REGISTERED_NOTE = "사업자등록을 마친 기업만 신청할 수 있어 예비창업자는 해당하지 않음"
 # '고용보험 피보험자 20인 이상 기업', '제조업, 건설업 : 상시종업원 10인 미만 업체': 종류를 other로 읽었어도 직원 수 조건이다(2026-12-29). 문구 전체가 이 모양일 때만
 HEADS = re.compile(r"(?P<trade>[^:：]{2,40}[:：]\s*)?(?:고용보험\s?)?(?:상시\s?)?(?:피보험자|근로자|종업원|고용\s?인원)\s?수?(?:가|는|이)?\s*[:：]?\s*\[?(?P<n>\d[\d,]*)\s*(?:인|명)\s*(?P<op>이상|이하|이내|미만|초과)(?:인|의)?\]?\s*(?P<who>기업|업체|사업장|사업자)?")
+# 기업이 아닌 신청자만 적은 갈래: '마을', '농업인단체', '「고등교육법」 제2조에 따른 학교', '부가가치세법상 사업자에 해당되지 않으나 …을 운영하는 자'(2026-12-29)
+# 문구 전체가 이런 이름뿐일 때만 본다. '마을기업', '기업·공공기관'은 걸리지 않는다. 농업인·어업인은 사업을 하는 사람이라 넣지 않는다
+_BODY = (r"(?:마을(?:회|공동체)?|(?:지역\s?)?주민(?:자치회|협의체|단체)?|(?:(?:농업인|어업인|농어업인|임업인|생산자|시민|주민|공익|비영리|민간)\s?)+단체|공공기관|지방\s?자치\s?단체|지자체"
+         r"|(?:초|중|고|초중고)?등?학교|대학교?|(?:정부출연|국공립|공공)\s?연구기관)")
+NOT_FIRM = re.compile(rf"(?:「[^」]+」\s*(?:제\d+조(?:의\d+)?(?:제\d+[항호])*)?[^,]{{0,8}}?(?:따른|의한|의)\s*)?{_BODY}(?:\s*(?:[,/·ㆍ]|및|또는)\s*{_BODY})*(?:\s?등)?")
+NOT_BUSINESS = re.compile(r"사업자(?:에|가|로)?\s?(?:해당(?:되|하)지|아니|아닌)")
 SKIP = "SKIP"  # 판정에 아무 영향이 없는 조건
 # '본사 또는 공장이 인천에 소재', '대구 소재(본사, 공장, 연구소 중 하나)': 나란히 적어 어느 하나만 그 지역에 있으면 되는 공고(사용자 결정 2026-12-28, 팀원 확인)
 # '본사 및 공장'(둘 다)과 '본사 또는 주사업장'(둘 다 주된 곳)은 걸리지 않는다
@@ -207,6 +213,15 @@ def _now(c: dict) -> dict | None:
     return None
 
 
+def _not_applicant(own: list[str], conditions: list[dict]) -> str | None:
+    """이 갈래로 기업이 통과하면 안 되는 까닭이 되는 문구. own은 갈래가 따로 요구하는 조건 번호들.
+    - 절차만 적힌 갈래('해외영상물은 한국 서비스업체를 통해 신청'): 신청 대상이 아니라 신청 방법이다.
+    - 기업이 아닌 신청자의 갈래('마을')."""
+    if not own:
+        return next((c["quote"] for c in conditions if c["when"] == "formality"), None)
+    return next((i[1:] for i in own if i[0] == "?" and (NOT_FIRM.fullmatch(i[1:].strip()) or NOT_BUSINESS.search(i))), None)
+
+
 def rows_of(row: dict, table: dict) -> tuple[list[dict], list[tuple[list[str], int]]]:
     """(엔진 조건들, 갈래마다 (조건 번호, 그 가운데 앞쪽 공통 조건 수)). 엔진이 비교할 수 없는 조건은 앞에 '?'(직접 확인), '!'(근거 없음), '@'(제목에만 있는 지역), '~'(앞으로의 일·희망), '#'(예비창업자만 걸리는 사업자등록 조건)를 붙인다."""
     nid, text, title = row["notice_id"], row["source_text"], (row.get("notice_meta") or {}).get("title") or ""
@@ -246,6 +261,10 @@ def rows_of(row: dict, table: dict) -> tuple[list[dict], list[tuple[list[str], i
                                 "review_status": "VERIFIED", "verification_method": "AUTO", "reference_date_type": "UNKNOWN", "source_field": row.get("source_field")}
                     ids.append(i)
         tracks.append((list(dict.fromkeys(ids)), shared))
+    if len(tracks) > 1 and any(ids[n:] for ids, n in tracks):  # 막지 않고 확인 필요로만 둔다. 다른 갈래로는 그대로 통과한다
+        for (ids, n), t in zip(tracks, table["tracks"]):
+            if quote := _not_applicant(ids[n:], t["conditions"]):
+                ids.append("!" + quote)
     return list(conds.values()), tracks
 
 
