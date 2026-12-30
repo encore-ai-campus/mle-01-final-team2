@@ -33,6 +33,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
+if __package__:
+    from .retrieval_artifacts import candidate_rows, commit_sha, file_identity
+else:
+    from retrieval_artifacts import candidate_rows, commit_sha, file_identity
 
 CACHE = ROOT / "data/eval/embedding_compare"
 MODEL = "embeddinggemma-2-ft-nat"
@@ -95,7 +99,6 @@ def run(qrels_dir: Path, weights: list[float], pool_out: Path | None = None, poo
     from graphrag.engine import Engine
     from graphrag.region_filter import sidos_in_text
     from retrieval_eval import _mean, metrics, notice_rank
-    from retrieval_artifacts import candidate_rows, commit_sha, file_identity
 
     from agent.rag.dense import DenseIndex
     from agent.rag.hybrid import HybridRetriever
