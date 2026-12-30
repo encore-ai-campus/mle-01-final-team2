@@ -199,6 +199,25 @@ def test_plant_rule_leaves_other_wordings_alone(quote):
     assert verdict(quote, table([c("region", quote, ["부산광역시"])]), "서울특별시") == "미충족"
 
 
+@pytest.mark.parametrize("quote,text", [
+    ("부산광역시 지역내 소재한", "부산광역시 지역내 소재한 아래 과제별 요건에 해당하는 건설현장 및 사업장"),
+    ("부산광역시에 사업장을 둔", "부산광역시에 사업장을 둔 중소기업. 제조업은 신청일 현재 관내 1년 이상 공장등록하고 가동중인 기업")])
+def test_local_field_or_registered_plant_asks(quote, text):
+    """공사 현장이나 공장이 그 지역에 있으면 되는 공고는 본사 소재지만 보고 탈락시키지 않는다(2026-12-30)."""
+    t = table([c("region", quote, ["부산광역시"])])
+    assert verdict(text, t, "서울특별시") == "확인필요" and verdict(text, t, "부산광역시") == "충족"
+
+
+@pytest.mark.parametrize("quote,text", [
+    ("부산광역시에 사업장을 둔", "부산광역시에 사업장을 둔 소상공인"),
+    ("부산광역시에 사업장을 둔", "부산광역시에 사업장을 둔 중소기업. 본사가 관내에 있고 관내 공장등록을 마친 기업"),
+    ("부산광역시에 사업장을 둔", "부산광역시에 사업장을 둔 기업. 제외: 관내 공장등록이 없는 기업"),
+    ("부산광역시에 소재한", "부산광역시에 소재한 기업. 현장 평가를 거쳐 선정"),
+    ("부산광역시에 소재한", "부산광역시에 소재한 본사가 직접 시공하는 건설현장")])
+def test_field_and_plant_rules_leave_other_wordings_alone(quote, text):
+    assert verdict(text, table([c("region", quote, ["부산광역시"])]), "서울특별시") == "미충족"
+
+
 def test_local_site_exception_does_not_excuse_business_age():
     text = BRANCH[0] + ". 업력 7년 이하"
     t = table([c("region", "강원특별자치도", ["강원특별자치도"]), c("business_age_years", "업력 7년 이하", high=7)])

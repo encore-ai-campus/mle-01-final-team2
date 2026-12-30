@@ -80,6 +80,11 @@ EITHER = re.compile(
     rf"|(?:(?:본사|본점|주사무소)(?:\([^)]*\))?{_OR}주(?:된\s?)?사업장|주(?:된\s?)?사업장(?:\([^)]*\))?{_OR}(?:본사|본점|주사무소))(?!{_BOTH})(?!{_LATER})")
 # '공장이 도내 소재한 기업', '관내에 공장을 둔 제조업체': 본사가 아니라 공장·지점이 그 지역에 있어야 하는 공고(2026-12-29). '사업장'은 신청자가 적는 소재지라 넣지 않는다
 PLANT = re.compile(rf"(?:공장(?!\s?(?:등록|장))|지사|지점|분점|영업소|연구소)(?:\([^)]*\))?(?:이|가|을|를)(?!\s*(?:없|아닌))(?!{_BOTH})(?!{_LATER})")
+# '청주, 충주 지역내 소재한 … 건설현장': 회사가 아니라 공사 현장이 그 지역에 있어야 하는 공고(사용자 결정 2026-12-30)
+BUILD_SITE = re.compile(r"(?:소재|위치)[^.]{0,40}?(?:건설|건축|공사|시공)\s?현장")
+# '충청북도에 사업장을 둔 중소기업'은 그것만으로는 신청자의 소재지로 읽는다. 공고가 '도내 … 공장등록'도 요구하고 본사 이야기가 어디에도 없으면 공장이 있으면 되는 공고다(사용자 결정 2026-12-30)
+WORKSITE = re.compile(r"사업장(?:을|이)\s?(?:둔|두고|있는|소재)")
+LOCAL_PLANT = re.compile(r"(?:도내|관내|시내|군내|구내)(?:에)?\s[^.|]{0,15}?공장\s?등록(?!증?\s?(?:이|을)?\s?(?:없|안|되어\s?있지))")
 _CUT = re.compile(r"[.!?]\s|#{2,}|(?:제출|구비|신청|증빙)\s?서류|가점|우대|제외\s?대상")  # 여기를 넘으면 다른 이야기다
 _PAPER = re.compile(r"(?:(?:제출|구비|신청|증빙)\s?서류|가점|우대|제외\s?대상)(?!.*(?:지원\s?대상|신청\s?자격))[^.!?#]*$")  # 서류·가점·제외 이야기 안에 적힌 지역
 NEAR = 30  # 지역 문구 앞뒤로 이만큼까지만 본다(신청 서류·제외 대상에 적힌 본사·공장을 줍지 않게)
@@ -364,6 +369,7 @@ class Judge:
         self.trades: dict[str, list[str]] = row.get("industry_labels") or {}  # AI가 업종 조건이라고 표시한 문구: 분명히 드는 업종(tools/industry_label.py)
         self.text, self.sites = " ".join(row["source_text"].split()), {}
         self.branch = BRANCH.search(self.text) is not None
+        self.plant_ok = LOCAL_PLANT.search(self.text) is not None and not re.search(_HQ, self.text)
         self.title = _region(name) if name and not NO_LIMIT.search(row["source_text"]) else None
 
     def site_counts(self, quote: str) -> bool:
@@ -373,7 +379,9 @@ class Judge:
             spots = [m.start() for m in re.finditer(re.escape(q), self.text)] if q else []
             spots = [s for s in spots if not _PAPER.search(self.text[max(0, s - NEAR):s])]
             around = [q, *(_CUT.split(self.text[max(0, s - NEAR):s])[-1] + q + _CUT.split(self.text[s + len(q):s + len(q) + NEAR])[0] for s in spots)]
-            self.sites[q] = self.branch or any(EITHER.search(x) for x in around) or PLANT.search(q) is not None and not any(re.search(_HQ, x) for x in around)
+            plant = PLANT.search(q) or any(BUILD_SITE.search(x) for x in around)
+            self.sites[q] = bool(self.branch or any(EITHER.search(x) for x in around) or plant and not any(re.search(_HQ, x) for x in around)
+                                 or self.plant_ok and any(WORKSITE.search(x) for x in around))
         return self.sites[q]
 
     def look(self, k: int, p: ev.Profile, done: dict | None = None) -> tuple[str, list[str], list[dict]]:
