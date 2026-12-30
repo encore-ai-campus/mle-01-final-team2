@@ -764,7 +764,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                   "tools_used": [f"{name}:{t}" for t in done.get("tools_used", [])]}
         if name == "eligibility":
             update["eligibility_verdicts"] = {
-                str(v["notice_id"]): {"verdict": v["verdict"], "title": v.get("title")}
+                str(v["notice_id"]): {"verdict": v["verdict"], "title": v.get("title"),
+                                      "reasons": list(v.get("reasons") or [])}
                 for v in verdicts if v.get("notice_id") and v.get("verdict")
             }
         return update

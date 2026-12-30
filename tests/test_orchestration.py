@@ -357,8 +357,10 @@ class TestOrchestrator(unittest.TestCase):
         qa_requests = []
 
         async def eligibility(req):
-            yield {"type": "verdict", "notice_id": "N1", "verdict": "NEEDS_CHECK", "title": "Program 1"}
-            yield {"type": "verdict", "notice_id": "N2", "verdict": "NEEDS_CHECK", "title": "Program 2"}
+            yield {"type": "verdict", "notice_id": "N1", "verdict": "NEEDS_CHECK", "title": "Program 1",
+                   "reasons": ["REQ_UNPARSED", "UNKNOWN_CONDITION"]}
+            yield {"type": "verdict", "notice_id": "N2", "verdict": "NEEDS_CHECK", "title": "Program 2",
+                   "reasons": ["MISSING_INPUT"]}
             yield {"type": "done", "outcome": "answered", "reason_code": None, "tools_used": ["eligibility"]}
 
         async def notice_qa(req):
@@ -376,8 +378,51 @@ class TestOrchestrator(unittest.TestCase):
         self.assertEqual(events[-1]["agents"], ["eligibility", "notice_qa"])
         self.assertEqual(qa_requests[0]["notice_ids"], ["N1", "N2"])
         self.assertEqual(qa_requests[0]["eligibility_verdicts"], {
-            "N1": {"verdict": "NEEDS_CHECK", "title": "Program 1"},
-            "N2": {"verdict": "NEEDS_CHECK", "title": "Program 2"},
+            "N1": {"verdict": "NEEDS_CHECK", "title": "Program 1",
+                   "reasons": ["REQ_UNPARSED", "UNKNOWN_CONDITION"]},
+            "N2": {"verdict": "NEEDS_CHECK", "title": "Program 2", "reasons": ["MISSING_INPUT"]},
+        })
+
+    def test_normalized_profile_and_verdict_are_stable_across_paraphrases_and_qa_path(self):
+        from agent.orchestrator import build_orchestrator, run_orchestrated
+
+        eligibility_requests, qa_requests = [], []
+
+        async def eligibility(req):
+            eligibility_requests.append(req)
+            yield {"type": "verdict", "notice_id": "N1", "title": "Program 1",
+                   "verdict": "NEEDS_CHECK", "reasons": ["MISSING_INPUT"]}
+            yield {"type": "done", "outcome": "answered", "tools_used": ["judge"]}
+
+        async def notice_qa(req):
+            qa_requests.append(req)
+            yield {"type": "done", "outcome": "answered", "tools_used": ["retrieve"]}
+
+        runners = {"eligibility": eligibility, "notice_qa": notice_qa,
+                   "definition": notice_qa, "graph_query": notice_qa}
+        graph = build_orchestrator(runners)
+        profile = {"business_age_years": 2, "region": "REGION:26"}
+        questions = [
+            "\ucc3d\uc5c5 2\ub144\ucc28\uc778\ub370 \uc774 \uacf5\uace0 \uc2e0\uccad\ud560 \uc218 \uc788\uc5b4?",
+            "\uc0ac\uc5c5\uc744 \uc2dc\uc791\ud55c \uc9c0 2\ub144 \ub418\uc5c8\ub294\ub370 \ud574\ub2f9 \uacf5\uace0\uc758 \uc9c0\uc6d0 \uc790\uaca9\uc5d0 \ud574\ub2f9\ud558\ub294\uc9c0 \ud655\uc778\ud574 \uc8fc\uc138\uc694.",
+            # The added application-method request changes intent and is tracked separately.
+            "\ucc3d\uc5c5 2\ub144\ucc28\uc778\ub370 \uc2e0\uccad \uc790\uaca9\uc774 \ub418\ub294\uc9c0, \uc2e0\uccad \ubc29\ubc95\ub3c4 \uc54c\ub824\uc8fc\uc138\uc694.",
+        ]
+        events_by_question = [collect(run_orchestrated(graph, {
+            "question": question, "notice_id": "N1", "profile": profile,
+        })) for question in questions]
+
+        equivalent_plans = [events_by_question[i][0]["plan"] for i in (0, 1)]
+        equivalent_labels = [[e["verdict"] for e in events if e["type"] == "verdict"] for events in events_by_question[:2]]
+        self.assertEqual(equivalent_plans, [["eligibility"], ["eligibility"]])
+        self.assertEqual(equivalent_labels, [["NEEDS_CHECK"], ["NEEDS_CHECK"]])
+        self.assertEqual(eligibility_requests[0]["profile"], profile)
+        self.assertEqual(eligibility_requests[1]["profile"], profile)
+        self.assertEqual([r["notice_id"] for r in eligibility_requests], ["N1", "N1", "N1"])
+        self.assertEqual(events_by_question[2][0]["plan"], ["eligibility", "notice_qa"])
+        self.assertEqual(qa_requests[0]["notice_ids"], ["N1"])
+        self.assertEqual(qa_requests[0]["eligibility_verdicts"]["N1"], {
+            "verdict": "NEEDS_CHECK", "title": "Program 1", "reasons": ["MISSING_INPUT"],
         })
 
     def test_comparison_uses_both_screen_notice_ids_without_profile(self):
@@ -641,6 +686,51 @@ class TestGraphQueryWorker(unittest.TestCase):
         self.assertEqual(done["llm_metrics"]["case_id"], "case-fallback")
         self.assertEqual(calls[0][0], "notice_qa")
         self.assertEqual(calls[0][1]["notice_ids"], ["N1"])
+
+    def test_graph_query_fallback_keeps_preceding_verdict_reasons_and_notice_scope(self):
+        from types import SimpleNamespace
+
+        from agent.orchestrator import build_orchestrator, run_orchestrated
+
+        class PlanRouter:
+            async def generate(self, role, messages, schema=None):
+                if schema.__name__ == "GuardVerdict":
+                    return SimpleNamespace(parsed=schema(block=False), text="", provider="mock")
+                return SimpleNamespace(parsed=schema(agents=["eligibility", "graph_query", "notice_qa"],
+                                                      reason="synthetic fallback handoff"),
+                                       text="", provider="mock")
+
+        qa_requests = []
+
+        async def eligibility(_request):
+            yield {"type": "verdict", "notice_id": "N1", "title": "Program 1",
+                   "verdict": "NEEDS_CHECK", "reasons": ["MISSING_INPUT", "REQ_UNPARSED"]}
+            yield {"type": "done", "outcome": "answered", "tools_used": ["judge"]}
+
+        async def notice_qa(request):
+            qa_requests.append(request)
+            yield {"type": "token", "text": "\uacf5\uace0 \uc6d0\ubb38\uc5d0\uc11c \ud655\uc778\ud574 \uc8fc\uc138\uc694."}
+            yield {"type": "done", "outcome": "answered", "tools_used": ["retrieve"]}
+
+        # The graph runner alias is the existing notice_qa fallback.
+        runners = {"eligibility": eligibility, "notice_qa": notice_qa,
+                   "graph_query": notice_qa, "definition": notice_qa}
+        events = collect(run_orchestrated(build_orchestrator(runners, PlanRouter()), {
+            "question": "\uc774 \uacf5\uace0 \uad00\ub828\ud574\uc11c \uc54c\ub824\uc918",
+            "notice_id": "N1", "profile": {"business_age_years": 2},
+        }))
+
+        self.assertEqual(events[-1]["agents"], ["eligibility", "graph_query"])
+        graph_start = next(e for e in events if e.get("type") == "agent" and e.get("name") == "graph_query"
+                           and e.get("status") == "start")
+        self.assertEqual((graph_start["runner"], graph_start["fallback_reason"]),
+                         ("notice_qa", "cypher_app_unconfigured"))
+        self.assertEqual(len(qa_requests), 1)
+        self.assertEqual(qa_requests[0]["notice_ids"], ["N1"])
+        self.assertEqual(qa_requests[0]["eligibility_verdicts"]["N1"], {
+            "verdict": "NEEDS_CHECK", "title": "Program 1",
+            "reasons": ["MISSING_INPUT", "REQ_UNPARSED"],
+        })
 
     def test_graph_alias_with_qa_plan_runs_full_qa_once(self):
         from agent.orchestrator import build_orchestrator, run_orchestrated

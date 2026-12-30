@@ -141,6 +141,19 @@ class QAStreamingGuardIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("\uc2e0\uccad \ub300\uc0c1\uc5d0 \ud574\ub2f9\ud569\ub2c8\ub2e4.",
                          "".join(e.get("text", "") for e in events if e["type"] == "token"))
 
+    async def test_streamed_qa_does_not_turn_needs_check_into_not_eligible(self):
+        question = ("\ucc3d\uc5c5\ud55c \uc9c0 2\ub144 \ub410\ub294\ub370 "
+                    "\uc774 \uacf5\uace0 \uc2e0\uccad\ud560 \uc218 \uc788\uc5b4?")
+        events = await self.run_mock_answer(
+            question,
+            "\uc2e0\uccad\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.[{ID}]",
+            {"N1": {"verdict": "NEEDS_CHECK", "title": "Notice N1", "reasons": ["MISSING_INPUT"]}},
+        )
+
+        self.assertEqual(events[-1]["reason_code"], "OUTPUT_BLOCKED")
+        self.assertNotIn("\uc2e0\uccad\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.",
+                         "".join(e.get("text", "") for e in events if e["type"] == "token"))
+
     async def test_streamed_qa_does_not_supplement_an_invalid_numeric_citation(self):
         events = await self.run_mock_answer(
             "\uc2e0\uccad \ubc29\ubc95\uc740?",
@@ -185,7 +198,7 @@ class OrchestratorEligibilityHandoffTests(unittest.IsolatedAsyncioTestCase):
         _events = [event async for event in run_orchestrated(graph, request)]
 
         self.assertEqual(captured["eligibility_verdicts"],
-                         {"N1": {"verdict": "NOT_ELIGIBLE", "title": "Notice N1"}})
+                         {"N1": {"verdict": "NOT_ELIGIBLE", "title": "Notice N1", "reasons": []}})
 
 
 if __name__ == "__main__":
