@@ -46,11 +46,14 @@ from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
-from retrieval_artifacts import commit_sha, file_identity
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))
+if __package__:
+    from .retrieval_artifacts import commit_sha, file_identity
+else:
+    from retrieval_artifacts import commit_sha, file_identity
 
 OUT = ROOT / "data/eval/retrieval/v1"
 AS_OF = "2026-11-29"
