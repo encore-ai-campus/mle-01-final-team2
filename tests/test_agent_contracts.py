@@ -221,7 +221,9 @@ class TestNodeStateContract(unittest.TestCase):
         self.assertEqual((plan["plan"], plan["route_method"], plan["intent"], plan["step"]),
                          (["eligibility", "notice_qa"], "rule", "FIND_AND_QA", 0))
         first_run = ups[3][1]
-        self.assertEqual(first_run["eligibility_verdicts"], {"N1": {"verdict": "ELIGIBLE", "title": "공고 N1"}})
+        self.assertEqual(first_run["eligibility_verdicts"], {
+            "N1": {"verdict": "ELIGIBLE", "title": "공고 N1", "reasons": []},
+        })
         self.assertEqual(first_run["carry"], ["N1"])
         self.assertEqual(ups[4][1]["step"], 1)               # reflect가 다음 단계로
         self.assertEqual(ups[6][1]["outcome"], "__end__")    # 마지막 reflect가 끝을 알림
