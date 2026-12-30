@@ -91,7 +91,9 @@ def test_mixed_strength_group_never_promotes_soft_failure(v4_data=None):
     from tools.graphrag.regions import RegionGraph
     original = ATOMS['V4A:D973FA531F0DA64E8DCA42BD']
     hard = dict(original, condition_id='SYN:H', track=None, strength='hard', strength_basis='REVIEWED_EXPLICIT')
-    soft = dict(original, condition_id='SYN:S', track=None, strength='soft', strength_basis='REVIEWED_EXPLICIT',value='OTHER')
+    # ADR-0012 / user decision X-2: a reviewed, known soft mismatch may make
+    # the raw tree UNSAT, but it must not become a hard failure.
+    soft = dict(original, condition_id='SYN:S', track=None, strength='soft', strength_basis='REVIEWED_EXPLICIT',value='협동조합')
     entry=dict(semantic_relation_status='REVIEW_SPECIFIED', notice_id=original['notice_id'],root=dict(
         node_type='LOGICAL_GROUP',operator='AND',children=[dict(node_type='CONDITION_REF',condition_id='SYN:H'),
                                                         dict(node_type='CONDITION_REF',condition_id='SYN:S')]))
@@ -99,3 +101,22 @@ def test_mixed_strength_group_never_promotes_soft_failure(v4_data=None):
     result=_evaluate_section_root(entry,{'SYN:H':hard,'SYN:S':soft},p,RegionGraph(),'selected',TODAY,EVIDENCE)
     assert result['status']==UNSAT
     assert result['hard_status']==UNK
+
+
+def test_unsupported_other_condition_remains_unknown_in_mixed_group():
+    from tools.graphrag.v4_track_runner import _evaluate_section_root
+    from tools.graphrag.regions import RegionGraph
+    original = ATOMS['V4A:D973FA531F0DA64E8DCA42BD']
+    hard = dict(original, condition_id='SYN:H', track=None, strength='hard', strength_basis='REVIEWED_EXPLICIT')
+    soft = dict(original, condition_id='SYN:S', track=None, strength='soft', strength_basis='REVIEWED_EXPLICIT', value='OTHER')
+    entry = dict(semantic_relation_status='REVIEW_SPECIFIED', notice_id=original['notice_id'], root={
+        'node_type':'LOGICAL_GROUP','operator':'AND','children':[
+            {'node_type':'CONDITION_REF','condition_id':'SYN:H'},
+            {'node_type':'CONDITION_REF','condition_id':'SYN:S'}]})
+    result = _evaluate_section_root(entry, {'SYN:H':hard,'SYN:S':soft},
+                                    Profile(business_types=[original['value']]), RegionGraph(),
+                                    'selected', TODAY, EVIDENCE)
+    assert result['condition_results'][0]['status'] == SAT
+    assert result['condition_results'][1]['status'] == UNK
+    assert result['status'] == UNK
+    assert result['hard_status'] == UNK
