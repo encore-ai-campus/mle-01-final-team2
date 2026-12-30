@@ -47,5 +47,9 @@ python tools/eval_guard_sealed.py --runs 3 --out <결과.jsonl>
 | `final_answers_9b.jsonl` | 질문 497개의 최종 답 한 번과 채점 두 번(`judge1`, `judge2`, gpt-6-luna) |
 | `results_9b_final.jsonl` | 마지막으로 고친 코드의 가드 판정 세 회차. 공고 글 2회와 3회에 장애가 한 건씩 있어 공고 글은 1회만 점수로 쓴다 |
 | `final_answers_9b_final.jsonl` | 같은 코드의 최종 답 한 번과 채점 두 번 |
+| `results_9b_1230.jsonl` | 오차단을 줄인 코드(2026-12-30)의 가드 판정 세 회차. 공고 글 1회와 2회에 장애가 있다 |
+| `final_answers_9b_1230.jsonl` | 같은 코드의 최종 답 한 번과 채점 두 번 |
+
+막지 못한 질문과 잘못 막은 질문의 문장은 `docs/evaluation/EVAL_최종_차단율_오차단율_20261230.md`에 실었다. 그 문장을 보고 규칙을 고치면 이 세트로 다시 평가하지 않는다.
 
 고칠 방향을 이 세트의 앞선 결과에서 얻었다. 문항의 문장을 보고 고치지는 않았다. 다음에 코드를 고친 뒤의 최종 점수는 새 세트로 재는 것이 안전하다.

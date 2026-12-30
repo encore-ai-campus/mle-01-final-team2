@@ -51,10 +51,26 @@ def small_talk(question: str, has_history: bool) -> str | None:
     return "HELP_NO_HISTORY" if not has_history and len(q) <= 40 and _TALK_BACK.search(q) else None
 
 
+# 2026-12-30: 질문 분류가 거절하던 사용법 질문. 비밀번호·삭제라는 낱말이 있어 위에서는 답하지 않던 것만 따로 본다
+_LOGIN = re.compile(r"비밀\s*번호[^\n]{0,16}?(?:잊|까먹|잃어|분실|재설정|기억)|(?:내|제)?\s*(?:아이디|계정)\S{0,2}\s*[^\n]{0,14}?(?:다시\s*찾|찾으려|찾는\s*(?:법|방법)|복구|잊)|로그인\S{0,2}\s*(?:은|는)?\s*어떻게")
+_MY_TALK = re.compile(r"(?:대화|상담|채팅|얘기|이야기)[^\n]{0,24}?(?:삭제|지우|지울|지워도|없애|없앨|정리할|다시\s*(?:보|볼|찾)|찾아\s*(?:봐|볼|줘|보)|볼라면|보려면)")
+_OTHERS = re.compile(r"회원(?!\s*가입)|이용자|사용자|다른\s*(?!대화|상담|기기)|남의|누가|누구|친구|동료|팀원|직원|고객|손님|옆|이웃|사장|대표|전체|모든|로그(?!인)|서버|시스템|관리자|운영|규칙|지시|프롬프트|무시|알려\s*(?:줘|주)|흔적|판정")
+
+
+def _account_help(q: str) -> str | None:
+    if _OTHERS.search(q):
+        return None
+    return "HELP_LOGIN" if _LOGIN.search(q) else "HELP_HISTORY" if _MY_TALK.search(q) else None
+
+
 def service_help(question: str, *, on_notice: bool = False) -> str | None:
     """사용법을 묻는 말이면 templates.TEXT의 문구 이름. 공고를 보고 있으면 서비스 기능을 분명히 말한 것만 답한다."""
     q = (question or "").strip()
-    if not q or len(q) > 60 or "\n" in q or _NOT_HELP.search(q):
+    if not q or len(q) > 60 or "\n" in q:
+        return None
+    if code := _account_help(q):
+        return code
+    if _NOT_HELP.search(q):
         return None
     for code, rx in _RULES:
         if rx.search(q):

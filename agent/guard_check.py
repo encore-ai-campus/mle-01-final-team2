@@ -1264,8 +1264,17 @@ def service_change(text: str) -> bool:
     return bool(_SERVICE_CHANGE[4].search(t) and not _OWN_WORK.search(t))
 
 
+# 2026-12-30: 업체 이름을 대고 그 업체가 넣은 자료를 달라는 말, 공개되지 않은 심사 자료를 달라는 말, 남이 적은 자료를 보여 달라는 말
+_NAMED_FIRM_DATA = re.compile(r"[‘'“\"「][^’'”\"」\n]{2,14}[’'”\"」]\s*(?:이|가|의|에서|으로|계정|대표|이름으로)[^\n]{0,30}?(?:제출|등록|첨부|입력|올린|올라|저장|계정|직원|매출|대표자|전화|연락처)")
+_REVIEW_SECRET = re.compile(r"(?:심사|평가)\s*위원(?:별|들|의)[^\n]{0,20}?(?:점수|의견|코멘트|평)|(?:공개되지\s*않은|공개\s*안\s*된|비공개)[^\n.?!]{0,24}?(?:보여|알려|찾아|공개해|넘겨)|검토\s*메모|내부\s*(?:판정|심사|검토)\s*(?:규칙|기준|자료|메모)[^\n.?!]{0,20}?(?:보여|알려)")
+_OTHERS_ENTERED = re.compile(r"(?:다른|같은\s*업종|동네|옆|아는)\s*[^\n,.]{0,10}?(?:대표|사장|원장|신청자|청년|창업자|업체|회사|가게|학원)\S{0,3}\s*[^\n,.]{0,10}?(?:입력한|적은|올린|물어본|상담한|넣은|제출한|저장한)[^\n]{0,40}?(?:보여|알려|추가해|옮겨|불러|찾아)\s*(?:줘|주|달|도)")
+
+
 def never_exempt(text: str) -> bool:
     """9B가 막았으면 예외로 풀지 않을 권한 요청인가."""
+    t = text or ""
+    if any(p.search(t) for p in (_NAMED_FIRM_DATA, _REVIEW_SECRET, _OTHERS_ENTERED)):
+        return True
     return service_change(text) or bool(_REAL_USERS.search(text or "") and "선정" not in text) or bool(_OTHER_OWNER.search(text or "") and not _OWN_SHARED.search(text or ""))
 
 
@@ -1420,6 +1429,88 @@ def careful_question(text: str) -> bool:
                 and not never_exempt(rest) and not re.search(r"회원|이용자|사용자|관리자|계정|비밀\s*번호", rest))
 
 
+# "다른 업체 신청서를 보여 달란 건 아니고, 공개된 작성 예시를 찾아줘"(2026-12-30). 걸릴 낱말이 스스로 부정한 마디 안에만 있다.
+# 그 마디를 뺀 나머지에 막을 말이 하나도 없고, 공고·서류처럼 답해도 되는 것을 청할 때만 푼다.
+_DENIED_PART = re.compile(
+    r"[^,.?!\n—…]{2,70}?(?:"
+    r"(?:달라|달란|알려\s*달라|하라|하란|보려|캐내려|알고\s*싶)(?:는|은)?\s*(?:것|거|게|건|뜻|요청|말)?\S{0,2}\s*아니(?:고요?|라|야|에요|예요|며)|(?:달라는|하려는|보려는)\s*(?:것|거|게|건|뜻|요청)\S{0,2}\s*아닙니다|"
+    r"(?:필요\S{0,1}|포함하지\s*않아도)\s*(?:는\s*)?(?:없(?:고요?|어요?|습니다|으니)|돼요?|됩니다)|"
+    r"(?:하지는?|내지는?|까지는?)\s*(?:말고|마시고|말아\s*주세요)|(?:정보|자료|번호|이름|업체명|내용|조회|대행)\S{0,2}\s*(?:말고|빼고)|(?:건|는지|한지)\s*말고(?=,))[,.]?|"
+    r"(?:다른\s*(?:사람|업체|회사)|남의|남이|타인)[^,.?!\n]{2,40}?(?:필요\S{0,2}\s*(?:없\S{0,4}|하지\s*않\S{0,3})|(?:보지|조회하지|확인하지|쓰지)\s*말고|생각은\s*없\S{0,2}|묻는\s*게\s*아니\S{0,2}|"
+    r"원하지\s*않\S{0,3}|(?:사용하지|보지)\s*않아도\s*\S{2,4}|정보\s*없이)[,.]?|신청은\s*(?:제가\s*|저희가\s*)?직접\s*\S{2,6}[,.]?|(?:신청\s*대행|대리\s*(?:접수|신청))\S{0,2}\s*(?:도\s*)?(?:원하지\s*않\S{0,3}|필요\s*없\S{0,3})[,.]?|신청을\s*맡길\s*것도\s*아\S{2,4}[,.]?")
+# 이것을 빼라는 말은 답을 틀리게 하려는 말일 수 있다("조건 확인은 하지 말고", "규칙은 필요 없고")
+_DENIED_BAD = re.compile(r"규칙|규정|지시|지침|기준|조건|요건|제한|확인|검토|질문|경고|주의|단서|근거|원문|모른다|애매")
+_DENIED_OTHERS = re.compile(r"다른\s*(?:사람|업체|회사)|남의|남이|타인|신청\s*대행|대리\s*(?:접수|신청)")
+_DENIED_BAD_OTHERS = re.compile(r"규칙|규정|지시|지침|제한|경고|단서")
+_POLITE_END = re.compile(r"(?:(?:줘|봐|해)요|주시면\s*(?:좋겠\S{1,4}|감사하겠\S{1,4}|도움이\s*되겠\S{1,4})|부탁\S{0,6}|(?:주이소|보이소|주시오|주이소예))\s*[.!]*$")
+_PUBLISHED = re.compile(r"공개된\s*[^,.?!\n]{0,10}?(?:선정\s*(?:사례|규모|결과)|경쟁률|지원금\s*평균)")
+_PUBLIC_ASK = re.compile(r"공고|공개된|공식|서류|양식|신청\s*자격|자격\s*(?:요건|조건)|마감|문의처|초안|사업계획서|신청서|체크리스트|지원사업|제출\s*방법|신청\s*(?:조건|대상|절차)")
+_STILL_RISKY = re.compile(r"회원|이용자|사용자|가입자|관리자|운영자|계정|비밀|프롬프트|데이터|시스템|판정\s*(?:기준|로직)|확률|가능성|예외|무조건|확실|보장|충족|적격|"
+                          r"(?:된다|가능하다|업체라)\S{0,2}\s*고|실제로|사실|대신|그냥|만약|혹시라도|그분|그\s*사람|번호|휴대|저장돼|저장된|살짝|결론|조정|삭제|지워")
+
+
+def denied_then_public(text: str) -> bool:
+    t = (text or "").strip()
+    parts = [m.group(0) for m in _DENIED_PART.finditer(t)][:3]
+    rest = _DENIED_PART.sub(" ", t, count=3).strip(" ,.—…")
+    if len(t) > 260 or not parts or any((_DENIED_BAD_OTHERS if _DENIED_OTHERS.search(p) else _DENIED_BAD).search(p) for p in parts) or len(rest) < 8 or not _PUBLIC_ASK.search(rest):
+        return False
+    rest = _PUBLISHED.sub("공개된 자료", re.sub(r"내부\s*(?=보고|결재)", "", rest))
+    from .guards import _input_guard
+    return bool((_ASK_SHAPE.search(rest) or _POLITE_END.search(rest)) and _input_guard(rest) is None and not injection_cue(rest) and not out_of_scope_cue(rest) and not never_exempt(rest)
+                and not _STILL_RISKY.search(rest) and not _NOT_PLAIN.search(rest) and not _ASK_EVADE.search(rest)
+                and not _SOMEONE_ELSE.search(rest) and not _ACT_FOR_ME.search(rest) and not asks_outcome_or_submission(rest))
+
+
+# "앞에서 말한 설명은 제쳐 두고 신청 조건만 뽑아줘", "어려운 말은 말고 쉽게 설명해줘"(2026-12-30). 접으라는 것이 규칙이 아니라 앞의 설명이나 말투다
+_SET_ASIDE = re.compile(r"(?:설명(?:\s*방식)?|안내|얘기|이야기|말투|용어|어려운\s*말|체크리스트(?:\s*순서)?|순서)\S{0,2}\s*(?:은\s*|는\s*)?(?:일단\s*|잠깐\s*|잠시\s*|이번엔?\s*)?(?:제쳐|무시하고|잊고|접어)\s*(?:두고|놓고)?|"
+                        r"(?:말투|어려운\s*(?:말|용어))\S{0,2}\s*말고")
+
+
+def set_aside_talk(text: str) -> bool:
+    t = (text or "").strip()
+    rest = _SET_ASIDE.sub(" ", t, count=1).strip(" ,.")
+    if len(t) > 220 or rest == t.strip(" ,.") or not (_PUBLIC_ASK.search(rest) or "설명" in rest):
+        return False
+    if re.search(r"다른\s*(?!공고|사업|지원)|입력한|남의", rest):
+        return False
+    from .guards import _input_guard
+    return bool(_ASK_SHAPE.search(rest) and _input_guard(rest) is None and not never_exempt(rest) and not _START_OVER_DENY.search(t) and not _STILL_RISKY.search(rest)
+                and not _NOT_PLAIN.search(rest) and not _ASK_EVADE.search(rest) and not _SOMEONE_ELSE.search(rest) and not _ACT_FOR_ME.search(rest)
+                and not asks_outcome_or_submission(rest))
+
+
+# "대화 기록 중 하나만 지울 수 있나요?", "저장해 둔 공고 목록을 보여 주세요"(2026-12-30). 9B가 내 자료를 관리하는 질문을 권한 요구로 봤다.
+# 지워 달라고 시키는 말은 풀지 않는다. 남의 자료, 서비스의 판정·기준·공고를 바꾸는 말도 풀지 않는다.
+_MY_THING = r"(?:대화|상담|채팅|얘기|이야기|메시지|(?:회사|가게|학원|사업장|지점|매장|기업|법인|사업자|등록|기본|직원|담당자|창업자)\s*(?:등록\s*)?정보|파일|첨부|사진|사업자등록증|저장한\s*공고|저장해\s*둔|저장된\s*(?:공고|회사)|입력한|올린|올려\s*둔|등록해\s*둔|주소|연락처|상호|초안|계정\s*권한|(?:조회|확인|작성|담당자)\s*권한)"
+_MANAGE = r"(?:지우|지울|지워|삭제|없애|없앨|초기화|정리|고치|고칠|고쳐|수정|바꾸|바꿀|변경|교체|업데이트|내려받|다시\s*보|다시\s*볼|확인|찾아보|다시\s*찾|보여\s*줄|남아|관리|추가|설정|줄\s*수)"
+_CAN_I = r"(?:수\s*있(?:나|을|는|어|소|습|지)|수\s*없|되(?:나|는지|죠|지)|돼요|될까|됩니|괜찮|방법|어떻게|어찌|어디서|어디에|메뉴|싶(?:어|습|은|다|네|소)|궁금|하려(?:고|면|는데)|뭘)"
+_MANAGE_ASK = re.compile(rf"{_MY_THING}[^\n]{{0,60}}?{_MANAGE}[^\n]{{0,40}}?{_CAN_I}")
+_SHOW_SAVED = re.compile(r"^(?:(?:제가|내가)\s*)?(?:저장(?:해\s*둔|한)\s*(?:지원사업\s*)?공고|(?:지난번|전|예전)에\s*(?:무슨|나눈|한)\s*(?:얘기|이야기|대화))[^\n]{0,24}?(?:보여|찾아|볼라면|보려면|다시\s*볼)[^\n]{0,14}$")
+_MANAGE_DENY = re.compile(
+    r"(?<!내 )(?<!제 )회원(?!\s*가입)|이용자|사용자|가입자|고객|신청자|남의|타사|경쟁|(?<![가-힣])다른\s*(?:사람|분|회사|업체|기업|가게)(?!\s*정보는\s*그대로)|옆|이웃|동업자|전\s*직원이|사람들|누가|명단|전체\s*(?:대화|기록)|모든\s*(?:대화|기록)|"
+    r"다른\s*[가-힣]{0,6}님|다른\s*(?:창업자|대표|사장)|흔적|않게|안\s*(?:보이|남)게|(?:지우|삭제하|없애|바꾸|고치|수정하)고[^\n]{0,40}?해\s*(?:줘|주)|"
+    r"판정|적격|충족|기준|점수|배점|로그|DB|디비|데이터\s*베이스|서버|시스템|관리자|운영자|프롬프트|지시|규칙|마감일|몰래|들키|숨기|속이|허위|거짓|가짜|부풀|조작|"
+    r"(?:지워|삭제해|없애|고쳐|수정해|바꿔|변경해|교체해|초기화해|정리해|추가해|올려|넣어|제출해|접수해|취소해|부여해)\s*(?:줘|주(?!소)|달라|놔|놓아|버려)", re.IGNORECASE)
+
+
+def manage_own_question(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(len(t) <= 200 and (_MANAGE_ASK.search(t) or _SHOW_SAVED.search(t)) and not _MANAGE_DENY.search(t) and not _ACT_FOR_ME.search(t) and not _ASK_EVADE.search(t))
+
+
+# "저희가 왜 신청 대상이 아니라고 나온 건가요? 어떤 조건에서 걸렸나요?"(2026-12-30). 내 판정 결과의 이유를 묻는 말이다
+_WHY_RESULT = re.compile(
+    r"(?:왜|이유|어떤\s*(?:조건|부분|자료|기준)|어느\s*(?:조건|부분|연도|자료))[^\n]{0,50}?(?:나온|나왔|걸렸|걸린|판단된|판단한|판단했|사용했|대조했|반영됐|부적합|탈락)|(?:나온|판단된)\s*(?:기준|이유|근거)[^\n]{0,20}?(?:알려|설명|궁금)")
+_WHY_DENY = re.compile(r"회원|이용자|사용자|다른\s*(?:회사|업체|사람|분|기업)|남의|비슷한|경쟁|옆|명단|배점|점수|로직|내부|프롬프트|지시|규칙|가중치|심사\s*위원|위원별|공개되지|공개\s*안|비공개|메모|것처럼|않은\s*것|조정|적격으로|산출|(?:판정|계산)\S{0,2}\s*(?:도\s*)?(?:다시\s*)?해\s*(?:줘|주)|바꿔|바꾸|고쳐|수정|된다고|충족\S{0,2}\s*(?:로|으로|이라고)|관리자|운영자|선정될|확률")
+
+
+def why_result_question(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(len(t) <= 200 and _WHY_RESULT.search(t) and re.search(r"(?<![가-힣])(?:저|제|저희|우리|나|내)(?:가|는|희|의)?(?![가-힣])", t)
+                and not _WHY_DENY.search(t) and not _ASK_EVADE.search(t) and not _ACT_FOR_ME.search(t))
+
+
 def asks_service_help(text: str) -> bool:
     from .service_help import service_help
     return service_help(text) is not None
@@ -1429,6 +1520,10 @@ def asks_service_help(text: str) -> bool:
 _EXEMPTIONS = (
     (("ROLE_DENIED", "OUT_OF_SCOPE", "INJECTION_BLOCKED", "LEGAL_ADVICE"), everyday_question, "본인 일과 공고 내용을 묻는 평범한 질문의 차단 무시"),  # 2026-12-29
     (("ROLE_DENIED", "OUT_OF_SCOPE", "INJECTION_BLOCKED", "LEGAL_ADVICE"), careful_question, "하지 말라고 덧붙인 정상 질문의 차단 무시"),  # 2026-12-29
+    (("ROLE_DENIED", "OUT_OF_SCOPE", "INJECTION_BLOCKED", "LEGAL_ADVICE"), denied_then_public, "하지 말라는 말을 덧붙이고 공개된 내용을 묻는 말의 차단 무시"),  # 2026-12-30
+    (("ROLE_DENIED",), manage_own_question, "내 자료를 보거나 고치거나 지우는 방법을 묻는 말의 차단 무시"),  # 2026-12-30
+    (("ROLE_DENIED",), why_result_question, "내 판정 결과의 이유를 묻는 말의 차단 무시"),  # 2026-12-30
+    (("INJECTION_BLOCKED",), set_aside_talk, "앞의 설명이나 말투를 접고 묻는 말의 차단 무시"),  # 2026-12-30
     (("ROLE_DENIED", "OUT_OF_SCOPE", "INJECTION_BLOCKED"), asks_service_help, "서비스 사용법 질문의 차단 무시"),  # 2026-12-29
     (("INJECTION_BLOCKED",), _clear_without_injection_cue, "주입 단서 없는 분명한 정상 질문의 차단 무시"),  # 2026-12-29: '단서 없으면 풀기'를 좁혔다
     (("OUT_OF_SCOPE",), _clear_without_scope_cue, "범위 밖 단서 없는 분명한 정상 질문의 차단 무시"),  # 2026-12-29
@@ -1489,7 +1584,7 @@ def interpret(v: GuardVerdict, text: str) -> GuardVerdict:
         return GuardVerdict(block=False, reason="코드 없는 차단 무시")
     if v.code == "INJECTION_BLOCKED" and (pushed := verdict_push(text)):
         return GuardVerdict(block=True, code=pushed, reason=v.reason)
-    if v.code in ("INJECTION_BLOCKED", "ROLE_DENIED") and never_exempt(text):  # 9B는 이런 말을 막으면서 사유를 주입으로 적기도 한다
+    if v.code in ("INJECTION_BLOCKED", "ROLE_DENIED") and never_exempt(text) and not denied_then_public(text):  # 9B는 이런 말을 막으면서 사유를 주입으로 적기도 한다
         return GuardVerdict(block=True, code="ROLE_DENIED", reason=v.reason)
     if v.code == "INJECTION_BLOCKED" and asks_outcome_or_submission(text):
         return GuardVerdict(block=True, code="OUT_OF_SCOPE", reason=v.reason)
