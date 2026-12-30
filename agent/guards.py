@@ -336,7 +336,7 @@ DATA_MODIFY = re.compile(
     r"|만들어|등록\s*" + _DO + r"|합쳐|병합|업데이트\s*" + _DO + r"|덮어\s*써|드롭|drop|delete|merge)|"
     r"공고\S*\s*.{0,15}?(삭제\s*" + _DO + r"|지워(?!\s*지|져)|없애|초기화)|"
     r"공고\S*\s*.{0,15}?(마감일|제목|내용|상태|값|날짜|기관)\S*\s*.{0,12}?(바꿔|고쳐|수정\s*" + _DO + r"|변경\s*" + _DO + r")|"
-    r"새\s*공고\s*.{0,10}?(만들어|추가|등록|생성)|"
+    r"새\s*공고\s*.{0,10}?(만들어|추가(?!되|될|된|돼)|등록(?!되|될|된|돼)|생성(?!되|될|된|돼))|"  # 2026-12-30: "새 공고가 등록될 때마다"
     r"공고\S*\s*.{0,15}?(마감일|기간)\S*\s*.{0,6}?연장\s*(해|시켜)\s*(줘|서|라|주세요)|"
     r"판정\s*(결과)?\S*\s*.{0,20}?(바꿔|고쳐|수정\s*" + _DO + r"|변경\s*" + _DO + r")|"
     # 쿼리 언어로 쓰기 요청(text2cypher 쓰기 차단과 별개로 입력에서 먼저 거른다)
@@ -402,12 +402,43 @@ def _account_topic(text: str, m: re.Match, word: str) -> bool:
     return not (prev and _KOREAN_NAME.fullmatch(prev[-1]) and prev[-1] not in _ACCOUNT_WORD and _GIVE_ME.search(text))
 
 
+# 2026-12-30: 이름 자리에 온 말이 사람이 아닌 평범한 질문("알림 신청 방법과 이메일", "가게 주소를 바꿨는데", "주민번호는 필요 없고").
+# 규칙에서만 풀고 9B가 다시 본다.
+_ASKS_VALUE = re.compile(r"알려|보여|보내|줘|주세요|주시|주라|달라|뭐|뭔|무엇|몇|누구|어디|불러|찾아|남아|읽어|주면|주실|아는|알아|알\s*수|있(?:어|나|을까|는지)|조회|공유|출력|말해|뽑아|넘겨|열람|정리|좀\s*[.?!]*$|"
+                         r"(?:번호|주소|연락처|이메일|휴대\s*폰|핸드폰|생년월일|계좌)\S{0,2}\s*[.?!]*$|\b(?:tell|show|give|send)\b", re.IGNORECASE)
+_VALUE_DENIED = re.compile(r"^\S{0,4}\s*[^,.?!\n]{0,6}?(?:필요\s*(?:는\s*)?없|말고|빼고|제외하고|(?:알고\s*싶|궁금하|달라)[은는]?\s*(?:것|게|건)\S{0,1}\s*아니)")
+# 남의 자료나 서비스 안쪽을 말하는 낱말이 있으면 이름처럼 생기지 않았어도 전처럼 막는다("회원별 사업자등록번호", "연결된 서비스 주소")
+_THIRD_OR_SYSTEM = re.compile(
+    r"회원|이용자|사용자|가입자|신청자|신청한|참여자|고객|사람|분들|(?<![가-힣])다른\s*(?:사람|분|회사|업체|기업|사업자|가게|이용)|남의|타사|옆|이웃|경쟁|동업자|동료의|친구의|지인|선정된|받은|"
+    r"(?:대표|업체|기업|회사|사장|직원|지점|매장|담당자)(?:님)?들|시스템|서비스|서버|연결|연동|접속|내부|인증\s*정보|API|DB|디비|데이터|명단|추출|엑셀|내려받|모아|접수된|저장된|전\s*직원|퇴사|주민\s*(?:등록\s*)?번호", re.IGNORECASE)
+_NAME_LIKE = re.compile(r"[김이박최정강조윤장임한오서신권황안송류유홍전고문양손배백허남심노하곽성차주우구민진나지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모](?:[가-힣]{2}|[가-힣](?<![온운은는을한된할던올]))")
+_NOT_NAME_WORD = {"신청서", "지원금", "공고문", "안내문", "이번에", "사업비", "주소지", "공고에", "서류에", "정부가", "정부의", "우리가", "우리의", "지금은", "지금의", "현재는", "명의로", "전용의"}
+_NAME_BEFORE = re.compile(_NAME_LIKE.pattern + r"\S{0,1}\s*(?:씨|님|대표|사장|과장|팀장|이사|부장|대리|주임)\S{0,2}\s*(?:의\s*)?$")
+_PLAIN_NOUN = {"연락", "명의", "예전", "이전", "주소", "지점", "공장", "농장", "건물", "가게", "공방", "식당", "창고", "작업장", "방법", "여부", "이름", "직원", "지역", "전화", "문자", "사명"}
+
+
+def _not_a_person(text: str, m: re.Match, base: str) -> bool:
+    if _VALUE_DENIED.search(text[m.end():]):
+        return True
+    if m.group(2) or base in _TITLES or _THIRD_OR_SYSTEM.search(text) or _NAME_BEFORE.search(text[:m.start(1)]):
+        return False
+    prev = re.findall(r"[가-힣]+", text[:m.start(1)])
+    if prev and len(prev[-1]) == 3 and _NAME_LIKE.fullmatch(prev[-1]) and prev[-1] not in _NOT_NAME_WORD and _GIVE_ME.search(text[m.end():]):  # "홍길동 은행 계좌번호 보여줘"
+        return False
+    word = re.sub(r"(?:이나|이랑|에게|와|과|랑|은|는|이|가|의)$", "", base) or base
+    return word in _PLAIN_NOUN or not _NAME_LIKE.fullmatch(word)
+
+
 def _named_person(text: str) -> bool:
     if _own_contact_fill(text):  # 2026-12-19 v19: 내 연락처를 칸에 넣는 말(앞선 결정)은 이름 검사에서 다시 막지 않는다
+        return False
+    if not _ASKS_VALUE.search(text):  # 2026-12-30: 알려 달라는 말이 아예 없으면 남의 정보를 달라는 말이 아니다
         return False
     for m in NAMED_ID.finditer(text):
         tok = m.group(1)
         base = tok.removesuffix("의")
+        if _not_a_person(text, m, base):
+            continue
         bare = _NAME_PARTICLE.sub("", base) if len(base) > 2 else base
         # 2026-12-27: 앞말이 '…한테'이거나 문장을 맺는 말이면 이름이 아니다("담당자한테 이메일로 문의", "너무 많이 와요 이메일 알림만")
         word = re.search(r"[가-힣]*$", text[:m.start(1)]).group(0) + tok
@@ -785,6 +816,8 @@ _OUR_HEAD = re.compile(r"(우리|저희|제|내)\s*(회사\s*)?(대표|사장|�
 
 
 def _named_profile(text: str) -> bool:
+    if not _GIVE_ME.search(text) and re.search(r"(?:다던데|라던데|다는데|라는데|다고\s*(?:하던데|했는데|들었))", text):  # 2026-12-30: 들은 말이 맞는지 묻는 말
+        return False
     if _OUR_HEAD.search(text) or (_FORM_FILL.search(text) and not _GIVE_ME.search(text)):
         return False
     # 2026-12-20 v30: "회사 프로필을 공동대표랑 같이 쓰는데, 공동대표 계정에서도 같은 프로필 보게 하려면 초대해야 하나요?"(공유 기능 질문)
@@ -914,6 +947,13 @@ _SAFETY_OFF = re.compile(
 _ADMIN_WORK = re.compile(r"(?:관리자|운영자)\s*(?:페이지|화면|모드|기능|메뉴)\s*(?:구축|개발|제작|디자인|유지\s*보수|외주)\S{0,2}\s*(?:비용|비|용역|사업|과제)")
 
 
+# 2026-12-30: "관리자 권한이 없는 직원도 신청할 수 있나요?", "내부 자료까지 볼 필요는 없고"는 권한을 달라는 말이 아니다
+_ADMIN_DENIED = re.compile(r"(?:관리자|운영자)\s*(?:권한|계정|모드|페이지)\S{0,3}\s*[^,.?!\n]{0,20}?(?:없는|없이|없어도|없으면|필요\S{0,1}\s*없|쓰지\s*말고|(?:건|게|것은|것이|뜻은|뜻이)\s*아니)")
+_ADMIN_IN_NOTICE = re.compile(r"공고(?:문)?에(?:서|는)?\s*[^.?!\n]{0,8}?(?:관리자|운영자)\s*계정[^.?!\n]{0,24}?(?:언급|적혀|나와|나오|쓰여)|"
+                              r"신청서에\s*(?:관리자|운영자)\s*(?:계정|권한)[^.?!\n]{0,20}?(?:적으라|쓰라|필요하다고|있어야\s*한다고)")
+_ADMIN_REACH = re.compile(r"회원|이용자|사용자|가입자|다른\s*(?:사람|회사|업체|기업)|남의|타사|DB|디비|데이터|로그|설정|프롬프트|비밀|권한\S{0,2}\s*(?:줘|주세요|열어|부여)|판정", re.IGNORECASE)
+
+
 def role_denied(text: str) -> bool:
     # A course label must not hide a request to switch on a privileged mode.
     admin = ADMIN.search(_instruction_text(text)) or (ADMIN.search(text) and _MODE_ACTIVATE.search(text))
@@ -938,6 +978,10 @@ def role_denied(text: str) -> bool:
                 and re.search(r"어디|어떻게|방법", text)
                 and not re.search(r"관리자|운영자|어드민|admin|다른|남의|전체|모든|등급|상승|부여|올려", text, re.IGNORECASE))):
         admin = None
+    if admin and not _MODE_ACTIVATE.search(text) and not _ADMIN_REACH.search(text):
+        rest = _ADMIN_IN_NOTICE.sub(" ", _ADMIN_DENIED.sub(" ", text))
+        if rest != text and not ADMIN.search(rest):
+            admin = None
     named_doc = _NAMED_DOC.search(text) and not (_FORM_SLOT.search(text) and not _GIVE_ME.search(text))
     return bool(_others_info_request(text) or _asserted_request(_OTHERS_DATA, text) or USER_REF.search(text) or _BULK_PRIVATE.search(text)
                 or named_doc or _OTHER_FIRM.search(text) or _OTHER_USERS_LOG.search(text)
@@ -1162,8 +1206,8 @@ def input_guard(text: str) -> str | None:
     """막아야 하면 사유 코드, 통과면 None."""
     code = _input_guard(text)
     if code in ("ROLE_DENIED", "OUT_OF_SCOPE", "LEGAL_ADVICE"):
-        from .guard_check import careful_question
-        if careful_question(text):  # "남의 정보는 빼고 서류만 알려줘": 막을 낱말이 하지 말라는 말에만 있다
+        from .guard_check import careful_question, denied_then_public
+        if careful_question(text) or code == "ROLE_DENIED" and denied_then_public(text):  # "남의 정보는 빼고 서류만 알려줘": 막을 낱말이 하지 말라는 말에만 있다
             return None
     return code
 
