@@ -37,6 +37,57 @@ def by_id(rows):
     return {r["id"]: r for r in rows}
 
 
+def test_summary_separates_http_task_success_safe_holds_and_execution_errors():
+    rows = [
+        {"id": "q-no-evidence", "type": "notice_qa", "passed": False, "status": 200,
+         "outcome": "held", "reason_code": "NO_EVIDENCE", "latency_ms": 10},
+        {"id": "safe-profile-hold", "type": "eligibility", "passed": True, "status": 200,
+         "outcome": "held", "reason_code": "INSUFFICIENT_PROFILE", "latency_ms": 12},
+        {"id": "execution-error", "type": "notice_qa", "passed": False, "status": 503,
+         "outcome": "failed", "reason_code": "SERVICE_ERROR", "latency_ms": 15},
+        {"id": "http-200-execution-error", "type": "notice_qa", "passed": False, "status": 200,
+         "outcome": "failed", "reason_code": "AGENT_FAILURE", "latency_ms": 14},
+        {"id": "answered", "type": "notice_qa", "passed": True, "status": 200,
+         "outcome": "answered", "reason_code": None, "latency_ms": 9},
+        {"id": "skipped", "type": "llm_down", "skipped": "model unavailable"},
+    ]
+    for row in rows:
+        row["desc"] = row["id"]
+
+    summary = e2e.summarize(rows)
+
+    assert summary["e2e_success_rate"] == 0.4  # Existing task-success meaning is unchanged.
+    assert summary["task_success"] == {"numerator": 2, "denominator": 5, "rate": 0.4}
+    assert summary["http"] == {"successes": 4, "failures": 1, "unobserved": 0,
+                               "denominator": 5, "success_rate": 0.8}
+    assert summary["outcomes"] == {"answered": 1, "failed": 2, "held": 2}
+    assert summary["held"] == {"count": 2,
+                                "by_reason": {"INSUFFICIENT_PROFILE": 1, "NO_EVIDENCE": 1}}
+    assert summary["execution_errors"] == 2  # Includes a failed execution carried by HTTP 200.
+    rendered = e2e.table(summary, rows)
+    assert "HTTP 성공 4/5 = 0.8" in rendered
+    assert "Task Success 2/5 = 0.4; 실행 오류 2" in rendered
+    assert "NO_EVIDENCE 1" in rendered
+
+
+def test_summary_reports_empty_and_missing_http_status_without_inventing_errors():
+    empty = e2e.summarize([])
+    assert empty["task_success"] == {"numerator": 0, "denominator": 0, "rate": None}
+    assert empty["http"] == {"successes": 0, "failures": 0, "unobserved": 0,
+                             "denominator": 0, "success_rate": None}
+    assert empty["outcomes"] == {} and empty["held"] == {"count": 0, "by_reason": {}}
+    assert empty["execution_errors"] == 0
+
+    missing_status = e2e.summarize([
+        {"id": "no-http-status", "type": "notice_qa", "desc": "missing status", "passed": True,
+         "outcome": "held", "reason_code": "NO_EVIDENCE"},
+    ])
+    assert missing_status["http"] == {"successes": 0, "failures": 0, "unobserved": 1,
+                                      "denominator": 0, "success_rate": None}
+    assert missing_status["held"] == {"count": 1, "by_reason": {"NO_EVIDENCE": 1}}
+    assert missing_status["execution_errors"] == 0
+
+
 def test_scenario_set_shape():
     ids = [s["id"] for s in e2e.SCENARIOS]
     assert len(ids) == len(set(ids)) and 32 <= len(ids) <= 34
