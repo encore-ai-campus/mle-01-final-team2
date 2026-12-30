@@ -1,6 +1,7 @@
 """코드·웹·문서가 같은 약속을 쓰는지 본다(agent/events.py, docs/api). 네트워크·데이터 없이 돈다."""
 import ast
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -97,7 +98,14 @@ class TestDocLinks(unittest.TestCase):
         evaluation = ROOT / "docs/evaluation"
         pages = [p.read_text(encoding="utf-8") for p in (evaluation / "summary").glob("*.md")]
         linked = {unquote(name) for page in pages for name in re.findall(r"\]\(\.\./([^/)#]+\.md)", page)}
-        self.assertEqual({p.name for p in evaluation.glob("*.md")} - linked, set())
+        tracked = subprocess.check_output(
+            ["git", "ls-files", "--", "docs/evaluation/*.md"], cwd=ROOT, text=True, encoding="utf-8"
+        ).splitlines()
+        tracked_measurements = {
+            Path(name).name for name in tracked
+            if Path(name).parent.as_posix() == "docs/evaluation"
+        }
+        self.assertEqual(tracked_measurements - linked, set())
 
     def test_every_adr_is_in_the_index(self):
         adr = ROOT / "docs/adr"

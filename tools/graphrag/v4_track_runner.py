@@ -312,6 +312,7 @@ def _evaluate_section_root(entry, atoms_by_id, profile, rg, selected_track, toda
         by_id[cid] = status
         details.append({"condition_id": cid, "status": status,
                         "reason": blocked or (result.reason if result else "safe evaluator boundary"),
+                        "reason_codes": list(result.flags or []) if result else [],
                         "strength": result.strength if result else "soft"})
     try:
         status = evaluate_tree(root, by_id)

@@ -164,7 +164,9 @@ def test_v4_exclusion_polarity_is_inverted_once_after_composite_ast(v4_data):
          "root": {"node_type": "LOGICAL_GROUP", "operator": "OR", "children":[
              {"node_type": "CONDITION_REF", "condition_id": "X:EXCLUSION"},
              {"node_type": "CONDITION_REF", "condition_id": "X:EXCLUSION_2"}]}}]}}
-    atom2 = dict(atom, condition_id="X:EXCLUSION_2", value="OTHER")
+    # Use a supported, known mismatch for the second raw exclusion predicate.
+    # OTHER is intentionally UNKNOWN and is covered by the evaluator contract test.
+    atom2 = dict(atom, condition_id="X:EXCLUSION_2", value="협동조합")
     p = Profile(business_types=["\uc911\uacac\uae30\uc5c5"], fact_contract={"facts": [], "track_selections": []})
     chunks = {"C-X": {"notice_id": "N-X", "text": "abc", "content_hash": hashlib.sha256(b"abc").hexdigest()}}
     result = evaluate_v4_common(n, {"X:EXCLUSION": atom, "X:EXCLUSION_2": atom2}, p, RegionGraph(), None,
@@ -233,7 +235,8 @@ def test_user_provided_government_verification_label_is_not_server_trusted(v4_da
     result = evaluate_v4_common(notice, atoms, p, RegionGraph(), None, today=TODAY, evidence_index=evidence)
     section = next(e for e in result["COMMON_EXCLUSION"]["entries"] if e["section_id"] == "N03-AUDIT-003:1")
     rows = section["condition_results"]
-    assert all(row["status"] == UNK and "not server-attested" in row["reason"] for row in rows)
+    assert all(row["status"] == UNK for row in rows)
+    assert all("profile_fact_invalid_or_untrusted" in row["reason_codes"] for row in rows)
 
 
 def test_duplicate_and_invalid_evidence_coordinates_fail_closed(v4_data, tmp_path):
