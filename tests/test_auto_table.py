@@ -138,6 +138,46 @@ def test_age_and_address_on_the_agreement_date_are_requirements():
     assert verdict(text, table([home])) == "확인필요"  # 사업장이 부산이라고 탈락시키지 않는다
 
 
+@pytest.mark.parametrize("kind", ["region", "other"])
+@pytest.mark.parametrize("home", ["경주시인", "경주시<br>", "경주시(협약일 기준)", "경주시이고", "경주시민인", "‘경주시’"])
+def test_home_town_is_read_whatever_follows_its_name(home, kind):
+    """'경주시인 자', '경주시<br>'에서 지역을 못 읽어 다른 지역 사람이 통과하던 오류(128437, 2026-12-30)."""
+    now = f"주민등록상 주소지가 {home} 청년"
+    due = f"주민등록상 주소지가 {home} (최종 합격자 협약일 기준)"
+    for quote, when in ((now, "now"), (due, "after_selection")):
+        t = table([c(kind, quote, ["경상북도 경주시"], when=when)])
+        assert verdict(quote, t, "부산광역시") == "확인필요"
+        assert verdict(quote, t, "경상북도 경주시") == "기본충족"
+
+
+def test_home_town_that_is_only_preferred_or_moved_to_is_not_a_requirement():
+    for quote, when in (("주민등록지 기준 경기도민 우대", "now"), ("협약일 기준 3개월 안에 경주시로 주민등록 이전 가능한 자", "after_selection")):
+        ok = c("company_type", "소상공인", ["소상공인"])
+        assert verdict(f"소상공인 / {quote}", table([ok, c("other", quote, when=when)]), "부산광역시", business_types=["소상공인"]) != "확인필요"
+
+
+@pytest.mark.parametrize(("quote", "want"), [
+    ("국제무역 종사기업", "기본충족"),
+    ("디스플레이 특화단지 내 입주기업", "기본충족"),
+    ("평동산업단지 내 입주 중소 제조기업", "확인필요"),  # 단지 이름을 빼도 제조기업이 남는다
+    ("온라인 판매 가능 상품(식품, 가공품, 공산품 등)을 보유", "기본충족"),
+    ("관내 전통시장·상점가·골목형상점가 소속 소상공인", "기본충족"),
+    ("기술 기반의 창업(자)", "기본충족"),
+    ("딥테크 분야 기술 기반 기업", "확인필요"),
+    ("기술기반 조선기자재 기업", "확인필요"),
+])
+def test_words_that_only_look_like_a_trade(quote, want):
+    """무역 종사·단지 이름·시장 소속·기술기반은 업종이 아니다. 빼고 남은 말에 업종이 있으면 그대로 확인 필요다(2026-12-30)."""
+    assert verdict(f"부산광역시 소재 {quote}", table([BUSAN, c("other", quote)])) == want
+
+
+def test_company_does_not_pass_as_a_nonprofit():
+    text = "중소기업 / 국내협·단체등비영리법인"
+    t = table(tracks=[[c("company_type", "중소기업", ["중소기업"])], [c("other", "국내협·단체등비영리법인")]])
+    assert verdict(text, t) == "충족"
+    assert verdict(text, t, sme_status=None) == "확인필요"
+
+
 def test_moving_after_selection_is_still_not_a_requirement():
     text = "선정 후 협약일 기준 3개월 안에 부산광역시로 이전"
     assert verdict(text, table([c("region", text, ["부산광역시"], when="after_selection")]), "대구광역시") != "미충족"
@@ -512,9 +552,10 @@ def test_technology_firm_asks_only_when_other_trades_are_excluded():
     assert verdict("부산광역시 소재 기술기반 창업기업", t) == "기본충족"
 
 
-def test_running_for_months_asks_a_founder():
+def test_running_for_months_excludes_a_founder():
     t = table([BUSAN, c("other", "3개월 이상 영업 중")])
-    assert verdict("부산광역시 소재 3개월 이상 영업 중인 소상공인", t, pre_founder=True) == "확인필요"
+    assert verdict("부산광역시 소재 3개월 이상 영업 중인 소상공인", t, pre_founder=True) == "미충족"  # 사용자 결정 2026-12-30
+    assert verdict("부산광역시 소재 3개월 이상 영업 중인 소상공인. 예비창업자도 신청 가능", t, pre_founder=True) == "확인필요"
     assert verdict("부산광역시 소재 3개월 이상 영업 중인 소상공인", t) == "기본충족"
 
 
@@ -560,3 +601,225 @@ def test_merged_province_is_inside_its_two_old_parts():
     assert verdict("광주ㆍ전남 소재 중소기업", t, "전남광주통합특별시") == "충족" and verdict("광주ㆍ전남 소재 중소기업", t, "서울특별시") == "미충족"
     one = table([c("region", "전남 소재", ["전라남도"])])
     assert verdict("전남 소재 중소기업", one, "전남광주통합특별시") == "확인필요"
+
+
+# ---------- 신청 불가로 확정하는 조건(사용자 결정 2026-12-30) ----------
+def test_revenue_over_a_clear_limit_is_refused():
+    q = "연매출액 2억원 이하"
+    t = table([BUSAN, c("revenue_eok", q, high=2)])
+    assert verdict(f"부산광역시 소재 {q} 소상공인", t, revenue_krw=5e8) == "미충족"
+    assert verdict(f"부산광역시 소재 {q} 소상공인", t, revenue_krw=1e8) == "충족"
+    assert verdict(f"부산광역시 소재 {q} 소상공인", t, revenue_krw=None) == "확인필요"
+    assert verdict(f"부산광역시 소재 {q} 소상공인", t, revenue_krw=5e8, pre_founder=True) != "미충족"  # 예비창업자가 적은 매출은 지금 회사의 매출이 아니다
+
+
+def test_headcount_over_a_clear_limit_is_refused():
+    q = "상시 근로자 30인 미만"
+    t = table([BUSAN, {**c("employees", q, high=30), "max_include": False}])
+    assert verdict(f"부산광역시 소재 {q} 사업장", t, employees=30) == "미충족"
+    assert verdict(f"부산광역시 소재 {q} 사업장", t, employees=29) == "충족"
+    assert verdict(f"부산광역시 소재 {q} 사업장", t, employees=None) == "확인필요"
+
+
+def test_limit_with_an_exception_or_by_trade_still_asks():
+    q = "상시근로자 50인 미만 사업장"
+    t = table([BUSAN, {**c("employees", q, high=50), "max_include": False}])
+    assert verdict(f"부산광역시 소재 {q}(소기업 규모 기준 매출액 사업장 포함)", t, employees=120) == "확인필요"
+    a, b = "제조업은 상시 근로자 10인 미만", "그 외 업종은 상시 근로자 5인 미만"
+    t = table([BUSAN, {**c("employees", a, high=10), "max_include": False}, {**c("employees", b, high=5), "max_include": False}])
+    assert verdict(f"부산광역시 소재 {a}, {b}", t, employees=7) == "확인필요"
+
+
+def test_founders_only_refuses_a_running_company():
+    q = "사업자등록이 없는 예비창업자"
+    t = table([BUSAN, c("pre_founder_only", q)])
+    text = f"부산광역시 소재 {q}"
+    assert verdict(text, t, applicant_type=["일반기업"], pre_founder=False) == "미충족"
+    assert verdict(text, t, applicant_type=["예비창업자"], pre_founder=True) == "충족"
+
+
+def test_founders_or_young_firms_keep_both_ways_open():
+    a, b = "예비창업자", "창업 7년 이내 기업"
+    t = table([BUSAN], [[c("pre_founder_only", a)], [c("business_age_years", b, high=7)]])
+    text = f"부산광역시 소재 {a} 또는 {b}"
+    assert verdict(text, t, applicant_type=["일반기업"], pre_founder=False) == "충족"
+    assert verdict(text, t, applicant_type=["일반기업"], pre_founder=False, business_age_years=9) == "미충족"
+
+
+def test_years_in_business_excludes_a_founder():
+    q = "창업 3년 초과 7년 이내"
+    t = table([BUSAN, {**c("business_age_years", q, low=3, high=7), "min_include": False}])
+    assert verdict(f"부산광역시 소재 {q} 기업", t, pre_founder=True, business_age_years=None) == "미충족"
+    assert verdict(f"부산광역시 소재 {q} 기업. 예비창업자 포함", t, pre_founder=True, business_age_years=None) == "확인필요"
+
+
+def test_exception_for_graduates_does_not_pass_a_founder():
+    a, b = "창업 3년 초과 7년 이내", "창업지원시설 졸업기업은 업력 요건을 적용하지 아니함"
+    t = table([], [[{**c("business_age_years", a, low=3, high=7), "min_include": False}], [c("other", b)]])
+    assert verdict(f"{a} 기업. {b}", t, pre_founder=True, business_age_years=None) == "확인필요"
+
+
+@pytest.mark.parametrize("quote", ["신청일 현재 정상 영업 중인 사업자", "신청일 기준 정상적으로 영업 중", "사업자등록후매출발생 기업", "사업자등록증 사업장 소재지 모두 부산시인자"])
+def test_open_for_business_excludes_a_founder(quote):
+    t = table([BUSAN, c("other", quote, when="formality")])
+    assert verdict(f"부산광역시 소재 {quote}", t, pre_founder=True) == "미충족"
+    assert verdict(f"부산광역시 소재 {quote}", t) == "충족"
+
+
+@pytest.mark.parametrize("quote", ["영업 중이 아닌 자", "영업하고 있는 개인서비스 업소"])
+def test_vague_business_words_do_not_refuse_a_founder(quote):
+    assert verdict(f"부산광역시 소재 {quote}", table([BUSAN, c("other", quote)]), pre_founder=True) != "미충족"
+
+
+# --- 여러 공고에 통하는 원인 고치기(2026-12-30 둘째) ---
+BUSAN_IN = c("region", "부산광역시에 소재한", ["부산광역시"])
+FAR_AWAY = ". 신청 기간과 방법은 아래 공고문 내용을 자세히 읽고 확인하시기 바랍니다. "
+
+
+@pytest.mark.parametrize("extra, want", [
+    ("사업장 소재지는 본점, 지점, 부설연구소, 공장 소재지 등 포함", "확인필요"),
+    ("본사, 주사무소 또는 사업장, 공장 부산 소재 기업", "확인필요"),
+    ("본사, 공장, 연구소, 지사가 부산 지역 내 소재하고 있으며", "확인필요"),
+    ("본사 또는 사업장이 부산에 소재한 창업기업", "미충족"),  # 공장·지점 이야기가 없다
+    ("본사, 공장이 대구 지역 내 소재한 기업은 별도 문의", "미충족"),  # 다른 지역 이야기다
+])
+def test_site_meaning_written_far_from_the_region(extra, want):
+    assert verdict(f"부산광역시에 소재한 기업{FAR_AWAY}{extra}", table([BUSAN_IN]), "대구광역시") == want
+
+
+def test_region_that_only_excludes_firms_without_a_local_plant():
+    q = "부산광역시 관내에 공장등록이 되어있지 아니한 업체"
+    assert verdict(f"지원 제외: {q}", table([c("region", q, ["부산광역시"])]), "대구광역시") == "확인필요"
+
+
+def test_local_plant_as_one_of_the_ways():
+    a, b = "부산시내 소재한 공장등록증 보유 중소기업", "수출신고필증 보유 기업"
+    ways = [[c("other", a)], [c("other", b)]]
+    assert verdict(f"부산광역시에 소재한 기업으로 다음 중 하나. {a}. {b}", table([BUSAN_IN], ways), "대구광역시") == "확인필요"
+    assert verdict(f"부산광역시에 본사가 소재한 기업으로 다음 중 하나. {a}. {b}", table([c("region", "부산광역시에 본사가 소재한", ["부산광역시"])], ways), "대구광역시") == "미충족"
+
+
+def test_unnamed_region_is_not_a_refusal():
+    assert verdict("지역 내 여성 창업기업", table([c("region", "지역 내", ["부산광역시"])]), "대구광역시") == "확인필요"
+
+
+@pytest.mark.parametrize("quote", ["직접 생산하거나 국내 제조 기업과 주문자상표부착생산(OEM) 방식으로 생산하는 물품", "중소기업이 제조·위탁하여 생산한 완제품"])
+def test_own_product_wording_is_not_an_industry(quote):
+    assert verdict(f"부산광역시 소재 {quote}", table([BUSAN, c("other", quote)])) in ("충족", "기본충족")
+
+
+@pytest.mark.parametrize("quote", ["2026. 7. 1. 이후 사업자등록증을 취득한 자", "2026년 7월 1일 이후 개업한 소상공인"])
+def test_registration_date_is_years_in_business(quote):
+    t, text = table([BUSAN, c("other", quote)]), f"부산광역시 소재 {quote}"
+    assert verdict(text, t, business_age_years=3) == "미충족"
+    assert verdict(text, t, business_age_years=0.2) == "기본충족"
+    assert verdict(text, t, business_age_years=None) != "미충족"
+
+
+def test_opened_before_a_date():
+    q = "개업연월일이 2026년 8월 31일 이전(당일 포함)인 사업자"
+    t, text = table([BUSAN, c("other", q)]), f"부산광역시 소재 {q}"
+    assert verdict(text, t, business_age_years=0.1) == "미충족"
+    assert verdict(text, t, business_age_years=3) == "기본충족"
+
+
+@pytest.mark.parametrize("quote", ["예비 창업자: 2027. 6. 30.까지 사업자등록증 취득이 가능한 자", "2020. 1. 1. 이후 폐업 후 재창업(사업자등록)", "2026. 1. 1. 이후 대출실행 건"])
+def test_other_dates_are_not_years_in_business(quote):
+    assert at.opened(quote, date(2026, 12, 24)) is None
+
+
+def test_founder_only_track_written_as_a_wish():
+    a = "예비 창업자: 2027. 6. 30.까지 사업자등록증 취득이 가능한 자"
+    assert verdict(a, table([c("pre_founder_only", a, when="future_or_wish")]), pre_founder=False) == "미충족"
+
+
+def test_small_business_definition_does_not_ask_the_industry():
+    a, b = "광업·제조업·건설업·운수업: 상시 근로자 수 10명 미만", "그 밖의 업종: 상시 근로자 수 5명 미만"
+    small = c("company_type", "소상공인", ["소상공인"])
+    t = table([BUSAN, small], [[c("other", a), c("employees", a, high=10)], [c("employees", b, high=5)]])
+    text = f"부산광역시 소재 소상공인. {a}. {b}"
+    who = {"business_types": ["소상공인"], "sme_status": "certified"}
+    assert verdict(text, t, employees=7, **who) in ("충족", "기본충족")
+    assert verdict(text, t, employees=12, **who) == "확인필요"  # 업종마다 다른 수라 신청 불가로 확정하지 않는다
+    kept = table([BUSAN], [[c("employees", a, high=10)], [c("employees", b, high=5)]])
+    assert at._small_business(kept) is kept  # 소상공인 공고가 아니면 그대로 둔다
+
+
+def test_award_asks_for_merit_not_an_industry():
+    q = "자동차 제조 분야에서 산업 발전에 공헌한 자"
+    assert verdict(q, table([c("other", q)]), title="2027년 자동차산업 발전 유공 포상 공고") in ("충족", "기본충족")
+    assert verdict("공이 큰 자", table(), title="2027년 유공 포상 공고") == "기본충족"
+    assert verdict("공이 큰 자", table(complete=False), title="2027년 유공 포상 공고") == "확인필요"
+
+
+@pytest.mark.parametrize("quote", ["현장애로기술지원 완료기업", "지원유형 선정기업"])
+def test_track_for_firms_already_supported(quote):
+    assert verdict(f"부산광역시 소재 {quote}", table([BUSAN], [[c("other", quote)]])) == "확인필요"
+
+
+def test_unfinished_read_still_refuses_a_shared_limit():
+    q = "매출액 300억 이하 기업"
+    t = table([BUSAN, c("revenue_eok", q, high=300)], complete=False)
+    assert verdict(f"부산광역시 소재 {q}", t, revenue_krw=50_000_000_000) == "미충족"
+
+
+def test_unfinished_read_does_not_refuse_a_founder_by_months_open():
+    q = "영업 개시 후 6개월이 경과하지 않은 업소"
+    t = table([BUSAN, c("business_age_years", q, low=0.5)], complete=False)
+    assert verdict(f"부산광역시 소재 업소. 제외: {q}", t, pre_founder=True, business_age_years=None) == "확인필요"
+
+
+@pytest.mark.parametrize("quote", ["복합소재 융합 특수목적기계 분야의 기술·제품 또는 연구역량을 보유하고", "자동차 대체부품(품질인증부품)분야에 활용하고자 하는 중소기업",
+                                   "비영리법인·협회·단체", "창업기획자, 벤처투자회사, 신기술창업전문회사, 산학협력단, 기술지주회사", "관내 수협", "수협", "농협조직(농협, 조합공동사업법인)",
+                                   "기타 원장이 필요하다고 인정하는 기업", "중소벤처기업부 장관이 인정한 기관"])
+def test_field_or_kind_of_body_is_not_a_basic_pass(quote):
+    assert verdict(f"부산광역시 소재 {quote}", table([BUSAN, c("other", quote)])) == "확인필요"
+
+
+@pytest.mark.parametrize("quote", ["관련 분야의 기술을 보유한 기업", "모든 분야의 기술을 보유한 기업", "우수한 기술을 보유한 기업", "법인", "협회 회원사", "기업·단체",
+                                   "신용보증기관의 보증서로 담보가 인정되는 기업"])
+def test_words_near_field_or_body_still_pass(quote):
+    assert verdict(f"부산광역시 소재 {quote}", table([BUSAN, c("other", quote)])) in ("충족", "기본충족")
+
+
+def test_field_wish_asks_the_industry_but_other_wishes_do_not():
+    a, b = "자동차 대체부품 분야에 활용하고자 하는", "해외 진출을 희망하는 기업"
+    assert verdict(f"부산광역시 소재 {a} 기업", table([BUSAN, c("other", a, when="future_or_wish")])) == "확인필요"
+    assert verdict(f"부산광역시 소재 {b}", table([BUSAN, c("other", b, when="future_or_wish")])) in ("충족", "기본충족")
+
+
+def test_field_passes_when_the_applicant_named_that_industry():
+    q = "의료기기 분야의 기술을 보유한 기업"
+    t = table([BUSAN, c("other", q)])
+    assert verdict(f"부산광역시 소재 {q}", t, industry_sectors=["바이오·의료"]) in ("충족", "기본충족")
+    assert verdict(f"부산광역시 소재 {q}", t, industry_sectors=["건설·건축"]) == "확인필요"
+
+
+def test_company_track_still_passes_beside_a_body_track():
+    a, b = "부산광역시 소재 기업", "비영리법인·협회·단체"
+    assert verdict(f"{a} 또는 {b}", table([BUSAN], [[c("other", a)], [c("other", b)]])) in ("충족", "기본충족")
+
+
+@pytest.mark.parametrize("quote", ["경북PRIDE기업 102개사", "'23년도 이후 키친인큐베이터 선정 기업(팀)", "정부형 스마트공장 구축사업에 선정되어 협약 완료한 기업", "일자리 창출 우수기업으로 선정된 기업"])
+def test_only_firms_already_picked_asks(quote):
+    assert verdict(f"부산광역시 소재 {quote}", table([BUSAN, c("other", quote)])) == "확인필요"
+
+
+@pytest.mark.parametrize("quote", ["미선정 기업", "안전컨설팅 수혜기업", "선정 기업은 결과 보고에 협조", "선정여부와 관계없이 신청 가능"])
+def test_words_near_picked_still_pass(quote):
+    assert verdict(f"부산광역시 소재 {quote}", table([BUSAN, c("other", quote)])) in ("충족", "기본충족")
+
+
+@pytest.mark.parametrize("quote", ["중소기업 재직자를 대상으로 직무역량 향상 훈련을 희망하는 기업", "수출을 준비 또는 희망하는 중소기업"])
+def test_company_size_inside_a_wish_still_counts(quote):
+    t = table([BUSAN, c("other", quote, when="future_or_wish")])
+    assert verdict(f"부산광역시 소재 {quote}", t, sme_status="certified") in ("충족", "기본충족")
+    assert verdict(f"부산광역시 소재 {quote}", t, sme_status=None, business_types=[]) == "확인필요"
+
+
+def test_company_size_in_a_wish_is_not_added_twice_or_across_tracks():
+    q = "수출을 희망하는 중소기업"
+    done = table([c("company_type", "중견기업", ["중견기업"]), c("other", q, when="future_or_wish")])
+    assert at._sized(done) == done
+    two = at._sized(table([], [[c("other", q, when="future_or_wish")], [c("company_type", "중견기업", ["중견기업"])]]))
+    assert not two["common"] and [len(t["conditions"]) for t in two["tracks"]] == [2, 1]

@@ -28,7 +28,9 @@ NATIONWIDE = {"국내", "대한민국", "전국", "한국", "국내외"}
 ANYWHERE = re.compile(r"국내|대한민국|전국|한국|제한\s*(?:이\s*)?없")
 SIZE = re.compile("소상공인|소기업|중소기업|중견기업|대기업|중소(?=[·ㆍ・,/및 ]{1,4}중견)")
 OUT = re.compile(r"제외|아닌|불가|이외|^\s*외")
-PLACE = re.compile(r"([가-힣]{2,}?(?:특별자치시|특별자치도|특별시|광역시|시|군|구|도))(?=에|의|내|관내|소재|로|를|\s|$|,|·|\))")
+PLACE = re.compile(r"([가-힣]{2,}?(?:특별자치시|특별자치도|특별시|광역시|시|군|구|도))"
+                   # 뒤에 바로 붙는 말: '경주시인 자', '철원군민이고', '경주시<br>'도 지역이다. '경기도민 우대'는 갖춰야 하는 조건이 아니다(2026-12-30)
+                   r"(?=에|의|내|관내|소재|로|를|\s|$|,|·|\)|\(|<|/|['’\"”]|이(?:고|며|면|거나|어야)|(?:인|민)(?!.{0,8}우대))")
 CAPITAL = {"REGION:1100000000", "REGION:2800000000", "REGION:4100000000"}
 ADDRESS = {"region", "applicant_address", "address", "residence"}
 BLOCKED = {"REVIEW_STALE", "SCOPE_VARIES", "GOLD_REQUIREMENTS_EMPTY", "GOLD_LOGIC_INVALID"}
