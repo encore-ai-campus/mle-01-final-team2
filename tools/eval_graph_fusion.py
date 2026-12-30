@@ -88,18 +88,21 @@ def cv_pick(per: dict[float, dict[str, float]], folds: int = 5, repeats: int = 2
 
 
 def run(qrels_dir: Path, weights: list[float], pool_out: Path | None = None, pool_k: int = 10, rerank_model: str | None = None,
-        rerank_backend: str | None = None) -> dict:
+        rerank_backend: str | None = None, details_out: Path | None = None) -> dict:
     import numpy as np
     from embedding_compare import QueryVecs, mrr, paired_diff
     from graphrag import concept_aliases
     from graphrag.engine import Engine
     from graphrag.region_filter import sidos_in_text
     from retrieval_eval import _mean, metrics, notice_rank
+    from retrieval_artifacts import candidate_rows, commit_sha, file_identity
 
     from agent.rag.dense import DenseIndex
     from agent.rag.hybrid import HybridRetriever
 
     eng = Engine()
+    from graphrag import cleaned
+    snapshot_id = (cleaned.CLEANED / "LATEST").read_text(encoding="utf-8").strip()
     open_ids = {n["notice_id"] for n in eng.notices if eng.is_open(n)}
     queries = [q for q in jsonl(CACHE / "queries.jsonl") if q["kind"] == "normal"]
     qrels: dict[str, dict] = {}
@@ -125,6 +128,10 @@ def run(qrels_dir: Path, weights: list[float], pool_out: Path | None = None, poo
     agg: dict[str, list[dict]] = {k: [] for k in labels}
     rerank_ms: list[float] = []
     found, pool = {}, {}
+    detail_rows: list[dict] = []
+    actual_modes: dict[str, int] = defaultdict(int)
+    fallback_qids: list[str] = []
+    search_ms: list[float] = []
 
     def record(label: str, qid: str, ranked: list[str]) -> None:
         m = metrics(ranked, qrels.get(qid, {}))
@@ -134,7 +141,13 @@ def run(qrels_dir: Path, weights: list[float], pool_out: Path | None = None, poo
             per_w[label][qid] = m["ndcg@10"]
 
     for q in queries:
-        base = hy.search(q["query"], open_ids, top=200)
+        search_started = time.perf_counter()
+        search = hy.search_detailed(q["query"], open_ids, top=200)
+        search_ms.append((time.perf_counter() - search_started) * 1000)
+        actual_modes[search.get("mode", "unobserved")] += 1
+        if search.get("mode") == "bm25":
+            fallback_qids.append(q["qid"])
+        base = [(row["score"], row["chunk"]) for row in search["hits"]]
         ent = g.entities(q["query"], sidos_in_text(q["query"], eng.rg))
         found[q["qid"]] = {"query": q["query"], **{k: sorted(g.concept_name.get(x, x) for x in v) for k, v in ent.items()}}
         for w in weights:
@@ -146,12 +159,27 @@ def run(qrels_dir: Path, weights: list[float], pool_out: Path | None = None, poo
                 if nid not in qrels.get(q["qid"], {}):
                     r = pool.setdefault((q["qid"], nid), {"qid": q["qid"], "notice_id": nid, "found_by": ["graph_fusion"]})
                     r["best_rank"] = min(r.get("best_rank", rank), rank)
+            if details_out:
+                detail_rows.extend(candidate_rows(
+                    qid=q["qid"], graph_weight=w, base_hits=base, fused_hits=fused,
+                    final_hits=fused, reranked_hits=None, rerank_status="not_requested",
+                    evaluation_arm=str(w), search_mode=search.get("mode", "unobserved"),
+                    fallback_status="bm25_fallback" if search.get("mode") == "bm25" else "none",
+                ))
             if reranker:  # 운영과 같이 상위 RERANK_POOL 청크만 다시 매기고 나머지는 뒤에 그대로 둔다
                 t = time.perf_counter()
                 head = rerank_hits(reranker, q["query"], [{"chunk": c, "score": sc} for sc, c in fused[:RERANK_POOL]], RERANK_POOL)
                 rerank_ms.append((time.perf_counter() - t) * 1000)
                 rr = [(len(head) - i, h["chunk"]) for i, h in enumerate(head)] + [(-1.0, c) for _, c in fused[RERANK_POOL:]]
                 record(f"{w}+rerank", q["qid"], [n for n, _ in notice_rank(rr, 50)])
+                if details_out:
+                    rerank_status = "scored" if head and all("rerank" in row for row in head) else ("fallback" if head else "empty_pool")
+                    detail_rows.extend(candidate_rows(
+                        qid=q["qid"], graph_weight=w, base_hits=base, fused_hits=fused,
+                        final_hits=rr, reranked_hits=head, rerank_status=rerank_status,
+                        evaluation_arm=f"{w}+rerank", search_mode=search.get("mode", "unobserved"),
+                        fallback_status="bm25_fallback" if search.get("mode") == "bm25" else "none",
+                    ))
     res = {}
     for k in labels:
         res[k] = {m: _mean([x[m] for x in agg[k]]) for m in ("ndcg@10", "recall@5", "mrr", "unjudged@10")}
@@ -162,10 +190,41 @@ def run(qrels_dir: Path, weights: list[float], pool_out: Path | None = None, poo
         rows = sorted(pool.values(), key=lambda r: (r["qid"], r["notice_id"]))
         (pool_out / "pool_new.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
     with_signal = [qid for qid, f in found.items() if f["concepts"] or f["regions"] or f["cats"]]
+    run_metadata = {
+        "commit_sha": commit_sha(ROOT),
+        "evaluation_path": "offline_hybrid_graph_fusion",
+        "query_ids": [q["qid"] for q in queries],
+        "query_set": file_identity(CACHE / "queries.jsonl", ROOT),
+        "qrels": file_identity(qrels_dir / "qrels.jsonl", ROOT),
+        "data_snapshot_id": snapshot_id or None,
+        "embedding_cache_meta": file_identity(d / "meta.json", ROOT),
+        "embedding_model": {"cache_id": MODEL, "model": meta.get("model"), "dim": meta.get("dim"),
+                            "status": "observed" if meta.get("model") and meta.get("dim") else "unobserved"},
+        "graph_nodes": file_identity(ROOT / "data/graph/nodes.jsonl", ROOT),
+        "graph_edges": file_identity(ROOT / "data/graph/edges.jsonl", ROOT),
+        "search": {"candidate_pool": 200, "top_k": 50, "actual_modes": dict(actual_modes),
+                   "dense_ready": bool(hy.dense_ready), "fallback_qids": fallback_qids,
+                   "fallback_count": len(fallback_qids)},
+        "rrf": dict(PROD),
+        "graph_boost": {"implementation": "local_graph_fusion", "weights": weights},
+        "reranker": {"configured": bool(rerank_model), "model": rerank_model,
+                     "backend": rerank_backend or ("sentence_transformers" if rerank_model else None),
+                     "pool": 30 if rerank_model else None},
+        "latency_ms": {"search_p50": sorted(search_ms)[len(search_ms) // 2] if search_ms else None,
+                       "rerank_p50": sorted(rerank_ms)[len(rerank_ms) // 2] if rerank_ms else None},
+    }
+    if details_out:
+        details_out.parent.mkdir(parents=True, exist_ok=True)
+        with details_out.open("w", encoding="utf-8", newline="\n") as stream:
+            stream.write(json.dumps({"record_type": "run_metadata", **run_metadata}, ensure_ascii=False) + "\n")
+            for row in detail_rows:
+                stream.write(json.dumps(row, ensure_ascii=False) + "\n")
     return {"measured_at": date.today().isoformat(), "qrels": str(qrels_dir.relative_to(ROOT)), "model": MODEL, "rrf": PROD,
             "queries": len(queries), "queries_with_graph_signal": len(with_signal), "weights": res,
             "cv": cv_pick({w: per_w[str(w)] for w in weights}), "reranker": rerank_model,
-            "rerank_ms_p50": sorted(rerank_ms)[len(rerank_ms) // 2] if rerank_ms else None, "entities": found}
+            "rerank_ms_p50": sorted(rerank_ms)[len(rerank_ms) // 2] if rerank_ms else None,
+            "run_metadata": run_metadata, "details_path": str(details_out) if details_out else None,
+            "entities": found}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -177,13 +236,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--pool-k", type=int, default=10)
     ap.add_argument("--rerank-backend", default=None, help="onnx: 로컬에 ONNX 가중치만 있을 때")
     ap.add_argument("--rerank", default=None, help="로컬 cross-encoder 이름(예: BAAI/bge-reranker-v2-m3). 주면 각 가중치에 +rerank 결과도 잰다")
+    ap.add_argument("--details-out", type=Path, default=None, help="선택적 후보별 JSONL(질의 원문과 chunk text는 저장하지 않음)")
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     weights = [float(x) for x in a.weights.split(",")]
     if weights[0] != 0:
         weights = [0.0, *weights]
-    rep = run(a.qrels_dir.resolve(), weights, a.pool_out, a.pool_k, a.rerank, a.rerank_backend)
+    rep = run(a.qrels_dir.resolve(), weights, a.pool_out, a.pool_k, a.rerank, a.rerank_backend, a.details_out)
     text = json.dumps(rep, ensure_ascii=False, indent=1)
     if a.out:
         a.out.write_text(text + "\n", encoding="utf-8")
