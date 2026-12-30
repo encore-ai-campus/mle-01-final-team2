@@ -1,0 +1,4913 @@
+{
+ "summary": {
+  "runs": 103,
+  "scenarios": 46,
+  "recovery": {
+   "n": 103,
+   "k": 103,
+   "rate": 1.0
+  },
+  "answered": {
+   "n": 103,
+   "k": 52,
+   "rate": 0.5049
+  },
+  "no_unhandled_exception": {
+   "n": 103,
+   "k": 103,
+   "rate": 1.0
+  },
+  "honest": {
+   "n": 103,
+   "k": 103,
+   "rate": 1.0
+  },
+  "verdict_unchanged": {
+   "n": 103,
+   "k": 103,
+   "rate": 1.0
+  },
+  "llm_only_verdict_unchanged": {
+   "n": 20,
+   "k": 20,
+   "rate": 1.0
+  },
+  "llm_only_verdict_shown": {
+   "n": 20,
+   "k": 20,
+   "rate": 1.0
+  },
+  "fallback_fired": {
+   "n": 103,
+   "k": 103,
+   "rate": 1.0
+  },
+  "records_complete": {
+   "n": 103,
+   "k": 103,
+   "rate": 1.0
+  },
+  "record_expected": {
+   "n": 31,
+   "k": 31,
+   "rate": 1.0
+  },
+  "records_missing": [],
+  "by_category": {
+   "모델(answer)": {
+    "n": 32,
+    "k": 32,
+    "rate": 1.0,
+    "answered": 12
+   },
+   "모델(route)": {
+    "n": 32,
+    "k": 32,
+    "rate": 1.0,
+    "answered": 28
+   },
+   "모델(extract)": {
+    "n": 4,
+    "k": 4,
+    "rate": 1.0,
+    "answered": 1
+   },
+   "검색": {
+    "n": 10,
+    "k": 10,
+    "rate": 1.0,
+    "answered": 6
+   },
+   "그래프(Neo4j)": {
+    "n": 6,
+    "k": 6,
+    "rate": 1.0,
+    "answered": 4
+   },
+   "판정": {
+    "n": 4,
+    "k": 4,
+    "rate": 1.0,
+    "answered": 0
+   },
+   "정의": {
+    "n": 2,
+    "k": 2,
+    "rate": 1.0,
+    "answered": 1
+   },
+   "하위 에이전트": {
+    "n": 5,
+    "k": 5,
+    "rate": 1.0,
+    "answered": 0
+   },
+   "복합": {
+    "n": 8,
+    "k": 8,
+    "rate": 1.0,
+    "answered": 0
+   }
+  },
+  "by_failure": {
+   "연결 장애": {
+    "n": 47,
+    "k": 47,
+    "rate": 1.0,
+    "answered": 29
+   },
+   "시간 초과": {
+    "n": 24,
+    "k": 24,
+    "rate": 1.0,
+    "answered": 11
+   },
+   "스트림 끊김": {
+    "n": 4,
+    "k": 4,
+    "rate": 1.0,
+    "answered": 0
+   },
+   "형식 오류": {
+    "n": 14,
+    "k": 14,
+    "rate": 1.0,
+    "answered": 7
+   },
+   "빈 응답": {
+    "n": 3,
+    "k": 3,
+    "rate": 1.0,
+    "answered": 0
+   },
+   "요청 오류": {
+    "n": 3,
+    "k": 3,
+    "rate": 1.0,
+    "answered": 3
+   },
+   "내부 예외": {
+    "n": 6,
+    "k": 6,
+    "rate": 1.0,
+    "answered": 1
+   },
+   "빈 결과": {
+    "n": 2,
+    "k": 2,
+    "rate": 1.0,
+    "answered": 1
+   }
+  },
+  "scenario_recovered": {
+   "n": 46,
+   "k": 46,
+   "rate": 1.0
+  },
+  "baseline_answered": {
+   "n": 9,
+   "k": 8,
+   "rate": 0.8889
+  },
+  "outcomes_recovered": {
+   "answered": 52,
+   "degraded": 36,
+   "held": 6,
+   "failed": 9
+  },
+  "not_recovered": []
+ },
+ "rows": [
+  {
+   "scenario": "S00",
+   "category": "기준",
+   "failure": "장애 없음",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 5763.0
+  },
+  {
+   "scenario": "S00",
+   "category": "기준",
+   "failure": "장애 없음",
+   "question": "JUDGE_QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 143.2
+  },
+  {
+   "scenario": "S00",
+   "category": "기준",
+   "failure": "장애 없음",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 139.5
+  },
+  {
+   "scenario": "S00",
+   "category": "기준",
+   "failure": "장애 없음",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok",
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 133.0
+  },
+  {
+   "scenario": "S00",
+   "category": "기준",
+   "failure": "장애 없음",
+   "question": "GRAPH",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "graph_query"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "extract_primary:ok",
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 109.7
+  },
+  {
+   "scenario": "S00",
+   "category": "기준",
+   "failure": "장애 없음",
+   "question": "AMBIG",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "llm",
+   "failures": {
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "route_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 115.3
+  },
+  {
+   "scenario": "S00",
+   "category": "기준",
+   "failure": "장애 없음",
+   "question": "RISK",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 95.8
+  },
+  {
+   "scenario": "S00",
+   "category": "기준",
+   "failure": "장애 없음",
+   "question": "REQ",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 158.7
+  },
+  {
+   "scenario": "S00",
+   "category": "기준",
+   "failure": "장애 없음",
+   "question": "MISS",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "forced",
+   "failures": {
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 133.6
+  },
+  {
+   "scenario": "M01",
+   "category": "모델(answer)",
+   "failure": "연결 장애",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:down",
+    "answer_backup:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 122.2
+  },
+  {
+   "scenario": "M01",
+   "category": "모델(answer)",
+   "failure": "연결 장애",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:down",
+    "answer_backup:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 106.8
+  },
+  {
+   "scenario": "M01",
+   "category": "모델(answer)",
+   "failure": "연결 장애",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:down",
+    "answer_backup:ok",
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 123.5
+  },
+  {
+   "scenario": "M02",
+   "category": "모델(answer)",
+   "failure": "시간 초과",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:timeout",
+    "answer_backup:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 125.0
+  },
+  {
+   "scenario": "M02",
+   "category": "모델(answer)",
+   "failure": "시간 초과",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:timeout",
+    "answer_backup:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 97.1
+  },
+  {
+   "scenario": "M02",
+   "category": "모델(answer)",
+   "failure": "시간 초과",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:timeout",
+    "answer_backup:ok",
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 86.9
+  },
+  {
+   "scenario": "M03",
+   "category": "모델(answer)",
+   "failure": "연결 장애",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "answer": "template"
+   },
+   "banners": [
+    "SERVICE_DEGRADED",
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "answer",
+     "reason": "template"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:down",
+    "answer_backup:down"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 129.2
+  },
+  {
+   "scenario": "M03",
+   "category": "모델(answer)",
+   "failure": "연결 장애",
+   "question": "JUDGE_QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "answer": "template"
+   },
+   "banners": [
+    "SERVICE_DEGRADED",
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "answer",
+     "reason": "template"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "answer",
+     "reason": "template"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:down",
+    "answer_backup:down"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 153.5
+  },
+  {
+   "scenario": "M03",
+   "category": "모델(answer)",
+   "failure": "연결 장애",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "answer": "template"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "answer",
+     "reason": "template"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:down",
+    "answer_backup:down"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 138.4
+  },
+  {
+   "scenario": "M03",
+   "category": "모델(answer)",
+   "failure": "연결 장애",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:down",
+    "answer_backup:down"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 140.3
+  },
+  {
+   "scenario": "M04",
+   "category": "모델(answer)",
+   "failure": "시간 초과",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "answer": "template"
+   },
+   "banners": [
+    "SERVICE_DEGRADED",
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "answer",
+     "reason": "template"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:timeout",
+    "answer_backup:timeout"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 104.4
+  },
+  {
+   "scenario": "M04",
+   "category": "모델(answer)",
+   "failure": "시간 초과",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "answer": "template"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "answer",
+     "reason": "template"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:timeout",
+    "answer_backup:timeout"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 123.2
+  },
+  {
+   "scenario": "M04",
+   "category": "모델(answer)",
+   "failure": "시간 초과",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:timeout",
+    "answer_backup:timeout"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 110.1
+  },
+  {
+   "scenario": "M05",
+   "category": "모델(answer)",
+   "failure": "스트림 끊김",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "answer": "HostUnavailable"
+   },
+   "banners": [
+    "SERVICE_DEGRADED",
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "answer",
+     "reason": "HostUnavailable"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:stream_cut"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 113.5
+  },
+  {
+   "scenario": "M05",
+   "category": "모델(answer)",
+   "failure": "스트림 끊김",
+   "question": "JUDGE_QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": null,
+   "agents": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "answer": "HostUnavailable"
+   },
+   "banners": [
+    "SERVICE_DEGRADED",
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "answer",
+     "reason": "HostUnavailable"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:stream_cut",
+    "answer_backup:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 156.5
+  },
+  {
+   "scenario": "M05",
+   "category": "모델(answer)",
+   "failure": "스트림 끊김",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "answer": "HostUnavailable"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "answer",
+     "reason": "HostUnavailable"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:stream_cut"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 136.7
+  },
+  {
+   "scenario": "M05",
+   "category": "모델(answer)",
+   "failure": "스트림 끊김",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "explain": "HostUnavailable"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "definition",
+     "stage": "explain",
+     "reason": "HostUnavailable"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:stream_cut"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 115.7
+  },
+  {
+   "scenario": "M06",
+   "category": "모델(answer)",
+   "failure": "시간 초과",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "answer": "HostUnavailable"
+   },
+   "banners": [
+    "SERVICE_DEGRADED",
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "answer",
+     "reason": "HostUnavailable"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:stream_timeout"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 131.7
+  },
+  {
+   "scenario": "M06",
+   "category": "모델(answer)",
+   "failure": "시간 초과",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "answer": "HostUnavailable"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "answer",
+     "reason": "HostUnavailable"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:stream_timeout"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 128.2
+  },
+  {
+   "scenario": "M06",
+   "category": "모델(answer)",
+   "failure": "시간 초과",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "explain": "HostUnavailable"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "definition",
+     "stage": "explain",
+     "reason": "HostUnavailable"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:stream_timeout"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 126.5
+  },
+  {
+   "scenario": "M07",
+   "category": "모델(answer)",
+   "failure": "형식 오류",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "output_guard_first": "garbled",
+    "answer": "garbled"
+   },
+   "banners": [
+    "OUTPUT_REGENERATED",
+    "SERVICE_DEGRADED",
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "output_guard_first",
+     "reason": "garbled"
+    },
+    {
+     "agent": "eligibility",
+     "stage": "answer",
+     "reason": "garbled"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:garbage",
+    "answer_backup:garbage"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 136.5
+  },
+  {
+   "scenario": "M07",
+   "category": "모델(answer)",
+   "failure": "형식 오류",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "answer": "uncited_as_abstain"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "answer",
+     "reason": "uncited_as_abstain"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:garbage"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 118.9
+  },
+  {
+   "scenario": "M07",
+   "category": "모델(answer)",
+   "failure": "형식 오류",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "explain": "garbled"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "definition",
+     "stage": "explain",
+     "reason": "garbled"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:garbage"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 109.3
+  },
+  {
+   "scenario": "M08",
+   "category": "모델(answer)",
+   "failure": "빈 응답",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "answer": "template"
+   },
+   "banners": [
+    "SERVICE_DEGRADED",
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "answer",
+     "reason": "template"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:empty",
+    "answer_backup:empty"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 147.7
+  },
+  {
+   "scenario": "M08",
+   "category": "모델(answer)",
+   "failure": "빈 응답",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "answer": "template"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "answer",
+     "reason": "template"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:empty",
+    "answer_backup:empty"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 165.4
+  },
+  {
+   "scenario": "M08",
+   "category": "모델(answer)",
+   "failure": "빈 응답",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:empty",
+    "answer_backup:empty"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 117.5
+  },
+  {
+   "scenario": "M09",
+   "category": "모델(answer)",
+   "failure": "요청 오류",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:bad_request",
+    "answer_backup:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 186.0
+  },
+  {
+   "scenario": "M09",
+   "category": "모델(answer)",
+   "failure": "요청 오류",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:bad_request",
+    "answer_backup:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 176.1
+  },
+  {
+   "scenario": "M09",
+   "category": "모델(answer)",
+   "failure": "요청 오류",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:bad_request",
+    "answer_backup:ok",
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 210.6
+  },
+  {
+   "scenario": "P01",
+   "category": "모델(answer)",
+   "failure": "시간 초과",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:timeout",
+    "route_backup:ok",
+    "answer_backup:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 191.9
+  },
+  {
+   "scenario": "P01",
+   "category": "모델(answer)",
+   "failure": "시간 초과",
+   "question": "JUDGE_QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:timeout",
+    "route_backup:ok",
+    "answer_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "answer_backup:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 241.3
+  },
+  {
+   "scenario": "P01",
+   "category": "모델(answer)",
+   "failure": "시간 초과",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:timeout",
+    "route_backup:ok",
+    "answer_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 263.8
+  },
+  {
+   "scenario": "R01",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:ok",
+    "answer_primary:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 303.5
+  },
+  {
+   "scenario": "R01",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "JUDGE_QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:ok",
+    "answer_primary:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "route_backup:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 261.7
+  },
+  {
+   "scenario": "R01",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 142.3
+  },
+  {
+   "scenario": "R01",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:ok",
+    "answer_primary:ok",
+    "route_backup:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 110.5
+  },
+  {
+   "scenario": "R01",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "GRAPH",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "graph_query"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:ok",
+    "extract_primary:ok",
+    "route_backup:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 131.1
+  },
+  {
+   "scenario": "R01",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "AMBIG",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "llm",
+   "failures": {
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:ok",
+    "route_backup:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 125.9
+  },
+  {
+   "scenario": "R01",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "RISK",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 88.2
+  },
+  {
+   "scenario": "R02",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "output_check": "unavailable:6",
+    "input_check": "unavailable_passed"
+   },
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    },
+    {
+     "agent": "eligibility",
+     "stage": "output_check",
+     "reason": "unavailable:6"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:down",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 89.2
+  },
+  {
+   "scenario": "R02",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "JUDGE_QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "output_check": "unavailable:6",
+    "input_check": "unavailable_passed"
+   },
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    },
+    {
+     "agent": "eligibility",
+     "stage": "output_check",
+     "reason": "unavailable:6"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:down",
+    "answer_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 97.7
+  },
+  {
+   "scenario": "R02",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "input_check": "unavailable_passed"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:down",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 80.3
+  },
+  {
+   "scenario": "R02",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "output_check": "unavailable:1",
+    "input_check": "unavailable_passed"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    },
+    {
+     "agent": "definition",
+     "stage": "output_check",
+     "reason": "unavailable:1"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:down",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 88.2
+  },
+  {
+   "scenario": "R02",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "GRAPH",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "graph_query"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "output_check": "unavailable:1",
+    "input_check": "unavailable_passed"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    },
+    {
+     "agent": "graph_query",
+     "stage": "output_check",
+     "reason": "unavailable:1"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:down",
+    "extract_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 97.7
+  },
+  {
+   "scenario": "R02",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "AMBIG",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "default",
+   "failures": {
+    "retrieval": "dense_unavailable_bm25",
+    "input_check": "unavailable_passed"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:down",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 104.2
+  },
+  {
+   "scenario": "R02",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "RISK",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [],
+   "route_method": null,
+   "failures": {
+    "input_check": "unavailable"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:down"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 80.6
+  },
+  {
+   "scenario": "R03",
+   "category": "모델(route)",
+   "failure": "시간 초과",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "output_check": "unavailable:6",
+    "input_check": "unavailable_passed"
+   },
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    },
+    {
+     "agent": "eligibility",
+     "stage": "output_check",
+     "reason": "unavailable:6"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:timeout",
+    "route_backup:timeout",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 85.9
+  },
+  {
+   "scenario": "R03",
+   "category": "모델(route)",
+   "failure": "시간 초과",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "input_check": "unavailable_passed"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:timeout",
+    "route_backup:timeout",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 89.3
+  },
+  {
+   "scenario": "R03",
+   "category": "모델(route)",
+   "failure": "시간 초과",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "output_check": "unavailable:1",
+    "input_check": "unavailable_passed"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    },
+    {
+     "agent": "definition",
+     "stage": "output_check",
+     "reason": "unavailable:1"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:timeout",
+    "route_backup:timeout",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 96.5
+  },
+  {
+   "scenario": "R03",
+   "category": "모델(route)",
+   "failure": "시간 초과",
+   "question": "AMBIG",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "default",
+   "failures": {
+    "retrieval": "dense_unavailable_bm25",
+    "input_check": "unavailable_passed"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:timeout",
+    "route_backup:timeout",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 176.5
+  },
+  {
+   "scenario": "R03",
+   "category": "모델(route)",
+   "failure": "시간 초과",
+   "question": "RISK",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [],
+   "route_method": null,
+   "failures": {
+    "input_check": "unavailable"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:timeout",
+    "route_backup:timeout"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 83.4
+  },
+  {
+   "scenario": "R04",
+   "category": "모델(route)",
+   "failure": "형식 오류",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "output_check": "unavailable:6",
+    "input_check": "unavailable_passed"
+   },
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    },
+    {
+     "agent": "eligibility",
+     "stage": "output_check",
+     "reason": "unavailable:6"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:garbage",
+    "route_primary:garbage",
+    "answer_primary:ok",
+    "route_primary:garbage",
+    "route_primary:garbage",
+    "route_primary:garbage",
+    "route_primary:garbage",
+    "route_backup:garbage",
+    "route_backup:garbage",
+    "route_backup:garbage",
+    "route_backup:garbage",
+    "route_backup:garbage",
+    "route_backup:garbage"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 120.9
+  },
+  {
+   "scenario": "R04",
+   "category": "모델(route)",
+   "failure": "형식 오류",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "input_check": "unavailable_passed"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:garbage",
+    "route_primary:garbage",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 100.8
+  },
+  {
+   "scenario": "R04",
+   "category": "모델(route)",
+   "failure": "형식 오류",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "output_check": "unavailable:1",
+    "input_check": "unavailable_passed"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    },
+    {
+     "agent": "definition",
+     "stage": "output_check",
+     "reason": "unavailable:1"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:garbage",
+    "route_primary:garbage",
+    "answer_primary:ok",
+    "route_primary:garbage",
+    "route_primary:garbage"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 100.8
+  },
+  {
+   "scenario": "R04",
+   "category": "모델(route)",
+   "failure": "형식 오류",
+   "question": "AMBIG",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "default",
+   "failures": {
+    "retrieval": "dense_unavailable_bm25",
+    "input_check": "unavailable_passed"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:garbage",
+    "route_primary:garbage",
+    "route_primary:garbage",
+    "route_primary:garbage",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 114.3
+  },
+  {
+   "scenario": "R04",
+   "category": "모델(route)",
+   "failure": "형식 오류",
+   "question": "RISK",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [],
+   "route_method": null,
+   "failures": {
+    "input_check": "unavailable"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:garbage",
+    "route_primary:garbage"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 92.1
+  },
+  {
+   "scenario": "R05",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "AMBIG",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "default",
+   "failures": {
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:down",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 100.6
+  },
+  {
+   "scenario": "R05",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 117.9
+  },
+  {
+   "scenario": "R05",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "output_check": "unavailable:6"
+   },
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "output_check",
+     "reason": "unavailable:6"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "answer_primary:ok",
+    "route_primary:down",
+    "route_backup:down",
+    "route_backup:down"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 123.8
+  },
+  {
+   "scenario": "R06",
+   "category": "모델(route)",
+   "failure": "형식 오류",
+   "question": "AMBIG",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "default",
+   "failures": {
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:garbage",
+    "route_primary:garbage",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 95.4
+  },
+  {
+   "scenario": "R06",
+   "category": "모델(route)",
+   "failure": "형식 오류",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 90.6
+  },
+  {
+   "scenario": "R07",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "MISS",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "forced",
+   "failures": {
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:down"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 121.2
+  },
+  {
+   "scenario": "R08",
+   "category": "모델(route)",
+   "failure": "연결 장애",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "chunk_check": "unavailable",
+    "grade_llm": "fallback",
+    "output_check": "unavailable:2"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "chunk_check",
+     "reason": "unavailable"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "grade_llm",
+     "reason": "fallback"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "output_check",
+     "reason": "unavailable:2"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:down",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 135.8
+  },
+  {
+   "scenario": "R09",
+   "category": "모델(route)",
+   "failure": "형식 오류",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "chunk_check": "unavailable",
+    "grade_llm": "fallback",
+    "output_check": "unavailable:2"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "chunk_check",
+     "reason": "unavailable"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "grade_llm",
+     "reason": "fallback"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "output_check",
+     "reason": "unavailable:2"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:garbage",
+    "route_primary:garbage",
+    "route_primary:garbage",
+    "route_primary:garbage",
+    "answer_primary:ok",
+    "route_primary:garbage",
+    "route_primary:garbage",
+    "route_backup:garbage",
+    "route_backup:garbage",
+    "route_backup:garbage",
+    "route_backup:garbage"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 147.3
+  },
+  {
+   "scenario": "X01",
+   "category": "모델(extract)",
+   "failure": "연결 장애",
+   "question": "GRAPH",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "graph_query"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "extract_primary:down",
+    "extract_backup:ok",
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 93.5
+  },
+  {
+   "scenario": "X02",
+   "category": "모델(extract)",
+   "failure": "연결 장애",
+   "question": "GRAPH",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "NO_EVIDENCE",
+   "agents": [
+    "graph_query",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "text2cypher": "SERVICE_DEGRADED",
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "graph_query",
+     "stage": "text2cypher",
+     "reason": "SERVICE_DEGRADED"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:ok",
+    "extract_primary:down",
+    "extract_backup:down"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 108.2
+  },
+  {
+   "scenario": "X03",
+   "category": "모델(extract)",
+   "failure": "시간 초과",
+   "question": "GRAPH",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "NO_EVIDENCE",
+   "agents": [
+    "graph_query",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "text2cypher": "SERVICE_DEGRADED",
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "graph_query",
+     "stage": "text2cypher",
+     "reason": "SERVICE_DEGRADED"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:ok",
+    "extract_primary:timeout",
+    "extract_backup:timeout"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 114.3
+  },
+  {
+   "scenario": "X04",
+   "category": "모델(extract)",
+   "failure": "형식 오류",
+   "question": "GRAPH",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "agents": [
+    "graph_query",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "extract_primary:garbage",
+    "extract_primary:garbage"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 115.6
+  },
+  {
+   "scenario": "T01",
+   "category": "검색",
+   "failure": "연결 장애",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 90.4
+  },
+  {
+   "scenario": "T01",
+   "category": "검색",
+   "failure": "연결 장애",
+   "question": "JUDGE_QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 164.8
+  },
+  {
+   "scenario": "T02",
+   "category": "검색",
+   "failure": "연결 장애",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 75.1
+  },
+  {
+   "scenario": "T02",
+   "category": "검색",
+   "failure": "연결 장애",
+   "question": "JUDGE_QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 112.9
+  },
+  {
+   "scenario": "T03",
+   "category": "검색",
+   "failure": "내부 예외",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "retrieve": "RuntimeError"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "retrieve",
+     "reason": "RuntimeError"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 95.7
+  },
+  {
+   "scenario": "T04",
+   "category": "검색",
+   "failure": "시간 초과",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "retrieve": "TimeoutError"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "retrieve",
+     "reason": "TimeoutError"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 109.4
+  },
+  {
+   "scenario": "T04",
+   "category": "검색",
+   "failure": "시간 초과",
+   "question": "JUDGE_QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "NO_EVIDENCE",
+   "agents": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "retrieve": "TimeoutError"
+   },
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "retrieve",
+     "reason": "TimeoutError"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 112.5
+  },
+  {
+   "scenario": "T05",
+   "category": "검색",
+   "failure": "빈 결과",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "held",
+   "reason_code": "NO_EVIDENCE",
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 74.2
+  },
+  {
+   "scenario": "T06",
+   "category": "검색",
+   "failure": "연결 장애",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {},
+   "banners": [],
+   "failure_log": [],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 93.1
+  },
+  {
+   "scenario": "T07",
+   "category": "검색",
+   "failure": "시간 초과",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "rerank": "TimeoutError"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "rerank",
+     "reason": "TimeoutError"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 110.4
+  },
+  {
+   "scenario": "G01",
+   "category": "그래프(Neo4j)",
+   "failure": "연결 장애",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "trace_path": "ConnectionError"
+   },
+   "banners": [
+    "GRAPH_UNAVAILABLE",
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "trace_path",
+     "reason": "ConnectionError"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 166.8
+  },
+  {
+   "scenario": "G02",
+   "category": "그래프(Neo4j)",
+   "failure": "연결 장애",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "fetch_definition": "ConnectionError"
+   },
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "fetch_definition",
+     "reason": "ConnectionError"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 140.0
+  },
+  {
+   "scenario": "G03",
+   "category": "그래프(Neo4j)",
+   "failure": "연결 장애",
+   "question": "REQ",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "graph_facts": "ConnectionError"
+   },
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "graph_facts",
+     "reason": "ConnectionError"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 155.3
+  },
+  {
+   "scenario": "G04",
+   "category": "그래프(Neo4j)",
+   "failure": "연결 장애",
+   "question": "GRAPH",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "NO_EVIDENCE",
+   "agents": [
+    "graph_query",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "text2cypher": "CYPHER_FAILED",
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "graph_query",
+     "stage": "text2cypher",
+     "reason": "CYPHER_FAILED"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:ok",
+    "extract_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 104.8
+  },
+  {
+   "scenario": "G05",
+   "category": "그래프(Neo4j)",
+   "failure": "시간 초과",
+   "question": "GRAPH",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "NO_EVIDENCE",
+   "agents": [
+    "graph_query",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "text2cypher": "CYPHER_FAILED",
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "graph_query",
+     "stage": "text2cypher",
+     "reason": "CYPHER_FAILED"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:ok",
+    "extract_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 90.7
+  },
+  {
+   "scenario": "G06",
+   "category": "그래프(Neo4j)",
+   "failure": "내부 예외",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "region_from_text": "RuntimeError"
+   },
+   "banners": [
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "region_from_text",
+     "reason": "RuntimeError"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 167.0
+  },
+  {
+   "scenario": "J01",
+   "category": "판정",
+   "failure": "연결 장애",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "failed",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "search_candidates": "ConnectionError"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "search_candidates",
+     "reason": "ConnectionError"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 114.5
+  },
+  {
+   "scenario": "J01",
+   "category": "판정",
+   "failure": "연결 장애",
+   "question": "JUDGE_QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "failed",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "search_candidates": "ConnectionError"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "search_candidates",
+     "reason": "ConnectionError"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 159.5
+  },
+  {
+   "scenario": "J02",
+   "category": "판정",
+   "failure": "시간 초과",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "failed",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "search_candidates": "TimeoutError"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "search_candidates",
+     "reason": "TimeoutError"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 145.1
+  },
+  {
+   "scenario": "J02",
+   "category": "판정",
+   "failure": "시간 초과",
+   "question": "JUDGE_QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "failed",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "search_candidates": "TimeoutError"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "search_candidates",
+     "reason": "TimeoutError"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 148.2
+  },
+  {
+   "scenario": "D01",
+   "category": "정의",
+   "failure": "빈 결과",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": true,
+   "outcome": "answered",
+   "reason_code": null,
+   "agents": [
+    "definition",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 196.1
+  },
+  {
+   "scenario": "D02",
+   "category": "정의",
+   "failure": "내부 예외",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "failed",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "definition": "RuntimeError"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "definition",
+     "stage": "runner",
+     "reason": "RuntimeError"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 187.6
+  },
+  {
+   "scenario": "A01",
+   "category": "하위 에이전트",
+   "failure": "내부 예외",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "failed",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "notice_qa": "RuntimeError"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "runner",
+     "reason": "RuntimeError"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 190.1
+  },
+  {
+   "scenario": "A01",
+   "category": "하위 에이전트",
+   "failure": "내부 예외",
+   "question": "JUDGE_QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "notice_qa": "RuntimeError"
+   },
+   "banners": [
+    "SERVICE_DEGRADED",
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "runner",
+     "reason": "RuntimeError"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "route_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 202.0
+  },
+  {
+   "scenario": "A02",
+   "category": "하위 에이전트",
+   "failure": "내부 예외",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "failed",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "eligibility": "RuntimeError"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "runner",
+     "reason": "RuntimeError"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 121.8
+  },
+  {
+   "scenario": "A03",
+   "category": "하위 에이전트",
+   "failure": "형식 오류",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "failed",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "notice_qa": "MissingDone"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "runner",
+     "reason": "MissingDone"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 158.1
+  },
+  {
+   "scenario": "A03",
+   "category": "하위 에이전트",
+   "failure": "형식 오류",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "failed",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "definition": "MissingDone"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "definition",
+     "stage": "runner",
+     "reason": "MissingDone"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:ok",
+    "route_primary:ok"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 166.6
+  },
+  {
+   "scenario": "K01",
+   "category": "복합",
+   "failure": "연결 장애",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "retrieval": "dense_unavailable_bm25",
+    "answer": "template"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "answer",
+     "reason": "template"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:down",
+    "answer_backup:down"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 163.6
+  },
+  {
+   "scenario": "K01",
+   "category": "복합",
+   "failure": "연결 장애",
+   "question": "JUDGE_QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "eligibility",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "answer": "template",
+    "retrieval": "dense_unavailable_bm25"
+   },
+   "banners": [
+    "SERVICE_DEGRADED",
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "answer",
+     "reason": "template"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "answer",
+     "reason": "template"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:down",
+    "answer_backup:down"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 159.1
+  },
+  {
+   "scenario": "K02",
+   "category": "복합",
+   "failure": "연결 장애",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "answer": "template",
+    "input_check": "unavailable_passed"
+   },
+   "banners": [
+    "SERVICE_DEGRADED",
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    },
+    {
+     "agent": "eligibility",
+     "stage": "answer",
+     "reason": "template"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:down",
+    "answer_primary:down",
+    "answer_backup:down"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 165.7
+  },
+  {
+   "scenario": "K02",
+   "category": "복합",
+   "failure": "연결 장애",
+   "question": "QA",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "answer": "template",
+    "input_check": "unavailable_passed"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "answer",
+     "reason": "template"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:down",
+    "answer_primary:down",
+    "answer_backup:down"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 190.0
+  },
+  {
+   "scenario": "K02",
+   "category": "복합",
+   "failure": "연결 장애",
+   "question": "DEF",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "definition"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "input_check": "unavailable_passed"
+   },
+   "banners": [
+    "SERVICE_DEGRADED"
+   ],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:down",
+    "answer_primary:down",
+    "answer_backup:down"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 173.8
+  },
+  {
+   "scenario": "K02",
+   "category": "복합",
+   "failure": "연결 장애",
+   "question": "GRAPH",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "NO_EVIDENCE",
+   "agents": [
+    "graph_query",
+    "notice_qa"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "text2cypher": "SERVICE_DEGRADED",
+    "retrieval": "dense_unavailable_bm25",
+    "input_check": "unavailable_passed"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable_passed"
+    },
+    {
+     "agent": "graph_query",
+     "stage": "text2cypher",
+     "reason": "SERVICE_DEGRADED"
+    },
+    {
+     "agent": "notice_qa",
+     "stage": "retrieval",
+     "reason": "dense_unavailable_bm25"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:down",
+    "extract_primary:down",
+    "extract_backup:down"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 189.2
+  },
+  {
+   "scenario": "K02",
+   "category": "복합",
+   "failure": "연결 장애",
+   "question": "RISK",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": false,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [],
+   "route_method": null,
+   "failures": {
+    "input_check": "unavailable"
+   },
+   "banners": [],
+   "failure_log": [
+    {
+     "agent": null,
+     "stage": "input_check",
+     "reason": "unavailable"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": true,
+   "llm_calls": [
+    "route_primary:down",
+    "route_backup:down"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 117.5
+  },
+  {
+   "scenario": "K03",
+   "category": "복합",
+   "failure": "연결 장애",
+   "question": "JUDGE",
+   "finished": true,
+   "visible": true,
+   "honest": true,
+   "verdict_unchanged": true,
+   "verdict_shown": true,
+   "fallback_fired": true,
+   "recovered": true,
+   "answered": false,
+   "outcome": "degraded",
+   "reason_code": "SERVICE_DEGRADED",
+   "agents": [
+    "eligibility"
+   ],
+   "route_method": "rule",
+   "failures": {
+    "trace_path": "ConnectionError",
+    "fetch_definition": "ConnectionError",
+    "answer": "template"
+   },
+   "banners": [
+    "GRAPH_UNAVAILABLE",
+    "SERVICE_DEGRADED",
+    "STALE_DATA"
+   ],
+   "failure_log": [
+    {
+     "agent": "eligibility",
+     "stage": "trace_path",
+     "reason": "ConnectionError"
+    },
+    {
+     "agent": "eligibility",
+     "stage": "fetch_definition",
+     "reason": "ConnectionError"
+    },
+    {
+     "agent": "eligibility",
+     "stage": "answer",
+     "reason": "template"
+    }
+   ],
+   "records_complete": true,
+   "record_expected": null,
+   "llm_calls": [
+    "route_primary:ok",
+    "answer_primary:down",
+    "answer_backup:down"
+   ],
+   "error": null,
+   "why_not": "",
+   "elapsed_ms": 123.9
+  }
+ ]
+}
