@@ -64,10 +64,10 @@ def relations(cypher: str | None) -> list[str]:
     """Cypher에서 따라간 관계를 나온 순서대로 화면 말로. 모르는 관계·없으면 빈 목록."""
     out: list[str] = []
     for m in _REL_RE.finditer(cypher or ""):
-        for rel in re.split(r"[|:]", m.group(1)):
-            name = _REL.get(rel.strip())
-            if name and name not in out:
-                out.append(name)
+        names = [_REL[r] for x in re.split(r"[|:]", m.group(1)) if (r := x.strip()) in _REL]
+        if names == ["공고 기관", "수행 기관"]:  # 차례로 따라간 것이 아니라 둘 중 하나다
+            names = ["공고 기관·수행 기관"]
+        out += [n for n in names if n not in out]
     return out
 
 

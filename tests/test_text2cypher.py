@@ -230,6 +230,10 @@ class FlowTest(unittest.TestCase):
         for q in ("소진공이 낸 공고", "소진공이 맡은 사업", "소진공 명의로 올라온 공고", "소진공이 취급하는 공고", "이 공고랑 같은 데서 하는 거"):
             self.assertEqual(fix_org_relation(one % "EXECUTED_BY", q), one % "EXECUTED_BY", q)
 
+    def test_either_relation_is_shown_as_one(self):
+        from agent.agents.graph_query import relations
+        self.assertEqual(relations("MATCH (n)-[:ANNOUNCED_BY|EXECUTED_BY]->(o) MATCH (n)-[:HAS_REQUIREMENT]->(r)"), ["공고 기관·수행 기관", "요건"])
+
     def test_no_announced_notice_falls_back_to_executed(self):
         class G(FakeGraph):
             def read_cypher(self, query, params=None):
