@@ -588,14 +588,16 @@ _ORDER_BY = re.compile(r"\bORDER\s+BY\s+(.*?)(?=\bLIMIT\b|\bSKIP\b|$)", re.IGNOR
 
 
 # '창업진흥원에서 지금 신청받는 사업'은 공고를 낸 곳인지 맡은 곳인지 정하지 않은 말이다. 한쪽만 찾으면 답이 비므로 둘 다 찾는다(2026-12-31)
+# 2027-01-01: '소진공이 지금 돌리고 있는 사업'에 1건만 나왔다. 기업마당은 부처를 공고 기관으로, 공단을 수행 기관으로 적어 모집 중인 15건 중 14건이 수행 기관 쪽에 있다.
+# 그래서 어떻게 묻든 낸 곳이나 맡은 곳을 분명히 말하지 않았으면 둘 다 찾는다.
 _ORG_ASKS = re.compile(r"\s*에서는?\s*(?:(?:지금|현재|요즘|아직|당장)\s*)?(?:신청|접수|모집)")
-_ORG_ROLE = re.compile(r"낸|내놓은|올린|공고한|발표한|게시한|맡|수행|운영|주관|집행|전담")
+_ORG_ROLE = re.compile(r"낸|내놓은|올린|올라온|명의|공고한|발표한|게시한|맡|수행|운영|주관|집행|전담|담당|취급")
 _ORG_AS_CONCEPT = re.compile(_CONDITION_PATH + r"\(\s*([A-Za-z_]\w*)?\s*:\s*Concept\s*(\{\s*name\s*:\s*'([^']+)'\s*\})\s*\)")
 _ORG_AS_CONCEPT_WHERE = re.compile(_CONDITION_PATH + r"\(\s*([A-Za-z_]\w*)\s*:\s*Concept\s*\)(\s*WHERE\s*\(?\s*\1\.name\s*=\s*'([^']+)')", re.IGNORECASE)
 
 
 def fix_org_relation(q: str, question: str) -> str:
-    orgs = [question[a:b] for a, b in org_spans(question) if _ORG_ASKS.match(question[b:])]
+    orgs = [question[a:b] for a, b in org_spans(question)]
     if not orgs or _ORG_ROLE.search(question):
         return q
     q = _ORG_AS_CONCEPT.sub(lambda m: f"-[:ANNOUNCED_BY|EXECUTED_BY]->({m[1] or ''}:Organization {m[2]})" if any(o in m[3] or m[3] in o for o in orgs) else m[0], q)
@@ -604,7 +606,17 @@ def fix_org_relation(q: str, question: str) -> str:
 
 
 # 기관이 내거나 맡은 공고를 물었는데 조회문에 기관 이름이 없으면 상관없는 공고가 한도까지 나온다. '산업통상부 국가기술표준원에서 지금 접수 중인'에 50건을 보여 줬다(2026-12-31)
-_ORG_DOES = re.compile(r"\s*(?:이|가|에서|에서는|은|는|측에서|쪽에서)\s*(?:\S+\s+){0,2}?(?:낸|내는|내놓은|올린|공고한|공고하는|발표한|게시한|맡|수행|운영|주관|집행)")
+_ORG_DOES = re.compile(r"\s*(?:이|가|에서|에서는|은|는|측에서|쪽에서)\s*(?:\S+\s+){0,2}?(?:낸|내는|내놓은|올린|공고한|공고하는|발표한|게시한|맡|수행|운영|주관|집행|돌리|굴리|진행|하는|하고)")
+
+
+_ANNOUNCED_ORG = re.compile(r"\[:ANNOUNCED_BY\](?=\s*->\s*\(\s*\w*\s*:\s*Organization\s*\{)")
+
+
+def executed_instead(q: str, question: str) -> str | None:
+    """'소진공이 낸 공고'가 0건일 때 한 번 더 볼 조회문(같은 기관이 맡아 하는 공고). 직접 낸 것만 묻거나 맡은 곳도 함께 물으면 None."""
+    if len(_ANNOUNCED_ORG.findall(q)) != 1 or "EXECUTED_BY" in q or "직접" in question or not org_spans(question):
+        return None
+    return _ANNOUNCED_ORG.sub("[:EXECUTED_BY]", q)
 
 
 def misses_org(q: str, question: str) -> bool:
@@ -820,6 +832,7 @@ class CypherState(TypedDict, total=False):
     outcome: str                   # answered · empty · held · degraded
     reason_code: str | None
     provider: str | None
+    executed_instead: bool         # 낸 공고가 없어 맡아 하는 공고를 대신 찾았다
     tools_used: Annotated[list[str], operator.add]
 
 
@@ -909,9 +922,17 @@ def build_text2cypher(router: LLMRouter | None, graph: Any):
         except Exception as e:  # noqa: BLE001 - 연결 끊김·문법 오류·시간 초과·(②를 통과한) 쓰기 시도 모두 실행 실패로 본다
             log.warning("text2cypher run failed: %s", type(e).__name__)
             return {"rows": [], "outcome": "degraded", "reason_code": "CYPHER_FAILED", "tools_used": ["run_cypher"]}
+        extra: dict = {}
+        if not rows and (other := executed_instead(s["cypher"], s.get("question") or "")):
+            try:
+                rows = await asyncio.to_thread(graph.read_cypher, other, params)
+            except Exception as e:  # noqa: BLE001 - 덧붙인 조회라 실패하면 원래대로 0건으로 답한다
+                log.warning("text2cypher executed-by lookup failed: %s", type(e).__name__)
+            if rows:
+                extra = {"cypher": other, "executed_instead": True}
         rows = rows[:MAX_ROWS]
         await asyncio.to_thread(fill_deadlines, graph, rows)
-        return {"rows": rows, "outcome": "answered" if rows else "empty", "tools_used": ["run_cypher"]}
+        return {**extra, "rows": rows, "outcome": "answered" if rows else "empty", "tools_used": ["run_cypher"]}
 
     async def n_finalize(s: CypherState) -> dict:
         if s.get("outcome"):
@@ -936,5 +957,5 @@ async def run_text2cypher(app, question: str, notice_id: str | None = None, *, i
     s = await app.ainvoke({"question": question, "notice_id": notice_id, "include_closed": include_closed,
                           "attempts": 0, "tools_used": []},
                           config={"recursion_limit": 12})
-    keys = ("outcome", "reason_code", "cypher", "rows", "attempts", "reject", "tools_used", "provider")
+    keys = ("outcome", "reason_code", "cypher", "rows", "attempts", "reject", "tools_used", "provider", "executed_instead")
     return {**{k: s.get(k) for k in keys}, "rows": s.get("rows") or [], "prompt_version": PROMPT_VERSION}

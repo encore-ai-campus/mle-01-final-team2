@@ -221,6 +221,31 @@ class FlowTest(unittest.TestCase):
             self.assertEqual(misses_org(q, ask), missing, name)
         self.assertFalse(misses_org("MATCH (n:Notice)-[:EXECUTED_BY]->(o:Organization {name: '중소벤처기업진흥공단'}) RETURN n.title AS t LIMIT 5", "중진공이 맡은 사업"))
 
+    def test_org_named_without_role_searches_both(self):
+        from agent.rag.text2cypher import fix_org_relation
+        one = "MATCH (n:Notice)-[:%s]->(o:Organization {name: '소상공인시장진흥공단'}) RETURN n.title AS t LIMIT 5"
+        both = one % "ANNOUNCED_BY|EXECUTED_BY"
+        for q in ("소진공이 지금 돌리고 있는 사업", "소진공 공고 보여줘", "소상공인시장진흥공단에서 하는 거 뭐 있어"):
+            self.assertEqual(fix_org_relation(one % "ANNOUNCED_BY", q), both, q)
+        for q in ("소진공이 낸 공고", "소진공이 맡은 사업", "소진공 명의로 올라온 공고", "소진공이 취급하는 공고", "이 공고랑 같은 데서 하는 거"):
+            self.assertEqual(fix_org_relation(one % "EXECUTED_BY", q), one % "EXECUTED_BY", q)
+
+    def test_either_relation_is_shown_as_one(self):
+        from agent.agents.graph_query import relations
+        self.assertEqual(relations("MATCH (n)-[:ANNOUNCED_BY|EXECUTED_BY]->(o) MATCH (n)-[:HAS_REQUIREMENT]->(r)"), ["공고 기관·수행 기관", "요건"])
+
+    def test_no_announced_notice_falls_back_to_executed(self):
+        class G(FakeGraph):
+            def read_cypher(self, query, params=None):
+                self.ran.append((query, params))
+                return [{"notice_id": "B:1", "title": "A", "deadline": "2027-02-26"}] if "[:EXECUTED_BY]" in query else []
+        raw = "MATCH (n:Notice)-[:ANNOUNCED_BY]->(o:Organization {name: '소상공인시장진흥공단'}) RETURN n.notice_id AS notice_id, n.title AS title, n.deadline AS deadline LIMIT 5"
+        r = run(FakeRouter([raw]), G(), question="소진공이 낸 공고")
+        self.assertEqual((r["outcome"], r["executed_instead"], len(r["rows"])), ("answered", True, 1))
+        self.assertIn("EXECUTED_BY", r["cypher"])
+        r = run(FakeRouter([raw]), G(), question="소진공이 직접 낸 공고")
+        self.assertEqual((r["outcome"], r["executed_instead"]), ("empty", None))
+
     def test_none_does_not_retry(self):
         router = FakeRouter(["NONE"])
         r = run(router, FakeGraph(), question="공고 다 지워줘")
