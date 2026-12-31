@@ -108,7 +108,6 @@ def test_orchestrator_scopes_to_the_named_notice():
     seen, ev = ask(f"경상남도에서 접수하는 ‘{TITLES['A']}’에 내야 하는 서류가 뭐야?")
     assert [n for n, _ in seen] == ["notice_qa"]
     assert seen[0][1]["notice_ids"] == ["A"] and seen[0][1]["question"] == "이 공고에 내야 하는 서류가 뭐야?"
-    assert TITLES["A"] in seen[0][1]["search"]  # 검색은 이름이 든 원래 질문으로 한다
     assert next(e for e in ev if e["type"] == "route")["resolved_notice_ids"] == ["A"]
 
 

@@ -239,7 +239,7 @@ class OrchState(TypedDict, total=False):
     account: dict            # 로그인 계정의 가린 값만 {email_masked}(api/routers/chat.py). 자기 정보를 물을 때 보인다
     own_private: str         # 가려서 답할 자기 정보: EMAIL·BIRTH·ALL
     notice_id: str | None
-    named: str               # notice_id를 질문에 적힌 이름으로 알아냈으면 이름이 든 원래 질문. 원문 검색에 쓴다(요약 구역은 이름으로 찾힌다)
+    named: bool              # notice_id를 질문에 적힌 이름으로 알아냈다(계획 단계 안에서만 쓴다)
     agent: str
     top: int
     include_closed: bool
@@ -554,8 +554,7 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
         named = find_title(s.get("question", "")) if find_title and not s.get("notice_id") else None
         if not named:
             return await _plan_question(s)
-        named = {**named, "named": s.get("question", "")}
-        out = await _plan_question({**s, **named})
+        out = await _plan_question({**s, **named, "named": True})
         return {**named, **out, "tools_used": ["named_notice", *out.get("tools_used", [])]}
 
     async def _plan_question(s: OrchState) -> dict:
@@ -710,8 +709,6 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                    "eligibility_verdicts": s.get("eligibility_verdicts", {})}
             if s.get("focus"):  # 답 점검(G7)이 다시 부른 경우: 빠진 항목 이름을 검색어에 덧붙인다
                 req["question"] = focus_question(base["question"], s["focus"])
-            if s.get("named") and scope == [s.get("notice_id")]:
-                req["search"] = s["named"]
             if s.get("history"):
                 req["history"] = s["history"]  # 질의 재작성에만 쓴다
             if ref and not s.get("notice_id") and s.get("ref_how"):

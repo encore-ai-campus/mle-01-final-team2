@@ -203,6 +203,7 @@ NOT_APPLY_PERIOD = re.compile(r"발표|결과|선정|심사|평가|협약|교육
 _NON_META_INTENTS = ("age", "region", "business_age", "target", "exclusion", "documents", "apply_method", "benefit", "evaluation")
 STATUS_KO = {"UNTIL_BUDGET_EXHAUSTED": "예산 소진 시까지", "ALWAYS_OPEN": "상시 모집", "UNTIL_FILLED": "모집 인원이 찰 때까지",
              "VARIES_OR_TBD": "공고마다 다르거나 추후 안내", "FIRST_COME": "선착순"}
+_WON = re.compile(r"\d[\d,.]*\s*(?:만|억|천|백만|천만)?\s*원")
 SUMMARY_SECTIONS = ("title_summary", "title_body")  # 메타 답의 인용 청크(공고 요약)
 MAX_REWRITE = 1
 # 2026-12-01 측정(골든셋 160문항, CRAG v2·hybrid·gpt-6-luna, 1회): 확장이 실제로 걸린 문항은 10개뿐이고(근거 구역 대부분이 한 청크)
@@ -565,7 +566,6 @@ class QAState(TypedDict, total=False):
     assumed: dict           # 지시어 후보가 여럿이라 하나를 골랐을 때 {how: first|ordinal, position, candidates}(오케스트레이터)
     screened_chunks: dict[str, dict | None]
     general: bool           # 공고를 고르지 않은 질문: 답에 어느 공고 기준인지 밝힌다(오케스트레이터)
-    search: str             # 첫 검색에 쓸 글(공고 이름을 말한 원래 질문). 없으면 question
     noted: bool             # assumed 안내 줄을 이미 내보냈는지
 
 
@@ -1223,7 +1223,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 
     async def n_retrieve(s: QAState) -> dict:
         noted = _note(s)
-        query = s.get("query") or s.get("search") or ask(s)
+        query = s.get("query") or ask(s)
         search_query = (expand_search_query(query)
                         if intent_expansion and getattr(retriever, "dense_ready", None) is False else prep_search_query(query))
         scope = s.get("notice_ids")
@@ -1478,6 +1478,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             cands = [c for c in pool if fits(c)]
             if cands:
                 new.append(min(cands, key=lambda c: secs.index(c["section"].split("@")[0])))  # noqa: B023
+        if "benefit" in detect_intents(s.get("question", "")):  # 한도가 공고 요약에만 있는 공고가 있다. 이름을 뺀 질문으로는 요약이 상위에 안 올라온다(2026-12-31)
+            top = next((c for c in (_intent_pool(s) if pool is None else pool) if c["section"].split("@")[0] in SUMMARY_SECTIONS and _WON.search(c.get("text") or "")), None)
+            if top and top["chunk_id"] not in {c["chunk_id"] for c in [*have, *new]}:
+                new.append(top)
         hits = [{"chunk": c, "score": 0.0} for c in new]
         if hits and chunk_check_enabled():
             hits, _, _ = await screen_suspicious(router, hits)
@@ -2434,8 +2438,6 @@ async def run_qa(graph, request: dict[str, Any]):
         state["history"] = request["history"]
     if request.get("assumed"):
         state["assumed"] = request["assumed"]
-    if request.get("search"):
-        state["search"] = request["search"]
     if request.get("general"):
         state["general"] = True
     async with aclosing(graph.astream(state, stream_mode="custom", config={"recursion_limit": 20})) as events:
