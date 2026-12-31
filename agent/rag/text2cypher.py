@@ -24,7 +24,7 @@ from langgraph.graph import END, START, StateGraph
 from ..llm import AllProvidersFailed, LLMError, LLMRouter
 from ..llm.router import llm_call_context
 from .cypher_scope import scope_current_notices
-from .org_names import OrgNames, find_orgs
+from .org_names import SIDO, OrgNames, find_orgs, org_spans
 
 log = logging.getLogger("jiwongak.text2cypher")
 
@@ -558,15 +558,68 @@ _CATEGORY_AS_CONDITION = re.compile(r"-\s*\[:HAS_REQUIREMENT\]\s*->\s*\(\s*:Requ
                                     r"\s*-\s*\[:ABOUT\]\s*->(?=\s*\(\s*(?:[A-Za-z_]\w*)?\s*:\s*SupportCategory\b)")
 
 
+# 2026-12-29: '함안군 기업만 받는 경영 지원사업'에서 모델이 '경영'과 '기업'을 자격 조건 개념으로 걸어 0건이 됐다.
+# 지원 분야 이름과 같은 개념은 그래프에 없고, '기업'은 조건이 아니라 신청자를 두루 부르는 말이다.
+_CONDITION_PATH = (r"\s*-\s*\[:HAS_REQUIREMENT\]\s*->\s*\(\s*:Requirement\s*\)\s*-\s*\[:HAS_CONDITION\]\s*->\s*\(\s*:Condition\s*\)"
+                   r"\s*-\s*\[:ABOUT\]\s*->\s*")
+_CATEGORY_AS_CONCEPT = re.compile(_CONDITION_PATH + r"\(\s*([A-Za-z_]\w*)?\s*:\s*Concept\s*\{\s*name\s*:\s*'(창업|경영|기술|수출|금융|내수|인력)'\s*\}\s*\)")
+_ANY_COMPANY = re.compile(r"\bMATCH\s*\(\s*([A-Za-z_]\w*)\s*\)" + _CONDITION_PATH
+                          + r"\(\s*([A-Za-z_]\w*)?\s*:\s*Concept\s*\{\s*name\s*:\s*'(?:기업|업체|회사)'\s*\}\s*\)(?=\s*(?:MATCH|WHERE|RETURN)\b)", re.IGNORECASE)
+
+
+def _drop_any_company(m: re.Match[str]) -> str:
+    before, after = m.string[:m.start()], m.string[m.end():]
+    # 앞에서 이미 찾은 공고에 덧붙인 조건이고, 그 변수를 다른 곳에서 쓰지 않을 때만 뺀다
+    if not re.search(rf"\bMATCH\s*\(\s*{m[1]}\s*:\s*Notice\b", before) or (m[2] and re.search(rf"\b{m[2]}\b", before + after)):
+        return m.group(0)
+    return f"MATCH ({m[1]})"
+
+
 def fix_category_path(q: str) -> str:
     """지원 분야는 자격 조건이 아니라 공고에 바로 붙어 있다. 모델이 조건 경로로 쓰면 바른 관계로 고친다(그 경로로는 찾을 것이 없다)."""
-    return _CATEGORY_AS_CONDITION.sub("-[:IN_SUPPORT_CATEGORY]->", q)
+    q = _CATEGORY_AS_CONCEPT.sub(lambda m: f"-[:IN_SUPPORT_CATEGORY]->({m[1] or ''}:SupportCategory {{name: '{m[2]}'}})", q)
+    return _ANY_COMPANY.sub(_drop_any_company, _CATEGORY_AS_CONDITION.sub("-[:IN_SUPPORT_CATEGORY]->", q))
 
 
 _REGION_NAME = re.compile(r"(:\s*Region\s*\{[^{}]*?)\bname(\s*:\s*'[^']*\S\s+\S[^']*')")
 _ORG_NAME = re.compile(r"(:\s*Organization\s*\{\s*name\s*:\s*')([^'\\]*)(')")
 _ORG_VAR = re.compile(r"\(\s*([A-Za-z_]\w*)\s*:\s*Organization\b")
 _ORDER_BY = re.compile(r"\bORDER\s+BY\s+(.*?)(?=\bLIMIT\b|\bSKIP\b|$)", re.IGNORECASE | re.DOTALL)
+
+
+# '창업진흥원에서 지금 신청받는 사업'은 공고를 낸 곳인지 맡은 곳인지 정하지 않은 말이다. 한쪽만 찾으면 답이 비므로 둘 다 찾는다(2026-12-31)
+_ORG_ASKS = re.compile(r"\s*에서는?\s*(?:(?:지금|현재|요즘|아직|당장)\s*)?(?:신청|접수|모집)")
+_ORG_ROLE = re.compile(r"낸|내놓은|올린|공고한|발표한|게시한|맡|수행|운영|주관|집행|전담")
+_ORG_AS_CONCEPT = re.compile(_CONDITION_PATH + r"\(\s*([A-Za-z_]\w*)?\s*:\s*Concept\s*(\{\s*name\s*:\s*'([^']+)'\s*\})\s*\)")
+_ORG_AS_CONCEPT_WHERE = re.compile(_CONDITION_PATH + r"\(\s*([A-Za-z_]\w*)\s*:\s*Concept\s*\)(\s*WHERE\s*\(?\s*\1\.name\s*=\s*'([^']+)')", re.IGNORECASE)
+
+
+def fix_org_relation(q: str, question: str) -> str:
+    orgs = [question[a:b] for a, b in org_spans(question) if _ORG_ASKS.match(question[b:])]
+    if not orgs or _ORG_ROLE.search(question):
+        return q
+    q = _ORG_AS_CONCEPT.sub(lambda m: f"-[:ANNOUNCED_BY|EXECUTED_BY]->({m[1] or ''}:Organization {m[2]})" if any(o in m[3] or m[3] in o for o in orgs) else m[0], q)
+    q = _ORG_AS_CONCEPT_WHERE.sub(lambda m: f"-[:ANNOUNCED_BY|EXECUTED_BY]->({m[1]}:Organization){m[2]}" if any(o in m[3] or m[3] in o for o in orgs) else m[0], q)
+    return re.sub(r"\[:(?:ANNOUNCED_BY|EXECUTED_BY)\](?=\s*->\s*\(\s*\w*\s*:\s*Organization\b)", "[:ANNOUNCED_BY|EXECUTED_BY]", q)
+
+
+_JEONNAM = "전남광주통합특별시"  # 2026-07 통합
+_SIDO_OF = {**{k: v or _JEONNAM for k, v in SIDO.items()}, **{v: v for v in SIDO.values() if v}, "전라남도": _JEONNAM, "광주광역시": _JEONNAM, _JEONNAM: _JEONNAM}
+_SIDO_CITY = re.compile(rf"(?<![가-힣])({'|'.join(sorted(_SIDO_OF, key=len, reverse=True))})\s+([가-힣]{{1,3}}[시군구])(?=[\s에의이랑와과,]|$)(?!\s+[가-힣]{{1,3}}구(?:\s|에|의|$))")
+_REGION_CONDITION = re.compile(rf"({_CONDITION_PATH}\(\s*(?:[A-Za-z_]\w*)?\s*:\s*)(?:Region|Concept)(\s*\{{\s*)(?:full_)?name(\s*:\s*)'([^']+)'")
+
+
+def fix_city_condition(q: str, question: str) -> str:
+    """'경기도 화성시 기업만'에서 모델이 경기도와 화성시를 조건 두 개로 걸거나 화성시를 빼면 찾는 것이 없거나 달라진다. 질문대로 시군구 하나로 모은다(2026-12-29).
+    질문에 지역이 하나일 때만 고친다."""
+    pairs = _SIDO_CITY.findall(question)
+    if len(pairs) != 1:
+        return q
+    sido, city = _SIDO_OF[pairs[0][0]], pairs[0][1]
+    names = sorted((k for k, v in _SIDO_OF.items() if v == sido), key=len, reverse=True)
+    if len(re.findall("|".join(names), question)) != 1:
+        return q
+    return _REGION_CONDITION.sub(lambda m: f"{m[1]}Region{m[2]}full_name{m[3]}'{sido} {city}'" if m[4].split()[-1] in (*names, city) else m[0], q)
 
 
 def fix_region_names(q: str) -> str:
@@ -770,9 +823,9 @@ def build_text2cypher(router: LLMRouter | None, graph: Any):
     """router: 모델 라우터(extract 역할). graph: read_cypher(query, params)를 가진 저장소(Neo4jGraphRepository)."""
     org_names = OrgNames(graph)
 
-    async def normalize(q: str) -> str:
+    async def normalize(q: str, question: str) -> str:
         """모델이 고른 뜻은 그대로 두고 표기만 그래프에 맞춘다."""
-        q = count_distinct_notices(drop_invalid_order(fix_region_names(fix_category_path(fix_category_dots(q)))))
+        q = count_distinct_notices(drop_invalid_order(fix_region_names(fix_city_condition(fix_org_relation(fix_category_path(fix_category_dots(q)), question), question))))
         return await asyncio.to_thread(fix_org_names, q, org_names.resolve) if "Organization" in q else q
 
     async def n_generate(s: CypherState) -> dict:
@@ -786,7 +839,7 @@ def build_text2cypher(router: LLMRouter | None, graph: Any):
         except (AllProvidersFailed, LLMError) as e:
             log.warning("text2cypher generate failed: %s", type(e).__name__)
             return {"attempts": n, "raw": "", "outcome": "degraded", "reason_code": "SERVICE_DEGRADED", "tools_used": ["generate_cypher"]}
-        return {"attempts": n, "raw": await normalize(extract_cypher(c.text)), "provider": c.provider, "tools_used": ["generate_cypher"]}
+        return {"attempts": n, "raw": await normalize(extract_cypher(c.text), s.get("question") or ""), "provider": c.provider, "tools_used": ["generate_cypher"]}
 
     async def n_validate(s: CypherState) -> dict:
         params = ({"notice_id"} if s.get("notice_id") else set()) | {"today"}
