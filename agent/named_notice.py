@@ -1,0 +1,142 @@
+"""질문에 적힌 공고 이름을 알아본다(2026-12-31).
+
+이름을 정확히 말해도 전체 공고에서 검색해, 답변 모델이 받는 구역 8개 중 그 공고 것은 평균 2.5개뿐이었다(30문항 중 22개가 "확인되지 않았습니다").
+모집 중인 공고 하나로 정해질 때만 그 공고를 고른 것으로 본다. 이름이 같은 공고가 여럿이거나 두 공고를 말하면 고르지 않는다.
+비슷한 이름을 추측하지 않는다: 이름 그대로, 또는 앞의 [지역]·끝의 '모집 공고'만 뺀 이름이어야 한다.
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections.abc import Callable, Iterable
+
+MIN_LEN = 10  # 띄어쓰기·기호를 뺀 글자 수. 이보다 짧은 이름("입주기업 모집")은 여러 공고에 쓰이는 말이다
+_HEAD = re.compile(r"^\s*\[(?P<tag>[^\]]{1,40})\]\s*")
+_TAIL = re.compile(r"\s*(?:(?:참여|참가|수혜|지원|입주)\s*기업\s*)?(?:추가\s*)?(?:모집\s*)?(?:(?:변경|수정|정정|연장|추가|재)\s*)?공고\s*$")
+_LISTING = re.compile(r"찾아|추천|검색|비슷한|말고|목록|있어|있나|있을까|있는지|있습니까|뭐가?\s*있|어떤\s*(?:게|것|공고|사업)|몇\s*(?:개|건)|다른\s*(?:공고|사업)")
+_NEXT_ROUND = re.compile(r"\s*[(\[]?\s*제?\s*\d+\s*(?:차|기)(?![가-힣])")
+_SIDO = {
+    "서울": "서울", "부산": "부산", "대구": "대구", "인천": "인천", "대전": "대전", "울산": "울산", "세종": "세종", "경기": "경기", "강원": "강원",
+    "충북": "충북|충청북도", "충남": "충남|충청남도", "전북": "전북|전라북도", "경북": "경북|경상북도", "경남": "경남|경상남도", "제주": "제주",
+    "전남광주": "전남|전라남도|광주",  # 전남광주통합특별시
+}
+_OPEN_Q, _CLOSE_Q = "‘'“\"「『<《〈[(", "’'”\"」』>》〉])"
+# 이름 앞의 "○○에서 신청받는". 여기 있는 '접수'·'신청'을 묻는 말로 읽지 않게 이름과 함께 지운다
+_ISSUER = re.compile(r"(?:^|(?<=[,.?!]\s)|(?<=\s))(?P<org>(?:[^\s,.?!]+\s){0,2}[^\s,.?!]+?)(?:에서|이|가|의)\s*(?:지금\s*|현재\s*)?"
+                     r"(?:(?:신청|접수|모집|공고|주관|운영|시행|진행|추진)\S{0,2}?\s*){0,2}(?:받고\s*있는|받는|하고\s*있는|하는|중인|한|낸|올린)\s*$")
+_SELF = re.compile(r"(?:^|\s)(?:나|내|저|제|우리|저희)(?:는|가|도|희)?(?:\s|$)|회사|가게")
+_REST_WORDS = re.compile(r"\s*(?:(?:참여|참가|수혜|입주)\s*기업\s*)?(?:모집\s*)?(?:공고문?|지원\s*사업|사업)(?=$|[^가-힣]|은|는|이|가|을|를|에|의|도|과|와|로)")
+_PARTICLE = re.compile(r"^(은|이|을|과|으로)(?=\s|[,.?!]|$)")
+_PARTICLE_TO = {"은": "는", "이": "가", "을": "를", "과": "와", "으로": "로"}
+
+
+def _fold(text: str) -> tuple[str, list[int]]:
+    """글자·숫자만 남긴 글과, 그 글자가 원래 글의 몇 번째였는지."""
+    out, at = [], []
+    for i, ch in enumerate(text or ""):
+        for c in unicodedata.normalize("NFKC", ch).lower():
+            if c.isalnum():
+                out.append(c)
+                at.append(i)
+    return "".join(out), at
+
+
+def _sidos(text: str) -> set[str]:
+    return {name for name, pat in _SIDO.items() if re.search(pat, text or "")}
+
+
+def _forms(title: str) -> dict[str, bool]:
+    """이름을 부르는 꼴 → 앞의 [지역]을 뺀 꼴인가."""
+    bare = _HEAD.sub("", title)
+    out: dict[str, bool] = {}
+    for text, cut in ((title, False), (_TAIL.sub("", title), False), (bare, bare != title), (_TAIL.sub("", bare), bare != title)):
+        key = _fold(text)[0]
+        if len(key) >= MIN_LEN:
+            out.setdefault(key, cut)
+    return out
+
+
+class NoticeTitles:
+    """notices(): (공고 id, 이름)들. is_open(id): 지금 모집 중인가."""
+
+    def __init__(self, notices: Callable[[], Iterable[tuple[str, str]]], is_open: Callable[[str], bool]):
+        self._notices, self._is_open = notices, is_open
+        self._keys: dict[str, dict[str, tuple[bool, set[str], bool]]] | None = None
+
+    def _index(self) -> dict[str, dict[str, tuple[bool, set[str], bool]]]:
+        if self._keys is None:
+            keys: dict[str, dict[str, tuple[bool, set[str], bool]]] = {}
+            for nid, title in self._notices():
+                title = title or ""
+                head, full = _HEAD.match(title), _fold(title)[0]
+                area = _sidos(head["tag"]) if head else set()
+                for key, cut in _forms(title).items():
+                    keys.setdefault(key, {})[nid] = (cut, area, key == full)
+            self._keys = keys
+        return self._keys
+
+    def find(self, question: str) -> dict | None:
+        """질문이 모집 중인 공고 하나의 이름을 말하면 {"notice_id", "question"(이름을 '이 공고'로 바꾼 질문)}. 아니면 None."""
+        folded, at = _fold(question)
+        if len(folded) < MIN_LEN:
+            return None
+        spans: list[tuple[int, int, str]] = []
+        for key in sorted((k for k in self._index() if k in folded), key=len, reverse=True):
+            start = folded.find(key)
+            while start >= 0:
+                end = start + len(key)
+                first = at[start]
+                clean = first == 0 or not question[first - 1].isalnum()
+                if clean and all(end <= a or start >= b for a, b, _ in spans):
+                    spans.append((start, end, key))
+                start = folded.find(key, start + 1)
+        if len({k for _, _, k in spans}) != 1:
+            return None
+        start, end, key = spans[0]
+        left, right = at[start], at[end - 1] + 1
+        if _NEXT_ROUND.match(question[right:]):
+            return None
+        found, outside = self._index()[key], question[:left] + " " + question[right:]
+        cands = {n: v for n, v in found.items() if self._is_open(n)}
+        said = _sidos(outside)
+        if said and any(cut for cut, _, _ in cands.values()):  # [지역]을 빼고 불렀으면, 질문에 나온 지역과 맞는 공고만
+            cands = {n: v for n, v in cands.items() if not v[0] or not v[1] or v[1] & said}
+        if len(cands) != 1:
+            return None
+        nid, (_, _, exact) = next(iter(cands.items()))
+        if not exact and _LISTING.search(outside):  # 줄여 부른 이름으로 공고를 찾는 말이면 검색에 맡긴다
+            return None
+        return {"notice_id": nid, "question": _replace(question, spans)}
+
+
+def _replace(question: str, spans: list[tuple[int, int, str]]) -> str:
+    """이름(감싼 따옴표, 앞의 '○○에서 신청받는', 뒤에 남은 '모집 공고' 포함)을 '이 공고'로 바꾼다."""
+    _, at = _fold(question)
+    out, last = [], 0
+    for start, end, _ in sorted(spans):
+        left, right = at[start], at[end - 1] + 1
+        while left > last and (question[left - 1] in _OPEN_Q or question[left - 1].isspace() and question[:left].rstrip()[-1:] in tuple(_OPEN_Q)):
+            left -= 1
+        while right < len(question) and question[right] in _CLOSE_Q:
+            right += 1
+        tag = re.search(r"\[[^\]]{1,40}\]\s*$", question[last:left])
+        if tag:
+            left = last + tag.start()
+        tail = _REST_WORDS.match(question[right:])
+        if tail:
+            right += tail.end()
+            while right < len(question) and question[right] in _CLOSE_Q:
+                right += 1
+        before = question[last:left]
+        issuer = _ISSUER.search(before)
+        if issuer and not _SELF.search(issuer["org"]):
+            before = before[:issuer.start()]
+        out += [before, "이 공고"]
+        rest = question[right:]
+        particle = _PARTICLE.match(rest)
+        if particle:
+            out.append(_PARTICLE_TO[particle[1]])
+            right += particle.end()
+        last = right
+    text = "".join(out) + question[last:]
+    return re.sub(r"\s+", " ", text).strip()

@@ -243,7 +243,19 @@ def _orchestrator_for_retriever(agent_graph, router, service, graph, retriever):
     # 읽기 전용 실행(read_cypher: READ_ACCESS·시간 제한·50행). 없으면 None → graph_query는 notice_qa가 대신한다
     cypher_app = build_text2cypher(router, graph) if graph is not None and router is not None else None
     return build_orchestrator(make_runners(agent_graph, qa, dg, cypher_app, router), router, is_term=lambda q: find_term(q, terms()) is not None,
-                              region_name=region_label, region_from_text=region_from_question)
+                              region_name=region_label, region_from_text=region_from_question,
+                              find_title=_title_finder(engine) if qa is not None else None)
+
+
+def _title_finder(engine):
+    """질문에 적힌 공고 이름 찾기. 공고 목록은 엔진 것을 쓰고, 모집 중인지는 물을 때마다 본다."""
+    from agent.named_notice import NoticeTitles
+
+    def is_open(nid: str) -> bool:
+        n = engine.by_id.get(nid)
+        return n is not None and engine.is_open(n)
+
+    return NoticeTitles(lambda: ((n["notice_id"], n.get("title") or "") for n in engine.notices), is_open).find
 
 
 @_once

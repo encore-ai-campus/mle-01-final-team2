@@ -41,7 +41,7 @@ from pydantic import BaseModel, Field
 
 from . import partial, templates
 from .agents.notice_brief import SUPPORT_ASK
-from .agents.notice_qa import REQUIREMENT_LABELS
+from .agents.notice_qa import HOW_APPLY, HOW_CHOSEN, REQUIREMENT_LABELS
 from .agents.plain_terms import asked as asked_plain_term
 from .answer_check import focus_question, unanswered
 from .graph import profile_from_text
@@ -78,7 +78,9 @@ _QA = re.compile(r"신청\s*방법|접수\s*(방법|기간|처)|접수(해|하�
                  r"얼마|금액|자부담|부담금|선정\s*(절차|방법|기준)|평가\s*(기준|방법|항목)|발표\s*평가|면접|심사|일정|마감(?!\s*(안|전|되지|임박|된))|언제|"
                  r"문의|담당|연락(처|하면)|사업\s*기간|협약|모집\s*(인원|규모)|몇\s*(명|팀|곳|개사)\s*(뽑|선발|선정|모집)|뽑아|요약|정리해|중복\s*(지원|수혜|신청)|"
                  # v0.2b: 공고 내용 낱말(혜택·상금·기관·양식·의무·운영 시간·결과 발표·접수 수단·핵심)
-                 r"혜택|상금|(주관|운영|수행|전담)\s*기관|양식|의무|몇\s*(시간|회|번)|결과\s*발표|발표(는|가|일)|우편|방문\s*접수|핵심")
+                 r"혜택|상금|(주관|운영|수행|전담)\s*기관|양식|의무|몇\s*(시간|회|번)|결과\s*발표|발표(는|가|일)|우편|방문\s*접수|핵심|"
+                 # 2026-12-31: '어떤 절차로 선정', '어떤 방법으로 신청'
+                 + HOW_CHOSEN + "|" + HOW_APPLY)
 _DEF = re.compile(r"(뜻|정의|의미|기준)(이|가|은|는)?\s*(뭐|무엇|어떻게)|(뜻|정의|의미)\s*(좀\s*)?(알려|설명)|(이|가)?란\s*(무엇|뭐)|이란\??$|"
                   r"뭐야\??$|무엇인가요|(이|가)\s*뭐(야|고|지|예요|에요)|(을|를)\s*말해|말하는\s*(거|건|것)|차이(가|는)?\s*(뭐|무엇)|(뭐가|무엇이|뭐)\s*(달라|다른가|다르)|다른\s*점")  # 12-21: "A랑 B는 뭐가 달라?"
 _ELIG = re.compile(r"신청\s*(할|가능|해도)|(지원|참여)\s*가능|자격|대상(인가|이야|이에요|일까)|해당(하|돼|되)|맞는\s*(공고|사업)|어떤\s*(공고|사업|지원)|"
@@ -237,6 +239,7 @@ class OrchState(TypedDict, total=False):
     account: dict            # 로그인 계정의 가린 값만 {email_masked}(api/routers/chat.py). 자기 정보를 물을 때 보인다
     own_private: str         # 가려서 답할 자기 정보: EMAIL·BIRTH·ALL
     notice_id: str | None
+    named: bool              # notice_id를 질문에 적힌 이름으로 알아냈다(계획 단계 안에서만 쓴다)
     agent: str
     top: int
     include_closed: bool
@@ -481,9 +484,11 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                        is_term: Callable[[str], bool] = lambda q: False,
                        region_name: Callable[[str], str] | None = None,
                        answer_check: bool | None = None,
-                       region_from_text: Callable[[str], str | None] | None = None):
+                       region_from_text: Callable[[str], str | None] | None = None,
+                       find_title: Callable[[str], dict | None] | None = None):
     """runners: 에이전트 이름 → (요청 dict → 이벤트 비동기 반복자). 각 반복자는 done 이벤트로 끝난다.
     region_name: 지역 개념 ID → 이름(입력 조건 요약에 쓴다). 없으면 ID를 그대로 보인다.
+    find_title: 질문에 적힌 공고 이름 → {notice_id, question}(agent/named_notice.py). 없으면 이름을 알아보지 않는다.
     answer_check: 공고 질의 답에서 물은 항목이 빠졌으면 한 번 더 찾는다(명세 G7). None이면 ORCH_ANSWER_CHECK=1일 때만."""
     if answer_check is None:
         answer_check = os.getenv("ORCH_ANSWER_CHECK", "0") == "1"
@@ -544,6 +549,15 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
         return out
 
     async def n_plan(s: OrchState) -> dict:
+        """질문이 모집 중인 공고 하나의 이름을 말하면 그 공고를 고른 것으로 계획한다(2026-12-31). 이름 속 '자금'·'접수' 같은 말은
+        묻는 말이 아니므로, 이름을 '이 공고'로 바꾼 질문을 뒤 단계에 넘긴다."""
+        named = find_title(s.get("question", "")) if find_title and not s.get("notice_id") else None
+        if not named:
+            return await _plan_question(s)
+        out = await _plan_question({**s, **named, "named": True})
+        return {**named, **out, "tools_used": ["named_notice", *out.get("tools_used", [])]}
+
+    async def _plan_question(s: OrchState) -> dict:
         """수집하지 않는 값으로 골라 달라는 질문은 그 부분만 빼고 계획한다. 다른 조건이 없으면 _plan이 거절한다."""
         q = s.get("question", "")
         auto = (s.get("agent") or "auto") not in AGENTS and not s.get("limited")
@@ -637,6 +651,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                                     "reason_code": "OUT_OF_SCOPE", "outcome": "refused", "step": 0,
                                     "ref_ids": [], "tools_used": ["plan"]}
                         plan = list(dict.fromkeys(rp.agents))
+                        if s.get("named"):  # 이름으로 고른 공고의 내용은 원문에 있다. 관계를 묻는 말은 위 규칙이 이미 그래프로 보냈다
+                            plan = list(dict.fromkeys("notice_qa" if a == "graph_query" else a for a in plan))
                         plan.sort(key=lambda a: AGENTS.index(a))  # 판정을 먼저(판정 결과를 뒤 단계 범위로 넘긴다)
                         method, intent, why = "llm", "+".join(a.upper() for a in plan), rp.reason or "모델 분류"
                     except (AllProvidersFailed, LLMError):
@@ -665,7 +681,7 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             plan, intent, why = ["notice_qa"], "NOTICE_QA", "공고를 고르지 않고 서류·일정·신청 방법을 묻는 질문"
         elif unscoped and plan == ["notice_qa"] and partial.asking(question):
             general = "name" if _NAMED_TOPIC.search(question) else True  # 계획이 이미 공고 질의다: 길은 그대로 두고, 어느 공고 기준인지만 밝힌다
-        extra = {"resolved_notice_ids": ref_ids} if ref_ids else {}
+        extra = {"resolved_notice_ids": ref_ids} if ref_ids else {"resolved_notice_ids": [focus]} if s.get("named") else {}
         if ref and ref["how"] in ("first", "ordinal"):
             extra["reference"] = {k: ref[k] for k in ("how", "position", "candidates")}
         _emit("route", plan=plan, method=method, intent=intent, reason=why, **extra)
