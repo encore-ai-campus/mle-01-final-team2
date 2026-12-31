@@ -65,7 +65,7 @@ async def _closing(iterator):
             await close()
 
 
-PROMPT_VERSION = "orchestrator-v0.1"  # 2026-12-28: graph_query 설명에 기관·지역 소속·건수를 더함. 라우팅 지시문 route-v0.3(2026-12-15): 공고 찾기 질문은 eligibility, notice_qa 덧붙이지 않기
+PROMPT_VERSION = "orchestrator-v0.1"  # 2026-12-31: route-v0.4 돌려 말한 그래프 질문 예시와 GRAPH_FACT 규칙. 2026-12-28: graph_query 설명에 기관·지역 소속·건수를 더함. 라우팅 지시문 route-v0.3(2026-12-15): 공고 찾기 질문은 eligibility, notice_qa 덧붙이지 않기
 AGENTS = ("eligibility", "graph_query", "notice_qa", "definition")
 MAX_STEPS = 3
 RECURSION_LIMIT = 30

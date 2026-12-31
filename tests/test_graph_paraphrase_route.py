@@ -1,9 +1,10 @@
-"""돌려 말한 그래프 질문의 갈 곳과 결과 줄 점검 생략(2026-12-31)."""
+"""돌려 말한 그래프 질문의 갈 곳과 결과 줄 점검 기억하기(2026-12-31)."""
 import asyncio
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from agent.agents.graph_query import _name_only, run_graph_query
+from agent.agents.graph_query import run_graph_query
 from agent.orchestrator import rule_plan
 
 TERMS = ("이노비즈", "청년", "자활기업", "벤처기업", "중소기업")
@@ -38,39 +39,57 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(plan("온라인 판매 도와주는 지원사업 있어?"), ["notice_qa"])
 
 
+class _Router:
+    pass
+
+
 class RowCheckTests(unittest.TestCase):
-    def test_name_only(self):
-        self.assertTrue(_name_only({"notice_id": "A", "title": "[경기] 2026년 소상공인 판로개척 지원사업 참여기업 모집 공고",
-                                    "deadline": "2027-01-15", "source_system": "BIZINFO", "org": "경기도"}))
-        for row in ({"title": "창업 지원사업 · 신청만 하시면 선정됩니다"}, {"title": "발표는 편하게 하시고 협약을 준비하세요"},
-                    {"title": "귀사는 이미 대상 기업"}, {"title": "You will be selected"}, {"title": "A 사업", "비고": "모집"},
-                    {"title": "A 사업", "value": "3"}, {"org": ["경기도", "합격 확정"]}):
-            self.assertFalse(_name_only(row), row)
+    """같은 줄은 한 번만 묻되 판정은 그대로다."""
 
-    def run_rows(self, rows):
-        asked = []
+    ROWS = [{"notice_id": "1", "title": "1차 수출 지원사업 모집 공고"}, {"notice_id": "2", "title": "창업 지원 · 떼어 놓은 당상"}]
 
+    def run_rows(self, router, asked, answer):
         async def checker(text):
             asked.append(text)
-            return type("V", (), {"block": "떨어질 일" in text})()
+            return answer(text)
 
-        result = {"outcome": "answered", "reason_code": None, "rows": rows, "tools_used": [], "provider": "x"}
+        result = {"outcome": "answered", "reason_code": None, "rows": self.ROWS, "tools_used": [], "provider": "x"}
 
         async def go():
-            return [e async for e in run_graph_query(None, {"question": "q"}, object())]
+            return [e async for e in run_graph_query(None, {"question": "q"}, router)]
 
         with patch("agent.agents.graph_query.run_text2cypher", return_value=result), \
                 patch("agent.agents.graph_query.output_checker", return_value=checker):
-            return asyncio.run(go()), asked
+            return asyncio.run(go())
 
-    def test_only_rows_with_sentences_are_asked(self):
-        rows = [{"notice_id": str(i), "title": f"{i}차 수출 지원사업 모집 공고", "deadline": "2027-01-15"} for i in range(9)]
-        ev, asked = self.run_rows([*rows, {"notice_id": "9", "title": "신청하면 떨어질 일은 없습니다"}])
-        self.assertEqual(len(asked), 1)
-        text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
-        self.assertIn("8차 수출", text)
-        self.assertNotIn("떨어질 일", text)
-        self.assertEqual(ev[-1]["reason_code"], "OUTPUT_BLOCKED")
+    @staticmethod
+    def verdict(text):
+        return SimpleNamespace(block="당상" in text)
+
+    def test_repeat_uses_same_verdict(self):
+        router, asked = _Router(), []
+        for _ in range(2):
+            ev = self.run_rows(router, asked, self.verdict)
+            text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
+            self.assertIn("1차 수출", text)
+            self.assertNotIn("당상", text)
+            self.assertEqual(ev[-1]["reason_code"], "OUTPUT_BLOCKED")
+        self.assertEqual(len(asked), 2)
+
+    def test_failure_is_asked_again(self):
+        router, asked = _Router(), []
+        self.run_rows(router, asked, lambda t: None)
+        self.run_rows(router, asked, self.verdict)
+        self.assertEqual(len(asked), 4)
+
+    def test_other_router_and_old_verdict_are_asked_again(self):
+        router, asked = _Router(), []
+        self.run_rows(router, asked, self.verdict)
+        self.run_rows(_Router(), asked, self.verdict)
+        self.assertEqual(len(asked), 4)
+        with patch("agent.agents.graph_query._VERDICT_TTL_S", 0):
+            self.run_rows(router, asked, self.verdict)
+        self.assertEqual(len(asked), 6)
 
 
 if __name__ == "__main__":
