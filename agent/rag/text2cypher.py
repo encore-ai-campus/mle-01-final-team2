@@ -603,6 +603,25 @@ def fix_org_relation(q: str, question: str) -> str:
     return re.sub(r"\[:(?:ANNOUNCED_BY|EXECUTED_BY)\](?=\s*->\s*\(\s*\w*\s*:\s*Organization\b)", "[:ANNOUNCED_BY|EXECUTED_BY]", q)
 
 
+# 기관이 내거나 맡은 공고를 물었는데 조회문에 기관 이름이 없으면 상관없는 공고가 한도까지 나온다. '산업통상부 국가기술표준원에서 지금 접수 중인'에 50건을 보여 줬다(2026-12-31)
+_ORG_DOES = re.compile(r"\s*(?:이|가|에서|에서는|은|는|측에서|쪽에서)\s*(?:\S+\s+){0,2}?(?:낸|내는|내놓은|올린|공고한|공고하는|발표한|게시한|맡|수행|운영|주관|집행)")
+
+
+def misses_org(q: str, question: str) -> bool:
+    """질문은 기관으로 공고를 찾는데 조회문이 기관 이름을 조건으로 걸지 않았는가."""
+    spans = org_spans(question)
+    asked = [question[a:b] for a, b in spans if _ORG_ASKS.match(question[b:]) or _ORG_DOES.match(question[b:])]
+    # '산업통상부 국가기술표준원에서'처럼 아는 이름 뒤에 한 낱말이 더 붙기도 한다
+    tails = [re.sub(r"^\s[가-힣A-Za-z0-9·]+?(?=에서|이\s|가\s)", "", question[b:]) for _, b in spans]
+    if not asked and not any(_ORG_ASKS.match(t) or _ORG_DOES.match(t) for t in tails):
+        return False
+    if inline := re.findall(r":\s*Organization\s*\{[^}]*\bname\s*:\s*'([^']*)'", q):
+        # 질문에 있는 다른 이름(윗기관)만 걸고 정작 물은 기관은 빠진 조회문. 줄임말을 푼 이름은 질문에 없으므로 걸리지 않는다
+        return bool(asked) and all(n in question and not any(n in a or a in n for a in asked) for n in inline)
+    names = re.findall(r"([A-Za-z_]\w*)\s*:\s*Organization\b", q)
+    return not any(re.search(rf"\b{v}\.name\b\s*\)?\s*(?:=|IN\b|CONTAINS\b|STARTS\b|ENDS\b)", q, re.IGNORECASE) for v in names)
+
+
 _JEONNAM = "전남광주통합특별시"  # 2026-07 통합
 _SIDO_OF = {**{k: v or _JEONNAM for k, v in SIDO.items()}, **{v: v for v in SIDO.values() if v}, "전라남도": _JEONNAM, "광주광역시": _JEONNAM, _JEONNAM: _JEONNAM}
 _SIDO_CITY = re.compile(rf"(?<![가-힣])({'|'.join(sorted(_SIDO_OF, key=len, reverse=True))})\s+([가-힣]{{1,3}}[시군구])(?=[\s에의이랑와과,]|$)(?!\s+[가-힣]{{1,3}}구(?:\s|에|의|$))")
@@ -814,7 +833,9 @@ def _messages(s: CypherState) -> list[dict]:
     user = f"{ctx}\n[상황] 마감 공고 포함 설정: {'켜짐' if s.get('include_closed') else '꺼짐'}.\n질문: {(s.get('question') or '')[:MAX_QUESTION]}"
     if orgs := find_orgs(s.get("question", "")):
         user += "\n[기관 이름] " + ", ".join(f"'{a}' = 기관 '{b}'" for a, b in orgs.items())
-    if s.get("reject"):
+    if s.get("reject") == "ORG_CONDITION_MISSING":
+        user += "\n\n이전 쿼리에 질문의 기관 이름이 없어 거부됨. 기관은 (:Organization {name: '…'})로 걸고 ANNOUNCED_BY나 EXECUTED_BY로 잇는다."
+    elif s.get("reject"):
         user += f"\n\n이전 쿼리가 검사에서 거부됨(사유: {s['reject']}). 규칙에 맞게 다시 쓰거나, 조회로 답할 수 없으면 NONE만 출력한다."
     return [{"role": "system", "content": CYPHER_SYSTEM}, {"role": "user", "content": user}]
 
@@ -856,6 +877,8 @@ def build_text2cypher(router: LLMRouter | None, graph: Any):
                     ok, why, _ = authorize_public_cypher(q)
             except ValueError as e:
                 ok, why, q = False, str(e), ""
+            if ok and misses_org(q, s.get("question") or ""):
+                ok, why = False, "ORG_CONDITION_MISSING"
             if ok:
                 return {"cypher": q, "scoped_open": scoped, "reject": None, "tools_used": ["validate_cypher"]}
         log.warning("text2cypher rejected (%s), attempt %s", why, s.get("attempts"))
