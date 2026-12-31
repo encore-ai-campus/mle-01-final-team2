@@ -364,13 +364,28 @@ def _json(p: Path) -> dict:
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
 
 
-def check_cleaned(rep: dict, prev: dict | None) -> list[str]:
-    """정리층 검증. 문제 목록(비면 통과)."""
+def still_open(path: Path, today: str) -> dict[str, int] | None:
+    """앞 스냅숏에서 오늘도 접수 중이어야 할 공고 수(출처별). 파일이 없으면 None."""
+    if not path.exists():
+        return None
+    out: dict[str, int] = {}
+    with path.open(encoding="utf-8") as f:
+        for n in (json.loads(line) for line in f if line.strip()):
+            end = n.get("application_end")
+            if n.get("is_open") and (not end or str(end)[:10] >= today):
+                out[n["source_system"]] = out.get(n["source_system"], 0) + 1
+    return out
+
+
+def check_cleaned(rep: dict, prev: dict | None, expected: dict[str, int] | None = None) -> list[str]:
+    """정리층 검증. 문제 목록(비면 통과).
+    expected(still_open)를 주면 그 수와 견준다. 12-31에 한꺼번에 마감된 것을 수집 오류로 보고 멈춘 일이 있었다(2027-01-01)."""
     v = rep.get("validation") or {}
     bad = [f"{k}={v.get(k)}" for k in ("notice_id_duplicates", "chunk_id_duplicates", "chunks_without_notice") if v.get(k)]
     now_open = v.get("open_by_source") or {}
     before = ((prev or {}).get("validation") or {}).get("open_by_source") or {}
     for src, n0 in before.items():
+        n0 = n0 if expected is None else min(n0, expected.get(src, 0))
         if n0 >= 20 and now_open.get(src, 0) < n0 * MIN_OPEN_RATIO:
             bad.append(f"{src} 모집 중 {n0}→{now_open.get(src, 0)}(절반 넘게 줄어듦)")
     if not v.get("notice_count"):
@@ -596,7 +611,7 @@ def main(argv: list[str] | None = None) -> int:
         run.sh("preprocess", ["tools/preprocess_notices.py", "--no-latest", "--out-name", snap.name], timeout=1800)
         rep = _json(snap / "cleaning_report.json")
         prev_rep = _json(CLEANED / prev_latest / "cleaning_report.json") if prev_latest else None
-        problems = check_cleaned(rep, prev_rep)
+        problems = check_cleaned(rep, prev_rep, still_open(CLEANED / prev_latest / "notices.jsonl", today) if prev_latest else None)
         if problems:
             run.step("validate", "fail", problems=problems)
             raise Stop("정리층 검증 실패: " + "; ".join(problems))
