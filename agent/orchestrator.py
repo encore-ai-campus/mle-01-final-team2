@@ -717,7 +717,7 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             plan, intent, why = rule_plan(question, s.get("profile"), focus, is_term,
                                           has_search_conditions=bool(question_conditions))
             if (not focus and not s.get("notice_id") and not personal_question and not about_service(question)
-                    and intent not in ("DEFINITION", "MY_PROFILE", "GRAPH_FACT")):
+                    and intent not in ("DEFINITION", "MY_PROFILE", "GRAPH_FACT") and not _org_only(question)):
                 plan, intent, why = None, "UNKNOWN", "지원사업 관련성이 불명확해 기존 분류기에 전달"
             method = "rule"
             if plan is None:
