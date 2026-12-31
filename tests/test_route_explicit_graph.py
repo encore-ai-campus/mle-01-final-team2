@@ -42,6 +42,27 @@ def test_eligibility_and_recommendation_stay(q):
     assert "graph_query" not in (plan(q) or [])
 
 
+@pytest.mark.parametrize("q", [
+    "기보에서 해주는 지원 뭐가 있어?", "코트라 거 뭐 떠 있는지 봐줘", "창업진흥원에는 지금 어떤 프로그램이 있나요?", "콘진원 쪽으로 넣어볼 만한 사업 있을까요",
+    "KIAT가 띄운 공고문들 보여주세요", "농진원에서 지원받을 수 있는 거 있으면 다 알려줘",
+])
+def test_only_an_agency_and_common_words_list_its_notices(q):
+    """2027-01-01, 팀 검토 전."""
+    assert plan(q) == ["graph_query"]
+
+
+@pytest.mark.parametrize("q", [
+    "코트라가 뭐야", "소진공 알려줘", "코트라 뭐 하는 곳이야?", "소진공은 어디 있어?", "기보 보증 지원 뭐 있어?", "중진공 해외 지원 있어?", "코트라 전화번호 알려줘",
+    "창진원 예비창업패키지 알려줘", "소진공 신청 서류 알려줘", "기보에서 내가 받을 수 있는 거",
+])
+def test_other_words_about_an_agency_are_left_to_the_other_rules(q):
+    assert "graph_query" not in (plan(q) or [])
+
+
+def test_agency_words_on_a_named_notice_stay():
+    assert "graph_query" not in (plan("코트라 거 뭐 떠 있는지 봐줘", "BIZINFO:1") or [])
+
+
 def test_limited_words_on_a_named_notice_stay():
     assert "graph_query" not in (plan("함양군에 있는 기업만 신청할 수 있어?", "BIZINFO:1") or [])
 

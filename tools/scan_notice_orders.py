@@ -2,7 +2,7 @@
 
 - 신청할 수 있는 공고만 본다(--all이면 전부). --previous에 앞 스냅숏을 주면 거기 없던 글만 본다(매일 수집은 이 방식, 2026-12-23 사용자 결정). 이미 점검한 글은 건너뛰므로 끊겨도 다시 돌리면 이어서 한다.
 - 9B를 한 번에 하나씩 부른다. 조각 하나에 9B를 두 번 이상 부른다.
-- 연달아 5번 실패하면 멈춘다(서버 꺼짐 등). 실패한 조각은 저장하지 않는다.
+- 실패한 조각은 끝에 한 번 더 묻는다. 그래도 실패하면 저장하지 않는다. 연달아 5번 실패하면 멈춘다(서버 꺼짐 등).
 
 사용: python -m tools.scan_notice_orders --chunks <chunks.jsonl> --notices <notices.jsonl> [--limit 100] [--dry-run]
 """
@@ -43,25 +43,33 @@ def targets(chunks: list[dict], ids: set[str] | None, done: set[str]) -> dict[st
 
 
 async def scan(router, todo: dict[str, str], path: Path, stop_after: int = 5) -> dict:
+    """실패한 글은 끝에 한 번 더 본다(2027-01-01). 매일 수집은 앞 스냅숏에 있던 글을 건너뛰므로 여기서 놓치면 다시 볼 기회가 없다."""
     path.parent.mkdir(parents=True, exist_ok=True)
     stats, streak, started = {"scanned": 0, "found": 0, "failed": 0}, 0, time.time()
     with path.open("a", encoding="utf-8", newline="\n") as f:
-        for key, text in todo.items():
-            orders = await ns.find_orders(router, text)
-            if orders is None:
-                stats["failed"] += 1
-                streak += 1
-                if streak >= stop_after:
-                    stats["stopped"] = True
-                    break
-                continue
-            streak = 0
-            stats["scanned"] += 1
-            stats["found"] += bool(orders)
-            f.write(json.dumps({"key": key, "version": ns.VERSION, "orders": orders}, ensure_ascii=False) + "\n")
-            f.flush()
-            if stats["scanned"] % 500 == 0:
-                print(json.dumps({**stats, "of": len(todo)}, ensure_ascii=False), flush=True)
+        queue, again = list(todo.items()), []
+        while queue:
+            for key, text in queue:
+                orders = await ns.find_orders(router, text)
+                if orders is None:
+                    again.append((key, text))
+                    streak += 1
+                    if streak >= stop_after:
+                        stats["stopped"] = True
+                        break
+                    continue
+                streak = 0
+                stats["scanned"] += 1
+                stats["found"] += bool(orders)
+                f.write(json.dumps({"key": key, "version": ns.VERSION, "orders": orders}, ensure_ascii=False) + "\n")
+                f.flush()
+                if stats["scanned"] % 500 == 0:
+                    print(json.dumps({**stats, "of": len(todo)}, ensure_ascii=False), flush=True)
+            stats["failed"] = len(again)
+            if stats.get("stopped") or "retried" in stats or not again:
+                break
+            stats["retried"] = len(again)
+            queue, again = again, []
     return {**stats, "seconds": round(time.time() - started)}
 
 

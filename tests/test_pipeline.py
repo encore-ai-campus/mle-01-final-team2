@@ -124,6 +124,17 @@ class ValidateTests(unittest.TestCase):
         self.assertEqual(len(bad), 3)
         self.assertIn("BIZINFO", bad[-1])
 
+    def test_notices_that_reached_their_deadline_are_not_a_drop(self):
+        p = Path(tempfile.mkdtemp()) / "notices.jsonl"
+        rows = [("KSTARTUP", True, "2026-12-31")] * 52 + [("KSTARTUP", True, "2027-01-05")] * 40 + [("KSTARTUP", True, None)] * 4 + [("KSTARTUP", False, None)]
+        p.write_text("".join(json.dumps({"source_system": s, "is_open": o, "application_end": e}) + "\n" for s, o, e in rows), encoding="utf-8")
+        prev = self.rep(open_by_source={"KSTARTUP": 96})
+        self.assertEqual(D.still_open(p, "2027-01-01"), {"KSTARTUP": 44})
+        now = lambda n: D.check_cleaned(self.rep(open_by_source={"KSTARTUP": n}), prev, D.still_open(p, "2027-01-01"))  # noqa: E731
+        self.assertEqual(now(44), [])
+        self.assertEqual(len(now(21)), 1)  # 마감과 상관없이 줄어든 것은 그대로 멈춘다
+        self.assertEqual(len(D.check_cleaned(self.rep(open_by_source={"KSTARTUP": 44}), prev, D.still_open(p.with_name("x"), "2027-01-01"))), 1)
+
     def test_small_sources_and_first_run_are_not_blocked(self):
         prev = self.rep(open_by_source={"BIZINFO": 100, "KSTARTUP": 10})
         self.assertEqual(D.check_cleaned(self.rep(open_by_source={"BIZINFO": 90, "KSTARTUP": 1}), prev), [])

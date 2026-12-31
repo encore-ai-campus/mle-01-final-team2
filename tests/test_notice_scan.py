@@ -155,6 +155,13 @@ class Tool(unittest.TestCase):
             self.assertEqual(res["failed"], 5)
             self.assertEqual(len(ns.read_scan(path)), 1)
 
+    def test_failed_text_is_asked_once_more_at_the_end(self):
+        for answers, want in (([None, [], [HIDDEN]], (2, 1, 0)), ([None, [], None], (1, 0, 1))):
+            with tempfile.TemporaryDirectory() as d, mock.patch.object(ns, "find_orders", mock.AsyncMock(side_effect=answers)) as ask:
+                res = asyncio.run(tool.scan(None, {"a": "가", "b": "나"}, Path(d) / "o"))
+                self.assertEqual((res["scanned"], res["found"], res["failed"]), want)
+                self.assertEqual((res["retried"], [c.args[1] for c in ask.call_args_list]), (1, ["가", "나", "가"]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -191,9 +191,10 @@ def write(rows: list[dict], folder: Path, out: Path, labels: bool = False) -> di
     for r in rows:
         tables = [d.get((r["notice_id"], r["source_hash"])) for d in reads]
         if all(tables):
+            t = industry_label.trades(marks.get((r["notice_id"], r["source_hash"]), {}), fits.get((r["notice_id"], r["source_hash"])))
             lines.append(json.dumps({"notice_id": r["notice_id"], "source_hash": r["source_hash"], "source_field": r.get("source_field"),
                                      "source_text": r["source_text"], "notice_meta": {"title": r.get("title")}, "tables": tables,
-                                     **({"industry_labels": t} if (t := industry_label.trades(marks.get(k := (r["notice_id"], r["source_hash"]), {}), fits.get(k))) else {})}, ensure_ascii=False))
+                                     **({"industry_labels": t} if (r["notice_id"], r["source_hash"]) in marks else {})}, ensure_ascii=False))
             marked += bool(t)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(f".{out.name}.{os.getpid()}.tmp")
