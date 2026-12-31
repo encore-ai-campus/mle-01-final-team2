@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import asyncio
 import re
+import time
+import weakref
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -168,6 +170,29 @@ def rows_to_text(rows: list[dict[str, Any]]) -> str:
     return text
 
 
+# 같은 줄을 다시 묻지 않는다(2026-12-31). 그래프 답변은 "공고 이름 · 마감일" 줄이라 질문이 달라도 같은 줄이 자주 나온다.
+# 점검 기준은 그대로다. 라우터(모델)마다 따로 두고, 장애로 판정을 못 받은 줄은 적지 않으며, 하루가 지나면 다시 묻는다.
+# 묶어서 한 번에 묻기와 이름뿐인 줄 건너뛰기는 결과를 약속하는 문구를 놓쳐 쓰지 않았다(docs/evaluation/EVAL_그래프질문_말바꿈_20261231.md).
+_VERDICT_TTL_S = 24 * 3600
+_VERDICT_MAX = 5000
+_verdicts: "weakref.WeakKeyDictionary[Any, dict[str, tuple[float, Any]]]" = weakref.WeakKeyDictionary()
+
+
+async def _check_line(router, checker, line: str):
+    """줄 하나의 점검 판정. 하루 안에 같은 줄을 물었으면 그 판정을 쓴다. 장애면 None."""
+    seen = _verdicts.setdefault(router, {})
+    hit = seen.get(line)
+    if hit is not None and time.monotonic() - hit[0] < _VERDICT_TTL_S:
+        return hit[1]
+    v = await checker(line)
+    if v is not None:
+        seen.pop(line, None)
+        while len(seen) >= _VERDICT_MAX:
+            seen.pop(next(iter(seen)))
+        seen[line] = (time.monotonic(), v)
+    return v
+
+
 async def _model_check_rows(router, rows: list[dict[str, Any]]) -> tuple[set[int], int] | None:
     """출력 2층(2026-12-11): 정규식을 통과한 표시 행을 모델에 동시에 묻는다. (막은 행 번호, 장애 수). 꺼져 있으면 None."""
     checker = output_checker(router, "graph")
@@ -179,7 +204,7 @@ async def _model_check_rows(router, rows: list[dict[str, Any]]) -> tuple[set[int
         if line and sentence_guard(normalize_citations(line), set(), False) is None:
             idx.append(i)
             lines.append(normalize_citations(line))
-    verdicts = await asyncio.gather(*(checker(t) for t in lines))
+    verdicts = await asyncio.gather(*(_check_line(router, checker, t) for t in lines))
     return {i for i, v in zip(idx, verdicts, strict=True) if v is not None and v.block}, sum(v is None for v in verdicts)
 
 
