@@ -230,6 +230,28 @@ class TestRulePlan(unittest.TestCase):
                                  ("degraded", "SERVICE_DEGRADED"))
                 self.assertEqual(calls, [])
 
+    def test_agency_only_question_is_not_sent_back_to_the_model(self):
+        """지원사업 낱말이 없어도 기관 이름만 말한 목록 질문은 규칙대로 그래프로 간다(2027-01-01)."""
+        from agent.orchestrator import about_service, build_orchestrator, run_orchestrated
+
+        calls = []
+
+        class Router:
+            def chain(self, role):
+                return []
+
+            async def generate(self, role, messages, schema=None):
+                calls.append(role)
+                raise RuntimeError("시험에서는 모델이 없다")
+
+        question = "코트라 거 뭐 떠 있는지 봐줘"
+        self.assertFalse(about_service(question))
+        events = collect(run_orchestrated(build_orchestrator({n: fake_runner(n, "answered") for n in ("eligibility", "graph_query", "notice_qa", "definition")}, Router()),
+                                          {"question": question}))
+        route = next(e for e in events if e["type"] == "route")
+        self.assertEqual((route["method"], route["plan"]), ("rule", ["graph_query"]))
+        self.assertNotIn("route", calls)
+
     def test_financial_and_medical_support_searches_remain_in_scope(self):
         from agent.orchestrator import about_service, rule_plan
 
