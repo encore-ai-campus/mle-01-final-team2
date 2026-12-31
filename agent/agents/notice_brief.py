@@ -128,6 +128,14 @@ def method_excerpt(chunks: list[dict]) -> tuple[str, dict] | None:
     return None
 
 
+def rank_documents(chunks: list[dict]) -> list[dict]:
+    """제출 서류 구역 가운데 신청 때 내는 서류 이름이 많은 순. 서류 이름이 하나도 없는 구역은 뺀다. 정산·협약 때 내는 서류는 뒤로 보낸다."""
+    def key(c: dict) -> tuple[bool, int]:
+        text = c.get("text") or ""
+        return bool(_DOCS_NOT_APPLY.search(" ".join(_lines(text)[:2]))), -len({re.sub(r"\s", "", x) for x in _DOC_NAME.findall(text)})
+    return sorted((c for c in chunks if key(c)[1]), key=key)
+
+
 def documents_excerpt(chunks: list[dict]) -> tuple[str, dict] | None:
     """공고 한 건에서 '제출서류' 같은 제목 뒤에 서류 이름이 둘 이상 이어지는 부분을 원문 그대로 고른다. 이름이 가장 많은 곳을 쓴다.
     그런 제목이 없으면 신청 방법·본문 구역에서 서류 이름이 둘 이상인 제출 문장 하나를 쓴다."""

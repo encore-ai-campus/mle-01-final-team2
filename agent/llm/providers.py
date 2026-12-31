@@ -103,6 +103,10 @@ def _json_instruction(schema: type[BaseModel]) -> str:
             + json.dumps(schema.model_json_schema(), ensure_ascii=False))
 
 
+def _response_format(schema: type[BaseModel]) -> dict[str, Any]:
+    return {"type": "json_schema", "json_schema": {"name": schema.__name__, "schema": schema.model_json_schema()}}
+
+
 def _parse(text: str, schema: type[BaseModel]) -> BaseModel:
     m = _JSON_BLOCK.search(text)
     return schema.model_validate_json(m.group(0) if m else text)
@@ -172,18 +176,13 @@ class OpenAICompatProvider:
     ) -> Completion:
         msgs = list(messages)
         kw: dict[str, Any] = {}
+        mode = "off"
 
         if schema is not None:
             mode = structured_mode(self.json_schema)
 
             if mode == "json_schema":
-                kw["response_format"] = {
-                    "type": "json_schema",
-                    "json_schema": {
-                        "name": schema.__name__,
-                        "schema": schema.model_json_schema(),
-                    },
-                }
+                kw["response_format"] = _response_format(schema)
 
             elif mode == "guided_json":
                 kw["extra_body"] = {
@@ -193,12 +192,23 @@ class OpenAICompatProvider:
             else:
                 msgs = _with_json_instruction(msgs, _json_instruction(schema))
 
+        first = list(msgs)
         last_err: Exception | None = None
         usage: dict[str, int] = {}
         max_attempts = 2 if schema is not None else 1
 
         for attempt in range(max_attempts):
-            r = await self._create(messages=msgs, **kw)
+            # 2027-01-01: 9B는 찾은 것이 있을 때 닫는 괄호를 빠뜨리거나 목록만 답하는 일이 있다. 틀린 답을 보여 주고 다시 물으면
+            # 같은 실수를 되풀이해, 우리 모델 서버에는 두 번째부터 형식을 강제해 처음 질문을 다시 묻는다
+            if attempt and mode == "off" and self.data_policy == "self_hosted":
+                try:
+                    r = await self._create(messages=first, response_format=_response_format(schema), **kw)
+                except ProviderUnavailable:
+                    raise
+                except LLMError:  # 형식 강제를 모르는 서버: 예전처럼 말로 다시 부탁한다
+                    r = await self._create(messages=msgs, **kw)
+            else:
+                r = await self._create(messages=msgs, **kw)
 
             text = (r.choices[0].message.content or "") if r.choices else ""
 

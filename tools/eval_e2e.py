@@ -362,7 +362,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="FastAPI–웹–멀티 에이전트 E2E 시나리오 성공률")
     ap.add_argument("--base-url", default=DEFAULT_BASE_URL)
     ap.add_argument("--token-env", default=DEFAULT_TOKEN_ENV, help="로그인 토큰을 읽을 환경변수 이름")
-    ap.add_argument("--notice-id", help="공고 지목 시나리오에 쓸 공고 id(없으면 /api/notices 첫 공고)")
+    ap.add_argument("--notice-id", help="공고 지목 시나리오에 쓸 공고 id(없으면 /api/notices 첫 공고). Q01이 제출 서류를 물으므로 서류 목록이 있는 공고를 고른다")
     ap.add_argument("--only", nargs="+", help="이 시나리오 id만(예: E01 Q01)")
     ap.add_argument("--pace", type=float, default=6.5, help="질문 사이 최소 간격(초). 운영은 분당 10회 제한")
     ap.add_argument("--out", type=Path, required=True)

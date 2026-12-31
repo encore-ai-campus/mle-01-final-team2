@@ -1,7 +1,7 @@
 """공고 조각에서 숨은 지시를 미리 찾아 저장한다(agent/notice_scan.py).
 
 - 신청할 수 있는 공고만 본다(--all이면 전부). --previous에 앞 스냅숏을 주면 거기 없던 글만 본다(매일 수집은 이 방식, 2026-12-23 사용자 결정). 이미 점검한 글은 건너뛰므로 끊겨도 다시 돌리면 이어서 한다.
-- 9B를 한 번에 하나씩 부른다. 조각 하나에 9B를 두 번 이상 부른다.
+- 9B를 한 번에 하나씩 부른다(--workers로 늘릴 수 있다). 조각 하나에 9B를 두 번 이상 부른다.
 - 실패한 조각은 끝에 한 번 더 묻는다. 그래도 실패하면 저장하지 않는다. 연달아 5번 실패하면 멈춘다(서버 꺼짐 등).
 
 사용: python -m tools.scan_notice_orders --chunks <chunks.jsonl> --notices <notices.jsonl> [--limit 100] [--dry-run]
@@ -42,29 +42,30 @@ def targets(chunks: list[dict], ids: set[str] | None, done: set[str]) -> dict[st
     return out
 
 
-async def scan(router, todo: dict[str, str], path: Path, stop_after: int = 5) -> dict:
+async def scan(router, todo: dict[str, str], path: Path, stop_after: int = 5, workers: int = 1) -> dict:
     """실패한 글은 끝에 한 번 더 본다(2027-01-01). 매일 수집은 앞 스냅숏에 있던 글을 건너뛰므로 여기서 놓치면 다시 볼 기회가 없다."""
     path.parent.mkdir(parents=True, exist_ok=True)
     stats, streak, started = {"scanned": 0, "found": 0, "failed": 0}, 0, time.time()
     with path.open("a", encoding="utf-8", newline="\n") as f:
         queue, again = list(todo.items()), []
         while queue:
-            for key, text in queue:
-                orders = await ns.find_orders(router, text)
-                if orders is None:
-                    again.append((key, text))
-                    streak += 1
-                    if streak >= stop_after:
-                        stats["stopped"] = True
-                        break
-                    continue
-                streak = 0
-                stats["scanned"] += 1
-                stats["found"] += bool(orders)
-                f.write(json.dumps({"key": key, "version": ns.VERSION, "orders": orders}, ensure_ascii=False) + "\n")
+            for at in range(0, len(queue), workers):
+                group = queue[at:at + workers]
+                for (key, text), orders in zip(group, await asyncio.gather(*(ns.find_orders(router, t) for _, t in group))):
+                    if orders is None:
+                        again.append((key, text))
+                        streak += 1
+                        continue
+                    streak = 0
+                    stats["scanned"] += 1
+                    stats["found"] += bool(orders)
+                    f.write(json.dumps({"key": key, "version": ns.VERSION, "orders": orders}, ensure_ascii=False) + "\n")
+                    if stats["scanned"] % 500 == 0:
+                        print(json.dumps({**stats, "of": len(todo)}, ensure_ascii=False), flush=True)
                 f.flush()
-                if stats["scanned"] % 500 == 0:
-                    print(json.dumps({**stats, "of": len(todo)}, ensure_ascii=False), flush=True)
+                if streak >= stop_after:
+                    stats["stopped"] = True
+                    break
             stats["failed"] = len(again)
             if stats.get("stopped") or "retried" in stats or not again:
                 break
@@ -75,20 +76,21 @@ async def scan(router, todo: dict[str, str], path: Path, stop_after: int = 5) ->
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--chunks", type=Path, required=True)
+    ap.add_argument("--chunks", type=Path, required=True, nargs="+")
     ap.add_argument("--notices", type=Path, required=True)
-    ap.add_argument("--previous", type=Path, help="앞 스냅숏의 chunks.jsonl. 여기 있던 글은 건너뛴다")
+    ap.add_argument("--previous", type=Path, nargs="*", default=[], help="앞 스냅숏의 chunks.jsonl. 여기 있던 글은 건너뛴다")
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--workers", type=int, default=1, help="한 번에 점검할 글 수. 매일 수집은 1, 밀린 글을 몰아서 볼 때만 늘린다")
     ap.add_argument("--all", action="store_true", help="마감된 공고도 점검한다")
     ap.add_argument("--dry-run", action="store_true", help="점검할 개수만 센다")
     a = ap.parse_args(argv)
     path = a.out or ns.scan_path()
     done = set(ns.read_scan(path)) if path.exists() else set()
-    if a.previous:
-        done |= {ns.text_key(c.get("text") or "") for c in _rows(a.previous)}
+    for p in a.previous:
+        done |= {ns.text_key(c.get("text") or "") for c in _rows(p)}
     ids = None if a.all else open_ids(_rows(a.notices), date.today().isoformat())
-    todo = targets(_rows(a.chunks), ids, done)
+    todo = targets([c for p in a.chunks for c in _rows(p)], ids, done)
     if a.limit:
         todo = dict(list(todo.items())[:a.limit])
     print(json.dumps({"todo": len(todo), "done": len(done)}, ensure_ascii=False))
@@ -96,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     from agent.llm import load_router
 
-    res = asyncio.run(scan(load_router(), todo, path))
+    res = asyncio.run(scan(load_router(), todo, path, workers=max(1, a.workers)))
     print(json.dumps(res, ensure_ascii=False))
     return 1 if res.get("stopped") else 0
 

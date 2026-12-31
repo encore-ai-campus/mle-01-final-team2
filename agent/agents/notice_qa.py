@@ -108,6 +108,7 @@ from .notice_brief import (
     brief_kinds,
     content_question,
     documents_excerpt,
+    rank_documents,
     form_files_text,
     method_excerpt,
 )
@@ -509,6 +510,8 @@ ABSTAIN_TOPICS: list[tuple[str, re.Pattern]] = [
     ("schedule", re.compile(r"언제|일정|기간|마감|발표|결과|협약|시간")),
     ("contact", re.compile(r"문의|연락처|전화|담당|이메일")),
 ]
+LIST_NO = re.compile(r"(?m)^[\s*\-]*\d{1,2}[.)]\s+")  # 답에 매긴 목록 번호
+
 ABSTAIN_GUIDE = {  # 어디를 보면 되는지 한 문장(끝맺음 안내와 링크는 n_abstain_v2가 붙인다)
     ("documents", "KSTARTUP"): "K-Startup 공고는 제출서류가 공고 페이지의 '제출서류' 항목이나 첨부 공고문에 나와 있는 경우가 많습니다.",
     ("documents", "*"): "제출서류와 양식은 보통 첨부 공고문에 나와 있습니다.",
@@ -1150,7 +1153,7 @@ _NO_RERANKER = object()
 def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: Callable[[], set[str]], crag: str | None = None,
                     expand: bool | None = None, reranker=_NO_RERANKER, *, intent_expansion: bool = False,
                     evidence_validation: bool = False, graph=None, graph_context: bool | None = None,
-                    form_files: Callable[[str], list[str]] | None = None):
+                    form_files: Callable[[str], list[str]] | None = None, documents: Callable[[str], list[dict]] | None = None):
     """retriever: agent.rag.HybridRetriever. meta(notice_id) -> {title, source, detail_url, fetched_at} 또는 None.
     crag: "v1"(규칙 grade, 기본) 또는 "v2"(모델 3단계 grade·모호 경로·지식 정제). 비우면 NOTICE_QA_CRAG 환경변수.
     expand: 근거 앞뒤 확장. None이면 NOTICE_QA_EXPAND 환경변수(없으면 EXPAND_DEFAULT).
@@ -1159,7 +1162,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
     evidence_validation: 요구 항목별 명시적 사실을 확인하는 보수적 검증 경로(기본 끔).
     graph: notice_facts(공고 id들, 조건 종류들)를 가진 그래프 저장소(Neo4jGraphRepository). None이면 그래프 근거 없음.
     graph_context: 그래프 근거를 켤지. None이면 NOTICE_QA_GRAPH 환경변수(기본 끔).
-    form_files: 공고 id → 첨부된 신청 양식 파일 이름들. 찾은 공고의 제출 서류를 물으면 함께 보여 준다. None이면 보이지 않는다."""
+    form_files: 공고 id → 첨부된 신청 양식 파일 이름들. 찾은 공고의 제출 서류를 물으면 함께 보여 준다. None이면 보이지 않는다.
+    documents: 공고 id → 첨부의 제출 서류 구역. 검색 색인에는 없고, 공고를 지목해 서류를 물을 때만 근거로 쓴다(2027-01-01). None이면 없음."""
     crag = (crag or os.environ.get("NOTICE_QA_CRAG") or "v1").strip().lower()
     if crag not in ("v1", "v2", "single"):
         raise ValueError(f"crag must be v1, v2 or single: {crag}")
@@ -1195,6 +1199,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             for c in retriever.chunks:
                 _by_notice.setdefault(c["notice_id"], []).append(c)
         return _by_notice.get(nid, [])
+
+    def document_chunks(nid: str, question: str) -> list[dict]:
+        """서류를 물었을 때만 그 공고의 제출 서류 구역(신청 서류 이름이 많은 순)."""
+        return rank_documents(documents(nid)) if documents and "documents" in detect_intents(question) else []
 
     def summary_chunk(nid: str) -> dict | None:
         cs = notice_chunks(nid)
@@ -1469,11 +1477,13 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         짧은 질문은 '지원'·'접수'가 되풀이되는 기간·선정 구역에 밀려, 답이 있는 구역을 못 본 모델이 답을 보류했다."""
         if not rel or len(set(s.get("notice_ids") or [])) != 1:  # 검색 장애·0건은 기존 대체 경로가 맡는다
             return []
-        have, pool, new = [c for h in rel for c in context_chunks(h)], None, []
+        have, pool = [c for h in rel for c in context_chunks(h)], None
+        # 다른 구역에 '서류'라는 말만 있어도 아래 fits가 참이 되므로 제출 서류 구역은 먼저 넣는다
+        new = [c for c in map(_railed, document_chunks(s["notice_ids"][0], s.get("question", ""))) if c["text"].strip()][:2]
         for it in detect_intents(s.get("question", "")):
             secs, kw = next((x[3], x[4]) for x in QA_INTENTS if x[0] == it)
             fits = lambda c: c["section"].split("@")[0] in secs and kw.search(c.get("text") or "")  # noqa: B023, E731
-            if len(new) == 2 or any(map(fits, [*have, *new])):
+            if len(new) >= 2 or any(map(fits, [*have, *new])):
                 continue
             pool = _intent_pool(s) if pool is None else pool
             cands = [c for c in pool if fits(c)]
@@ -1636,7 +1646,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                                             ("documents", "제출 서류", documents_excerpt, "제출 서류 목록을")):
                 if kind not in kinds:
                     continue
-                got = find([c for c in map(_railed, notice_chunks(nid)) if c["text"].strip()])
+                source = notice_chunks(nid) + (document_chunks(nid, s.get("question", "")) if kind == "documents" else [])
+                got = find([c for c in map(_railed, source) if c["text"].strip()])
                 line = f"· {label}(원문): {drop_order_lines(got[0])} [{got[1]['chunk_id']}]" if got else ""
                 if got and not relays_order(got[0]) and not qa_output_guard(line, {got[1]["chunk_id"]}, s.get("question", ""), verdicts):
                     lines.append(line)
@@ -1681,7 +1692,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         cands = [c for h in s.get("relevant", []) for c in context_chunks(h)]
         if scoped:
             cands += [h["chunk"] for h in s.get("hits", [])]
-            cands += [_railed(c) for nid in list(dict.fromkeys(s.get("notice_ids") or []))[:3] for c in notice_chunks(nid)]
+            cands += [_railed(c) for nid in list(dict.fromkeys(s.get("notice_ids") or []))[:3]
+                      for c in [*notice_chunks(nid), *document_chunks(nid, s.get("question", ""))]]
         seen, pool = set(), []
         screened = s.get("screened_chunks", {})
         for c in cands:
@@ -2092,7 +2104,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 """single 3차: 문장의 숫자(두 자리 이상이거나 소수)가 원문에 없으면 그 숫자들. 원문에 없는 금액·비율을 지어낸 문장을 거른다.
                 4차: 인용한 조각만이 아니라 이 질문에 넘긴 원문 전체와 대조한다(근거를 다른 조각으로 단 맞는 문장까지 빼던 부작용)."""
                 # 공고 이름의 숫자("2026년 …")는 대조하지 않는다: 이름을 밝힌 맞는 문장이 지어낸 숫자로 빠졌다(2026-12-29)
-                body = _norm_num_text(drop_titles(CITATION.sub(" ", normalize_citations(sent)), titles))
+                # 줄 앞의 목록 번호도 대조하지 않는다: "10. 신분증"부터 번호가 원문에 없다며 빠졌다(2027-01-01)
+                body = _norm_num_text(LIST_NO.sub("", drop_titles(CITATION.sub(" ", normalize_citations(sent)), titles)))
                 nums = [x for x in re.findall(r"\d+(?:\.\d+)?", body) if len(x.replace(".", "")) >= 2 or "." in x]
                 if not nums:
                     return []

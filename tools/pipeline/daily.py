@@ -643,8 +643,10 @@ def main(argv: list[str] | None = None) -> int:
         elif not prev_latest or not (CLEANED / prev_latest / "chunks.jsonl").exists():
             run.step("guard_scan", "skip", reason="앞 스냅숏이 없어 새 글을 가릴 수 없음")
         else:
-            run.sh("guard_scan", ["tools/scan_notice_orders.py", "--chunks", str(snap / "chunks.jsonl"), "--notices", str(snap / "notices.jsonl"),
-                                  "--previous", str(CLEANED / prev_latest / "chunks.jsonl"),
+            # 제출 서류 구역(documents.jsonl)은 앞 스냅숏에도 있을 때만 본다. 처음 생긴 날 전부를 새 글로 보면 몇 시간이 걸린다
+            names = ["chunks.jsonl"] + (["documents.jsonl"] if all((d / "documents.jsonl").exists() for d in (snap, CLEANED / prev_latest)) else [])
+            run.sh("guard_scan", ["tools/scan_notice_orders.py", "--chunks", *(str(snap / n) for n in names), "--notices", str(snap / "notices.jsonl"),
+                                  "--previous", *(str(CLEANED / prev_latest / n) for n in names),
                                   "--limit", os.environ.get("GUARD_SCAN_LIMIT") or "1500"], timeout=5400, fatal=False)
         if a.cleanup:
             run.step("cleanup", "ok", removed=cleanup(keep={snap.name, prev_latest or ""}))
