@@ -73,7 +73,7 @@ CARRY_TOP = 3  # 판정 → 공고 질의로 넘기는 공고 수
 
 # 라우팅 규칙 v0.2(2026-11-30, 라우팅 평가셋 data/eval/routing/v1 오류 분석으로 보완):
 # 공고 내용 말투 추가, '마감'은 날짜를 물을 때만, 용어 뜻 말투 추가, 개인 조건 말투(_PERSONAL) 추가.
-_QA = re.compile(r"신청\s*방법|접수\s*(방법|기간|처)|접수(해|하나|받)|어떻게\s*(신청|접수)|신청\S*\s*어떻게|어디(서|로|에)\s*(신청|접수|내|제출|연락|문의)|"
+_QA = re.compile(r"신청\s*방법|접수\s*(방법|기간|처)|접수(해|하나|받)|어떻게\s*(신청|접수)|신청\S*\s*어떻게|어디(서|로|에)\s*(신청|접수|내|제출|연락|문의|전화)|(온라인|방문)\s*접수(만|도)|신청\s*할\s*때\s*(뭐|무엇|뭘)|"
                  r"제출\s*서류|구비\s*서류|필요\s*서류|서류|준비(해야|할|물)|지원\s*(내용|금액|규모|한도|조건|기간)|뭘\s*(지원|줘)|무엇을\s*지원|"
                  r"며칠\s*까지|얼마|금액|자부담|부담금|선정\s*(절차|방법|기준)|평가\s*(기준|방법|항목)|발표\s*평가|면접|심사|일정|마감(?!\s*(안|전|되지|임박|된))|언제|"
                  r"문의|담당|연락(처|하면)|사업\s*기간|협약|모집\s*(인원|규모)|몇\s*(명|팀|곳|개사)\s*(뽑|선발|선정|모집)|뽑아|요약|정리해|중복\s*(지원|수혜|신청)|"
@@ -83,8 +83,10 @@ _QA = re.compile(r"신청\s*방법|접수\s*(방법|기간|처)|접수(해|하�
                  + HOW_CHOSEN + "|" + HOW_APPLY)
 _DEF = re.compile(r"(뜻|정의|의미|기준)(이|가|은|는)?\s*(뭐|무엇|어떻게)|(뜻|정의|의미)\s*(좀\s*)?(알려|설명)|(이|가)?란\s*(무엇|뭐)|이란\??$|"
                   r"뭐야\??$|무엇인가요|(이|가)\s*뭐(야|고|지|예요|에요)|(을|를)\s*말해|말하는\s*(거|건|것)|차이(가|는)?\s*(뭐|무엇)|(뭐가|무엇이|뭐)\s*(달라|다른가|다르)|다른\s*점")  # 12-21: "A랑 B는 뭐가 달라?"
-_ELIG = re.compile(r"신청\s*(할|가능|해도)|(지원|참여)\s*가능|자격|대상(인가|이야|이에요|일까)|해당(하|돼|되)|맞는\s*(공고|사업)|어떤\s*(공고|사업|지원)|"
+_ELIG = re.compile(r"신청\s*(할|가능|해도)|(지원|참여)\s*가능|자격|대상(인가|인지|이야|이에요|일까)|해당(하|돼|되)|맞는\s*(공고|사업)|어떤\s*(공고|사업|지원)|"
                    r"받을\s*수|지원할\s*수|될까|되나요|가능할까|가능한가")
+# '되나요'·'받을 수'가 있어도 자격이 아니라 공고 내용을 묻는 말(2026-12-31): "협약 기간이 어떻게 되나요", "어디로 전화하면 되나요", "온라인 접수만 되나요", "신청할 때 뭐 내야 돼요"
+_NOT_ELIG = re.compile(r"(?:어떻게|어디\S{0,2}|언제\S{0,2}|며칠\S{0,2}|얼마\S{0,2}|몇\s*\S{1,3})\s*[^.?!\n]{0,12}?(?:되나요|될까)|(?:온라인|방문|우편|메일|현장)\s*(?:접수)?(?:만|도|으로|로)?\s*(?:되나요|될까)|신청\s*할\s*때|혜택\S{0,2}\s*받을\s*수")
 # 사용자 자신의 조건을 말하며 되는지 묻는 말투(공고를 지목했을 때 판정으로 보낼 근거). 내용 질문("중복 지원 돼?")과 가르려고 따로 둔다.
 _PERSONAL = re.compile(r"(인데|이고|라서|이라|없는데|있는데)\s*(돼|되|가능|괜찮)|나(한테|는|도)\s|^나\s|우리\s*(회사|기업|가게)|내\s*(상황|조건|회사|사업)|"
                        r"제가\s|저(는|도|한테|희)\s|^저\s|제\s*(조건|회사|사업)|"  # v0.2b: 존댓말 1인칭(나·내와 같은 뜻)
@@ -398,7 +400,7 @@ def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_ter
         return ["profile"], "MY_PROFILE", "입력해 둔 내 조건을 묻는 질문(판정하지 않음)"
     # 지목한 공고가 무엇을 주는지 묻는 말의 '받을 수 있'은 자격 질문이 아니다. 자기 조건을 말하면(_PERSONAL) 판정도 함께 한다
     support = bool(notice_id and SUPPORT_ASK.search(q))
-    asks_elig = bool(_ELIG.search(SUPPORT_ASK.sub(" ", q) if support else q)) or bool(_PERSONAL.search(q))
+    asks_elig = bool(_ELIG.search(_NOT_ELIG.sub(" ", SUPPORT_ASK.sub(" ", q) if support else q))) or bool(_PERSONAL.search(q))
     qa, elig = support or bool(_QA.search(q)) or bool(_REQ_ASK.search(q)), asks_elig or _has_profile(profile)
     if _GRAPH.search(q) and not _PERSONAL.search(q):  # G2: 관계·조합 조회는 그래프. 내용도 물으면 찾은 공고로 공고 질의를 잇는다(G3(a))
         if _QA.search(q):
@@ -422,6 +424,8 @@ def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_ter
         # 용어 뜻만 물으면 정의만. 판정·내용도 같이 물으면 그 계획 뒤에 정의를 붙인다(v0.2)
         rest = q[:span[0]] + " " + q[span[1]:]
         r_qa, r_elig = bool(_QA.search(rest)), bool(_ELIG.search(rest)) or bool(_PERSONAL.search(rest))
+        if not r_elig and _FIND.search(rest):  # "벤처기업이 뭐야? 벤처기업 대상 사업도 찾아줘": 뜻만 답하고 찾기를 빠뜨리지 않는다(2026-12-31)
+            r_elig, r_qa = _has_profile(profile), r_qa or not _has_profile(profile)
         if not (r_qa or r_elig):
             return ["definition"], "DEFINITION", "법령 용어의 뜻을 묻는 질문"
         plan = (["eligibility"] if r_elig else []) + (["notice_qa"] if r_qa else [])

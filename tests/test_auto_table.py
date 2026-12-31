@@ -714,14 +714,18 @@ def test_own_product_wording_is_not_an_industry(quote):
 def test_registration_date_is_years_in_business(quote):
     t, text = table([BUSAN, c("other", quote)]), f"부산광역시 소재 {quote}"
     assert verdict(text, t, business_age_years=3) == "미충족"
-    assert verdict(text, t, business_age_years=0.2) == "기본충족"
+    assert verdict(text, t, business_age_years=0.2) == "확인필요"  # 업력은 반년 단위로 적으므로 경계에서는 정하지 않는다(2026-12-31)
+    assert verdict(text, t, business_age_years=None, business_start_date="2026-08-01") == "기본충족"
+    assert verdict(text, t, business_age_years=None, business_start_date="2015-03-01") == "미충족"
     assert verdict(text, t, business_age_years=None) != "미충족"
 
 
 def test_opened_before_a_date():
     q = "개업연월일이 2026년 8월 31일 이전(당일 포함)인 사업자"
     t, text = table([BUSAN, c("other", q)]), f"부산광역시 소재 {q}"
-    assert verdict(text, t, business_age_years=0.1) == "미충족"
+    assert verdict(text, t, business_age_years=0) == "확인필요"  # 8월 1일에 연 가게도 업력 0으로 적는다
+    assert verdict(text, t, business_age_years=None, business_start_date="2026-08-01") == "기본충족"
+    assert verdict(text, t, business_age_years=None, business_start_date="2026-09-02") == "미충족"
     assert verdict(text, t, business_age_years=3) == "기본충족"
 
 
@@ -825,3 +829,59 @@ def test_company_size_in_a_wish_is_not_added_twice_or_across_tracks():
     assert at._sized(done) == done
     two = at._sized(table([], [[c("other", q, when="future_or_wish")], [c("company_type", "중견기업", ["중견기업"])]]))
     assert not two["common"] and [len(t["conditions"]) for t in two["tracks"]] == [2, 1]
+
+
+# ---------- 동료 PR 검토에서 나온 틀린 판정(2026-12-31) ----------
+def test_cap_followed_by_another_cap_for_some_trades_only_asks():
+    text = "부산광역시 소재 상시근로자 5인 미만(제조, 건설, 운수, 광업 10인 미만) 소상공인"
+    t = table([BUSAN, c("company_type", "소상공인", ["소상공인"]), {**c("employees", "상시근로자 5인 미만", high=5), "max_include": False}])
+    assert verdict(text, t, employees=7, industry_sectors=["제조업"], business_types=["소상공인"]) == "확인필요"
+
+
+@pytest.mark.parametrize("tail", ["(단, 50인 이상도 신청 가능)", ". 50인 이상 기업도 신청 가능"])
+def test_cap_with_an_open_exception_only_asks(tail):
+    q = "상시근로자 50인 미만 기업"
+    assert verdict(f"부산광역시 소재 {q}{tail}", table([BUSAN, {**c("employees", q, high=50), "max_include": False}]), employees=60) == "확인필요"
+
+
+def test_plain_cap_still_refuses():
+    q = "상시근로자 50인 미만 기업"
+    assert verdict(f"부산광역시 소재 {q}. 기타 문의는 담당자에게", table([BUSAN, {**c("employees", q, high=50), "max_include": False}]), employees=60) == "미충족"
+
+
+@pytest.mark.parametrize("quote", ["통상변화대응지원 기업으로 지정된 기업", "TOPS 프로그램 1단계에 선정된 소상공인", "혁신금융서비스 지정기업"])
+def test_designated_firms_only_asks(quote):
+    assert verdict(f"부산광역시 소재 {quote}", table([BUSAN, c("other", quote)])) == "확인필요"
+
+
+def test_conglomerate_wording_is_not_a_designation():
+    q = "상호출자제한기업집단 관계회사로 지정된 중소기업"
+    assert at.PICKED.search(q) is None and at.PICKED.search("미지정 기업") is None
+
+
+def test_ten_person_rule_does_not_cover_a_restaurant():
+    a, b = "광업·제조업·건설업·운수업 10명 미만", "그 밖의 업종 5명 미만"
+    t = table([BUSAN, c("company_type", "소상공인", ["소상공인"])], [[{**c("employees", a, high=10), "max_include": False}], [{**c("employees", b, high=5), "max_include": False}]])
+    text = f"부산광역시 소재 소상공인. {a}, {b}"
+    kw = {"business_types": ["소상공인"], "employees": 7}
+    assert verdict(text, t, industry_sectors=["음식점·외식"], **kw) == "확인필요"
+    assert verdict(text, t, industry_sectors=["제조업"], **kw) == "충족"
+    assert verdict(text, t, industry_sectors=["음식점·외식"], **{**kw, "employees": 3}) == "충족"
+
+
+@pytest.mark.parametrize("quote", ["전시품목 : 화장품, 네일, 헤어, 기타", "전략품목 : 화장품, 식품, 생활소비재 등", "지역경제 발전에 기여한 식품 제조기업"])
+def test_trade_words_are_checked_before_early_exits(quote):
+    assert verdict(f"부산광역시 소재 {quote}", table([BUSAN, c("other", quote)]), industry_sectors=["건설·건축"]) == "확인필요"
+
+
+def test_award_word_inside_another_word():
+    assert at.AWARD.search("공유공장 입주기업 모집") is None and at.AWARD.search("무역의 날 유공 포상") is not None
+
+
+def test_moved_registration_is_not_an_opening_date():
+    assert at.opened("2025. 1. 1. 이후 사업자등록 소재지를 부산으로 이전한 기업", date(2026, 12, 24)) is None
+
+
+def test_plant_in_a_bonus_line_does_not_open_the_region():
+    text = "부산광역시에 사업장을 둔 소상공인. 관내 공장등록증을 제출한 제조업체는 우대"
+    assert verdict(text, table([c("region", "부산광역시에 사업장을 둔", ["부산광역시"])]), "서울특별시") == "미충족"

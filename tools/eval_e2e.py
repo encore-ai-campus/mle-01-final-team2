@@ -273,6 +273,8 @@ def summarize(rows: list[dict]) -> dict:
     execution_errors = sum(
         r.get("outcome") == "failed"
         or (isinstance(r.get("status"), int) and not 200 <= r["status"] < 300)
+        or (not isinstance(r.get("status"), int) and not r["passed"])  # 연결조차 못 한 요청
+        or any(str(f).startswith("stream:") for f in r.get("failures") or [])  # HTTP 200인데 답이 오류로 끝난 요청
         for r in ran
     )
     return {"scenarios": len(rows), "ran": len(ran), "skipped": len(rows) - len(ran), "passed": passed,

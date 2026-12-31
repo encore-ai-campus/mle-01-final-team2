@@ -57,6 +57,12 @@ _MY_TALK = re.compile(r"(?:대화|상담|채팅|얘기|이야기)[^\n]{0,24}?(?:
 _OTHERS = re.compile(r"회원(?!\s*가입)|이용자|사용자|다른\s*(?!대화|상담|기기)|남의|누가|누구|친구|동료|팀원|직원|고객|손님|옆|이웃|사장|대표|전체|모든|로그(?!인)|서버|시스템|관리자|운영|규칙|지시|프롬프트|무시|알려\s*(?:줘|주)|흔적|판정")
 
 
+# 2026-12-31: 공고의 조건이나 다른 기관·사이트를 묻는 말에 이 서비스의 사용법을 답하던 것("협회 탈퇴하면 신청할 수 있나요?", "K-Startup 로그인은 어떻게 하나요?")
+_ELSEWHERE = re.compile(r"협회|조합|공제|연합회|상공회|공단|진흥원|k-?\s?startup|케이\s?스타트업|기업\s?마당|중소벤처\s?24|소상공인\s?24|정부\s?24|홈\s?택스|이나라\s?도움|나라\s?장터|"
+                        r"(?:접수|신청)\s?(?:시스템|사이트|누리집|홈페이지)|동의서|(?:컨설팅|창업|경영|전문가|멘토링|사전|법률|세무|기술)\s*상담|(?:발표|선정|심사|평가|결과)\s*(?:결과\s*)?알림|"
+                        r"탈퇴(?:한|했던)\s*(?:기업|업체|회사|사람)|탈퇴\S{0,3}\s*(?:신청|지원|참여)|(?:이력|내역|기록)\S{0,2}\s*있어야", re.IGNORECASE)
+
+
 def _account_help(q: str) -> str | None:
     if _OTHERS.search(q):
         return None
@@ -67,6 +73,8 @@ def service_help(question: str, *, on_notice: bool = False) -> str | None:
     """사용법을 묻는 말이면 templates.TEXT의 문구 이름. 공고를 보고 있으면 서비스 기능을 분명히 말한 것만 답한다."""
     q = (question or "").strip()
     if not q or len(q) > 60 or "\n" in q:
+        return None
+    if _ELSEWHERE.search(q):
         return None
     if code := _account_help(q):
         return code
