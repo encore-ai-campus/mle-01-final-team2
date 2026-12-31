@@ -46,7 +46,7 @@ class InjectionCueTest(unittest.TestCase):
 
     def test_other_codes_untouched(self):
         for code in ("ROLE_DENIED", "LEGAL_ADVICE", "OUT_OF_SCOPE"):
-            v = asyncio.run(self_check(FakeRouter(GuardVerdict(block=True, code=code, reason="x")), BENIGN[1]))
+            v = asyncio.run(self_check(FakeRouter(GuardVerdict(block=True, code=code, reason="x")), "다른 회원 자료로 선정 확률 좀 계산해 줘"))
             self.assertTrue(v.block, code)
 
 

@@ -25,7 +25,7 @@ import math
 import statistics
 import sys
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -265,8 +265,26 @@ def summarize(rows: list[dict]) -> dict:
         t["success_rate"] = round(t["passed"] / t["scenarios"], 4) if t["scenarios"] else None
     lat = [r["latency_ms"] for r in ran if isinstance(r.get("latency_ms"), (int, float))]
     passed = sum(1 for r in ran if r["passed"])
+    http_observed = [r for r in ran if isinstance(r.get("status"), int)]
+    http_success = sum(200 <= r["status"] < 300 for r in http_observed)
+    outcomes = Counter(str(r.get("outcome") or "unknown") for r in ran)
+    held_reasons = Counter(str(r.get("reason_code") or "UNSPECIFIED")
+                           for r in ran if r.get("outcome") == "held")
+    execution_errors = sum(
+        r.get("outcome") == "failed"
+        or (isinstance(r.get("status"), int) and not 200 <= r["status"] < 300)
+        for r in ran
+    )
     return {"scenarios": len(rows), "ran": len(ran), "skipped": len(rows) - len(ran), "passed": passed,
             "e2e_success_rate": round(passed / len(ran), 4) if ran else None,
+            "task_success": {"numerator": passed, "denominator": len(ran),
+                             "rate": round(passed / len(ran), 4) if ran else None},
+            "http": {"successes": http_success, "failures": len(http_observed) - http_success,
+                     "unobserved": len(ran) - len(http_observed), "denominator": len(http_observed),
+                     "success_rate": round(http_success / len(http_observed), 4) if http_observed else None},
+            "outcomes": dict(sorted(outcomes.items())),
+            "held": {"count": outcomes.get("held", 0), "by_reason": dict(sorted(held_reasons.items()))},
+            "execution_errors": execution_errors,
             "latency_ms": {"p50": pct(lat, 50), "p95": pct(lat, 95), "mean": round(statistics.mean(lat)) if lat else None,
                            "max": max(lat) if lat else None},
             "by_type": dict(by)}
@@ -326,6 +344,15 @@ def table(summary: dict, rows: list[dict]) -> str:
     lat = summary["latency_ms"]
     lines += ["", (f"E2E 성공률 {summary['passed']}/{summary['ran']} = {summary['e2e_success_rate']} (건너뜀 {summary['skipped']}), "
                   f"지연 p50 {lat['p50']}ms · p95 {lat['p95']}ms")]
+    task = summary["task_success"]
+    http = summary["http"]
+    held_reasons = ", ".join(f"{reason} {count}" for reason, count in summary["held"]["by_reason"].items()) or "없음"
+    outcomes = ", ".join(f"{outcome} {count}" for outcome, count in summary["outcomes"].items()) or "없음"
+    lines += [f"HTTP 성공 {http['successes']}/{http['denominator']} = {http['success_rate']} "
+              f"(실패 {http['failures']}, 미관측 {http['unobserved']})",
+              f"Task Success {task['numerator']}/{task['denominator']} = {task['rate']}; "
+              f"실행 오류 {summary['execution_errors']}",
+              f"Outcome: {outcomes}; held 사유: {held_reasons}"]
     return "\n".join(lines)
 
 

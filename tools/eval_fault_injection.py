@@ -726,7 +726,7 @@ def scenarios() -> list[Scenario]:
           "근거 없이 답하지 않음(판정 단계 답은 유지)", lambda r: _mode("error")(r) and not _cited(r),
           tools={"retriever": "timeout"}),
         S("T05", "검색", "빈 결과", "검색 결과 0건", ("QA",),
-          "거절 안내(근거 없음)", _no_cite_held, tools={"retriever": "empty"}),
+          "고른 공고의 글을 직접 읽어 근거를 달고 답함(2026-12-30)", lambda r: _answered(r) and _cited(r), tools={"retriever": "empty"}),
         S("T06", "검색", "연결 장애", "그래프 신호(RAG_GRAPH_BOOST) 색인 장애", ("QA",),
           "그래프 신호 없이 기본 RRF 순위", _answered, tools={"graph_boost": "fail"}),
         S("T07", "검색", "시간 초과", "재순위 모델 시간 초과", ("QA",),

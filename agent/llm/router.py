@@ -23,6 +23,8 @@ from __future__ import annotations
 
 import asyncio
 import contextvars
+import json
+import logging
 import math
 import os
 import time
@@ -59,6 +61,39 @@ BUDGET_MARGIN_S = 0.05
 # 멈춘 서버 확인(_watched). 부하가 몰린 순간의 헛판정을 줄이려고 두 번 연달아 실패해야 멈춘 것으로 본다
 STALL_PROBES = 2
 STALL_PROBE_TIMEOUT_S = 2.5
+_CALL_TRACE_LOG = logging.getLogger("jiwongak.llm.call_trace")
+_CALL_TRACE: contextvars.ContextVar[dict[str, str] | None] = contextvars.ContextVar(
+    "jiwongak_llm_call_trace", default=None
+)
+
+
+def llm_call_trace_enabled() -> bool:
+    """Return whether metadata-only call tracing is explicitly enabled."""
+    return (os.getenv("LLM_CALL_TRACE_ENABLED") or "0").strip() == "1"
+
+
+@contextmanager
+def llm_call_context(*, purpose: str, agent: str, call_site: str):
+    """Attach fixed, non-content labels to one LLM call."""
+    if not llm_call_trace_enabled():
+        yield
+        return
+    token = _CALL_TRACE.set({"purpose": purpose, "agent": agent, "call_site": call_site})
+    try:
+        yield
+    finally:
+        _CALL_TRACE.reset(token)
+
+
+def log_chat_timing(*, run_id: str | None, first_sse_event_ms: float | None,
+                    handoff_wait_ms: float | None, event_count: int) -> None:
+    """Emit an allowlisted request timing record without request content."""
+    if not llm_call_trace_enabled():
+        return
+    record = {"event": "chat_timing", "run_id": run_id,
+              "first_sse_event_ms": first_sse_event_ms,
+              "handoff_wait_ms": handoff_wait_ms, "event_count": event_count}
+    _CALL_TRACE_LOG.info("llm_call_trace %s", json.dumps(record, separators=(",", ":"), sort_keys=True))
 
 
 class BudgetExhausted(Exception):
@@ -110,7 +145,16 @@ def capture_llm_metrics(run_id: str | None = None, case_id: str | None = None, *
     """Capture router calls for one service run; ContextVar isolates concurrent requests.
 
     share_bad_output=False: 재기만 한다(형식 오류를 요청 안에서 이어 세지 않아 모델 고르는 방식이 그대로다)."""
-    metrics: dict[str, Any] = {"run_id": run_id, "case_id": case_id, "logical_calls": []}
+    trace_enabled = llm_call_trace_enabled()
+    metrics: dict[str, Any] = {"run_id": run_id, "case_id": case_id, "logical_calls": [],
+                              "_call_trace_enabled": trace_enabled}
+    if trace_enabled:
+        try:
+            trace_run_id = uuid.UUID(str(run_id)).hex if run_id else uuid.uuid4().hex
+        except (ValueError, TypeError):
+            trace_run_id = uuid.uuid4().hex
+        metrics.update({"_trace_started": time.perf_counter(), "_call_seq": 0,
+                        "_trace_run_id": trace_run_id})
     if share_bad_output:
         metrics |= {"_bad_output": {}, "_good_output": set(), "_bad_lock": asyncio.Lock()}
     token = _LLM_METRICS.set(metrics)
@@ -127,6 +171,15 @@ def _metric_call(role: str, kind: str, started: float) -> dict[str, Any] | None:
     call = {"call_id": uuid.uuid4().hex, "role": role, "kind": kind, "provider_attempts": [],
             "provider": None, "fallback_count": 0, "retry_count": 0, "elapsed_ms": None,
             "prompt_tokens": None, "completion_tokens": None, "total_tokens": None}
+    if metrics.get("_call_trace_enabled"):
+        metrics["_call_seq"] += 1
+        call.update({"_call_seq": metrics["_call_seq"], "_purpose": None, "_agent": None,
+                     "_call_site": None, "_model": None, "_status": "running",
+                     "_first_output_ms": None})
+        labels = _CALL_TRACE.get()
+        if labels is not None:
+            call.update({"_purpose": labels["purpose"], "_agent": labels["agent"],
+                         "_call_site": labels["call_site"]})
     call["_started"] = call["_t0"] = started
     metrics["logical_calls"].append(call)
     return call
@@ -134,7 +187,10 @@ def _metric_call(role: str, kind: str, started: float) -> dict[str, Any] | None:
 
 def _finish_metric(call: dict[str, Any] | None, *, provider: str | None = None,
                    tried: list[str] | None = None, usage: Mapping[str, Any] | None = None,
-                   started: float | None = None) -> None:
+                   started: float | None = None, status: str | None = None,
+                   error_type: str | None = None,
+                   model: str | None = None,
+                   attempt_details: list[dict[str, Any]] | None = None) -> None:
     if call is None:
         return
     call["_t1"] = time.perf_counter()
@@ -154,6 +210,47 @@ def _finish_metric(call: dict[str, Any] | None, *, provider: str | None = None,
             elif type(value) is float and math.isfinite(value) and value >= 0:
                 call[key] = int(value)
     call.pop("_started", None)
+    if "_status" in call:
+        call["_status"] = status or ("success" if provider else "failed")
+        call["_model"] = model
+        call["_error_type"] = error_type
+        if attempt_details is not None:
+            call["_attempt_details"] = attempt_details
+        metrics = _LLM_METRICS.get()
+        run_id = metrics.get("_trace_run_id") if metrics else None
+        record = {"event": "llm_call", "run_id": run_id,
+                  "call_seq": call.get("_call_seq"), "call_id": call["call_id"],
+                  "purpose": call.get("_purpose"), "agent": call.get("_agent"),
+                  "call_site": call.get("_call_site"), "role": call["role"],
+                  "kind": call["kind"], "model": call.get("_model"),
+                  "provider": provider, "status": call["_status"],
+                  "error_type": call.get("_error_type"), "elapsed_ms": call["elapsed_ms"],
+                  "first_output_ms": call.get("_first_output_ms"),
+                  "fallback_count": call["fallback_count"], "retry_count": call["retry_count"],
+                  "provider_attempts": call.get("_attempt_details", []),
+                  "token_usage": {key: call.get(key) for key in
+                                  ("prompt_tokens", "completion_tokens", "total_tokens")}}
+        _CALL_TRACE_LOG.info("llm_call_trace %s", json.dumps(record, separators=(",", ":"), sort_keys=True))
+
+
+def _mark_first_output(call: dict[str, Any] | None) -> None:
+    if call is None or "_first_output_ms" not in call or call["_first_output_ms"] is not None:
+        return
+    started = call.get("_t0")
+    if started is not None:
+        call["_first_output_ms"] = round((time.perf_counter() - started) * 1000, 2)
+
+
+def _trace_status(provider: str | None, attempts: list[dict[str, Any]]) -> tuple[str, str | None]:
+    if provider is not None:
+        return "success", None
+    last = str(attempts[-1].get("status", "")) if attempts else ""
+    lowered = last.lower()
+    if "cancel" in lowered:
+        return "cancelled", last or None
+    if "timeout" in lowered:
+        return "timeout", last
+    return ("failed", last) if attempts else ("degraded", None)
 
 
 def _busy_ms(calls: list[dict[str, Any]]) -> dict[str, float]:
@@ -246,8 +343,17 @@ class StreamHandle:
                     finally:
                         obs.end()
             finally:
+                trace_status = ("degraded" if self.degraded else "success") if failed is None else (
+                    "cancelled" if failed in {"CancelledError", "Cancelled"} else
+                    "timeout" if "Timeout" in failed or "timeout" in failed.lower() else "failed")
+                details = self._metric_call.get("_attempt_details") if self._metric_call is not None else None
+                if details:
+                    details[-1]["status"] = trace_status
                 _finish_metric(self._metric_call, provider=None if self.degraded else self.provider,
-                               tried=self.tried, usage=self.usage, started=self._metric_started)
+                               tried=self.tried, usage=self.usage, started=self._metric_started,
+                               status=trace_status, error_type=failed,
+                               model=self._metric_call.get("_model") if self._metric_call else None,
+                               attempt_details=details)
 
     async def tokens(self) -> AsyncIterator[str]:
         if self._closed or self._started:
@@ -257,10 +363,12 @@ class StreamHandle:
         try:
             if self._first is not None:
                 self._chunks += 1
+                _mark_first_output(self._metric_call)
                 yield self._first
             if self._rest is not None:
                 async for t in self._rest:
                     self._chunks += 1
+                    _mark_first_output(self._metric_call)
                     yield t
                     if self._closed:
                         return
@@ -473,7 +581,9 @@ class LLMRouter:
         metric = _metric_call(role, "generate", metric_started)
         tried: list[str] = []
         attempts: list[dict[str, Any]] = []
+        trace_attempts: list[dict[str, Any]] = []
         provider = None
+        model = None
         request = _LLM_METRICS.get() if schema is not None else None
         if request is not None and "_bad_output" not in request:
             request = None  # 재기만 하는 묶음
@@ -507,17 +617,21 @@ class LLMRouter:
                     tried.append(p.name)
                     attempt_started = time.perf_counter() if metric is not None else 0.0
                     status = "success"
+                    trace_status = "success"
                     try:
                         c = await self._bounded(self._watched(p, p.generate(messages, schema)))
                     except BudgetExhausted:  # 상한으로 끊음: 서버 실패로 세지 않는다
                         status = "budget_exhausted"
+                        trace_status = "budget_exhausted"
                         continue
                     except (ProviderUnavailable, TimeoutError) as e:
                         status = self._unavailable(p, lease, e)
+                        trace_status = type(e).__name__
                         last_err = e if isinstance(e, LLMError) else None
                         continue
                     except LLMOutputError as e:
                         status = "output_error"
+                        trace_status = "output_error"
                         self._ok(p.name, lease)
                         bad[p.name] = bad.get(p.name, 0) + 1
                         good.discard(p.name)
@@ -528,13 +642,16 @@ class LLMRouter:
                         raise
                     except LLMError as e:  # 기타 4xx(요청 형식·길이 초과): 요청 탓일 수 있어 차단기에는 세지 않고 다음 provider로
                         status = "request_error"
+                        trace_status = type(e).__name__
                         last_err = e
                         continue
                     except BaseException as e:
                         status = type(e).__name__
+                        trace_status = type(e).__name__
                         raise
                     else:
-                        provider, usage = p.name, c.usage
+                        provider, model, usage = p.name, c.model, c.usage
+                        _mark_first_output(metric)
                         self._ok(p.name, lease)
                         self._host_ok(p)
                         if schema is not None:
@@ -549,15 +666,19 @@ class LLMRouter:
                         if locked:
                             request["_bad_lock"].release()
                         if metric is not None:
+                            elapsed = round((time.perf_counter() - attempt_started) * 1000, 2)
                             attempts.append({"provider": p.name, "attempt": len(attempts) + 1,
-                                             "elapsed_ms": round((time.perf_counter() - attempt_started) * 1000, 2),
-                                             "status": status})
+                                             "elapsed_ms": elapsed, "status": status})
+                            trace_attempts.append({"provider": p.name, "attempt": len(trace_attempts) + 1,
+                                                   "elapsed_ms": elapsed, "status": trace_status})
                 g.update(level="ERROR", status_message="AllProvidersFailed", metadata={"tried": tried})
                 if bad_error is not None:
                     raise bad_error
                 raise AllProvidersFailed(f"{role}: 시도 {tried or '없음'}") from last_err
         finally:
-            _finish_metric(metric, provider=provider, tried=tried, usage=usage, started=metric_started)
+            status, error_type = _trace_status(provider, trace_attempts)
+            _finish_metric(metric, provider=provider, tried=tried, usage=usage, started=metric_started,
+                           status=status, error_type=error_type, model=model, attempt_details=trace_attempts)
             if metric is not None:
                 metric["provider_attempts"] = attempts
 
@@ -566,15 +687,23 @@ class LLMRouter:
         metric_started = time.perf_counter()
         metric = _metric_call(role, "stream", metric_started)
         tried: list[str] = []
+        attempt_details: list[dict[str, Any]] = []
         try:
-            h = await self._open_stream(role, messages, tried=tried, skip=skip)
-        except BaseException:
-            _finish_metric(metric, tried=tried, started=metric_started)
+            h = await self._open_stream(role, messages, tried=tried, skip=skip,
+                                        attempt_details=attempt_details)
+        except BaseException as e:
+            status, error_type = _trace_status(None, attempt_details)
+            if isinstance(e, asyncio.CancelledError):
+                status, error_type = "cancelled", type(e).__name__
+            _finish_metric(metric, tried=tried, started=metric_started, status=status,
+                           error_type=error_type or type(e).__name__, attempt_details=attempt_details)
             raise
         h._metric_call, h._metric_started = metric, metric_started
+        model = getattr(self.providers.get(h.provider), "model", None)
         if metric is not None:
-            metric["provider_attempts"] = [{"provider": item, "attempt": i + 1, "status": "opened"}
-                                           for i, item in enumerate(h.tried)]
+            metric["_model"] = model
+            metric["_attempt_details"] = attempt_details
+            metric["provider_attempts"] = attempt_details
         from agent.observability import get_observer
 
         try:
@@ -593,9 +722,12 @@ class LLMRouter:
         return h
 
     async def _open_stream(self, role: str, messages: list[Message], *,
-                           tried: list[str] | None = None, skip: set[str] | frozenset[str] = frozenset()) -> StreamHandle:
+                           tried: list[str] | None = None, skip: set[str] | frozenset[str] = frozenset(),
+                           attempt_details: list[dict[str, Any]] | None = None) -> StreamHandle:
         if tried is None:
             tried = []
+        if attempt_details is None:
+            attempt_details = []
         for depth, p in enumerate(self.chain(role)):
             if p.name in skip or not self._budget_left(p):
                 continue
@@ -604,7 +736,12 @@ class LLMRouter:
                 self._host_release(host_probe)
                 continue
             tried.append(p.name)
+            attempt = {"provider": p.name, "attempt": len(attempt_details) + 1,
+                       "status": "starting", "elapsed_ms": None}
+            attempt_details.append(attempt)
+            attempt_started = time.perf_counter()
             if p.kind == "template":
+                attempt.update(status="degraded", elapsed_ms=round((time.perf_counter() - attempt_started) * 1000, 2))
                 self._release(lease)
                 return StreamHandle(provider=p.name, fallback_depth=depth, degraded=True, tried=tried)
             usage: dict[str, int] = {}
@@ -614,10 +751,12 @@ class LLMRouter:
                 it = p.stream(messages, usage).__aiter__()
                 first = await self._bounded(self._watched(p, _first_token(it)))  # 상한은 첫 토큰까지만. 그 뒤의 생성은 끊지 않는다
                 if first is None:
+                    attempt["status"] = "empty_stream"
                     self._fail(p.name, lease)
                     continue
                 self._host_ok(p)  # 첫 토큰이 왔으면 호스트는 살아 있다(회복 시도 성공)
                 name = p.name
+                attempt.update(status="opened", elapsed_ms=round((time.perf_counter() - attempt_started) * 1000, 2))
                 handle = StreamHandle(provider=name, fallback_depth=depth, degraded=False, tried=tried,
                                       usage=usage, _first=first, _rest=it,
                                       _on_ok=lambda n=name, b=lease: self._ok(n, b),
@@ -626,12 +765,15 @@ class LLMRouter:
                 transferred = True
                 return handle
             except BudgetExhausted:  # 상한으로 끊음: 서버 실패로 세지 않는다
-                pass
+                attempt["status"] = "budget_exhausted"
             except (ProviderUnavailable, TimeoutError) as e:
+                attempt["status"] = type(e).__name__
                 self._unavailable(p, lease, e)
             except LLMError:  # 기타 4xx: 첫 토큰 전이므로 다음 provider로 넘긴다(차단기에는 세지 않음)
-                pass
+                attempt["status"] = "LLMError"
             finally:
+                if attempt["elapsed_ms"] is None:
+                    attempt["elapsed_ms"] = round((time.perf_counter() - attempt_started) * 1000, 2)
                 self._host_release(host_probe)
                 if not transferred:
                     try:

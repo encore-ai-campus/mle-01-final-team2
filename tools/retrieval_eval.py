@@ -50,6 +50,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))
+if __package__:
+    from .retrieval_artifacts import commit_sha, file_identity
+else:
+    from retrieval_artifacts import commit_sha, file_identity
 
 OUT = ROOT / "data/eval/retrieval/v1"
 AS_OF = "2026-11-29"
@@ -152,32 +156,52 @@ class Retrievers:
         dense = DenseIndex.load(cfg.index_path)
         self.hybrid = HybridRetriever(engine.chunks, engine.bm25, dense, Embedder(cfg) if key and dense is not None else None)
         self.by_chunk = {c["chunk_id"]: c for c in engine.chunks}
+        self.last_execution: dict = {}
         from agent.rag.rerank import from_env as reranker_from_env
         self.reranker = reranker_from_env()  # RERANKER_MODEL이 없거나 로컬 모델이 없으면 None(내려받지 않는다)
 
     def bm25(self, q: str, allowed: set[str] | None = None, top: int = 200):
+        self.last_execution = {"search_mode": "bm25", "fallback_status": "not_applicable"}
         return self.e.bm25.search(q, allowed if allowed is not None else self.open, top=top)
 
     def dense(self, q: str, allowed: set[str] | None = None, top: int = 200):
         if not self.hybrid.dense_ready:
+            self.last_execution = {"search_mode": "unavailable", "fallback_status": "dense_unavailable"}
             return []
         qv = self.hybrid._qvec(q)
         if qv is None:
+            self.last_execution = {"search_mode": "unavailable", "fallback_status": "query_embedding_unavailable"}
             return []
+        self.last_execution = {"search_mode": "dense", "fallback_status": "none"}
         ok_ids = allowed if allowed is not None else self.open
         res = self.hybrid.dense.search(qv, lambda cid: (c := self.by_chunk.get(cid)) is not None and c["notice_id"] in ok_ids, top=top)
         return [(s, self.by_chunk[cid]) for cid, s in res]
 
     def rrf(self, q: str, allowed: set[str] | None = None, top: int = 200):
-        return self.hybrid.search(q, allowed if allowed is not None else self.open, top=top)
+        result = self.hybrid.search_detailed(q, allowed if allowed is not None else self.open, top=top)
+        mode = result.get("mode", "unobserved")
+        self.last_execution = {"search_mode": mode,
+                               "fallback_status": "bm25_fallback" if mode == "bm25" else "none",
+                               "dense_error": result.get("dense_error"),
+                               "graph_applied": result.get("graph_applied", False)}
+        return [(h["score"], h["chunk"]) for h in result.get("hits", [])]
 
     def rrf_rerank(self, q: str, allowed: set[str] | None = None, top: int = 200):
         """rrf 상위 RERANK_POOL 청크를 리랭커로 다시 정렬한 뒤, 그 아래는 rrf 순서 그대로 잇는다. 리랭커가 없으면 rrf와 같다."""
         from agent.rag.rerank import RERANK_POOL, rerank_hits
-        hits = self.hybrid.search_detailed(q, allowed if allowed is not None else self.open, top)["hits"]
+        result = self.hybrid.search_detailed(q, allowed if allowed is not None else self.open, top)
+        hits = result["hits"]
+        mode = result.get("mode", "unobserved")
         if self.reranker is None:
+            self.last_execution = {"search_mode": mode,
+                                   "fallback_status": "bm25_fallback" if mode == "bm25" else "none",
+                                   "reranker_status": "not_configured"}
             return [(h["score"], h["chunk"]) for h in hits]
         head = rerank_hits(self.reranker, q, hits[:RERANK_POOL], RERANK_POOL)
+        rerank_status = "scored" if head and all("rerank" in row for row in head) else ("fallback" if head else "empty_pool")
+        self.last_execution = {"search_mode": mode,
+                               "fallback_status": "bm25_fallback" if mode == "bm25" else "none",
+                               "reranker_status": rerank_status}
         # 공고 순위는 점수가 아니라 순서로 만든다(notice_rank). 점수 자리에는 순위 역수를 둔다
         return [(1.0 / (i + 1), h["chunk"]) for i, h in enumerate(head + hits[RERANK_POOL:])]
 
@@ -495,19 +519,64 @@ def evaluate(rt, methods: list[str] | None = None) -> tuple[dict, list[dict]]:
         qrels[r["qid"]][r["notice_id"]] = r["rel"]
     queries = _jsonl(OUT / "queries.jsonl")
     qpath = qd.resolve().relative_to(ROOT.resolve()).as_posix() if qd.resolve().is_relative_to(ROOT.resolve()) else str(qd)
+    hybrid = getattr(rt, "hybrid", None)
+    dense_ready = bool(getattr(hybrid, "dense_ready", False))
+    run_metadata = {
+        "commit_sha": commit_sha(ROOT),
+        "evaluation_path": "retrieval_eval",
+        "query_ids": [row["qid"] for row in queries],
+        "query_set": file_identity(OUT / "queries.jsonl", ROOT),
+        "qrels": file_identity(qd / "qrels.jsonl", ROOT),
+        "as_of_date": AS_OF,
+        "candidate_pool": POOL_K,
+        "top_k": 50,
+        "search_modes": {"bm25": "bm25", "dense": "dense" if dense_ready else "unavailable",
+                         "rrf": "hybrid" if dense_ready else "bm25_fallback"},
+        "fallback": {"dense_ready": dense_ready, "hybrid_fallback_possible": not dense_ready,
+                     "rrf_actual_per_query": "captured in observed_execution"},
+        "rrf": {"k": getattr(hybrid, "k", None), "w_bm25": getattr(hybrid, "w_bm25", None),
+                "w_dense": getattr(hybrid, "w_dense", None),
+                "status": "observed" if hybrid and all(getattr(hybrid, key, None) is not None
+                                                          for key in ("k", "w_bm25", "w_dense")) else "unobserved"},
+        "embedding_model": {"value": getattr(getattr(getattr(hybrid, "embedder", None), "config", None), "model", None),
+                            "status": "observed" if getattr(getattr(getattr(hybrid, "embedder", None), "config", None), "model", None) else "unobserved"},
+        "graph_boost": {"enabled": bool(getattr(hybrid, "graph_boost", None)),
+                        "weight": getattr(getattr(hybrid, "graph_boost", None), "weight", None),
+                        "status": "observed" if hybrid is not None else "unobserved"},
+        "reranker": {"configured": getattr(rt, "reranker", None) is not None,
+                     "model": getattr(getattr(rt, "reranker", None), "name", None),
+                     "model_status": "observed" if getattr(getattr(rt, "reranker", None), "name", None) else "unobserved",
+                     "pool": 30 if getattr(rt, "reranker", None) is not None else None,
+                     "artifact_sha256": None, "artifact_hash_status": "unobserved"},
+        "index_snapshot": file_identity(index_dir() / "meta.json", ROOT),
+    }
     out = {"measured_at": date.today().isoformat(), "as_of_date": AS_OF, "qrels": f"{qpath}/qrels.jsonl",
            "note": "판정 없는 쌍은 0으로 보지 않고 순위에서 뺐다. 정답 풀은 bm25·dense 상위 20에서 만들어 rrf 상위에 판정 없는 공고가 있을 수 있다",
-           "methods": {}}
+           "methods": {}, "run_metadata": run_metadata}
     per_case: list[dict] = []
+    execution_counts: dict[str, Counter] = defaultdict(Counter)
+    fallback_by_method: dict[str, list[str]] = defaultdict(list)
     for name in methods:
         fn = getattr(rt, name.replace("+", "_"))
         per, n_top1, g_top1, neg_rel = [], [], [], []
         for qr in queries:
+            rt.last_execution = {}
             ranked = notice_rank(fn(qr["query"]), 50)
+            execution = dict(getattr(rt, "last_execution", {}))
+            if not execution:
+                execution = {"search_mode": name, "fallback_status": "unobserved"}
+            execution_counts[name][execution.get("search_mode", "unobserved")] += 1
+            if execution.get("fallback_status") not in (None, "none", "not_applicable"):
+                fallback_by_method[name].append(qr["qid"])
             ids = [n for n, _ in ranked]
             top1 = ranked[0][1] if ranked else 0.0
             m = metrics(ids, qrels[qr["qid"]])
             per_case.append({"method": name, "qid": qr["qid"], "kind": qr["kind"], "top1_score": round(top1, 4), "top10": ids[:10],
+                             "top10_candidates": [{"notice_id": nid, "rank": rank, "score": round(score, 6)}
+                                                  for rank, (nid, score) in enumerate(ranked[:10], 1)],
+                             "candidate_score_kind": "synthetic_rank_score" if name == "rrf+rerank" else "method_output_score",
+                             "reranker_scores_status": "unobserved_in_this_artifact" if name == "rrf+rerank" else "not_applicable",
+                             **execution,
                              **{k: (round(v, 4) if isinstance(v, float) else v) for k, v in m.items()}})
             if qr["kind"] == "normal":
                 per.append(m)
@@ -519,14 +588,20 @@ def evaluate(rt, methods: list[str] | None = None) -> tuple[dict, list[dict]]:
                                 "negative_queries": len(g_top1), "neg_top5_has_relevant_share": _mean([float(x) for x in neg_rel]),
                                 **neg_false_hit(n_top1, g_top1)}
         print(name, json.dumps(out["methods"][name], ensure_ascii=False), flush=True)
+    run_metadata["observed_execution"] = {
+        name: {"actual_modes": dict(counts), "fallback_qids": fallback_by_method.get(name, [])}
+        for name, counts in execution_counts.items()
+    }
     return out, per_case
 
 
 def cmd_evaluate(a) -> int:
     from graphrag.engine import Engine
     from silver_labels import load_key
-    out, _ = evaluate(Retrievers(Engine(), load_key()))
+    out, per_case = evaluate(Retrievers(Engine(), load_key()))
     _write_json(Path(a.out) if a.out else ROOT / f"data/eval/retrieval_eval_v1_{date.today():%Y%m%d}.json", out)
+    if a.details_out:
+        _write_jsonl(Path(a.details_out), per_case)
     return 0
 
 
@@ -821,6 +896,7 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("--price-out", type=float, default=None, help="출력 1M 토큰당 달러")
     ev = sub.add_parser("evaluate")
     ev.add_argument("--out", default=None, help="결과 파일(기본 data/eval/retrieval_eval_v1_<오늘>.json)")
+    ev.add_argument("--details-out", default=None, help="선택적 질의·방식별 상위 공고 상세 JSONL")
     gr = sub.add_parser("rrf-grid")
     gr.add_argument("--out", default=None, help="결과 파일(기본 data/eval/rrf_grid_<오늘>.json)")
     i = sub.add_parser("ineligible")
