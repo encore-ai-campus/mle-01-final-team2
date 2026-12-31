@@ -251,6 +251,9 @@ async def run_graph_query(
             if checked[1]:
                 failures["output_check"] = f"unavailable:{checked[1]}"
 
+        if r.get("executed_instead") and shown:
+            text = "물어보신 기관이 직접 낸 공고는 없어, 그 기관이 맡아 하는 공고를 찾았습니다.\n" + text
+
         if blocked:
             yield {
                 "type": "banner",
