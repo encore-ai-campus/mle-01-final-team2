@@ -75,7 +75,7 @@ CARRY_TOP = 3  # 판정 → 공고 질의로 넘기는 공고 수
 # 공고 내용 말투 추가, '마감'은 날짜를 물을 때만, 용어 뜻 말투 추가, 개인 조건 말투(_PERSONAL) 추가.
 _QA = re.compile(r"신청\s*방법|접수\s*(방법|기간|처)|접수(해|하나|받)|어떻게\s*(신청|접수)|신청\S*\s*어떻게|어디(서|로|에)\s*(신청|접수|내|제출|연락|문의)|"
                  r"제출\s*서류|구비\s*서류|필요\s*서류|서류|준비(해야|할|물)|지원\s*(내용|금액|규모|한도|조건|기간)|뭘\s*(지원|줘)|무엇을\s*지원|"
-                 r"얼마|금액|자부담|부담금|선정\s*(절차|방법|기준)|평가\s*(기준|방법|항목)|발표\s*평가|면접|심사|일정|마감(?!\s*(안|전|되지|임박|된))|언제|"
+                 r"며칠\s*까지|얼마|금액|자부담|부담금|선정\s*(절차|방법|기준)|평가\s*(기준|방법|항목)|발표\s*평가|면접|심사|일정|마감(?!\s*(안|전|되지|임박|된))|언제|"
                  r"문의|담당|연락(처|하면)|사업\s*기간|협약|모집\s*(인원|규모)|몇\s*(명|팀|곳|개사)\s*(뽑|선발|선정|모집)|뽑아|요약|정리해|중복\s*(지원|수혜|신청)|"
                  # v0.2b: 공고 내용 낱말(혜택·상금·기관·양식·의무·운영 시간·결과 발표·접수 수단·핵심)
                  r"혜택|상금|(주관|운영|수행|전담)\s*기관|양식|의무|몇\s*(시간|회|번)|결과\s*발표|발표(는|가|일)|우편|방문\s*접수|핵심|"
@@ -239,7 +239,7 @@ class OrchState(TypedDict, total=False):
     account: dict            # 로그인 계정의 가린 값만 {email_masked}(api/routers/chat.py). 자기 정보를 물을 때 보인다
     own_private: str         # 가려서 답할 자기 정보: EMAIL·BIRTH·ALL
     notice_id: str | None
-    named: bool              # notice_id를 질문에 적힌 이름으로 알아냈다(계획 단계 안에서만 쓴다)
+    named: str               # notice_id를 질문에 적힌 이름으로 알아냈으면 이름이 든 원래 질문. 원문 검색에 쓴다(요약 구역은 이름으로 찾힌다)
     agent: str
     top: int
     include_closed: bool
@@ -554,7 +554,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
         named = find_title(s.get("question", "")) if find_title and not s.get("notice_id") else None
         if not named:
             return await _plan_question(s)
-        out = await _plan_question({**s, **named, "named": True})
+        named = {**named, "named": s.get("question", "")}
+        out = await _plan_question({**s, **named})
         return {**named, **out, "tools_used": ["named_notice", *out.get("tools_used", [])]}
 
     async def _plan_question(s: OrchState) -> dict:
@@ -709,6 +710,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                    "eligibility_verdicts": s.get("eligibility_verdicts", {})}
             if s.get("focus"):  # 답 점검(G7)이 다시 부른 경우: 빠진 항목 이름을 검색어에 덧붙인다
                 req["question"] = focus_question(base["question"], s["focus"])
+            if s.get("named") and scope == [s.get("notice_id")]:
+                req["search"] = s["named"]
             if s.get("history"):
                 req["history"] = s["history"]  # 질의 재작성에만 쓴다
             if ref and not s.get("notice_id") and s.get("ref_how"):

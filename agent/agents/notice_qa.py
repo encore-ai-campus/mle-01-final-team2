@@ -146,7 +146,7 @@ APPLY_PERIOD = (r"마감|기한|언제\s*까지|며칠\s*까지|까지\s*(?:야|
                 r"|언제|(?:^|공고|사업|거기|그거)\s*(?:의\s*)?(?:기간|일정)")
 # '어떤 절차로 뽑아', '선정이 어떤 순서로'처럼 '선정 절차'라고 붙여 말하지 않은 말(2026-12-31, 이런 질문 8개 중 6개를 못 알아봤다)
 _HOW = r"(?:어떤|무슨|어떻게\s*(?:되는|된)?)\s*(?:절차|과정|순서|방법|방식|단계|기준)"
-_CHOOSE = r"(?:선정|선발|뽑|심사|평가)"
+_CHOOSE = r"(?:(?:선정|선발)(?!\s*(?:되면|된))|뽑|심사|평가)"
 HOW_CHOSEN = (rf"{_HOW}[^.?!]{{0,12}}{_CHOOSE}|{_CHOOSE}[^.?!]{{0,10}}{_HOW}|어떻게\s*(?:\S+\s*){{0,2}}?{_CHOOSE}|{_CHOOSE}\S{{0,3}}\s*어떻게|"
               r"(?:선정|선발|뽑는|심사|평가)\S{0,2}\s*(?:과정|순서|방식|단계)")
 HOW_APPLY = rf"{_HOW}(?:으로|로|을|를|에\s*따라)?\s*(?:신청|접수|지원)(?!\s*(?:대상|기업)|받)"
@@ -565,6 +565,7 @@ class QAState(TypedDict, total=False):
     assumed: dict           # 지시어 후보가 여럿이라 하나를 골랐을 때 {how: first|ordinal, position, candidates}(오케스트레이터)
     screened_chunks: dict[str, dict | None]
     general: bool           # 공고를 고르지 않은 질문: 답에 어느 공고 기준인지 밝힌다(오케스트레이터)
+    search: str             # 첫 검색에 쓸 글(공고 이름을 말한 원래 질문). 없으면 question
     noted: bool             # assumed 안내 줄을 이미 내보냈는지
 
 
@@ -1222,7 +1223,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 
     async def n_retrieve(s: QAState) -> dict:
         noted = _note(s)
-        query = s.get("query") or ask(s)
+        query = s.get("query") or s.get("search") or ask(s)
         search_query = (expand_search_query(query)
                         if intent_expansion and getattr(retriever, "dense_ready", None) is False else prep_search_query(query))
         scope = s.get("notice_ids")
@@ -2433,6 +2434,8 @@ async def run_qa(graph, request: dict[str, Any]):
         state["history"] = request["history"]
     if request.get("assumed"):
         state["assumed"] = request["assumed"]
+    if request.get("search"):
+        state["search"] = request["search"]
     if request.get("general"):
         state["general"] = True
     async with aclosing(graph.astream(state, stream_mode="custom", config={"recursion_limit": 20})) as events:

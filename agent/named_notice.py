@@ -12,8 +12,10 @@ from collections.abc import Callable, Iterable
 
 MIN_LEN = 10  # 띄어쓰기·기호를 뺀 글자 수. 이보다 짧은 이름("입주기업 모집")은 여러 공고에 쓰이는 말이다
 _HEAD = re.compile(r"^\s*\[(?P<tag>[^\]]{1,40})\]\s*")
-_TAIL = re.compile(r"\s*(?:(?:참여|참가|수혜|지원|입주)\s*기업\s*)?(?:추가\s*)?(?:모집\s*)?(?:(?:변경|수정|정정|연장|추가|재)\s*)?공고\s*$")
-_LISTING = re.compile(r"찾아|추천|검색|비슷한|말고|목록|있어|있나|있을까|있는지|있습니까|뭐가?\s*있|어떤\s*(?:게|것|공고|사업)|몇\s*(?:개|건)|다른\s*(?:공고|사업)")
+_TAIL = re.compile(r"\s*(?:(?:참여|참가|수혜|지원|입주)\s*기업\s*)?(?:추가\s*)?(?:모집\s*)?(?:(?:변경|수정|정정|연장|추가|재)\s*)?(?:신청\s*[ㆍ·/]?\s*접수\s*)?(?:공고|안내)\s*$")
+# 공고를 찾는 말. '서류가 있나요', '알 수 있을까요'는 내용을 묻는 말이다
+_LISTING = re.compile(r"찾아|추천|검색|비슷한|목록|(?:공고|사업|지원금?|거|것|곳|데)\S{0,2}\s*(?:또\s*|더\s*|뭐가?\s*)*(?:있|없)|(?:어떤|다른|같은)\s*(?:게|것|공고|사업)")
+_OTHERS = re.compile(r"비슷한|말고\s*다른\s*(?:공고|사업|지원)")  # 그 공고가 아니라 다른 공고를 찾는 말
 _NEXT_ROUND = re.compile(r"\s*[(\[]?\s*제?\s*\d+\s*(?:차|기)(?![가-힣])")
 _SIDO = {
     "서울": "서울", "부산": "부산", "대구": "대구", "인천": "인천", "대전": "대전", "울산": "울산", "세종": "세종", "경기": "경기", "강원": "강원",
@@ -94,7 +96,7 @@ class NoticeTitles:
             return None
         start, end, key = spans[0]
         left, right = at[start], at[end - 1] + 1
-        if _NEXT_ROUND.match(question[right:]):
+        if _NEXT_ROUND.match(question[right:]) or _OTHERS.search(question[:left] + " " + question[right:]):
             return None
         found, outside = self._index()[key], question[:left] + " " + question[right:]
         cands = {n: v for n, v in found.items() if self._is_open(n)}
@@ -104,7 +106,7 @@ class NoticeTitles:
         if len(cands) != 1:
             return None
         nid, (_, _, exact) = next(iter(cands.items()))
-        if not exact and _LISTING.search(outside):  # 줄여 부른 이름으로 공고를 찾는 말이면 검색에 맡긴다
+        if not exact and _LISTING.search(f"{question[:left]}이 공고{question[right:]}"):  # 줄여 부른 이름으로 공고를 찾는 말이면 검색에 맡긴다
             return None
         return {"notice_id": nid, "question": _replace(question, spans)}
 
