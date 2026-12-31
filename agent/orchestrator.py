@@ -131,7 +131,7 @@ _GRAPH_MORE = re.compile(
 # 기관 바로 뒤에 와서 '그 기관이 내거나 맡은 공고'를 찾는 말투. 기관 이름만 나온 질문("창업진흥원 예비창업패키지 신청 방법")은 고르지 않는다
 _ORG_REL = re.compile(
     r"\s*(이|가|에서|에서는|의|은|는|이랑|측에서|쪽에서)?\s*(\S+\s+){0,2}?"
-    r"(낸|내는|내놓은|올린|올라온|공고한|공고\s*낸|발표한|등록한|게시한|맡은|맡아|맡고|수행|운영|주관|집행|진행|취급|담당|주최|시행|신청을?\s*받|접수를?\s*받|모집\s*(하|중))\S*|"
+    r"(낸|내는|내놓은|올린|올라온|공고한|공고\s*낸|발표한|등록한|게시한|맡은|맡아|맡고|수행|운영|주관|집행|진행|취급|담당|주최|시행|신청을?\s*받|접수를?\s*받|(모집|접수)\s*(하|중))\S*|"
     r"\s*에서는?\s*((지금|현재|요즘|아직|당장)\s*)?신청\s*(할\s*수\s*있는|가능한)|"  # '창업진흥원에서 지금 신청할 수 있는 사업'
     r"\s*(의|에서|쪽)?\s*(모집\s*)?(공고|사업|지원\s*사업)(는|은|이|가|들|들은|만)?\s*(인데|중|가운데|목록|리스트|뭐|있|알려|보여|찾아|골라|모아|전부|다\s|좀|$)", re.IGNORECASE)
 _LISTING = re.compile(r"공고|사업|지원|거|것|데|곳")
@@ -146,7 +146,8 @@ _LIMITED = re.compile(
     # '수행기관이 신용보증기금이고'
     r"(수행|공고|주관|운영)\s*기관(이|은)\s*\S+(\s\S+)?(이고|인)\s")
 # 자기 회사 이야기이거나 공고 하나를 이름으로 집은 질문은 조건 값을 말해도 찾기 질문이 아니다
-_OWN_OR_NAMED = re.compile(r"저희|우리|제가|저는|제\s|[‘'“\"「『\[]")
+_OWN_COMPANY = re.compile(r"저희|우리(?!\s*(지역|동네|시|군|구|도|나라)(\s|에|의|가|이))|제가|저는")
+_QUOTED = re.compile(r"[‘'“\"「『\[]")
 # 모집 중인지를 말하는 '접수받는'은 접수 방법을 묻는 말이 아니다
 _OPEN_WORDS = re.compile(r"(지금|현재|아직|요즘)?\s*(접수\s*받는|접수\s*중인|모집\s*중인|열려\s*있는)")
 
@@ -156,6 +157,8 @@ def _org_relation(q: str) -> str | None:
     spans = [(a, b, _ORG_REL) for a, b in org_spans(q)] + [(a, b, ISSUED) for a, b in province_spans(q)]
     for start, end, rel in sorted(spans, key=lambda x: x[:2]):
         m = rel.match(q[end:end + 30])
+        if m and _QUOTED.search(q[end:]) and re.search(r"신청|접수|모집", m.group()):  # "고용노동부에서 신청받는 '○○ 공고'는": 공고 하나를 묻는다
+            continue
         if m and _LISTING.search(q[end:]):
             return _OPEN_WORDS.sub(" ", q[:start] + " " + q[end + m.end():])
     return None
@@ -399,8 +402,9 @@ def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_ter
             return ["graph_query", "notice_qa"], "GRAPH_AND_QA", "관계로 공고를 찾고 그 공고의 내용을 묻는 질문"
         return ["graph_query"], "GRAPH", "공고 사이 관계·근거 법령·조건 조합을 묻는 질문"
     if not _PERSONAL.search(q) and not asks_personal_eligibility(q):
-        rest = _org_relation(q)
-        if rest is None and (_GRAPH_MORE.search(q) or not notice_id and not _OWN_OR_NAMED.search(q) and _LIMITED.search(q)):
+        own = _OWN_COMPANY.search(q)
+        rest = None if own else _org_relation(q)
+        if rest is None and (_GRAPH_MORE.search(q) or not (notice_id or own or _QUOTED.search(q)) and _LIMITED.search(q)):
             rest = _OPEN_WORDS.sub(" ", q)
         if rest is not None:
             if _QA.search(rest):
