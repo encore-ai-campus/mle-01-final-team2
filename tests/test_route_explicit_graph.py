@@ -2,7 +2,7 @@
 import pytest
 
 from agent.orchestrator import rule_plan
-from agent.rag.text2cypher import fix_category_path, fix_city_condition
+from agent.rag.text2cypher import authorize_public_cypher, fix_category_path, fix_city_condition, fix_org_relation
 
 PATH = "-[:HAS_REQUIREMENT]->(:Requirement)-[:HAS_CONDITION]->(:Condition)-[:ABOUT]->"
 
@@ -18,6 +18,7 @@ def plan(q, notice=None):
     "창업진흥원에서 지금 신청할 수 있는 사업 있어?",
     "(주)한국법률데이터에서 지금 신청할 수 있는 지원사업 뭐 있어?",
     "와이앤아처 주식회사에서 지금 모집하는 지원사업 뭐 있어?",
+    "한라대학교 창업보육센터에서 지금 신청받는 지원사업이 뭐가 있지?",
     "국세청에서 지금 신청할 수 있는 지원사업이 있을까요?",
     "한국전기연구원에서 현재 신청을 받고 있는 지원사업이 있을까요?",
 ])
@@ -60,3 +61,17 @@ def test_category_and_any_company_are_not_conditions():
     assert "Concept" not in got and "(n)-[:IN_SUPPORT_CATEGORY]->(k:SupportCategory {name: '경영'})" in got
     used = f"MATCH (n:Notice){PATH}(r:Region {{name: '함안군'}}) MATCH (n){PATH}(c:Concept {{name: '기업'}}) RETURN c.name"
     assert fix_category_path(used) == used
+
+
+def test_org_that_takes_applications_is_announcer_or_operator():
+    asks, both = "주식회사 다임에서 지금 신청할 수 있는 지원사업이 뭐가 있나요?", "-[:ANNOUNCED_BY|EXECUTED_BY]->"
+    concept = f"MATCH (n:Notice){PATH}(k:Concept {{name: '주식회사 다임'}}) RETURN n.notice_id AS notice_id LIMIT 50"
+    operator = "MATCH (n:Notice)-[:EXECUTED_BY]->(o:Organization {name: '창업진흥원'}) RETURN n.notice_id AS notice_id LIMIT 50"
+    assert f"(n:Notice){both}(k:Organization {{name: '주식회사 다임'}})" in fix_org_relation(concept, asks)
+    where = concept.replace(" {name: '주식회사 다임'})", ") WHERE (k.name = '주식회사 다임')")
+    assert f"(n:Notice){both}(k:Organization) WHERE (k.name = '주식회사 다임')" in fix_org_relation(where, asks)
+    got = fix_org_relation(operator, "창업진흥원에서 신청받는 사업 뭐 있어?")
+    assert both in got
+    assert authorize_public_cypher(got)[0]
+    assert fix_org_relation(operator, "창업진흥원이 맡은 사업 중에 지금 신청받는 거") == operator
+    assert fix_org_relation(concept, "함양군 기업만 신청할 수 있는 사업") == concept

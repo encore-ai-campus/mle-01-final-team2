@@ -24,7 +24,7 @@ from langgraph.graph import END, START, StateGraph
 from ..llm import AllProvidersFailed, LLMError, LLMRouter
 from ..llm.router import llm_call_context
 from .cypher_scope import scope_current_notices
-from .org_names import SIDO, OrgNames, find_orgs
+from .org_names import SIDO, OrgNames, find_orgs, org_spans
 
 log = logging.getLogger("jiwongak.text2cypher")
 
@@ -587,6 +587,22 @@ _ORG_VAR = re.compile(r"\(\s*([A-Za-z_]\w*)\s*:\s*Organization\b")
 _ORDER_BY = re.compile(r"\bORDER\s+BY\s+(.*?)(?=\bLIMIT\b|\bSKIP\b|$)", re.IGNORECASE | re.DOTALL)
 
 
+# '창업진흥원에서 지금 신청받는 사업'은 공고를 낸 곳인지 맡은 곳인지 정하지 않은 말이다. 한쪽만 찾으면 답이 비므로 둘 다 찾는다(2026-12-31)
+_ORG_ASKS = re.compile(r"\s*에서는?\s*(?:(?:지금|현재|요즘|아직|당장)\s*)?(?:신청|접수|모집)")
+_ORG_ROLE = re.compile(r"낸|내놓은|올린|공고한|발표한|게시한|맡|수행|운영|주관|집행|전담")
+_ORG_AS_CONCEPT = re.compile(_CONDITION_PATH + r"\(\s*([A-Za-z_]\w*)?\s*:\s*Concept\s*(\{\s*name\s*:\s*'([^']+)'\s*\})\s*\)")
+_ORG_AS_CONCEPT_WHERE = re.compile(_CONDITION_PATH + r"\(\s*([A-Za-z_]\w*)\s*:\s*Concept\s*\)(\s*WHERE\s*\(?\s*\1\.name\s*=\s*'([^']+)')", re.IGNORECASE)
+
+
+def fix_org_relation(q: str, question: str) -> str:
+    orgs = [question[a:b] for a, b in org_spans(question) if _ORG_ASKS.match(question[b:])]
+    if not orgs or _ORG_ROLE.search(question):
+        return q
+    q = _ORG_AS_CONCEPT.sub(lambda m: f"-[:ANNOUNCED_BY|EXECUTED_BY]->({m[1] or ''}:Organization {m[2]})" if any(o in m[3] or m[3] in o for o in orgs) else m[0], q)
+    q = _ORG_AS_CONCEPT_WHERE.sub(lambda m: f"-[:ANNOUNCED_BY|EXECUTED_BY]->({m[1]}:Organization){m[2]}" if any(o in m[3] or m[3] in o for o in orgs) else m[0], q)
+    return re.sub(r"\[:(?:ANNOUNCED_BY|EXECUTED_BY)\](?=\s*->\s*\(\s*\w*\s*:\s*Organization\b)", "[:ANNOUNCED_BY|EXECUTED_BY]", q)
+
+
 _JEONNAM = "전남광주통합특별시"  # 2026-07 통합
 _SIDO_OF = {**{k: v or _JEONNAM for k, v in SIDO.items()}, **{v: v for v in SIDO.values() if v}, "전라남도": _JEONNAM, "광주광역시": _JEONNAM, _JEONNAM: _JEONNAM}
 _SIDO_CITY = re.compile(rf"(?<![가-힣])({'|'.join(sorted(_SIDO_OF, key=len, reverse=True))})\s+([가-힣]{{1,3}}[시군구])(?=[\s에의이랑와과,]|$)(?!\s+[가-힣]{{1,3}}구(?:\s|에|의|$))")
@@ -809,7 +825,7 @@ def build_text2cypher(router: LLMRouter | None, graph: Any):
 
     async def normalize(q: str, question: str) -> str:
         """모델이 고른 뜻은 그대로 두고 표기만 그래프에 맞춘다."""
-        q = count_distinct_notices(drop_invalid_order(fix_region_names(fix_city_condition(fix_category_path(fix_category_dots(q)), question))))
+        q = count_distinct_notices(drop_invalid_order(fix_region_names(fix_city_condition(fix_org_relation(fix_category_path(fix_category_dots(q)), question), question))))
         return await asyncio.to_thread(fix_org_names, q, org_names.resolve) if "Organization" in q else q
 
     async def n_generate(s: CypherState) -> dict:
