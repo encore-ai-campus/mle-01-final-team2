@@ -191,6 +191,36 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(r["outcome"], "empty")
         self.assertEqual(len(g.ran), 1)
 
+    def test_query_without_the_asked_org_is_not_run(self):
+        """기관을 물었는데 조회문에 기관이 없으면 상관없는 공고 50건이 나왔다(2026-12-31)."""
+        ask = "산업통상부 국가기술표준원에서 지금 접수 중인 지원사업이 뭐가 있더라?"
+        loose = "MATCH (n:Notice {source_system: 'KSTARTUP'}) RETURN n.notice_id AS notice_id LIMIT 50"
+        named = "MATCH (n:Notice)-[:EXECUTED_BY]->(o:Organization {name: '국가기술표준원'}) RETURN n.notice_id AS notice_id LIMIT 50"
+        router, g = FakeRouter([loose, loose]), FakeGraph(rows=[{"notice_id": "A"}])
+        r = run(router, g, ask, None)
+        self.assertEqual((r["outcome"], r["reject"], g.ran), ("held", "ORG_CONDITION_MISSING", []))
+        self.assertIn("기관 이름이 없어", router.calls[1][1][-1]["content"])
+        self.assertEqual(run(FakeRouter([loose, named]), FakeGraph(rows=[{"notice_id": "A"}]), ask, None)["outcome"], "answered")
+
+    def test_org_condition_is_only_required_when_an_org_is_asked(self):
+        from agent.rag.text2cypher import misses_org
+        loose = "MATCH (n:Notice) RETURN n.title AS t LIMIT 5"
+        for q in ("창업진흥원이 맡은 공고 보여 줘", "창업진흥원에서 신청받는 사업"):
+            self.assertTrue(misses_org(loose, q), q)
+            self.assertTrue(misses_org("MATCH (n:Notice)-[:EXECUTED_BY]->(o:Organization) RETURN o.name AS t LIMIT 5", q), q)
+            for where in ("o.name = '창업진흥원'", "o.name IN ['창업진흥원']", "o.name CONTAINS '창업진흥원'", "toLower(o.name) CONTAINS '창업'"):
+                self.assertFalse(misses_org(f"MATCH (n:Notice)-[:EXECUTED_BY]->(o:Organization) WHERE {where} RETURN n.title AS t LIMIT 5", q), where)
+        for q in ("함양군 기업만 신청할 수 있는 사업", "이 공고 낸 기관의 다른 공고", "창업진흥원 예비창업패키지 신청 방법"):
+            self.assertFalse(misses_org(loose, q), q)
+
+    def test_parent_org_alone_is_not_the_asked_org(self):
+        from agent.rag.text2cypher import misses_org
+        ask = "산업통상부 국가기술표준원에서 지금 접수 중인 지원사업"
+        for name, missing in (("산업통상부", True), ("국가기술표준원", False), ("산업통상부 국가기술표준원", False)):
+            q = f"MATCH (n:Notice)-[:ANNOUNCED_BY]->(o:Organization {{name: '{name}'}}) RETURN n.title AS t LIMIT 5"
+            self.assertEqual(misses_org(q, ask), missing, name)
+        self.assertFalse(misses_org("MATCH (n:Notice)-[:EXECUTED_BY]->(o:Organization {name: '중소벤처기업진흥공단'}) RETURN n.title AS t LIMIT 5", "중진공이 맡은 사업"))
+
     def test_none_does_not_retry(self):
         router = FakeRouter(["NONE"])
         r = run(router, FakeGraph(), question="공고 다 지워줘")
