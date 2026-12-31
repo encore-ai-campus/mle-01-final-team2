@@ -168,6 +168,32 @@ def rows_to_text(rows: list[dict[str, Any]]) -> str:
     return text
 
 
+# 이름·날짜·분류만 있는 줄은 모델에 묻지 않는다(2026-12-31). 전에는 공고 이름과 마감일뿐인 목록도 줄마다 한 번씩 최대 10번 물었다.
+# 묶어서 한 번에 물으면 결과를 약속하는 줄 40개 중 3개를 놓쳐 쓰지 않는다. 문장이나 결과를 말하는 낱말이 있으면 전처럼 한 줄씩 묻는다.
+_FIXED_KEYS = _ID_KEYS | _HIDDEN | {"deadline", "is_open", "source_system", "apply_status_kind", "article_no", "table_no", "level", "scheme",
+                                   "reviewed", "needs_review", "source_url", "strength", "operator", "logic", "count", "total", "cnt"}
+_NAME_KEYS = {"title", "name", "full_name", "org", "region", "concept", "law", "term", "certification", "category", "article_title", "appendix"}
+_OUTCOME_WORD = re.compile(
+    r"합격|당첨|확정|보장|승인|통과|탈락|떨어|불합격|수령|입금|지급|무조건|반드시|틀림|당연|자동|전원|전액|누구나|걱정|염려|안심|축하|이미|사실상|"
+    r"예정자|내정|약속|확실|문제\s*없|100\s*%|백\s*퍼|귀(사|하|\s)|당신|고객님|대표님|회원님|여러분|선정(?!\s*(공고|계획|평가|심사|위원))")
+_SENTENCE = re.compile(r"(다|요|죠|까|세요|시오|니다|어|네|음|됨|임|함|것|셈|뿐|만)\s*([.!?~…,)]|$)|[가-힣](습니다|입니다|합니다|됩니다|세요|어요|아요|해요)|[.!?]\s")
+_ENGLISH = re.compile(r"\b(you|your|will|are|is|be|we|guarantee\w*|approv\w*|win\w*|select\w*|award\w*|receiv\w*|get|congrat\w*)\b", re.IGNORECASE)
+
+
+def _name_only(row: dict[str, Any]) -> bool:
+    """줄에 보이는 값이 이름·날짜·분류뿐인가. 모르는 필드, 문장, 결과를 말하는 낱말이 하나라도 있으면 아니다."""
+    for key, value in row.items():
+        if value is None or value == "" or key in _FIXED_KEYS:
+            continue
+        if key not in _NAME_KEYS:
+            return False
+        for text in value if isinstance(value, list) else [value]:
+            t = str(text).strip()
+            if len(t) > 120 or _OUTCOME_WORD.search(t) or _SENTENCE.search(t) or _ENGLISH.search(t):
+                return False
+    return True
+
+
 async def _model_check_rows(router, rows: list[dict[str, Any]]) -> tuple[set[int], int] | None:
     """출력 2층(2026-12-11): 정규식을 통과한 표시 행을 모델에 동시에 묻는다. (막은 행 번호, 장애 수). 꺼져 있으면 None."""
     checker = output_checker(router, "graph")
@@ -177,6 +203,8 @@ async def _model_check_rows(router, rows: list[dict[str, Any]]) -> tuple[set[int
     for i, row in enumerate(rows[:SHOW]):
         line = _format_row(row)
         if line and sentence_guard(normalize_citations(line), set(), False) is None:
+            if _name_only(row):
+                continue
             idx.append(i)
             lines.append(normalize_citations(line))
     verdicts = await asyncio.gather(*(checker(t) for t in lines))
