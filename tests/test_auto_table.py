@@ -465,6 +465,8 @@ def test_application_area_missed_by_the_table_is_read_from_the_text():
     t = table([BUSAN])
     assert verdict(text, t, industry_sectors=["자동차·모빌리티"]) == "기본충족"
     assert verdict(text, t, industry_sectors=["음식점·외식"]) == verdict(text, t) == "확인필요"
+    paper = table([BUSAN, {**c("other", "신청분야 : 친환경 에너지, 모빌리티, 산업기계 분야"), "when": "formality"}])  # 표가 형식 절차로 읽어도 놓친 것과 같다(2026-12-31)
+    assert verdict(text, paper, industry_sectors=["자동차·모빌리티"]) == "기본충족" and verdict(text, paper, industry_sectors=["음식점·외식"]) == "확인필요"
     for free in ("지원분야 : 에너지 진단 컨설팅", "모집분야 : 제조ㆍ기술창업, 지식창업, 일반창업", "모집 분야 : 상업용 조리ㆍ주방기기, 식품 가공기기"):
         assert verdict(f"부산광역시 소재 기업\n- {free}", t) == "충족"
 

@@ -392,7 +392,8 @@ def rows_of(row: dict, table: dict) -> tuple[list[dict], list[tuple[list[str], i
     nid, text, title = row["notice_id"], row["source_text"], (row.get("notice_meta") or {}).get("title") or ""
     founders = FOUNDER_OK.search(text + " " + title) is not None
     conds, tracks = {}, []
-    quotes = [c["quote"] for t in [{"conditions": table["common"]}, *table["tracks"]] for c in t["conditions"]]
+    # 표가 형식 절차(formality)로 읽은 줄은 판정에서 빠지므로 놓친 것과 같이 원문에서 다시 줍는다(2026-12-31)
+    quotes = [c["quote"] for t in [{"conditions": table["common"]}, *table["tracks"]] for c in t["conditions"] if c["when"] != "formality"]
     areas = [a for a in dict.fromkeys(m[1].strip() for m in AREA.finditer(text)) if not OPEN_AREA.search(a) and industries.required(a) and len(industries.named(a)) > 1 and not any(a in q or q.strip() in a for q in quotes)]
     if not any(SHOWN.match(q) for q in quotes):
         areas += list(dict.fromkeys(m[1].strip() for m in SHOWN_LINE.finditer(text)))[:1]
