@@ -39,6 +39,15 @@ def test_ai_mark_or_word_rule_asks_for_the_industry(monkeypatch):
     assert say(marked) == at.BASIC
 
 
+def test_a_picked_name_needs_the_ai_check_once_the_notice_was_asked():
+    """AI가 업종 조건이 아니라고 한 문구는 낱말 규칙으로 한 번 더 보되, 고른 이름이 낱말로 맞는다고 통과시키지 않는다. 업종 코드로는 통과한다."""
+    q = "국내 식품 제조기업"
+    old, asked = row([q]), row([q], industry_labels={})
+    assert say(old, ["농림수산·식품"]) == at.BASIC and say(asked, ["농림수산·식품"]) == at.ASK
+    assert say(asked, sme_facts={"main_industry_ksic": "C10"}) == at.BASIC
+    assert say(row([ODD], industry_labels={}), ["제조업"]) == at.BASIC  # 규칙도 업종으로 보지 않는 문구는 전처럼 막지 않는다
+
+
 def test_labels_are_asked_once_saved_and_written(tmp_path, monkeypatch):
     seen = []
 

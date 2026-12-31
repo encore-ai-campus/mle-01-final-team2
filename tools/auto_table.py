@@ -565,6 +565,8 @@ class Judge:
         self.placed = any(c["kind"] == "region" for t in tables if t for x in [t["common"], *(k["conditions"] for k in t["tracks"])] for c in x)  # 지역을 읽은 표가 하나라도 있나
         name = next((x for x in reversed(title_regions(row)) if x), None)
         self.trades: dict[str, list[str]] = row.get("industry_labels") or {}  # AI가 업종 조건이라고 표시한 문구: 분명히 드는 업종(tools/industry_label.py)
+        # AI에 업종 표시를 물은 공고에서는 고른 업종 이름을 AI가 점검해 남긴 이름하고만 맞댄다. 낱말만 같으면('해양수산 분야'와 농림수산·식품) 들지 않는 회사가 많다(2027-01-01)
+        self.asked = "industry_labels" in row
         self.text, self.sites = " ".join(row["source_text"].split()), {}
         self.branch = BRANCH.search(self.text) is not None
         self.branch = self.branch or any(not _PAPER.search(self.text[max(0, m.start() - NEAR):m.start()]) for m in ANY_ADDRESS.finditer(self.text))
@@ -637,11 +639,12 @@ class Judge:
             if i[0] == "?" and (whole := self.after.get(" ".join(i[1:].split()))):
                 i = "?" + whole
             code, mine = (p.sme_facts or {}).get("main_industry_ksic"), self.trades.get(i[1:])
+            picked = None if self.asked else p.industry_sectors
             if i[0] == "?" and not mine:
                 plain = NOT_TRADE.sub(" ", i[1:]) if self.tech_only else TECH.sub(" ", NOT_TRADE.sub(" ", i[1:]))  # '기술기반 창업'은 공고가 업종으로 가른다고 밝혔을 때만 업종이다
                 if plain != i[1:]:
                     plain = " ".join(plain.split())
-                    return industries.required(plain) and not industries.fits(code, p.industry_sectors, plain)
+                    return industries.required(plain) and not industries.fits(code, picked, plain)
             if i[0] not in "?~" or i[0] == "~" and mine is None and not SHOWN.match(i[1:]) and not self.field_of(i[1:]) or not industries.on() or OWN_MAKE.fullmatch(i[1:].strip()):
                 return False
             if self.award or i[0] == "?" and (merit := MERIT.search(i)) and not industries.named(i[merit.end():]):  # '지역경제에 기여한 식품 제조기업'은 뒤에 업종이 따로 있다
@@ -653,8 +656,8 @@ class Judge:
             if mine is not None:  # AI 표시가 낱말 규칙보다 먼저다. AI가 업종 조건이 아니라고 한 문구는 규칙으로 한 번 더 본다
                 return not (set(mine) & set(p.industry_sectors or []) or any(industries.fits(code, None, name) for name in mine))
             if self.field_of(i[1:]):
-                return not industries.fits(code, p.industry_sectors, i[1:])
-            return industries.required(i[1:]) and not industries.fits(code, p.industry_sectors, i[1:])
+                return not industries.fits(code, picked, i[1:])
+            return industries.required(i[1:]) and not industries.fits(code, picked, i[1:])
 
         def lacks(i: str) -> bool:
             """직접 확인할 조건 가운데 이용자가 적은 값과 맞대 볼 수 있는 것이 맞지 않거나 비어 있다. 탈락으로 확정하지는 않는다."""

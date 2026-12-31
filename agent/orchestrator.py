@@ -51,7 +51,7 @@ from .history import clean_history, last_user, reference_detail
 from .lc import build_input_rail, regex_step, tool_specs
 from .llm import AllProvidersFailed, LLMError, LLMRouter
 from .llm.router import llm_call_context
-from .rag.org_names import ISSUED, org_spans, province_spans
+from .rag.org_names import ISSUED, org_spans, province_spans, short_names
 from .service_help import service_help, small_talk
 
 
@@ -192,6 +192,40 @@ def _org_relation(q: str) -> str | None:
         if m and _LISTING.search(q[end:]):
             return _OPEN_WORDS.sub(" ", q[:start] + " " + q[end + m.end():])
     return None
+
+
+# 기관 이름을 빼면 '지금·뭐·사업·알려줘' 같은 두루 쓰는 말만 남는 질문(2027-01-01, 팀 검토 전). "기보에서 해주는 지원 뭐가 있어?", "코트라 거 뭐 떠 있는지 봐줘".
+# 다른 말이 하나라도 있으면(분야, 자기 회사 조건, 서류 등) 고르지 않고 전처럼 다른 규칙과 모델이 정한다
+_P = r"(들)?(이|가|은|는|을|를|의|도|만|에|에서|에서는|에는|엔|로|으로|로는|으로는|로도|쪽|쪽은|쪽에|쪽에서|이나|나|이랑|랑|인|인데|인지|이야|야|이에요|예요|이죠|죠|이지|지|인가|인가요|이라도|라도|부터|중|중에|중에서|요)?"
+_COMMON_WORD = re.compile(
+    r"(지원\s*사업|지원|정책\s*사업|사업|공고|공고문|모집\s*공고|모집|프로그램|거|것|게|건|걸|뭐|뭐뭐|뭔|뭘|무엇|무슨|어떤|어떤\s*게|어떠한|어느|목록|리스트|정보|소식|내역|현황|종류|명의|이름|쪽|측|관련|관련해서|관련해|관련된|관련한|대해|대해서|"
+    r"지금|지금은|현재|요즘|요새|최근|아직|당장|오늘|이번|이번달|올해|새로|새로운|신규|진행\s*중|접수\s*중|모집\s*중|혹시|그|음|아|저기|안녕하세요|좀|한번|한\s*번|다|전부|모두|전체|쭉|싹|죄다|빠짐없이|하나씩|간단히|자세히|얼른|빨리|그냥|일단|"
+    r"수|만한|게요|대로|같은|이런|저런|등)" + _P + r"|"
+    r"(있|없|나와\s*있|나온|나왔|나오|올라와|올라온|올라오|올라왔|떠|떴|뜬|뜨는|열려|열린|열리|돌아가|돌리|벌이|펼치|굴리|내놓|내는|낸|"
+    r"하는|하고|하나|하니|하지|한대|한다|해요|해(?=$)|해주는|해주|해줘|해줄|해\s*주|할\s*만한|받고|받는|받아|주는|준대|"
+    r"진행|운영|시행|모집|접수|신청|소개|안내|정리|궁금|관심|알려|알고|알아|넣어|지원받|받을|신청할|발행|띄운|알\s*수|찾아|찾고|찾는|찾습|보여|보고|보는|볼|봐|봅|훑어|살펴|둘러|구경|말해|말씀|가르쳐|확인|체크|뽑아|추려|골라|모아|"
+    r"싶|되나|됩니까|될까|주세요|주실|주시|줘|줄래|줄|드려|드립|부탁|계신|계세요|십시오)[가-힣]{0,7}")
+_LISTED = re.compile(r"사업|공고|지원|프로그램|모집|(^|\s)(거|것|걸|건|게)(\s|[^가-힣]|들|도|만|은|를|좀|$)|(뭐|뭘|무엇|무슨|어떤)\S*\s+(\S+\s+)?(있|없|하|해|나와|나왔|떠|떴|열|돌아|진행)")
+_OWN_STAGE = re.compile(r"신청\s*(방법|서류|자격|조건|기간)|접수\s*(방법|처|기간)|운영\s*(시간|기관)|모집\s*(인원|규모)|지원\s*(내용|금액|대상|자격|조건|한도|규모)|신청하는|신청하려|신청은|접수는|안내문|소개서|확인서|정보통신")
+
+
+def _org_only(q: str) -> bool:
+    """기관 이름만 말하고 무슨 사업이 있는지 묻는 질문인가."""
+    spans = sorted(org_spans(q))
+    if not spans:
+        return False
+    rest, at = [], 0
+    for a, b in spans:
+        rest.append(q[at:a])
+        at = max(at, b)
+    rest = " ".join([*rest, "\u241f" + q[at:]])  # 기관 바로 뒤의 조사는 떼어 낸다
+    rest = re.sub("\u241f" + r"\s?(에서는|에서만|에서|에게|에는|에|이랑|랑|이나|이|가|은|는|을|를|의|도|만|로|으로|측|쪽)?(?=[\s,.?!~)]|$)", " ", rest).replace("\u241f", " ")
+    if _OWN_STAGE.search(rest) or _QA.search(_GRAPH_OWN_WORDS.sub(" ", _OPEN_WORDS.sub(" ", rest))):
+        return False
+    words = re.findall(r"[가-힣A-Za-z0-9]+", rest)
+    names = short_names()  # '나이파(NIPA)'처럼 줄임말을 덧붙인 것
+    # "코트라가 뭐야", "소진공 알려줘"는 기관을 묻는 말일 수 있어 고르지 않는다
+    return all(_COMMON_WORD.fullmatch(w) or w.lower() in names for w in words) and bool(_LISTED.search(rest))
 
 
 DEF_WINDOW = 20  # 용어 뜻 말투 앞 이 글자 수 안에 용어가 있어야 '뜻 질문'으로 본다(다른 질문에 용어만 섞인 경우를 거른다)
@@ -467,6 +501,8 @@ def rule_plan(question: str, profile: dict | None, notice_id: str | None, is_ter
             if _QA.search(_GRAPH_OWN_WORDS.sub(" ", rest)):
                 return ["graph_query", "notice_qa"], "GRAPH_AND_QA", "관계로 공고를 찾고 그 공고의 내용을 묻는 질문"
             return ["graph_query"], "GRAPH", "기관·지역 소속·근거 법령·건수를 묻는 질문"
+        if not notice_id and _org_only(q):
+            return ["graph_query"], "GRAPH", "기관 이름만 말하고 사업 목록을 묻는 질문"
     if asked_plain_term(q):  # 풀이집 용어(흔한 말·법령 용어)의 뜻만 묻는 질문(2026-12-27). 공고를 보며 '자부담이 뭐야'라고 하면 그 공고 내용도 잇는다
         if notice_id and _QA.search(q) and not _MEANING.search(q):
             return ["definition", "notice_qa"], "TERM_AND_QA", "용어 뜻과 지목한 공고의 내용을 묻는 질문"
