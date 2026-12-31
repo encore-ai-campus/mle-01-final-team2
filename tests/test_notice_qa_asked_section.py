@@ -59,3 +59,21 @@ def test_asked_section_is_added_and_answered():
 def test_nothing_is_added(question, chunks, ids):
     ev, _ = ask(question, chunks, ids)
     assert "add_asked_section" not in ev[-1]["tools_used"] and ev[-1]["outcome"] == "held"
+
+
+SUMMARY = chunk("title_summary", "국제특송 물류비 지원사업 (수출 물류비) 기업당 최대 5백만원")
+
+
+def test_summary_with_the_amount_is_added():
+    """한도가 공고 요약에만 있으면 요약도 넘긴다(2026-12-31: '기업당 얼마까지 지원해 줘?'를 보류)."""
+    _, seen = ask("이 공고는 기업당 얼마까지 지원해 줘?", [*PERIODS, BENEFIT, SUMMARY])
+    assert SUMMARY["chunk_id"] in seen and BENEFIT["chunk_id"] in seen
+
+
+@pytest.mark.parametrize("question, summary", [
+    ("접수 기간이 언제부터야? 방문해야 해?", SUMMARY),  # 금액을 묻지 않았다
+    ("이 공고는 기업당 얼마까지 지원해 줘?", {**SUMMARY, "text": "물류비를 지원하는 사업"}),  # 요약에 금액이 없다
+])
+def test_summary_is_not_added(question, summary):
+    _, seen = ask(question, [*PERIODS, BENEFIT, summary])
+    assert summary["chunk_id"] not in seen

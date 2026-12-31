@@ -144,6 +144,12 @@ SCOPED_DENSE_MIN: float | None = None
 # 신청 기간·마감을 묻는 말. 맨 '기간·일정'은 앞에 다른 명사(체류·상환·입주 기간 등)가 없을 때만 본다
 APPLY_PERIOD = (r"마감|기한|언제\s*까지|며칠\s*까지|까지\s*(?:야|인가|예요|에요|죠|지)(?![가-힣])|(신청|접수|모집|공고)\s*(기간|일정|일|날|시작)|시작일"
                 r"|언제|(?:^|공고|사업|거기|그거)\s*(?:의\s*)?(?:기간|일정)")
+# '어떤 절차로 뽑아', '선정이 어떤 순서로'처럼 '선정 절차'라고 붙여 말하지 않은 말(2026-12-31, 이런 질문 8개 중 6개를 못 알아봤다)
+_HOW = r"(?:어떤|무슨|어떻게\s*(?:되는|된)?)\s*(?:절차|과정|순서|방법|방식|단계|기준)"
+_CHOOSE = r"(?:(?:선정|선발)(?!\s*(?:되면|된))|뽑|심사|평가)"
+HOW_CHOSEN = (rf"{_HOW}[^.?!]{{0,12}}{_CHOOSE}|{_CHOOSE}[^.?!]{{0,10}}{_HOW}|어떻게\s*(?:\S+\s*){{0,2}}?{_CHOOSE}|{_CHOOSE}\S{{0,3}}\s*어떻게|"
+              r"(?:선정|선발|뽑는|심사|평가)\S{0,2}\s*(?:과정|순서|방식|단계)")
+HOW_APPLY = rf"{_HOW}(?:으로|로|을|를|에\s*따라)?\s*(?:신청|접수|지원)(?!\s*(?:대상|기업)|받)"
 QA_INTENTS: list[tuple[str, str, re.Pattern, tuple[str, ...], re.Pattern]] = [
     ("age", "나이(연령)", re.compile(r"나이|연령|몇\s*살|\d+\s*세|만\s*\d+|년생|청년\s*(기준|나이|만)"),
      ("eligibility_api", "att_eligibility", "att_exclusion"),
@@ -160,14 +166,14 @@ QA_INTENTS: list[tuple[str, str, re.Pattern, tuple[str, ...], re.Pattern]] = [
      ("att_method", "apply_method", "att_documents", "title_body"),
      re.compile(r"서류|사본|증명서|확인서|신청서|계획서|등본|동의서|서약서|제출")),
     ("apply_method", "신청 방법", re.compile(r"신청\s*방법|접수(?!\s*(기간|일정|마감|일|날|시작))|어떻게\s*(신청|접수|지원)|어디(서|로|에)\s*(신청|접수|제출)"
-                                             r"|제출\s*(방법|처)|방문|온라인|우편"),
+                                             r"|제출\s*(방법|처)|방문|온라인|우편|" + HOW_APPLY),
      ("apply_method", "att_method"), re.compile(r"신청|접수|방문|온라인|우편|이메일|누리집|홈페이지")),
     ("period", "신청 기간", re.compile(APPLY_PERIOD),
      ("att_period", "apply_method", "title_body"),
      re.compile(r"\d{4}\s*[.\-년]\s*\d{1,2}|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\.\s*\d{1,2}\.?\s*\(|기간|까지|마감")),
     ("benefit", "지원 내용", re.compile(r"지원\s*(내용|금액|규모|한도|범위|항목)|얼마|금액|자금|지원\s*받|혜택|보조(금|율)|무엇을\s*지원|뭘\s*지원|뭐\s*지원|" + SUPPORT_ASK.pattern),
      ("support_details", "att_benefit"), re.compile(r"\d[\d,]*\s*(만|억|천)?\s*원|지원|보조|한도|\d+\s*%")),
-    ("evaluation", "평가·선정", re.compile(r"평가|심사|선정\s*(절차|기준|방법)|배점|가점|선발"),
+    ("evaluation", "평가·선정", re.compile(r"평가|심사|선정\s*(절차|기준|방법)|배점|가점|선발|" + HOW_CHOSEN),
      ("evaluation", "att_criterion", "att_evaluation"), re.compile(r"평가|심사|배점|선정|가점")),
     ("contact", "문의처", re.compile(r"문의|연락처|전화|담당(자|부서)?|이메일"),
      ("title_body", "apply_method", "title_summary", "att_method"),
@@ -197,6 +203,7 @@ NOT_APPLY_PERIOD = re.compile(r"발표|결과|선정|심사|평가|협약|교육
 _NON_META_INTENTS = ("age", "region", "business_age", "target", "exclusion", "documents", "apply_method", "benefit", "evaluation")
 STATUS_KO = {"UNTIL_BUDGET_EXHAUSTED": "예산 소진 시까지", "ALWAYS_OPEN": "상시 모집", "UNTIL_FILLED": "모집 인원이 찰 때까지",
              "VARIES_OR_TBD": "공고마다 다르거나 추후 안내", "FIRST_COME": "선착순"}
+_WON = re.compile(r"\d[\d,.]*\s*(?:만|억|천|백만|천만)?\s*원")
 SUMMARY_SECTIONS = ("title_summary", "title_body")  # 메타 답의 인용 청크(공고 요약)
 MAX_REWRITE = 1
 # 2026-12-01 측정(골든셋 160문항, CRAG v2·hybrid·gpt-6-luna, 1회): 확장이 실제로 걸린 문항은 10개뿐이고(근거 구역 대부분이 한 청크)
@@ -1471,6 +1478,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             cands = [c for c in pool if fits(c)]
             if cands:
                 new.append(min(cands, key=lambda c: secs.index(c["section"].split("@")[0])))  # noqa: B023
+        if "benefit" in detect_intents(s.get("question", "")):  # 한도가 공고 요약에만 있는 공고가 있다. 이름을 뺀 질문으로는 요약이 상위에 안 올라온다(2026-12-31)
+            top = next((c for c in (_intent_pool(s) if pool is None else pool) if c["section"].split("@")[0] in SUMMARY_SECTIONS and _WON.search(c.get("text") or "")), None)
+            if top and top["chunk_id"] not in {c["chunk_id"] for c in [*have, *new]}:
+                new.append(top)
         hits = [{"chunk": c, "score": 0.0} for c in new]
         if hits and chunk_check_enabled():
             hits, _, _ = await screen_suspicious(router, hits)
