@@ -99,7 +99,7 @@ PLANT = re.compile(rf"(?:공장(?!\s?(?:등록|장))|지사|지점|분점|영업
 BUILD_SITE = re.compile(r"(?:소재|위치)[^.]{0,40}?(?:건설|건축|공사|시공)\s?현장")
 # '충청북도에 사업장을 둔 중소기업'은 그것만으로는 신청자의 소재지로 읽는다. 공고가 '도내 … 공장등록'도 요구하고 본사 이야기가 어디에도 없으면 공장이 있으면 되는 공고다(사용자 결정 2026-12-30)
 WORKSITE = re.compile(r"사업장(?:을|이)\s?(?:둔|두고|있는|소재)")
-LOCAL_PLANT = re.compile(r"(?:도내|관내|시내|군내|구내)(?:에)?\s[^.|]{0,15}?공장\s?등록(?!증?\s?(?:이|을)?\s?(?:없|안|되어\s?있지))")
+LOCAL_PLANT = re.compile(r"(?:도내|관내|시내|군내|구내)(?:에)?\s[^.|]{0,15}?공장\s?등록(?!증?\s?(?:이|을)?\s?(?:없|안|되어\s?있지))(?![^.|\n]{0,25}(?:우대|가점))")
 # '도내 소재 중소 제조 기업(공장등록도 인정)': 공장만 그 지역에 있어도 된다고 바로 옆에 적은 공고(2026-12-30)
 PLANT_TOO = re.compile(r"공장\s?(?:등록|소재)?(?:지|증)?(?:도|만으로도)\s?(?:인정|가능|포함)")
 # '* 본사, 지점, 공장 중 1개 이상의 주소가 사업자등록증상 충북으로 기재': 지역 문구에서 떨어진 곳에 적은 풀이. '중 하나'와 주소·소재가 함께 있을 때만 본다(2026-12-30)
@@ -118,8 +118,8 @@ MOVE = re.compile(r"이전")
 # '직접 개발ㆍ제조 또는 OEM 생산 기업': 업종이 아니라 자기 제품을 만들었는지를 묻는 말이라 신청자가 직접 확인한다(사용자 결정 2026-12-30, 127843)
 OWN_MAKE = re.compile(r"[\s\-*○ㅇ·]*(?:(?:직접|자체)\s?(?:개발|제조|생산)(?:\s?[·ㆍ,/]\s?(?:개발|제조|생산))*|OEM\s?(?:생산|제조))(?:\s?(?:또는|및|,|/)\s?(?:OEM|ODM)\s?(?:생산|제조)?)?(?:\s?(?:하는|한))?\s?(?:기업|업체|제품|상품)?")
 # '전시품목 : 공작기계, 금속가공기계', '출품 분야: ...': 무엇을 만드는 회사인지 묻는 말이라 업종 조건과 같다. 그 품목에 드는지 모르면 확인 필요다(사용자 결정 2026-12-30)
-SHOWN = re.compile(r"[\s\-*○ㅇ·]*(?:주요\s?)?(?:전시|출품)\s?(?:대상\s?)?(?:품목|분야|제품)\s*[:：]")
-SHOWN_LINE = re.compile(r"(?m)^[^\w\n]*((?:주요\s?)?(?:전시|출품)\s?(?:대상\s?)?품목\s*[:：]\s*[^\n]{2,200})$")  # 표가 놓친 전시품목 줄은 원문에서 줍는다
+SHOWN = re.compile(r"[\s\-*○ㅇ·]*(?:주요\s?)?(?:전시|출품|전략)\s?(?:대상\s?)?(?:품목|분야|제품)\s*[:：]")
+SHOWN_LINE = re.compile(r"(?m)^[^\w\n]*((?:주요\s?)?(?:전시|출품|전략)\s?(?:대상\s?)?품목\s*[:：]\s*[^\n]{2,200})$")  # 표가 놓친 전시품목 줄은 원문에서 줍는다
 # '트레이드쇼 기업관 참가를 원하는 기업': 참가하고 싶다는 말뿐이고 업종 이름이 없으면 AI가 제목만 보고 붙인 업종 표시를 쓰지 않는다(2026-12-30)
 JOINS = re.compile(r"[^,.]{0,40}(?:참가|참여)(?:를|을)?\s?(?:원하는|희망(?:하는)?)\s?(?:기업|업체)")
 # '자동차, 뷰티, 식품, 기타': 끝에 기타까지 받는 산업 목록은 업종을 가르지 않는다(2026-12-30)
@@ -305,12 +305,14 @@ SIZE_TRADE = re.compile(r"광업[^.]{0,20}(?:제조|건설|운수)|(?:제조|건
 # '2026. 7. 1. 이후 사업자등록증을 취득한 자', '개업연월일이 2026년 8월 31일 이전': 날짜로 적은 업력 조건
 SINCE = re.compile(r"(?P<y>20\d\d)\s?[.년]\s?(?P<m>\d\d?)\s?[.월]\s?(?P<d>\d\d?)\s?[.일]?\s?(?P<way>이후|부터|이전|까지)")
 OPENED = re.compile(r"사업자\s?등록|개업|사업\s?개시")
-NOT_OPENED = re.compile(r"폐업|재창업|재개업|예비|예정|가능|이전하|제외|아니|않|대출|납부|매출")
+NOT_OPENED = re.compile(r"폐업|재창업|재개업|예비|예정|가능|이전(?:하|한|할)|제외|아니|않|대출|납부|매출")
 # '현장애로기술지원 완료기업', '지원유형 선정기업': 앞선 지원을 이미 받은 회사만 되는 갈래. 받았는지 모르므로 확인 필요다(2026-12-30)
 STAGED = re.compile(r"(?:지원|과제|유형)\s?(?:평가\s?)?(?:성공\s?)?(?:완료|선정)\s?(?:기업|업체)|성공\s?완료\s?기업|계획\s?중\s?/\s?완료\s?기업")
 # '경북PRIDE기업 102개사', '’23년도 이후 키친인큐베이터 선정 기업(팀)', '구축사업에 선정되어 협약 완료한 기업': 이미 지정·선정된 회사만 된다. 뽑혔는지 묻지 않으므로 확인 필요다(사용자 결정 2026-12-30).
 # '수혜기업', '참여기업'처럼 지원을 받은 적이 있는지만 묻는 말과 '미선정 기업'은 넣지 않는다
-PICKED = re.compile(r"PRIDE\s?기업|프라이드\s?기업|(?<![미재])선정(?:된|한)?\s?(?:기업|업체|팀)(?!\s?(?:은|는|의|에|이|을)\s)|선정되어\s?[^.]{0,10}(?:협약|완료)[^.]{0,8}(?:기업|업체)|지정(?:된)?\s?업소")
+PICKED = re.compile(r"PRIDE\s?기업|프라이드\s?기업|(?<![미재])선정(?:된|한)?\s?(?:기업|업체|팀)(?!\s?(?:은|는|의|에|이|을)\s)|선정되어\s?[^.]{0,10}(?:협약|완료)[^.]{0,8}(?:기업|업체)|지정(?:된)?\s?업소"
+                    # '통상변화대응지원 기업으로 지정된 기업', '1단계에 선정된 소상공인', '혁신금융서비스 지정기업'(2026-12-31). 대기업 계열로 지정된 곳을 말하는 제외 문구는 넣지 않는다
+                    r"|(?<!관계회사로 )(?<!계열회사로 )(?<!집단으로 )(?<![미재])(?:선정|지정)(?:된|받은)\s?(?:기업|업체|팀|소상공인|중소기업)(?!\s?(?:은|는|의|에|이|을)\s)|(?<![가-힣]미)(?<!미)지정\s?기업(?!\s?(?:은|는|의|에|이|을)\s)")
 # 규모가 희망 문구 안에만 적힌 때: '중소기업 재직자를 대상으로 훈련을 희망하는 기업', '수출을 희망하는 중소기업'
 WISHED_SIZE = re.compile(r"^(?P<a>중소기업|소상공인)\s?(?:의\s)?재직자|(?:희망|준비|예정|필요)(?:하는|한|인|\s?중인)\s?(?:국내\s)?(?P<b>중소기업|소상공인)$")
 # '자동차산업 발전에 공헌한 자': 업종이 아니라 공적을 묻는 말이다. 신청자가 직접 확인한다
@@ -325,7 +327,7 @@ BY_HEAD = re.compile(r"(?:장|장관|군수|구청장|도지사)(?:이|가)\s?[^
 MERIT = re.compile(r"(?:공헌|기여)(?:한|하신)|공(?:이|로가)\s?(?:큰|있는)")
 
 
-AWARD = re.compile(r"유공|포상|표창")
+AWARD = re.compile(r"(?<!공)유공|포상|표창")
 
 
 def opened(quote: str, today: date) -> tuple[bool, float] | None:
@@ -369,6 +371,9 @@ def _sized(table: dict) -> dict:
         common = more(table["common"], False)
     have = any(c["kind"] == "company_type" for c in common)
     return {**table, "common": common, "tracks": [{**t, "conditions": more(t["conditions"], have)} for t in table["tracks"]]}
+
+
+FIVE_ONLY = {"음식점·외식", "도소매·전통시장", "관광·숙박", "정보통신·소프트웨어", "콘텐츠·게임·영상"}  # 소상공인 10인 기준(광업·제조업·건설업·운수업)에 들지 않는 업종 이름
 
 
 def _small_business(table: dict) -> dict:
@@ -448,10 +453,11 @@ def rows_of(row: dict, table: dict) -> tuple[list[dict], list[tuple[list[str], i
 
 
 # 업종마다 숫자가 다르면 분명한 상한이 아니다: '제조업: 10인 미만'. '50인 미만 사업장 … 소기업 규모 사업장 포함'처럼 상한을 넘어도 되는 예외가 이어져도 그렇다
+TRADE_CAP = re.compile(r"(?:제조|건설|운수|광업|서비스|도소매|업종)[^.]{0,20}?\d[\d,]*\s?(?:인|명|억)|\d[\d,]*\s?(?:인|명|억)[^.]{0,12}?(?:제조|건설|운수|광업|서비스|도소매)업")  # 인용한 문구 바로 뒤에 이어진 업종별 숫자(2026-12-31)
 BY_TRADE = re.compile(r"업종|제조업|광업|건설업|운수업|서비스업|도소매|도매|소매|그\s?(?:외|밖)|기타")
 
 
-EXCEPT = re.compile(r"(?:사업장|기업|업체|사업자)도?\s?(?:포함|가능)")
+EXCEPT = re.compile(r"(?:사업장|기업|업체|사업자)도?\s?(?:포함|가능)|(?:사업장|기업|업체|사업자|이상|초과)도\s?(?:[가-힣]{1,4}\s?)?(?:포함|가능)")
 
 
 def _firm(conds: list[dict], founders: bool, text: str) -> dict[str, str]:
@@ -463,7 +469,7 @@ def _firm(conds: list[dict], founders: bool, text: str) -> dict[str, str]:
     for f in ("EMPLOYEE_COUNT", "REVENUE"):
         caps = [c for c in conds if c["field"] == f and c["operator"] in ("LTE", "LT")]
         if len({(c["operator"], c["value"]) for c in caps}) == 1 and not any(
-                BY_TRADE.search(c["raw_text"]) or EXCEPT.search(text[(e := c["evidence_reference"])["start_char"]:e["end_char"] + 80]) for c in caps):
+                BY_TRADE.search(c["raw_text"]) or EXCEPT.search(near := text[(e := c["evidence_reference"])["start_char"]:e["end_char"] + 80]) or TRADE_CAP.search(near[e["end_char"] - e["start_char"]:]) for c in caps):
             out.update({c["gold_condition_id"]: "cap" for c in caps})
     for c in conds:
         if c["field"] == "APPLICANT_TYPE" and c["value"] == ["예비창업자"]:
@@ -543,11 +549,13 @@ class Judge:
     def __init__(self, row: dict, tables: list[dict | None], today: date | None = None, ready: list[tuple] | None = None):
         self.today, self.reads = today or date.today(), []
         self.firm: dict[str, str] = {}
+        self.small: set[str] = set()  # 소상공인 뜻풀이에서 합친 10인 미만 조건
         self.founders = founders = FOUNDER_OK.search(row["source_text"] + " " + ((row.get("notice_meta") or {}).get("title") or "")) is not None
         made: dict[tuple, dict | None] = {}  # 조건이 똑같은 표는 엔진 입력을 함께 써서 판정도 한 번만 한다(조건 번호에 자리·종류·값이 들어 있다)
         for t, (conds, tracks, gold) in zip(tables, ready or [(*_parse(row, t), None) for t in _share_region(row, tables)]):
             firm = _firm(conds, founders, row["source_text"])
             if t and _small_business(t) is not t:  # 소상공인 뜻풀이의 10인은 업종마다 다른 수라 분명한 상한이 아니다
+                self.small |= {c["gold_condition_id"] for c in conds if c["field"] == "EMPLOYEE_COUNT"}
                 firm = {i: k for i, k in firm.items() if k != "cap" or next(c["field"] for c in conds if c["gold_condition_id"] == i) != "EMPLOYEE_COUNT"}
             self.firm.update(firm)
             key = tuple(c["gold_condition_id"] for c in conds)
@@ -624,7 +632,7 @@ class Judge:
 
         def other_trade(i: str) -> bool:
             """업종을 정한 문구인데 신청자의 업종을 모르거나, 넣은 업종이 거기에 드는지 분명하지 않다."""
-            if i[0] in "?~" and (OPEN_LIST.search(i[1:]) and i[1:].rstrip(" )등").endswith("기타") or JOINS.fullmatch(i[1:].strip()) and not industries.named(i[1:])):
+            if i[0] in "?~" and (OPEN_LIST.search(i[1:]) and i[1:].rstrip(" )등").endswith("기타") and not SHOWN.match(i[1:]) or JOINS.fullmatch(i[1:].strip()) and not industries.named(i[1:])):
                 return False
             if i[0] == "?" and (whole := self.after.get(" ".join(i[1:].split()))):
                 i = "?" + whole
@@ -636,7 +644,7 @@ class Judge:
                     return industries.required(plain) and not industries.fits(code, p.industry_sectors, plain)
             if i[0] not in "?~" or i[0] == "~" and mine is None and not SHOWN.match(i[1:]) and not self.field_of(i[1:]) or not industries.on() or OWN_MAKE.fullmatch(i[1:].strip()):
                 return False
-            if self.award or i[0] == "?" and MERIT.search(i):
+            if self.award or i[0] == "?" and (merit := MERIT.search(i)) and not industries.named(i[merit.end():]):  # '지역경제에 기여한 식품 제조기업'은 뒤에 업종이 따로 있다
                 return False
             if i[0] == "?" and OWN_MAKE_LONG.search(i) and set(industries.named(i[1:])) <= {"manufacturing"}:
                 return False
@@ -681,8 +689,15 @@ class Judge:
             if i[0] == "?" and (due := opened(i, self.today)):
                 if p.pre_founder is True:
                     return ev.UNK if self.founders else ev.UNSAT
-                if p.business_age_years is not None and (p.business_age_years > due[1] if due[0] else p.business_age_years < due[1]):
-                    return ev.UNSAT
+                if start := ev._as_date(p.business_start_date):  # 개업일을 넣었으면 날짜끼리 바로 맞댄다(2026-12-31)
+                    days = (self.today - start).days / 365.25
+                    if days > due[1] if due[0] else days < due[1]:
+                        return ev.UNSAT
+                elif p.business_age_years is not None:  # 업력만 넣었으면 반년 단위라 경계에서는 정하지 않는다
+                    if abs(p.business_age_years - due[1]) < ev.BOUNDARY_YEARS:
+                        return ev.UNK
+                    if p.business_age_years > due[1] if due[0] else p.business_age_years < due[1]:
+                        return ev.UNSAT
             if i[0] in "?!":
                 moved = HOME.search(i) and clash(ev.CondResult(i, "applicant_address", ev.UNK, "hard", "", i[1:]), p)  # 대표자 주소가 다른 지역
                 if other_trade(i) or lacks(i):
@@ -695,6 +710,8 @@ class Judge:
                 return ev.UNSAT
             if away(i) or c.status == ev.UNSAT and c.strength != "hard" and c.attribute != "region":  # 유형·인증·인원은 입력이 덜 됐을 수 있어 탈락으로 확정하지 않는다
                 return ev.UNK
+            if i in self.small and c.status == ev.SAT and (p.employees or 0) >= 5 and p.industry_sectors and not set(p.industry_sectors) - FIVE_ONLY:
+                return ev.UNK  # 음식점·도소매만 고른 회사의 소상공인 기준은 5인 미만이다. 10인 미만으로 통과시키지 않는다(2026-12-31)
             return GUIDE if c.status == ev.UNK and "중소기업 예정" in c.reason else c.status
         each = [[state(i) for i in t] for t in tracks]
         wished = False

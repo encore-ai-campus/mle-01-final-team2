@@ -69,7 +69,12 @@ _CALL_TRACE: contextvars.ContextVar[dict[str, str] | None] = contextvars.Context
 
 def llm_call_trace_enabled() -> bool:
     """Return whether metadata-only call tracing is explicitly enabled."""
-    return (os.getenv("LLM_CALL_TRACE_ENABLED") or "0").strip() == "1"
+    on = (os.getenv("LLM_CALL_TRACE_ENABLED") or "0").strip() == "1"
+    if on and not _CALL_TRACE_LOG.isEnabledFor(logging.INFO):  # uvicorn은 자기 로거만 열어 둔다. 켰으면 이 로거도 INFO를 낸다(2026-12-31)
+        _CALL_TRACE_LOG.setLevel(logging.INFO)
+        if not _CALL_TRACE_LOG.hasHandlers():
+            _CALL_TRACE_LOG.addHandler(logging.StreamHandler())
+    return on
 
 
 @contextmanager

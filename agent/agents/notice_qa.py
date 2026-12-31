@@ -266,6 +266,7 @@ GENERAL_RULE = """
 LIST_MAX = 5
 LIST_ASK = re.compile(r"(?:지원\s*사업|공고|사업|지원금|보조금|프로그램)\S*\s*(?:좀\s*)?(?:찾아|추천|보여|알려|골라|뭐\s*있|있어|있나|있을까)")
 _LIST_INTENTS = {"target", "age", "region", "business_age"}  # 조건으로 찾는 말. 서류·금액·기간을 물으면 그 내용을 답해야 한다
+_FULL_COST = re.compile(r"100\s*%(?!\s*(?:\S{0,2}\s*)?(?:선정|합격|승인|보장|확실|통과))")
 LIST_PROMPT = """정부지원사업 검색 결과에서 질문에 맞는 공고를 고른다.
 - 맞는 공고의 id 번호만 쉼표로 이어 쓴다(예: 1,3). 설명은 쓰지 않는다.
 - 질문이 말한 분야·지역·대상과 분명히 다른 공고만 뺀다. 질문이 분야나 지역을 말하지 않았으면 모두 고른다.
@@ -1867,7 +1868,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         for c in ([chunks[n - 1] for n in nums] if nums else chunks):  # 고르지 못했으면 검색 순서대로 모두 보인다
             body = drop_order_lines(list_excerpt(c["text"], title(c)))
             line = f"- 「{title(c)}」 {body} [{c['chunk_id']}]"
-            if not body or relays_order(body) or qa_output_guard(line, {c["chunk_id"]}, s.get("question", ""), None):
+            checked = _FULL_COST.sub("전액", line)  # 공고 글을 그대로 옮긴 "비용 100%"는 선정을 약속하는 말이 아니다(2026-12-31)
+            if not body or relays_order(body) or qa_output_guard(checked, {c["chunk_id"]}, s.get("question", ""), None):
                 lines.append(f"- 「{title(c)}」 내용은 공고 원문에서 확인해 주세요.")
                 continue
             lines.append(line)

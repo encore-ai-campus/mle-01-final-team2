@@ -422,6 +422,8 @@ def name_line(text: str, titles: list[str]) -> str:
         return text
     text = _NAME_LABEL.sub("", text)
     for title in sorted({x for x in titles if x}, key=len, reverse=True):
+        if f"**{title}**" in text:  # 모델이 이미 굵게 썼으면 그대로 둔다
+            return text
         if title in text:
             return text.replace(title, f"**{title}**", 1)
     return text

@@ -286,21 +286,21 @@ def _evaluate_section_root(entry, atoms_by_id, profile, rg, selected_track, toda
         atom = atoms_by_id.get(cid)
         if atom is None or atom.get("notice_id") != entry.get("notice_id", atom.get("notice_id")):
             by_id[cid] = UNK
-            details.append({"condition_id": cid, "status": UNK, "reason": "missing or cross-notice atom"})
+            details.append({"condition_id": cid, "status": UNK, "reason": "missing or cross-notice atom", "reason_codes": []})
             continue
         if atom.get("track") not in (None, selected_track):
             by_id[cid] = UNK
-            details.append({"condition_id": cid, "status": UNK, "reason": "malformed cross-track reference"})
+            details.append({"condition_id": cid, "status": UNK, "reason": "malformed cross-track reference", "reason_codes": []})
             continue
         if raw_exclusion and atom.get("domain") not in {"COMMON_EXCLUSION", "TRACK_EXCLUSION"}:
             by_id[cid] = UNK
-            details.append({"condition_id": cid, "status": UNK, "reason": "non-exclusion atom in exclusion root"})
+            details.append({"condition_id": cid, "status": UNK, "reason": "non-exclusion atom in exclusion root", "reason_codes": []})
             continue
         condition, blocked = _adapt_reviewed_scalar(atom, selected_track=selected_track, negate=False,
                                                       evidence_index=evidence_index)
         if blocked:
             by_id[cid] = UNK
-            details.append({"condition_id": cid, "status": UNK, "reason": blocked, "strength": "soft"})
+            details.append({"condition_id": cid, "status": UNK, "reason": blocked, "strength": "soft", "reason_codes": []})
             continue
         try:
             result = _evaluate_with_source_trust(condition, profile, rg, today)
@@ -428,7 +428,7 @@ def evaluate_v4_track(notice: dict, atoms_by_id: dict[str, dict], profile: Profi
                                                     evidence_index=evidence_index)
         if blocked:
             by_id[cid] = UNK
-            details.append({"condition_id": cid, "status": UNK, "reason": blocked, "strength": "soft"})
+            details.append({"condition_id": cid, "status": UNK, "reason": blocked, "strength": "soft", "reason_codes": []})
             continue
         try:
             result = _evaluate_with_source_trust(condition, profile, rg, today)
