@@ -120,6 +120,18 @@ def signals(title: str) -> list[str]:
     return [k for k in ("연장", "재공고", "재모집", "추가모집", "추가 모집", "정정", "변경") if k in title]
 
 
+# 첨부에서 가져오는 구역 → 구역 이름. 제출 서류(documents)는 따로 documents.jsonl에 둔다(split_documents)
+ATT_SECTIONS = {"ELIGIBILITY": "eligibility", "EXCLUSION": "exclusion", "CRITERION": "criterion", "BENEFIT": "benefit",
+                "PERIOD": "period", "METHOD": "method", "DOCUMENT": "documents"}
+
+
+def split_documents(chunks: list[dict]) -> tuple[list[dict], list[dict]]:
+    """(나머지 청크, 제출 서류 청크). 2027-01-01까지 제출 서류 구역은 버려져 "이 공고 제출 서류 알려줘"에 답하지 못했다.
+    chunks.jsonl에 섞으면 이미 검수한 공고가 "원문 바뀜"이 되고 검색 색인도 다시 만들어야 해서 파일을 나눈다."""
+    docs = [c for c in chunks if c["section"].startswith("att_documents@")]
+    return [c for c in chunks if not c["section"].startswith("att_documents@")], docs
+
+
 def split_long_line(line: str) -> list[str]:
     """MAX_CHUNK보다 긴 한 줄(줄바꿈이 사라진 중소벤처24 글)을 빈칸에서 나눈다. 그보다 짧은 줄은 그대로 둔다."""
     parts = []
@@ -233,8 +245,8 @@ def clean_bizinfo(rg: RegionGraph, report: Counter, changed: Counter) -> tuple[l
                 report["bizinfo_attachment_text_unreadable"] += 1
                 continue
             for s in it["sections"]:
-                if s["label"] in ("ELIGIBILITY", "EXCLUSION", "CRITERION", "BENEFIT", "PERIOD", "METHOD"):
-                    chunks += chunk(nid, "BIZINFO", f"att_{s['label'].lower()}@f{fi}-{s['start']}", "ATTACHMENT_OCR" if it["status"] == "OK_OCR" else "ATTACHMENT",
+                if s["label"] in ATT_SECTIONS:
+                    chunks += chunk(nid, "BIZINFO", f"att_{ATT_SECTIONS[s['label']]}@f{fi}-{s['start']}", "ATTACHMENT_OCR" if it["status"] == "OK_OCR" else "ATTACHMENT",
                                     clean_text(t[s["start"]:s["end"]]), meta, {"file": it["file"], "start": s["start"], "end": s["end"]})
         for it in prev.get(nid, []):
             t = read_preview(it["file"])
@@ -385,14 +397,14 @@ def clean_kstartup(rg: RegionGraph, kraw: Path, report: Counter, changed: Counte
                 report["kstartup_attachment_text_unreadable"] += 1
                 continue
             for s in it["sections"]:
-                if s["label"] not in ("ELIGIBILITY", "EXCLUSION", "CRITERION", "BENEFIT", "PERIOD", "METHOD"):
+                if s["label"] not in ATT_SECTIONS:
                     continue
                 seg = clean_text(t[s["start"]:s["end"]])
                 key = re.sub(r"\s+", "", seg or "")
                 if not key or key in seen:
                     continue
                 seen.add(key)
-                chunks += chunk(nid, "KSTARTUP", f"att_{s['label'].lower()}@f{fi}-{s['start']}", "ATTACHMENT_OCR" if it["status"] == "OK_OCR" else "ATTACHMENT",
+                chunks += chunk(nid, "KSTARTUP", f"att_{ATT_SECTIONS[s['label']]}@f{fi}-{s['start']}", "ATTACHMENT_OCR" if it["status"] == "OK_OCR" else "ATTACHMENT",
                                 seg, meta, {"file": it["file"], "start": s["start"], "end": s["end"], "note": "사람이 받은 첨부"})
     return notices, chunks, org_review
 
@@ -586,13 +598,16 @@ def main() -> None:
     if carry_name is None and args.carry_closed_from == out_name:  # 같은 폴더에 다시 쓰면 이전 보고서의 출처를 쓴다
         old = REPO / "data" / "cleaned" / args.carry_closed_from / "cleaning_report.json"
         carry_name = (json.loads(old.read_text(encoding="utf-8")).get("carried_closed") or {}).get("from") if old.exists() else None
+    bc, docs = split_documents(bc)
+    kc, kdocs = split_documents(kc)
+    report["document_chunks"] = len(docs) + len(kdocs)
     cn, cc, carried = carry_closed(REPO / "data" / "cleaned" / carry_name if carry_name else None, bn + kn + sn, bc + kc + sc)
     notices, chunks = bn + cn + kn + sn, bc + cc + kc + sc
     org_titles = split_org_titles(notices, rg, use_llm=args.org_llm)
     rel = related_groups(notices)
     out = REPO / "data" / "cleaned" / out_name
     out.mkdir(parents=True, exist_ok=True)
-    for name, rows in (("notices.jsonl", notices), ("chunks.jsonl", chunks)):
+    for name, rows in (("notices.jsonl", notices), ("chunks.jsonl", chunks), ("documents.jsonl", docs + kdocs)):
         (out / name).write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n", encoding="utf-8")
     for name, rows in (("org_split_review.csv", org_review), ("related_groups.csv", rel)):
         with open(out / name, "w", encoding="utf-8-sig", newline="") as f:

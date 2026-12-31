@@ -109,6 +109,23 @@ def get_form_file_names() -> dict[str, list[str]]:
 
 
 @_once
+def get_document_chunks() -> dict[str, list[dict]]:
+    """공고 ID → 첨부의 제출 서류 구역(정리층 documents.jsonl). 파일이 없는 스냅샷이면 비어 있다."""
+    import json
+
+    from tools.graphrag import cleaned
+
+    out: dict[str, list[dict]] = {}
+    path = cleaned.CLEANED / (data_snapshot() or "") / "documents.jsonl"
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").split("\n"):
+            if line.strip():
+                c = json.loads(line)
+                out.setdefault(c["notice_id"], []).append(c)
+    return out
+
+
+@_once
 def get_graph_repo():
     """Neo4j 읽기 전용 저장소. NEO4J_* 설정이 없으면 None(경로는 평가기 결과로, 정의는 생략)."""
     from ..repositories.graph import from_settings
@@ -225,7 +242,8 @@ def _orchestrator_for_retriever(agent_graph, router, service, graph, retriever):
 
         # graph: 자격 질문의 그래프 근거(NOTICE_QA_GRAPH=1일 때만 쓴다. 기본 끔)
         qa = build_notice_qa(retriever, router, meta, lambda: {n["notice_id"] for n in engine.notices if engine.is_open(n)},
-                             graph=graph, form_files=lambda nid: get_form_file_names().get(nid, []))
+                             graph=graph, form_files=lambda nid: get_form_file_names().get(nid, []),
+                             documents=lambda nid: get_document_chunks().get(nid, []))
     terms_cache: dict = {}
 
     def terms() -> dict:

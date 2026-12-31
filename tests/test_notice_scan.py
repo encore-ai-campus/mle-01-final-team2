@@ -155,6 +155,14 @@ class Tool(unittest.TestCase):
             self.assertEqual(res["failed"], 5)
             self.assertEqual(len(ns.read_scan(path)), 1)
 
+    def test_workers_keep_every_result(self):
+        with tempfile.TemporaryDirectory() as d:
+            path, todo = Path(d) / "o", {str(i): f"글 {i}" for i in range(7)}
+            with mock.patch.object(ns, "find_orders", mock.AsyncMock(side_effect=lambda r, t: [t] if t.endswith("3") else [])):
+                res = asyncio.run(tool.scan(None, todo, path, workers=3))
+            self.assertEqual((res["scanned"], res["found"], res["failed"]), (7, 1, 0))
+            self.assertEqual({k: v for k, v in ns.read_scan(path).items() if v}, {"3": ["글 3"]})
+
     def test_failed_text_is_asked_once_more_at_the_end(self):
         for answers, want in (([None, [], [HIDDEN]], (2, 1, 0)), ([None, [], None], (1, 0, 1))):
             with tempfile.TemporaryDirectory() as d, mock.patch.object(ns, "find_orders", mock.AsyncMock(side_effect=answers)) as ask:
