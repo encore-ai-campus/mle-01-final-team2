@@ -9,4 +9,4 @@ Copyright 2026-2027 근거it · 엔코아 AI 캠퍼스 MLE 1기 2팀
 밖에서 가져온 자료는 제공 기관이 정한 이용 조건을 따른다.
 
 함께 쓰는 외부 패키지와 모델은 각자의 라이선스를 따른다.
-- PyMuPDF(첨부 PDF 글자 추출 도구에서만 사용): GNU AGPL v3 또는 Artifex 상용 라이선스
+- PyMuPDF(수집 도구가 PDF를 읽을 때 사용, 서버 이미지에 포함): GNU AGPL v3 또는 Artifex 상용 라이선스
