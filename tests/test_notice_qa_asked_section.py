@@ -10,6 +10,12 @@ from agent.agents import build_notice_qa  # noqa: E402
 from tests.test_notice_qa_crag import run  # noqa: E402
 from tests.test_notice_qa_single import StreamRouter  # noqa: E402
 
+@pytest.fixture(autouse=True)
+def _full_ids(monkeypatch):
+    """어느 구역을 넘겼는지 모델에 준 글에서 id로 확인하는 시험이다. 짧은 번호는 test_answer_latency.py가 본다."""
+    monkeypatch.setenv("NOTICE_QA_SHORT_IDS", "0")
+
+
 
 def chunk(section, text, nid="N1"):
     return {"chunk_id": f"{nid}#{section}:0", "notice_id": nid, "section": section, "text": text, "source": "BIZINFO"}

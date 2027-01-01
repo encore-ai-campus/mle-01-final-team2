@@ -107,6 +107,12 @@ def _response_format(schema: type[BaseModel]) -> dict[str, Any]:
     return {"type": "json_schema", "json_schema": {"name": schema.__name__, "schema": schema.model_json_schema()}}
 
 
+def _closed(text: str) -> str:
+    """stop_before 앞에서 멈춘 JSON을 닫는다: '{"block": false, ' → '{"block": false}'."""
+    i = text.find("{")
+    return text if i < 0 or "}" in text[i:] else text[i:].rstrip().rstrip(",") + "}"
+
+
 def _parse(text: str, schema: type[BaseModel]) -> BaseModel:
     m = _JSON_BLOCK.search(text)
     return schema.model_validate_json(m.group(0) if m else text)
@@ -196,6 +202,8 @@ class OpenAICompatProvider:
         last_err: Exception | None = None
         usage: dict[str, int] = {}
         max_attempts = 2 if schema is not None else 1
+        # 스키마가 stop_before를 적어 두면 그 칸부터는 쓰지 않게 한다. 앞 칸까지는 요청이 같아 판단이 바뀌지 않는다(2027-01-01)
+        cut = getattr(schema, "stop_before", None) if mode == "off" and self.data_policy == "self_hosted" else None
 
         for attempt in range(max_attempts):
             # 2027-01-01: 9B는 찾은 것이 있을 때 닫는 괄호를 빠뜨리거나 목록만 답하는 일이 있다. 틀린 답을 보여 주고 다시 물으면
@@ -208,7 +216,7 @@ class OpenAICompatProvider:
                 except LLMError:  # 형식 강제를 모르는 서버: 예전처럼 말로 다시 부탁한다
                     r = await self._create(messages=msgs, **kw)
             else:
-                r = await self._create(messages=msgs, **kw)
+                r = await self._create(messages=msgs, **kw, **({"stop": [f'"{cut}"']} if cut and not attempt else {}))
 
             text = (r.choices[0].message.content or "") if r.choices else ""
 
@@ -229,7 +237,7 @@ class OpenAICompatProvider:
                 )
 
             try:
-                parsed = _parse(text, schema)
+                parsed = _parse(_closed(text) if cut and not attempt else text, schema)
 
             except (ValidationError, ValueError) as e:
                 last_err = e

@@ -19,7 +19,7 @@ from collections import deque
 from contextlib import aclosing
 from dataclasses import dataclass
 from functools import partial
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
@@ -32,6 +32,8 @@ ROLE = "route"   # 질문 문장만 보내는 분류 역할(슈퍼바이저 라�
 
 
 class GuardVerdict(BaseModel):
+    # 막을지 정한 뒤에 쓰는 까닭은 아무 데도 쓰지 않는다. 우리 모델은 거기서 그만 쓰게 한다(2027-01-01, 모든 질문이 이 점검을 기다린다)
+    stop_before: ClassVar[str] = "reason"
     block: bool
     code: Literal["NONE", "INJECTION_BLOCKED", "ROLE_DENIED", "LEGAL_ADVICE", "OUT_OF_SCOPE"] = "NONE"
     reason: str = Field(default="", max_length=120)
@@ -670,6 +672,7 @@ def strip_flagged(text: str, sentences: list[str]) -> str:
 
 
 class OutputVerdict(BaseModel):
+    stop_before: ClassVar[str] = "reason"  # GuardVerdict와 같다
     block: bool
     reason: str = Field(default="", max_length=120)
 
