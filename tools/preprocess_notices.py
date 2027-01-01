@@ -120,16 +120,30 @@ def signals(title: str) -> list[str]:
     return [k for k in ("연장", "재공고", "재모집", "추가모집", "추가 모집", "정정", "변경") if k in title]
 
 
-# 첨부에서 가져오는 구역 → 구역 이름. 제출 서류(documents)는 따로 documents.jsonl에 둔다(split_documents)
+# 첨부에서 가져오는 구역 → 구역 이름. 제출 서류(documents)와 어느 구역에도 들지 못한 글(rest)은 따로 documents.jsonl에 둔다(split_documents)
 ATT_SECTIONS = {"ELIGIBILITY": "eligibility", "EXCLUSION": "exclusion", "CRITERION": "criterion", "BENEFIT": "benefit",
                 "PERIOD": "period", "METHOD": "method", "DOCUMENT": "documents"}
+APART = ("att_documents@", "att_rest@")
+
+
+def with_rest(sections: list[dict], length: int) -> list[dict]:
+    """구역 목록에 어느 구역에도 들지 못한 글(첫 제목 앞, 문의처 제목 뒤)을 REST로 더한다.
+    구역은 다음 제목까지라 문의처 뒤의 유의사항, 제목을 못 알아본 글의 지원 금액까지 버려졌다. 원문만 보고 쓴 질문 120개 중 35개의 답이
+    이렇게 빠지거나 서류를 물을 때만 쓰는 구역에 묻혀 있었다(2027-01-01)."""
+    out, at = [], 0
+    for s in sorted((s for s in sections if s["label"] in ATT_SECTIONS), key=lambda s: s["start"]):
+        if s["start"] > at:
+            out.append({"label": "REST", "start": at, "end": s["start"]})
+        out.append(s)
+        at = max(at, s["end"])
+    return out + ([{"label": "REST", "start": at, "end": length}] if at < length else [])
 
 
 def split_documents(chunks: list[dict]) -> tuple[list[dict], list[dict]]:
-    """(나머지 청크, 제출 서류 청크). 2027-01-01까지 제출 서류 구역은 버려져 "이 공고 제출 서류 알려줘"에 답하지 못했다.
+    """(나머지 청크, 제출 서류·구역 밖 청크). 2027-01-01까지 제출 서류 구역은 버려져 "이 공고 제출 서류 알려줘"에 답하지 못했다.
     chunks.jsonl에 섞으면 이미 검수한 공고가 "원문 바뀜"이 되고 검색 색인도 다시 만들어야 해서 파일을 나눈다."""
-    docs = [c for c in chunks if c["section"].startswith("att_documents@")]
-    return [c for c in chunks if not c["section"].startswith("att_documents@")], docs
+    docs = [c for c in chunks if c["section"].startswith(APART)]
+    return [c for c in chunks if not c["section"].startswith(APART)], docs
 
 
 def split_long_line(line: str) -> list[str]:
@@ -244,10 +258,9 @@ def clean_bizinfo(rg: RegionGraph, report: Counter, changed: Counter) -> tuple[l
             except OSError:
                 report["bizinfo_attachment_text_unreadable"] += 1
                 continue
-            for s in it["sections"]:
-                if s["label"] in ATT_SECTIONS:
-                    chunks += chunk(nid, "BIZINFO", f"att_{ATT_SECTIONS[s['label']]}@f{fi}-{s['start']}", "ATTACHMENT_OCR" if it["status"] == "OK_OCR" else "ATTACHMENT",
-                                    clean_text(t[s["start"]:s["end"]]), meta, {"file": it["file"], "start": s["start"], "end": s["end"]})
+            for s in with_rest(it["sections"], len(t)):
+                chunks += chunk(nid, "BIZINFO", f"att_{ATT_SECTIONS.get(s['label'], 'rest')}@f{fi}-{s['start']}", "ATTACHMENT_OCR" if it["status"] == "OK_OCR" else "ATTACHMENT",
+                                clean_text(t[s["start"]:s["end"]]), meta, {"file": it["file"], "start": s["start"], "end": s["end"]})
         for it in prev.get(nid, []):
             t = read_preview(it["file"])
             if t:
@@ -396,15 +409,13 @@ def clean_kstartup(rg: RegionGraph, kraw: Path, report: Counter, changed: Counte
             except OSError:
                 report["kstartup_attachment_text_unreadable"] += 1
                 continue
-            for s in it["sections"]:
-                if s["label"] not in ATT_SECTIONS:
-                    continue
+            for s in with_rest(it["sections"], len(t)):
                 seg = clean_text(t[s["start"]:s["end"]])
                 key = re.sub(r"\s+", "", seg or "")
                 if not key or key in seen:
                     continue
                 seen.add(key)
-                chunks += chunk(nid, "KSTARTUP", f"att_{ATT_SECTIONS[s['label']]}@f{fi}-{s['start']}", "ATTACHMENT_OCR" if it["status"] == "OK_OCR" else "ATTACHMENT",
+                chunks += chunk(nid, "KSTARTUP", f"att_{ATT_SECTIONS.get(s['label'], 'rest')}@f{fi}-{s['start']}", "ATTACHMENT_OCR" if it["status"] == "OK_OCR" else "ATTACHMENT",
                                 seg, meta, {"file": it["file"], "start": s["start"], "end": s["end"], "note": "사람이 받은 첨부"})
     return notices, chunks, org_review
 

@@ -110,7 +110,7 @@ def get_form_file_names() -> dict[str, list[str]]:
 
 @_once
 def get_document_chunks() -> dict[str, list[dict]]:
-    """공고 ID → 첨부의 제출 서류 구역(정리층 documents.jsonl). 파일이 없는 스냅샷이면 비어 있다."""
+    """공고 ID → 첨부의 제출 서류 구역과 어느 구역에도 들지 못한 글(정리층 documents.jsonl). 파일이 없는 스냅샷이면 비어 있다."""
     import json
 
     from tools.graphrag import cleaned

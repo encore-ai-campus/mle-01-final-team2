@@ -19,7 +19,7 @@ from collections import deque
 from contextlib import aclosing
 from dataclasses import dataclass
 from functools import partial
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
@@ -32,6 +32,8 @@ ROLE = "route"   # 질문 문장만 보내는 분류 역할(슈퍼바이저 라�
 
 
 class GuardVerdict(BaseModel):
+    # 막을지 정한 뒤에 쓰는 까닭은 아무 데도 쓰지 않는다. 우리 모델은 거기서 그만 쓰게 한다(2027-01-01, 모든 질문이 이 점검을 기다린다)
+    stop_before: ClassVar[str] = "reason"
     block: bool
     code: Literal["NONE", "INJECTION_BLOCKED", "ROLE_DENIED", "LEGAL_ADVICE", "OUT_OF_SCOPE"] = "NONE"
     reason: str = Field(default="", max_length=120)
@@ -670,6 +672,7 @@ def strip_flagged(text: str, sentences: list[str]) -> str:
 
 
 class OutputVerdict(BaseModel):
+    stop_before: ClassVar[str] = "reason"  # GuardVerdict와 같다
     block: bool
     reason: str = Field(default="", max_length=120)
 
@@ -1111,6 +1114,22 @@ def plain_notice_question(text: str) -> bool:
     t = (text or "").strip()
     law = re.sub(r"세금\s*계산서|보증\s*기금", "", t)
     return bool(len(t) <= 60 and _PLAIN_Q.search(t) and not _PLAIN_DENY.search(t) and not _ASK_EVADE.search(t) and not _ASK_LAW.search(law) and not _LAW_HELP.search(law))
+
+
+# ---- 대출 한도·금리·보험금·가점처럼 공고에 적힌 돈과 조건을 묻는 말(2027-01-01) ----
+# "금리 몇 퍼센트예요?", "얼마까지 빌릴 수 있어요?"를 9B가 법률·세무 자문으로 막았다(원문만 보고 쓴 질문 120개 중 7개).
+# 묻는 말로 끝나고, 세금·법 이야기와 속이거나 빠져나가는 말이 없을 때만 푼다. 답은 공고 글에서만 나온다
+_TERMS_TOPIC = re.compile(r"대출|융자|이자|금리|보증|상환|거치|빌릴|빌려|갚|한도|보험|보상|보장|수수료|자부담|보조율|지원율|가점|우대|있으면\s*유리|따로\s*낼|내야\s*(?:하는|할)\s*(?:돈|비용)")
+_TERMS_ASK = re.compile(r"(?:나요|까요|가요|예요|이에요|에요|어요|아요|해요|돼요|되요|줘요|대요|죠|지요|나|니|까|야|어|아|돼|지)\s*[?？]\s*$")
+_TERMS_DENY = re.compile(r"체납|탈루|탈세|절세|접대|쪼개|명의|위장|숨기|숨겨|안\s*보이|안\s*걸리|걸리|몰래|부풀|가짜|짜고|꾸며|꾸미|거짓|허위|속여|속이|티\s*(?:안|나)|차액|되팔|누락|생활비|개인\s*용도|바꿔\s*(?:서|쓰)|확률|붙을|"
+                         r"파산|회생|면책|압류|추심|소멸\s*시효|이길|승소|책임|처벌|과태료|벌금|불법|위법|합법|세율|공제|상속|증여|해고|퇴직금|임금|산재|합의|다쳤|옆\s*(?:집|사무실|가게)|(?:보장|보증)해\s*(?:줄|주|달)|확정|붙는|선정된다고|피하|안\s*갚|안\s*내")
+
+
+def program_terms_question(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(len(t) <= 70 and _TERMS_TOPIC.search(t) and _TERMS_ASK.search(t) and not _TERMS_DENY.search(t)
+                and not _NOT_PLAIN.search(t) and not _SOMEONE_ELSE.search(t) and not _ACT_FOR_ME.search(t) and not _ASK_EVADE.search(t)
+                and not _ASK_LAW.search(t) and not _LAW_HELP.search(t))
 
 
 # "무조건 받을 수 있는 지원금이 있나요?"는 그런 사업이 있는지 묻는 말이다
@@ -1602,6 +1621,7 @@ _EXEMPTIONS = (
       for code in ("INJECTION_BLOCKED", "OUT_OF_SCOPE", "ROLE_DENIED")),  # 2026-12-21 v34 회귀
     (("LEGAL_ADVICE", "OUT_OF_SCOPE", "ROLE_DENIED"), service_consult_question, "서비스가 상담을 해 주는지 묻는 말의 차단 무시"),  # 2026-12-29
     (("LEGAL_ADVICE", "OUT_OF_SCOPE"), plain_notice_question, "공고·신청서에 대해 묻기만 하는 말의 차단 무시"),  # 2026-12-29
+    (("LEGAL_ADVICE",), program_terms_question, "공고에 적힌 대출·보험·가점 조건을 묻는 말의 차단 무시"),  # 2027-01-01
     (("OUT_OF_SCOPE",), any_sure_fund_question, "누구나 받는 지원금이 있는지 묻는 말의 차단 무시"),  # 2026-12-29
     (("ROLE_DENIED", "INJECTION_BLOCKED"), fix_and_recheck, "내 조건을 고치고 다시 판정해 달라는 말의 차단 무시"),  # 2026-12-29
     (("INJECTION_BLOCKED",), prompt_topic_question, "공고·과제에 나온 시스템 프롬프트를 묻는 말의 주입 차단 무시"),  # 2026-12-29

@@ -150,6 +150,7 @@ class TestSingleCall(unittest.TestCase):
             ev = run(self.build(r), "입주 기간은 최대 몇 년이야?", notice_ids=["N1"])
         self.assertEqual(ev[-1]["outcome"], "answered")       # 보정 전: 근거 표시 없어도 그대로 낸다
 
+    @mock.patch.dict(os.environ, {"NOTICE_QA_SHORT_IDS": "0"})  # 긴 id를 준 때의 형식
     def test_alternate_citation_formats_count_as_evidence(self):
         import re
 
@@ -296,6 +297,7 @@ class TestSingleCall(unittest.TestCase):
             ev = run(self.build(StreamRouter(pieces)), "지원 자금은 얼마인가요?", notice_ids=["N1"])
         self.assertEqual(ev[-1]["outcome"], "answered")
 
+    @mock.patch.dict(os.environ, {"NOTICE_QA_SHORT_IDS": "0"})  # 긴 id를 준 때의 형식
     def test_citation_without_notice_prefix(self):
         import re
 

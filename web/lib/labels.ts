@@ -168,6 +168,7 @@ export const SECTION: Record<string, string> = {
   att_method: "신청 방법",
   att_evaluation: "선정·평가",
   att_documents: "제출 서류",
+  att_rest: "그 밖의 내용",
   att_preview: "첨부 미리보기",
 };
 export const ORIGIN: Record<string, string> = {
