@@ -18,7 +18,7 @@
 | 방식 | 2차 파인튜닝(문장형 질의). CachedMultipleNegativesRankingLoss, 배치 128·미니배치 8, lr 2e-5, 1 epoch, bf16, 최대 512토큰, 토큰 임베딩 표 고정 |
 | 데이터 | LLM으로 만든 문장형 질의와 hard negative(5~200위) triplet 7,384개(학습 6,679). 비공개 |
 | 장비·시간 | GPU 서버 14.6분 |
-| 산출물 | HF 비공개 `blanden77/jiwongak-embeddinggemma-2-ft-nat`, 색인·평가 기록 백업은 HF 데이터셋 `blanden77/jiwongak-embedding-finetune` |
+| 산출물 | HF 비공개 저장소, 색인·평가 기록 백업은 HF 비공개 데이터셋 저장소 |
 | 도구 | `tools/embedding_finetune.py`, `tools/embedding_compare.py` |
 
 ## 평가(질의 100개, nDCG@10)
