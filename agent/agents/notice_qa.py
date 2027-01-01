@@ -60,6 +60,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from .. import answer_facts as facts
+from .. import evidence_check
 from .. import templates
 from ..grounding import (
     CHANGE_NOTE,
@@ -1215,6 +1216,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
     answer_facts = single_fix and (os.environ.get("NOTICE_QA_ANSWER_FACTS") or "0").strip().lower() in ("1", "true", "on", "yes")
     # 답이 사라지는 결함만 고친 것(2026-12-28): 없는 번호를 단 문장은 그 문장만 빼고, 빠진 자리에는 원문을 옮긴다. 거절을 늘리는 규칙은 없다. 0이면 끈다
     keep_answer = answer_facts or (single_fix and (os.environ.get("NOTICE_QA_KEEP_ANSWER") or "1").strip().lower() not in ("0", "false", "off", "no"))
+    # 물은 것이 공고에 적혀 있는지 답변과 나란히 확인한다(2027-01-02, agent/evidence_check.py). 공고 하나를 놓고 물을 때만 쓴다. 0이면 끈다
+    evidence_on = single_fix and (os.environ.get("NOTICE_QA_EVIDENCE_CHECK") or "1").strip().lower() not in ("0", "false", "off", "no")
+    # 답이 인용한 원문에 있는데 빠뜨린 접수처·자격 조건·절차를 원문 그대로 붙인다(2027-01-02). 0이면 끈다
+    detail_lines = single_fix and (os.environ.get("NOTICE_QA_DETAIL_LINES") or "1").strip().lower() not in ("0", "false", "off", "no")
     # 3차(2026-12-15): 답의 숫자를 인용 원문과 대조. 0이면 끈다(2차 재현용)
     number_check = (os.environ.get("NOTICE_QA_NUMBER_CHECK") or "1").strip().lower() not in ("0", "false", "off", "no")
     # Reflection 보강(2026-12-17): 인용 원문과 낱말이 거의 안 겹치는 문장·원문에 없는 내용의 근거 없는 문장을 뺀다. 0이면 끈다
@@ -2009,14 +2014,15 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         if s.get("general"):
             system += GENERAL_RULE
         ranges: list[facts.RangeFact] = []
-        if answer_facts:
-            texts = {c["chunk_id"]: c.get("text") or "" for h in rel for c in context_chunks(h)}
+        texts = {c["chunk_id"]: c.get("text") or "" for h in rel for c in context_chunks(h)}
+        one_notice = not s.get("general") and len({c.split("#", 1)[0] for c in texts}) == 1
+        if answer_facts or (evidence_on and one_notice):
             absent = facts.asked_value_absent(s.get("question", ""), list(texts.values()))
             # 공고의 다른 구역에는 있으면(검색이 놓친 것) 여기서 거절하지 않는다
             if absent and facts.asked_value_absent(s.get("question", ""), [c.get("text") or "" for c in _intent_pool(s)]):
                 out = await n_abstain_v2(s)
                 return {**out, "failures": {**s.get("failures", {}), "answer": f"asked_value_absent:{absent}"}}
-            if len({c.split("#", 1)[0] for c in texts}) == 1:  # 공고가 여럿이면 어느 공고의 범위인지 섞인다
+            if answer_facts and len({c.split("#", 1)[0] for c in texts}) == 1:  # 공고가 여럿이면 어느 공고의 범위인지 섞인다
                 ranges = facts.range_facts(s.get("question", ""), texts)
         sources = fit_sources(system, ask(s), sources)
         src_ids = [x["id"] for x in sources]
@@ -2026,12 +2032,18 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         change_note = CHANGE_NOTE if single_fix and USER_CHANGE.search(s.get("question", "")) else ""
         messages = [{"role": "system", "content": system},
                     {"role": "user", "content": f"<sources>{json.dumps(sources, ensure_ascii=False)}</sources>{computed}{change_note}\n질문: {ask(s)}"}]
+        probe: asyncio.Task | None = None
+        if evidence_on and one_notice:
+            probe = asyncio.create_task(evidence_check.not_written(
+                router, s.get("question", ""), sources[0]["공고"] or "", [(x["구역"], x["원문"]) for x in sources]))
         try:
             # 공고 질의 답변은 기본 9B로(2026-12-18 팀장 결정, 선택지 A: 파인튜닝 LoRA의 거절 약화). config/models.yaml answer_notice
             with llm_call_context(purpose="notice_answer_generate", agent="notice_qa",
                                   call_site="notice_qa.n_answer.open_stream"):
                 h = await router.open_stream("answer_notice", messages)
         except (AllProvidersFailed, LLMError) as e:
+            if probe is not None:
+                probe.cancel()
             return _extractive(s, type(e).__name__)
         queue: deque[tuple[str, asyncio.Task | None]] = deque()
         try:
@@ -2259,6 +2271,11 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 queue.append((sent, asyncio.create_task(output_check(router, sent)) if need else None))
 
             async def _drain(wait: bool) -> str | None:
+                if probe is not None and queue and not shown:  # 확인이 끝날 때까지 첫 문장을 내지 않는다(늦으면 not_written이 스스로 끝낸다)
+                    if not probe.done() and not wait:
+                        return None
+                    if await probe:
+                        return "not_written"
                 while queue:
                     sent, task = queue[0]
                     if task is not None and not task.done() and not wait:
@@ -2324,10 +2341,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                         "failures": {**s.get("failures", {}), "answer": type(e).__name__}, "tools_used": ["answer"]}
             if h.usage:
                 _emit("usage", **h.usage)
-            if blocked == "silence":  # 화면에 나간 문장이 없을 때만 온다(_take)
+            if blocked in ("silence", "not_written"):  # 화면에 나간 문장이 없을 때만 온다(_take)
                 out = await n_abstain_v2(s)
                 return {**out, "provider": h.provider, "fallback_depth": h.fallback_depth,
-                        "failures": {**s.get("failures", {}), "answer": "absence_as_abstain"},
+                        "failures": {**s.get("failures", {}), "answer": "absence_as_abstain" if blocked == "silence" else "evidence_check:not_written"},
                         "tools_used": ["answer", *out.get("tools_used", [])]}
             if bad_cite and not dropped and not cited_shown and not blocked:
                 blocked = "citation"  # 남은 답이 없다: 아래에서 원문으로 바꾸고, 옮길 원문도 없으면 예전처럼 안전 문구
@@ -2388,13 +2405,13 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             filled: list[str] = []
             if fill_missing and not blocked and cited_shown:
                 filled = _fill_missing(s.get("question", ""), shown, pending, rel, known)
-            if answer_facts and not blocked and cited_shown:
+            if (answer_facts or (detail_lines and one_notice)) and not blocked and cited_shown:
                 said = " ".join([*shown, *pending])
                 lines = facts.missing_contacts(s.get("question", ""), _plain(said), {c: src_text.get(c, "") for c in dict.fromkeys(_cites(said))})
                 if facts.bare_claim(_plain(said).replace(CLOSING, "")):  # "네, 신청 대상에 해당합니다."뿐이다: 그렇게 본 조건을 원문으로 붙인다
                     cid = _cites(said)[0]
                     lines.append(f"· 공고의 조건: {snippet(src_text.get(cid, ''), None, 400)} [{cid}]")
-                elif YES_NO_LEAD.search(said) or ranges or lead_dropped[0]:
+                elif detail_lines or YES_NO_LEAD.search(said) or ranges or lead_dropped[0]:
                     more = facts.uncovered_condition(s.get("question", ""), _plain(said), {c: src_text[c] for c in dict.fromkeys(_cites(said))
                                                      if c in src_text and c.split("#", 1)[-1].startswith(("eligibility", "att_eligibility"))})
                     if more:
@@ -2452,7 +2469,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     update["outcome"] = "degraded"  # 근거가 하나도 없는 안내 문구를 답한 것으로 세지 않는다(2026-12-27)
             return update
         finally:
-            tasks = [task for _, task in queue if task is not None]
+            tasks = [task for _, task in queue if task is not None] + ([probe] if probe is not None else [])
             for task in tasks:
                 if not task.done():
                     task.cancel()

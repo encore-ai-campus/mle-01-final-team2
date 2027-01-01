@@ -56,7 +56,8 @@ class TestSingleCall(unittest.TestCase):
         r = StreamRouter(pieces)
         ev = run(self.build(r), "지원 자금은 얼마인가요?", notice_ids=["N1"])
         done = ev[-1]
-        self.assertEqual(r.calls, ["answer_notice"])                 # 모델 호출은 답변 1번뿐
+        self.assertEqual(r.calls.count("answer_notice"), 2)          # 답변 1번과, 나란히 도는 원문 확인 1번(2027-01-02)
+        self.assertEqual(set(r.calls), {"answer_notice"})
         self.assertEqual(done["outcome"], "answered")
         self.assertIn("pass_hits", done["tools_used"])
         self.assertNotIn("output_check", done["tools_used"])
@@ -349,7 +350,7 @@ class TestSingleCall(unittest.TestCase):
 
         r = StreamRouter(pieces)
         ev = run(self.build(r), "사업주 가족을 채용해도 지원 자금 받을 수 있어?", notice_ids=["N1"])
-        self.assertEqual(r.calls, ["answer_notice"])                 # 검색으로 끝나지 않고 답변 모델까지 갔다
+        self.assertIn("answer_notice", r.calls)                      # 검색으로 끝나지 않고 답변 모델까지 갔다
         self.assertIn("명시하지 않았으므로", r.prompts[0])     # 규칙 12를 프롬프트에 붙였다
         self.assertEqual((ev[-1]["outcome"], ev[-1]["reason_code"]), ("held", "NO_EVIDENCE"))
         text = "".join(e.get("text", "") for e in ev if e["type"] == "token")
