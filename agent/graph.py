@@ -905,7 +905,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         if stats.get("repeat"):  # 장애가 아니라 failures에 넣지 않고 도구 이름에만 남긴다
             update["tools_used"] = [*update["tools_used"], "repeat_stopped"]
         if s.get("browse") and not blocked and "".join(shown_text).strip() and (hint := condition_hint(s.get("profile") or {})):
-            _emit("token", text="\n\n" + hint, source="template")
+            _emit("token", text="\n\n" + hint)  # source를 붙이면 화면이 다른 글로 보고 "자격 판정" 꼬리표를 한 번 더 단다
         if blocked:
             _emit("banner", code="OUTPUT_BLOCKED", text="설명 일부를 안전 문구로 바꿨습니다.")
             _emit("token", text=templates.render("OUTPUT_BLOCKED"), source="template")
