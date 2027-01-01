@@ -67,6 +67,9 @@ def test_last_check_on_the_sentence(raw, clean):
     ("[서울] 폐업지원 공고는 [id: BIZINFO:PBLN_000000000123842]로, 서울시 소상공인을 대상으로 합니다.",
      "[서울] 폐업지원 공고는 서울시 소상공인을 대상으로 합니다."),
     ("이 공고는 [BIZINFO:PBLN_000000000123842]으로 소상공인이 대상입니다.", "이 공고는 소상공인이 대상입니다."),
+    ("예비창업자를 위한 창업지원 사업[notice_id: BIZINFO:PBLN_000000000128529]", "예비창업자를 위한 창업지원 사업"),  # 2027-01-02 운영
+    ("중소기업에 자금을 지원합니다. (BIZINFO:PBLN_000000000128515)", "중소기업에 자금을 지원합니다."),
+    ("중소기업에 자금을 지원합니다 (id: KSTARTUP:179985).", "중소기업에 자금을 지원합니다."),
 ])
 def test_bare_notice_numbers_are_removed(raw, clean):
     assert clean_sentence(raw) == clean
@@ -75,6 +78,7 @@ def test_bare_notice_numbers_are_removed(raw, clean):
 @pytest.mark.parametrize("text", [
     "식품 기업이 대상입니다 [BIZINFO:PBLN_000000000128424#att_benefit@f0-1718:0].",
     "[서울] 2026년 물류지원금 공고입니다.",
+    "스타트업타운(STARTUPTOWN) 입주기업을 모집합니다.",
     "[울주군 2026년 판로지원사업 모집 공고]는 참여기업을 모집합니다.",
 ])
 def test_real_citations_and_title_brackets_stay(text):
