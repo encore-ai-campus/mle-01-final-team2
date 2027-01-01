@@ -269,6 +269,19 @@ GENERAL_RULE = """
 - 어느 공고인지 모른다는 이유로 답을 포기하지 않는다. 한 공고에라도 질문한 서류·절차가 적혀 있으면 그 공고 이름을 밝히고 적힌 내용을 말한다."""
 # 공고를 찾아 달라는 질문(2026-12-30): 공고 6건의 제외 대상·접수 방법까지 옮겨 답이 480~700토큰(14~19초)이었다.
 # 모델은 맞는 공고의 번호만 고르고, 이름과 설명은 공고 요약을 그대로 옮긴다. 문장까지 맡기면 이름과 설명이 다른 공고로 밀린 답이 나왔다.
+# 근거 표시용 짧은 번호(2027-01-01). 모델이 [BIZINFO:PBLN_…#att_benefit@f0-1107:0]을 그대로 옮겨 쓰느라 답 글자의 44%를 썼다.
+# <sources>에는 s1, s2…로 넘기고, 받은 글에서 [s1]을 원래 id로 되돌린 뒤 지금까지와 같은 점검을 한다. 끄기: NOTICE_QA_SHORT_IDS=0
+_SHORT_CITE = re.compile(r'\[\s*(?:id\s*:\s*)?("?s\d{1,2}"?(?:\s*,\s*"?s\d{1,2}"?)*)\s*\]')
+
+
+def restore_ids(text: str, ids: list[str]) -> str:
+    """[s1], [s1, s3] → 원래 구역 id. 넘기지 않은 번호는 [12]로 남겨 없는 순번을 다루는 점검에 맡긴다."""
+    def full(m: re.Match) -> str:
+        nums = [int(n) for n in re.findall(r"\d+", m.group(1))]
+        return "".join(f"[{ids[n - 1]}]" if 0 < n <= len(ids) else f"[{n}]" for n in nums)
+    return _SHORT_CITE.sub(full, text)
+
+
 LIST_MAX = 5
 LIST_ASK = re.compile(r"(?:지원\s*사업|공고|사업|지원금|보조금|프로그램)\S*\s*(?:좀\s*)?(?:찾아|추천|보여|알려|골라|뭐\s*있|있어|있나|있을까)")
 _LIST_INTENTS = {"target", "age", "region", "business_age"}  # 조건으로 찾는 말. 서류·금액·기간을 물으면 그 내용을 답해야 한다
@@ -1198,6 +1211,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
     single = crag == "single"
     # single 보정(2026-12-15): 근거 표시 없는 답 → 거절, [n] 순번 → 원문 id. 0이면 끈다(보정 전 평가 재현용)
     single_fix = single and (os.environ.get("NOTICE_QA_SINGLE_FIX") or "1").strip().lower() not in ("0", "false", "off", "no")
+    short_ids = single_fix and (os.environ.get("NOTICE_QA_SHORT_IDS") or "1").strip().lower() not in ("0", "false", "off", "no")
     answer_facts = single_fix and (os.environ.get("NOTICE_QA_ANSWER_FACTS") or "0").strip().lower() in ("1", "true", "on", "yes")
     # 답이 사라지는 결함만 고친 것(2026-12-28): 없는 번호를 단 문장은 그 문장만 빼고, 빠진 자리에는 원문을 옮긴다. 거절을 늘리는 규칙은 없다. 0이면 끈다
     keep_answer = answer_facts or (single_fix and (os.environ.get("NOTICE_QA_KEEP_ANSWER") or "1").strip().lower() not in ("0", "false", "off", "no"))
@@ -2005,6 +2019,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             if len({c.split("#", 1)[0] for c in texts}) == 1:  # 공고가 여럿이면 어느 공고의 범위인지 섞인다
                 ranges = facts.range_facts(s.get("question", ""), texts)
         sources = fit_sources(system, ask(s), sources)
+        src_ids = [x["id"] for x in sources]
+        if short_ids:
+            sources = [{**x, "id": f"s{n}"} for n, x in enumerate(sources, 1)]
         computed = "\n계산 결과(그대로 믿고 반대로 말하지 않는다. 다른 조건은 원문으로 따로 본다): " + " ".join(f.line for f in ranges) if ranges else ""
         change_note = CHANGE_NOTE if single_fix and USER_CHANGE.search(s.get("question", "")) else ""
         messages = [{"role": "system", "content": system},
@@ -2141,7 +2158,6 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             model_dropped: list[str] = []
             check_failed = [0]
 
-            src_ids = [x["id"] for x in sources]
             num_base: list[int | None] = [None]  # 순번 근거가 0부터인지 1부터인지(답에서 처음 나온 순번으로 정한다)
 
             def _renumber(sent: str) -> str:
@@ -2272,6 +2288,8 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                                 continue  # 아직 표지인지 모른다(빈 글 포함)
                             piece, head = head, None
                         buf += piece
+                        if short_ids:
+                            buf = restore_ids(buf, src_ids)
                         done, buf = split_sentences(buf, numbered=single_fix)
                         for sent in done:
                             if repeats(sent):  # 같은 문장 되풀이: 생성을 그만 받고 여기까지로 마무리한다

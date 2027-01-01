@@ -17,6 +17,12 @@ from tests.test_notice_qa_crag import run  # noqa: E402
 from tests.test_notice_qa_single import StreamRouter  # noqa: E402
 from tools.preprocess_notices import chunk as make_chunk, split_documents, with_rest  # noqa: E402
 
+@pytest.fixture(autouse=True)
+def _full_ids(monkeypatch):
+    """어느 구역을 넘겼는지 모델에 준 글에서 id로 확인하는 시험이다. 짧은 번호는 test_answer_latency.py가 본다."""
+    monkeypatch.setenv("NOTICE_QA_SHORT_IDS", "0")
+
+
 DOCS = chunk("att_documents@f0-900", "제출서류\n1. 참가신청서\n2. 사업자등록증 사본\n3. 개인정보 동의서")
 SETTLE = chunk("att_documents@f0-100", "정산 제출서류\n세금계산서, 통장 사본, 견적서, 계약서, 명세서")
 METHOD = chunk("att_method@f0-1", "신청방법 : 제출서류를 갖춰 이메일 제출")
