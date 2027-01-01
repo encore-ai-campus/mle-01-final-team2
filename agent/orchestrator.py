@@ -163,6 +163,27 @@ _QUOTED = re.compile(r"[‘'“\"「『\[]")
 _OPEN_WORDS = re.compile(r"(지금|현재|아직|요즘)?\s*(접수\s*받는|접수\s*중인|모집\s*중인|열려\s*있는)")
 
 
+# "나도 신청돼?"처럼 되는지만 묻는 말에 쓰는 낱말. 이것을 빼고도 말이 남으면 공고 글에서 찾아야 할 사정이 있다(2027-01-01)
+_ONLY_IF = re.compile(
+    r"한테|으로|정의|\d+\s*(?:년\s*차?|개월|살|세(?![가-힣])|명|[억만]\s*원?)|매출|직원|업력|예비\s*창업자|개인\s*사업자|소상공인|스타트업|법인|소재|사는데|아니어도|괜찮\S|창업|"
+    r"서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|사업을?\s*시작|되었|됐|인데|는데|저희|우리|제가|내가|나|저|제|내|회사|기업|업체|가게|사업자?|이거|이것|이번|여기|거기|그거|이|그|공고|지원금?|신청|참여|참가|접수|대상|자격|조건|요건|해당|"
+    r"가능|충족|판정|확인|혹시|지금|정말|진짜|맞|받|넣|할|한|지|될|되|돼|수|있|없|하면|해도|알려|봐|줘|주세요|인가|인지|한지|는지|까|(?<=[가-힣])(?:요|나요|도|은|는|가|를|을|에|의|한테|하는|해)")
+
+
+def beyond_yes_no(question: str) -> bool:
+    """공고 하나를 두고 '되는지'만 묻지 않고 자기 사정이나 다른 내용을 말했는가("작년에 받았는데 또 돼요?", "가점 있나요?")."""
+    return len(re.findall(r"[가-힣A-Za-z0-9]", _ONLY_IF.sub("", question or ""))) >= 2
+
+
+def plain_notice_ask(question: str, focus: str | None, is_term: Callable[[str], bool]) -> bool:
+    """고른 공고에 대해 묻는데 관계·용어·자격 말투가 없는가. 모델에 길을 묻지 않아도 공고 글을 읽으면 된다(2027-01-01).
+    이런 질문 51개를 모델에 물었더니(건당 2초) 모두 공고 글 읽기였다."""
+    q = question.strip()
+    return bool(focus and beyond_yes_no(re.sub(r"어때\S*|어떤가\S*|관련\S*|대해\S*|사업|정보|소개\S*|설명\S*|궁금\S*", "", q)) and not _ELIG.search(q) and not _PERSONAL.search(q) and not _RELATION_HINT.search(q)
+                and not _MEANING.search(q) and not is_term(q) and not org_spans(q) and not re.search(r"기관|지역|법(?:령|률|에|상)|다른\s*(?:공고|사업)|비슷|공고들", q)
+                and not re.search(r"제외|해당|안\s*(?:되|돼|될)|(?:신청|지원|참여|가입)\s*(?:되|돼|될)|말고|사업자|법인|매출|직원|업력|\d+\s*(?:년|살|세)", q))
+
+
 # 그래프 질의 말 속의 '수행기관', '뽑아 줘'는 공고 내용(선정 인원 등)을 묻는 말이 아니다(2026-12-31)
 _GRAPH_OWN_WORDS = re.compile(r"(수행|주관|운영|전담)\s*기관|뽑아\s*(줘|주|줄|봐|볼|달)|정리\s*(좀\s*)?해|(접수|신청)를?\s*받는")
 _LAW_WORDING = re.compile(r"법에서\s*말하는|법상\s")
@@ -681,6 +702,7 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
         ref_ids = ref["ids"] if ref else []
         focus = s.get("notice_id") or (ref_ids[0] if ref_ids else None)
         forced = s.get("agent") or "auto"
+        question_conditions: dict = {}
         if forced in AGENTS:
             plan, method, intent, why = [forced], "forced", forced.upper(), "사용자가 에이전트를 골랐음"
         else:
@@ -720,6 +742,8 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                     and intent not in ("DEFINITION", "MY_PROFILE", "GRAPH_FACT") and not _org_only(question)):
                 plan, intent, why = None, "UNKNOWN", "지원사업 관련성이 불명확해 기존 분류기에 전달"
             method = "rule"
+            if plan is None and plain_notice_ask(question, focus, is_term):
+                plan, intent, why = ["notice_qa"], "NOTICE_QA", "지목한 공고에 대해 묻는 말(관계·용어·자격 말투가 없음)"
             if plan is None:
                 # 공고를 보고 있거나 지원사업 낱말이 있으면 범위 밖으로 거절하지 않는다(모델이 그렇게 답해도)
                 may_refuse = not focus and not about_service(question)
@@ -759,6 +783,17 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
                     return {"plan": [], "route_method": "llm_unavailable", "intent": "UNKNOWN",
                             "reason_code": "SERVICE_DEGRADED", "outcome": "failed", "step": 0,
                             "ref_ids": [], "tools_used": ["plan", "route_classifier:failed"]}
+        # 공고 하나를 두고 묻는 말은 공고 글을 읽고 답한다(2027-01-01). 자격 판정은 회사 조건만 견주고 공고 글을 읽지 않아
+        # "작년에 받았는데 또 돼요?", "가점 있나요?"에 "소재지를 확인해 주세요"라고 답했다(원문만 보고 쓴 질문 120개 중 24개).
+        # 견줄 조건이 하나도 없으면 판정은 확인해 달라는 말만 하므로 공고 글만 읽는다
+        if forced not in AGENTS and (s.get("notice_id") or len(ref_ids) == 1) and "eligibility" in plan and beyond_yes_no(question):
+            known = _has_profile(s.get("profile")) or bool(question_conditions)
+            judge = known or asks_personal_eligibility(question)  # "저는 카페를 하는데 신청할 수 있나요"는 조건을 몰라도 판정이 먼저다
+            read = [a for a in plan if a != "eligibility" or judge]
+            if "notice_qa" not in read:
+                read.insert(1 if judge else 0, "notice_qa")
+            if read != plan:
+                plan, intent, why = read, "JUDGE_AND_QA" if judge else "NOTICE_QA", why + " + 공고 글 읽기"
         plan = plan[:MAX_STEPS]
         unscoped = forced not in AGENTS and not focus and "region" not in question_conditions
         general = unscoped and plan[:1] in (["eligibility"], ["notice_qa"]) and asks_paperwork(question)

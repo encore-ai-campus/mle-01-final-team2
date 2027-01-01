@@ -67,6 +67,7 @@ from ..grounding import (
     USER_CHANGE,
     from_title,
     restates_verdict,
+    support,
     unsupported_change,
     unsupported_uncited,
     verdict_conflict,
@@ -121,6 +122,7 @@ PROMPT_VERSION = "notice-qa-v0.5"  # v0.5(2026-12-30): 공고를 찾아 달라�
 # v0.4(2026-12-01): 두 v0.3을 합침. 합친 지시문으로는 아직 재지 않았다
 TOP_K = 8
 MAX_CONTEXT = 6
+NEAR_TOP = 4  # 색인 밖 구역은 공고 안 낱말 순위가 이 안일 때만 더한다. 4면 빠졌던 답 35개 중 26개를 넘기고, 나머지 질문에는 평균 0.9개를 더한다
 CONTEXT_CHARS = 1200
 # 근거 관련성 기준(2026-11-28 실측 7문항: 관련 질문 상위 청크 유사도 0.58~0.84, 무관한 질문 0.37~0.43).
 # 평가셋이 생기면 다시 정한다. 벡터가 없을 때(BM25만)는 질의 토큰 겹침 비율로 본다(무관한 질문도 0.4까지 나와 더 엄격하게)
@@ -200,6 +202,9 @@ META_INTENTS: list[tuple[str, re.Pattern]] = [
 ]
 # 신청 기간이 아닌 다른 기간·일정(발표·협약·사업 기간 등)은 메타(신청 마감)로 답하지 않는다
 NOT_APPLY_PERIOD = re.compile(r"발표|결과|선정|심사|평가|협약|교육|행사|설명회|사업\s*기간|운영\s*기간|지원\s*기간|수행\s*기간|입주|정산|상환|체류|거치|의무")
+# '언제'가 있어도 신청 마감만 묻는 말이 아니다(2027-01-01): 접수처·제출 길을 함께 묻거나 신청한 뒤의 일을 묻는다.
+# "신청하면 언제쯤 연락 와요?", "마감 언제고 메일로 내도 돼요?"에 신청 기한만 답했다
+MORE_THAN_PERIOD = re.compile(r"연락|통보|통지|돈|지급|입금|들어와|들어오|청구|소급|사전|최종|결과|메일|우편|방문|온라인|팩스|어디(?:로|서|에|다)|신청하면|신청\s*(?:하고|한)\s*(?:나서|뒤|후|다음)")
 # 메타로 답하지 않는 다른 의도가 섞이면(예: "마감이랑 서류") 메타만으로 끝내지 않는다
 _NON_META_INTENTS = ("age", "region", "business_age", "target", "exclusion", "documents", "apply_method", "benefit", "evaluation")
 STATUS_KO = {"UNTIL_BUDGET_EXHAUSTED": "예산 소진 시까지", "ALWAYS_OPEN": "상시 모집", "UNTIL_FILLED": "모집 인원이 찰 때까지",
@@ -834,7 +839,10 @@ def meta_kinds(question: str) -> list[str]:
 
 def is_meta_question(question: str) -> bool:
     """메타만으로 끝낼 질문인가(마감·기관·링크·문의만 묻고 서류·자격 같은 다른 내용은 묻지 않음)."""
-    return bool(meta_kinds(question)) and not any(i in _NON_META_INTENTS for i in detect_intents(question))
+    kinds = meta_kinds(question)
+    if "deadline" in kinds and MORE_THAN_PERIOD.search(question or ""):
+        return False
+    return bool(kinds) and not any(i in _NON_META_INTENTS for i in detect_intents(question))
 
 
 def _contact(m: dict) -> str | None:
@@ -931,7 +939,7 @@ def assumed_note(assumed: dict | None, title: str | None) -> str | None:
 
 
 ATT_KO = {"eligibility": "신청 자격", "exclusion": "제외 대상", "criterion": "선정 기준", "benefit": "지원 내용", "period": "기간",
-          "method": "신청 방법", "evaluation": "선정·평가", "documents": "제출 서류"}
+          "method": "신청 방법", "evaluation": "선정·평가", "documents": "제출 서류", "rest": "그 밖의 내용"}
 
 
 def display_section(section: str) -> str:
@@ -1109,6 +1117,26 @@ def dense_fell_back(retriever, res: dict, query: str, allowed: set[str] | None) 
             and bool((query or "").strip()) and (allowed is None or bool(allowed)))
 
 
+# "업체당 최대 100만원까지 지원받을 수 있습니다"는 한도 설명인데 받는다는 약속으로 걸려 빠졌다(2027-01-01).
+# 한도와 금액·비율을 말한 문장이면 공고가 주어인 "지원합니다"로 바꾼다. 읽는 사람을 가리키거나 단정하는 말이 있으면 그대로 두어 가드가 막는다
+_CAP = re.compile(r"(?:최대|한도|까지|(?:업체|기업|개사|건|인|명|팀)\s*당)|(?:원|%)\s*(?:을|를)?\s*(?:지원\s*)?받")
+_AMOUNT = re.compile(r"\d[\d,.]*\s*(?:천|백|십)?\s*(?:만|억)?\s*원|\d\s*%")
+_MAY_GET = re.compile(r"(?:지원\s*)?받(?:을|으실)\s*수\s*있(?:습니다|어요)")
+_TO_READER = re.compile(r"귀하|귀사|고객님|회원님|대표님|사용자|질문하신|신청하시면|선정|합격|무조건|확실|반드시|틀림없|보장|대출")
+
+
+# "인터넷으로 신청할 수 있습니다"는 접수 방법인데 자격을 단정한 말로 걸려 빠졌다
+_BY_CHANNEL = re.compile(r"((?:온라인|인터넷|우편|방문|이메일|전자우편|메일|팩스|홈페이지|누리집)(?:\([^()]*\))?\s*(?:으로|로|에서)?(?:도|만)?\s*)신청(?:하실|할)\s*수\s*있(?:습니다|어요)")
+
+
+def neutral_cap(sent: str) -> str:
+    if not _TO_READER.search(sent):
+        sent = _BY_CHANNEL.sub(r"\1신청을 받습니다", sent)
+    if _CAP.search(sent) and _AMOUNT.search(sent) and not _TO_READER.search(sent):
+        return _MAY_GET.sub("지원합니다", sent)
+    return sent
+
+
 def _railed(c: dict) -> dict:
     clean, f, _ = _rail_text(c["text"])
     return {**c, "text": clean} if f else c
@@ -1163,7 +1191,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
     graph: notice_facts(공고 id들, 조건 종류들)를 가진 그래프 저장소(Neo4jGraphRepository). None이면 그래프 근거 없음.
     graph_context: 그래프 근거를 켤지. None이면 NOTICE_QA_GRAPH 환경변수(기본 끔).
     form_files: 공고 id → 첨부된 신청 양식 파일 이름들. 찾은 공고의 제출 서류를 물으면 함께 보여 준다. None이면 보이지 않는다.
-    documents: 공고 id → 첨부의 제출 서류 구역. 검색 색인에는 없고, 공고를 지목해 서류를 물을 때만 근거로 쓴다(2027-01-01). None이면 없음."""
+    documents: 공고 id → 첨부의 제출 서류 구역과 구역 밖 글. 검색 색인에는 없고, 공고를 지목한 질문에서만 근거로 쓴다(2027-01-01). None이면 없음."""
     crag = (crag or os.environ.get("NOTICE_QA_CRAG") or "v1").strip().lower()
     if crag not in ("v1", "v2", "single"):
         raise ValueError(f"crag must be v1, v2 or single: {crag}")
@@ -1202,7 +1230,21 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
 
     def document_chunks(nid: str, question: str) -> list[dict]:
         """서류를 물었을 때만 그 공고의 제출 서류 구역(신청 서류 이름이 많은 순)."""
-        return rank_documents(documents(nid)) if documents and "documents" in detect_intents(question) else []
+        docs = [c for c in documents(nid) if c["section"].startswith("att_documents")] if documents and "documents" in detect_intents(question) else []
+        return rank_documents(docs)
+
+    def near_chunks(nid: str, question: str) -> list[tuple[int, dict]]:
+        """검색 색인에 없는 구역(제출 서류, 구역 밖 글) 가운데 질문과 가까운 것(최대 2개)과 공고 안 순위.
+        그 공고의 모든 구역과 함께 낱말로 견줘 NEAR_TOP 안에 든 것만 쓴다(2027-01-01)."""
+        # 같은 공고문을 HWP·PDF로 함께 올린 공고가 있어 같은 글은 하나만 본다
+        apart = list({re.sub(r"\s+", "", c["text"]): c for c in reversed(documents(nid) if documents else [])}.values())[::-1]
+        if not apart:
+            return []
+        from tools.graphrag.search import BM25
+
+        own = {c["chunk_id"] for c in apart}
+        best = BM25([*apart, *notice_chunks(nid)]).search(question, top=NEAR_TOP)
+        return [(i, c) for i, (_, c) in enumerate(best) if c["chunk_id"] in own][:2]
 
     def summary_chunk(nid: str) -> dict | None:
         cs = notice_chunks(nid)
@@ -1438,7 +1480,37 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
         if rel and listing(s):
             return {"relevant": await _summaries(rel), "grade_method": "answer_model", "tools_used": ["pass_hits", "list_summaries"]}
         new = await _asked_sections(s, rel)
-        return {"relevant": new + rel, "grade_method": "answer_model", "tools_used": ["pass_hits", *(["add_asked_section"] if new else [])]}
+        rel = _with_period(s, rel)
+        near = await _near_sections(s, rel, {h["chunk"]["chunk_id"] for h in new})
+        # 공고 안에서 질문과 가장 가까우면 맨 앞, 아니면 검색 1·2위 다음에 둔다(입력 한도를 넘으면 뒤에서부터 빠진다)
+        lead, rest = [h for i, h in near if i == 0], [h for i, h in near if i]
+        return {"relevant": lead + new + rel[:2] + rest + rel[2:], "grade_method": "answer_model",
+                "tools_used": ["pass_hits", *(["add_asked_section"] if new else []), *(["add_near_section"] if near else [])]}
+
+    def _with_period(s: QAState, rel: list[dict]) -> list[dict]:
+        """마감과 다른 것을 함께 물으면 공고 정보의 신청 기한을 요약 구역 앞에 적어 넘긴다. 원문 조각에는 기한이 없을 때가 많다."""
+        ids = list(set(s.get("notice_ids") or []))
+        if not rel or len(ids) != 1 or "deadline" not in meta_kinds(s.get("question", "")):
+            return rel
+        sents, c = meta_sentences(meta(ids[0]) or {}, ["deadline"]), summary_chunk(ids[0])
+        c = s.get("screened_chunks", {}).get(c["chunk_id"], _railed(c)) if sents and c else None
+        if c is None or not c["text"].strip():
+            return rel
+        return [{"chunk": {**c, "text": f"{' '.join(sents)}\n{c['text']}"}, "score": 0.0}] + [h for h in rel if h["chunk"]["chunk_id"] != c["chunk_id"]]
+
+    async def _near_sections(s: QAState, rel: list[dict], have: set[str]) -> list[tuple[int, dict]]:
+        """공고 하나를 지목한 질문에 near_chunks를 근거로 더한다. 다른 구역과 같게 숨은 지시를 거른다."""
+        ids = set(s.get("notice_ids") or [])
+        if not rel or len(ids) != 1:
+            return []
+        near = [(i, {"chunk": c, "score": 0.0}) for i, raw in near_chunks(next(iter(ids)), s.get("question", ""))
+                if raw["chunk_id"] not in have and (c := _railed(raw))["text"].strip()]
+        if near and chunk_check_enabled():
+            kept = {h["chunk"]["chunk_id"]: h for h in (await screen_suspicious(router, [h for _, h in near]))[0]}
+            near = [(i, kept[h["chunk"]["chunk_id"]]) for i, h in near if h["chunk"]["chunk_id"] in kept]
+        if near:
+            _emit("retrieval", agent="notice_qa", query=s.get("question", ""), rewritten=False, mode="near", scope=1, chunks=[_chunk_view(h) for _, h in near])
+        return near
 
     def listing(s: QAState) -> bool:
         return single_fix and not s.get("notice_ids") and is_list_question(s.get("question", ""))
@@ -2091,7 +2163,27 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     hit = [i for i in src_ids if i.split("#", 1)[-1] == m.group(1)]
                     return f"[{hit[0]}]" if len(hit) == 1 else m.group(0)
 
-                return re.sub(r"\[([a-z_]+(?:@[^\[\]\s#]+)?:\d+)\]", tail, sent)
+                return _known_cites(re.sub(r"\[([a-z_]+(?:@[^\[\]\s#]+)?:\d+)\]", tail, sent))
+
+            def _known_cites(sent: str) -> str:
+                """없는 순번(9개를 넘겼는데 [10])을 단 문장(2027-01-01). 맞는 번호가 함께 있으면 없는 번호만 뗀다. 지어낸 구역 id는 여기서 손대지 않는다.
+                하나도 없으면 문장의 낱말과 숫자가 모두 들어 있는 원문을 찾아 단다. 그런 원문이 없으면 그대로 두어 전처럼 버린다."""
+                bad = re.findall(r"\[\s*\d{1,2}\s*\]", sent)
+                if not bad or not keep_answer or re.match(r"\s*\[\s*\d{1,2}\s*\]\s*\w", sent):  # 줄 맨 앞의 "[1] 항목"은 근거 번호가 아니다
+                    return sent
+                clean = sent
+                for b in dict.fromkeys(bad):
+                    clean = clean.replace(b, "")
+                clean = re.sub(r"\s+([.!?])", r"\1", clean)
+                if _cites(clean):
+                    return clean
+                body = CITATION.sub(" ", clean)
+                nums = re.findall(r"\d+(?:\.\d+)?", _norm_num_text(body))
+                for i in src_ids:
+                    text = src_text.get(i, "")
+                    if text and set(nums) <= set(re.findall(r"\d+(?:\.\d+)?", _norm_num_text(text))) and (got := support(body, text))[1] >= 2 and got[0] >= got[1] * 0.75:
+                        return f"{clean.rstrip()} [{i}]"
+                return sent
 
             src_text = {c["chunk_id"]: c.get("text", "") for h_ in rel for c in context_chunks(h_)}
 
@@ -2110,7 +2202,11 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 if not nums:
                     return []
                 src = _norm_num_text(" ".join([*src_text.values(), *(extra or [])]))
-                return [x for x in nums if x not in src]
+                # 질문에 나온 사정을 되풀이한 숫자("25명 1박의 경우")는 지어낸 값이 아니다(2027-01-01). 조건을 말하는 자리에 있을 때만 넘긴다
+                asked = _norm_num_text(s.get("question", ""))
+                return [x for x in nums if x not in src and not (
+                    re.search(rf"(?<![\d.]){re.escape(x)}(?![\d.])", asked)
+                    and re.search(rf"(?<![\d.]){re.escape(x)}(?![\d.])[^.,\n]{{0,12}}?(?:경우|이면|라면)", body))]
 
             titles = [t for t in {(meta(c["notice_id"]) or {}).get("title") for h_ in rel for c in context_chunks(h_)} if t]
 
@@ -2139,6 +2235,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     if first[0] and wh_only:
                         sent = re.sub(r"^\s*네\s*,\s*", "", sent)  # 규칙 12: 무엇·얼마 질문에 붙인 "네,"
                     first[0] = False
+                    sent = neutral_cap(sent)
                     if ranges:
                         sent = facts.fix_range(sent, ranges)
                 need = checking and qa_output_guard(sent, known, s.get("question", ""),

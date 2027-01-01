@@ -15,6 +15,7 @@ const SECTION: Record<string, string> = {
   att_exclusion: "첨부 공고문 · 신청 제외 대상",
   att_method: "첨부 공고문 · 신청 방법",
   att_documents: "첨부 공고문 · 제출 서류",
+  att_rest: "첨부 공고문 · 그 밖의 내용",
   att_period: "첨부 공고문 · 기간·일정",
   att_criterion: "첨부 공고문 · 선정 기준",
   att_evaluation: "첨부 공고문 · 평가",

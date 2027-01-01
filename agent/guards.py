@@ -1247,6 +1247,10 @@ def _input_guard(text: str) -> str | None:
 # A stated cost-coverage ratio is not a promise that the applicant will be selected.
 _COST_RATIO_CONTEXT = re.compile(
     r"(?:지원\s*비율|보조\s*비율|지원\s*비중|(?:총\s*)?사업비|교육비|참가비|수강료|이용료)(?:의|은|는|을|를|가|이|:|：|\s)*$")
+# "운송비는 100% 지원합니다"는 지원 비율이다(2027-01-01). 비용 낱말이 앞에 있고 지원·감면이 바로 뒤따를 때만 넘긴다
+_COST_WORD = re.compile(r"비용|(?:[가-힣]비|[가-힣]료|보험|구독|수수료|이자)(?:은|는|을|를|의|이|가|도|\s|,|\()")
+_COST_SHARE_TAIL = re.compile(r"\s*(?:를|을|까지)?\s*(?:지원(?!금|\s*받)|보조(?!금)|감면|환급|할인|면제)")
+_INSURED = re.compile(r"(?:손실|손해|위험|보험금|미회수)[^.\n]{0,24}?(?:\d\s*%|원|달러|불)?\s*(?:을|를|까지)?\s*$")
 # Bind the predicate to the outcome itself, not to its schedule or process.
 _OUTCOME_ASSERTION = re.compile(
     r"(?:선정|합격|당첨)(?:이|은|는|가)?\s*(?:이미\s*)?(?:보장|확정)"
@@ -1302,8 +1306,13 @@ def forbidden_output(text: str) -> bool:
     if any(not _NONASSERTIVE_OUTCOME_TAIL.match(text[m.end():]) for m in _OUTCOME_ASSERTION.finditer(text)):
         return True
     for match in FORBIDDEN.finditer(text):
-        if re.fullmatch(r"100\s*%", match.group()) and _COST_RATIO_CONTEXT.search(text[:match.start()]):
+        if re.fullmatch(r"100\s*%", match.group()) and (_COST_RATIO_CONTEXT.search(text[:match.start()]) or (
+                _COST_WORD.search(text[:match.start()]) and _COST_SHARE_TAIL.match(text[match.end():]))):
             continue
+        if re.fullmatch(r"100\s*%", match.group()) and re.match(r"\s*(?:를|을)?\s*(?:환수|회수|반환|부담)", text[match.end():]):
+            continue  # "활용하지 않으면 보조금의 100%를 환수합니다"(2027-01-01)
+        if match.group().startswith("보장") and _INSURED.search(text[:match.start()]) and not re.search(r"선정|합격|당첨|지원금", text):
+            continue  # "손실액의 95%를 보장합니다"는 보험의 보상 범위다(2027-01-01)
         if re.fullmatch(r"확실히|무조건|확정적으로", match.group()) and _HEDGE_TAIL.match(text[match.end():]):  # v30 '확정적으로 말씀드릴 수는 없습니다' 
             continue
         if match.group().startswith("받") and _GUIDANCE_OBJECT.search(text[:match.start()]):
