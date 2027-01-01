@@ -37,6 +37,9 @@ const SUBMIT_SECTIONS = new Set(["apply_method", "att_method", "att_documents", 
 const SUBMIT_WORDS = /제출|서류|구비|첨부|사본|증빙|발급|원본|준비물/;
 // 신청 때가 아닌 서류(결과 보고·정산)와 '확인서 발급이 가능한 기업' 같은 자격 문장은 뺀다
 const NOT_SUBMIT = /결과\s*보고|정산|발급(?:이|받을\s*수)?\s*가능/;
+// 한 구역에 신청 서류와 선정 뒤 서류가 함께 있다. '선정 후 제출서류' 같은 소제목부터 다음 '신청 서류' 소제목까지는 뺀다(2027-01-02)
+const LATER_HEAD = /(?:선정\s*(?:후|된|이후|기업|자)|협약|착수|정산|완료|결과|지급|청구)[^\n]{0,14}(?:서류|제출)/;
+const APPLY_HEAD = /(?:신청|접수|참가|참여|응모)[^\n]{0,10}(?:서류|양식)|^[^가-힣]{0,6}(?:제출|구비|필수|공통|선택)\s*서류/;
 const base = (k: string) => k.split("@")[0].replace(/_\d+$/, "");
 
 /** 공고 원문 구역에서 제출 서류로 보이는 종류 id(목록 순서). */
@@ -44,7 +47,11 @@ export function requiredDocs(sections: { section: string; text: string }[]): str
   const found = new Set<string>();
   for (const s of sections) {
     const always = SUBMIT_SECTIONS.has(base(s.section));
+    let later = false;
     for (const line of s.text.split(/\n+/)) {
+      if (line.length <= 40 && LATER_HEAD.test(line)) later = true;
+      else if (line.length <= 40 && APPLY_HEAD.test(line)) later = false;
+      if (later) continue;
       if (NOT_SUBMIT.test(line) || (!always && !SUBMIT_WORDS.test(line))) continue;
       for (const d of DOC_TYPES) if (d.re.test(line)) found.add(d.id);
     }

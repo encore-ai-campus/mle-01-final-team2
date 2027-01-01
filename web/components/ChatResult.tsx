@@ -9,7 +9,7 @@ import type { AgentEvent } from "@/lib/sse";
 import { answerTokens, buildTurn, lawArticleLabel, UNPARSED, type Chunk, type NoticeView, type TurnView } from "@/lib/chat";
 import { OUTCOME, reasonText, sectionLabel } from "@/lib/chatLabels";
 import { DdayBadge, MaybeRegionNote } from "@/components/NoticeBits";
-import { AGENT, ATTR, condReason, day, reasonLabel, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, verdictView } from "@/lib/labels";
+import { AGENT, attrLabel, condReason, day, reasonLabel, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, unescapeMd, verdictView } from "@/lib/labels";
 import { OWN_MODEL_ON_NOTE } from "@/lib/ownModel";
 import EvidenceCell from "@/components/EvidenceCell";
 
@@ -403,7 +403,7 @@ export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null, 
                 <div className="meta">
                   <span className="cite static">{c.n}</span> {s(c.label) || sectionLabel(c.section)}
                 </div>
-                <div className="chunk-text">{s(c.text)}</div>
+                <div className="chunk-text">{unescapeMd(s(c.text))}</div>
               </li>
             ))}
           </ol>
@@ -428,7 +428,7 @@ export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null, 
           )}
         </div>
       ))}
-      {n.definitions.map((d, i) => (
+      {uniqueDefinitions(n.definitions).map((d, i) => (
         <DefinitionLine key={i} d={d} />
       ))}
     </section>
@@ -450,7 +450,7 @@ export function RequirementTable({ rows }: { rows: AgentEvent[] }) {
         {rows.map((r, i) => (
           <tr key={`${s(r.cond_id)}-${i}`}>
             <td>
-              {ATTR[s(r.attribute)] ?? s(r.attribute)}
+              {attrLabel(r.attribute)}
               <span className="muted"> ({r.strength === "soft" ? "참고" : "필수"})</span>
             </td>
             <td>
@@ -469,6 +469,15 @@ export function RequirementTable({ rows }: { rows: AgentEvent[] }) {
 
 function lawLabel(d: AgentEvent) {
   return lawArticleLabel(s(d.law), s(d.article_no), s(d.article_title));
+}
+
+/** 조건마다 같은 정의가 딸려 와 같은 줄이 되풀이됐다. 용어와 조문이 같으면 한 번만 보인다 */
+export function uniqueDefinitions(defs: AgentEvent[]): AgentEvent[] {
+  const seen = new Set<string>();
+  return defs.filter((d) => {
+    const key = `${s(d.term)}|${lawLabel(d)}`;
+    return !seen.has(key) && !!seen.add(key);
+  });
 }
 
 function DefinitionLine({ d }: { d: AgentEvent }) {
