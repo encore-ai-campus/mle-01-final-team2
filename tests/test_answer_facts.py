@@ -162,7 +162,7 @@ class TestInAnswer(unittest.TestCase):
 
     def test_default_is_off(self):
         for env in ({}, {"NOTICE_QA_ANSWER_FACTS": ""}, {"NOTICE_QA_ANSWER_FACTS": "0"}):
-            self.only(**env)
+            self.only(NOTICE_QA_EVIDENCE_CHECK="0", **env)  # 물은 값이 없으면 거절하는 것은 원문 확인도 함께 쓴다(2027-01-02)
             r, _, _ = self.ask("사업화 지원 자금의 대출 금리는 얼마야?", "사업화 자금 최대 1억 원을 지원합니다 [1].")
             self.assertEqual(r.calls, ["answer_notice"], env)
 
