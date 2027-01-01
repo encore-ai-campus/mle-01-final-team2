@@ -176,6 +176,33 @@ class DailyEndToEndTests(unittest.TestCase):
         self.assertFalse(self.report()["transient"])  # 검증 실패는 다시 돌리지 않는다
         self.assertEqual(len(self.alerts), 1)
 
+    def mass_close(self, seen) -> int:
+        """어제 모집 중이던 기업마당 공고 40개(마감일 없음)가 오늘 목록에서 모두 빠지고 5개만 남았다."""
+        rows = [{**notice(f"BIZINFO:P{i}", source="BIZINFO"), "application_end": None} for i in range(45)]
+        prev = self.cleaned / PREV
+        with (prev / "notices.jsonl").open("a", encoding="utf-8") as f:
+            f.writelines(json.dumps(r) + "\n" for r in rows)
+        rep = json.loads((prev / "cleaning_report.json").read_text(encoding="utf-8"))
+        rep["validation"]["open_by_source"]["BIZINFO"] = 45
+        (prev / "cleaning_report.json").write_text(json.dumps(rep), encoding="utf-8")
+        self.report_extra = {"open_by_source": {"KSTARTUP": 32, "BIZINFO": 5}}
+        with mock.patch.object(D.closed_check, "confirm", return_value={"closed": 0, "retry": False, **seen}) as c:
+            rc = self.main()
+        self.assertEqual(len(c.call_args.args[0]), 45)
+        return rc
+
+    def test_mass_close_confirmed_on_the_site_goes_through(self):
+        self.assertEqual(self.mass_close({"closed": 40}), D.EXIT_OK)
+        self.assertEqual(self.latest(), NEW)
+
+    def test_mass_close_not_confirmed_keeps_yesterday(self):
+        self.assertEqual(self.mass_close({}), D.EXIT_FAIL)
+        self.assertEqual(self.latest(), PREV)
+
+    def test_mass_close_with_site_down_is_tried_again(self):
+        self.assertEqual(self.mass_close({"retry": True}), D.EXIT_TRANSIENT)
+        self.assertEqual(self.latest(), PREV)
+
     def test_failed_run_still_cleans_old_snapshots(self):
         for h in range(10, 18):  # 앞서 실패한 실행이 남긴 스냅숏
             write_snapshot(self.cleaned / f"20261203_{h}00", ["K:0"])

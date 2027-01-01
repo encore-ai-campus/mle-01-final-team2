@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 from tools import collect_kstartup_full as K
 from tools.graphrag import cleaned
 from tools.pipeline import archive as A
+from tools.pipeline import closed_check as C
 from tools.pipeline import daily as D
 
 
@@ -139,6 +140,76 @@ class ValidateTests(unittest.TestCase):
         prev = self.rep(open_by_source={"BIZINFO": 100, "KSTARTUP": 10})
         self.assertEqual(D.check_cleaned(self.rep(open_by_source={"BIZINFO": 90, "KSTARTUP": 1}), prev), [])
         self.assertEqual(D.check_cleaned(self.rep(), None), [])
+
+
+class MassCloseTests(unittest.TestCase):
+    """기업마당이 마감일 없는 공고를 한꺼번에 마감한 날(2027-01-01)."""
+    FULL = {"complete": True, "totCnt_reported": 30, "unique_pblancId": 30}
+
+    @staticmethod
+    def page(url, mark=True):
+        i = url.split("=")[-1]
+        reason = '<span class="s_title">조기마감 사유</span>\r\n\t<div class="txt">조기종료 자동처리</div>' if mark else ""
+        return f"<html>{i} {reason}<span>사업개요</span></html>"
+
+    @staticmethod
+    def gone(n=50):
+        return [notice(f"BIZINFO:P{i}", source="BIZINFO", kind="BUDGET", detail_url=f"https://www.bizinfo.go.kr/v.do?pblancId=P{i}") for i in range(n)]
+
+    def confirm(self, get, manifest=None, n=50):
+        return C.confirm(self.gone(n), manifest or self.FULL, "20270102", get=get, wait=0)
+
+    def test_closed_when_every_page_read_says_so(self):
+        r = self.confirm(self.page)
+        self.assertEqual((r["closed"], r["read"], r["marked"], r["retry"]), (50, C.SAMPLE, C.SAMPLE, False))
+        self.assertEqual(self.confirm(self.page, n=12)["closed"], 12)
+
+    def test_one_page_without_the_mark_is_enough_to_refuse(self):
+        seen = []
+        r = self.confirm(lambda u: self.page(u, mark=seen.append(u) or len(seen) != 7))
+        self.assertEqual((r["closed"], r["retry"], r["read"]), (0, False, 7))
+
+    def test_empty_reason_is_not_a_mark(self):
+        html = 'P1 사업개요 <span class="s_title">조기마감 사유</span><div class="txt"> </div>'
+        self.assertIs(C.closed_on_page(html, "BIZINFO:P1"), False)
+        self.assertIsNone(C.closed_on_page("점검 중입니다 조기마감 사유", "BIZINFO:P1"))
+
+    def test_site_down_means_try_again_later(self):
+        calls = []
+
+        def down(url):
+            calls.append(url)
+            raise TimeoutError
+
+        r = self.confirm(down)
+        self.assertEqual((r["closed"], r["retry"]), (0, True))
+        self.assertLess(len(calls), 2 * C.SAMPLE)  # 모자란 것이 분명해지면 그만 연다
+
+    def test_a_few_unread_pages_are_tolerated(self):
+        flaky = {n["notice_id"].split(":")[1] for n in self.gone()[:12]}
+        r = self.confirm(lambda u: "점검" if u.split("=")[-1] in flaky else self.page(u))
+        self.assertTrue(r["closed"] == 50 and C.MIN_READ <= r["read"] < C.SAMPLE)
+
+    def test_incomplete_collection_is_never_confirmed(self):
+        for m in ({**self.FULL, "complete": False}, {**self.FULL, "unique_pblancId": 29}, {}):
+            r = self.confirm(lambda u: self.fail("화면을 열지 않는다"), manifest=m or {"complete": None})
+            self.assertEqual((r["closed"], r["retry"]), (0, False))
+
+    def test_other_sites_are_not_opened(self):
+        rows = [{**n, "detail_url": "https://example.com/?pblancId=P1"} for n in self.gone()]
+        self.assertEqual(C.confirm(rows, self.FULL, "x", get=lambda u: self.fail(u), wait=0)["closed"], 0)
+
+    def test_vanished_counts_only_open_bizinfo_without_a_deadline(self):
+        d = Path(tempfile.mkdtemp())
+        biz = lambda i, **k: notice(f"BIZINFO:{i}", source="BIZINFO", **k)  # noqa: E731
+        write(d / "a", [biz("gone"), biz("kept"), biz("dated", end="2027-03-01"), biz("old", is_open=False), notice("KSTARTUP:1")], [])
+        write(d / "b", [biz("kept"), biz("gone", is_open=False)], [])
+        self.assertEqual([n["notice_id"] for n in C.vanished(d / "a/notices.jsonl", d / "b/notices.jsonl")], ["BIZINFO:gone"])
+
+    def test_dated_notices_that_vanish_still_stop_the_run(self):
+        rep = lambda n: {"validation": {"notice_count": 10, "open_by_source": {"BIZINFO": n}}}  # noqa: E731
+        self.assertEqual(D.check_cleaned(rep(237), rep(992), {"BIZINFO": 992 - 756}), [])
+        self.assertEqual(len(D.check_cleaned(rep(100), rep(992), {"BIZINFO": 992 - 756})), 1)
 
 
 class HousekeepingTests(unittest.TestCase):
