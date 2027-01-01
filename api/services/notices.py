@@ -183,7 +183,12 @@ class NoticeService:
 
         # ⑥ 정렬. deadline: 마감일 있는 것 먼저(가까운 순), 없는 것은 뒤로. recent: 게시일(K-Startup은 접수 시작일, 둘 다 없으면 수집일) 최신 순.
         # relevance: 관련도 높은 순(검색어가 없으면 deadline과 같다). 같으면 앞 순서(마감 순)를 지킨다
-        by_deadline = sorted(rows, key=lambda n: (n.get("deadline") is None, n.get("deadline") or "", n["notice_id"]))
+        # 마감일 없는 공고끼리는 해가 지난 것을 뒤로(2027-01-02)
+        from tools.graphrag.clock import past_year
+
+        today = self._today
+        by_deadline = sorted(rows, key=lambda n: (n.get("deadline") is None, n.get("deadline") or "",
+                                                  past_year(n.get("title"), n.get("deadline"), today), n["notice_id"]))
         if sort in ("recent", "latest"):
             rows = sorted(by_deadline, key=lambda n: (n.get("published_at") or n.get("application_start") or n.get("fetched_at") or "")[:10],
                           reverse=True)

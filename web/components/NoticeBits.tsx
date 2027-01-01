@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { dDayText, dDayTone, daysLeft } from "@/lib/labels";
+import { dDayText, dDayTone, daysLeft, pastYear } from "@/lib/labels";
 import { stageOf, useApplyStages } from "@/lib/applyStage";
 import { useSaved, type SavedNotice } from "@/lib/local";
 
@@ -42,6 +42,16 @@ export function MaybeRegionNote({ sido }: { sido: string }) {
   return (
     <div className="muted" role="note">
       ⚠ {sido} 지역 사업일 수 있습니다. 내 지역에서 신청할 수 있는지 공고 원문에서 확인하세요.
+    </div>
+  );
+}
+
+// 지난해 공고인데 마감일이 없어 모집 중으로 남은 것(2027-01-02). 목록에서는 올해 공고 뒤로 간다
+export function PastYearNote({ title, deadline }: { title: string | null | undefined; deadline: string | null | undefined }) {
+  if (!pastYear(title, deadline)) return null;
+  return (
+    <div className="muted" role="note">
+      ⚠ 지난해 공고입니다. 아직 신청을 받는지 공고 원문이나 주관 기관에 확인하세요.
     </div>
   );
 }

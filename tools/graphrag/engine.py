@@ -12,7 +12,7 @@ from copy import copy
 from datetime import date
 
 from . import ask_limits, cleaned, gold_bridge
-from .clock import past_year_plan, today_kst
+from .clock import is_integrated, past_year, past_year_plan, today_kst
 from . import provisional
 from .data import load_all
 from .evaluator import (
@@ -37,6 +37,7 @@ PLACE_WORDS = {"지역", "지방", "소재", "관내", "전체"}  # 지역명 �
 LOCAL_MIN_RATIO = 0.5  # 같은 지역 공고를 앞으로 올리는 관련도 하한(가장 높은 검색 점수 대비). 2026-12-02 사용자 결정(팀 검토 전)
 CHAT_MIN_RATIO = 0.75  # 챗봇의 관련도 하한. BM25+벡터 점수는 1/(60+순위)의 합이라 폭이 좁아, 0.5로는 60등 공고도 관련 있다고 본다(2026-12-28)
 TITLE_WEIGHT = 0.5  # 챗봇: 질문의 주제 낱말이 제목에 모두 있을 때 더하는 점수(1위 검색 점수 대비). 첨부 한 구절만 맞은 공고가 앞서던 것을 막는다(2026-12-28)
+PAST_YEAR_WEIGHT = 0.9  # 해가 지난 마감일 없는 공고의 순위 점수에 곱한다(clock.past_year). 관련이 비슷하면 올해 공고가 앞선다(2027-01-02)
 from .search import BM25
 
 
@@ -185,6 +186,13 @@ class Engine:
         if past_year_plan(n.get("title"), n["apply_status_kind"], n.get("deadline"), self.reference_date):
             return False
         return not (n.get("deadline") and n["apply_status_kind"] == "DATE_RANGE" and n["deadline"] < self.reference_date.isoformat())
+
+    def past_year_ids(self, ids, question: str = "") -> set[str]:
+        """해가 지난 마감일 없는 공고. 질문이 지난해를 콕 집어 말하면 비운다."""
+        today = self.reference_date
+        if any(int(y) < today.year for y in re.findall(r"(?<!\d)20\d\d(?!\d)", question or "")):
+            return set()
+        return {i for i in ids if past_year((n := self.by_id[i]).get("title"), n.get("deadline"), today)}
 
     def evaluate_all(self, prof: Profile, include_closed: bool = False, opts: RuleOptions = DEFAULT_OPTIONS) -> list[dict]:
         out = []
@@ -359,8 +367,13 @@ class Engine:
                     return (weak, -(by_id_won(nid)))
                 return (nid not in wide, other_industry(nid), weak, tier(cand[nid]) if fit and not weak else 0)
 
+            # 같은 묶음 안에서만 지난해 공고를 뒤로 보낸다. 묶음을 가르는 점수(close·wide)에 쓰면 관련 없는 올해 공고가 올라온다.
+            # 여러 사업을 묶은 통합 공고도 같이 낮춘다: 아니면 올해 통합 공고가 질문에 바로 맞는 지난해 공고를 앞지른다
+            past = self.past_year_ids(cand, asked)
+            late = past | {nid for nid in rank if is_integrated(self.by_id[nid].get("title"))} if past else past
             ordered = sorted(best.items(), key=lambda x: (x[0] in tail, x[0] in maybe, *chat_key(x[0]), x[0] not in near, x[0] not in titled,
-                                                          0 if fit else order.get(cand[x[0]]["structured"], 2), -rank[x[0]]))[:top]
+                                                          0 if fit else order.get(cand[x[0]]["structured"], 2),
+                                                          -rank[x[0]] * (PAST_YEAR_WEIGHT if x[0] in late else 1)))[:top]
             for nid, (s, cs) in ordered:
                 ranked.append({"score": round(s, 2), "chunks": cs, **cand[nid], "other_region": nid in other,
                                "maybe_other_region": maybe.get(nid)})
@@ -368,8 +381,10 @@ class Engine:
             def value(e: dict) -> tuple:
                 return (-by_id_won(e["notice_id"]),) if limits is not None and limits.by_amount else ()
 
+            past = self.past_year_ids(cand, asked)
             for e in sorted(cand.values(), key=lambda e: (e["notice_id"] in tail, e["notice_id"] in maybe, value(e),
-                                                          (tier(e), other_industry(e["notice_id"])) if fit or listing else (), e["notice_id"] not in local))[:top]:  # 안정 정렬
+                                                          (tier(e), other_industry(e["notice_id"])) if fit or listing else (),
+                                                          e["notice_id"] in past, e["notice_id"] not in local))[:top]:  # 안정 정렬
                 ranked.append({"score": None, "chunks": [], **e, "other_region": e["notice_id"] in other,
                                "maybe_other_region": maybe.get(e["notice_id"])})
         return {"counts": dict(counts), "basic_met": basic_met, "missing_inputs": missing.most_common(), "evaluated": len(ev), "candidates": n_cand, "results": ranked, "no_match": signals,

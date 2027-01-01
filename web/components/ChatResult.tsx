@@ -8,7 +8,7 @@ import { ProvisionalTag } from "./ProvisionalTag";
 import type { AgentEvent } from "@/lib/sse";
 import { answerTokens, buildTurn, lawArticleLabel, UNPARSED, type Chunk, type NoticeView, type TurnView } from "@/lib/chat";
 import { OUTCOME, reasonText, sectionLabel } from "@/lib/chatLabels";
-import { DdayBadge, MaybeRegionNote } from "@/components/NoticeBits";
+import { DdayBadge, MaybeRegionNote, PastYearNote } from "@/components/NoticeBits";
 import { AGENT, attrLabel, condReason, day, reasonLabel, ROUTE_METHOD, s, safeUrl, SOURCE, STATUS, unescapeMd, verdictView } from "@/lib/labels";
 import { OWN_MODEL_ON_NOTE } from "@/lib/ownModel";
 import EvidenceCell from "@/components/EvidenceCell";
@@ -369,6 +369,7 @@ export function VerdictCard({ n, showLink = true, turnKey = "card", hit = null, 
           </>
         )}
       </div>
+      {n.verdict && <PastYearNote title={s(n.verdict.title)} deadline={s(n.verdict.deadline)} />}
       {n.verdict?.maybe_other_region ? <MaybeRegionNote sido={s(n.verdict.maybe_other_region)} /> : null}
       {onAsk && (
         <div className="row">
