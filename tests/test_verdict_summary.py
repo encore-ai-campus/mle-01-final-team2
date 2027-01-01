@@ -89,7 +89,8 @@ class TestVerdictSummary(unittest.TestCase):
 
     def test_browse_does_not_lead_with_verdicts(self):
         text, _ = self.ask(["ELIGIBLE", "NEEDS_CHECK"], [FINE], profile={}, question="예비창업자가 받을 수 있는 지원사업 알려줘")
-        self.assertEqual(text, FINE)
+        self.assertTrue(text.startswith(FINE + "\n\n"))  # 뒤에는 '내 조건' 안내만 붙는다
+        self.assertNotIn("공고 2건 중", text)
 
     def test_none_available_contradicts_the_count(self):
         """운영에서 '기본 조건 충족 2건' 바로 뒤에 '신청할 수 있는 사업은 없습니다'가 나왔다(2026-12-28)."""

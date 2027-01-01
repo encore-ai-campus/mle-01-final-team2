@@ -66,6 +66,19 @@ class BrowseContextTest(unittest.TestCase):
         ctx = g._context([self.notice(1, 5)])
         self.assertIs(g.fit_context(ctx), ctx)
 
+    def test_code_writes_the_citation_not_the_model(self):
+        rows = {"가 공고": {"about": "대상: 소상공인 / 지원: 대출 이자 2%", "unparsed_text": [{"chunk_id": "BIZINFO:P1#eligibility_api:0", "text": "관내 소상공인으로 대출 이자를 내는 업체"}]}}
+        for tail in ("[공고 요약]", '[{"id": 3}]', '[{"id": "3"', "[^1]", "[BIZINFO:P9#a:0]", ""):
+            self.assertEqual(g.intro_line(f"- **가 공고**: 관내 소상공인에게 대출 이자를 지원합니다.{tail}", list(rows), None, rows),
+                             "- **가 공고**: 관내 소상공인에게 대출 이자를 지원합니다. [BIZINFO:P1#eligibility_api:0]")
+        self.assertEqual(g.intro_line("- **가 공고**: 해외 전시회 참가비를 지원합니다.", list(rows), None, rows), "- **가 공고**: 해외 전시회 참가비를 지원합니다.")
+        self.assertIsNone(g.intro_line('[^1]: "가 공고"', list(rows), None, rows))
+
+    def test_empty_or_wrong_intro_is_filled_from_the_summary(self):
+        rows = {"가 공고": {"about": "대상: 소상공인 / 지원: 대출 이자 2%"}}
+        for rest in ("", "대구 소상공인에게 이자를 지원합니다."):  # 공고 글에 없는 지역을 붙인 소개
+            self.assertEqual(g.intro_line(f"- **가 공고**: {rest}", list(rows), {"가 공고": "소상공인 대출 이자"}, rows), "- **가 공고**: 대상: 소상공인 / 지원: 대출 이자 2%")
+
     def test_about_takes_target_and_support(self):
         chunks = [{"section": "title_summary", "text": "공고 이름\n다음과 같이 공고합니다.\n\n☞ 소상공인\n- 관내\n\n☞ 대출 이자 2% 지원\n※ 공고문 참조"}]
         self.assertEqual(about_notice(chunks), "대상: 소상공인 - 관내 / 지원: 대출 이자 2% 지원")
