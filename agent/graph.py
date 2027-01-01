@@ -191,7 +191,7 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
     browse(공고 소개일 때 공고 이름 → 그 공고 글)가 있으면 줄마다 이름을 맞추고, 목록에 없는 공고를 소개한 줄은 뺀다.
     change_sources(이용자가 공고가 바뀌었다고 말한 질문에서만 넘기는 원문)가 있으면 원문에 없는 변경을 말한 문장도 뺀다.
     """
-    dropped = False
+    dropped, begun = False, bool(shown)
     titles = [v.get("title") for v in (notice_verdicts or {}).values()]
 
     def wrong(t: str) -> bool:
@@ -202,12 +202,16 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
         return dropped
 
     def polish(t: str) -> str:
+        nonlocal begun
         t = name_line(clean_sentence(normalize_citations(t)), titles)
         if browse is None:
             return t
         lines = [x for line in t.split("\n") if (x := intro_line(line, titles, browse)) is not None]  # 여러 줄이 한 문장으로 올 때가 있다
         t = "\n".join(lines)
-        return "\n" + t if t.startswith("- ") and shown else t  # 문장을 끊으며 없어진 줄바꿈을 되살린다
+        # 문장을 끊으며 없어진 줄바꿈을 되살린다. 모델 점검이 문장을 미리 받아 가므로 내보낸 문장(shown)으로 세지 않는다
+        gap = "\n" if t.startswith("- ") else "\n\n" if re.match(r"(?:화면의\s*)?['‘\"]?내 조건", t) else ""
+        t, begun = gap + t if begun else t, begun or bool(t.strip())
+        return t
 
     async def sentences():
         buf, repeats = "", RepeatStop()
@@ -429,7 +433,8 @@ def _condition_view(c: dict) -> dict:
 # 설명 문장의 마지막 손질: 내부 조건 번호([조건id: auto:0], [auto:note])를 빼고, 확인할 것이 없다는 말은 원문 확인 안내로 바꾼다.
 _COND_ID = re.compile(r"\s*\[\s*(?:조건\s*id\s*:?\s*[^\[\]]*|auto:\w+)\s*\](?:\s*에\s*(?:따라|따르면))?|\s*\(?조건\s*id\s*:\s*auto:\w+\)?"
                       # 원문 구역 번호(…#…, 화면에서 번호 단추가 됨)가 아닌 [id], [id: 공고 번호], [공고 번호]
-                      r"|\s*(?:\[\s*id\s*(?::[^\[\]#]*)?\]|\[\s*[A-Z][A-Z0-9_]*:\w+\s*\])(?:으?로(?![가-힣]),?)?")  # "공고는 [id]로, …"
+                      r"|\s*(?:\[\s*id\s*(?::[^\[\]#]*)?\]|\[\s*[A-Z][A-Z0-9_]*:\w+\s*\])(?:으?로(?![가-힣]),?)?"  # "공고는 [id]로, …"
+                      r"|\s*\[\s*[a-z]+_id\s*:?[^\[\]#\n]*\]|\s*\(\s*(?:[a-z_]*id\s*:\s*)?[A-Z][A-Z0-9_]*:\w+\s*\)")  # [notice_id: …], (공고 번호)
 _NO_CHECK = re.compile(r"(?:추가(?:적인|로)?|별도(?:의|로)?|더\s*이상)\s*(?:직접\s*)?확인(?:할|이|은|해야)?\s*(?:할\s*)?(?:(?:사항|내용|것|조건|점)(?:이|은|도)?\s*)?"
                        r"(?:필요(?:하지\s*않|는?\s*없|가\s*없)|없)[^.!?]*")
 
@@ -473,7 +478,7 @@ def intro_line(text: str, titles: list[str], sources: dict[str, str] | None = No
 
     지시문에 예를 적으면 9B가 그 공고를 지어 넣고(2027-01-02 운영), 빼면 굵은 글씨·쌍점이 들쭉날쭉하고 이름을 줄여 쓴다."""
     def line(title: str, rest: str) -> str:
-        rest = re.sub(r"\s*\([A-Z][A-Z0-9_]*:\w+\)", "", rest)  # 괄호에 넣은 공고 번호
+        rest = re.sub(r"\s*\[(?:\^\d+|-)\]|\s*[\[(][A-Z][A-Z0-9_]*:\w*$", "", rest)  # 각주 번호, 빈 표시, 쓰다 끊긴 공고 번호
         rest = re.sub(r"(?<=[.다요])\s*\[(?![A-Z][A-Z0-9_]*:)[^\n]{15,}\]\s*$", "", rest)  # 소개를 끝내고 대괄호에 통째로 덧붙인 공고 문구
         cites = " ".join(re.findall(r"\[[^\[\]\s]+:[^\[\]\s]+\]", rest))
         if cut := _LENGTH_RULE.search(rest):  # "예비창업자 지원, 80자 안으로 요약: 예비창업자 …"

@@ -75,7 +75,7 @@ TITLES = ["2027년 중소기업 정책자금 융자계획 공고", "[경남] 김
     (f"- **{TITLES[0]}**: 자금을 지원합니다. [BIZINFO:PBLN_1#eligibility_api:0]", f"- **{TITLES[0]}**: 자금을 지원합니다. [BIZINFO:PBLN_1#eligibility_api:0]"),
     (f"- **{TITLES[0]}**: (요건 미해석)", f"- **{TITLES[0]}**: 지원 내용은 공고 원문에서 확인해 주세요."),
     ("쓴 원문의 id 값을 줄 끝 대괄호 안에 그대로 옮긴다.", None),
-    (f"- **{TITLES[0]}**: 자금 지원 (BIZINFO:PBLN_000000000128515)", f"- **{TITLES[0]}**: 자금 지원"),
+    (f"- **{TITLES[0]}**: 자금 지원[^1] [BIZINFO:PBLN_00000", f"- **{TITLES[0]}**: 자금 지원"),
     ("'내 조건'에 지역을 넣으면 공고마다 신청할 수 있는지 따져 준다고 안내한다.", "'내 조건'에 지역을 넣으면 공고마다 신청할 수 있는지 따져 줍니다."),
     ("화면의 '내 조건'에 지역·업력·대표 나이를 넣으면 공고마다 신청할 수 있는지 따져 줍니다.",
      "화면의 '내 조건'에 지역·업력·대표 나이를 넣으면 공고마다 신청할 수 있는지 따져 줍니다."),
@@ -122,3 +122,29 @@ def test_intro_does_not_repeat_the_instruction():
 def test_intro_does_not_claim_a_region_the_notice_lacks(intro, source, kept):
     out = intro_line(f"- **{TITLES[0]}**: {intro} [BIZINFO:PBLN_9#a:0]", TITLES, {TITLES[0]: source})
     assert (intro in out) is kept and "[BIZINFO:PBLN_9#a:0]" in out
+
+
+def test_browse_lines_stay_apart_when_the_checker_reads_ahead():
+    """모델 점검이 켜지면 문장을 미리 받아 간다. 그때도 공고마다 줄이 나뉘어야 한다(2027-01-02 서버 확인)."""
+    import asyncio
+
+    from agent import graph as g
+
+    class Handle:
+        async def tokens(self):
+            yield f"- **{TITLES[0]}**: 자금을 지원합니다. - **{TITLES[1]}**: 인증비를 지원합니다. '내 조건'에 지역을 넣으면 따져 줍니다."
+
+    async def read_ahead(sentences, guard, checker, stats):
+        for x in [x async for x in sentences]:
+            yield x, guard(x)
+
+    shown, old = [], (g._emit, g.ordered_check)
+    g._emit, g.ordered_check = (lambda *a, **k: None), read_ahead
+    try:
+        why = asyncio.run(g._pass(Handle(), set(), False, shown, None, {},
+                                  {f"B:{i}": {"verdict": "NEEDS_CHECK", "title": t} for i, t in enumerate(TITLES)}, browse=dict.fromkeys(TITLES, "")))
+    finally:
+        g._emit, g.ordered_check = old
+    assert why is None
+    assert [x.strip() for x in "".join(shown).split("\n") if x.strip()] == [
+        f"- **{TITLES[0]}**: 자금을 지원합니다.", f"- **{TITLES[1]}**: 인증비를 지원합니다.", "'내 조건'에 지역을 넣으면 따져 줍니다."]
