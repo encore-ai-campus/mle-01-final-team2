@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import re
 from dataclasses import asdict
 from datetime import date
 from functools import lru_cache, partial
@@ -250,6 +251,15 @@ def region_label(region_id: str) -> str:
     return node.get("full_name") or node.get("name") or region_id
 
 
+def about_notice(chunks: list[dict], chars: int = 150) -> str:
+    """공고가 누구에게 무엇을 지원하는지(공고 소개용). 기업마당 요약은 '☞ 대상', '☞ 지원'으로 나뉘어 있어 앞뒤를 하나씩 가져온다."""
+    text = next((c["text"] for c in chunks if c["section"] in ("title_summary", "title_body")), "")
+    body = text.partition("\n")[2]
+    parts = [" ".join(re.sub(r"※.*", "", p).split()) for p in body.split("☞")[1:]] or [" ".join(body.split())]
+    parts = [p if len(p) <= chars else p[:chars].rstrip() + "…" for p in parts if p]
+    return " / ".join(parts if len(parts) < 2 else [f"대상: {parts[0]}", f"지원: {parts[-1]}"])
+
+
 def judge_for_agent(service: EligibilityService):
     """에이전트가 쓰는 판정 함수(agent.graph.Judge). 에이전트는 api 패키지를 모르고 dict만 주고받는다.
     답에 쓰지 않는 조건 풀기 안내(relax_hints)는 계산하지 않는다.
@@ -275,6 +285,8 @@ def judge_for_agent(service: EligibilityService):
         if local:
             limits = ask_limits.parse(question, service._engine.reference_date)
             out["limits"] = limits.note
+            for r in out["results"][:3]:  # 설명 모델이 보는 공고만
+                r["about"] = about_notice(service._notice_chunks(r["notice_id"]))
             out["asked_values"] = {r["notice_id"]: v for r in out["results"] if (v := limits.values(r))}
         return out
 
