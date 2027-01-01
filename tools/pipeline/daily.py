@@ -7,7 +7,8 @@
 원칙
 - 각 단계는 따로 프로세스로 차례대로 돈다(2GB 서버에서 메모리를 나눠 쓴다). 단계마다 걸린 시간·결과를 보고서에 남긴다
 - **서비스 데이터는 검증을 통과해야만 바뀐다.** 수집이 불완전하거나, 정리층에 중복·고아 청크가 있거나,
-  모집 중 공고가 이전보다 절반 넘게 줄면 멈추고 `data/cleaned/LATEST`는 그대로 둔다(어제 데이터로 계속 서비스)
+  모집 중 공고가 이전보다 절반 넘게 줄면 멈추고 `data/cleaned/LATEST`는 그대로 둔다(어제 데이터로 계속 서비스).
+  기업마당이 마감일 없는 공고를 한꺼번에 마감한 것은 공고 화면에서 확인되면 통과시킨다(tools/pipeline/closed_check.py)
 - 마감 공고는 지우지 않고 `data/archive/closed/`로 옮긴다(tools/pipeline/archive.py)
 - Aura는 새로·바뀐 것을 쓰고, 바뀐 공고에서 사라진 요건·조건은 지운다(`--prune`, 하루 삭제 상한 DAILY_MAX_DELETE). 사람이 검수한 노드는 도구가 보호한다
 - 검수 큐는 검수한 행을 덮어쓰지 않는다(원문이 바뀌면 stale_source). Supabase에서 지우지 않는다
@@ -61,7 +62,7 @@ from urllib.parse import urlparse
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from tools.pipeline import archive, notify, run_summary
+from tools.pipeline import archive, closed_check, notify, run_summary
 
 KST = timezone(timedelta(hours=9))
 DATA = REPO / "data"
@@ -611,7 +612,16 @@ def main(argv: list[str] | None = None) -> int:
         run.sh("preprocess", ["tools/preprocess_notices.py", "--no-latest", "--out-name", snap.name], timeout=1800)
         rep = _json(snap / "cleaning_report.json")
         prev_rep = _json(CLEANED / prev_latest / "cleaning_report.json") if prev_latest else None
-        problems = check_cleaned(rep, prev_rep, still_open(CLEANED / prev_latest / "notices.jsonl", today) if prev_latest else None)
+        expected = still_open(CLEANED / prev_latest / "notices.jsonl", today) if prev_latest else None
+        problems = check_cleaned(rep, prev_rep, expected)
+        if expected and any(p.startswith("BIZINFO 모집 중") for p in problems):
+            gone = closed_check.vanished(CLEANED / prev_latest / "notices.jsonl", snap / "notices.jsonl")
+            seen = closed_check.confirm(gone, _json(BIZ / "raw" / raw / "manifest.json"), seed=raw)
+            run.step("mass_close", "ok" if seen["closed"] else "warn", **seen)
+            if seen["closed"]:
+                problems = check_cleaned(rep, prev_rep, {**expected, "BIZINFO": expected.get("BIZINFO", 0) - seen["closed"]})
+            elif seen["retry"]:
+                raise Stop("기업마당 수집 확인 실패: 사라진 공고의 화면을 읽지 못함", transient=True)
         if problems:
             run.step("validate", "fail", problems=problems)
             raise Stop("정리층 검증 실패: " + "; ".join(problems))
