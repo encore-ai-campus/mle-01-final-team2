@@ -66,10 +66,11 @@ class InvalidRegion(ValueError):
 
 
 class NoticeService:
-    def __init__(self, engine, raw: dict[str, dict] | None = None, today: str | None = None, raw_loader=None):
+    def __init__(self, engine, raw: dict[str, dict] | None = None, today: str | None = None, raw_loader=None, documents=None):
         self._engine = engine  # 판정 서비스와 같은 엔진을 같이 쓴다(데이터를 두 번 읽지 않게)
         self._raw = raw        # 정리층 원본. None이면 처음 상세를 볼 때 읽는다
         self._raw_loader = raw_loader or load_cleaned_raw  # 운영에서는 dependencies.cleaned_raw(한 벌을 같이 쓴다)
+        self._documents = documents  # () → {공고 ID: 첨부의 제출 서류 구역}. 검색·판정이 읽는 청크에는 없다(정리층 documents.jsonl)
         self._chunks = None    # 공고 ID → 원문 구역 목록. 처음 상세를 볼 때 만든다
         self._links = None     # 통합공고·앞뒤 공고 색인(notice_links.py). 처음 관련 공고를 볼 때 만든다
         self._groups = None    # related_group_id → 공고 목록. 처음 비슷한 공고를 볼 때 만든다
@@ -224,6 +225,14 @@ class NoticeService:
                 self._chunks[c["notice_id"]].append(c)
         return self._chunks.get(notice_id, [])
 
+    def _document_sections(self, notice_id: str) -> list[dict]:
+        """신청할 때 내는 서류 구역(최대 4개). 화면의 제출 서류 확인과 공고 원문이 쓴다(2027-01-02)."""
+        if self._documents is None:
+            return []
+        from agent.agents.notice_brief import apply_documents
+
+        return apply_documents(self._documents().get(notice_id, []))[:4]
+
     def get(self, notice_id: str) -> NoticeDetail | None:
         """N-02 공고 상세. 없는 ID면 None(라우터가 404로 바꾼다)."""
         n = self._engine.by_id.get(notice_id)
@@ -233,7 +242,7 @@ class NoticeService:
             self._raw = self._raw_loader()
         r = self._raw.get(notice_id, {})
         sections = [NoticeSection(chunk_id=c["chunk_id"], section=c["section"], origin=c["origin"], text=c["text"],
-                                source_span=c.get("source_span")) for c in self._sections_of(notice_id)]
+                                source_span=c.get("source_span")) for c in [*self._sections_of(notice_id), *self._document_sections(notice_id)]]
         return NoticeDetail(
             **self._summary(n).model_dump(),   # 카드 필드는 N-01과 똑같이
             application_start=r.get("application_start"),

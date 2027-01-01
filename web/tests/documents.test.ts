@@ -23,6 +23,15 @@ describe("requiredDocs", () => {
   });
 });
 
+describe("requiredDocs: 첨부의 제출 서류 구역", () => {
+  it("신청 서류만 세고 선정 뒤 서류는 뺀다", () => {
+    const text = "제출서류\n- 신청서, 사업자등록증\n- 국세 납세증명서\n선정 후 제출서류\n- 4대보험 가입자 명부\n- 재무제표";
+    expect(requiredDocs([{ section: "att_documents@f0-1", text }])).toEqual(["biz_reg", "national_tax"]);
+    const back = "협약 시 제출서류\n- 재무제표\n신청 서류\n- 사업계획서";
+    expect(requiredDocs([{ section: "att_documents@f0-1", text: back }])).toEqual(["biz_plan"]);
+  });
+});
+
 describe("latestByType", () => {
   it("종류별로 가장 최근 날짜를 남기고, 종류 없는 파일은 뺀다", () => {
     const m = latestByType([

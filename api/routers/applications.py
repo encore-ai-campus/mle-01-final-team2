@@ -135,7 +135,8 @@ def get_notice_context() -> Callable[[str], dict]:
         except Exception:  # noqa: BLE001 — 원문을 못 읽어도 제목만으로 초안은 만든다
             d = None
         if d is not None:
-            secs = sorted(d.sections, key=lambda x: x.origin != "API")
+            # 제출 서류 목록은 초안 내용의 근거가 아니다
+            secs = sorted((x for x in d.sections if not x.section.startswith("att_documents")), key=lambda x: x.origin != "API")
             out.update(title=d.title, organization=d.organization, text="\n".join(x.text for x in secs))
         return out
     return load

@@ -418,6 +418,9 @@ _NAME_LABEL = re.compile(r"\*\*공고 이름\*\*\s*:\s*")
 def name_line(text: str, titles: list[str]) -> str:
     """9B가 지시문의 "**공고 이름**: "을 그대로 옮기고 그 뒤에 이름을 쓴다. 그 말을 지우고 실제 이름을 굵게 한다(2026-12-30).
     지시문의 예에 이름을 넣어 고치려 하자 그 이름을 베끼거나 공고 이름을 바꿔 써서, 이름은 코드가 다듬는다."""
+    # 지시문의 예 "[대전] …"의 꼬리표까지 옮겨 전국 공고가 대전 공고로 보였다(2027-01-02). 실제 이름에 없는 꼬리표는 뗀다
+    for title in filter(None, titles):
+        text = re.sub(r"\*\*\s*\[[^\[\]\n]{1,12}\]\s*" + re.escape(title), lambda _: "**" + title, text)
     if not _NAME_LABEL.search(text):
         return text
     text = _NAME_LABEL.sub("", text)
@@ -491,6 +494,11 @@ def _parse_timestamp(value: Any) -> datetime | None:
         return dt.astimezone(UTC)
     except (ValueError, OverflowError):
         return None
+
+
+def _has_fetch_time(value: Any) -> bool:
+    """수집 시각이 적혀 있는가. K-Startup은 날짜만 적는다("2027-01-01")."""
+    return _parse_timestamp(value) is not None or bool(isinstance(value, str) and re.fullmatch(r"20\d{2}-\d{2}-\d{2}", value))
 
 
 def _as_of(results: list[dict]) -> str | None:
@@ -659,7 +667,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
 
     async def n_verify(s: AgentState) -> dict:
         banners = list(s.get("banners", []))
-        missing = [r["notice_id"] for r in s.get("results", []) if not (r.get("detail_url") and _parse_timestamp(r.get("fetched_at")))]
+        missing = [r["notice_id"] for r in s.get("results", []) if not (r.get("detail_url") and _has_fetch_time(r.get("fetched_at")))]
         if missing:
             _emit("banner", code="EVIDENCE_MISSING", notice_ids=missing, text="일부 공고는 출처 주소나 수집 시각이 없습니다. 원문을 확인해 주세요.")
             banners.append("EVIDENCE_MISSING")

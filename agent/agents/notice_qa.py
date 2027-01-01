@@ -201,6 +201,23 @@ META_INTENTS: list[tuple[str, re.Pattern]] = [
     ("url", re.compile(r"링크|url|URL|홈페이지|사이트|원문\s*(어디|주소|링크|보)|공고문\s*(어디|보)")),
     ("contact", re.compile(r"문의|연락처|전화|담당(자|부서)")),
 ]
+_TERM_ONLY = re.compile(r"갚|유효\s*기간|금리|고용|세금\s*계산서|멘토링|인건비|월세|임대료|시제품|설치|(?:지원|혜택)\S{0,2}\s*(?:은|는|이)?\s*언제까지\s*(?:계속|나오)|안\s*되는\s*기간|원금|이자|이차|만기|보증\s*기간|대출\s*기간|융자\s*기간|(?:돈|사업비|지원금|보조금|바우처|예산)\S{0,2}\s*[^?？]{0,12}?(?:써|쓰|사용|집행)|(?:써|사용해|집행해|유지해|사|구매해|구입해|설치해|마쳐|끝내|완료해)야")
+_LOAN_WORD = re.compile(r"대출|융자|보증|빌린|빌려")
+_APPLY_WORD = re.compile(r"마감|신청|접수|모집|지원서|넣(?:어|으|을|는|나)|참여|참가")
+_LOAN_CLOSE = re.compile(r"받(?:아|나|는|습|고|을|음)|열려|하나요|해요")
+
+
+def other_period(question: str) -> bool:
+    """'언제까지'라고 물었지만 신청 마감이 아닌 기간(상환·대출 기간, 돈을 쓸 기한 등)인가.
+    "대출은 언제까지야?"에 신청 기한을 답했다(2027-01-02, 팀 검토 전). "대출 신청은 언제까지"는 신청 마감이다."""
+    q = question or ""
+    if NOT_APPLY_PERIOD.search(q):
+        return True
+    if _APPLY_WORD.search(q):
+        return False
+    return bool(_TERM_ONLY.search(q) or (_LOAN_WORD.search(q) and not _LOAN_CLOSE.search(q)))
+
+
 # 신청 기간이 아닌 다른 기간·일정(발표·협약·사업 기간 등)은 메타(신청 마감)로 답하지 않는다
 NOT_APPLY_PERIOD = re.compile(r"발표|결과|선정|심사|평가|협약|교육|행사|설명회|사업\s*기간|운영\s*기간|지원\s*기간|수행\s*기간|입주|정산|상환|체류|거치|의무")
 # '언제'가 있어도 신청 마감만 묻는 말이 아니다(2027-01-01): 접수처·제출 길을 함께 묻거나 신청한 뒤의 일을 묻는다.
@@ -247,6 +264,17 @@ QA_SYSTEM = """너는 정부지원사업 공고 원문을 근거로 질문에 �
 # 2026-12-23: 의심 표현이 있는 청크만 모델로 한 번 더 점검한다(screen_suspicious, 끄기: GUARD_CHUNK_CHECK=0).
 CHUNK_SCREEN_TIMEOUT_S = 8.0  # 이 시간 안에 점검하지 못하면 의심 청크를 뺀다(제안값, 운영에서 재지 않음)
 ABSTAIN_MARK = "[근거 없음]"
+# 긴 목록이 답 길이 한도에서 말없이 끊겼다(2027-01-02). 서버 한도는 답 800토큰, 입력과 답을 합쳐 4,096토큰이다
+ANSWER_MAX_TOKENS = 800  # agent/llm/providers.py의 max_tokens 기본값
+MODEL_CONTEXT_TOKENS = 4096
+CUT_NOTE = "목록이 길어 여기까지만 옮겼습니다. 나머지는 공고 원문에서 확인해 주세요."
+
+
+def hit_length_limit(usage: dict | None) -> bool:
+    done = (usage or {}).get("completion_tokens") or 0
+    return done >= ANSWER_MAX_TOKENS or (done > 0 and done + (usage.get("prompt_tokens") or 0) >= MODEL_CONTEXT_TOKENS - 1)
+
+
 SINGLE_RULE = f"""
 8. <sources>에는 검색된 후보 구역이 섞여 있다. 질문의 답이 되는 구역만 근거로 쓰고 나머지는 무시한다.
    답이 되는 구역이 하나도 없으면 다른 말 없이 {ABSTAIN_MARK}만 쓴다. 일부만 답할 수 있으면 답할 수 있는 부분만 답한다."""
@@ -610,7 +638,7 @@ def detect_intents(question: str) -> list[str]:
     names = list(dict.fromkeys(n for _, n in found))
     if any(n in names for n in ("age", "region", "business_age")) and "target" in names:
         names.remove("target")
-    if "period" in names and NOT_APPLY_PERIOD.search(q):
+    if "period" in names and other_period(q):
         names.remove("period")  # 발표·입주·사업 기간 등은 신청 기간이 아니다
     return names
 
@@ -846,7 +874,7 @@ def meta_kinds(question: str) -> list[str]:
     """공고 정형 정보로 답할 수 있는 항목(deadline·org·url·contact)을 질문에서 찾는다."""
     q = question or ""
     kinds = [k for k, pat in META_INTENTS if pat.search(q)]
-    if "deadline" in kinds and NOT_APPLY_PERIOD.search(q):
+    if "deadline" in kinds and other_period(q):
         kinds.remove("deadline")
     return kinds
 
@@ -2323,8 +2351,10 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     out = await n_abstain_v2(s)
                     return {**out, "provider": h.provider, "fallback_depth": h.fallback_depth,
                             "tools_used": ["answer", *out.get("tools_used", [])]}
+                # 우리 모델의 답 길이 한도에서 끊겼다: 쓰다 만 마지막 줄은 버리고 아래에서 끊겼다고 알린다
+                cut = h.provider.startswith("vllm") and hit_length_limit(h.usage)
                 if not blocked:
-                    if buf.strip():
+                    if buf.strip() and not cut:
                         _start(buf)
                     blocked = await _drain(True)
             except LLMError as e:
@@ -2433,6 +2463,9 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
             by_notice = len(shown) > before
             if not blocked:
                 _flush()
+                if cut and cited_shown:
+                    _emit("token", agent="notice_qa", source="template", text="\n" + CUT_NOTE)
+                    shown.append(CUT_NOTE)
             update: dict = {"answer_text": " ".join(shown), "provider": h.provider, "fallback_depth": h.fallback_depth,
                             "outcome": "answered", "tools_used": ["answer"]}
             if repeated:

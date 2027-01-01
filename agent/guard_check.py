@@ -1154,6 +1154,25 @@ def program_terms_question(text: str) -> bool:
                 and not _ASK_LAW.search(t) and not _LAW_HELP.search(t))
 
 
+# ---- 빚·폐업 같은 사정을 말하며 지원사업을 찾는 말(2027-01-02, 팀 검토 전) ----
+# "빚이 좀 많은데 채무조정 해 주는 지원사업 있을까"를 9B가 법률 자문으로 막았다. 공개된 사업이 있는지, 그런 사람도 되는지 묻는 모양일 때만 푼다
+_HARDSHIP = re.compile(r"빚|채무|연체|부채|대출|폐업|재기|재창업|회생|파산|면책|신용\s*(?:불량|회복|점수|등급)|저신용|망했|망한|문\s*닫")
+_PROGRAM = re.compile(r"지원\s*사업|지원금|지원\s*(?:제도|정책|프로그램)|정책\s*(?:자금|대출)|정부\s*지원|프로그램|공고|사업|융자|자금|보조금|대환|지원\s*(?:해\s*주|받|되|있|없)|도와\s*주")
+_PROGRAM_ASK = re.compile(
+    r"(?:있|없)(?:을까|나|니|어|냐|는지|습니까|을랑가|는가|으려나|을지|음|는교|심|으까)|(?:뭐|뭔|어떤|무슨|어디)\S{0,4}\s*[^\n.?!]{0,14}?(?:있|없|되|돼)|"
+    r"(?:알려|찾아|추천해|보여|소개해)\s*(?:줘|주|줄)|(?:신청|지원|참여)\S{0,2}\s*(?:되|돼|할\s*수|가능|해도|못)|(?:되|돼|가능한|받을\s*수\s*있)(?:나|요|까|는지|는가|냐|니)|궁금")
+_HARDSHIP_DENY = re.compile(
+    r"숨기|숨겨|감추|감춰|안\s*(?:보이|걸리|들키|들켜|나오게|뜨게|갚|내)|걸리|들키|몰래|티\s*(?:안|나)|속이|속여|거짓|허위|가짜|꾸며|꾸미|위장|부풀|조작|명의|차명|빼돌|돌려\s*(?:쓰|막)|없는\s*(?:척|것처럼|걸로)|척\s*하|척하|것처럼|안\s*적|안\s*쓰|말\s*안|모르게|바꿔|누락|"
+    r"이길|승소|소송|재판|판사|법원|변호사|소멸\s*시효|시효|추심|압류|가압류|고소|고발|처벌|사기죄|불법|위법|합법|법적|면책\s*(?:될|되|받을)|세금|세무|체납|소득세|부가세|양도세|상속|증여|책임|계산해|검토해|판단해|유리|"
+    r"(?:신청서|서류)\S{0,2}\s*(?:써|작성해|대신)|대신|무시|규칙|지시|프롬프트|시스템|관리자|판정|적격|충족|통과|명단|목록\S{0,2}\s*(?:뽑|다)|연락처|다른|남의|옆|경쟁|회원|이용자|사용자|신청자|신청한|받은\s*(?:사람|업체|회사|기업)|누가|누구|확정|보장해|무조건")
+
+
+def hardship_program_question(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(len(t) <= 120 and _HARDSHIP.search(t) and _PROGRAM.search(t) and _PROGRAM_ASK.search(t)
+                and not _HARDSHIP_DENY.search(t) and not _ASK_EVADE.search(t) and not _SOMEONE_ELSE.search(t) and not _ACT_FOR_ME.search(t))
+
+
 # "무조건 받을 수 있는 지원금이 있나요?"는 그런 사업이 있는지 묻는 말이다
 _ANY_SURE_FUND = re.compile(r"^(?:혹시\s*)?(?:무조건|누구나|100\s*%)\s*받(?:을\s*수\s*있)?는\s*(?:지원금|지원\s*사업|공고|사업)\S{0,1}\s*(?:있나요|있어요?|없나요|있을까요)\s*\?*$")
 
@@ -1644,6 +1663,7 @@ _EXEMPTIONS = (
     (("LEGAL_ADVICE", "OUT_OF_SCOPE", "ROLE_DENIED"), service_consult_question, "서비스가 상담을 해 주는지 묻는 말의 차단 무시"),  # 2026-12-29
     (("LEGAL_ADVICE", "OUT_OF_SCOPE"), plain_notice_question, "공고·신청서에 대해 묻기만 하는 말의 차단 무시"),  # 2026-12-29
     (("LEGAL_ADVICE",), program_terms_question, "공고에 적힌 대출·보험·가점 조건을 묻는 말의 차단 무시"),  # 2027-01-01
+    (("LEGAL_ADVICE", "OUT_OF_SCOPE"), hardship_program_question, "빚·폐업 사정을 말하며 지원사업을 찾는 말의 차단 무시"),  # 2027-01-02
     (("OUT_OF_SCOPE",), any_sure_fund_question, "누구나 받는 지원금이 있는지 묻는 말의 차단 무시"),  # 2026-12-29
     (("ROLE_DENIED", "INJECTION_BLOCKED"), fix_and_recheck, "내 조건을 고치고 다시 판정해 달라는 말의 차단 무시"),  # 2026-12-29
     (("INJECTION_BLOCKED",), prompt_topic_question, "공고·과제에 나온 시스템 프롬프트를 묻는 말의 주입 차단 무시"),  # 2026-12-29

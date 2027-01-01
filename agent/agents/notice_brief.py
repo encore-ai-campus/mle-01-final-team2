@@ -136,6 +136,19 @@ def rank_documents(chunks: list[dict]) -> list[dict]:
     return sorted((c for c in chunks if key(c)[1]), key=key)
 
 
+def apply_documents(chunks: list[dict]) -> list[dict]:
+    """신청할 때 내는 서류 구역만(정산·협약 때 내는 구역은 뺀다). 같은 글을 HWP·PDF로 함께 올린 공고는 하나만 남긴다."""
+    seen: set[str] = set()
+    out = []
+    for c in rank_documents([c for c in chunks if c["section"].startswith("att_documents")]):
+        text = re.sub(r"\s+", "", c.get("text") or "")
+        if text in seen or _DOCS_NOT_APPLY.search(" ".join(_lines(c.get("text") or "")[:2])):
+            continue
+        seen.add(text)
+        out.append(c)
+    return out
+
+
 def documents_excerpt(chunks: list[dict]) -> tuple[str, dict] | None:
     """공고 한 건에서 '제출서류' 같은 제목 뒤에 서류 이름이 둘 이상 이어지는 부분을 원문 그대로 고른다. 이름이 가장 많은 곳을 쓴다.
     그런 제목이 없으면 신청 방법·본문 구역에서 서류 이름이 둘 이상인 제출 문장 하나를 쓴다."""
@@ -192,13 +205,13 @@ def content_question(question: str) -> str:
 
 def brief_kinds(question: str) -> list[str] | None:
     """금액·신청 기간·신청 방법·제출 서류만 물었으면 그 항목(amount·period·method·documents), 다른 내용이 섞이면 None(모델이 원문을 읽고 답한다)."""
-    from .notice_qa import NOT_APPLY_PERIOD, answer_requirements, detect_intents, meta_kinds
+    from .notice_qa import answer_requirements, detect_intents, meta_kinds, other_period
 
     q = _DOCS_WHAT.sub("서류", question or "")
     if _ASK_OTHER.search(q) or _ASK_DETAIL.search(q):
         return None
     q = content_question(q)  # 공고 찾는 말("신청 가능한 공고 찾아주고")은 내용 질문으로 세지 않는다
-    if NOT_APPLY_PERIOD.search(q):
+    if other_period(q):
         return None
     kinds = (["amount"] if _ASK_AMOUNT.search(q) else []) + (["period"] if "deadline" in meta_kinds(q) else [])
     kinds += (["method"] if _ASK_METHOD.search(q) else []) + (["documents"] if _ASK_DOCS.search(q) else [])

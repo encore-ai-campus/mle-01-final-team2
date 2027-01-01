@@ -95,10 +95,13 @@ export const day = (v: unknown) => {
 export const condReason = (v: unknown) => {
   const t = s(v);
   if (t.startsWith("평가 규칙 없는 속성")) return "입력한 조건으로는 알 수 없어 직접 확인";
+  if (t.startsWith("예비창업자의 업력 조건 해석은")) return "예비창업자도 되는지 공고 원문에서 직접 확인";
   const m = t.match(/^(.+?) (LTE|LT|GTE|GT|EQ) ([\d,.]+): (?:불충족|충족)$/); // '4 LT 7: 충족'
   return m ? `내 값 ${m[1]}, 공고 기준 ${m[3]} ${{ LT: "미만", LTE: "이하", GT: "초과", GTE: "이상", EQ: "" }[m[2]]}`.trim() : t;
 };
 const OTHER_ATTR: Record<string, string> = { industry: "업종", company_size: "기업 규모", business_registration: "사업자 등록" };
+/** 원문에서 옮긴 글의 마크다운 이스케이프(\\* \\_ 등)를 뗀다 */
+export const unescapeMd = (v: string) => v.replace(/\\([*_~|#[\]()>-])/g, "$1");
 /** 조건 이름. 공고를 읽은 모델이 붙인 영어 이름(qualitative_condition 등)은 보이지 않고 '직접 확인할 조건'으로 묶는다 */
 export const attrLabel = (a: unknown) => ATTR[s(a)] ?? OTHER_ATTR[s(a)] ?? (/^[a-z][a-z0-9_]*$/.test(s(a)) ? "직접 확인할 조건" : s(a));
 export const num = (v: string) => (v.trim() === "" ? null : Number(v));
