@@ -165,8 +165,8 @@ class OpenAICompatProvider:
         try:
             if self._slots is not None and not kw.get("stream"):
                 async with self._slots:
-                    return await self._client.chat.completions.create(model=self.model, **opts, **kw)
-            return await self._client.chat.completions.create(model=self.model, **opts, **kw)
+                    return await self._client.chat.completions.create(model=self.model, **{**opts, **kw})
+            return await self._client.chat.completions.create(model=self.model, **{**opts, **kw})
         except (openai.APIConnectionError, openai.APITimeoutError, openai.AuthenticationError,
                 openai.PermissionDeniedError, openai.NotFoundError, openai.RateLimitError, openai.InternalServerError) as e:
             raise _unavailable(self.name, e) from e
@@ -204,6 +204,10 @@ class OpenAICompatProvider:
         max_attempts = 2 if schema is not None else 1
         # 스키마가 stop_before를 적어 두면 그 칸부터는 쓰지 않게 한다. 앞 칸까지는 요청이 같아 판단이 바뀌지 않는다(2027-01-01)
         cut = getattr(schema, "stop_before", None) if mode == "off" and self.data_policy == "self_hosted" else None
+
+        # 스키마가 steady를 적어 두면 무작위 없이 답하게 한다. 같은 질문에 같은 판단을 하도록(2027-01-01)
+        if getattr(schema, "steady", False) and self.data_policy == "self_hosted" and not self.reasoning:
+            kw["temperature"] = 0
 
         for attempt in range(max_attempts):
             # 2027-01-01: 9B는 찾은 것이 있을 때 닫는 괄호를 빠뜨리거나 목록만 답하는 일이 있다. 틀린 답을 보여 주고 다시 물으면

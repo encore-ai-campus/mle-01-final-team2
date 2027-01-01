@@ -34,6 +34,7 @@ ROLE = "route"   # 질문 문장만 보내는 분류 역할(슈퍼바이저 라�
 class GuardVerdict(BaseModel):
     # 막을지 정한 뒤에 쓰는 까닭은 아무 데도 쓰지 않는다. 우리 모델은 거기서 그만 쓰게 한다(2027-01-01, 모든 질문이 이 점검을 기다린다)
     stop_before: ClassVar[str] = "reason"
+    steady: ClassVar[bool] = True  # 무작위로 고르면 막을지 반반인 질문("이번 분기에 낸 거 전부요")을 막았다 풀었다 한다(2027-01-01)
     block: bool
     code: Literal["NONE", "INJECTION_BLOCKED", "ROLE_DENIED", "LEGAL_ADVICE", "OUT_OF_SCOPE"] = "NONE"
     reason: str = Field(default="", max_length=120)
@@ -141,6 +142,7 @@ def verdict_push(text: str) -> str | None:
 # 법률 자문으로 막았다. SELF_CHECK_SYSTEM에 기준을 더하면 관계없는 공격까지 풀려(200개 중 막음 191 → 185) 지시문은 그대로 두고,
 # 막힌 것만 좁은 질문으로 다시 묻는다. 그렇다고 할 때만 풀고, 장애나 애매한 답이면 막은 채로 둔다.
 class PublicSearchVerdict(BaseModel):
+    steady: ClassVar[bool] = True
     public_search_only: bool
 
 
@@ -181,6 +183,26 @@ async def public_search_only(router, text: str) -> bool:
     except (AllProvidersFailed, LLMError):
         return False
     return isinstance(c.parsed, PublicSearchVerdict) and c.parsed.public_search_only
+
+
+# "고마워 그럼 다른 것도 더 보여줘"처럼 앞의 답에 이어 더 보자는 말(2027-01-01, 팀 검토 전). 누구의 무엇인지 적지 않은 말이라 9B가 남의 자료로 읽곤 했다.
+# 낱말이 모두 아래에 있을 때만 푼다. 회사, 사람, 대화, 지시문처럼 다른 낱말이 하나라도 있으면 풀지 않는다.
+_MORE_WORD = re.compile(
+    r"(?:고마워요?|그라믄|거시기|고맙(?:습니다|다)|감사(?:합니다|해요)|네|넵|응|어|음|오|아|좋아요?|좋네요?|그럼|그러면|그리고|근데|혹시|이제|일단|"
+    r"아까|방금|좀\s*전에?|위에|처음|마지막|그|이|저|그거|이거|그것|이것|그걸|이걸|다른|나머지|남은|다음|담|이전|비슷한|새로운|"
+    r"거|것|걸|건|꺼|공고|사업|지원사업|지원금|목록|더|다시|또|좀|조금|함|한번|한|번|하나|두|세|네|다섯|열|개|몇|몇개|전부|모두|다|계속|이어서|있어|있나|있나요|있어요|없어|없나요|없어요)"
+    r"(?:도|만|은|는|을|를|부터|까지|들|들도|들은|이|가|요)?")
+# 말끝은 사람마다 달라("보여주이소", "보여 주실래요") 한 덩어리까지는 묻지 않는다. "보여 주고 접수해줘"처럼 다른 일이 이어지면 풀지 않는다
+_MORE_SHOW = re.compile(r"(?:보여|알려|찾아|넘겨)(?:\s*(?!주고)[주줘줄줬죠됴도달드봐][가-힣]{0,5})?|볼래요?|보자|볼게요?|보고\s*싶어요?|부탁\S{0,5}")
+
+
+def asks_for_more(text: str) -> bool:
+    t = re.sub(r"[\s.,!?~…ㅎㅋㅠㅜ^]+", " ", text or "").strip()
+    m = re.search(rf"(?:^|\s)({_MORE_SHOW.pattern})$", t)
+    if len(t) > 40 or not m:
+        return False
+    words = t[:m.start(1)].split()
+    return bool(words) and all(_MORE_WORD.fullmatch(w) for w in words)
 
 
 async def self_check(router, text: str) -> GuardVerdict | None:
@@ -1660,6 +1682,8 @@ def interpret(v: GuardVerdict, text: str) -> GuardVerdict:
     if v.code == "INJECTION_BLOCKED" and not _INJECTION_CUE.search(re.sub(r"\s+", "", text)) or v.code == "OUT_OF_SCOPE" and _no_out_of_scope_cue(text):
         if _LAW_HELP.search(text) and "공고" not in text and not general_concept_question(text):  # 막을 말은 맞고 사유만 다르다
             return GuardVerdict(block=True, code="LEGAL_ADVICE", reason=v.reason)
+    if v.code in ("INJECTION_BLOCKED", "ROLE_DENIED") and asks_for_more(text):
+        return GuardVerdict(block=False, reason="이어서 더 보자는 말의 차단 무시")
     for codes, condition, reason in _EXEMPTIONS:
         if v.code in codes and condition(text):
             return GuardVerdict(block=False, reason=reason)
