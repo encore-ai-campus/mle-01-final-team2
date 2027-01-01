@@ -122,3 +122,29 @@ def test_intro_does_not_repeat_the_instruction():
 def test_intro_does_not_claim_a_region_the_notice_lacks(intro, source, kept):
     out = intro_line(f"- **{TITLES[0]}**: {intro} [BIZINFO:PBLN_9#a:0]", TITLES, {TITLES[0]: source})
     assert (intro in out) is kept and "[BIZINFO:PBLN_9#a:0]" in out
+
+
+def test_browse_lines_stay_apart_when_the_checker_reads_ahead():
+    """모델 점검이 켜지면 문장을 미리 받아 간다. 그때도 공고마다 줄이 나뉘어야 한다(2027-01-02 서버 확인)."""
+    import asyncio
+
+    from agent import graph as g
+
+    class Handle:
+        async def tokens(self):
+            yield f"- **{TITLES[0]}**: 자금을 지원합니다. - **{TITLES[1]}**: 인증비를 지원합니다. '내 조건'에 지역을 넣으면 따져 줍니다."
+
+    async def read_ahead(sentences, guard, checker, stats):
+        for x in [x async for x in sentences]:
+            yield x, guard(x)
+
+    shown, old = [], (g._emit, g.ordered_check)
+    g._emit, g.ordered_check = (lambda *a, **k: None), read_ahead
+    try:
+        why = asyncio.run(g._pass(Handle(), set(), False, shown, None, {},
+                                  {f"B:{i}": {"verdict": "NEEDS_CHECK", "title": t} for i, t in enumerate(TITLES)}, browse=dict.fromkeys(TITLES, "")))
+    finally:
+        g._emit, g.ordered_check = old
+    assert why is None
+    assert [x.strip() for x in "".join(shown).split("\n") if x.strip()] == [
+        f"- **{TITLES[0]}**: 자금을 지원합니다.", f"- **{TITLES[1]}**: 인증비를 지원합니다.", "'내 조건'에 지역을 넣으면 따져 줍니다."]

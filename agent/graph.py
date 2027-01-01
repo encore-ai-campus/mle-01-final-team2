@@ -191,7 +191,7 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
     browse(공고 소개일 때 공고 이름 → 그 공고 글)가 있으면 줄마다 이름을 맞추고, 목록에 없는 공고를 소개한 줄은 뺀다.
     change_sources(이용자가 공고가 바뀌었다고 말한 질문에서만 넘기는 원문)가 있으면 원문에 없는 변경을 말한 문장도 뺀다.
     """
-    dropped = False
+    dropped, begun = False, bool(shown)
     titles = [v.get("title") for v in (notice_verdicts or {}).values()]
 
     def wrong(t: str) -> bool:
@@ -202,12 +202,16 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
         return dropped
 
     def polish(t: str) -> str:
+        nonlocal begun
         t = name_line(clean_sentence(normalize_citations(t)), titles)
         if browse is None:
             return t
         lines = [x for line in t.split("\n") if (x := intro_line(line, titles, browse)) is not None]  # 여러 줄이 한 문장으로 올 때가 있다
         t = "\n".join(lines)
-        return "\n" + t if t.startswith("- ") and shown else t  # 문장을 끊으며 없어진 줄바꿈을 되살린다
+        # 문장을 끊으며 없어진 줄바꿈을 되살린다. 모델 점검이 문장을 미리 받아 가므로 내보낸 문장(shown)으로 세지 않는다
+        gap = "\n" if t.startswith("- ") else "\n\n" if re.match(r"(?:화면의\s*)?['‘\"]?내 조건", t) else ""
+        t, begun = gap + t if begun else t, begun or bool(t.strip())
+        return t
 
     async def sentences():
         buf, repeats = "", RepeatStop()
