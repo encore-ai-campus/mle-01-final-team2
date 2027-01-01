@@ -10,7 +10,7 @@ import ChatResult from "@/components/ChatResult";
 import { ApplyStageButton } from "@/components/ApplicationBoard";
 import { CalendarAdd } from "@/components/DeadlineCalendar";
 import { UploadDocButton } from "@/components/DocStatus";
-import { DdayBadge, SaveStar } from "@/components/NoticeBits";
+import { DdayBadge, PastYearNote, SaveStar } from "@/components/NoticeBits";
 import PathGraph from "@/components/PathGraph";
 import ProfileFields from "@/components/ProfileFields";
 import ErrorBanner from "@/components/ErrorBanner";
@@ -428,6 +428,7 @@ export default function NoticeDetail({ id, initialTab = "source" }: { id: string
               </>
             )}
           </div>
+          {detail.is_open && <PastYearNote title={detail.title} deadline={detail.deadline} />}
           <div className="row card-actions">
             <SaveStar
               notice={{ notice_id: detail.notice_id, title: detail.title, deadline: detail.deadline, source: detail.source_system, organization: detail.organization, apply_url: detail.apply_url, detail_url: detail.detail_url }}

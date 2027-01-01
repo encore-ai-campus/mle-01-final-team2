@@ -7,7 +7,7 @@ import Link from "next/link";
 import { ProvisionalTag } from "@/components/ProvisionalTag";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { DdayBadge, DeadlineReminder, MaybeRegionNote, NewBadge, SaveStar } from "@/components/NoticeBits";
+import { DdayBadge, DeadlineReminder, MaybeRegionNote, NewBadge, PastYearNote, SaveStar } from "@/components/NoticeBits";
 import AskButton from "@/components/AskButton";
 import KeyQuestion from "@/components/KeyQuestion";
 import NoticeBrowser from "@/components/NoticeBrowser";
@@ -786,6 +786,7 @@ export default function FindPage() {
                   </>
                 )}
               </div>
+              <PastYearNote title={title} deadline={r.deadline} />
               {r.maybe_other_region && <MaybeRegionNote sido={r.maybe_other_region} />}
               {basicMet && (
                 <div className="checklist individual">

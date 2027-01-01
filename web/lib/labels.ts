@@ -196,6 +196,12 @@ export function daysLeft(deadline: string | null | undefined, serverDday?: numbe
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.round((end - today) / 86_400_000);
 }
+/** 제목의 해가 지났는데 마감일이 없는 공고. 아직 받는지 글만으로는 알 수 없다(서버 규칙: tools/graphrag/clock.py past_year) */
+export function pastYear(title: string | null | undefined, deadline: string | null | undefined, now: Date = new Date()): boolean {
+  if (deadline) return false;
+  const years = [...(title ?? "").matchAll(/(?<!\d)20\d\d(?=\s*년)/g)].map((m) => +m[0]);
+  return years.length > 0 && Math.max(...years) < now.getFullYear();
+}
 export function dDayText(d: number): string {
   return d < 0 ? "마감" : d === 0 ? "오늘 마감" : `D-${d}`;
 }

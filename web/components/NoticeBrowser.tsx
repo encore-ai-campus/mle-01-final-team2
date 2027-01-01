@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import AskButton from "@/components/AskButton";
-import { DdayBadge, NewBadge, SaveStar } from "@/components/NoticeBits";
+import { DdayBadge, NewBadge, PastYearNote, SaveStar } from "@/components/NoticeBits";
 import ErrorBanner from "@/components/ErrorBanner";
 import Pager from "@/components/Pager";
 import RegionSelect from "@/components/RegionSelect";
@@ -284,6 +284,7 @@ export default function NoticeBrowser() {
                 </>
               ) : null}
             </div>
+            {n.is_open && <PastYearNote title={n.title} deadline={n.deadline} />}
             <div className="row card-actions">
               <Link href={`/notices/${encodeURIComponent(n.notice_id)}`} className="btn">
                 공고 상세

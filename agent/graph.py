@@ -21,6 +21,7 @@ import re
 from collections.abc import AsyncIterator, Callable
 from contextlib import aclosing
 from datetime import UTC, datetime, timedelta, timezone
+from difflib import SequenceMatcher
 from typing import Annotated, Any, TypedDict
 
 from langgraph.config import get_stream_writer
@@ -113,7 +114,7 @@ DEFER_QUESTION = "내 조건으로 본 공고별 판정 결과와 확인할 조�
 # 판정이 아니라 관련 공고 소개가 질문의 뜻이라 '확인 필요' 같은 판정 말을 앞세우지 않는다. 순위는 그대로(질문 관련도)
 BROWSE_PROMPT = """너는 정부지원사업 공고를 찾아 소개하는 도우미다. 사용자는 자기 회사 조건을 넣지 않고 질문했다.
 규칙:
-1. <context>의 공고를 순서대로 소개한다. 공고마다 한 줄에 한 문장, 이름을 빼고 80자 안으로 쓴다(예: "- **[대전] 2026년 상권분석 지원사업 모집 공고**: 대전 소상공인에게 상권분석 상담을 지원합니다. [BIZINFO:PBLN_1#eligibility_api:0]"). 굵은 글씨 자리에는 title에 적힌 공고 이름을 그대로 쓴다. 누구에게 무엇을 지원하는지만 unparsed_requirements 원문에서 찾아 짧게 줄여 쓴다(원문을 길게 옮기거나 세부 요건·업종 번호를 늘어놓지 않는다). 줄 끝에는 그 원문의 id 값을 대괄호 안에 그대로 옮긴다. 원문에 없는 내용은 쓰지 않는다. 원문이 비어 있으면 공고 원문을 보라고만 쓴다.
+1. <context>의 공고를 순서대로 소개한다. 공고마다 한 줄이다. 줄은 "- "로 시작하고, title 값을 ** 두 개 사이에 글자 그대로 넣고, 쌍점 뒤에 소개를 한 문장, 이름을 빼고 80자 안으로 쓴다. <context>에 없는 공고는 쓰지 않는다. 누구에게 무엇을 지원하는지만 unparsed_requirements 원문에서 찾아 짧게 줄여 쓴다(원문을 길게 옮기거나 세부 요건·업종 번호를 늘어놓지 않는다). 줄 끝에는 그 원문의 id 값을 대괄호 안에 그대로 옮긴다. 원문에 없는 내용은 쓰지 않는다. 원문이 비어 있으면 공고 원문을 보라고만 쓴다.
 2. 신청할 수 있는지 판정하지 않는다. verdict·reasons는 말하지 않고 "확인 필요", "자동으로 해석하지 못했다", "조건 충족" 같은 판정 말을 쓰지 않는다.
 3. "선정", "받을 수 있습니다", "확실히" 같은 확정·수혜 표현을 쓰지 않는다.
 4. 마지막에 한 문장으로, 화면의 '내 조건'에 지역·업력·대표 나이를 넣으면 공고마다 신청할 수 있는지 따져 준다고 안내한다.
@@ -169,13 +170,14 @@ RETRY_RULE = ("방금 설명의 다음 문장이 규칙을 어겨 내보내지 �
 async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checker=None,
                 stats: dict | None = None, notice_verdicts: dict[str, dict] | None = None,
                 personal_eligibility_question: bool = False, judged: list[dict] | None = None,
-                values: dict | None = None, change_sources: list[str] | None = None) -> str | None:
+                values: dict | None = None, change_sources: list[str] | None = None, browse: dict[str, str] | None = None) -> str | None:
     """스트림 한 번을 문장 단위로 출력 가드에 통과시키며 내보낸다. 위반 유형 또는 None. 내보낸 문장은 shown에 쌓는다.
 
     checker가 있으면 출력 2층(모델 점검, 2026-12-11)을 거친다(guard_check.ordered_check). 모델이 막은 문장과 그 뒤는
     내보내지 않는다(정규식 위반과 같다). 모델 장애면 그 문장은 정규식 결과만으로 낸다(stats["failed"]).
     judged(판정한 공고 전체)가 있으면 "모두 조건 충족"처럼 전체를 묶어 틀리게 말한 문장만 빼고 계속한다(다시 만들지 않는다).
     values(공고별 마감·금액)가 있으면 그 값이 없다고 한 문장도 뺀다.
+    browse(공고 소개일 때 공고 이름 → 그 공고 글)가 있으면 줄마다 이름을 맞추고, 목록에 없는 공고를 소개한 줄은 뺀다.
     change_sources(이용자가 공고가 바뀌었다고 말한 질문에서만 넘기는 원문)가 있으면 원문에 없는 변경을 말한 문장도 뺀다.
     """
     dropped = False
@@ -187,6 +189,14 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
             return True
         dropped = bool(judged) and overall_conflict(t, judged, dropped)
         return dropped
+
+    def polish(t: str) -> str:
+        t = name_line(clean_sentence(normalize_citations(t)), titles)
+        if browse is None:
+            return t
+        lines = [x for line in t.split("\n") if (x := intro_line(line, titles, browse)) is not None]  # 여러 줄이 한 문장으로 올 때가 있다
+        t = "\n".join(lines)
+        return "\n" + t if t.startswith("- ") and shown else t  # 문장을 끊으며 없어진 줄바꿈을 되살린다
 
     async def sentences():
         buf, repeats = "", RepeatStop()
@@ -200,9 +210,10 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
                             stats["repeat"] = 1
                         return
                     if not wrong(sent):
-                        yield name_line(clean_sentence(normalize_citations(sent)), titles) + " "
-            if buf.strip() and not wrong(buf):
-                yield name_line(clean_sentence(normalize_citations(buf)), titles)
+                        if line := polish(sent):
+                            yield line + " "
+            if buf.strip() and not wrong(buf) and (line := polish(buf)):
+                yield line
 
     async with aclosing(ordered_check(sentences(), lambda t: "garbled" if garbled(t) else sentence_guard(
             t, known, any_eligible, notice_verdicts,
@@ -430,6 +441,40 @@ def name_line(text: str, titles: list[str]) -> str:
         if title in text:
             return text.replace(title, f"**{title}**", 1)
     return text
+
+
+_SIDO_LONG = {"충북": "충청북", "충남": "충청남", "전북": "전라북", "전남": "전라남", "경북": "경상북", "경남": "경상남"}
+_SIDO = re.compile(r"(?<![가-힣])(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|제주|충북|충남|전북|전남|경북|경남|충청북|충청남|전라북|전라남|경상북|경상남)"
+                   r"(?=특별|광역|시|도|지역|소재|에|의|\s|·|,|$)(?!\s*(?:침체|불황|둔화|악화|회복|변동|부진))")
+
+
+def stray_region(line: str, source: str) -> bool:
+    """소개에 적은 시도가 그 공고 글에 없나. 전국 공고를 질문에 적힌 지역의 공고처럼 소개했다(2027-01-02)."""
+    return any(x not in source and _SIDO_LONG.get(x, x) not in source and next((k for k, v in _SIDO_LONG.items() if v == x), x) not in source
+               for x in _SIDO.findall(line))
+
+
+def intro_line(text: str, titles: list[str], sources: dict[str, str] | None = None) -> str | None:
+    """공고 소개(browse) 한 줄의 이름을 실제 이름으로 맞춰 "- **이름**: 소개"로 만든다. 목록에 없는 공고를 소개한 줄이면 None.
+
+    지시문에 예를 적으면 9B가 그 공고를 지어 넣고(2027-01-02 운영), 빼면 굵은 글씨·쌍점이 들쭉날쭉하고 이름을 줄여 쓴다."""
+    def line(title: str, rest: str) -> str:
+        if "누구에게 무엇을" in rest or sources and stray_region(rest, title + " " + sources.get(title, "")):  # 앞의 말은 지시문을 옮긴 것이다
+            rest = "지원 내용은 공고 원문에서 확인해 주세요. " + " ".join(re.findall(r"\[[^\[\]\s]+:[^\[\]\s]+\]", rest))
+        return f"- **{title}**: {rest.rstrip()}"
+
+    titles = [t for t in titles if t]
+    if not titles or not (m := re.match(r"\s*-\s+(?=\S)", text)):
+        return text
+    body = _NAME_LABEL.sub("", text[m.end():])
+    for title in sorted(titles, key=len, reverse=True):  # 모델은 "2027 년"처럼 띄어 쓴다
+        name = re.match(r"[*\[\s]*" + r"\s*".join(map(re.escape, re.sub(r"\s", "", title))) + r"[*\]\s]*[,:：]?\s*", body)
+        if name:
+            return line(title, body[name.end():])
+    name = re.match(r"\*\*(.+?)\*\*\s*[,:：]?\s*", body) or re.match(r"(.+?)(?:[,:：]\s+|$)", body)
+    wrote = re.sub(r"[\s*]", "", name[1]) if name else ""
+    score, title = max((SequenceMatcher(None, wrote, re.sub(r"\s", "", t)).ratio(), t) for t in titles)
+    return line(title, body[name.end():]) if name and score >= 0.8 else None
 
 
 def clean_sentence(sentence: str) -> str:
@@ -709,6 +754,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         if USER_CHANGE.search(s.get("question", "")):  # "제한이 폐지됐다던데"를 공고 내용처럼 옮기지 않게 한다(2026-12-29)
             messages[-1]["content"] += CHANGE_NOTE.replace("<sources>", "<context>")
             change_sources = notice_texts(results[:MAX_NOTICES_IN_PROMPT])
+        intro = {r.get("title") or "": " ".join(notice_texts([r])) for r in results[:MAX_NOTICES_IN_PROMPT]} if s.get("browse") else None
         try:
             with llm_call_context(purpose="answer_generate", agent="graph",
                                   call_site="graph.answer.open_stream"):
@@ -731,7 +777,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
             checker = output_checker(router, "verdict")
             checking = checker is not None
             blocked = await _pass(h, known, any_eligible, shown_text, checker, stats, notice_verdicts,
-                                  personal_eligibility_question, judged, checked_values, change_sources)
+                                  personal_eligibility_question, judged, checked_values, change_sources, intro)
             usage = _add_usage(usage, h.usage)
             if blocked:
                 retry = messages + [{"role": "assistant", "content": "".join(shown_text)},
@@ -747,7 +793,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                     first_block = blocked
                     active_handle = h2
                     blocked = await _pass(h2, known, any_eligible, shown_text, checker, stats, notice_verdicts,
-                                          personal_eligibility_question, judged, checked_values, change_sources)
+                                          personal_eligibility_question, judged, checked_values, change_sources, intro)
                     usage = _add_usage(usage, h2.usage)
                     _emit("banner", code="OUTPUT_REGENERATED", text="설명 일부를 다시 만들었습니다.")
                     s = {**s, "failures": {**s.get("failures", {}), "output_guard_first": first_block}}
