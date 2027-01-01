@@ -299,7 +299,7 @@ class TestStateHandoff(unittest.TestCase):
         calls = []
         elig = spy_runner("eligibility", calls, events=[verdict("E1", "ELIGIBLE")])
         g = build_orchestrator(spy_runners(calls, eligibility=elig), answer_check=False)
-        run(g, question="이 공고 신청 자격이 뭐야", notice_id="N9")
+        run(g, question="이 공고 신청 자격이 뭐야", notice_id="N9", profile={"business_age_years": 3})
         self.assertEqual([c[0] for c in calls], ["eligibility", "notice_qa"])
         self.assertEqual(calls[0][1]["notice_id"], "N9")
         self.assertEqual(calls[1][1]["notice_ids"], ["N9"])
