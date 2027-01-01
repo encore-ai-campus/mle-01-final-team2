@@ -12,7 +12,7 @@ from copy import copy
 from datetime import date
 
 from . import ask_limits, cleaned, gold_bridge
-from .clock import today_kst
+from .clock import past_year_plan, today_kst
 from . import provisional
 from .data import load_all
 from .evaluator import (
@@ -181,6 +181,8 @@ class Engine:
 
     def is_open(self, n: dict) -> bool:
         if not n["is_open"]:
+            return False
+        if past_year_plan(n.get("title"), n["apply_status_kind"], n.get("deadline"), self.reference_date):
             return False
         return not (n.get("deadline") and n["apply_status_kind"] == "DATE_RANGE" and n["deadline"] < self.reference_date.isoformat())
 

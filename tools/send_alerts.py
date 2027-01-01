@@ -55,6 +55,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from api.repositories.supabase_rest import SupabaseError, SupabaseRest, base_url  # noqa: E402
+from tools.graphrag.clock import past_year_plan  # noqa: E402
 
 KST = timezone(timedelta(hours=9))
 NEW_CAP = 10
@@ -128,6 +129,8 @@ def _days_left(n: dict, today: date) -> int | None:
 
 def _is_open(n: dict, today: date) -> bool:
     d = _days_left(n, today)
+    if past_year_plan(n.get("title"), n.get("apply_status_kind"), n.get("application_end"), today):
+        return False  # 목록(Engine.is_open)과 같은 기준
     return bool(n.get("is_open", True)) and (d is None or d >= 0)
 
 
