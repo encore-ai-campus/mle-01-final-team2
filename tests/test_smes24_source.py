@@ -18,6 +18,8 @@ from tools import collect_smes24 as C  # noqa: E402
 from tools import preprocess_notices as PN  # noqa: E402
 
 DATA = ROOT / "data" / "smes24"
+SELECTIONS = sorted(DATA.glob("selection_*.csv"))  # 고른 날마다 한 파일. notices.jsonl에는 모두 들어 있다
+NEW = {"280622762", "280622793"}  # 2027-01-02에 더한 소담상회 2건
 
 
 class CleanSmes24Test(unittest.TestCase):
@@ -27,9 +29,9 @@ class CleanSmes24Test(unittest.TestCase):
         cls.by = {n["source_id"]: n for n in cls.notices}
 
     def test_counts_and_ids(self):
-        self.assertEqual(len(self.notices), 53)
-        self.assertEqual(len({n["notice_id"] for n in self.notices}), 53)
-        self.assertEqual(sum(n["is_open"] for n in self.notices), 3)
+        self.assertEqual(len(self.notices), 55)
+        self.assertEqual(len({n["notice_id"] for n in self.notices}), 55)
+        self.assertEqual(sum(n["is_open"] for n in self.notices if n["source_id"] not in NEW), 3)
         self.assertEqual(len({c["chunk_id"] for c in self.chunks}), len(self.chunks))
         self.assertEqual({c["notice_id"] for c in self.chunks}, {n["notice_id"] for n in self.notices})
 
@@ -45,7 +47,9 @@ class CleanSmes24Test(unittest.TestCase):
         n = self.by["238841256"]
         self.assertEqual((n["is_open"], n["application_end"], n["apply_status_kind"]), (True, None, "UNTIL_BUDGET_EXHAUSTED"))
         later, _ = PN.clean_smes24(DATA / "notices.jsonl", "2027-01-01")
-        self.assertFalse(any(x["is_open"] for x in later))
+        self.assertEqual({x["source_id"] for x in later if x["is_open"]}, NEW)
+        last, _ = PN.clean_smes24(DATA / "notices.jsonl", "2027-01-25")  # LOTTE ON은 01-24에 끝난다
+        self.assertEqual({x["source_id"] for x in last if x["is_open"]}, {"280622762"})
 
     def test_text_and_url_are_clean(self):
         for n in self.notices:
@@ -67,11 +71,11 @@ class CleanSmes24Test(unittest.TestCase):
                 self.assertEqual(RF.region_label(x, rg)[0], want, x["notice_id"])
 
     def test_open_notices_use_texts_from_original_site(self):
-        site = json.loads((DATA / "site_texts_20261223.json").read_text(encoding="utf-8"))
+        site = {k: v for p in DATA.glob("site_texts_*.json") for k, v in json.loads(p.read_text(encoding="utf-8")).items()}
         self.assertEqual({n["source_id"] for n in self.notices if n["is_open"]}, set(site))
         for sn in site:
             n = self.by[sn]
-            self.assertIn("소상공인확인서", n["eligibility_text"])
+            self.assertIn("소상공인확인서" if sn not in NEW else "「소상공인기본법」 제2조에 따른 소상공인", n["eligibility_text"])
             ex = [c for c in self.chunks if c["notice_id"] == n["notice_id"] and c["section"].startswith("att_exclusion")]
             self.assertEqual([c["text"] for c in ex], [n["exclusion_text"]])
             self.assertEqual(ex[0]["origin"], "ATTACHMENT")
@@ -79,8 +83,10 @@ class CleanSmes24Test(unittest.TestCase):
         self.assertNotIn("[1차 공고]", self.by["280581226"]["support_text"])
 
     def test_selection_csv_matches_file(self):
-        with open(DATA / "selection_20261223.csv", encoding="utf-8-sig", newline="") as f:
-            rows = {r["공고번호"]: r for r in csv.DictReader(f)}
+        rows = {}
+        for p in SELECTIONS:
+            with open(p, encoding="utf-8-sig", newline="") as f:
+                rows.update({r["공고번호"]: r for r in csv.DictReader(f)})
         self.assertEqual(set(rows), set(self.by))
         for sn, r in rows.items():
             n = self.by[sn]
