@@ -96,6 +96,21 @@ class QaOutputTrimTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(got, ["· 「A 공고」 원문: 통장 사본(대표자 본인 명의만 가능) 1부 [A#att_method:1]", "· 「B 공고」 원문: 통장사본 1부 [B#att_method:0]"])
         self.assertEqual(doc_quotes("영업신고 전에 뭘 챙겨요?", chunks, lambda n: n), [])
 
+    def test_names_other_notice(self):
+        """R-11: 이름은 산불피해 공고인데 근거는 구미 공고였다(2027-01-02 시험)."""
+        from agent.agents.notice_qa import names_other_notice as other
+
+        fire, gumi = "[경북] 2027년 산불피해기업 재해시설자금 이차보전 지원 계획 공고", "[경북] 2026년 구미 국가산업단지 스마트 안전솔루션 모집 공고"
+        all_ = [fire, gumi]
+        self.assertTrue(other("「[경북] 2027 년 산불피해기업 재해시설자금 이차보전 지원 계획 공고」는 이메일로 접수합니다 [A#x:0].", [gumi], all_))
+        self.assertTrue(other(f"{fire}는 이메일로 접수합니다 [A#x:0].", [gumi], all_))
+        for sent, cited in [(f"「{gumi}」는 이메일로 접수합니다 [A#x:0].", [gumi]),            # 이름과 근거가 같다
+                            ("「구미 국가산업단지 스마트 안전솔루션」은 이메일로 접수합니다 [A#x:0].", [gumi]),  # 줄여 부름
+                            (f"「{fire}」와 「{gumi}」는 이메일로 접수합니다 [A#x:0].", [gumi]),  # 근거 공고도 불렀다
+                            ("「중소기업기본법」에 따른 중소기업이 대상입니다 [A#x:0].", [gumi]),     # 공고 이름이 아니다
+                            ("이메일로 접수합니다 [A#x:0].", [gumi]), (f"「{fire}」를 확인해 주세요.", [])]:
+            self.assertFalse(other(sent, cited, all_), sent)
+
     def test_name_notice(self):
         from agent.agents.notice_qa import name_notice
 

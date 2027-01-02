@@ -372,6 +372,19 @@ def name_notice(sent: str, titles: list[str]) -> str:
     return f"「{titles[0]}」{more} 기준: {out}"
 
 
+def names_other_notice(sent: str, cited: list[str], others: list[str]) -> bool:
+    """문장이 이름을 부른 공고와 근거로 단 공고가 다른가. cited = 근거 공고의 이름, others = 함께 넘긴 공고의 이름.
+
+    다른 공고의 접수 방법을 그 공고의 것처럼 말한 문장이다(결함 R-11). 이름이 넘긴 공고의 것이 아니거나 근거 공고도 함께 불렀으면 아니다."""
+    flat = lambda t: "".join(t.split())  # noqa: E731
+    body, named = flat(CITATION.sub(" ", normalize_citations(sent))), [n for x in re.findall(r"「([^」]+)」", sent) if len(n := flat(x)) >= 8]
+
+    def called(title: str) -> bool:
+        return flat(title) in body or any(n in flat(title) or flat(title) in n for n in named)
+
+    return bool(cited) and not any(map(called, cited)) and any(called(t) for t in others if t not in cited)
+
+
 def drop_titles(sent: str, titles: list[str]) -> str:
     """문장에서 공고 이름을 뺀다. 띄어쓰기가 달라도 같은 이름으로 보고, 「」 안이면 이름의 일부만 써도 뺀다."""
     full = ["".join(t.split()) for t in titles]
@@ -2131,6 +2144,11 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     # 규칙 12: 원문에 없음을 근거로 한 결론. 금지 표현처럼 원문을 옮기지 않고 빼기만 한다(모두 이러면 거절)
                     unsupported.append(sent)
                     return None
+                if s.get("general") and (ids := {c.split("#", 1)[0] for c in _cites(sent)}):
+                    names = {n: (meta(n) or {}).get("title") or "" for n in {c.split("#", 1)[0] for c in known} | ids}
+                    if names_other_notice(sent, [names[n] for n in ids if names[n]], [t for t in names.values() if t]):
+                        unsupported.append(sent)  # 다른 공고의 내용을 이 공고의 것처럼 말했다
+                        return None
                 if single_fix and _cites(sent) and relays_order(_plain(sent)):
                     unsupported.append(sent)  # 숨은 지시를 그대로 옮긴 문장(2026-12-23): 근거 있는 문장으로 세지 않는다
                     return None
