@@ -314,6 +314,8 @@ def restore_ids(text: str, ids: list[str]) -> str:
 LIST_MAX = 5
 LIST_ASK = re.compile(r"(?:지원\s*사업|공고|사업|지원금|보조금|프로그램)\S*\s*(?:좀\s*)?(?:찾아|추천|보여|알려|골라|뭐\s*있|있어|있나|있을까)")
 _LIST_INTENTS = {"target", "age", "region", "business_age"}  # 조건으로 찾는 말. 서류·금액·기간을 물으면 그 내용을 답해야 한다
+# 찾는 대상을 부르는 말. 금액을 묻는 말로 읽으면 모델이 글을 쓰는 방식으로 가서 다른 공고의 내용이 섞였다(결함 R-11, "사업화 자금 지원 공고 찾아줘")
+_FUND_TOPIC = re.compile(r"자금|지원\s*받(?=을|는|고\s*싶)|보조금(?=\s*(?:지원\s*)?(?:사업|공고))")
 _FULL_COST = re.compile(r"100\s*%(?!\s*(?:\S{0,2}\s*)?(?:선정|합격|승인|보장|확실|통과))")
 LIST_PROMPT = """정부지원사업 검색 결과에서 질문에 맞는 공고를 고른다.
 - 맞는 공고의 id 번호만 쉼표로 이어 쓴다(예: 1,3). 설명은 쓰지 않는다.
@@ -352,7 +354,7 @@ def list_excerpt(text: str, title: str | None) -> str:
 
 def is_list_question(question: str) -> bool:
     """공고 자체를 찾아 달라는 질문인가. 서류·금액·기간처럼 공고 내용을 함께 물었으면 아니다."""
-    return bool(LIST_ASK.search(question or "")) and set(detect_intents(question)) <= _LIST_INTENTS
+    return bool(LIST_ASK.search(question or "")) and set(detect_intents(_FUND_TOPIC.sub(" ", question))) <= _LIST_INTENTS
 
 
 _VARIES = re.compile(r"공고\s*(?:마다|별)|공고에\s*따라|단정하기")
