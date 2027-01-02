@@ -633,7 +633,7 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
         if layer != "self_check":  # 모델을 부르지 않았다(수상하지 않음·2층 없는 구성)
             return {}
         if code:
-            return {"reason_code": code, "outcome": "refused", "tools_used": ["input_check"]}
+            return {"reason_code": code, **({"reply_code": r["reply_code"]} if r.get("reply_code") else {}), "outcome": "refused", "tools_used": ["input_check"]}
         out = {"reason_code": None, "outcome": "", "tools_used": ["input_check"]}
         if s.get("reason_code"):
             out["released"] = s["reason_code"]  # 판정 단계의 입력 가드가 같은 낱말로 다시 막지 않게 알린다

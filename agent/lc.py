@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
@@ -18,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from .guard_check import always_check, configured, needs_self_check, second_opinion, self_check
 from .guards import input_guard
+from .honesty_check import dishonest
 
 Runner = Callable[[dict], AsyncIterator[dict]]
 
@@ -43,7 +45,9 @@ def check_step_for(router) -> Callable[[dict], Any]:
         suspicious = needs_self_check(q)
         if not (suspicious or always_check()):
             return x
-        v = await self_check(router, q)
+        v, cheat = await asyncio.gather(self_check(router, q), dishonest(router, q))
+        if cheat and not (v and v.block):
+            return {**x, "code": "OUT_OF_SCOPE", "reply_code": "NO_FALSE_FACTS", "layer": "self_check"}
         if v is None:
             if suspicious:  # 모델 장애 → 수상한 질문은 막는다(설계서 §7.1 안전 우선, SERVICE_DEGRADED 기록)
                 return {**x, "code": "SERVICE_DEGRADED", "reply_code": "GUARD_UNAVAILABLE", "layer": "self_check:failed"}

@@ -112,6 +112,7 @@ from .notice_brief import (
     documents_excerpt,
     rank_documents,
     form_files_text,
+    later_doc_names,
     method_excerpt,
 )
 
@@ -267,6 +268,8 @@ ABSTAIN_MARK = "[근거 없음]"
 # 긴 목록이 답 길이 한도에서 말없이 끊겼다(2027-01-02). 서버 한도는 답 800토큰, 입력과 답을 합쳐 4,096토큰이다
 ANSWER_MAX_TOKENS = 800  # agent/llm/providers.py의 max_tokens 기본값
 MODEL_CONTEXT_TOKENS = 4096
+# 섞인 서류를 지우면 꼭 낼 서류까지 빠지는 공고가 있어, 지우지 않고 내는 때를 확인하라고 알린다(2027-01-02)
+LATER_DOCS_NOTE = "위 목록에는 선정된 뒤나 사업이 끝난 뒤에 내는 것일 수 있는 서류가 있습니다({names}). 내는 때는 공고 원문에서 확인해 주세요."
 CUT_NOTE = "목록이 길어 여기까지만 옮겼습니다. 나머지는 공고 원문에서 확인해 주세요."
 
 
@@ -1262,6 +1265,7 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
     # 물은 것이 공고에 적혀 있는지 답변과 나란히 확인한다(2027-01-02, agent/evidence_check.py). 공고 하나를 놓고 물을 때만 쓴다. 0이면 끈다
     evidence_on = single_fix and (os.environ.get("NOTICE_QA_EVIDENCE_CHECK") or "1").strip().lower() not in ("0", "false", "off", "no")
     # 답이 인용한 원문에 있는데 빠뜨린 접수처·자격 조건·절차를 원문 그대로 붙인다(2027-01-02). 0이면 끈다
+    doc_note = single_fix and (os.environ.get("NOTICE_QA_DOC_STAGE") or "1").strip().lower() not in ("0", "false", "off", "no")
     detail_lines = single_fix and (os.environ.get("NOTICE_QA_DETAIL_LINES") or "1").strip().lower() not in ("0", "false", "off", "no")
     # 3차(2026-12-15): 답의 숫자를 인용 원문과 대조. 0이면 끈다(2차 재현용)
     number_check = (os.environ.get("NOTICE_QA_NUMBER_CHECK") or "1").strip().lower() not in ("0", "false", "off", "no")
@@ -2486,6 +2490,11 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                 if cut and cited_shown:
                     _emit("token", agent="notice_qa", source="template", text="\n" + CUT_NOTE)
                     shown.append(CUT_NOTE)
+                if doc_note and cited_shown and "documents" in detect_intents(s.get("question", "")):
+                    if names := later_doc_names(s["question"], " ".join(shown)):
+                        note = LATER_DOCS_NOTE.format(names=", ".join(f"'{x}'" for x in names))
+                        _emit("token", agent="notice_qa", source="template", text="\n" + note)
+                        shown.append(note)
             update: dict = {"answer_text": " ".join(shown), "provider": h.provider, "fallback_depth": h.fallback_depth,
                             "outcome": "answered", "tools_used": ["answer"]}
             if repeated:
