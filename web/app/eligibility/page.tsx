@@ -6,7 +6,7 @@ import { useState } from "react";
 import { ProvisionalTag } from "@/components/ProvisionalTag";
 import ErrorBanner from "@/components/ErrorBanner";
 import { apiFetch } from "@/lib/auth";
-import { caughtMessage, condReason, safeUrl, errorMessage } from "@/lib/labels";
+import { attrLabel, caughtMessage, condReason, safeUrl, errorMessage } from "@/lib/labels";
 import RegionSelect from "@/components/RegionSelect";
 import EvidenceCell from "@/components/EvidenceCell";
 
@@ -28,14 +28,6 @@ type Resp = { evaluated: number; candidates: number; counts: Record<string, numb
 
 const VERDICT: Record<string, string> = { ELIGIBLE: "조건 충족(참고)", NOT_ELIGIBLE: "조건 미충족", NEEDS_CHECK: "확인 필요" };
 const STATUS: Record<string, string> = { SATISFIED: "충족", UNSATISFIED: "미충족", UNKNOWN: "모름" };
-const ATTR: Record<string, string> = {
-  region: "지역",
-  business_age: "업력",
-  founder_age: "대표자 나이",
-  pre_founder: "예비창업자",
-  applicant_type: "신청 대상",
-  business_type: "기업 유형",
-};
 // K-Startup 신청 대상 값(구조화 필드). 일반기업은 B-1로 개념을 만들었다
 const APPLICANT_TYPES = ["일반기업", "1인 창조기업", "일반인", "대학생", "대학", "연구기관", "청소년"];
 
@@ -334,7 +326,7 @@ export default function EligibilityPoc() {
                 {n.conditions.map((c) => (
                   <tr key={c.cond_id}>
                     <td>
-                      {ATTR[c.attribute] ?? c.attribute}
+                      {attrLabel(c.attribute)}
                       <span className="muted"> ({c.strength === "hard" ? "필수" : "참고"})</span>
                       {c.flags.length > 0 && <div className="muted">{c.flags.join(", ")}</div>}
                     </td>

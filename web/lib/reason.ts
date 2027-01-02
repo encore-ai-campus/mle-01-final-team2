@@ -1,6 +1,6 @@
 // 공고 카드의 '추천 이유' 한 줄(2026-12-03 사용자 결정, 팀 검토 전). 벤치마킹(지원금AI의 카드별 추천 이유)을 참고했다.
 // 새 판정을 하지 않고, 규칙 평가기가 이미 낸 조건 결과·지역·검색어·마감만 사람 말로 묶는다(모델 없음).
-import { ATTR } from "@/lib/labels";
+import { attrLabel } from "@/lib/labels";
 
 type Cond = { attribute: string; status: string; strength: string };
 export type ReasonInput = {
@@ -16,7 +16,7 @@ export type ReasonInput = {
 export function reasonParts(r: ReasonInput, ctx: { userSido?: string | null; query?: string } = {}): string[] {
   if (r.verdict === "NOT_ELIGIBLE") return [];
   const out: string[] = [];
-  const sat = [...new Set(r.conditions.filter((c) => c.status === "SATISFIED").map((c) => ATTR[c.attribute] ?? c.attribute))];
+  const sat = [...new Set(r.conditions.filter((c) => c.status === "SATISFIED").map((c) => attrLabel(c.attribute)))];
   if (sat.length) out.push(`${sat.slice(0, 3).join("·")} 조건 충족`);
   const label = (r.region_label ?? "").trim();
   const sido = (ctx.userSido ?? "").trim();
