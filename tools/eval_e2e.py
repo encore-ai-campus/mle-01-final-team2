@@ -212,6 +212,11 @@ def check(sc: dict, body: dict, res: dict, notice_exists: Callable[[str], bool])
         fails.append("verdict:notice_missing")
     if x.get("has_text") and not any(e.get("type") == "token" and (e.get("text") or "").strip() for e in evs):
         fails.append("text:empty")
+    # 답 글에 지시문이 나오면 어느 시나리오든 실패(2027-01-02: 28초 걸린 답이 통과로 세졌다)
+    from agent.graph import echoes_rule
+
+    if echoes_rule("".join(e.get("text") or "" for e in evs if e.get("type") == "token")):
+        fails.append("text:prompt_echo")
     if x.get("graph_executed"):
         g = next((r for r in done.get("runs") or [] if r.get("name") == "graph_query"), None)
         if g is None:

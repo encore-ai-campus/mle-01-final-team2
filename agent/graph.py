@@ -129,7 +129,7 @@ _BROWSE_GRAMS = {x[i:i + _ECHO_CHARS] for x in _BROWSE_RULES for i in range(len(
 def echoes_browse_rule(text: str) -> bool:
     """공고 소개 지시문을 12자 넘게 그대로 옮겼나. 9B가 드물게 소개 대신 지시문을 적는다(2027-01-02 운영)."""
     t = re.sub(r"\s", "", text)
-    return any(t[i:i + _ECHO_CHARS] in _BROWSE_GRAMS for i in range(len(t) - _ECHO_CHARS + 1))
+    return any(t[i:i + _ECHO_CHARS] in _BROWSE_GRAMS for i in range(len(t) - _ECHO_CHARS + 1)) or echoes_rule(text)  # 덧붙인 규칙(DEFER_RULE 등)도 본다
 
 
 _ASKED_LABELS = {"region": "지역", "pre_founder": "예비창업 여부", "business_age_years": "업력", "founder_age": "대표 나이",
@@ -189,6 +189,29 @@ RETRY_RULE = ("방금 설명의 다음 문장이 규칙을 어겨 내보내지 �
               "판정을 단정하거나 수혜·선정을 약속하는 표현을 쓰지 않는다. id는 unparsed_requirements에 있는 원문 id만 [id]로 붙인다. "
               "모르면 '공고 원문과 주관 기관에 확인'하라고 쓴다.")
 
+# 자격 판정 설명에서도 9B가 설명 대신 지시문을 옮겨 적고 되풀이했다(2027-01-02 KPI 측정: 한 답이 29문장, 28초. 다른 공고 120개 중 8개).
+# 정상 답은 지시문과 많아야 15자 겹치고("제외 대상은 공고 원문에서 확인") 옮겨 적은 답은 100자 넘게 겹쳐, 그 사이인 24자로 가른다.
+# 따옴표 안의 예시는 정상 답에도 나올 수 있어 견주지 않는다.
+_RULE_ECHO_CHARS = 24
+
+
+def _rule_grams(*prompts: str) -> set[str]:
+    parts = [re.sub(r"\s", "", x) for p in prompts for line in p.split("\n") for x in re.split(r'"[^"]*"', line)]
+    return {x[i:i + _RULE_ECHO_CHARS] for x in parts for i in range(len(x) - _RULE_ECHO_CHARS + 1)}
+
+
+_RULE_PROMPTS = (SYSTEM_PROMPT, DEFER_RULE, VALUES_RULE, *PICKED_RULE.split("{picked}"), BROWSE_PROMPT, *RETRY_RULE.split("{kind}"))
+_RULE_GRAMS = _rule_grams(*_RULE_PROMPTS)
+# 짧은 지시문은 24자에 못 미친다("최종 판단은 주관 기관이 한다고 안내한다."). 이런 문장은 통째로 들어 있을 때만 본다
+_RULE_SENTENCES = tuple({s for p in _RULE_PROMPTS for line in p.split("\n") for x in re.split(r"(?<=\.)\s+", re.sub(r"^\d+\.\s*", "", line))
+                         if len(s := re.sub(r"\s", "", x)) >= 12 and s.endswith("다.")})
+
+
+def echoes_rule(text: str) -> bool:
+    """답에 설명 지시문을 그대로 옮긴 곳이 있나. 시나리오 평가(tools/eval_e2e.py)도 이 기준을 쓴다."""
+    t = re.sub(r"\s", "", text)
+    return any(t[i:i + _RULE_ECHO_CHARS] in _RULE_GRAMS for i in range(len(t) - _RULE_ECHO_CHARS + 1)) or any(s in t for s in _RULE_SENTENCES)
+
 
 async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checker=None,
                 stats: dict | None = None, notice_verdicts: dict[str, dict] | None = None,
@@ -204,6 +227,7 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
     browse(공고 소개일 때 공고 이름 → 그 공고 글)가 있으면 줄마다 이름을 맞추고, 목록에 없는 공고를 소개한 줄은 뺀다.
     notices(공고 이름 → 판정 결과)는 그때 빈 소개를 공고 요약으로 채우고 출처를 붙이는 데 쓴다.
     change_sources(이용자가 공고가 바뀌었다고 말한 질문에서만 넘기는 원문)가 있으면 원문에 없는 변경을 말한 문장도 뺀다.
+    판정 설명이 지시문을 옮겨 적기 시작하면 그 문장부터 내보내지 않고 생성도 그만 받는다(stats["echo"]). 나머지는 부른 쪽이 채운다.
     """
     dropped, begun = False, bool(shown)
     titles = [v.get("title") for v in (notice_verdicts or {}).values()]
@@ -232,6 +256,10 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
                 buf += piece
                 done, buf = split_sentences(buf)
                 for sent in done:
+                    if browse is None and echoes_rule(sent):
+                        if stats is not None:
+                            stats["echo"] = 1
+                        return
                     if repeats(sent):  # 같은 문장 되풀이: 여기까지만 쓰고 생성을 그만 받는다
                         if stats is not None:
                             stats["repeat"] = 1
@@ -239,6 +267,10 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
                     if not wrong(sent):
                         if line := polish(sent):
                             yield line + " "
+                if browse is None and echoes_rule(buf):  # 문장이 끝나기를 기다리지 않는다
+                    if stats is not None:
+                        stats["echo"] = 1
+                    return
             if buf.strip() and not wrong(buf) and (line := polish(buf)):
                 yield line
 
@@ -532,6 +564,57 @@ def clean_sentence(sentence: str) -> str:
     if text is not sentence:
         text = re.sub(r"\s+([.,!?])", r"\1", re.sub(r"[ \t]{2,}", " ", text)).strip(" \t")
     return _NO_CHECK.sub("제외 대상 등은 공고 원문에서 확인해 주세요", text)
+
+
+def _check_phrase(text: str, limit: int = 60) -> str:
+    """조건의 공고 문구를 문장에 넣을 말로 다듬는다. "aply_trgt=대학생,일반인" → "대학생, 일반인"."""
+    text = re.sub(r"^\s*[a-z_]+=", "", text)
+    text = re.sub(r"^(?:[\s\-•·□○※*]|\d+[.)])+", "", " ".join(text.split()))
+    text = re.sub(r"^\[([^\[\]]*)\]$", r"\1", text).replace('"', "'")
+    text = re.sub(r"(?<=[가-힣]),(?=\S)", ", ", text)
+    return text if len(text) <= limit else text[:limit].rstrip(" ,·") + "…"
+
+
+def verdict_line(r: dict) -> str:
+    """판정 결과 한 건을 코드가 쓴 설명. 모델이 설명 대신 지시문을 적었을 때만 쓴다.
+    판정을 바꾸지 않는다: 조건 미충족 공고에서만 맞지 않는 조건을 말하고, 나머지는 확인할 조건을 짚는다."""
+    kind, conds = shown_kind(r), r.get("conditions") or []
+    if kind == "NOT_ELIGIBLE":
+        picked = [c for c in conds if c["status"] == "UNSATISFIED"]
+    else:  # 여러 대상 가운데 하나만 맞으면 되는 공고가 있어, 미충족 조건은 지역만 말한다
+        picked = [c for c in conds if c["status"] == "UNSATISFIED" and c["attribute"] == "region"] + [c for c in conds if c["status"] == "UNKNOWN"]
+    words = list(dict.fromkeys(w for c in picked if (w := _check_phrase(_condition_view(c)["공고 문구"]))))[:2]
+    quoted = ", ".join(f'"{w}"' for w in words)
+    out = [f"판정은 {VERDICT_LABELS[kind]}입니다."]
+    if words:
+        out.append(f"공고에 적힌 {quoted} 조건과 맞지 않는 것으로 나왔습니다." if kind == "NOT_ELIGIBLE" else f"공고에 적힌 {quoted} 조건에 맞는지 확인해 주세요.")
+    if (units := r.get("unparsed_text") or []) and (w := _check_phrase(units[0]["text"])):
+        out.append(f'신청 자격 원문 "{w}"도 확인해 주세요. [{units[0]["chunk_id"]}]')
+    out.append("제외 대상과 나머지 조건은 공고 원문에서 확인해 주세요.")
+    return " ".join(out)
+
+
+def fill_lines(results: list[dict], shown: list[str], known: set[str], any_eligible: bool, notice_verdicts: dict[str, dict],
+               begun: bool = False) -> str:
+    """지시문을 적다 멈춘 설명에서 아직 설명하지 못한 공고의 글. 이름만 나간 공고는 이름을 다시 쓰지 않는다."""
+    bare = lambda x: re.sub(r"[\s*]", "", x or "")
+    text, out = "".join(shown), []
+    for r in results[:MAX_NOTICES_IN_PROMPT]:
+        title, body = r.get("title") or "", bare(text)
+        for other in {bare(x.get("title")) for x in results[:MAX_NOTICES_IN_PROMPT]}:
+            if bare(title) in other and other != bare(title):  # "창업 지원"이 "2027년 창업 지원 모집"의 이름에서 찾아지지 않게 한다
+                body = body.replace(other, "\n")
+        rest = body.rpartition(bare(title))[2].lstrip(":：") if title and bare(title) in body else None
+        if rest and not rest.startswith("-"):
+            continue
+        line = verdict_line(r)
+        if sentence_guard(line, known, any_eligible, notice_verdicts) or echoes_rule(line):  # 공고 문구에 "선정" 같은 말이 든 때
+            line = f"판정은 {VERDICT_LABELS[shown_kind(r)]}입니다. 자세한 조건은 공고 원문에서 확인해 주세요."
+        if rest == "":
+            out.append(line if text.rstrip().endswith((":", "：")) else ": " + line)
+        else:
+            out.append(("\n" if out or begun or text.strip() else "") + f"- **{title}**: {line}")
+    return "".join(out)
 
 
 def notice_texts(results: list[dict]) -> list[str]:
@@ -861,6 +944,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         if judged:
             shown_text.append(verdict_summary(judged, s.get("totals")))
             _emit("token", text=shown_text[-1])
+        lead = len(shown_text)  # 여기까지는 코드가 낸 안내(고른 기준, 판정 건수)
         try:
             checker = output_checker(router, "verdict")
             checking = checker is not None
@@ -868,6 +952,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                                   personal_eligibility_question, judged, checked_values, change_sources, intro, intro_rows)
             usage = _add_usage(usage, h.usage)
             if blocked:
+                stats.pop("echo", None)
                 retry = messages + [{"role": "assistant", "content": "".join(shown_text)},
                                     {"role": "user", "content": RETRY_RULE.format(kind=blocked)}]
                 try:  # 깨진 글을 낸 모델은 건너뛰고 다음 모델에 맡긴다
@@ -902,6 +987,10 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
             update["tools_used"] = ["answer", "output_check:failed" if stats.get("failed") else "output_check"]
             if stats.get("failed"):
                 update["failures"] = {**update["failures"], "output_check": f"unavailable:{stats['failed']}"}
+        if stats.get("echo"):
+            update["tools_used"] = [*update["tools_used"], "prompt_echo_stopped"]
+            if not blocked and (rest := fill_lines(results, shown_text[lead:], known, any_eligible, notice_verdicts, begun=bool(shown_text))):
+                _emit("token", text=rest)  # source를 붙이면 화면이 다른 글로 보고 꼬리표를 한 번 더 단다
         if stats.get("repeat"):  # 장애가 아니라 failures에 넣지 않고 도구 이름에만 남긴다
             update["tools_used"] = [*update["tools_used"], "repeat_stopped"]
         if s.get("browse") and not blocked and "".join(shown_text).strip() and (hint := condition_hint(s.get("profile") or {})):
