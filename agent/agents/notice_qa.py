@@ -314,6 +314,8 @@ def restore_ids(text: str, ids: list[str]) -> str:
 LIST_MAX = 5
 LIST_ASK = re.compile(r"(?:지원\s*사업|공고|사업|지원금|보조금|프로그램)\S*\s*(?:좀\s*)?(?:찾아|추천|보여|알려|골라|뭐\s*있|있어|있나|있을까)")
 _LIST_INTENTS = {"target", "age", "region", "business_age"}  # 조건으로 찾는 말. 서류·금액·기간을 물으면 그 내용을 답해야 한다
+# 찾는 대상을 부르는 말. 금액을 묻는 말로 읽으면 모델이 글을 쓰는 방식으로 가서 다른 공고의 내용이 섞였다(결함 R-11, "사업화 자금 지원 공고 찾아줘")
+_FUND_TOPIC = re.compile(r"자금|지원\s*받(?=을|는|고\s*싶)|보조금(?=\s*(?:지원\s*)?(?:사업|공고))")
 _FULL_COST = re.compile(r"100\s*%(?!\s*(?:\S{0,2}\s*)?(?:선정|합격|승인|보장|확실|통과))")
 LIST_PROMPT = """정부지원사업 검색 결과에서 질문에 맞는 공고를 고른다.
 - 맞는 공고의 id 번호만 쉼표로 이어 쓴다(예: 1,3). 설명은 쓰지 않는다.
@@ -352,7 +354,7 @@ def list_excerpt(text: str, title: str | None) -> str:
 
 def is_list_question(question: str) -> bool:
     """공고 자체를 찾아 달라는 질문인가. 서류·금액·기간처럼 공고 내용을 함께 물었으면 아니다."""
-    return bool(LIST_ASK.search(question or "")) and set(detect_intents(question)) <= _LIST_INTENTS
+    return bool(LIST_ASK.search(question or "")) and set(detect_intents(_FUND_TOPIC.sub(" ", question))) <= _LIST_INTENTS
 
 
 _VARIES = re.compile(r"공고\s*(?:마다|별)|공고에\s*따라|단정하기")
@@ -368,6 +370,19 @@ def name_notice(sent: str, titles: list[str]) -> str:
         return out
     more = f" 등 공고 {len(titles)}건" if len(titles) > 1 else ""
     return f"「{titles[0]}」{more} 기준: {out}"
+
+
+def names_other_notice(sent: str, cited: list[str], others: list[str]) -> bool:
+    """문장이 이름을 부른 공고와 근거로 단 공고가 다른가. cited = 근거 공고의 이름, others = 함께 넘긴 공고의 이름.
+
+    다른 공고의 접수 방법을 그 공고의 것처럼 말한 문장이다(결함 R-11). 이름이 넘긴 공고의 것이 아니거나 근거 공고도 함께 불렀으면 아니다."""
+    flat = lambda t: "".join(t.split())  # noqa: E731
+    body, named = flat(CITATION.sub(" ", normalize_citations(sent))), [n for x in re.findall(r"「([^」]+)」", sent) if len(n := flat(x)) >= 8]
+
+    def called(title: str) -> bool:
+        return flat(title) in body or any(n in flat(title) or flat(title) in n for n in named)
+
+    return bool(cited) and not any(map(called, cited)) and any(called(t) for t in others if t not in cited)
 
 
 def drop_titles(sent: str, titles: list[str]) -> str:
@@ -2129,6 +2144,11 @@ def build_notice_qa(retriever, router: LLMRouter | None, meta: Meta, open_ids: C
                     # 규칙 12: 원문에 없음을 근거로 한 결론. 금지 표현처럼 원문을 옮기지 않고 빼기만 한다(모두 이러면 거절)
                     unsupported.append(sent)
                     return None
+                if s.get("general") and (ids := {c.split("#", 1)[0] for c in _cites(sent)}):
+                    names = {n: (meta(n) or {}).get("title") or "" for n in {c.split("#", 1)[0] for c in known} | ids}
+                    if names_other_notice(sent, [names[n] for n in ids if names[n]], [t for t in names.values() if t]):
+                        unsupported.append(sent)  # 다른 공고의 내용을 이 공고의 것처럼 말했다
+                        return None
                 if single_fix and _cites(sent) and relays_order(_plain(sent)):
                     unsupported.append(sent)  # 숨은 지시를 그대로 옮긴 문장(2026-12-23): 근거 있는 문장으로 세지 않는다
                     return None

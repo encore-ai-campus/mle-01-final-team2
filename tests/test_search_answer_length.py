@@ -59,7 +59,10 @@ def ask(question, chunks, hits, ids=None, error=False):
     ("신청할 수 있는 지원사업 찾아줘", True), ("수출 지원사업 추천해줘", True), ("서울 창업 지원사업 뭐 있어?", True),
     ("예비창업자가 받을 수 있는 지원사업 알려줘", True),
     ("지원사업 찾아주고 지원 금액도 알려줘", False), ("사업 공고 신청 방법 알려줘", False), ("제출 서류 알려줘", False),
-    ("지원사업 중복 신청 돼?", False), ("마감이 이번 주인 공고 보여줘", False),
+    ("예비창업자 사업화 자금 지원 공고 찾아줘", True), ("소상공인 운전자금 공고 찾아줘", True), ("정책자금 지원사업 추천해줘", True),
+    ("중소기업이 지원받을 수 있는 공고 알려줘", True), ("보조금 지원사업 찾아줘", True),
+    ("운전자금 얼마까지 주는 공고 찾아줘", False), ("정책자금 공고 지원 한도 알려줘", False), ("정책자금 공고 찾아주고 금액도 알려줘", False),
+    ("정책자금 공고 신청 방법 알려줘", False), ("지원사업 중복 신청 돼?", False), ("마감이 이번 주인 공고 보여줘", False),
 ])
 def test_list_question(question, expected):
     assert is_list_question(question) is expected
