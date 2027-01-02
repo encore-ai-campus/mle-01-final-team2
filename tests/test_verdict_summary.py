@@ -66,6 +66,23 @@ class TestVerdictSummary(unittest.TestCase):
         self.assertNotIn("없습니다", text)
         self.assertIn(FINE, text)
 
+    def test_prompt_rule_is_not_shown(self):
+        """운영에서 판정 설명 대신 지시문 5번이 그대로 나갔다(2027-01-02)."""
+        from agent.graph import SYSTEM_PROMPT, echoes_verdict_rule
+
+        rule = next(x for x in SYSTEM_PROMPT.split("\n") if x.startswith("5."))
+        text, ev = self.ask(["NEEDS_CHECK"], [x + ". " for x in rule.split(". ")])
+        self.assertNotIn("120자", text)
+        self.assertNotIn("원문 문단을 통째로", text)
+        self.assertIn("아래 판정 근거에", text)  # 남은 설명이 없으면 근거를 보라고 안내한다
+        self.assertEqual(ev[-1]["outcome"], "answered")
+        text, _ = self.ask(["NEEDS_CHECK"], [rule[3:60] + ". ", "부산에 사업장이 있는지 확인해 주세요. "])
+        self.assertIn("부산에 사업장이", text)
+        self.assertNotIn("120자", text)
+        for fine in ("업력이 5년이라 3년 이하인 공고 기준을 넘습니다.", "부산에 사업장이 있고 상시근로자가 30인 미만인 제조업체인지 확인해 주세요.",
+                     "제외 대상은 공고 원문에서 확인해 주세요.", "최종 판단은 주관 기관이 합니다."):
+            self.assertFalse(echoes_verdict_rule(fine), fine)
+
     def test_true_statement_is_kept(self):
         text, _ = self.ask(["ELIGIBLE"] * 3, BAD)
         self.assertIn("공고 3건 중 조건 충족(참고) 3건입니다.", text)

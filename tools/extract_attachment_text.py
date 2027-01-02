@@ -50,23 +50,14 @@ except ImportError:  # 구버전 이름
     import fitz as pymupdf  # type: ignore
 import olefile
 
+try:
+    from attachment_sections import SECTION_RULES, find_sections  # noqa: F401
+except ImportError:  # 패키지로 불렀을 때(from tools import extract_attachment_text)
+    from tools.attachment_sections import SECTION_RULES, find_sections  # noqa: F401
+
 KST = timezone(timedelta(hours=9))
 REPO = Path(__file__).resolve().parent.parent
 MIN_CHARS_PER_PAGE = 30  # 이보다 적으면 스캔본(이미지 PDF)으로 본다
-
-SECTION_RULES = [
-    ("ELIGIBILITY", re.compile(r"신청\s*자격|지원\s*자격|지원\s*대상|신청\s*대상|참여\s*대상|참가\s*대상|참가\s*자격|참여\s*자격|모집\s*대상|입점\s*자격|신청\s*요건|지원\s*요건")),
-    ("EXCLUSION", re.compile(r"제외\s*대상|신청\s*제외|지원\s*제외|선정\s*제외|결격|참여\s*제한|지원\s*불가|제한\s*대상")),
-    ("DOCUMENT", re.compile(r"제출\s*서류|구비\s*서류|신청\s*서류|첨부\s*서류")),
-    ("CRITERION", re.compile(r"평가\s*(기준|항목|방법)|선정\s*(기준|방법|절차)|심사\s*(기준|방법)")),
-    ("BENEFIT", re.compile(r"지원\s*(내용|규모|한도|금액)|지원\s*조건|융자\s*(한도|조건)")),
-    ("PERIOD", re.compile(r"신청\s*기간|접수\s*기간|모집\s*기간|공고\s*기간")),
-    ("METHOD", re.compile(r"신청\s*방법|접수\s*방법|제출\s*방법|신청\s*절차")),
-    ("CONTACT", re.compile(r"문\s*의\s*처|문의\s*사항|담당\s*(부서|자)")),
-]
-_SYM = r"[^0-9A-Za-z가-힣]*"  # 글머리 기호·괄호·사설 영역 문자(hwp 글머리) 등 글자가 아닌 접두를 모두 허용한다
-_HEAD_PREFIX = re.compile(rf"^{_SYM}(?:(?:\d{{1,2}}[.)]|[가-하][.)])\s*)?{_SYM}(?:[mO]\s+(?=[가-힣]))?")  # PDF 글머리가 'm'으로 읽히는 경우 포함
-_LABEL_END = re.compile(r"\s*[)\]】:：]")
 
 
 # ---------------------------------------------------------------- 공통
@@ -237,35 +228,6 @@ def extract_pdf(path: Path) -> tuple[str, str, list[str], int | None, list[int]]
     pages = len(doc)
     status = "OK" if pages and body / pages >= MIN_CHARS_PER_PAGE else "NEEDS_OCR"
     return text, status, [], pages, offsets
-
-
-# ---------------------------------------------------------------- 요건 후보 구간
-def find_sections(text: str, page_offsets: list[int] | None = None) -> list[dict]:
-    """제목처럼 보이는 줄(짧고 키워드로 시작)을 찾아 후보 구간의 위치를 기록한다. 확정이 아니다."""
-    heads = []
-    pos = 0
-    for ln in text.split("\n"):
-        start = pos
-        pos += len(ln) + 1
-        if ln.startswith("=== p."):
-            continue
-        body = _HEAD_PREFIX.sub("", ln, count=1)
-        if not body:
-            continue
-        for label, rx in SECTION_RULES:
-            m = rx.match(body[:25])
-            # 짧은 줄이거나, 키워드 바로 뒤에 ')' ':' 가 붙은 '제목: 값' 형태만 제목으로 본다
-            if m and (len(ln) <= 45 or _LABEL_END.match(body, m.end())):
-                heads.append((start, label, ln))
-                break
-    out = []
-    for k, (start, label, ln) in enumerate(heads):
-        end = heads[k + 1][0] if k + 1 < len(heads) else len(text)
-        sec = {"label": label, "heading": ln, "start": start, "end": end, "chars": end - start}
-        if page_offsets:
-            sec["page"] = max(i for i, o in enumerate(page_offsets, 1) if o <= start)
-        out.append(sec)
-    return out
 
 
 # ---------------------------------------------------------------- OCR (Tesseract, 선택)
