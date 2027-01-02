@@ -443,6 +443,19 @@ def asks_paperwork(question: str) -> bool:
                 and not _FIND.search(question) and not _PERSONAL.search(question))
 
 
+# 신청서 칸에 무엇을 적을지만 묻는 말. 공고 글 전체에서 찾으면 낱말만 같은 다른 내용(매출 배점 등)을 나열했다(2027-01-02 운영, 팀 검토 전)
+_FORM = re.compile(r"신청서|지원서|(?:사업\s*)?계획서|(?:^|\s)(?:양식|서식)|(?:매출\S{0,2}|근로자|직원|인원|자본금|실적|자산|업력)\s*(?:수\s*)?(?:칸|란|항목|에\s)|빈\s*칸|비워")
+_WRITE_VALUE = re.compile(
+    r"(?:0|영|없음|해당\s*없음|무|미정|빈\s*칸|\d[\d,.]*\s*(?:원|명|년|건|만원|억원?))\s*(?:이라고|라고|으로|로|이라|을|를)?\s*(?:그냥\s*|그대로\s*)?(?:적|쓰|써|기재|입력|넣|표시|내도|제출)|"
+    r"비워\s*(?:둬|두|놔|놓|도)|(?<!빈)(?<!빈 )(?:칸|란)\S{0,2}\s*(?:뭐|무엇|뭘|어떻게|얼마)\S{0,4}\s*(?:적|쓰|써|기재|입력|넣)")
+
+
+def asks_form_value(question: str) -> bool:
+    """신청서의 칸에 0이나 '없음'을 적어도 되는지, 비워 둬도 되는지 묻는가."""
+    return bool(len(question) <= partial.MAX_LEN and not partial.pasted(question) and _FORM.search(question) and _WRITE_VALUE.search(question)
+                and partial.asking(question) and not _SEARCHING.search(question) and not _POINTS_NOTICE.search(question))
+
+
 def _asks_us(text: str, focus: str | None, code: str | None = None) -> bool:
     """막힌 부분을 빼고 남은 글이 이 서비스에 묻는 말인가. 공고를 고르지 않았으면 지원사업 낱말이 있어야 한다."""
     asks = _FIND.search(text) or _QA.search(text) or _REQ_ASK.search(text) or _ELIG.search(text) or (
@@ -717,6 +730,10 @@ def build_orchestrator(runners: dict[str, Runner], router: LLMRouter | None = No
             if help_code := (service_help(s.get("question", ""), on_notice=bool(focus)) or small_talk(s.get("question", ""), bool(s.get("history")))):
                 _emit("route", plan=[], method="rule", intent="SERVICE_INFO", reason="서비스 사용법을 묻는 질문")
                 return {"plan": [], "route_method": "rule", "intent": "SERVICE_INFO", "reply_code": help_code,
+                        "outcome": "answered", "step": 0, "ref_ids": [], "tools_used": ["plan"]}
+            if not focus and asks_form_value(s.get("question", "")):
+                _emit("route", plan=[], method="rule", intent="SERVICE_INFO", reason="공고를 고르지 않고 신청서 칸에 적을 값을 묻는 질문")
+                return {"plan": [], "route_method": "rule", "intent": "SERVICE_INFO", "reply_code": "FORM_VALUE",
                         "outcome": "answered", "step": 0, "ref_ids": [], "tools_used": ["plan"]}
             kept = own_kept_kind(s.get("question", ""))
             if kept and templates.own_private(kept, s.get("profile"), s.get("account")):
