@@ -149,6 +149,19 @@ def apply_documents(chunks: list[dict]) -> list[dict]:
     return out
 
 
+# 선정되거나 사업이 끝난 뒤에 내는 일이 많은 서류. 모델이 신청 서류와 한 목록에 섞어 적는다(2027-01-02)
+_LATER_FORM = re.compile(r"[가-힣]{0,8}\s?지급\s*(?:신청|요청|청구)서|[가-힣]{0,6}정산(?:서|\s?보고서)|(?:결과|완료|실적)\s?보고서|이체\s?확인증")
+_APPLY_FORM = re.compile(r"계획서|(?<!지급)(?<!지급 )신청서")
+_ASKS_LATER = re.compile(r"정산|보고서|지급|청구|협약|선정\s*(?:되|된|돼|후|뒤)|합격|끝나|종료|완료|나중")
+
+
+def later_doc_names(question: str, answer: str) -> list[str]:
+    """제출 서류를 물은 답에 신청 서류와 나란히 적힌, 나중에 내는 서류 이름(최대 3개). 그런 서류를 물었으면 빈 목록."""
+    if _ASKS_LATER.search(question or "") or not _APPLY_FORM.search(answer or ""):
+        return []
+    return list(dict.fromkeys(re.sub(r"\s+", " ", m).strip() for m in _LATER_FORM.findall(answer)))[:3]
+
+
 def documents_excerpt(chunks: list[dict]) -> tuple[str, dict] | None:
     """공고 한 건에서 '제출서류' 같은 제목 뒤에 서류 이름이 둘 이상 이어지는 부분을 원문 그대로 고른다. 이름이 가장 많은 곳을 쓴다.
     그런 제목이 없으면 신청 방법·본문 구역에서 서류 이름이 둘 이상인 제출 문장 하나를 쓴다."""
