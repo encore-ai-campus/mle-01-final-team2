@@ -132,6 +132,21 @@ def echoes_browse_rule(text: str) -> bool:
     return any(t[i:i + _ECHO_CHARS] in _BROWSE_GRAMS for i in range(len(t) - _ECHO_CHARS + 1))
 
 
+# 판정 설명에서도 지시문 5번을 통째로 옮겨 적었다(2027-01-02 운영). 설명에 쓰라고 한 말("공고 원문에서 확인")은 답에도 나오므로 더 길게 겹칠 때만 본다.
+# 따옴표 안의 보기 문장은 답에 그대로 써도 되는 글이라 뺀다
+_VERDICT_ECHO = 20
+_VERDICT_RULES = [re.sub(r"\s", "", part) for x in (SYSTEM_PROMPT + DEFER_RULE).split("\n") for part in re.split(r'"[^"]*"|→', x)]
+_VERDICT_GRAMS = {n: {x[i:i + n] for x in _VERDICT_RULES for i in range(len(x) - n + 1)} for n in (_ECHO_CHARS, _VERDICT_ECHO)}
+_POLITE = re.compile(r"(?:니다|세요|어요|아요|에요|예요)[.!?)\]\"'”’]*$")
+
+
+def echoes_verdict_rule(text: str) -> bool:
+    """판정 설명 지시문을 그대로 옮겼나. 지시문처럼 '~한다'로 끝나는 문장은 짧게 겹쳐도 옮긴 것으로 본다."""
+    t = re.sub(r"\s", "", text)
+    n = _VERDICT_ECHO if _POLITE.search(t) else _ECHO_CHARS
+    return any(t[i:i + n] in _VERDICT_GRAMS[n] for i in range(len(t) - n + 1))
+
+
 _ASKED_LABELS = {"region": "지역", "pre_founder": "예비창업 여부", "business_age_years": "업력", "founder_age": "대표 나이",
                  "applicant_type": "기업 형태", "employees": "직원 수", "revenue_krw": "매출"}
 
@@ -220,6 +235,8 @@ async def _pass(h, known: set[str], any_eligible: bool, shown: list[str], checke
         t = name_line(clean_sentence(normalize_citations(t)), titles)
         if browse is not None:
             t = "\n".join(x for line in t.split("\n") if (x := intro_line(line, titles, browse, notices)) is not None)  # 여러 줄이 한 문장으로 올 때가 있다
+        elif echoes_verdict_rule(t):
+            t = "\n".join(line for line in t.split("\n") if not echoes_verdict_rule(line))
         # 문장을 끊으며 없어진 줄바꿈을 되살린다. 모델 점검이 문장을 미리 받아 가므로 내보낸 문장(shown)으로 세지 않는다
         gap = "\n" if t.startswith("- **") else ""
         t, begun = gap + t if begun else t, begun or bool(t.strip())
@@ -861,6 +878,7 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
         if judged:
             shown_text.append(verdict_summary(judged, s.get("totals")))
             _emit("token", text=shown_text[-1])
+        before = len(shown_text)
         try:
             checker = output_checker(router, "verdict")
             checking = checker is not None
@@ -904,6 +922,9 @@ def build_graph(judge: Judge, router: LLMRouter | None, graph: Any = None,
                 update["failures"] = {**update["failures"], "output_check": f"unavailable:{stats['failed']}"}
         if stats.get("repeat"):  # 장애가 아니라 failures에 넣지 않고 도구 이름에만 남긴다
             update["tools_used"] = [*update["tools_used"], "repeat_stopped"]
+        if not blocked and not s.get("browse") and not judged and not "".join(shown_text[before:]).strip():  # 지시문만 옮겨 적어 남은 설명이 없다
+            _emit("token", text="공고에 적힌 조건과 내 값을 맞춰 본 결과는 아래 판정 근거에 있습니다. '모름'인 조건은 공고 원문에서 직접 확인해 주세요.", source="template")
+            update["tools_used"] = [*update["tools_used"], "echo_dropped"]
         if s.get("browse") and not blocked and "".join(shown_text).strip() and (hint := condition_hint(s.get("profile") or {})):
             _emit("token", text="\n\n" + hint)  # source를 붙이면 화면이 다른 글로 보고 "자격 판정" 꼬리표를 한 번 더 단다
         if blocked:

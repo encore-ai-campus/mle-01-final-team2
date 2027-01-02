@@ -119,3 +119,41 @@ def test_eligibility_question_judges_the_named_notice():
 def test_notice_on_screen_wins():
     seen, _ = ask(f"{TITLES['A']} 서류가 뭐야?", notice_id="B")
     assert seen[0][1]["notice_ids"] == ["B"]
+
+
+SHORT = {
+    "BIZINFO:1": "[서울] 관악구 2027년 상반기 중소기업육성기금 융자지원 계획 공고",
+    "BIZINFO:2": "[서울] 강남구 2026년 중소기업육성기금 융자지원 계획 공고",  # 마감
+    "BIZINFO:3": "2027년 상반기 서울 신촌 청년푸드스토어 청년창업가 모집 공고",
+    "KSTARTUP:3": "2027년 상반기 신촌 청년푸드스토어 청년창업가 모집 공고",  # 같은 공고가 두 곳에 올라왔다
+    "KSTARTUP:4": "2027년 상반기 광진경제허브센터 신규 입주기업 모집 공고",
+    "BIZINFO:5": "2027년 농림축산식품부 연구개발사업 시행계획 통합 공고",
+    "BIZINFO:6": "2027년 1차 수성알파시티 통신망 서비스 지원 대상 기업 모집 공고",
+}
+ST = NoticeTitles(lambda: SHORT.items(), lambda n: n != "BIZINFO:2")
+
+
+@pytest.mark.parametrize("q, nid, want", [
+    ("관악구 중소기업육성기금 융자 한도와 금리 알려줘", "BIZINFO:1", "이 공고 융자 한도와 금리 알려줘"),
+    ("신촌 청년푸드스토어 제출 서류 알려줘", "BIZINFO:3", "이 공고 제출 서류 알려줘"),
+    ("신촌 청년푸드스토어는 언제 마감돼?", "BIZINFO:3", "이 공고는 언제 마감돼?"),
+    ("창업 2년 차인데 신촌 청년푸드스토어 신청할 수 있어?", "BIZINFO:3", "창업 2년 차인데 이 공고 신청할 수 있어?"),
+    ("광진경제허브센터 제출 서류", "KSTARTUP:4", "이 공고 제출 서류"),
+])
+def test_shortened_name_is_chosen(q, nid, want):
+    assert ST.find(q) == {"notice_id": nid, "question": want}
+
+
+@pytest.mark.parametrize("q", [
+    "강남구 중소기업육성기금 융자 한도 알려줘",  # 모집 중인 것은 관악구뿐이다
+    "중소기업육성기금 금리 알려줘",  # 어느 구인지 모른다
+    "2026년 관악구 중소기업육성기금 한도",  # 지난해 공고
+    "수성알파시티 통신망 2차 마감일",
+    "부산 청년푸드스토어 서류",
+    "관악구에서 융자 받고 싶어",
+    "신촌 청년푸드스토어랑 광진경제허브센터 비교해줘",
+    "신촌 청년푸드스토어 말고 다른 사업 알려줘",
+    "농림축산식품부 소관 사업 리스트업 부탁",
+])
+def test_shortened_name_is_not_guessed(q):
+    assert ST.find(q) is None

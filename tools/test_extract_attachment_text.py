@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import extract_attachment_text as E  # noqa: E402
+from attachment_sections import repair_sections  # noqa: E402
 
 
 def rec(tag: int, payload: bytes) -> bytes:
@@ -90,6 +91,32 @@ class TestSections(unittest.TestCase):
     def test_long_sentence_is_not_heading(self):
         text = "본 사업은 지원대상 기업을 선정하기 위하여 다음과 같이 공고하며 신청자격 요건을 충족하는 경우에 한하여 접수한다."
         self.assertEqual(E.find_sections(text), [])
+
+    TWO_TRACKS = ("3. 신청자격\n□ 공고일 기준 19세 이상 39세 이하 청년\n\n결격사유가 없어야 함.\n□ 청년창업기업(7년 미만)\n"
+                  "| | 공통 결격사유 (제외 대상) |\n| 국세 체납자 |\n4. 신청기간\n1월\n")
+
+    def test_condition_sentence_does_not_start_exclusion(self):
+        """운영 신촌 청년푸드스토어: '결격사유가 없어야 함' 뒤의 창업기업 자격이 제외 대상이 됐다(2027-01-02)."""
+        got = {x["label"]: self.TWO_TRACKS[x["start"]:x["end"]] for x in E.find_sections(self.TWO_TRACKS)}
+        self.assertEqual(list(got), ["ELIGIBILITY", "EXCLUSION", "PERIOD"])
+        self.assertIn("청년창업기업", got["ELIGIBILITY"])
+        self.assertIn("국세 체납자", got["EXCLUSION"])
+        self.assertNotIn("국세 체납자", got["ELIGIBILITY"])
+
+    def test_list_headings_still_start_exclusion(self):
+        for h in ("(신청제외 대상) 다음 사항에 모두 해당하지 않는 기업", "결격사유 확인", "지원제외 대상 : 체납이 없는 기업", "결격사유 없을 시 선착순 선정", "지원 제외 항목"):
+            self.assertEqual([x["label"] for x in E.find_sections(h + "\n휴폐업\n")], ["EXCLUSION"], h)
+        for h in ("- 지원 제외 대상에 해당하지 않는 소상공인", "③신청 제외 대상에 해당하지 않는 경우", "※ ‘지원 제외대상’에 해당하지 않으며, 조건을 갖춘 업체"):
+            self.assertEqual(E.find_sections(h + "\n휴폐업\n"), [], h)
+
+    def test_saved_sections_are_repaired(self):
+        t = self.TWO_TRACKS
+        at = [t.index(x) for x in ("3. 신청자격", "결격사유가", "4. 신청기간")] + [len(t)]
+        old = [{"label": lb, "heading": t[a:b].split("\n")[0], "start": a, "end": b, "chars": b - a}
+               for lb, a, b in zip(("ELIGIBILITY", "EXCLUSION", "PERIOD"), at, at[1:])]
+        self.assertEqual(repair_sections(old, t), E.find_sections(t))
+        fine = E.find_sections("1. 지원대상\n기업\n2. 지원 제외 대상\n휴폐업\n")
+        self.assertEqual(repair_sections(fine, ""), fine)
 
 
 class TestFiles(unittest.TestCase):

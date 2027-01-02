@@ -34,6 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from attachment_sections import repair_sections  # noqa: E402
 from graphrag.regions import REPO, RegionGraph  # noqa: E402
 
 BIZ = REPO / "data" / "bizinfo"
@@ -258,7 +259,7 @@ def clean_bizinfo(rg: RegionGraph, report: Counter, changed: Counter) -> tuple[l
             except OSError:
                 report["bizinfo_attachment_text_unreadable"] += 1
                 continue
-            for s in with_rest(it["sections"], len(t)):
+            for s in with_rest(repair_sections(it["sections"], t), len(t)):
                 chunks += chunk(nid, "BIZINFO", f"att_{ATT_SECTIONS.get(s['label'], 'rest')}@f{fi}-{s['start']}", "ATTACHMENT_OCR" if it["status"] == "OK_OCR" else "ATTACHMENT",
                                 clean_text(t[s["start"]:s["end"]]), meta, {"file": it["file"], "start": s["start"], "end": s["end"]})
         for it in prev.get(nid, []):
@@ -409,7 +410,7 @@ def clean_kstartup(rg: RegionGraph, kraw: Path, report: Counter, changed: Counte
             except OSError:
                 report["kstartup_attachment_text_unreadable"] += 1
                 continue
-            for s in with_rest(it["sections"], len(t)):
+            for s in with_rest(repair_sections(it["sections"], t), len(t)):
                 seg = clean_text(t[s["start"]:s["end"]])
                 key = re.sub(r"\s+", "", seg or "")
                 if not key or key in seen:
